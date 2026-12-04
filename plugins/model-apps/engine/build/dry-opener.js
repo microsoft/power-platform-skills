@@ -6,7 +6,7 @@
 // modules reach no file system; this module owns what is left to an opener:
 //   - what the workspace's SDK is made with: the language and solution header of the SDK whose push is predicted — fixed by the
 //     root, never a caller; the part makes it in a fresh workspace for each call and ends it, then removes it, once;
-//   - the one path to the service: the lease's own GET-only client (build-lease-ports.js `readerClient`), so each metadata read is
+//   - the one path to the service: the lease's own GET-only client (apply-lease-ports.js `readerClient`), so each metadata read is
 //     an ordinary gated, evidenced read of the lease. The push's write never reaches it: the recipe's client keeps it and stops the
 //     push, so it spends no write budget, admission, physical attempt, dispatch mark, journal entry, receipt or send epoch, and
 //     neither consults nor satisfies a create pin or the publication barrier;

@@ -473,7 +473,7 @@ const REACH = [
   // Producers whose one trace is their own words. The whole-build retry prints and waits, then runs every phase again and
   // re-sends the read that failed; an unproved workflow effect whose declaration is gone stops the build with nothing read or
   // written for the rule, and a legacy (unreconciled) rule over that effect is skipped by the phase before any request.
-  { id: 'build.attempt.transient-retry', producer: 'scripts/build-model-app.js:865', code: /retrying \(attempt \$\{retriesUsed\}\/\$\{maxRetries\}\)/, scenario: 'build/whole-build-retry', witness: { printed: { words: ' — retrying (attempt ', text: /^\n⟳ transient error in views — retrying \(attempt 1\/3\) after \d+ms/, cause: VIEW_LOOKUP, causeOutcome: 503 } }, send: VIEW_LOOKUP, outcome: 200 },
+  { id: 'build.attempt.transient-retry', producer: 'engine/build/apply-body.js:371', code: /retrying \(attempt \$\{retriesUsed\}\/\$\{maxRetries\}\)/, scenario: 'build/whole-build-retry', witness: { printed: { words: ' — retrying (attempt ', text: /^\n⟳ transient error in views — retrying \(attempt 1\/3\) after \d+ms/, cause: VIEW_LOOKUP, causeOutcome: 503 } }, send: VIEW_LOOKUP, outcome: 200 },
   { id: 'workflow.undeclared.pending-stop', producer: 'engine/build/writer/run-artifacts.js:418', code: /is still waiting to be proved, and the spec no longer declares it/, scenario: 'build/workflow-rule-undeclared-pending', witness: { printed: { words: 'is still waiting to be proved, and the spec no longer declares it, so this run did not finish it', text: /declared business rule "contoso_project\/Hide notes when closed"/ } }, absent: [/^\w+ \/workflows/] },
   { id: 'workflow.legacy.fenced-skip', producer: 'engine/build/writer/business-rules.js:408', code: /runner\.skip\('business-rules'/, scenario: 'build/workflow-rule-legacy-fenced', witness: { printed: { words: '(not read, created or changed: declared rule "', text: /business rule "Hide notes when closed" on contoso_project \(not read, created or changed: declared rule "contoso_project\/Hide notes when closed"/ } }, absent: [/^\w+ \/workflows/] },
 ];
@@ -548,7 +548,7 @@ test('a reach marker that names the wrong producer or witness fails', { skip }, 
   // caused by the view read's last 503 (not a write's), the undeclared stop is not the legacy phase's skip, and the legacy skip
   // is the rule's, not the flow's.
   const retry = marker('build.attempt.transient-retry');
-  assert.throws(() => proveMarker({ ...retry, producer: 'scripts/build-model-app.js:864', code: /./ }), /does not print/);
+  assert.throws(() => proveMarker({ ...retry, producer: 'engine/build/apply-body.js:370', code: /./ }), /does not print/);
   assert.throws(() => proveMarker({ ...retry, witness: { printed: { ...retry.witness.printed, cause: /^POST \/savedqueries/ } } }), /last answer before it is not of/);
   assert.throws(() => proveMarker({ ...retry, witness: { printed: { ...retry.witness.printed, causeOutcome: 500 } } }), /answered 503, not 500/);
   assert.throws(() => proveMarker({ ...retry, scenario: 'build/cold-representative' }), /0 stderr writes hold/);

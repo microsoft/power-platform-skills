@@ -16,11 +16,12 @@ can be enabled.
 | `app.read` | yes | on | off | the engine, over the host's per-call ports |
 | `app.teardown.plan` | yes | on | off | the engine, over the host's per-call ports |
 | `app.teardown` | yes | on | off | the engine, over the host's environment and journal ports (the command line's `scripts/teardown-model-app.js --apply`) |
-| `app.build` | **no — policy only** | on | on | the command line's `scripts/build-model-app.js` |
-| `data.plan`, `data.add` | **no — policy only** | on | on | the command line's build (`--stage data`) |
+| `app.build` | under `local` yes; under `hosting` **no — policy only** | on | on | under `local`, the engine over the host's files and environment ports (the command line's `scripts/build-model-app.js --apply`); under `hosting`, a host's own writer |
+| `data.plan`, `data.add` | yes | on | off | the engine, over the host's per-call ports |
 
 The callable names are the operations in `engine/operations/registry.js`. The policy-only names are
-`POLICY_ONLY_OPERATIONS` in `engine/contract/request-policy.js`. The engine refuses to load if a request
+`POLICY_ONLY_OPERATIONS` in `engine/contract/request-policy.js` (none today), plus, per profile, the registered
+operations that profile still keeps policy only (`policyOnlyIn`: `app.build` under `hosting`). The engine refuses to load if a request
 name is in both lists, or in neither. For a policy-only name, a profile's cell decides a request for the
 **host's own writer**. An `on` there is not a promise that the engine runs it. So:
 

@@ -19,7 +19,7 @@ const { API, SOL, configSpec, configHarness, configPass, shapeOf } = require('./
 const { createTerminalAuthority } = require('../../engine/gates/build-ports.js');
 const { isLeaseParent } = require('../../engine/gates/build-operations.js');
 const { createConfigurationInput, selectedViewOf, selectLeasePort } = require('../host/build-create-drivers.js');
-const { createTerminalOpener } = require('../host/build-lease-ports.js');
+const { createTerminalOpener } = require('../../engine/build/apply-lease-ports.js');
 
 const GATE_REFUSAL = Symbol.for('power-platform-skills.gate-refusal');
 const writes = (requests) => requests.filter((r) => r.method !== 'GET');

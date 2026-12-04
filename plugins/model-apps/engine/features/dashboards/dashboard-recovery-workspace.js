@@ -233,7 +233,7 @@ function createDashboardRecoveryWorkspace(ports) {
     let isolatedDir = null;
     let isolated = null;
     let recorded = null;
-    // The selection of the lease's publication (scripts/host/build-lease-ports.js) for the workspace `currentSdk` answers: made
+    // The selection of the lease's publication (engine/build/apply-lease-ports.js) for the workspace `currentSdk` answers: made
     // here, one per workspace this scope works through, opaque, and never taken from a caller.
     const selections = [Object.freeze(Object.create(null)), Object.freeze(Object.create(null))];
     const scope = {

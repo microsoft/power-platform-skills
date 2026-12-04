@@ -22,7 +22,7 @@ const { SOL, configSpec, configHarness, withContext, configPass } = require('./h
 const { createTerminalAuthority, TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const { isLeaseParent } = require('../../engine/gates/build-operations.js');
 const { createConfigurationInput, selectedViewOf, selectLeasePort } = require('../host/build-create-drivers.js');
-const { createTerminalOpener } = require('../host/build-lease-ports.js');
+const { createTerminalOpener } = require('../../engine/build/apply-lease-ports.js');
 
 const GATE_REFUSAL = Symbol.for('power-platform-skills.gate-refusal');
 const failure = (p) => Promise.resolve(p).then(() => null, (e) => e);

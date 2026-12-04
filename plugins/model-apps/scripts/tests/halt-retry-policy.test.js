@@ -164,7 +164,7 @@ const DYNAMIC = [
 ];
 // Object literals that carry `phase`, `code` and `recoverable` and are not halts.
 const NOT_HALTS = [
-  { file: 'build-model-app.js', what: 'the journal record of a halt, written after the retry decision' },
+  { file: '../engine/build/apply-body.js', what: 'the journal record of a halt, written after the retry decision' },
   { file: '../engine/build/plan-body.js', what: 'the same journal record, in the plan body the build entry hands a plan to' },
 ];
 // The files whose errors are all made by lib/retry-policy.js (see the scan): the engine and the table provisioning, and every module

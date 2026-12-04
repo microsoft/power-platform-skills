@@ -154,7 +154,7 @@ async function readPageBindingVerdict(spec, { provision, phases, changedOnly, se
 }
 
 // What a run is told of the pages that are deployed (`changedOnly.deployedKeys`, pagesStatingBindings) is heeded only by a run whose pages phase is its FIRST writer — the changed-only fast apply runs that
-// phase alone (lib/changed-only-flow.js). A target the run was told of and that the pages phase finds absent is checked there, before it is made (pagesMadeUnchecked); in such a run that is still before
+// phase alone (engine/build/changed-only/flow.js). A target the run was told of and that the pages phase finds absent is checked there, before it is made (pagesMadeUnchecked); in such a run that is still before
 // anything is written, so the refusal says so truly. A run with an earlier phase (the solution, the tables, the app) would have written them by then, so it is not told: it checks every navigation target
 // before it writes anything, as every run did before it could be told. A phase this build does not know is taken to come first.
 function bindingCheckScope(phases, changedOnly) {

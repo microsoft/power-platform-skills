@@ -11,15 +11,15 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-655 stamped files; 488 older files carry no stamp yet.
+658 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 3 | 0 | 35 |
-| build | 123 | 38 | 8 | 18 | 23 | 210 |
+| build | 124 | 38 | 8 | 19 | 23 | 212 |
 | cli | 11 | 16 | 6 | 6 | 0 | 39 |
 | download | 19 | 8 | 0 | 3 | 3 | 33 |
-| engine-core | 63 | 10 | 4 | 1 | 7 | 85 |
+| engine-core | 64 | 10 | 4 | 1 | 7 | 86 |
 | features | 28 | 5 | 0 | 7 | 2 | 42 |
 | gates | 20 | 3 | 1 | 5 | 9 | 38 |
 | genpage | 19 | 3 | 0 | 5 | 0 | 27 |
@@ -84,6 +84,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/keep-primary.test.js`
     - `scripts/tests/app-header-bare.test.js`
     - `scripts/tests/app-spec-contract-purity.test.js`
+    - `scripts/tests/apply-registry.test.js`
     - `scripts/tests/artifact-writer-ports.test.js`
     - `scripts/tests/binding-groups-bare-v8.test.js`
     - `scripts/tests/build-create-drivers-sets.test.js`
@@ -257,6 +258,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build-route-edges.test.js`
     - `scripts/tests/route-oracle-build-faults.test.js`
   - pin
+    - `scripts/tests/apply-pins.test.js`
     - `scripts/tests/build-entry-switch.test.js`
     - `scripts/tests/plan-entry-pins.test.js`
     - `scripts/tests/plan-identity-refusal.test.js`
@@ -388,6 +390,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 - unit
   - behaviour
     - `engine/tests/admission.test.js`
+    - `engine/tests/app-build-bare.test.js`
     - `engine/tests/app-create-bare-v8.test.js`
     - `engine/tests/app-list.test.js`
     - `engine/tests/app-plan-bare.test.js`

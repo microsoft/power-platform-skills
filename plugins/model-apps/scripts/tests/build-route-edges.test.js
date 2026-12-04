@@ -23,6 +23,8 @@ const ENTRY = 'scripts/build-model-app.js';
 const SELECTOR = 'engine/build/host-select.js';
 const COPIED = [ENTRY, SELECTOR, TARGETS.host, TARGETS.parts, TARGETS.root];
 const SEL = '  const host = buildHostOf(input, {';
+// Where runBuildCommand hands an apply to the engine (engine/build/apply-run.js): the plants of a use of the host go just above it.
+const APPLY = '  return runApplyCommand(';
 
 function scratch(t, prefix) {
   const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
@@ -104,9 +106,9 @@ const STATIC_PLANTS = [
   ['the old route\'s host named in production', { 'scripts/plant.js': "module.exports = (seam) => seam.ambientBuildHost;\n" }, /scripts\/plant\.js:1 names ambientBuildHost: the old route's host is test code/],
   // The chosen host is used only as `host.make(…)`: a hook on it (a flag the entry branches on, as the removed test seam's
   // `host.testSeam` was) or the host handed on whole is a way to a second construction.
-  ['a seam check on the host', { [ENTRY]: (text) => once(text, '  const engineEntry = createEngineEntry();', '  const engineEntry = host.testSeam === true ? null : createEngineEntry();') }, /build-model-app\.js:\d+ runBuildCommand uses its host other than host\.make/],
-  ['a new hook on the host', { [ENTRY]: (text) => once(text, '  const engineEntry = createEngineEntry();', '  const hooked = host.applyHook;\n  const engineEntry = createEngineEntry();') }, /build-model-app\.js:\d+ runBuildCommand uses its host other than/],
-  ['the host handed on whole', { [ENTRY]: (text) => once(text, '  const engineEntry = createEngineEntry();', '  const handed = [host];\n  const engineEntry = createEngineEntry();') }, /build-model-app\.js:\d+ runBuildCommand uses its host other than/],
+  ['a seam check on the host', { [ENTRY]: (text) => once(text, APPLY, `  if (host.testSeam === true) return null;\n${APPLY}`) }, /build-model-app\.js:\d+ runBuildCommand uses its host other than host\.make/],
+  ['a new hook on the host', { [ENTRY]: (text) => once(text, APPLY, `  const hooked = host.applyHook;\n${APPLY}`) }, /build-model-app\.js:\d+ runBuildCommand uses its host other than/],
+  ['the host handed on whole', { [ENTRY]: (text) => once(text, APPLY, `  const handed = [host];\n${APPLY}`) }, /build-model-app\.js:\d+ runBuildCommand uses its host other than/],
   ['the old route\'s host maker named in production', { [ENTRY]: (text) => once(text, SEL, `  const made = input.makeAmbientBuild;\n${SEL}`) }, /build-model-app\.js:\d+ names makeAmbientBuild: the old route's host is test code/],
 ];
 

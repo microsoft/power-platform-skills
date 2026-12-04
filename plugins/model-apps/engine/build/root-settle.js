@@ -201,7 +201,7 @@ const said = (e) => String((e && e.message) || e);
 // on a thrown error (`settleFailure`), never in their place.
 // It is the END that is kept, not the first completion's result: a changed-only apply completes twice, the inner build first (with the
 // flow's Before) and then the command with the flow's own result, which adds the flow's decision or replaces the inner success by a refusal
-// (lib/changed-only-flow.js). Every completion joins the one end and hears its OWN result as that end left it: unchanged after a clean
+// (changed-only/flow.js). Every completion joins the one end and hears its OWN result as that end left it: unchanged after a clean
 // end; after a failed one a failure that keeps its details (a refusal keeps its own code) with the one end beside it, so no consent is
 // used and no deployed baseline is written for it (build-model-app.js persists after this). A thrown completion keeps its own value.
 // A run that threw past every close of its journal closes it here with what stopped it; one that never closed it and ended well leaves it.

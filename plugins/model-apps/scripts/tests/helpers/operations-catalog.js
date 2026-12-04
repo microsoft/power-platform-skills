@@ -9,7 +9,8 @@
 //   order       its place in the catalogue (describe(), the registry, the policy and the profiles list operations in this order);
 //   module      the file in engine/operations that runs it, or null: an operation with no module is policy only (the policy decides it
 //               for a host's own writer and the engine refuses a call to it as not callable). `policyOnly` says the same, on purpose
-//               twice: registering an operation is a deliberate change of both;
+//               twice: registering an operation is a deliberate change of both. A registered operation may be policy only in some
+//               profiles: `policyOnly` then lists them, and under each the engine refuses a call to it as if it had no module;
 //   variants    the variants of the operation a profile decides on its own (contract/request-policy.js OPERATION_VARIANTS);
 //   local, hosting   each profile's cell for the operation and each variant ('on' | 'off' | 'later' | …);
 //   reasons     per profile, why a cell is what it is (engine/policy.js says which cells need one).
@@ -18,7 +19,8 @@
 //   engine/operations/index.js             the registered operations' requires, in catalogue order (registry.js loads it), and
 //                                          per operation the requires its file makes inside a function, which load on its first
 //                                          run (implementationRequires, below);
-//   engine/contract/request-operations.js  REQUEST_OPERATIONS and POLICY_ONLY_OPERATIONS (request-policy.js re-exports them);
+//   engine/contract/request-operations.js  REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS and POLICY_ONLY_IN_PROFILE (request-policy.js
+//                                          re-exports them);
 //   engine/profiles/<profile>.json         its `operations` rows and the operations' and variants' `reasons`; every other part of
 //                                          the profile (features, rules, limits, the other reasons, the key order) is kept as is.
 //
@@ -43,7 +45,7 @@ const HEADER = (what) => [
 // operation that arrives on) fails to load until this list says so. request-policy.test.js pins the 'off' half.
 const HOSTING_NOT_OFF = Object.freeze({
   'spec.validate': 'on', 'spec.lint': 'on', 'spec.render': 'on', 'app.plan': 'on', 'app.plan.changedOnly': 'later',
-  'app.build': 'on', 'app.verify': 'on',
+  'app.build': 'on', 'app.build.changedOnly': 'later', 'app.verify': 'on',
   // On for a host that binds the environment port (absent, each is a CAPABILITY_UNAVAILABLE refusal naming it before any I/O); the
   // bare-V8 proof is engine/tests/write-ops-bare-v8.test.js.
   'solution.provision': 'on', 'app.list': 'on',
@@ -81,7 +83,13 @@ function readCatalog(root = PLUGIN_ROOT) {
     const entry = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
     if (`${entry.id}.json` !== f) throw new Error(`engine/operations/catalog/${f}: its id must be its file name (${entry.id})`);
     if (!Number.isFinite(entry.order)) throw new Error(`engine/operations/catalog/${f}: order must be a number`);
-    if (entry.policyOnly !== (entry.module === null)) throw new Error(`engine/operations/catalog/${f}: policyOnly is true exactly when module is null`);
+    // `policyOnly` is true exactly when there is no module; a registered operation may still be policy only in some profiles (a list of
+    // their names): there the engine refuses a call to it as not callable, as if it had no module, and describe() lists it apart.
+    const inProfiles = Array.isArray(entry.policyOnly);
+    if (inProfiles ? entry.module === null || entry.policyOnly.length === 0 || !entry.policyOnly.every((p) => PROFILES.includes(p)) || new Set(entry.policyOnly).size !== entry.policyOnly.length
+      : entry.policyOnly !== (entry.module === null)) {
+      throw new Error(`engine/operations/catalog/${f}: policyOnly is true exactly when module is null, or, for an operation with a module, a list of the profiles (${PROFILES.join(', ')}) it is policy only in`);
+    }
     for (const id of [entry.id, ...(entry.variants || [])]) if (typeof id !== 'string' || !ID_SHAPE.test(id)) throw new Error(`engine/operations/catalog/${f}: ${JSON.stringify(id)} is not an operation id (dotted words)`);
     if (entry.module !== null && (typeof entry.module !== 'string' || !MODULE_SHAPE.test(entry.module))) throw new Error(`engine/operations/catalog/${f}: module ${JSON.stringify(entry.module)} must be a file name directly in engine/operations`);
     if (entry.module !== null && !fs.existsSync(rel(root, 'operations', entry.module))) throw new Error(`engine/operations/catalog/${f}: module ${entry.module} is not in engine/operations`);
@@ -161,10 +169,12 @@ function renderRequestOperations(catalog) {
   const list = (ids) => `Object.freeze([${ids.map((id) => `'${id}'`).join(', ')}])`;
   return [
     ...HEADER('every request operation, and the ones the engine does not run.'),
-    '// What they mean: contract/request-policy.js, which re-exports both.',
+    '// What they mean: contract/request-policy.js, which re-exports them.',
     `const REQUEST_OPERATIONS = ${list(catalog.map((e) => e.id))};`,
-    `const POLICY_ONLY_OPERATIONS = ${list(catalog.filter((e) => e.policyOnly).map((e) => e.id))};`,
-    'module.exports = { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS };',
+    `const POLICY_ONLY_OPERATIONS = ${list(catalog.filter((e) => e.policyOnly === true).map((e) => e.id))};`,
+    '// The registered operations a profile still decides as policy only, by profile: under it a call is refused as not callable.',
+    `const POLICY_ONLY_IN_PROFILE = Object.freeze({ ${PROFILES.map((p) => `${p}: ${list(catalog.filter((e) => Array.isArray(e.policyOnly) && e.policyOnly.includes(p)).map((e) => e.id))}`).join(', ')} });`,
+    'module.exports = { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, POLICY_ONLY_IN_PROFILE };',
     '',
   ].join('\n');
 }

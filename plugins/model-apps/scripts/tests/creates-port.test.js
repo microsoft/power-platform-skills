@@ -510,7 +510,7 @@ test('today\'s route loads none of the stable-identity modules and still wires t
     assert.ok(fs.existsSync(m), `${m} is a stable-identity module but is not a file: follow its move`);
     assert.ok(!graph.has(m), `${path.basename(m)} is not reachable from a default build`);
   }
-  const build = fs.readFileSync(path.join(SCRIPTS, 'build-model-app.js'), 'utf8');
+  const build = fs.readFileSync(path.join(PLUGIN, 'engine', 'build', 'apply-body.js'), 'utf8');
   assert.match(build, /const creates = deps\.creates \|\| createPassthroughCreates\(\);/);
   // Control: the walk would see a new module if something required it.
   const home = (name) => path.join(PLUGIN, stableIdentity().find((f) => path.posix.basename(f) === name));

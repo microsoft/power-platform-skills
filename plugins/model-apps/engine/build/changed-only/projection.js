@@ -4,7 +4,7 @@
 // PURE + I/O-free. Produces canonical, id-free, normalized PROJECTIONS of a form and a sitemap, meant for comparing a
 // spec-side projection with a deployed-side one. No product module loads this file (pinned by projection.test.js): the
 // v1 fast path is pages-only, and what checks it after an apply is the build's mandatory page verify
-// (scripts/lib/changed-only-flow.js re-blesses the snapshot only when it passed). The form and sitemap fast shapes that
+// (flow.js re-blesses the snapshot only when it passed). The form and sitemap fast shapes that
 // would need these are not wired. Before a build relies on them, fix the sitemap URL rule below (see subAreaRef).
 //
 // Three projections, one per convergent shape that has structure worth verifying:

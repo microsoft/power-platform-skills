@@ -10,7 +10,7 @@
 // The profile is data the engine checks here and nowhere else: operations never see the mode name or a cell.
 
 const { CODES, engineError } = require('./errors.js');
-const { decideRequest, POLICY_ONLY_OPERATIONS, notCallableMessage } = require('./contract/request-policy.js');
+const { decideRequest, policyOnlyIn, notCallableMessage } = require('./contract/request-policy.js');
 const { MAX_DEPTH_LIMIT } = require('./support/clone.js');
 
 const CELLS = Object.freeze(['on', 'off', 'later']);
@@ -29,7 +29,7 @@ const LIMITS = Object.freeze(['inputNodes', 'inputDepth']);
  * @property {Record<string, 'on'|'off'|'later'>} operations a cell for every operation id the policy knows
  * @property {Record<string, 'on'|'off'|'later'>} features a cell for every App Spec feature
  * @property {Record<string, 'on'|'off'>} rules a switch for every finer rule of contract/request-policy.js
- * @property {Record<string, string>} reasons why a cell is not 'on', why a rule is on, and who runs a policy-only operation (request-policy.js POLICY_ONLY_OPERATIONS) whatever its cell
+ * @property {Record<string, string>} reasons why a cell is not 'on', why a rule is on, and who runs a policy-only operation (request-policy.js policyOnlyIn) whatever its cell
  * @property {{ inputNodes: number, inputDepth: number|null }} limits how much input the snapshot copies
  */
 
@@ -80,9 +80,9 @@ function assertProfileComplete(profile, known) {
         continue;
       }
       // A cell that is not on needs a reason, so a refusal can say why; a rule that is on needs one, so a refusal it makes can too.
-      // An operation the engine does not run (POLICY_ONLY_OPERATIONS) needs one even when it is on: the cell decides a request for a host's
+      // An operation the engine does not run under this profile (policyOnlyIn) needs one even when it is on: the cell decides a request for a host's
       // own writer, and the reason is what says so, in the profile and in describe(), so 'on' is never read as callable here.
-      const policyOnly = section === 'operations' && POLICY_ONLY_OPERATIONS.includes(id);
+      const policyOnly = section === 'operations' && policyOnlyIn(name).includes(id);
       const needs = section === 'rules' ? cells[id] === 'on' : cells[id] !== 'on' || policyOnly;
       if (!needs) continue;
       wantsReason.add(id);
@@ -207,18 +207,18 @@ function capabilityUnavailable(op, capability, why) {
   return engineError(CODES.CAPABILITY_UNAVAILABLE, `operation '${op.id}' needs the '${capability}' capability, ${why}`, { details: { operation: op.id, capability } });
 }
 
-// The names a profile decides that no host can call through the engine (contract/request-policy.js POLICY_ONLY_OPERATIONS).
+// The names a profile decides that no host can call through the engine under it (contract/request-policy.js policyOnlyIn).
 // describe() lists them apart, with the profile's cell and its reason, so a host never reads an 'on' cell as an operation it can run.
-const policyOnlyListing = (profile) => POLICY_ONLY_OPERATIONS.map((id) => ({ id, cell: profile.operations[id], reason: profile.reasons[id] }));
+const policyOnlyListing = (profile) => policyOnlyIn(profile.name).map((id) => ({ id, cell: profile.operations[id], reason: profile.reasons[id] }));
 
 /**
  * The refusal of a call to a policy-only name, or null for any other name. Such a name is not unknown, and its cell is not decided:
  * whatever the profile says of it, the engine cannot run it, so a stable code of its own says so, with the cell the profile gives it
  * (an 'on' there is a decision for a host's own writer, docs/architecture/hosted-operations.md).
- * @param {unknown} id @param {Profile} profile @param {string[]} callable the registered operations' ids
+ * @param {unknown} id @param {Profile} profile @param {string[]} callable the ids the profile can call
  */
 function notCallable(id, profile, callable) {
-  if (!POLICY_ONLY_OPERATIONS.includes(/** @type {string} */ (id))) return null;
+  if (!policyOnlyIn(profile.name).includes(/** @type {string} */ (id))) return null;
   const details = { operation: id, profile: profile.name, cell: profile.operations[/** @type {string} */ (id)] };
   return engineError(CODES.OPERATION_NOT_CALLABLE, notCallableMessage(/** @type {string} */ (id), callable), { details });
 }

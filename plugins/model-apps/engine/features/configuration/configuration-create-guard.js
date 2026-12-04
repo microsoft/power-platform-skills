@@ -1,7 +1,7 @@
 'use strict';
 // The early workspace guard of the default configuration create path (#807), run by every entry that can change an
 // environment for an app: the build command (build-model-app.js runBuildCommand), the build engine's own entry
-// (sdk-build.js runSdkBuild), the changed-only flow (changed-only-flow.js) and teardown (teardown-model-app.js).
+// (sdk-build.js runSdkBuild), the changed-only flow (engine/build/changed-only/flow.js) and teardown (teardown-model-app.js).
 //
 // WHY at every entry, and before anything else. A build that was interrupted while it created configuration rows leaves a
 // receipt in the app's workspace (lib/configuration-create-state.js) saying which rows it meant to create at which ids and how

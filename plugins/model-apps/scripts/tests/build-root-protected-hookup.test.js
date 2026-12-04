@@ -72,7 +72,7 @@ test('today\'s route makes its protected hookup in one place, and only the engin
   assert.ok(graph.get(BUILD_ROUTE_SELECTION.importer).edges.delete(BUILD_ROUTE_SELECTION.target), 'the selection edge is cut');
   assert.ok(!closureOf(graph, BUILD_ROUTE_SELECTION.importer).has(parts), 'the parts are unreachable from today\'s route');
   // The root's own modules name the hookup maker only as the terminal part's member, which reaches no route (above).
-  const root = ['scripts/host/build-root.js', 'scripts/host/build-protected-hookup.js'];
+  const root = ['scripts/host/build-root.js', 'scripts/host/build-protected-hookup.js', 'engine/build/apply-root.js', 'engine/build/apply-protected-hookup.js'];
   for (const [file] of calls) {
     assert.ok(['engine/build/writer/run-feature-state.js', 'scripts/lib/managed-create-context.js', 'scripts/host/engine-build-parts.js', ...root].includes(file), `${file} asks for a protected hookup`);
   }

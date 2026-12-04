@@ -728,10 +728,11 @@ test('both CLIs report an auth-preflight failure with the SAME payload shape', (
   // message written specifically to say which identity to sign in as.
   //
   // Asserted on the SOURCE because the alternative is spawning both CLIs against a live tenant. build-model-app.js answers the result
-  // (`payload`) for main() to print once its build lease is let go (tests/build-lease-cli.test.js prints it through the real printer).
+  // (`payload`) for main() to print once its build lease is let go (tests/build-lease-cli.test.js prints it through the real printer); the
+  // apply that answers it runs in the engine (engine/build/apply-run.js).
   const fs = require('node:fs');
   const path = require('node:path');
-  for (const cli of ['build-model-app.js', 'download-model-app.js']) {
+  for (const cli of ['../engine/build/apply-run.js', 'download-model-app.js']) {
     const src = fs.readFileSync(path.join(__dirname, '..', cli), 'utf8');
     const line = src.split('\n').find((l) => /(?:emitResult\(false,|payload:\s*\{).*auth\.error/.test(l));
     assert.ok(line, `${cli}: expected an emitResult call carrying auth.error`);

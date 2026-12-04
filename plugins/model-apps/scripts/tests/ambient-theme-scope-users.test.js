@@ -20,10 +20,10 @@ const USE = /\bambientThemeReads\b|\bthemeReads: true\b|require\(['"][^'"]*app-t
 const SKIP = new Set(['scripts/lib/sdk-bundle.js']);
 
 const BASELINE = Object.freeze({
-  // The engine build root's one theme registry (build-lease-ports.js createLeaseThemes): it binds the theme runs once per root,
+  // The engine build root's one theme registry (engine/build/apply-lease-ports.js createLeaseThemes): it binds the theme runs once per root,
   // opened only by base name and only for the lease being worked, so a family never looks a run up ambiently. It loads the module
   // for that binding and the base names alone; the count is of lines, so this entry cannot narrow the use further than that.
-  'scripts/host/build-lease-ports.js': 1,
+  'engine/build/apply-lease-ports.js': 1,
   'scripts/lib/maker-sdk.js': 1, // the loader behind the SDK option `themeReads` (engine/transport/sdk-session.js)
   // The ambient route's theme run, handed the build by its composition (nodeWriterDefaults themeRun): the writer's own part
   // (engine/build/writer/run-notes.js themeRunOf) asks the default and names no ambient route of its own.

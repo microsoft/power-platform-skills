@@ -188,9 +188,12 @@ test('the build\'s inline verify reads command rows with the client makeSdk made
   // takes the reader's input from the host and builds the reader only inside inlineVerifyReader.
   const source = fs.readFileSync(path.join(__dirname, '..', 'build-model-app.js'), 'utf8');
   const hostDir = path.join(__dirname, '..', 'host');
-  assert.match(source, /const \{ made = ENGINE_MADE, [^}]*\} = built;/, 'the command takes `made` from the host\'s result');
-  assert.match(source, /verifySpec\(s, inlineVerifyReader\(made, s, /);
-  assert.match(source, /verifySpec\(s, isolateOnly\(inlineVerifyReader\(lease, s, /);
+  // The apply's half of the command runs in the engine (engine/build/apply-run.js), over the entry's verifySpec and inlineVerifyReader.
+  const run = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'build', 'apply-run.js'), 'utf8');
+  assert.match(run, /const \{ made = ENGINE_MADE, [^}]*\} = built;/, 'the command takes `made` from the host\'s result');
+  assert.match(run, /environment\.verifySpec\(s, environment\.inlineVerifyReader\(made, s, /);
+  assert.match(run, /environment\.verifySpec\(s, isolateOnly\(environment\.inlineVerifyReader\(lease, s, /);
+  assert.strictEqual(run.split('readerFor(').length - 1, 0, 'the engine\'s apply builds no reader');
   assert.strictEqual(source.split('readerFor(').length - 1, 1, 'readerFor is called only inside inlineVerifyReader');
   for (const file of fs.readdirSync(hostDir).filter((name) => name.endsWith('.js'))) {
     assert.doesNotMatch(fs.readFileSync(path.join(hostDir, file), 'utf8'), /(?<![\w$])readerFor\(/, `host/${file} builds no verify reader of its own`);

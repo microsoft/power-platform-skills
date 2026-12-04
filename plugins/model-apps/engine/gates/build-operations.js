@@ -135,7 +135,7 @@ function mintOperation({ operation, mode, lease, parent, desc, alive } = {}) {
 
 // A plain create's parent, minted by the authority (engine/gates/build-ports.js) for each create of a terminal lease: a frozen
 // object with no members and no prototype, so a family-supplied member handed an operation reaches nothing through its parent.
-// It is stamped with its lease's liveness, which the root fixes and no family names (scripts/host/build-lease-ports.js
+// It is stamped with its lease's liveness, which the root fixes and no family names (engine/build/apply-lease-ports.js
 // TERMINAL_MEMBERS): the lease's configuration opener (scripts/host/build-create-drivers.js) knows a token as one of its own by
 // that liveness and resolves it to its bound view. A fresh token per call: one per lease would need a table keyed by the lease.
 

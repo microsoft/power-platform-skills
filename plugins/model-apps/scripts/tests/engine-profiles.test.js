@@ -18,7 +18,7 @@ const path = require('node:path');
 const PLUGIN = path.resolve(__dirname, '..', '..');
 const { createEngine, CAPABILITIES, CODES, PROFILES } = require('../../engine/index.js');
 const { assertProfileComplete } = require('../../engine/policy.js');
-const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, OPERATION_VARIANTS, RULES } = require('../../engine/contract/request-policy.js');
+const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, policyOnlyIn, OPERATION_VARIANTS, RULES } = require('../../engine/contract/request-policy.js');
 const { OPERATIONS } = require('../../engine/operations/registry.js');
 const { SPEC_FEATURES, TOP_LEVEL_KEYS, featuresUsedBy } = require('../../engine/contract/spec-features.js');
 const { renderCatalog } = require('../../engine/render-catalog.js');
@@ -376,20 +376,21 @@ test('describe() shows a variant of an offered operation that the profile refuse
   for (const op of hosted.operations.filter((o) => !['app.plan', 'spec.lint', 'spec.render'].includes(o.id))) assert.ok(!('refusedVariants' in op), op.id);
 });
 
-// The request policy decides some names (app.build) that no engine registers: a host's own writer runs them. A caller
-// must be able to tell such a name from an operation it can call, in the catalogue, in the profile and in the answer to a call.
+// The request policy decides some names that a host's own writer runs, not the engine: under 'hosting', app.build — the command line's
+// build runs it in the engine under 'local'. A caller must be able to tell such a name from an operation it can call, in the
+// catalogue, in the profile and in the answer to a call; under the profile that runs it, it is an operation like any other.
 test('a name the policy decides but the engine cannot run is listed apart, explained in the profile, and refused by a code of its own', async () => {
   const registered = OPERATIONS.map((o) => o.id);
   assert.deepStrictEqual([...POLICY_ONLY_OPERATIONS], REQUEST_OPERATIONS.filter((id) => !registered.includes(id)));
-  assert.deepStrictEqual([...POLICY_ONLY_OPERATIONS].sort(), ['app.build']);
+  assert.deepStrictEqual(Object.fromEntries(Object.keys(PROFILES).map((name) => [name, [...policyOnlyIn(name)]])), { local: [], hosting: ['app.build'] });
   for (const [name, profile] of Object.entries(PROFILES)) {
-    for (const id of POLICY_ONLY_OPERATIONS) assert.match(profile.reasons[id] || '', /\S/, `${name} says why ${id} is not callable here`);
+    for (const id of policyOnlyIn(name)) assert.match(profile.reasons[id] || '', /\S/, `${name} says why ${id} is not callable here`);
     // 'full' is the local host's choice only (the command line); a hosted engine always answers safe projections.
     for (const diagnostics of name === 'local' ? ['safe', 'full'] : ['safe']) {
       const engine = createEngine(allCapabilities(), every({ profile: name, rollout: rolloutFlags({}), diagnostics }));
       const described = engine.describe();
-      assert.deepStrictEqual(described.policyOnly, POLICY_ONLY_OPERATIONS.map((id) => ({ id, cell: profile.operations[id], reason: profile.reasons[id] })));
-      for (const id of POLICY_ONLY_OPERATIONS) {
+      assert.deepStrictEqual(described.policyOnly, policyOnlyIn(name).map((id) => ({ id, cell: profile.operations[id], reason: profile.reasons[id] })));
+      for (const id of policyOnlyIn(name)) {
         assert.ok(!described.operations.some((o) => o.id === id), `${name}: ${id} is not offered as callable`);
         const envelope = await engine.run({ op: id, input: { spec: sample() } });
         assert.strictEqual(envelope.ok, false);
@@ -400,8 +401,13 @@ test('a name the policy decides but the engine cannot run is listed apart, expla
         assert.strictEqual(envelope.error.outcome, 'nothing');
         assert.strictEqual(envelope.error.retry, false);
       }
+      if (name === 'local') assert.ok(described.operations.some((o) => o.id === 'app.build'), 'local: app.build is offered as callable');
     }
   }
+  // Refused before any port is read: the hosted engine's ports throw on the first read.
+  const untouched = createEngine(new Proxy({}, { get(_, key) { throw new Error(`port ${String(key)} read`); } }), every({ profile: 'hosting', rollout: rolloutFlags({}) }));
+  const refused = await untouched.run({ op: 'app.build', input: { spec: sample(), env: 'https://contoso.crm.dynamics.com', workspaceDir: '/w', options: { apply: true } } });
+  assert.strictEqual(refused.error.code, CODES.OPERATION_NOT_CALLABLE);
   // A profile with such a name on and no reason saying it is policy only is incomplete: the cell alone would read as callable.
   const unexplained = clone(PROFILES.hosting);
   delete unexplained.reasons['app.build'];
@@ -460,10 +466,10 @@ test('the catalogue tells an operation that writes into the caller\'s folder fro
     // request, of any method) and solution.settings (its import imports a solution; its template writes one file the caller names, as
     // spec.writeDoc does) change the environment; none writes into a folder (data.fix keeps its plan and results as private records of
     // its own, not an output); connectionReference.create creates or updates a connection reference; entities.provision
-    // creates tables, columns and rows; app.create creates an app; page.upload creates and updates a page;
+    // creates tables, columns and rows; app.create creates an app; app.build applies an App Spec; page.upload creates and updates a page;
     // page.command places a page in an app, takes it out or deletes it; configuration.recover resolves or moves aside a workspace's
     // create receipt.
-    assert.equal(op.mutates, ['app.teardown', 'data.fix', 'data.add', 'solution.provision', 'solution.addPage', 'dataverse.request', 'solution.settings', 'connectionReference.create', 'entities.provision', 'app.create', 'page.upload', 'page.command', 'configuration.recover'].includes(op.id), op.id);
+    assert.equal(op.mutates, ['app.build', 'app.teardown', 'data.fix', 'data.add', 'solution.provision', 'solution.addPage', 'dataverse.request', 'solution.settings', 'connectionReference.create', 'entities.provision', 'app.create', 'page.upload', 'page.command', 'configuration.recover'].includes(op.id), op.id);
   }
   const row = renderCatalog('local').split('\n').find((l) => l.startsWith('| `app.read`'));
   assert.match(row, /\| files in the output folder \|/, 'its catalogue row says what it changes');

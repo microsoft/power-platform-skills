@@ -18,8 +18,8 @@ const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..', '..');
 // The modules that compose a gate run's views (and gate-run.js itself, whose header shows a derive). The build's root composes its
-// leases' views in scripts/host/build-root-leases.js.
-const OWNERS = new Set(['engine/gates/gate-run.js', 'engine/gates/session-root.js', 'engine/gates/theme-read-session.js', 'scripts/host/build-root.js', 'scripts/host/build-root-leases.js']);
+// leases' views in engine/build/apply-root-leases.js (made over a host by the Node binding at build-root-leases.js).
+const OWNERS = new Set(['engine/gates/gate-run.js', 'engine/gates/session-root.js', 'engine/gates/theme-read-session.js', 'engine/build/apply-root.js', 'engine/build/apply-root-leases.js']);
 
 function productionFiles(dir = ROOT, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {

@@ -43,7 +43,7 @@ probe.serve = async (answer) => {
 };
 const { witness, RESULTS, failure, reachable, noDryCreate, noRootReads, noManagedRun, TERMINAL } = require('./helpers/build-root-witness.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { createTerminalOpener } = require('../host/build-lease-ports.js');
+const { createTerminalOpener } = require('../../engine/build/apply-lease-ports.js');
 const { evidencedRoot } = probe;
 
 const TOKEN = 'eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.build-root-terminal-part';

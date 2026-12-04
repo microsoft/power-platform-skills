@@ -24,7 +24,7 @@
 const { CODES, SAFE, SESSION_FAULT_CODES } = require('./errors.js');
 const PINNED = require('./sdk-safe-codes.json');
 const {
-  REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, notCallableMessage, OPERATION_VARIANTS, RULES, RULE_CODES, KIND_CODE, KINDS, REFUSAL_MESSAGES, NOTICE_MESSAGES,
+  REQUEST_OPERATIONS, policyOnlyIn, notCallableMessage, OPERATION_VARIANTS, RULES, RULE_CODES, KIND_CODE, KINDS, REFUSAL_MESSAGES, NOTICE_MESSAGES,
   refusalMessage, notEnabledMessage, featureDisabledMessage,
 } = require('./contract/request-policy.js');
 const { SPEC_FEATURES, TOP_LEVEL_KEYS } = require('./contract/spec-features.js');
@@ -127,7 +127,7 @@ function createSafeProjector({ profile, capabilities, services, operations }) {
   const REBUILD = {
     [CODES.UNKNOWN_OPERATION]: () => ({ message: `unknown operation (known: ${opIds.join(', ')})` }),
     [CODES.OPERATION_NOT_CALLABLE]: (error, opId) => {
-      if (!POLICY_ONLY_OPERATIONS.includes(opId)) return null;
+      if (!policyOnlyIn(profile.name).includes(opId)) return null;
       return { message: notCallableMessage(opId, opIds), details: { operation: opId, profile: profile.name, cell: ownData(profile.operations, opId) } };
     },
     [CODES.INVALID_INPUT]: (error, opId) => {

@@ -8,6 +8,7 @@ const OPERATIONS = Object.freeze([
   require('./spec-lint.js'),
   require('./spec-render.js'),
   require('./app-plan.js'),
+  require('./app-build.js'),
   require('./app-verify.js'),
   require('./app-read.js'),
   require('./app-teardown-plan.js'),
@@ -59,6 +60,11 @@ const IMPLEMENTATIONS = Object.freeze({
     require('../features/app/design-gaps.js');
   },
   'app.plan': () => {
+    require('../contract/app-spec.js');
+    require('../build/plan-run.js');
+  },
+  'app.build': () => {
+    require('../build/apply-run.js');
     require('../contract/app-spec.js');
     require('../build/plan-run.js');
   },

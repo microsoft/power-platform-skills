@@ -25,16 +25,23 @@ const { selectSummaryTables } = require('./ai-candidates.js');
 // the registry does not have is policy only (POLICY_ONLY_OPERATIONS below): the engine refuses a call to it as not callable; a
 // profile still decides it, so registering it later changes no profile. `app.read` reads an app back from the environment, so it has no spec to refuse.
 // The list is generated (./request-operations.js) from engine/operations/catalog/<id>.json, one file per operation.
-const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS } = require('./request-operations.js');
-// The request operations the engine does NOT register: names the policy decides for a host's own writer (today the Node command
-// line's build, data stage and teardown, which are entry scripts and not engine operations), and that no host can call through the
-// engine. A call to one is refused OPERATION_NOT_CALLABLE (not UNKNOWN_OPERATION: the name is known, it is just not callable here),
+const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, POLICY_ONLY_IN_PROFILE } = require('./request-operations.js');
+// The request operations the engine does NOT run: names the policy decides for a host's own writer, and that no host can call
+// through the engine. A call to one is refused OPERATION_NOT_CALLABLE (not UNKNOWN_OPERATION: the name is known, it is just not callable here),
 // describe() lists them apart (`policyOnly`), and every profile must say why each is not callable even where its cell is on
 // (policy.js), so an 'on' cell is never read as a promise the engine runs it. Registering one later removes it from here.
 // engine/operations/registry.js is the list of what is callable; scripts/tests/engine-profiles.test.js holds the two lists apart.
-// Generated beside REQUEST_OPERATIONS above: an operation whose catalogue file has no module (`policyOnly: true`).
-// The words of that refusal, one sentence for the full and the safe answer alike: `id` is one of POLICY_ONLY_OPERATIONS and
-// `callable` the registry's ids, both closed lists, so the safe answer may carry them.
+// Generated beside REQUEST_OPERATIONS above: POLICY_ONLY_OPERATIONS, the operations whose catalogue file has no module
+// (`policyOnly: true`), are policy only under every profile; POLICY_ONLY_IN_PROFILE, by profile name, the registered operations a
+// profile still decides as policy only (`policyOnly: [<profile>, …]`). app.build is one: the command line's build runs it in the
+// engine under 'local', and under 'hosting' it stays what it was before it was registered, a decision for a host's own writer.
+// A profile is known by its name only once createEngine has accepted it (engine/profiles/index.js lists the names), so a name is a key here.
+const policyOnlyIn = (profileName) => {
+  const own = Object.prototype.hasOwnProperty.call(POLICY_ONLY_IN_PROFILE, profileName) ? POLICY_ONLY_IN_PROFILE[profileName] : [];
+  return Object.freeze(REQUEST_OPERATIONS.filter((id) => POLICY_ONLY_OPERATIONS.includes(id) || own.includes(id)));
+};
+// The words of that refusal, one sentence for the full and the safe answer alike: `id` is one of the profile's policy-only names and
+// `callable` the ids the profile can call, both closed lists, so the safe answer may carry them.
 const notCallableMessage = (id, callable) => `'${id}' is decided by the request policy but is not an operation this engine runs: a host runs it through a writer of its own, and a call here does nothing (callable: ${callable.join(', ')})`;
 // A variant of an operation that a profile decides on its own: the same operation, taking a path the base operation does not. Each has a
 // cell in a profile's `operations` beside the operation's (`app.plan.changedOnly` is `app.plan` with `changedOnly: true`, which
@@ -43,7 +50,7 @@ const notCallableMessage = (id, callable) => `'${id}' is decided by the request 
 // app roles from an environment the caller names) are the authoring operations' two local seams. They are profile cells, not just
 // capabilities, so a profile that must never follow a caller-chosen folder or environment refuses them even when its host does
 // supply `files` or `environment` for other operations.
-const OPERATION_VARIANTS = Object.freeze(['app.plan.changedOnly', 'spec.lint.appDir', 'spec.render.envUrl']);
+const OPERATION_VARIANTS = Object.freeze(['app.plan.changedOnly', 'app.build.changedOnly', 'spec.lint.appDir', 'spec.render.envUrl']);
 const AUTHORING_ONLY = Object.freeze(['spec.validate', 'spec.lint', 'spec.render']);
 // Operations whose request carries no App Spec: the policy decides them on their operation and variant cells alone. Those that also
 // read no spec feature declare `features: 'none'` (create-with-profile.js admits that for this list and the authors only).
@@ -415,6 +422,6 @@ function decideRequest(profile, request) {
 }
 
 module.exports = {
-  REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, notCallableMessage, OPERATION_VARIANTS, AUTHORING_ONLY, NO_SPEC, RULES, RULE_CODES, KIND_CODE, KINDS, REFUSAL_MESSAGES, NOTICE_MESSAGES,
+  REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, POLICY_ONLY_IN_PROFILE, policyOnlyIn, notCallableMessage, OPERATION_VARIANTS, AUTHORING_ONLY, NO_SPEC, RULES, RULE_CODES, KIND_CODE, KINDS, REFUSAL_MESSAGES, NOTICE_MESSAGES,
   MAX_SAMPLE_ROWS_PER_TABLE, decideRequest, decideOperation, decideVariants, refusalMessage, notEnabledMessage, featureDisabledMessage,
 };

@@ -975,7 +975,7 @@ function installChild(configFile) {
   // which the barrier wrapper above tells as `permit` and its callbacks as `permit-dispatch` / `-withheld` / `-refused`. On the
   // engine route the barrier's withSendPermit is never called: every permit, managed or ordinary, enters the run's
   // runPublishPermit (engine/gates/dispatch-facets.js, reached through engine/gates/build-dispatch.js createBuildPermit and, for an
-  // ordinary dashboard, host/build-lease-ports.js ordinaryProducer.permit), which keeps the callbacks and calls them at the
+  // ordinary dashboard, engine/build/apply-lease-ports.js ordinaryProducer.permit), which keeps the callbacks and calls them at the
   // handoff the run admits. The same records are told here, at that entrance and as those callbacks are called — the run's own
   // checks still decide, over the same arguments, the callbacks only told before each runs, exactly as today's wrapper does.
   if (config.nodeBridge) {

@@ -10,6 +10,7 @@ Capabilities supplied by this host: `files`, `environment`, `external`, `browser
 | `spec.lint` | Validate and lint an App Spec (schema errors first, then authoring advice), without touching an environment. | no | `files` when appDir is given |
 | `spec.render` | Render an App Spec for review: the whole-app preview, form wireframes, or the design document. | no | `environment` when view is doc and envUrl is given |
 | `app.plan` | Plan a build of an App Spec (dry run): list what would be created or changed, without changing anything. | no | `files`; `environment` when the plan is live (options.livePlan is not false) |
+| `app.build` | Build an App Spec into an environment (apply): create or update what app.plan lists. | yes | `files`; `environment` |
 | `app.verify` | Verify a deployed app against its App Spec: report what is present, missing or could not be checked. | no | `environment`; `files` |
 | `app.read` | Read a deployed model-driven app back into an App Spec, and publish it with its page tree into the output folder. | files in the output folder | the host's ports, given with each call |
 | `app.teardown.plan` | Preview a teardown: list what removing an App Spec's app would delete, reading the environment and changing nothing. | no | the host's ports, given with each call |
@@ -42,10 +43,6 @@ Capabilities supplied by this host: `files`, `environment`, `external`, `browser
 | `page.upload` | Create, update or complete a generative page from its source file, publish it unless it is a draft, place it in an app's navigation when asked, and add it to a solution. | yes | `environment`; `files` |
 | `page.command` | Run one page command: list, download or describe pages, place a page in an app's navigation or take it out, delete a page, or prepare its compiler refresh. | yes | `environment`; `files` when the verb is download, types, prepare-compiler-refresh |
 | `configuration.recover` | Inspect, prepare or resolve the recovery of an interrupted default configuration create recorded in an app workspace; reads the environment with GETs only. | yes | `environment` |
-
-Decided by this profile but not callable through the engine (a host runs them through a writer of its own; a call is refused `OPERATION_NOT_CALLABLE`):
-
-- `app.build` — on: policy only: the command line's build (scripts/build-model-app.js) runs it, not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE
 
 ## `spec.validate`
 
@@ -92,6 +89,22 @@ Every App Spec feature the spec uses must be allowed (see the feature list below
 | `changedOnly` | boolean | no | plan the changed-only fast path |
 | `acknowledgeQuarantined` | string | no | the --acknowledge-quarantined-configuration value: the quarantine ids the maker accepts, as given |
 | `options` | object | yes | the build options of a dry run (phases, livePlan, approvals …), a closed list; apply is absent or false |
+
+## `app.build`
+
+Build an App Spec into an environment (apply): create or update what app.plan lists.
+
+Every App Spec feature the spec uses must be allowed (see the feature list below).
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `spec` | any | yes | the App Spec, migrated to schemaVersion 2 |
+| `env` | string | yes | the environment URL the build applies to |
+| `workspaceDir` | string | yes | the app workspace (journal, baseline, snapshot and lease are kept in it) |
+| `languageCode` | any | no | an explicit authoring language (LCID), when given |
+| `changedOnly` | boolean | no | apply through the changed-only fast path |
+| `acknowledgeQuarantined` | string | no | the --acknowledge-quarantined-configuration value: the quarantine ids the maker accepts, as given |
+| `options` | object | yes | the build options of an apply (phases, approvals …), a closed list; apply is true |
 
 ## `app.verify`
 

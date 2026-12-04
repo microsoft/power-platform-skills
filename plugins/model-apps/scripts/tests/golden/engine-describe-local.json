@@ -177,6 +177,57 @@
       }
     },
     {
+      "id": "app.build",
+      "summary": "Build an App Spec into an environment (apply): create or update what app.plan lists.",
+      "mutates": true,
+      "publishes": false,
+      "capabilities": [
+        "files",
+        "environment"
+      ],
+      "conditionalCapabilities": [],
+      "features": "spec",
+      "input": {
+        "type": "object",
+        "required": [
+          "spec",
+          "env",
+          "workspaceDir",
+          "options"
+        ],
+        "properties": {
+          "spec": {
+            "type": "any",
+            "description": "the App Spec, migrated to schemaVersion 2"
+          },
+          "env": {
+            "type": "string",
+            "description": "the environment URL the build applies to"
+          },
+          "workspaceDir": {
+            "type": "string",
+            "description": "the app workspace (journal, baseline, snapshot and lease are kept in it)"
+          },
+          "languageCode": {
+            "type": "any",
+            "description": "an explicit authoring language (LCID), when given"
+          },
+          "changedOnly": {
+            "type": "boolean",
+            "description": "apply through the changed-only fast path"
+          },
+          "acknowledgeQuarantined": {
+            "type": "string",
+            "description": "the --acknowledge-quarantined-configuration value: the quarantine ids the maker accepts, as given"
+          },
+          "options": {
+            "type": "object",
+            "description": "the build options of an apply (phases, approvals …), a closed list; apply is true"
+          }
+        }
+      }
+    },
+    {
       "id": "app.verify",
       "summary": "Verify a deployed app against its App Spec: report what is present, missing or could not be checked.",
       "mutates": false,
@@ -1560,11 +1611,5 @@
       "summary": "managed command bars (keyed commands)"
     }
   ],
-  "policyOnly": [
-    {
-      "id": "app.build",
-      "cell": "on",
-      "reason": "policy only: the command line's build (scripts/build-model-app.js) runs it, not an engine operation; a call to the engine is refused OPERATION_NOT_CALLABLE"
-    }
-  ]
+  "policyOnly": []
 }

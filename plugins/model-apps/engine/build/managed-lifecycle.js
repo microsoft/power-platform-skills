@@ -69,8 +69,8 @@ function settling(end, fn) {
  * @param {{publication: (sel: object) => object, takeOwner: (publication: Function, sel: object) => object,
  *   workspaces: (scope: object) => {register: Function, close: Function}, ordinary: Function, retire: () => void, store: () => object|null,
  *   live: () => boolean, bases: {provision: object, sdk: object}, operation: string, runManagedFeature: (args: object, reclaim?: Function|null) => Promise<object>, effects?: Function}} parts - the lease publication's members
- *   (build-lease-ports.js createLeasePublication), the build's latched store, the lease's liveness, its two base SDKs and
- *   the maker's kind its base workspaces are registered under, the real `runManagedFeature` the runners call, and the lease's workflow effect entrance (`effects`, build-lease-ports.js runEffect) a keyed apply sends through.
+ *   (apply-lease-ports.js createLeasePublication), the build's latched store, the lease's liveness, its two base SDKs and
+ *   the maker's kind its base workspaces are registered under, the real `runManagedFeature` the runners call, and the lease's workflow effect entrance (`effects`, apply-lease-ports.js runEffect) a keyed apply sends through.
  *   `reclaimWorkspace(op, family, rowId, ...given)` (an attempt lease's only, build-root-leases.js) runs one private reclaim operation; a reclaim it was not composed with is refused. `ordinary` (an ordinary publish's registration, which no managed
  *   attempt runs) is handed back unchanged, so the root holds nothing of the publication but what this answers.
  * @returns {Readonly<{producer: Function, workspaces: (scope: object) => Readonly<{register: Function, close: Function, runFeature: Function}>,
