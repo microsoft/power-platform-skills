@@ -485,7 +485,7 @@ function finishEscape(open, head, wholeLength) {
 //     (https://nodejs.org/api/util.html#utilinspectobject-options):
 //       body: 'Rejected bearer syntheticHeaderPartNotA'... 9876 more characters        body: \u001b[32m'Rejected bearer syntheticHe'\u001b[39m... 1 more character
 //     with `"` or a backtick for the quote when the string holds a `'`;
-//   - a text cut to a length by hand ends with an ellipsis: `...` (the plugin's own `briefReason`, host/entity-provision.js, cuts a platform message to 297 characters and adds it), or `…`.
+//   - a text cut to a length by hand ends with an ellipsis: `...` (the plugin's own `briefReason`, lib/entity-provision.js, cuts a platform message to 297 characters and adds it), or `…`.
 // Only an item that can begin one of them is looked at, and only while a needle is being read; the codes after a quote are read once, by the one quote before them, so the look costs no more than the text.
 function cutsHere(text, at) {
   const unit = text.charCodeAt(at);
