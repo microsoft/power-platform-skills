@@ -17,14 +17,17 @@
 //   readOnlyHttpClient, isRestrictedSolution, guardDeclarationsOf, legacyConfigurationArtifacts, checkLegacyConfigurationPair,
 //   isLegacyCopyRefusal, hasUnsyncedEdits, disposeSdk
 //                     the functions of those names, called with the arguments the script called them with
+//   draftKinds        () => the SDK artifact type of each receipt root kind whose workspace copy a build fetches over, as the host read
+//                     it from the kind table once
 //   resolvePath, joinPath, dirname, basename
-//                     path work of the host's platform
+//                     path work of the host's platform, each handed ONE producer of its arguments, `() => [...args]`: the host takes its
+//                     platform's function first and only then calls the producer, so a function the producer's own calls replace is not
+//                     the one used (the order of `path.join(path.resolve(dir), name)`)
 //   exists(path), readText(file) (utf8; throws as a file read does, its `code` kept), readdirRecursive(dir) (every entry name below
 //   `dir`; throws as a listing does, ENOENT kept)
 //   workspaceStorage(dir), readOnlySdk(storage, origin)
 //                     the workspace storage the build uses, and an SDK over it that can only compare a copy with its snapshot
-//   httpClient(origin), warn(text)
-//                     the default HTTP client and warning sink, when the caller hands none
+//   httpClient(origin) the default Dataverse client of the engine operation, which hands it in as a default (the command line hands its own)
 const { portsOnUse } = require('../../support/required-ports.js');
 const { USAGE, UsageError, argumentsOf } = require('./configuration-recovery-arguments.js');
 const { CONFIGURATION_RECOVER_PORTS } = require('../../contract/configuration-recover-ports.js');
@@ -34,8 +37,9 @@ const API_ROOT = '/api/data/v9.0';
 
 const lower = (s) => String(s).toLowerCase();
 
-// Every host member is a function, taken where it is used (engine/contract/configuration-recover-ports.js says what each is).
-const ON_USE = Object.freeze(Object.fromEntries(CONFIGURATION_RECOVER_PORTS.environment.map((member) => [member, null])));
+// Every host member the rules use is a function, taken where it is used (engine/contract/configuration-recover-ports.js says what each
+// is). The default client is not among them: whoever runs the rules hands it in (runRecoveryLine's `defaults`).
+const ON_USE = Object.freeze(Object.fromEntries(CONFIGURATION_RECOVER_PORTS.environment.filter((member) => member !== 'httpClient').map((member) => [member, null])));
 // What each entry uses.
 const READ_PORTS = ['bindings', 'artifacts', 'plan', 'state', 'kindTable', 'isRestrictedSolution'];
 const INTENT = ['artifacts', 'plan', 'kindTable'];
@@ -106,8 +110,13 @@ function createConfigurationRecoveryRun(host) {
   // readDefaultConfigurationRow / readAllPages, configuration-create-plan captureConfigurationBaseline), so recovery and the build
   // judge one row the same way. A value row's or a connection reference's private column is read by the exact-id read as the build's
   // verification reads it, kept in memory only and dropped by the public projection; the child list leaves it out of the query.
-  function readPortsOver(dataverse, { solutionUniqueName }) {
+  function readPortsOver(dataverse, options) {
     const ports = take(...READ_PORTS);
+    return readPortsWith(ports, dataverse, options);
+  }
+
+  // The options are read once the ports are taken, as the parameter the script destructured (so a missing one throws its TypeError).
+  function readPortsWith(ports, dataverse, { solutionUniqueName }) {
     const KT = ports.kindTable();
     const { bindings, artifacts, plan, state } = ports;
     let componentTypes = null;
@@ -176,8 +185,12 @@ function createConfigurationRecoveryRun(host) {
   // declaration names today (verifiedParentOf); without that it is never assumed, since a declaration that now names another parent asks
   // for another intent. Answers null when the declaration is gone, no longer compiles, or names a parent not so verified: recovery then
   // refuses `configuration-create-intent-changed`.
-  function currentIntentOf(spec, unit, { bindings, solution, parentId }) {
+  function currentIntentOf(spec, unit, options) {
     const ports = take(...INTENT);
+    return intentWith(ports, spec, unit, options);
+  }
+
+  function intentWith(ports, spec, unit, { bindings, solution, parentId }) {
     try {
       const KT = ports.kindTable();
       const rootRow = unit.rows.find((r) => r.id === unit.root.id);
@@ -209,30 +222,54 @@ function createConfigurationRecoveryRun(host) {
 
   /**
    * One recovery command over parsed flags ({ positional, flags } as lib/dataverse-auth.js parseArgs answers them), answering
-   * { ok, payload, leased } without printing: `leased` is whether the build lease was taken (a receipt may then have changed).
-   *   deps.httpClient(origin) -> { get(url) }   the raw client (default: the host's); wrapped read-only before any use
-   *   deps.warn(text), deps.invalidate(dir), deps.leaseDeps, deps.owner   seams
+   * { ok, payload } without printing. See runRecoveryLine for `deps`, `defaults` and `track`.
    */
-  async function runRecovery(positional, flags, deps = {}) {
-    const ports = take(...RUN);
-    return run(ports, deps, () => argumentsOf(positional, flags, ports.dataverseOrigin));
+  async function runRecovery(positional, flags, deps = {}, defaults = {}, track = {}) {
+    return runRecoveryLine(() => ({ positional, flags }), deps, defaults, track);
   }
 
-  async function run(ports, deps, parse) {
+  /**
+   * One recovery command, answering { ok, payload } without printing. `read()` answers the command line as { positional, flags }; it
+   * is called once the seams are taken, inside the command's own guard, so what it throws is answered as the command answers its own
+   * refusals (a usage error with the usage line, a coded error as a refusal with its code; anything else is thrown on).
+   *   deps.httpClient(origin) -> { get(url) }   the raw client; wrapped read-only before any use
+   *   deps.warn(text), deps.invalidate(dir), deps.leaseDeps, deps.owner   seams
+   *   defaults.httpClient, defaults.warn        what stands for a seam the caller hands none of
+   *   track.leased  set true the moment the build lease is asked for: from then on its library may have written (it makes a missing
+   *                 workspace, and takes over a lock whose owner is gone), so a receipt, a quarantine pair or the lock may have changed
+   */
+  async function runRecoveryLine(read, deps = {}, defaults = {}, track = {}) {
+    const ports = take(...RUN);
+    return run(ports, deps, defaults, track, () => {
+      const { positional, flags } = read();
+      return argumentsOf(positional, flags, ports.dataverseOrigin, (given) => locate(ports, given));
+    });
+  }
+
+  // The App Spec and the workspace the flags name: `--spec @<app-folder>/app-spec.json` or `--app-dir`, and the build's workspace
+  // (`<app-folder>/.maker-workspace` unless --workspace names another).
+  function locate({ resolvePath, joinPath, dirname }, flags) {
+    const specPath = flags.spec
+      ? resolvePath(() => [flags.spec.startsWith('@') ? flags.spec.slice(1) : flags.spec])
+      : joinPath(() => [resolvePath(() => [flags['app-dir']]), 'app-spec.json']);
+    const workspaceDir = resolvePath(() => [flags.workspace || joinPath(() => [dirname(() => [specPath]), '.maker-workspace'])]);
+    return { specPath, workspaceDir };
+  }
+
+  async function run(ports, deps, defaults, track, parse) {
     const {
       artifacts, bindings, state, recovery, receiptKindTable, kindTable, halt, readJsonArg, migrateAppSpec, appUniqueName, withAppBuildLease,
       buildLockName, readOnlyHttpClient, guardDeclarationsOf, legacyConfigurationArtifacts, checkLegacyConfigurationPair, isLegacyCopyRefusal,
-      hasUnsyncedEdits, disposeSdk, resolvePath, joinPath, dirname, basename, exists, readText, readdirRecursive, workspaceStorage, readOnlySdk,
+      hasUnsyncedEdits, disposeSdk, resolvePath, joinPath, basename, exists, readText, readdirRecursive, workspaceStorage, readOnlySdk, draftKinds,
     } = ports;
     const RECEIPT_KT = receiptKindTable();
     const d = {
-      httpClient: deps.httpClient || ports.httpClient,
-      warn: deps.warn || ports.warn,
+      httpClient: deps.httpClient || defaults.httpClient,
+      warn: deps.warn || defaults.warn,
       invalidate: deps.invalidate,
       leaseDeps: deps.leaseDeps,
       owner: deps.owner,
     };
-    let leased = false;
 
     // A GET-only Dataverse reader over the plugin's az-token client. The client is made on the first read, so a resolution that reads
     // nothing (defer, cancel-unsent, quarantine) never asks for a token. Every write method is refused by readOnlyHttpClient before it
@@ -282,17 +319,6 @@ function createConfigurationRecoveryRun(host) {
       return { parentId: lower(observed.public.schemaName) === lower(named) ? recorded : null };
     }
 
-    // The App Spec and the workspace the flags name: `--spec @<app-folder>/app-spec.json` or `--app-dir`, and the build's workspace
-    // (`<app-folder>/.maker-workspace` unless --workspace names another).
-    function located(args) {
-      const { flags } = args;
-      const specPath = flags.spec
-        ? resolvePath(flags.spec.startsWith('@') ? flags.spec.slice(1) : flags.spec)
-        : joinPath(resolvePath(flags['app-dir']), 'app-spec.json');
-      const workspaceDir = resolvePath(flags.workspace || joinPath(dirname(specPath), '.maker-workspace'));
-      return { ...args, specPath, workspaceDir };
-    }
-
     function readSpec(specPath) {
       let raw;
       try {
@@ -307,7 +333,7 @@ function createConfigurationRecoveryRun(host) {
     // a JSON error names the file only and readDeploymentBindings' errors name entries, never values. A UTF-8 BOM is dropped first.
     function readBindings(file, spec) {
       if (typeof file !== 'string') return { environmentVariables: new Map(), connectionReferences: new Map() };
-      const at = resolvePath(file);
+      const at = resolvePath(() => [file]);
       let text;
       try {
         text = readText(at);
@@ -347,7 +373,9 @@ function createConfigurationRecoveryRun(host) {
       return async () => {
         const storage = workspaceStorage(workspaceDir);
         for (const { folder, id } of legacyConfigurationArtifacts(storage)) await checkLegacyConfigurationPair(storage, folder, id);
-        const type = unit && unit.root ? draftTypeOf(unit.root.kind) : undefined;
+        // The SDK artifact type of a Custom API's or duplicate rule's root, whose workspace copy a build fetches over (configuration-artifacts
+        // refuseLocalDraft). The two sensitive kinds are never kept in a workspace by this version; their copies are the legacy pairs above.
+        const type = unit && unit.root ? draftKinds()[unit.root.kind] : undefined;
         // The compare's read-only instance is ended once it answers: until disposed it keeps its storage claim (engine/transport/sdk-lifetime.js).
         const sdk = type && holdsCopyFileOf(workspaceDir, unit.root.id) ? readOnlySdk(storage, origin) : null;
         let unsynced = false;
@@ -366,12 +394,6 @@ function createConfigurationRecoveryRun(host) {
       };
     }
 
-    // The SDK artifact type of each receipt root kind whose workspace copy a build fetches over (configuration-artifacts refuseLocalDraft).
-    // The two sensitive kinds are never kept in a workspace by this version; their copies are the legacy pairs checked above.
-    function draftTypeOf(kind) {
-      return kind === 'custom-api' || kind === 'duplicate-rule' ? kindTable()[kind].bindingKind : undefined;
-    }
-
     // Does the workspace hold any file of the root's copy (`<type folder>/<id>.json` or `.metadata/<type folder>/<id>.meta.json`), e.g.
     //   .maker-workspace/custom-apis/3a1702cb-....json  and  .maker-workspace/.metadata/custom-apis/3a1702cb-....meta.json
     // With none there is no draft to keep, and the SDK is not asked: over a workspace a build never initialised (no manifest.json, as
@@ -387,7 +409,7 @@ function createConfigurationRecoveryRun(host) {
         throw error;
       }
       const wanted = new Set([`${id}.json`, `${id}.meta.json`].map((n) => n.toLowerCase()));
-      return names.some((n) => wanted.has(basename(String(n)).toLowerCase()));
+      return names.some((n) => wanted.has(basename(() => [String(n)]).toLowerCase()));
     }
 
     function inspectedUnitOf(inspection) {
@@ -535,13 +557,11 @@ function createConfigurationRecoveryRun(host) {
     async function withLease(args, spec, fn) {
       const app = appUniqueName(spec);
       try {
-        return await withAppBuildLease({ workspaceDir: args.workspaceDir, appUniqueName: app, warn: d.warn, ...(d.owner ? { owner: d.owner } : {}) }, () => {
-          leased = true;
-          return fn();
-        });
+        track.leased = true;
+        return await withAppBuildLease({ workspaceDir: args.workspaceDir, appUniqueName: app, warn: d.warn, ...(d.owner ? { owner: d.owner } : {}) }, fn);
       } catch (error) {
         if (error && error.code === 'build-locked') {
-          const lock = joinPath(args.workspaceDir, buildLockName(app));
+          const lock = joinPath(() => [args.workspaceDir, buildLockName(app)]);
           throw halt('configuration-create-state-busy', { reason: `its lock ${lock} is held by another build, teardown or recovery of this app, or its owner could not be proved gone` });
         }
         throw error;
@@ -550,19 +570,19 @@ function createConfigurationRecoveryRun(host) {
 
     let args;
     try {
-      args = located(parse());
+      args = parse();
       const spec = readSpec(args.specPath);
-      if (args.command === 'inspect') return { ok: true, payload: await inspect(args, spec), leased };
-      if (args.quarantine) return { ...(await quarantine(args, spec)), leased };
-      return { ...(await resolveUnit(args, spec)), leased };
+      if (args.command === 'inspect') return { ok: true, payload: await inspect(args, spec) };
+      if (args.quarantine) return await quarantine(args, spec);
+      return await resolveUnit(args, spec);
     } catch (error) {
-      if (error instanceof UsageError) return { ok: false, payload: { ok: false, error: `${error.message}\n${USAGE}` }, leased };
-      if (halted(error)) return { ok: false, payload: refusal(args ? args.command : null, error), leased };
+      if (error instanceof UsageError) return { ok: false, payload: { ok: false, error: `${error.message}\n${USAGE}` } };
+      if (halted(error)) return { ok: false, payload: refusal(args ? args.command : null, error) };
       throw error;
     }
   }
 
-  return { runRecovery, readPortsOver, currentIntentOf };
+  return { runRecovery, runRecoveryLine, readPortsOver, currentIntentOf };
 }
 
 module.exports = { createConfigurationRecoveryRun };

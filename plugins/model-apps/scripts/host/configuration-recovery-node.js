@@ -1,51 +1,42 @@
 'use strict';
 // The Node host of the configuration recovery command's rules (engine/features/configuration/configuration-recovery-run.js), for the
-// command line (scripts/configuration-recovery.js) and the engine operation configuration.recover (scripts/modelapps.js). It holds
-// what the command has always taken, each the way it took it:
-//   - the modules and functions the command required when it loaded, required here when this module loads (the command requires it
-//     as it loads): the functions it destructured are handed as `(...args) => fn(...args)`, each called on nothing as it was; the
-//     configuration modules it kept whole are handed as suppliers of the module, so each member is read off it at the call; the plan's
-//     two kind tables and the state module's halt are read here once, as the command read them;
-//   - what it required at a use (lib/maker-sdk.js, host/node/workspace-upgrade.js, lib/sdk-http-client.js, host/node-transport.js),
-//     required at that same use;
-//   - node:path and node:fs, each function looked up at the call;
-//   - the default warning sink, which reads process.stderr.write at the warning.
-const fs = require('node:fs');
-const path = require('node:path');
-const { readJsonArg, dataverseOrigin } = require('../lib/dataverse-auth.js');
-const { migrateAppSpec } = require('../lib/app-spec.js');
-const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
-const { withAppBuildLease, buildLockName } = require('../lib/app-operation-lease.js');
-const { readOnlyHttpClient } = require('../../engine/support/readonly-operations.js');
-const { isRestrictedSolution } = require('../../engine/managed/system-solutions.js');
-const A = require('../lib/configuration-artifacts.js');
-const B = require('../lib/configuration-create-bindings.js');
-const P = require('../lib/configuration-create-plan.js');
-const S = require('../lib/configuration-create-state.js');
-const R = require('../lib/configuration-create-recovery.js');
-const { createDeclarationsOf } = require('../lib/configuration-create-guard.js');
-const { legacyConfigurationArtifacts, checkLegacyConfigurationPair, isLegacyCopyRefusal } = require('../lib/workspace-configuration-memory.js');
-const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
-const { disposeSdk } = require('../../engine/transport/sdk-lifetime.js');
+// command line (scripts/configuration-recovery.js) and the engine operation configuration.recover (scripts/modelapps.js).
+//
+// The command line owns what it takes: it requires its modules as it always did and reads the plan's two kind tables, the state
+// module's halt and the two draft kinds when it loads, then hands them here (`recoveryHost(captures)`), with the `require` of its own
+// module. So a command line loaded afresh (a new module instance) takes what IT loaded, and the modules it required at a use
+// (lib/maker-sdk.js, host/node/workspace-upgrade.js, lib/sdk-http-client.js, host/node-transport.js) are required by it, at that same
+// use, with its own specifiers. Each function it destructured is handed on as `(...args) => fn(...args)`, called on nothing as it was;
+// each configuration module it kept whole is handed as a supplier of the module, so each member is read off it at the call; node:path's
+// functions are taken at the call, BEFORE the producer of their arguments runs (the order of `path.join(path.resolve(dir), name)`).
+//
+// The engine operation runs over the host of the command line as it is loaded now (registeredRecoveryHost), never over a copy kept
+// from an earlier load.
 
-const KT = P.CONFIGURATION_CREATE_KIND_TABLE;
-const RECEIPT_KT = P.CONFIGURATION_CREATE_RECEIPT_KIND_TABLE;
-const halt = S.configurationCreateHalt;
+// The host the command line registered when it loaded; it registers again whenever it is loaded again.
+let registered = null;
 
-// An SDK over the durable workspace that can only compare a copy with its snapshot (diffArtifact reads the two files of an initialised
-// workspace). Its storage refuses every write and delete and its client refuses every request, so nothing it is asked can fetch over,
-// rewrite or discard a draft, or reach the environment. A folder an earlier version of the plugin wrote is upgraded by the SDK the first
-// time it is read; that upgrade stays in memory (host/node/workspace-upgrade.js overlayStorage), so the copy is compared, never refused
-// for it, and the folder is left as it was.
-function readOnlySdkOver(storage, origin) {
-  const { createMakerSdk } = require('../lib/maker-sdk.js');
-  const refused = (what) => async () => { throw new Error(`configuration recovery compares workspace copies only: ${what} refused`); };
-  const readOnly = require('./node/workspace-upgrade.js').overlayStorage(storage, { refuse: (member) => refused(`workspace ${member}`)() });
-  return createMakerSdk({ workspaceStorage: readOnly, instanceUrl: origin, httpClient: { request: refused('a service request'), send: refused('a service request') } });
-}
+/**
+ * The recovery rules' host over the command line's captures (see the rules for each member's contract).
+ * @param {object} c what scripts/configuration-recovery.js took when it loaded, and its `require`
+ */
+function recoveryHost(c) {
+  const { fs, path, load, readJsonArg, dataverseOrigin, migrateAppSpec, appUniqueName, withAppBuildLease, buildLockName, readOnlyHttpClient,
+    isRestrictedSolution, A, B, P, S, R, createDeclarationsOf, legacyConfigurationArtifacts, checkLegacyConfigurationPair, isLegacyCopyRefusal,
+    hasUnsyncedEdits, disposeSdk, KT, RECEIPT_KT, halt, DRAFT_TYPE_OF } = c;
 
-/** The recovery rules' host (see engine/features/configuration/configuration-recovery-run.js for each member's contract). */
-function recoveryHost() {
+  // An SDK over the durable workspace that can only compare a copy with its snapshot (diffArtifact reads the two files of an initialised
+  // workspace). Its storage refuses every write and delete and its client refuses every request, so nothing it is asked can fetch over,
+  // rewrite or discard a draft, or reach the environment. A folder an earlier version of the plugin wrote is upgraded by the SDK the
+  // first time it is read; that upgrade stays in memory (host/node/workspace-upgrade.js overlayStorage), so the copy is compared, never
+  // refused for it, and the folder is left as it was.
+  function readOnlySdkOver(storage, origin) {
+    const { createMakerSdk } = load('./lib/maker-sdk.js');
+    const refused = (what) => async () => { throw new Error(`configuration recovery compares workspace copies only: ${what} refused`); };
+    const readOnly = load('./host/node/workspace-upgrade.js').overlayStorage(storage, { refuse: (member) => refused(`workspace ${member}`)() });
+    return createMakerSdk({ workspaceStorage: readOnly, instanceUrl: origin, httpClient: { request: refused('a service request'), send: refused('a service request') } });
+  }
+
   return {
     artifacts: () => A,
     bindings: () => B,
@@ -69,21 +60,34 @@ function recoveryHost() {
     isLegacyCopyRefusal: (...args) => isLegacyCopyRefusal(...args),
     hasUnsyncedEdits: (...args) => hasUnsyncedEdits(...args),
     disposeSdk: (...args) => disposeSdk(...args),
-    resolvePath: (...args) => path.resolve(...args),
-    joinPath: (...args) => path.join(...args),
-    dirname: (p) => path.dirname(p),
-    basename: (p) => path.basename(p),
+    // A call expression takes its function before it evaluates its arguments: `path.join` is read here, then the producer runs.
+    resolvePath: (produce) => path.resolve(...produce()),
+    joinPath: (produce) => path.join(...produce()),
+    dirname: (produce) => path.dirname(...produce()),
+    basename: (produce) => path.basename(...produce()),
+    draftKinds: () => DRAFT_TYPE_OF,
     exists: (p) => fs.existsSync(p),
     readText: (file) => fs.readFileSync(file, 'utf8'),
     readdirRecursive: (dir) => fs.readdirSync(dir, { recursive: true }),
     workspaceStorage: (dir) => {
-      const { createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+      const { createNodeWorkspaceStorage } = load('./lib/maker-sdk.js');
       return createNodeWorkspaceStorage(dir);
     },
     readOnlySdk: (storage, origin) => readOnlySdkOver(storage, origin),
-    httpClient: (origin) => require('../lib/sdk-http-client.js').createAzHttpClient(origin, require('./node-transport.js').nodeTransport(origin)),
-    warn: (text) => process.stderr.write(`⚠ ${text}\n`),
+    httpClient: (origin) => load('./lib/sdk-http-client.js').createAzHttpClient(origin, load('./host/node-transport.js').nodeTransport(origin)),
   };
 }
 
-module.exports = { recoveryHost };
+/** Called by the command line as it loads: the host the engine operation runs over from now on. */
+function registerRecoveryHost(host) {
+  registered = host;
+}
+
+/** The host of the command line as it is loaded now (loading it, if nothing has yet). */
+function registeredRecoveryHost() {
+  require('../configuration-recovery.js');
+  if (registered === null) throw new Error('configuration recovery: the command line registered no host');
+  return registered;
+}
+
+module.exports = { recoveryHost, registerRecoveryHost, registeredRecoveryHost };

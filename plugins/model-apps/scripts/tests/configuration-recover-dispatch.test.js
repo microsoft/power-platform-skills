@@ -16,8 +16,13 @@ const { undeclared } = require('../../engine/contract/result-schema.js');
 
 const SCENARIOS = ['lost@3', '429@5', '500@8'];
 const FORMS = ['no command', 'two commands', '--help', 'unknown option', '--app-dir with no value', '--app-dir blank', '--app-dir=value form',
-  '--spec form', '--app-dir repeated (last wins)', '--env with a path', 'inspect --unit', 'prepare no env', 'resolve a wrong token',
-  'resolve --accept-current-private-state=yes', 'quarantine without acknowledgment', 'quarantine of a valid receipt'];
+  '--spec form', '--app-dir repeated (last wins)', '--env with a path', 'inspect --unit', 'prepare no env', 'quarantine without acknowledgment',
+  'quarantine of a valid receipt'];
+// Refused at the operation's admission on the dispatcher's route, where the command line reads on and refuses (or runs) later: a token
+// that is not one prepare prints, and a value given to a switch (the input is `true`, the one value the command line reads a switch
+// as). Each is INVALID_INPUT with nothing read, written or leased; each names the input it refuses.
+const ADMITTED = { 'resolve a wrong token': 'approvalToken', 'resolve --accept-current-private-state=yes': 'acceptCurrentPrivateState',
+  'quarantine-unreadable --acknowledge-unknown-dispatch=yes': 'acknowledgeUnknownDispatch' };
 const PINNED = ['status', 'requests', 'effects', 'files'];
 
 const op = OPERATIONS.find((o) => o.id === 'configuration.recover');
@@ -33,13 +38,19 @@ const same = (now, was, where) => {
 
 test('the dispatcher route answers what the command line answered: the sampled faults, argument forms, quarantine and lease', async () => {
   const golden = JSON.parse(fs.readFileSync(GOLDEN, 'utf8'));
-  const { golden: now, leaked } = await recordAll({ route: 'dispatch', scenarios: SCENARIOS, forms: FORMS, extras: true });
+  const { golden: now, leaked } = await recordAll({ route: 'dispatch', scenarios: SCENARIOS, forms: [...FORMS, ...Object.keys(ADMITTED)], extras: true });
   assert.deepEqual(leaked, []);
   for (const name of SCENARIOS) {
     assert.equal(now.scenarios[name].length, golden.scenarios[name].length, `${name}: the runs`);
     now.scenarios[name].forEach((run, i) => same(run, golden.scenarios[name][i], `${name} run ${i}`));
   }
   for (const name of FORMS) same(now.arguments[name], golden.arguments[name], name);
+  for (const [name, member] of Object.entries(ADMITTED)) {
+    const { parsed, status, requests, effects } = now.arguments[name];
+    assert.equal(status, 1, name);
+    assert.deepEqual([parsed.error.code, parsed.error.outcome, requests, effects], ['INVALID_INPUT', 'nothing', [], []], name);
+    assert.ok(parsed.error.message.includes(member), `${name}: ${parsed.error.message}`);
+  }
   now.quarantine.runs.forEach((run, i) => same(run, golden.quarantine.runs[i], `quarantine run ${i}`));
   same(now.lease.held, golden.lease.held, 'lease held');
   same(now.lease.gone, golden.lease.gone, 'lease gone');

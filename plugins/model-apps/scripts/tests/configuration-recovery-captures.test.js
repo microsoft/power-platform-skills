@@ -149,11 +149,32 @@ test('the recovery command takes what it took, at the moment it took it, on the 
   // In the load moment a module the command loads lazily reads its exports during the run; when a module loads is not what is pinned.
   delete answers.load.reads;
   if (RECORD) {
-    fs.writeFileSync(FIXTURE, `${JSON.stringify(answers, null, 2)}\n`);
+    const kept = fs.existsSync(FIXTURE) ? JSON.parse(fs.readFileSync(FIXTURE, 'utf8')) : {};
+    fs.writeFileSync(FIXTURE, `${JSON.stringify({ ...kept, ...answers }, null, 2)}\n`);
     return;
   }
   const recorded = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
   for (const moment of ['load', 'run']) {
     for (const part of moment === 'run' ? ['reads', 'calls', 'locked', 'outcomes'] : ['calls', 'locked', 'outcomes']) assert.deepEqual(answers[moment][part], recorded[moment][part], `${moment} ${part}`);
   }
+});
+
+// A function replaced DURING a run (helpers/configuration-recovery-restores-probe.js says each case): the flag check handed a fresh,
+// mutable declaration on each call, and its coded refusal answered as the command's; each node:path function taken before its arguments
+// are evaluated; the draft kinds read when the command loads; what it requires at a use required through its own `require`; and a
+// command loaded again running what it loaded. Values and identities only, recorded from the code before the rules moved.
+test('the recovery command takes each function before its arguments, and what it loads at a use through its own require', () => {
+  const r = spawnSync(process.execPath, [path.join(__dirname, 'helpers', 'configuration-recovery-restores-probe.js')], {
+    cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  const restores = JSON.parse(r.stdout);
+  if (RECORD) {
+    const kept = fs.existsSync(FIXTURE) ? JSON.parse(fs.readFileSync(FIXTURE, 'utf8')) : {};
+    fs.writeFileSync(FIXTURE, `${JSON.stringify({ ...kept, restores }, null, 2)}\n`);
+    return;
+  }
+  const recorded = JSON.parse(fs.readFileSync(FIXTURE, 'utf8')).restores;
+  for (const part of Object.keys(recorded)) assert.deepEqual(restores[part], recorded[part], part);
+  assert.deepEqual(Object.keys(restores), Object.keys(recorded));
 });

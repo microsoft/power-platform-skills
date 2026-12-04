@@ -29,16 +29,44 @@
 // `{ ok: false, code, retry: 'never', error, unitId?, rootId?, rootKind?, reason?, nextStep? }`. A completed resolution is NOT a build
 // success: it exits 1 with `code: 'configuration-create-reconciled'`, and the next build is a fresh invocation.
 
-const { parseArgs, validateFlags, emitResult } = require('./lib/dataverse-auth.js');
-const { FLAG_RULES, usageFailure } = require('../engine/features/configuration/configuration-recovery-arguments.js');
+const fs = require('node:fs');
+const path = require('node:path');
+const { parseArgs, validateFlags, readJsonArg, emitResult, dataverseOrigin } = require('./lib/dataverse-auth.js');
+const { migrateAppSpec } = require('./lib/app-spec.js');
+const { appUniqueName } = require('../engine/contract/app-unique-name.js');
+const { withAppBuildLease, buildLockName } = require('./lib/app-operation-lease.js');
+const { readOnlyHttpClient } = require('../engine/support/readonly-operations.js');
+const { isRestrictedSolution } = require('../engine/managed/system-solutions.js');
+const A = require('./lib/configuration-artifacts.js');
+const B = require('./lib/configuration-create-bindings.js');
+const P = require('./lib/configuration-create-plan.js');
+const S = require('./lib/configuration-create-state.js');
+const R = require('./lib/configuration-create-recovery.js');
+const { createDeclarationsOf } = require('./lib/configuration-create-guard.js');
+const { legacyConfigurationArtifacts, checkLegacyConfigurationPair, isLegacyCopyRefusal } = require('./lib/workspace-configuration-memory.js');
+const { hasUnsyncedEdits } = require('../engine/support/unsynced-edits.js');
+const { disposeSdk } = require('../engine/transport/sdk-lifetime.js');
+const { FLAG_RULES, UsageError } = require('../engine/features/configuration/configuration-recovery-arguments.js');
 const { createConfigurationRecoveryRun } = require('../engine/features/configuration/configuration-recovery-run.js');
-const { recoveryHost } = require('./host/configuration-recovery-node.js');
+const { recoveryHost, registerRecoveryHost } = require('./host/configuration-recovery-node.js');
 
-// The command's rules run in the engine (engine/features/configuration/configuration-recovery-run.js) over this Node host, which holds
-// what the command has always required and how it read each (scripts/host/configuration-recovery-node.js). The command line calls the
-// rules directly, not the engine operation configuration.recover (scripts/modelapps.js serves that), so starting the command loads no
-// more than it did.
-const recovery = createConfigurationRecoveryRun(recoveryHost());
+const KT = P.CONFIGURATION_CREATE_KIND_TABLE;
+const RECEIPT_KT = P.CONFIGURATION_CREATE_RECEIPT_KIND_TABLE;
+const halt = S.configurationCreateHalt;
+// The SDK artifact type of each receipt root kind whose workspace copy a build fetches over (configuration-artifacts refuseLocalDraft).
+const DRAFT_TYPE_OF = Object.freeze({ 'custom-api': KT['custom-api'].bindingKind, 'duplicate-rule': KT['duplicate-rule'].bindingKind });
+
+// The command's rules run in the engine (engine/features/configuration/configuration-recovery-run.js) over a Node host made of what this
+// command took above and its own `require`, for what it requires at a use (scripts/host/configuration-recovery-node.js). The command line
+// calls the rules directly, not the engine operation configuration.recover (scripts/modelapps.js serves that, over the host registered
+// here), so starting the command loads no more than it did.
+const host = recoveryHost({
+  fs, path, load: (specifier) => require(specifier), readJsonArg, dataverseOrigin, migrateAppSpec, appUniqueName, withAppBuildLease, buildLockName,
+  readOnlyHttpClient, isRestrictedSolution, A, B, P, S, R, createDeclarationsOf, legacyConfigurationArtifacts, checkLegacyConfigurationPair,
+  isLegacyCopyRefusal, hasUnsyncedEdits, disposeSdk, KT, RECEIPT_KT, halt, DRAFT_TYPE_OF,
+});
+registerRecoveryHost(host);
+const recovery = createConfigurationRecoveryRun(host);
 
 // The four reads lib/configuration-create-recovery.js accepts, over a GET-only Dataverse reader (see the rules for each read).
 function readPortsOver(dataverse, options) {
@@ -57,11 +85,17 @@ function currentIntentOf(spec, unit, options) {
  *   deps.warn(text), deps.invalidate(dir), deps.leaseDeps, deps.owner   seams for tests
  */
 async function runRecoveryCommand(argv, deps = {}) {
-  const flagError = validateFlags(argv, FLAG_RULES);
-  if (flagError) return usageFailure(flagError);
-  const { positional, flags } = parseArgs(argv);
-  const { ok, payload } = await recovery.runRecovery(positional, flags, deps);
-  return { ok, payload };
+  const defaults = {
+    httpClient: (origin) => require('./lib/sdk-http-client.js').createAzHttpClient(origin, require('./host/node-transport.js').nodeTransport(origin)),
+    warn: (text) => process.stderr.write(`⚠ ${text}\n`),
+  };
+  // The flags are checked inside the rules' guard, each time against a fresh declaration of the command's flags, as the command always
+  // declared them: a refusal the check throws with a code is the command's refusal, one without is thrown on.
+  return recovery.runRecoveryLine(() => {
+    const flagError = validateFlags(argv, { known: [...FLAG_RULES.known], needValue: [...FLAG_RULES.needValue] });
+    if (flagError) throw new UsageError(flagError);
+    return parseArgs(argv);
+  }, deps, defaults);
 }
 
 async function main() {

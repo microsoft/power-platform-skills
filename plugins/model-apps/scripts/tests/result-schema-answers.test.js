@@ -39,7 +39,7 @@ const { teardownOpCase } = require('../../engine/tests/helpers/teardown-op-vecto
 const { dataFixVerbCase } = require('../../engine/tests/helpers/data-fix-op-vectors.js');
 const { sampleDataCase } = require('../../engine/tests/helpers/sample-data-op-vectors.js');
 const { settingsWorld } = require('../../engine/tests/helpers/solution-settings-vectors.js');
-const { recoveryHost } = require('../host/configuration-recovery-node.js');
+const { registeredRecoveryHost } = require('../host/configuration-recovery-node.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const failingSdk = () => new Proxy({}, {
@@ -500,14 +500,14 @@ BRANCHES.push(
     op: 'configuration.recover',
     label: 'inspect, nothing recorded',
     input: recoveryApp(),
-    ports: () => ({ environment: recoveryHost() }),
+    ports: () => ({ environment: registeredRecoveryHost() }),
     shows: (r) => r.ok === true && r.receipt === 'absent' && r.clear === true,
   },
   {
     op: 'configuration.recover',
     label: 'inspect, an unreadable receipt',
     input: recoveryApp('{not json'),
-    ports: () => ({ environment: recoveryHost() }),
+    ports: () => ({ environment: registeredRecoveryHost() }),
     shows: (r) => r.ok === true && r.receipt === 'invalid' && typeof r.receiptReason === 'string' && r.clear === false,
   },
 );

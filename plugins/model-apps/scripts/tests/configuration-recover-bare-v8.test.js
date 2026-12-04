@@ -27,7 +27,7 @@ const MOVED = ['features/configuration/configuration-recovery-run.js', 'features
   'contract/configuration-recover-ports.js', 'operations/configuration-recover.js'];
 const MODULES = MOVED;
 const RULE = 'features/configuration/configuration-recovery-run.js';
-const RUN_ANCHOR = 'async function runRecovery(positional, flags, deps = {}) {';
+const RUN_ANCHOR = 'async function run(ports, deps, defaults, track, parse) {';
 
 const shapes = (exports) => Object.keys(exports).sort().map((k) => [k, typeof exports[k], typeof exports[k] === 'function' ? exports[k].length : null]);
 
@@ -39,7 +39,7 @@ test('the recovery rules, their ports and the operation load in a bare V8 contex
 // The operation `op` (as loaded on Node, or in the bare context) over a copy of the faulted app folder and a fresh memory org: every
 // environment call by member and argument count, the requests the org saw, the warnings and the answers, paths and tokens normalised.
 async function drive(op, state, name) {
-  const { recoveryHost } = require('../host/configuration-recovery-node.js');
+  const { registeredRecoveryHost } = require('../host/configuration-recovery-node.js');
   const sdkHttp = require('../lib/sdk-http-client.js');
   const snapshot = JSON.parse(fs.readFileSync(state.orgFile, 'utf8'));
   const org = createConfigOrg({
@@ -51,7 +51,7 @@ async function drive(op, state, name) {
     for (const [id, row] of rows) org.sets.get(set).set(id, row);
   }
   const host = {
-    ...recoveryHost(),
+    ...registeredRecoveryHost(),
     httpClient: (origin) => sdkHttp.createAzHttpClient(origin, { getToken: () => 'test-token-0123456789abcdef', sleep: async () => {}, request: (req) => org.request(req) }),
   };
   const calls = [];
@@ -62,10 +62,17 @@ async function drive(op, state, name) {
   const appDir = copyApp(state, name);
   const warnings = [];
   const failure = (code, message, extra = {}) => ({ refused: { code, message, ...extra } });
-  const run = (input) => op.run({ input: JSON.parse(JSON.stringify(input)), ports: { environment }, failure, warn: (text) => warnings.push(text), CODES });
+  // As the engine runs it: admitted first (its types are the snapshot's here), then run.
+  const run = (input) => {
+    const admitted = op.admit(JSON.parse(JSON.stringify(input)));
+    if (!Array.isArray(admitted) || admitted.length) return { refused: { code: 'INVALID_INPUT', admitted } };
+    return op.run({ input: JSON.parse(JSON.stringify(input)), ports: { environment }, failure, warn: (text) => warnings.push(text), CODES });
+  };
   const answers = [];
   const base = { appDir, env: state.origin };
   answers.push(await run({ command: 'inspect', ...base }));
+  // What the rule throws is the operation's stop, as the command line prints it.
+  if (answers[0].refused) throw new Error(answers[0].refused.message);
   answers.push(await run({ command: 'inspect', ...base, unit: 'x' }));
   const unit = answers[0].units.find((u) => u.state === 'open');
   const resolution = { ...base, unit: unit.unitId, resolution: 'accept-current', deploymentSettings: state.settingsFile };

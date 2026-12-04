@@ -2,7 +2,7 @@
 // The configuration recovery command's arguments (scripts/configuration-recovery.js; the engine operation configuration.recover takes
 // the same): the flags it knows, the order it checks them in and each refusal's words, with the usage line every refusal ends with.
 // Pure: argumentsOf takes the Dataverse origin check as an argument, so the operation checks its input here before any port is used.
-const { CONFIGURATION_RECOVER_FLAGS } = require('../../contract/configuration-recover-ports.js');
+const { CONFIGURATION_RECOVER_FLAGS, CONFIGURATION_RECOVER_VALUE_FLAGS } = require('../../contract/configuration-recover-ports.js');
 
 const USAGE = 'Usage: node scripts/configuration-recovery.js inspect|prepare|resolve --app-dir <app-folder> [--env <url>] '
   + '[--unit <unitId>] [--resolution accept-current|defer|cancel-unsent|quarantine-unreadable] [--approval-token <token>] '
@@ -13,21 +13,24 @@ const UNIT_RESOLUTIONS = Object.freeze(['accept-current', 'defer', 'cancel-unsen
 // The command line's flags: every one it knows, and those that must carry a value (lib/dataverse-auth.js validateFlags).
 const FLAG_RULES = Object.freeze({
   known: CONFIGURATION_RECOVER_FLAGS,
-  needValue: Object.freeze(['app-dir', 'spec', 'workspace', 'env', 'unit', 'resolution', 'approval-token', 'quarantine-id', 'deployment-settings', 'language-code']),
+  needValue: CONFIGURATION_RECOVER_VALUE_FLAGS,
 });
 
 class UsageError extends Error {}
 
 /**
  * The command line's arguments as parsed flags, checked in the script's order with its messages. Pure: `originOf` is the Dataverse
- * origin check (engine/contract/dataverse-origin.js dataverseOrigin, or the host's, which is the same function).
+ * origin check (engine/contract/dataverse-origin.js dataverseOrigin, or the host's, which is the same function), and `locate(flags)`,
+ * when given, answers the App Spec's and the workspace's paths ({ specPath, workspaceDir }): it is called where the command resolved
+ * them, once the App Spec is named and before any other flag is checked, so a path its platform cannot resolve stops the command there.
  * @throws {UsageError}
  */
-function argumentsOf(positional, flags, originOf) {
+function argumentsOf(positional, flags, originOf, locate) {
   const command = positional[0];
   if (!COMMANDS.includes(command) || positional.length !== 1) throw new UsageError('name one command: inspect, prepare or resolve');
   if (flags['app-dir'] && flags.spec) throw new UsageError('pass --app-dir or --spec, not both');
   if (!flags['app-dir'] && !flags.spec) throw new UsageError('--app-dir is required');
+  const located = locate ? locate(flags) : {};
   let origin = null;
   if (flags.env !== undefined) {
     origin = originOf(flags.env);
@@ -64,7 +67,7 @@ function argumentsOf(positional, flags, originOf) {
       throw new UsageError('--accept-current-private-state applies only to accept-current');
     }
   }
-  return { command, flags, origin, languageCode, resolution, quarantine };
+  return { command, flags, ...located, origin, languageCode, resolution, quarantine };
 }
 
 /** The command line's answer to a usage error: { ok: false, payload } with the error and the usage line, as the script printed it. */
@@ -72,4 +75,15 @@ function usageFailure(message) {
   return { ok: false, payload: { ok: false, error: `${message}\n${USAGE}` } };
 }
 
-module.exports = { USAGE, COMMANDS, UNIT_RESOLUTIONS, FLAG_RULES, UsageError, argumentsOf, usageFailure };
+/**
+ * What the command line writes on stderr for a failure it prints (scripts/lib/dataverse-auth.js emitResult, the branch for a
+ * structured payload): a count for a payload of row errors, the payload's own `error` when it says one, else a pointer to stdout.
+ * The access-token redaction emitResult applies to it is the host's (its output streams are guarded the same way).
+ */
+function printedDiagnostic(payload) {
+  if (Array.isArray(payload.errors)) return `Operation completed with ${payload.errors.length} error(s); see stdout JSON\n`;
+  if (typeof payload.error === 'string' && payload.error.trim()) return `${payload.error.trim()}\n`;
+  return 'Operation failed with an unstructured error; see stdout JSON\n';
+}
+
+module.exports = { USAGE, COMMANDS, UNIT_RESOLUTIONS, FLAG_RULES, UsageError, argumentsOf, usageFailure, printedDiagnostic };

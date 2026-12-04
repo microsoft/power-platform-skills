@@ -230,5 +230,223 @@
         "⚠ released the build lock for 'contoso_configured': the build that held it (pid <pid> on <host>, since <time>) is no longer running\n"
       ]
     }
+  },
+  "restores": {
+    "validator": {
+      "declarations": [
+        {
+          "sameAsLast": false,
+          "sameKnownAsLast": false,
+          "frozen": [
+            false,
+            false,
+            false
+          ],
+          "lengths": [
+            12,
+            10
+          ],
+          "mutated": true
+        },
+        {
+          "sameAsLast": false,
+          "sameKnownAsLast": false,
+          "frozen": [
+            false,
+            false,
+            false
+          ],
+          "lengths": [
+            12,
+            10
+          ],
+          "mutated": true
+        },
+        {
+          "sameAsLast": false,
+          "sameKnownAsLast": false,
+          "frozen": [
+            false,
+            false,
+            false
+          ],
+          "lengths": [
+            12,
+            10
+          ],
+          "mutated": true
+        },
+        {
+          "sameAsLast": false,
+          "sameKnownAsLast": false,
+          "frozen": [
+            false,
+            false,
+            false
+          ],
+          "lengths": [
+            12,
+            10
+          ],
+          "mutated": true
+        },
+        {
+          "sameAsLast": false,
+          "sameKnownAsLast": false,
+          "frozen": [
+            false,
+            false,
+            false
+          ],
+          "lengths": [
+            12,
+            10
+          ],
+          "mutated": true
+        },
+        {
+          "sameAsLast": false,
+          "sameKnownAsLast": false,
+          "frozen": [
+            false,
+            false,
+            false
+          ],
+          "lengths": [
+            12,
+            10
+          ],
+          "mutated": true
+        },
+        {
+          "sameAsLast": false,
+          "sameKnownAsLast": false,
+          "frozen": [
+            false,
+            false,
+            false
+          ],
+          "lengths": [
+            12,
+            10
+          ],
+          "mutated": true
+        },
+        {
+          "sameAsLast": false,
+          "sameKnownAsLast": false,
+          "frozen": [
+            false,
+            false,
+            false
+          ],
+          "lengths": [
+            12,
+            10
+          ],
+          "mutated": true
+        },
+        {
+          "sameAsLast": false,
+          "sameKnownAsLast": false,
+          "frozen": [
+            false,
+            false,
+            false
+          ],
+          "lengths": [
+            12,
+            10
+          ],
+          "mutated": true
+        },
+        {
+          "sameAsLast": false,
+          "sameKnownAsLast": false,
+          "frozen": [
+            false,
+            false,
+            false
+          ],
+          "lengths": [
+            12,
+            10
+          ],
+          "mutated": true
+        },
+        {
+          "sameAsLast": false,
+          "sameKnownAsLast": false,
+          "frozen": [
+            false,
+            false,
+            false
+          ],
+          "lengths": [
+            12,
+            10
+          ],
+          "mutated": true
+        }
+      ],
+      "usage": [
+        "usage",
+        "usage"
+      ],
+      "coded": {
+        "value": {
+          "ok": false,
+          "payload": {
+            "ok": false,
+            "command": null,
+            "code": "ETEST",
+            "retry": "never",
+            "error": "fixture refusal"
+          }
+        }
+      }
+    },
+    "pathTakes": {
+      "resolveSwapsJoin": {
+        "answered": [
+          ".maker-workspace"
+        ],
+        "code": "usage"
+      },
+      "dirnameSwapsResolve": {
+        "answered": [],
+        "code": "usage"
+      },
+      "lockNameSwapsJoin": {
+        "answered": [],
+        "code": "configuration-create-state-busy"
+      },
+      "entryToStringSwapsBasename": {
+        "triggered": true,
+        "replacementSawTrigger": false,
+        "code": "create-completion-required"
+      }
+    },
+    "draftKind": {
+      "handed": [
+        "as loaded"
+      ],
+      "code": "create-completion-required"
+    },
+    "loads": {
+      "specifiers": [
+        "./host/node-transport.js",
+        "./host/node/workspace-upgrade.js",
+        "./lib/maker-sdk.js",
+        "./lib/sdk-http-client.js"
+      ],
+      "unseamed": "ok"
+    },
+    "reloaded": {
+      "secondRunsReplaced": true,
+      "firstRunsReplaced": false,
+      "secondCode": "ok",
+      "firstCode": "ok"
+    }
   }
 }
