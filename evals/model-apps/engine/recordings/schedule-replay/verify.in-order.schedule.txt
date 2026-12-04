@@ -59,18 +59,18 @@
 58 a1 GET /businessunits?$select=businessunitid&$filter=_parentbusinessunitid_value eq null&$top=1 #- o1
 59 a1 GET /EntityDefinitions(LogicalName='role')?$select=EntitySetName #- o1
 60 a1 GET /EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId #- o1
-61 a1 GET /EntityDefinitions(LogicalName='contoso_task')?$select=MetadataId #- o1
-62 a1 GET /roles?$select=roleid,description,ismanaged&$filter=name eq 'Kitchen Planner' and _businessunitid_value eq <id>&$top=5 #- o1
+61 a1 GET /roles?$select=roleid,description,ismanaged&$filter=name eq 'Kitchen Planner' and _businessunitid_value eq <id>&$top=5 #- o1
+62 a1 GET /EntityDefinitions(LogicalName='contoso_task')?$select=MetadataId #- o1
 63 a1 GET /systemforms?$select=formid,formxml&$filter=formid eq <id>&$top=1 #- o2
-64 a1 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=MetadataId #- o1
-65 a1 GET /appmodules?$select=appmoduleid&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #- o1
+64 a1 GET /appmodules?$select=appmoduleid&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #- o1
+65 a1 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=MetadataId #- o1
 66 a1 GET /roles?$select=roleid,name&$filter=name eq 'Basic User' and _businessunitid_value eq <id>&$top=5 #- o1
-67 a1 GET /EntityDefinitions(LogicalName='contact')?$select=MetadataId #- o1
-68 a1 GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formxml #- o2
-69 a1 GET /EntityDefinitions(LogicalName='entity')?$select=MetadataId #- o1
-70 a1 GET /appmodules(<id>)/appmoduleroles_association?$select=roleid #- o1
-71 a1 GET /EntityDefinitions(LogicalName='roleprivileges')?$select=EntitySetName #- o1
-72 a1 GET /savedqueryvisualizations?$select=primaryentitytypecode&$filter=savedqueryvisualizationid eq <id>&$top=1 #- o1
+67 a1 GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formxml #- o2
+68 a1 GET /EntityDefinitions(LogicalName='contact')?$select=MetadataId #- o1
+69 a1 GET /appmodules(<id>)/appmoduleroles_association?$select=roleid #- o1
+70 a1 GET /EntityDefinitions(LogicalName='roleprivileges')?$select=EntitySetName #- o1
+71 a1 GET /savedqueryvisualizations?$select=primaryentitytypecode&$filter=savedqueryvisualizationid eq <id>&$top=1 #- o1
+72 a1 GET /EntityDefinitions(LogicalName='entity')?$select=MetadataId #- o1
 73 a1 GET /roleprivilegescollection?$select=privilegeid,privilegedepthmask&$filter=roleid eq <id> #- o1
 74 a1 GET /savedqueries?$select=returnedtypecode&$filter=savedqueryid eq <id>&$top=1 #- o1
 75 a1 GET /roleprivilegescollection?$select=privilegeid,privilegedepthmask&$filter=roleid eq <id> #- o2
