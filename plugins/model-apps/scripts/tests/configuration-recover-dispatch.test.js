@@ -10,19 +10,20 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const { recordAll, recordUnsent, GOLDEN, UNSENT_GOLDEN } = require('./helpers/configuration-recovery-pins.js');
+const os = require('node:os');
+const path = require('node:path');
+const { recordAll, recordUnsent, GOLDEN, UNSENT_GOLDEN, payloadOf, faultedState, copyApp, runOnce, normaliser, filesUnder } = require('./helpers/configuration-recovery-pins.js');
 const { OPERATIONS } = require('../../engine/operations/registry.js');
 const { undeclared } = require('../../engine/contract/result-schema.js');
 
 const SCENARIOS = ['lost@3', '429@5', '500@8'];
 const FORMS = ['no command', 'two commands', '--help', 'unknown option', '--app-dir with no value', '--app-dir blank', '--app-dir=value form',
   '--spec form', '--app-dir repeated (last wins)', '--env with a path', 'inspect --unit', 'prepare no env', 'quarantine without acknowledgment',
-  'quarantine of a valid receipt'];
-// Refused at the operation's admission on the dispatcher's route, where the command line reads on and refuses (or runs) later: a token
-// that is not one prepare prints, and a value given to a switch (the input is `true`, the one value the command line reads a switch
-// as). Each is INVALID_INPUT with nothing read, written or leased; each names the input it refuses.
-const ADMITTED = { 'resolve a wrong token': 'approvalToken', 'resolve --accept-current-private-state=yes': 'acceptCurrentPrivateState',
-  'quarantine-unreadable --acknowledge-unknown-dispatch=yes': 'acknowledgeUnknownDispatch' };
+  'quarantine of a valid receipt', 'quarantine-unreadable --acknowledge-unknown-dispatch=yes'];
+// Refused at the operation's admission on the dispatcher's route, where the command line takes the lease and refuses it later: an
+// approval token that is not one prepare prints. Each is INVALID_INPUT with nothing read, written or leased; each names the input it
+// refuses.
+const ADMITTED = { 'resolve a wrong token': 'approvalToken', 'resolve --accept-current-private-state=yes': 'approvalToken' };
 const PINNED = ['status', 'requests', 'effects', 'files'];
 // What a build binds in the redaction runs: values no fixture prints, so finding one anywhere is a leak, never a coincidence.
 const PRIVATE = { value: 'https://recovery-private-4f2d9a.contoso.com', connectionId: 'recovery-private-connection-8e3b71' };
@@ -81,4 +82,169 @@ test('on the dispatcher route no value a build bound, a variable value or a conn
     assert.deepEqual(leaked, []);
     assert.ok(planted.includes(PRIVATE.value) && planted.includes(PRIVATE.connectionId), `bound: ${planted.join(', ')}`);
   }
+});
+
+// The dispatcher's command line reads its flags as the command line does, so for the same flags it does what the command line does.
+// Each line runs on both routes, each over its own copy of the app folder, and is compared as one run: the payload printed (the
+// dispatcher's envelope result, or its refusal's details.payload), the exit code, the diagnostic written on stderr (on the dispatcher's
+// route, the text its envelope carries as error.details.stderr), every request, every file effect and the files left. One normaliser
+// per run, reading its texts in the same order on both routes, so an id or a hash is numbered alike on each.
+const SWITCHES = ['accept-current-private-state', 'acknowledge-unknown-dispatch'];
+const SPELLINGS = {
+  '=false': (flag) => [`--${flag}=false`],
+  '=true': (flag) => [`--${flag}=true`],
+  'an empty value': (flag) => [`--${flag}=`],
+  'a whitespace value': (flag) => [`--${flag}=  `],
+  'a whitespace word after it': (flag) => [`--${flag}`, '  '],
+};
+const unitLine = (s, app, unit) => ['--app-dir', app, '--env', s.origin, '--unit', unit, '--resolution', 'accept-current', '--deployment-settings', s.settingsFile];
+const LINES = {
+  inspect: (s, app) => ['inspect', '--app-dir', app, '--env', s.origin],
+  prepare: (s, app, unit) => ['prepare', ...unitLine(s, app, unit)],
+  resolve: (s, app, unit, token) => ['resolve', ...unitLine(s, app, unit), '--approval-token', token],
+  'resolve quarantine-unreadable': (s, app) => ['resolve', '--app-dir', app, '--resolution', 'quarantine-unreadable'],
+};
+const ROUTES = ['script', 'dispatch'];
+const compared = (run) => Object.fromEntries(Object.entries(run).filter(([key]) => !['raw', 'parsed', 'app', 'argv'].includes(key)));
+
+async function lineRun(state, route, argv, appDir) {
+  const raw = await runOnce({ route, argv, caseDir: state.caseDir, orgFile: state.orgFile });
+  const norm = normaliser([appDir, state.caseDir]);
+  let parsed = null;
+  try {
+    parsed = JSON.parse(raw.stdout);
+  } catch { /* not JSON: compared as text */ }
+  const details = route === 'dispatch' && parsed && parsed.error && parsed.error.details;
+  return {
+    status: raw.status,
+    payload: parsed ? JSON.parse(norm(JSON.stringify(payloadOf(parsed, route)), { json: true })) : norm(raw.stdout),
+    stderr: norm(route === 'dispatch' ? (details && details.stderr) || '' : raw.stderr),
+    requests: raw.requests.map((line) => norm(line, { json: true })),
+    effects: raw.effects.map((line) => norm(line)),
+    files: filesUnder(appDir, norm),
+    raw,
+    parsed,
+  };
+}
+
+// The jobs, a few processes at a time.
+async function inTurn(jobs) {
+  const out = new Array(jobs.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < jobs.length) {
+      const i = next++;
+      out[i] = await jobs[i]();
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(2, Math.min(6, os.cpus().length - 1)) }, worker));
+  return out;
+}
+
+// A faulted first build (configuration-recovery-pins.js faultedState) and the unit inspect lists as open: lost@7 leaves a Custom API
+// to accept, lost@2 an environment variable whose current value needs the private-state acknowledgment.
+let tmpRoot = null;
+const states = new Map();
+async function stateOf(name) {
+  if (!states.has(name)) {
+    states.set(name, (async () => {
+      tmpRoot = tmpRoot || fs.mkdtempSync(path.join(os.tmpdir(), 'configuration-recover-argv-'));
+      const [kind, at] = name.split('@');
+      const restore = require('./helpers/configuration-fold-vectors.js').fastTimers();
+      let state;
+      try {
+        state = await faultedState(tmpRoot, kind, Number(at));
+      } finally {
+        restore();
+      }
+      const inspected = await runOnce({ route: 'script', argv: LINES.inspect(state, state.appDir), caseDir: state.caseDir, orgFile: state.orgFile });
+      const unit = JSON.parse(inspected.stdout).units.find((u) => u.state === 'open');
+      assert.ok(unit, `${name}: an open unit`);
+      return { ...state, unit: unit.unitId };
+    })());
+  }
+  return states.get(name);
+}
+test.after(() => {
+  if (tmpRoot) fs.rmSync(tmpRoot, { recursive: true, force: true, maxRetries: 5 });
+});
+
+// One command with `extra` flags on both routes, each over its own copy; a resolve is first prepared (by the command line) on that copy.
+let copies = 0;
+async function bothRoutes(state, command, extra) {
+  const slug = `argv-${(copies += 1)}`;
+  const out = {};
+  for (const route of ROUTES) {
+    const app = copyApp(state, `${slug}-${route}`);
+    let token;
+    if (command === 'resolve') {
+      const prepared = await runOnce({ route: 'script', argv: LINES.prepare(state, app, state.unit), caseDir: state.caseDir, orgFile: state.orgFile });
+      token = JSON.parse(prepared.stdout).approvalToken;
+      assert.equal(typeof token, 'string', `prepared: ${prepared.stdout}`);
+    }
+    const argv = [...LINES[command](state, app, state.unit, token), ...extra];
+    out[route] = { ...(await lineRun(state, route, argv, app)), app, argv };
+  }
+  return out;
+}
+
+test('the dispatcher route settles an accepted unit with a switch given false or a whitespace value as the command line does', async () => {
+  const custom = await stateOf('lost@7');
+  const variable = await stateOf('lost@2');
+  const cases = [
+    ['custom-api =false', custom, ['--accept-current-private-state=false'], 'configuration-create-reconciled'],
+    ['custom-api whitespace', custom, ['--accept-current-private-state=  '], 'configuration-create-reconciled'],
+    ['environment variable =false', variable, ['--accept-current-private-state=false'], 'configuration-create-private-review-required'],
+    ['environment variable whitespace', variable, ['--accept-current-private-state=  '], 'configuration-create-private-review-required'],
+  ];
+  await inTurn(cases.map(([name, state, extra, code]) => async () => {
+    const runs = await bothRoutes(state, 'resolve', extra);
+    assert.deepEqual(compared(runs.dispatch), compared(runs.script), name);
+    assert.equal(runs.script.payload.code, code, name);
+    if (code !== 'configuration-create-reconciled') return;
+    // Settled: the environment read with GETs only (17 for this Custom API), the receipt changed and the token spent.
+    assert.equal(runs.script.status, 1, name);
+    assert.equal(runs.script.requests.length, 17, name);
+    assert.ok(runs.script.requests.every((line) => JSON.parse(line)[0] === 'GET'), name);
+    const again = {};
+    for (const route of ROUTES) again[route] = await lineRun(state, route, runs[route].argv, runs[route].app);
+    assert.deepEqual(compared(again.dispatch), compared(again.script), `${name}: again`);
+    assert.equal(again.script.payload.code, 'configuration-create-approval-stale', `${name}: again`);
+  }));
+});
+
+test('the dispatcher route carries a line the command line refuses as a usage error whole: its printed object and its stderr text', async () => {
+  const state = await stateOf('lost@7');
+  const cases = [
+    ['inspect', ['--accept-current-private-state=false'], '--accept-current-private-state is not an inspect option'],
+    ['resolve quarantine-unreadable', ['--acknowledge-unknown-dispatch=yes'], 'quarantine-unreadable needs --acknowledge-unknown-dispatch'],
+  ];
+  await inTurn(cases.map(([command, extra, words]) => async () => {
+    const runs = await bothRoutes(state, command, extra);
+    const { script, dispatch } = runs;
+    assert.ok(script.raw.stderr.startsWith(words) && script.raw.stderr.includes('Usage: node scripts/configuration-recovery.js'), script.raw.stderr);
+    assert.deepEqual([dispatch.parsed.error.code, dispatch.parsed.error.outcome], ['INVALID_INPUT', 'nothing'], command);
+    assert.deepEqual(dispatch.parsed.error.details.payload, JSON.parse(script.raw.stdout), `${command}: the printed object`);
+    assert.equal(dispatch.parsed.error.details.stderr, script.raw.stderr, `${command}: the stderr text`);
+    assert.equal(dispatch.status, script.status, command);
+    for (const run of [script, dispatch]) assert.deepEqual([run.raw.requests, run.raw.effects], [[], []], `${command}: nothing read or written`);
+  }));
+});
+
+test('the dispatcher route reads every switch spelling on every command as the command line does', async () => {
+  const state = await stateOf('lost@7');
+  const cases = [];
+  for (const command of Object.keys(LINES)) {
+    for (const flag of SWITCHES) for (const [spelling, extra] of Object.entries(SPELLINGS)) cases.push([`${command} --${flag} ${spelling}`, command, extra(flag)]);
+  }
+  const differing = [];
+  await inTurn(cases.map(([name, command, extra]) => async () => {
+    const runs = await bothRoutes(state, command, extra);
+    try {
+      assert.deepEqual(compared(runs.dispatch), compared(runs.script));
+    } catch (error) {
+      differing.push(`${name}: ${error.message.split('\n').slice(0, 12).join(' ')}`);
+    }
+  }));
+  assert.deepEqual(differing, [], `${differing.length} of ${cases.length} lines differ`);
 });

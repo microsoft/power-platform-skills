@@ -522,7 +522,7 @@ async function recordUnsent({ route = 'script', secrets = null } = {}) {
   }
 }
 
-module.exports = { recordAll, recordUnsent, GOLDEN, UNSENT_GOLDEN, KINDS, POSITIONS, payloadOf, faultedState, copyApp };
+module.exports = { recordAll, recordUnsent, GOLDEN, UNSENT_GOLDEN, KINDS, POSITIONS, payloadOf, faultedState, copyApp, runOnce, normaliser, filesUnder };
 
 // The parts of a golden that differ from what was recorded now, by name (the first twenty).
 function differences(recorded, golden) {
