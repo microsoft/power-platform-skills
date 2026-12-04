@@ -144,7 +144,8 @@ test('the download entry makes no SDK of its own and exports no handed-SDK read:
 test('the product has one build route: no old host, no selector, no route choice, and no test seam onto an old one', () => {
   const { groups } = measureOneRoute();
   assert.deepEqual(groups.oldRouteNames, {}, 'a product module names the old route again');
-  assert.deepEqual(Object.keys(groups.hostImporters), ['scripts/host/engine-build-host.js <- scripts/build-model-app.js']);
+  // The build command and the Node engine host's app.build (host/build-apply-node.js) are the two callers of the one engine build host.
+  assert.deepEqual(Object.keys(groups.hostImporters), ['scripts/host/engine-build-host.js <- scripts/build-model-app.js', 'scripts/host/engine-build-host.js <- scripts/host/build-apply-node.js']);
   assert.equal(fs.existsSync(path.join(__dirname, '..', 'host', 'ambient-build-host.js')), false, 'the old build host is a product file again');
   // By prefix, not by name: this file's own naming of the seam's files is what `seamUsers` counts.
   assert.deepEqual(fs.readdirSync(path.join(__dirname, 'helpers')).filter((f) => f.startsWith('old-route-')), [], 'the old build route is back as test code');

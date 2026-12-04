@@ -12,7 +12,9 @@
 // refused before it sends anything.
 //
 // The command line does not call this operation: it runs the same apply (runApplyCommand) under the lease it took itself, and the
-// one-process dispatcher (scripts/modelapps.js) offers no `app.build` line. A host that calls it supplies every member below. Under the
+// one-process dispatcher (scripts/modelapps.js) offers no `app.build` line. A host that calls it supplies every member below: the Node
+// engine host (scripts/host/engine-node-host.js createNodeEngine with its defaults) serves it under 'local' with the build command's own
+// ports (scripts/host/build-apply-node.js), and gives what the command gives (scripts/tests/engine-node-app-build.test.js). Under the
 // 'hosting' profile it is policy only (contract/request-policy.js policyOnlyIn): a call is refused OPERATION_NOT_CALLABLE.
 
 const { PLAN_OPTIONS } = require('./app-plan.js');

@@ -47,7 +47,8 @@ const sha = (text) => recorder.sha256(text);
 const streams = (r, dir) => { const toRun = runFolderNormaliser(dir); return { stdout: toRun(r.stdout.replace(/\r\n/g, '\n')), stderr: toRun(r.stderr.replace(/\r\n/g, '\n')) }; };
 
 // One run of a sweep scenario, summarised. The header line (it names the commit) and the frame keys are left out of the digest.
-async function sweepOne(name, work) {
+// `preloads` are extra files the run's child requires (the recorder's runEntry).
+async function sweepOne(name, work, preloads = []) {
   const mod = require(SCENARIOS);
   const scenario = mod.scenarios[name];
   const files = await recorder.seedInputs({ scenarioModule: SCENARIOS, scenario: name, workDir: path.join(work, 'seed'), seed: REPLAY_SEED });
@@ -63,11 +64,11 @@ async function sweepOne(name, work) {
     inputs: { environment: recorder.ENVIRONMENT, argv: scenario.argv, cwd: scenario.cwd, credentials: { token: recorder.FAKE_TOKEN }, answerTurn: mod.answerTurn, files },
     facts: [],
   };
-  const run = await recorder.runEntry({ header, mode: 'record', workDir: path.join(work, 'run'), scenarioModule: SCENARIOS, buildRoute: null });
+  const run = await recorder.runEntry({ header, mode: 'record', workDir: path.join(work, 'run'), scenarioModule: SCENARIOS, preloads, buildRoute: null });
   const text = runFolderNormaliser(work)(recorder.oracleLines(header, run));
   // The SDK's atomic writes of its manifest go through temp files named with 16 random bytes the recorder's seed does not reach
   // (.manifest.json.<ms>.<32 hex>.tmp), and how many of them a run makes depends on timing; the manifest's settled writes stay.
-  const lines = text.split('\n').slice(1).filter(Boolean).filter((l) => !/\.[0-9a-f]{32}\.tmp/.test(l)).map((l) => {
+  const lines = text.split('\n').slice(1).filter(Boolean).filter((l) => !/\.[0-9a-f]{32}\.tmp/.test(l)).filter((l) => !l.includes('/engine-app-build.json"')).map((l) => {
     const value = JSON.parse(l);
     for (const key of FRAME_KEYS) delete value[key];
     return value;
@@ -277,4 +278,6 @@ async function main() {
   process.exitCode = bad ? 1 : 0;
 }
 
-main().catch((err) => { console.error(err); process.exitCode = 1; });
+// One sweep run is also what the Node engine host's app.build is pinned against (engine-node-app-build.test.js), with its preload.
+if (require.main === module) main().catch((err) => { console.error(err); process.exitCode = 1; });
+module.exports = { sweepOne };

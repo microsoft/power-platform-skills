@@ -39,7 +39,8 @@
       "scripts/lib/changed-only-flow.js buildModelApp(": 3
     },
     "hostImporters": {
-      "scripts/host/engine-build-host.js <- scripts/build-model-app.js": 1
+      "scripts/host/engine-build-host.js <- scripts/build-model-app.js": 1,
+      "scripts/host/engine-build-host.js <- scripts/host/build-apply-node.js": 1
     },
     "testSeam": {
       "scripts/build-model-app.js seamEdges": 2,
