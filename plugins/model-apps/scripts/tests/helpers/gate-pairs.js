@@ -1,6 +1,6 @@
 'use strict';
 // Paired runs of the write gates: one scenario driven once through the ambient gates every caller uses today
-// (AsyncLocalStorage: lib/configuration-transport.js, host/workflow-effect-context.js, and the theme read guard of
+// (AsyncLocalStorage: host/configuration-transport.js, host/workflow-effect-context.js, and the theme read guard of
 // host/app-theme-reads.js when a mode is made with `themeReads`) and once through the explicit
 // per-run object (engine/gates/gate-run.js), each recorded as ONE ordered trace, so a pair is compared by what happened
 // and in what order — not by a count or a digest.
@@ -33,7 +33,7 @@
 //      function that makes code, so no value of Node's realm (and no Function that could make code there) is reachable.
 // WHAT THIS GUARANTEES: no code of the explicit side can name Node, `process`, a module system or a module the process
 // loaded — the static rules refuse it before it runs, and the realm, which has none of them, refuses it while it runs —
-// so it can reach an ambient store (lib/configuration-transport.js, host/workflow-effect-context.js: the process's
+// so it can reach an ambient store (host/configuration-transport.js, host/workflow-effect-context.js: the process's
 // AsyncLocalStorage instances) only through a host value this harness hands it, and it hands none that is or leads to
 // one. As a net under that, every real AsyncLocalStorage call while an explicit side runs is counted (`lookups`,
 // countingProcessStores): a pair requires none. The class of escape — lazy require, `require.cache`, `module.require`,

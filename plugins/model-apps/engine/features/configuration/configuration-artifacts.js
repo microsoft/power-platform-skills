@@ -27,7 +27,7 @@
 //   id is this build's own and is compared, never created again; a row of the same name at another
 //   id is refused (create-identity-conflict), never adopted. The plain pass-through port (random
 //   ids, no resolve) keeps the earlier rule: a row found by name is reused.
-// - Writes are sent once (lib/configuration-transport.js): the HTTP client's retry loop would send a
+// - Writes are sent once (host/configuration-transport.js): the HTTP client's retry loop would send a
 //   create whose answer was lost a second time. A lost answer is reported unknown with the identity
 //   that was sent, never as "nothing written".
 // - An omitted field is not managed. Declaring an existing artifact without a field (or without a

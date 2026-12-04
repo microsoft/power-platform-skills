@@ -67,7 +67,7 @@ const { makeGenpageSdk } = lazyFunctions(() => require('./host/genpage-sdk.js'))
 const { engineBuildDeps } = require('./host/engine-build-deps.js');
 const { createPassthroughCreates } = require('./host/creates-passthrough.js');
 // The configuration kinds (host/configuration-artifacts.js): the --authorize tokens they claim, the --deployment-settings bindings, the
-// send-once scope of their writes (lib/configuration-transport.js), and the connection inventory a reference's binding is proven
+// send-once scope of their writes (host/configuration-transport.js), and the connection inventory a reference's binding is proven
 // against, read as list-connections.js reads it (the SDK first, pac when the SDK's route is refused).
 const { configurationAuthorizationKeys, readDeploymentBindings } = require('./host/configuration-artifacts.js');
 const { readConnections } = lazyFunctions(() => require('./list-connections.js'));

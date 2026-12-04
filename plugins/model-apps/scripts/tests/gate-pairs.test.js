@@ -251,7 +251,7 @@ test('gate pairs: an explicit module that names process, globalThis.process, req
     ['void globalThis.process;', /scan.*configuration-scope\.js:\d+ \S+ globalThis/],
     ['void process.mainModule;', /scan.*configuration-scope\.js:\d+ \S+ process/],
     ["require('node:module');", /bundle.*configuration-scope\.js:\d+/],
-    ["require('../../scripts/lib/configuration-transport.js');", /bundle.*configuration-scope\.js:\d+/],
+    ["require('../../scripts/host/configuration-transport.js');", /bundle.*configuration-scope\.js:\d+/],
     ['const load = require;', /bundle.*require read as a value/],
     ['void require.cache;', /bundle.*require\.cache is Node's loader/],
     ["module.require('./scope-lineage.js');", /bundle.*module\.require is Node's loader state/],

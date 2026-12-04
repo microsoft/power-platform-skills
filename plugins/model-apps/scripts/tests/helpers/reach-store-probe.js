@@ -3,7 +3,7 @@
 // command-line path can say that the path really reached a gate rather than passing beside it. The seven stores are
 // module-private AsyncLocalStorage instances, so the probe wraps the prototype's methods and tells the instances apart by
 // the module that calls them (each store is entered and read only by the module that declares it):
-//   configuration      lib/configuration-transport.js      the configuration write scope
+//   configuration      host/configuration-transport.js      the configuration write scope
 //   workflow           host/workflow-effect-context.js      the managed workflow effect gate
 //   theme              host/app-theme-reads.js              the strict theme read scope
 //   createRun          host/creates-stable-build.js         the build's create run

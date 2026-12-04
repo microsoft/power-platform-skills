@@ -17,7 +17,7 @@
 //     with `--authorize connectionReference:<logicalName>:connectionId` (the refusal names the exact token);
 //   - with --solution the create is made in that solution (the SDK sends MSCRM.SolutionUniqueName), and a reference
 //     that already exists is added to that solution when it is not in it, so it ships with the app's solution;
-//   - every write is sent once (lib/configuration-transport.js): the HTTP client never sends a create again after a
+//   - every write is sent once (host/configuration-transport.js): the HTTP client never sends a create again after a
 //     lost answer, which could make a second row, so a lost answer is reported as an unknown outcome to inspect.
 //
 // Usage:
