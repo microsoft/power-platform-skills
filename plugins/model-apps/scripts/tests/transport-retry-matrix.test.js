@@ -207,10 +207,11 @@ test('every write is sent as often and ends the same on both sockets, in each re
   const tls = https.createServer({ key: cert.key, cert: cert.cert }, (req, res) => res.end('{}'));
   tls.on('tlsClientError', () => {});
   await new Promise((resolve) => { tls.listen(0, '127.0.0.1', resolve); });
-  const refused = net.createServer();
-  await new Promise((resolve) => { refused.listen(0, '127.0.0.1', resolve); });
-  const refusedOrigin = `http://127.0.0.1:${refused.address().port}`;
-  await new Promise((resolve) => { refused.close(resolve); });
+  // A port nothing listens on. Not a port the system just handed out and this test then freed: test files run in parallel, and on a
+  // busy runner another process was given that same port again before these cells ran, so a "refused" cell was answered. Port 2 is
+  // below every system's range of handed-out ports, needs privileges to listen on where the system has such a rule, and is not one
+  // of the ports a fetch client declines to dial.
+  const refusedOrigin = 'http://127.0.0.1:2';
   const tlsOrigin = `https://localhost:${tls.address().port}`;
   const jobs = [];
   const keys = [];
