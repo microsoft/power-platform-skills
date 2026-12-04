@@ -45,6 +45,7 @@ const { withoutClientMarks } = require('./client-marks.js');
 const { isNativePromise } = require('../support/teardown.js');
 const { createContinuationChains } = require('./continuation-chain.js');
 const { TEARDOWN_PLAN_SURFACE, withoutMarks } = require('./teardown-read-shapes.js');
+const { ownRequestClientOf } = require('./dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 const SESSION_CLOSED = 'SESSION_CLOSED';
 const SURFACE_INCOMPLETE = 'READ_ONLY_SURFACE_INCOMPLETE';
@@ -479,9 +480,18 @@ function readOnlyFacade(sdk, { makeError, surface = READ_MODEL_APP_SURFACE, call
   // Each member as the SDK `of` offers it: [function, receiver]. Read at construction from `sdk` (a member it lacks is refused now,
   // and what is read then is what a call with no logical calls uses — a later swap changes nothing), and from each call's own SDK.
   const memberOf = (name) => (of) => [bind(of, name, name), of];
+  // The reader's members are bound from the SDK's request client (transport/dataverse-requests.js): its `get` is the SDK's own request
+  // call, sent as a GET always (a request that call refuses before sending is sent by the raw client's `get`, as before), its
+  // `getAbsolute` the raw client's own and `apiUrl` a URL builder. Only an SDK whose OWN data property is its request port (every
+  // facade and view the compat factory makes) has one; any other (a hosted or stand-in SDK) is read from its own `dataverse`, as
+  // before. The raw client's member is read and checked first all the same, so an SDK that lacks it is refused by the same words,
+  // at the same moment. Nothing here can write: the reader offers no other member, and the checked transport below refuses every
+  // verb but `get`.
   const readerOf = (name) => (of) => {
-    const dataverse = ownValue(of, 'dataverse');
-    return [bind(dataverse, name, `dataverse.${name}`), dataverse];
+    const raw = ownValue(of, 'dataverse');
+    const checked = bind(raw, name, `dataverse.${name}`);
+    const requests = ownRequestClientOf(of);
+    return requests === undefined ? [checked, raw] : [bind(requests, name, `dataverse.${name}`), requests];
   };
   // The preview's settings are the surface's OWN data, never inherited: a value planted on Object.prototype must not hand app.read's
   // surface, which declares neither, marks to leave out or argument rules. The marks are left out of a raw GET's answer only

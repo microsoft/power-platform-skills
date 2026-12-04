@@ -241,6 +241,14 @@ const EXTRAS = [
   ['delete, options with an unknown key', (c) => c.delete('/accounts(1)', { a: 1, headers: { 'If-Match': '*' } })],
   ['patch, headers with lower-case names', (c) => c.patch('/accounts(1)', { a: 1 }, { headers: { 'if-match': '*', prefer: 'return=representation' } })],
   ['a write whose transport throws in the caller\'s turn', (c) => c.post('/accounts', { a: 1 }), { transport: throwingPost }],
+  // An options object without headers: the raw client handed it to the transport as it was (`{}`), where the SDK's request call
+  // hands the transport no options at all. A read-only session's reader hands its own copy of the caller's options this way.
+  ['get, an empty options object', (c) => c.get('/accounts', {})],
+  ['get metadata, an empty options object', (c) => c.get('/EntityDefinitions', {})],
+  ['post, an empty options object', (c) => c.post('/accounts', { a: 1 }, {})],
+  ['post, an empty options object, solution-less', (c) => c.withoutSolution().post('/accounts', { a: 1 }, {})],
+  ['patch, headers undefined, solution-less', (c) => c.withoutSolution().patch('/accounts(1)', { a: 1 }, { headers: undefined })],
+  ['delete, an empty options object, solution-less, gated', (c) => c.withoutSolution().delete('/accounts(1)', {}), { gated: true }],
 ];
 
 // The URL builder, on what a caller could hand it.
