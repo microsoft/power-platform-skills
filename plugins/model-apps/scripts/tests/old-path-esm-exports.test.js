@@ -16,7 +16,6 @@ const RELEASED = {
   'scripts/lib/push-preview.js': ['DISCLAIMER', 'PREVIEW_TYPES', 'preparePushPreview', 'previewItemsFromPlan', 'previewPreparedArtifacts', 'runPushPreview', 'summarizePreview', 'validatePreviewItems'],
   'scripts/lib/ordinary-view-continuation.js': ['PREFIX', 'amendRecord', 'assertClear', 'forBuild', 'holdsDraftFile', 'readRecord'],
   'scripts/lib/build-writer/binding-groups.js': ['openBuildBindingGroups', 'protectedConfigurationInPlay'],
-  'scripts/lib/build-writer/entry.js': ['runSdkBuild'],
   'scripts/lib/build-writer/run.js': ['runSdkBuildPhases'],
   'scripts/lib/build-writer/steps.js': ['BUILD_STEPS', 'driveBuildSteps'],
   'scripts/lib/build-writer/run-feature-state.js': ['setupFeatureState'],
@@ -270,7 +269,6 @@ const SHAPES = {
   'scripts/lib/withhold-all-batch.js': {
     MAX_BATCH_PARTS: 'number', MAX_BATCH_TEXT: 'number', MAX_XML_ELEMENTS: 'number', screenWithheldAll: '4/new/screenWithheldAll',
   },
-  'scripts/lib/build-writer/entry.js': { runSdkBuild: '1/call/runSdkBuild' },
   'scripts/lib/build-writer/run.js': { runSdkBuildPhases: '8/call/runSdkBuildPhases' },
   'scripts/lib/build-writer/steps.js': { BUILD_STEPS: 'object', driveBuildSteps: '3/call/driveBuildSteps' },
   'scripts/lib/build-writer/run-feature-state.js': { setupFeatureState: '1/new/setupFeatureState' },
@@ -375,7 +373,6 @@ const SHAPES = {
 // The functions of an old path that were native async functions before the move: a caller that tells one by its constructor (or that
 // relies on a synchronous throw becoming a rejection) finds what it found.
 const ASYNC = {
-  'scripts/lib/build-writer/entry.js': ['runSdkBuild'],
   'scripts/lib/build-writer/run.js': ['runSdkBuildPhases'],
   'scripts/lib/build-writer/steps.js': ['driveBuildSteps'],
   'scripts/lib/build-writer/run-feature-state.js': [],

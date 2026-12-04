@@ -12,7 +12,9 @@
 // refused before it sends anything.
 //
 // The command line does not call this operation: it runs the same apply (runApplyCommand) under the lease it took itself, and the
-// one-process dispatcher (scripts/modelapps.js) offers no `app.build` line. A host that calls it supplies every member below. Under the
+// one-process dispatcher (scripts/modelapps.js) offers no `app.build` line. A host that calls it supplies every member below: the Node
+// engine host (scripts/host/engine-node-host.js createNodeEngine with its defaults) serves it under 'local' with the build command's own
+// ports (scripts/host/build-apply-node.js), and gives what the command gives (scripts/tests/engine-node-app-build.test.js). Under the
 // 'hosting' profile it is policy only (contract/request-policy.js policyOnlyIn): a call is refused OPERATION_NOT_CALLABLE.
 
 const { PLAN_OPTIONS } = require('./app-plan.js');
@@ -20,6 +22,10 @@ const { APPLY_PORTS } = require('../contract/app-apply-ports.js');
 const { appUniqueName } = require('../contract/app-unique-name.js');
 const { lazyFunctions } = require('../support/lazy-functions.js');
 const { runApplyCommand } = lazyFunctions(() => require('../build/apply-run.js'));
+// The build's default phase list, from the one function the command line resolves it with (scripts/build-model-app.js), and the app-folder
+// files a spec names (state/content-hash.js, the list the source-file checks go through), each read only when a request needs it.
+const { stagePhasesOrResolve } = lazyFunctions(() => require('../support/stages.js'));
+const { appSourcePaths } = lazyFunctions(() => require('../state/content-hash.js'));
 const { R } = require('../contract/result-schema.js');
 
 const BUILD_OPTIONS = Object.freeze({ ...PLAN_OPTIONS, apply: { check: (v) => v === true } });
@@ -34,6 +40,14 @@ const PLAN_ONLY = Object.freeze({
   livePlan: 'livePlan is a dry run\'s option (app.plan): an apply always reads the environment, so app.build takes no livePlan',
   previewPush: 'a push preview runs on a dry run with the live plan (app.plan), never on an apply',
 });
+
+// The members of the request the options also name (the command line's options repeat them): the request's are the apply's.
+const TOP_LEVEL = Object.freeze(['env', 'workspaceDir', 'languageCode']);
+
+// The members of the request whose command-line flag requires a value (scripts/build-model-app.js validateFlags needValue: --env,
+// --workspace, --language-code, --acknowledge-quarantined-configuration): the command refuses an empty or blank one ("--<flag> requires
+// a value") before it does anything, so a request that gives one explicitly is refused at admission too. Left out keeps its meaning.
+const NEEDS_VALUE = Object.freeze(['env', 'workspaceDir', 'languageCode', 'acknowledgeQuarantined']);
 
 // The lease is the operation's, not the apply run's: runApplyCommand is handed the lease the operation holds, as the command line
 // hands it the one it took.
@@ -99,6 +113,26 @@ module.exports = {
     if (!Object.prototype.hasOwnProperty.call(input.options, 'apply')) {
       findings.push({ code: 'missing-property', path: ['options', 'apply'], problem: 'app.build always applies: options.apply must be true (a dry run is app.plan)' });
     }
+    // The request's own env, workspaceDir and languageCode are the apply's (TOP_LEVEL, below): the lease, the sign-in check and the
+    // language resolution read them there, and run() hands them to the apply's options. The options may repeat one (the command line's
+    // options carry all three), but only with the same value: an apply whose lease guards one workspace while its body writes another,
+    // or whose language is resolved from one value while its labels name another, is refused here, before the lease and before any port.
+    for (const name of TOP_LEVEL) {
+      if (Object.prototype.hasOwnProperty.call(input.options, name) && input.options[name] !== input[name]) {
+        findings.push({ code: 'not-in-enum', path: ['options', name], problem: `options.${name} must be the request's own ${name} (or left out): the apply runs with the request's` });
+      }
+    }
+    for (const name of NEEDS_VALUE) {
+      if (typeof input[name] === 'string' && !input[name].trim()) {
+        findings.push({ code: 'required', path: [name], problem: `${name} requires a value, as its command-line flag does: give one, or leave it out` });
+      }
+    }
+    // The command line reads the files a spec names from the spec's own folder (--spec's directory). A request carries the spec as an
+    // object, with no folder, so one that names such files must say where they are (options.appDir): left to the working folder, an apply
+    // would find them missing only in its pages or web-resources phase, after it had already changed the environment.
+    if (input.options.appDir === undefined && isMap(input.spec) && appSourcePaths(input.spec).length) {
+      findings.push({ code: 'required', path: ['options', 'appDir'], problem: 'options.appDir is required: the spec names page or web resource source files, which are read from it' });
+    }
     return findings;
   },
   // The answer of an apply: whether it applied and whether its verify passed, and — under safe diagnostics — only how many errors,
@@ -116,13 +150,20 @@ module.exports = {
       changedOnly: R.presence,
     }),
   }),
-  async run({ input, ports, copy }) {
+  async run({ input, ports, copy, tokens }) {
     const { env, workspaceDir, languageCode, changedOnly, acknowledgeQuarantined } = input;
     const spec = copy(input.spec);
     const given = copy(input.options);
     const opts = {};
     for (const [name, value] of Object.entries(given)) opts[name] = BUILD_OPTIONS[name].rebuild ? BUILD_OPTIONS[name].rebuild(value) : value;
     opts.apply = true;
+    // The request's own values, before any work: the apply body, its writers and the lease's workspace reader take the environment,
+    // the workspace and the explicit language from the options (as the command line hands them, both places), so an option a caller
+    // left out would otherwise send the body to the working folder's workspace while the lease guards the request's.
+    for (const name of TOP_LEVEL) if (input[name] !== undefined) opts[name] = input[name];
+    // The phases the command line runs when none are selected (its stagePhasesOrResolve with no selector), not their absence: the journal
+    // and the status file record the list a run was given, so an apply without one would write other bytes than the command's.
+    if (opts.phases === undefined || opts.phases === null) opts.phases = stagePhasesOrResolve({});
     // Each method of a port is reached by its own call (the engine pinned each once, at admission), with the caller's arguments.
     const files = {
       report: (...args) => ports.files.report(...args),
@@ -166,7 +207,9 @@ module.exports = {
     const warn = (m) => files.report(() => `⚠ ${m}\n`);
     return ports.files.appLease({ workspaceDir, appUniqueName: appUniqueName(spec), warn }, (buildLease) => runApplyCommand(
       { env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts: { ...opts, buildLease } },
-      { files, environment },
+      // The run's tokens, when the host gave the engine a token source, sign every request of the apply, as app.plan's do: a host
+      // serving several callers signs each one's build as that caller, never as whoever the machine's own sign-in names.
+      { files, environment, ...(tokens ? { tokens } : {}) },
     ));
   },
   BUILD_OPTIONS,

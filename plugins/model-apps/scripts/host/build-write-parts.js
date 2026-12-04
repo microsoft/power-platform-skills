@@ -113,12 +113,16 @@ function writeRootOver(host) {
       throttle: input.throttle,
       effectGates: EFFECT_GATES,
     });
-    const dataverse = Object.freeze({ audience: 'dataverse', getToken: (origin, options) => auth.getAuthToken(origin, options) });
+    // An operation's own tokens (engine/build/host-select.js engineInput `tokens`), when the input holds some, sign both credentials
+    // of the root in place of the process's sign-in: a host serving several callers builds as each caller. The command line's input
+    // holds none, and both are read as they always were.
+    const tokens = input.tokens;
+    const dataverse = Object.freeze({ audience: 'dataverse', getToken: tokens ? require('./node/engine-node-tokens.js').legacyTokenGetter(tokens) : (origin, options) => auth.getAuthToken(origin, options) });
     const parts = { transport, evidence, sources: Object.freeze({ dataverse }), barrier: publicationBarrier.createPublicationBarrier(), dispatch: DISPATCH, managedCreate: MANAGED_CREATE };
     if (reservesCompat(input)) {
       // ONE credential reader per invocation, shared by the compat GET and the availability check, so the check never starts a
       // second `az` beside a GET's and is cancelled by the same port.
-      const getToken = powerAppsTokenOver(transport.cancel);
+      const getToken = tokens ? powerAppsTokenFrom(tokens, transport.cancel) : powerAppsTokenOver(transport.cancel);
       const client = createPowerAppsServiceClient({ getToken, request: compatRequest({ agents, lookup, cancel: transport.cancel }) });
       parts.sources = Object.freeze({ dataverse, powerapps: Object.freeze({ audience: 'powerapps', get: bindGet(client) }) });
       parts.powerAppsAvailability = availabilityOver(getToken);
@@ -183,6 +187,17 @@ async function readCancellably(cancel) {
     if (release) release();
     unsubscribe();
   }
+}
+
+// The compat client's credential over an operation's own tokens: the source answers synchronously (a token or null), so there is no
+// outstanding read to share or abort, only the same cancellation refusals as powerAppsTokenOver's, before and after the read.
+function powerAppsTokenFrom(tokens, cancel) {
+  return async function getToken() {
+    if (cancel.isCancelled()) throw cancelledError();
+    const token = tokens.get(auth.POWER_APPS_RESOURCE);
+    if (cancel.isCancelled()) throw cancelledError();
+    return token || null;
+  };
 }
 
 function cancelledError() {

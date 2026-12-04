@@ -42,7 +42,7 @@ function isEngineApply(opts) {
 // explicit verify or an apply that can verify implemented pages, and the connections for any spec with configuration rows (where
 // connection references live) or pages (whose readiness can need them). Nothing the command holds (its client, transport, runner or
 // loaders) is part of it.
-function engineInput({ env, spec, workspaceDir, authoringLanguageCode, throttle, opts, seal, gates, bootstrap }) {
+function engineInput({ env, spec, workspaceDir, authoringLanguageCode, throttle, opts, seal, gates, bootstrap, tokens }) {
   const pagesVerifiable = opts.apply === true && (opts.phases || PHASES).includes('pages')
     && (spec.pages || []).some((p) => { const s = normalizePageSource(p); return s && s.kind === 'tsx' && s.codeFile; });
   return Object.freeze({
@@ -50,6 +50,9 @@ function engineInput({ env, spec, workspaceDir, authoringLanguageCode, throttle,
     roles: Object.freeze({ commandState: usesCommandStates(spec), translationExport: Boolean(opts.verify) || pagesVerifiable, connectivity: usesConfiguration(spec) || (spec.pages || []).length > 0 }),
     workflow: gates.workflow() ? 'deferred' : 'off', managed: Boolean(gates.managed()), seal, bootstrap: onceEach(bootstrap),
     configuration: configurationCarrier(opts),
+    // An operation's own tokens (engine/build/apply-run.js), which the write root signs with in place of the process's sign-in: a
+    // member only when there are some, so the command line's input is what it always was.
+    ...(tokens ? { tokens } : {}),
   });
 }
 

@@ -22,7 +22,7 @@ const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { environmentFingerprint } = require('../lib/page-ownership-records.js');
 const { holdThrough } = require('../../engine/gates/epoch-hold.js');
 const { grantLease, settled } = require('./helpers/epoch-grant-lease.js');
-const { checkBuildRouteEdges, BUILD_ROUTE_SELECTION } = require('./helpers/architecture.js');
+const { checkBuildRouteEdges, BUILD_ROUTE_SELECTION, BUILD_ROUTE_SITES } = require('./helpers/architecture.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const APP = 'contoso_app';
@@ -113,6 +113,10 @@ test('today\'s route loads none of the engine route\'s lifecycle, build dispatch
   const root = path.join(PLUGIN, 'scripts/host/build-root.js');
   assert.deepEqual([...graph].filter(([, deps]) => deps.has(root)).map(([f]) => rel(f)), [BUILD_ROUTE_SELECTION.target], 'the engine host alone requires the root');
   assert.ok(graph.get(path.join(PLUGIN, BUILD_ROUTE_SELECTION.importer)).delete(path.join(PLUGIN, BUILD_ROUTE_SELECTION.target)), 'the selection edge is cut');
+  // The Node engine host's app.build reaches the engine host by its own sanctioned edge (helpers/architecture.js BUILD_ROUTE_SITES
+  // `node-apply`), never through the build command: cut it too, and nothing else reaches the engine route.
+  const nodeApply = BUILD_ROUTE_SITES.find((s) => s.site === 'node-apply');
+  assert.ok(graph.get(path.join(PLUGIN, nodeApply.importer)).delete(path.join(PLUGIN, nodeApply.target)), 'the Node engine host\'s apply edge is cut');
   const reach = new Set(ENGINE_ONLY.map((f) => path.join(PLUGIN, f)));
   for (let grew = true; grew;) {
     grew = false;

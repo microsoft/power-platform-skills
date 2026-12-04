@@ -8,6 +8,9 @@
 //                    its route-oracle text with the stack-frame keys left out (a frame's file or line is not part of the contract)
 //   dispatcher.json  scripts/modelapps.js app.build's answers (stdout, stderr, exit code) for no input and for malformed specs
 //   base64.json      the two byte conversions of the apply's hosts, as Node's Buffer gives them, for the inputs a port can hand
+//   rules.json       the build entry's rules (helpers/apply-rule-probe.js): the `--authorize` grammar over the key lists in
+//                    rule-cases.json, the outcome classifier, the preflight's collision and op-diff reads, and each export's shape
+//   authorize.json   the `--authorize` refusals as scripts/build-model-app.js prints them, with their exit codes
 //
 //   node scripts/tests/record-apply-pins.js [--check] [--only <section>[,<section>]] [--jobs <n>]
 //
@@ -44,7 +47,8 @@ const sha = (text) => recorder.sha256(text);
 const streams = (r, dir) => { const toRun = runFolderNormaliser(dir); return { stdout: toRun(r.stdout.replace(/\r\n/g, '\n')), stderr: toRun(r.stderr.replace(/\r\n/g, '\n')) }; };
 
 // One run of a sweep scenario, summarised. The header line (it names the commit) and the frame keys are left out of the digest.
-async function sweepOne(name, work) {
+// `preloads` are extra files the run's child requires (the recorder's runEntry).
+async function sweepOne(name, work, preloads = []) {
   const mod = require(SCENARIOS);
   const scenario = mod.scenarios[name];
   const files = await recorder.seedInputs({ scenarioModule: SCENARIOS, scenario: name, workDir: path.join(work, 'seed'), seed: REPLAY_SEED });
@@ -60,11 +64,11 @@ async function sweepOne(name, work) {
     inputs: { environment: recorder.ENVIRONMENT, argv: scenario.argv, cwd: scenario.cwd, credentials: { token: recorder.FAKE_TOKEN }, answerTurn: mod.answerTurn, files },
     facts: [],
   };
-  const run = await recorder.runEntry({ header, mode: 'record', workDir: path.join(work, 'run'), scenarioModule: SCENARIOS, buildRoute: null });
+  const run = await recorder.runEntry({ header, mode: 'record', workDir: path.join(work, 'run'), scenarioModule: SCENARIOS, preloads, buildRoute: null });
   const text = runFolderNormaliser(work)(recorder.oracleLines(header, run));
   // The SDK's atomic writes of its manifest go through temp files named with 16 random bytes the recorder's seed does not reach
   // (.manifest.json.<ms>.<32 hex>.tmp), and how many of them a run makes depends on timing; the manifest's settled writes stay.
-  const lines = text.split('\n').slice(1).filter(Boolean).filter((l) => !/\.[0-9a-f]{32}\.tmp/.test(l)).map((l) => {
+  const lines = text.split('\n').slice(1).filter(Boolean).filter((l) => !/\.[0-9a-f]{32}\.tmp/.test(l)).filter((l) => !l.includes('/engine-app-build.json"')).map((l) => {
     const value = JSON.parse(l);
     for (const key of FRAME_KEYS) delete value[key];
     return value;
@@ -192,7 +196,46 @@ async function captures() {
   return out;
 }
 
-const SECTIONS = { dispatcher, base64, exports: exportsSection, captures, sweep };
+// The build entry's rules (helpers/apply-rule-probe.js): each export's shape and each rule's answers, over the argument lists the
+// plugin's own tests hand them (rule-cases.json) and the probe's own cases.
+function rules() {
+  const r = spawnSync(process.execPath, [path.join(__dirname, 'helpers', 'apply-rule-probe.js'), path.join(OUT, 'rule-cases.json')], { cwd: PLUGIN, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' } });
+  return r.status === 0 && r.stdout.trim() ? JSON.parse(r.stdout.trim()) : { status: r.status, stderr: r.stderr.slice(0, 400) };
+}
+
+// The `--authorize` grammar's refusals on the command line: what scripts/build-model-app.js prints and its exit code, before it
+// reads an identity or sends anything.
+function authorize() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apply-pins-authorize-'));
+  const spec = {
+    schemaVersion: 2, solution: { uniqueName: 'Desk', publisherPrefix: 'new' }, app: { name: 'Desk' },
+    entities: [{ schemaName: 'new_ticket', displayName: 'Ticket', primaryAttribute: { schemaName: 'new_name', displayName: 'Name' }, columns: [{ schemaName: 'new_salary', type: 'money', displayName: 'Salary' }] }],
+    views: [{ entity: 'new_ticket', name: 'Open', reconcile: 'declared', columns: ['new_name'] }],
+  };
+  fs.writeFileSync(path.join(dir, 'app-spec.json'), JSON.stringify(spec));
+  const cases = {
+    'no-value': ['--authorize'],
+    'unknown-form': ['--authorize', 'nonsense'],
+    'undeclared-column': ['--authorize', 'isSecured:new_ticket.new_salary'],
+    'undeclared-table': ['--authorize=tableFlags:new_other'],
+    'unknown-view': ['--authorize', 'adopt:view:new_ticket/Missing'],
+    'configuration-unknown': ['--authorize', 'overwrite:customApi:CONTOSO_CALC'],
+    'configuration-field': ['--authorize', 'connectionReference:contoso_sp:connectionId'],
+    'retire-invalid': ['--authorize', 'retire:customApi:x'],
+    'one-good-one-bad': ['--authorize', 'adopt:view:new_ticket/Open', '--authorize', 'overwrite:chart:new_ticket/Open'],
+    'command-state': ['--authorize', 'overwrite:command-state:new_ticket/x'],
+  };
+  const out = {};
+  for (const [name, extra] of Object.entries(cases)) {
+    const args = ['--env', 'https://contoso.crm.dynamics.com', '--spec', '@app-spec.json', ...extra];
+    const r = spawnSync(process.execPath, [path.join(PLUGIN, 'scripts', 'build-model-app.js'), ...args], { cwd: dir, encoding: 'utf8', timeout: 60000, env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' } });
+    out[name] = { args: extra, status: r.status, signal: r.signal, ...streams(r, dir) };
+  }
+  fs.rmSync(dir, { recursive: true, force: true });
+  return out;
+}
+
+const SECTIONS = { dispatcher, base64, exports: exportsSection, captures, rules, authorize, sweep };
 
 // The declared differences from the unchanged code, each applied to the recorded reference before `--check` compares it (the
 // reference itself stays the unchanged code's answer). captures: an apply no longer computes the path of the baseline a dry run diffs
@@ -235,4 +278,6 @@ async function main() {
   process.exitCode = bad ? 1 : 0;
 }
 
-main().catch((err) => { console.error(err); process.exitCode = 1; });
+// One sweep run is also what the Node engine host's app.build is pinned against (engine-node-app-build.test.js), with its preload.
+if (require.main === module) main().catch((err) => { console.error(err); process.exitCode = 1; });
+module.exports = { sweepOne };

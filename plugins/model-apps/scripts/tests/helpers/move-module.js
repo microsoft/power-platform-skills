@@ -75,6 +75,9 @@ const NEVER = [
   'scripts/tests/fold-moves/',
   'docs/architecture/current-structure.md',
   'docs/architecture/test-map.md',
+  // A record of an old commit names each file where it was then (helpers/record-writer-library-calls.js --check compares it with
+  // that commit), so a path that has since gone must stay written as it was.
+  'scripts/tests/fixtures/writer-library-calls.json',
   // The tool's own source and test name example paths.
   'scripts/tests/helpers/move-module.js',
   'scripts/tests/move-module.test.js',
