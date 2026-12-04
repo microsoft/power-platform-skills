@@ -1,6 +1,6 @@
 'use strict';
 // The steps of a build in the order they run, the driver that runs them, and each step's own test of whether it
-// does anything. Moved from lib/sdk-build.js unchanged.
+// does anything. Moved from host/sdk-build.js unchanged.
 
 const { formOrderSpecOf } = require('../../contract/form-order.js');
 const { makeEntitySetResolver } = require('../../features/tables/entity-provision.js');

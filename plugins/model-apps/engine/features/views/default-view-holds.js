@@ -5,7 +5,7 @@
 // only; a new CLI run starts with an empty barrier, and would send that write again, publish the table, or let a teardown delete the
 // table's relationships around the view. So the hold is also written to the workspace, and every later run of that workspace against
 // the same environment reads it back:
-//   - a build loads it into its barrier before its first phase (lib/sdk-build.js createCallInputs), so the table is neither enriched
+//   - a build loads it into its barrier before its first phase (host/sdk-build.js createCallInputs), so the table is neither enriched
 //     nor published, in this attempt or any later one;
 //   - a teardown stops, not ok, before its first step (host/sdk-teardown.js runTeardown), cause `write-unrecorded`
 //     (engine/teardown/delete-outcomes.js), so nothing is reset, published or deleted.

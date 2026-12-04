@@ -306,7 +306,7 @@ for (const c of PAGE_CASES) {
   });
 }
 
-// --- the deferred default-view enrichment's publish (lib/sdk-build.js and engine/teardown/reset-publishes.js) --------------------
+// --- the deferred default-view enrichment's publish (host/sdk-build.js and engine/teardown/reset-publishes.js) --------------------
 // The build (with --publish) and the teardown defer the enrichment's publish and owe the FIRST pending artifact of each table. Here
 // one table's enrichment is the REAL bundle's, over the scripted views; the rest of the build is the simple mock. On the newer SDK a
 // view the record or its receipt cannot vouch for withholds the WHOLE table's publish — in this attempt, in the next one (the same

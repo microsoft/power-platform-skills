@@ -63,7 +63,7 @@ function shapedPlugin() {
     "// selectBuildHost in a comment is not a use, nor is 'createMakerSdk(' in a string.",
     "const pick = selectBuildHost({ route: 'ambient' });",
     "const sdk = createMakerSdk({}); function createAzHttpClient() {}",
-    "const { runSdkBuild } = require('./lib/sdk-build.js'); buildModelApp(spec, sdk);",
+    "const { runSdkBuild } = require('./host/sdk-build.js'); buildModelApp(spec, sdk);",
     '',
   ].join('\n'));
   return root;

@@ -23,7 +23,7 @@ const OBSERVED = Object.freeze({
   'lib/configuration-create-guard.js': ['assertConfigurationCreatesClear', 'acknowledgeQuarantines'],
   'host/deployed-baseline.js': ['baselinePath', 'confinedReader'],
   'host/content-hash.js': ['annotateContentHashes', 'appSourceFileErrors'],
-  'lib/sdk-build.js': ['createEngineEntry'],
+  'host/sdk-build.js': ['createEngineEntry'],
   'host/node-transport.js': ['nodeTransport'],
   'node:crypto': ['randomUUID'],
   'lib/publication-barrier.js': ['createPublicationBarrier'],

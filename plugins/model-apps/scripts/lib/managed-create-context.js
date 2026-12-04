@@ -20,7 +20,7 @@ const { createManagedCreateContext } = createManagedCreateContextKit({
   readOnlyCapture: (...args) => readOnlyCapture(...args),
 });
 
-// The protected configuration hookup of one invocation, made the first time an attempt needs it. Its caller (lib/sdk-build.js) keeps it
+// The protected configuration hookup of one invocation, made the first time an attempt needs it. Its caller (host/sdk-build.js) keeps it
 // by its gate, which the CLI makes once per invocation, so every attempt of a whole-build retry (build-model-app.js) shares the one managed
 // create context and an answer one attempt received is still known to the next; it checks that latch before it looks this module up, so
 // a retry that reuses its hookup looks up and reads nothing, as the build did before the factory moved here. The configuration driver (its

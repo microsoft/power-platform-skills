@@ -701,7 +701,7 @@ test('CONTRACT: a platform-ref VectorIcon on an Entity subarea reaches the seria
 
 // Establishes WHERE the bare-Fluent-token guard lives, by pushing a hand-built siteMap that bypasses
 // appDef entirely. The vendored SDK happily serializes `VectorIcon="Grid"` onto an Entity subarea —
-// it has no such guard — which is exactly why `appDef` must drop it (lib/sdk-build.js) and why the
+// it has no such guard — which is exactly why `appDef` must drop it (host/sdk-build.js) and why the
 // drop cannot be delegated to the bundle. If a future re-vendor ADDS a guard, this test fails and
 // tells us the defense moved, rather than silently leaving two layers that both assume the other.
 test('CONTRACT: the vendored SDK does NOT filter a bare Fluent VectorIcon — appDef is the only guard', async () => {

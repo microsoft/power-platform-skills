@@ -225,7 +225,7 @@ test('the earlier spec of ANOTHER app is not read, and an unreadable one is said
 
 // A file whose app is not named is not this app's: a page id does not say which app a key belongs to — a page can be in several apps, each with
 // its own page manifest and its own keys — so the id is matched only inside a spec that says the spec is of THIS app. `app.uniqueName` says it;
-// an authored spec derives its identity from its publisher prefix and name (appUniqueName in lib/sdk-build.js) and carries none, and a hand-edited
+// an authored spec derives its identity from its publisher prefix and name (appUniqueName in host/sdk-build.js) and carries none, and a hand-edited
 // one can hold anything. None of these stands for "this app".
 const WITHOUT_IDENTITY = {
   'no app.uniqueName, as in an authored spec': (spec) => { delete spec.app.uniqueName; spec.app.name = 'Other App'; },

@@ -213,7 +213,7 @@ test('the kept draft pushed again: a genuine 412 over the exact row is adopted, 
   assert.strictEqual(result.saved, false, 'nothing was written by this attempt — the SDK says so with saved:false');
   assert.strictEqual(pushFailed(result), false, 'an adoption is not a failure, whatever its saved flag says');
   const warnings = [];
-  // The build's own create pushed again (lib/sdk-build.js pushes a minted or kept form with ownCreate), so it may say "earlier attempt".
+  // The build's own create pushed again (host/sdk-build.js pushes a minted or kept form with ownCreate), so it may say "earlier attempt".
   assert.strictEqual(requireSuccessfulPush(result, 'form Account form', (m) => warnings.push(m), { ownCreate: true }), result, 'the build goes on');
   assert.strictEqual(warnings.length, 1, 'and says what happened');
   assert.match(warnings[0], /form Account form/);

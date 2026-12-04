@@ -61,7 +61,7 @@ const header = (options, name) => {
 //   solutionHeader    make the SDK with solutionUniqueName (it then sends the solution header and adds members itself)
 //   keys              'active' (default) | 'absent' | 'inactive' — the appsetting key the metadata read answers
 //   images            names of image (SVG) web resources to seed, e.g. a header logo
-//   engine            also answer the entity-set lookups the build engine (lib/sdk-build.js) makes for the tables it
+//   engine            also answer the entity-set lookups the build engine (host/sdk-build.js) makes for the tables it
 //                     touches, e.g. GET /EntityDefinitions(LogicalName='appmodule') -> { "EntitySetName": "appmodules" },
 //                     so a whole runSdkBuild can run over this server
 function appThemeServer(t, { environmentTheme, row, pin = {}, solutionHeader = false, keys = 'active', images = [], engine = false } = {}) {

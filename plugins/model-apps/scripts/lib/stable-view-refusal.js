@@ -1,7 +1,7 @@
 'use strict';
 // The Node binding of a stable view create that Dataverse's service protection limits refused before it ran: the companion's file
 // code lives here (placeOf, readAt, underLease, fileOf: the writer's `stores.refusedViewCreates` port on the local route,
-// engine/ports/writer.js, lib/sdk-build.js nodeWriterPorts), and the rules that decide what is written, read and said are
+// engine/ports/writer.js, host/sdk-build.js nodeWriterPorts), and the rules that decide what is written, read and said are
 // engine/managed/stable-view-refusal.js, made here once, when this module loads, over that file code and the create request a local draft
 // makes (create-request-body.js expectedCreateBody, looked up on that module at each call, as before, so a caller that replaces it
 // there is still the one asked). What the companion is, and why, is said there.

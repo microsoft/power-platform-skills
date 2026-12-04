@@ -85,7 +85,7 @@ test('a step whose work is one call returns that call\'s own promise', () => {
   const sol = { uniqueName: 'ContosoSol', version: '1.0.0.1' };
   assert.equal(version.run({ ...callInputs, has: (p) => p === 'solution' }, { ...attemptState, sol, runner, configurationRun: {} }), pending);
   // The solution step's call is the provisioner's (entity-provision.js provisionSolution), read by the build as it loads and handed to
-  // the step in its defaults (lib/sdk-build.js nodeWriterDefaults provisioning): a fresh process stands one in before the build loads
+  // the step in its defaults (host/sdk-build.js nodeWriterDefaults provisioning): a fresh process stands one in before the build loads
   // and compares what the step returns with what it returned.
   const { execFileSync } = require('node:child_process');
   const lib = path.join(__dirname, '..', 'lib');

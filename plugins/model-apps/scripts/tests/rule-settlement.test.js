@@ -39,7 +39,7 @@ const approve = (rule = RULE) => new Set([`rule:${rule.entity}/${rule.name}`]);
 const withCondition = (rule, value) => ({ ...rule, conditions: [{ ...rule.conditions[0], value }] });
 const getToken = () => 'x'.repeat(40);
 
-// The build's managedStop, as lib/sdk-build.js makes it: it answers a never-retry halt and does not throw it.
+// The build's managedStop, as host/sdk-build.js makes it: it answers a never-retry halt and does not throw it.
 const managedStop = (phase, label, code, { cause } = {}) => new BuildHalt(`${label}: ${code}`, { phase, code, recoverable: false, retry: RETRY.NEVER, cause });
 
 // One build process: a fresh store handle, barrier, gated client and SDK over the shared wire and workspace.

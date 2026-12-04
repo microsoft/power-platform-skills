@@ -1,10 +1,10 @@
 'use strict'; // @test area=build layer=entry kind=behaviour
 // What the engine route owes a maker's run when it is reached from the real entry (main(), runBuildCommand) on the engine route, with
-// the real body (lib/sdk-build.js) on the production root and its production parts over an in-memory socket
+// the real body (host/sdk-build.js) on the production root and its production parts over an in-memory socket
 // (helpers/engine-entry-route.js). Each test names the behaviour the route keeps at the entry, where the root's own tests pin it on
 // a witness or over doubles.
 //
-// The run's publication barriers are counted from their one factory. The body (lib/sdk-build.js) and the write parts
+// The run's publication barriers are counted from their one factory. The body (host/sdk-build.js) and the write parts
 // (host/build-write-parts.js) take `createPublicationBarrier` when they are loaded, so the count is installed here, before anything
 // that loads them; each test file runs in its own process, so no other file sees it.
 const barrierModule = require('../lib/publication-barrier.js');
@@ -115,7 +115,7 @@ test('on the engine route the run makes one publication barrier, the write parts
     },
   };
   const before = barriersMade.length;
-  const run = await mainRun(t, org.spec(), { modules: { './lib/sdk-build.js': sdkBuild } });
+  const run = await mainRun(t, org.spec(), { modules: { './host/sdk-build.js': sdkBuild } });
   ok(run);
   const made = barriersMade.slice(before);
   assert.strictEqual(made.length, 1, `one barrier was made: ${made.map((m) => m.by).join(' | ')}`);
@@ -932,7 +932,7 @@ test('on the engine route a journal that cannot be opened ends the root once and
 // removes the backend it makes itself: a failure in a later phase must find no page source left behind.
 const makerSdk = require('../lib/maker-sdk.js');
 const STORAGE_CALLS = ['readText', 'writeTextAtomic', 'deleteFile', 'deleteByPrefix', 'ensureContainer', 'exists'];
-// The app's pages lock (lib/sdk-build.js acquireAppPagesLease: `app-pages.<hash>.lock` in the app's workspace) is held.
+// The app's pages lock (host/sdk-build.js acquireAppPagesLease: `app-pages.<hash>.lock` in the app's workspace) is held.
 const pagesLocked = (folder) => fs.existsSync(folder.workspaceDir) && fs.readdirSync(folder.workspaceDir).some((n) => n.startsWith('app-pages.'));
 // Whether a page workspace holds the page's own source (a file is read only while it is still there: the workspace is being written).
 const holdsPage = (dir) => {
@@ -986,7 +986,7 @@ function watchedPageRun(t, { argv = PUBLISH, storage = (name, args, call) => cal
     seen.push({ url: `${req.method} ${req.url.replace(/^.*\/api\/data\/v9\.\d\//, '')}`, locked, on: made.filter((d) => fs.existsSync(d)), source: locked ? made.filter(holdsPage) : [], stderr: started ? started.run.cli.stderrText() : '' });
     return answer(req);
   } });
-  started = route.main(spec, { argv, folder, modules: { './lib/sdk-build.js': body } });
+  started = route.main(spec, { argv, folder, modules: { './host/sdk-build.js': body } });
   const result = started.result.then((settled) => {
     const firstLocked = seen.findIndex((s) => s.locked);
     const after = firstLocked < 0 ? undefined : seen.slice(firstLocked).find((s) => !s.locked);

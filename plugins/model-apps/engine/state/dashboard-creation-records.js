@@ -2,7 +2,7 @@
 // The dashboards a build CREATED and has not yet seen join the app's solution, kept in the build's workspace so that the run that FOLLOWS an interrupted
 // one adds that same dashboard to the solution instead of losing it.
 //
-// The build creates a dashboard (lib/sdk-build.js, the dashboards phase) with one request — the push POSTs the systemform row — and adds it to the app's
+// The build creates a dashboard (host/sdk-build.js, the dashboards phase) with one request — the push POSTs the systemform row — and adds it to the app's
 // solution with a second one (AddSolutionComponent). The solution is the only later proof that the dashboard is this app's: a dashboard's name is neither
 // unique nor compared exactly, and teardown deletes only the dashboards the solution holds (sdk-build.js dashboardsInSolution). A run that stops between
 // the two requests — the process is killed, the answer to the create is lost, or the membership add and the build's own undo of the create both fail —

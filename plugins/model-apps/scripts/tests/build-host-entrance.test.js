@@ -182,7 +182,7 @@ test('the binding store is latched once, as it opens on the first attempt, howev
     let opened = 0;
     const latched = [];
     const folder = folderFor(SPEC);
-    const run = command(folder, { modules: { './lib/sdk-build.js': { ...realSdkBuild, openBuildBindingGroups: () => { opened += 1; return groups; } } } });
+    const run = command(folder, { modules: { './host/sdk-build.js': { ...realSdkBuild, openBuildBindingGroups: () => { opened += 1; return groups; } } } });
     let attempts = 0;
     const deps = {
       log: () => {}, warn: () => {}, latchBindingGroups: (g) => latched.push(g), ...(injected ? { bindingGroups: groups } : {}),
@@ -262,7 +262,7 @@ function engineCommand(log, spec, { fails = false, work, leases, settle, end, ro
   const folder = folderFor(spec);
   if (spec.pages) fs.writeFileSync(require('node:path').join(folder.appDir, 'OverviewPage.tsx'), 'export default function OverviewPage() { return null; }\n');
   const run = command(folder, { openJournal, modules: {
-    './lib/sdk-build.js': { ...realSdkBuild, createEngineEntry: entriesOver(body).createEngineEntry, runSdkBuild: async () => { log.push('old runner'); return { ok: true, dryRun: false, created: {} }; } },
+    './host/sdk-build.js': { ...realSdkBuild, createEngineEntry: entriesOver(body).createEngineEntry, runSdkBuild: async () => { log.push('old runner'); return { ok: true, dryRun: false, created: {} }; } },
     './host/engine-build-host.js': { engineBuildHost: host },
     ...modules,
   } });
@@ -1207,7 +1207,7 @@ test('on the engine route declared business rules and process flows are taken in
   t.mock.method(require('../lib/workflow-effect-context.js'), 'runWithWorkflowEffect', async () => { opened += 1; throw new Error('a workflow effect was opened over the process'); });
   // The body and the workflow driver bind the opener when they load, so they are loaded again over the observed one and kept for the run
   // (the body loads the settlement modules only when a rule or a flow is reached).
-  const chain = ['sdk-build.js', 'managed-feature-contract.js', 'workflow-drive.js', 'rule-settlement.js', 'bpf-settlement.js'].map((f) => require.resolve(`../lib/${f}`));
+  const chain = ['host/sdk-build.js', 'lib/managed-feature-contract.js', 'lib/workflow-drive.js', 'lib/rule-settlement.js', 'lib/bpf-settlement.js'].map((f) => require.resolve(`../${f}`));
   const kept = chain.map((f) => require.cache[f]);
   t.after(() => chain.forEach((f, i) => { if (kept[i]) require.cache[f] = kept[i]; else delete require.cache[f]; }));
   chain.forEach((f) => { delete require.cache[f]; });

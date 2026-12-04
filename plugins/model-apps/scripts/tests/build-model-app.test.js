@@ -1213,7 +1213,7 @@ const publishAnswerError = ({ status = 429, code = '0x8004F064', url = 'https://
   return Object.assign(new Error(`HTTP ${status} from ${url}: ${message}`), { name: 'ConnectionError', code: 'CONNECTION_ERROR', statusCode: status, url, cause: body });
 };
 const secondsOf = (sleeps) => sleeps.map((ms) => Math.floor(ms / 1000));
-// The publish the lock's wait is for, as the build raises it (lib/sdk-build.js): a web resource written and not confirmed (`WEB_RESOURCE_UNVERIFIED` with its id,
+// The publish the lock's wait is for, as the build raises it (host/sdk-build.js): a web resource written and not confirmed (`WEB_RESOURCE_UNVERIFIED` with its id,
 // whose next run writes it again by id, or reads the page manifest's copy and writes it again where it differs, before it publishes). And one it is not for: a
 // generative page saved and not published (the halt `pages-publish-failed`), whose next run does not compare the compiled runtime the service publishes, so it keeps
 // the ordinary wait. Each carries the publish's answer as its cause.

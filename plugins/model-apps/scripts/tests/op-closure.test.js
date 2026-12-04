@@ -109,7 +109,7 @@ test('op closure: a module an operation starts to run fails the ratchet, and one
   assert.equal(comparison('app.build', 'executed', ['scripts/lib/a.js'], ['scripts/lib/a.js']), null);
 });
 
-// A part of the writer (cut from lib/sdk-build.js into lib/build-writer/) is carried by the split only while relaxed, only when the operation's
+// A part of the writer (cut from host/sdk-build.js into lib/build-writer/) is carried by the split only while relaxed, only when the operation's
 // recorded closure ran the file it was cut from, and only for a part of that cut: a module elsewhere still fails.
 test('op closure: a part cut from a module the operation ran is carried by the split while the fold is relaxed, and nothing else is', () => {
   const part = 'scripts/lib/build-writer/part.js';

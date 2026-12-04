@@ -295,7 +295,7 @@ test('REAL BUNDLE: the navigation\u2019s titles are in the environment\u2019s ba
   }
 });
 
-// What `lib/sdk-build.js` appDef writes for the same navigation, through the same SDK: so a change to the build's sub-area shape (a vector
+// What `host/sdk-build.js` appDef writes for the same navigation, through the same SDK: so a change to the build's sub-area shape (a vector
 // icon, the ids) is a change this script is told about.
 test('REAL BUNDLE: the sitemap written is byte for byte the one the build\u2019s appDef gives the same navigation', async () => {
   const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');

@@ -1,6 +1,6 @@
 'use strict';
 // The app's own artifacts beside its module: the icon, the page manifest and the site map's solution membership.
-// Moved from lib/sdk-build.js; the page manifest read now decodes with the engine's base64 and UTF-8 helpers, as Buffer did.
+// Moved from host/sdk-build.js; the page manifest read now decodes with the engine's base64 and UTF-8 helpers, as Buffer did.
 
 const { manifestResourceName, buildManifest, serializeManifest, parseManifestBase64 } = require('../../features/pages/manifest.js');
 const { odataLit } = require('../../contract/odata.js');

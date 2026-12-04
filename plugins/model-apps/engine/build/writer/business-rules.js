@@ -1,5 +1,5 @@
 'use strict';
-// The business rules phase and a rule's definition. Moved from lib/sdk-build.js unchanged.
+// The business rules phase and a rule's definition. Moved from host/sdk-build.js unchanged.
 
 // From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { BUSINESS_RULE_VALUELESS_OPERATORS } = require('../../contract/app-spec.js');

@@ -30,7 +30,7 @@ function context() {
 async function build(job, orgOf, t) {
   const answer = (from) => async (req, text) => decoded((await ask('answer', { req: plain(req, text), from })).res);
   // A `today` job runs on the engine host like an `engine` one; its generative-page client is still given the command's own token
-  // and the organisation (patched before lib/sdk-build.js first loads, as it binds the factory), so that a page client the job makes
+  // and the organisation (patched before host/sdk-build.js first loads, as it binds the factory), so that a page client the job makes
   // outside a lease, as the files that start these processes once did, can never reach for `az`.
   if (job.route !== 'engine') {
     const genpage = require('../../lib/genpage-sdk.js');

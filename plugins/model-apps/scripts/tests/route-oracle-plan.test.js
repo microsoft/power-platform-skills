@@ -101,7 +101,7 @@ test('a dry run leaves the app folder as it found it and no temporary folder beh
   }
 });
 
-// A preview shows the build's own edit of a view it reuses and a chart it would create (lib/sdk-build.js previewTargetOf); a form
+// A preview shows the build's own edit of a view it reuses and a chart it would create (host/sdk-build.js previewTargetOf); a form
 // and the app are reconciled only while the build runs, so each is listed, never dropped, as `noTypedTarget`.
 test('a push preview attempts no write and previews the edit the apply would send: a view edited, a chart created, nothing', () => {
   const previews = recorded().filter((n) => n.startsWith('preview-'));

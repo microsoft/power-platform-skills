@@ -1,6 +1,6 @@
 'use strict';
 // What a halted attempt still owes, put on its error once per attempt. Its own module so the step driver and the
-// attempt both reach it without a require cycle. Moved from lib/sdk-build.js unchanged.
+// attempt both reach it without a require cycle. Moved from host/sdk-build.js unchanged.
 
 // Puts on a halt what its attempt still owes (see runSdkBuildAttempt), once per attempt: the first call decides, a later one keeps that.
 // Whether it has been settled is the attempt's own ledger's (owed.debtsSettled, made false with the ledger), not the error's: a retried

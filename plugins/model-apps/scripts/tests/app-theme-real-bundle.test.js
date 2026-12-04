@@ -43,7 +43,7 @@ async function build(t, options = {}) {
   const appWrite = { publish: (id) => server.sdk.publishArtifact('app', id) };
   const publication = createAppPublication({ appWrite, client: server.sdk.dataverse });
   const creates = recordingPort();
-  // One theme run per build, as lib/sdk-build.js makes one for a build's apply and verify.
+  // One theme run per build, as host/sdk-build.js makes one for a build's apply and verify.
   const ctx = { sdk: server.sdk, themeRun: createAppThemeRun(ambientThemeReads), appId: APP, publication, creates, publisherPrefix: 'contoso', ...(options.noSolution ? {} : { solution: SOLUTION }) };
   const plan = (theme) => planAppTheme(spec(theme), ctx);
   const run = async (theme) => applyAppTheme(await plan(theme), ctx);
@@ -457,7 +457,7 @@ test('REAL BUNDLE: download captures a theme whose header logo exists with no co
   assert.deepEqual(captured.logo, { webResourceName: LOGO, webResourceType: 11 });
 });
 
-// The build engine (lib/sdk-build.js) over the same server and SDK: a themed build reads the theme back once, after the
+// The build engine (host/sdk-build.js) over the same server and SDK: a themed build reads the theme back once, after the
 // app publication that paid it, before it calls itself complete. An accepted publish is not proof that the app resolves
 // the theme; a build with no theme makes no theme read at all.
 const { inOwnFolder } = require('./helpers/own-app-folder.js');

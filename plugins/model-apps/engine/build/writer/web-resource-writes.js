@@ -1,6 +1,6 @@
 'use strict';
 // Writing a web resource the build owns, and keeping one whose write was not confirmed. Shared by the web resources,
-// app icon and page manifest writes. Moved from lib/sdk-build.js unchanged.
+// app icon and page manifest writes. Moved from host/sdk-build.js unchanged.
 
 const { odataLit } = require('../../contract/odata.js');
 const { RETRY, retryPolicyFor, refusal, serviceFailure } = require('../../transport/retry-policy.js');

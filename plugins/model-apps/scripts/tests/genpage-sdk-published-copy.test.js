@@ -1,6 +1,6 @@
 'use strict';
 // The page backend's `publishedDiffers`: what a page's PUBLISHED copy differs from the content a caller asks about. The build brackets it with two reads of `fileVersions` before it records a publish
-// (lib/sdk-build.js, lib/page-publish-records.js): the versions are recorded only when the copy read back holds the content that was sent and the two reads of the versions are the same set.
+// (host/sdk-build.js, lib/page-publish-records.js): the versions are recorded only when the copy read back holds the content that was sent and the two reads of the versions are the same set.
 // Its LOGIC runs against the in-memory SDK stand-in (which reads it makes, how it reads a page's layout, what it refuses to judge); the real bundle runs over the stateful fake of the page tables, which
 // serves the published layer as `PublishXml` last left it and a draft to a read that asks for it.
 const { test } = require('node:test');

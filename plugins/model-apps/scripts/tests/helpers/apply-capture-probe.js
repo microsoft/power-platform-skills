@@ -19,7 +19,7 @@ const OBSERVED = Object.freeze([
   'lib/configuration-create-guard.js',
   'host/deployed-baseline.js',
   'host/content-hash.js',
-  'lib/sdk-build.js',
+  'host/sdk-build.js',
   'host/node-transport.js',
   'lib/dataverse-auth.js',
   'host/entity-provision.js',

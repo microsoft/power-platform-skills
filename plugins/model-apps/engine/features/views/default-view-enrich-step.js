@@ -1,5 +1,5 @@
 'use strict';
-// One table's default-view enrichment in the build's views phase (lib/sdk-build.js defaultViewEnrichmentPhase): the SDK call, how
+// One table's default-view enrichment in the build's views phase (host/sdk-build.js defaultViewEnrichmentPhase): the SDK call, how
 // its answer is read, and who publishes what it saved.
 //
 // Two routes, chosen per call:

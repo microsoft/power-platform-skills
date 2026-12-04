@@ -1,6 +1,6 @@
 'use strict';
 // The app module's definition and its header: description, header text, icon, and the push of the app's copy.
-// Moved from lib/sdk-build.js unchanged.
+// Moved from host/sdk-build.js unchanged.
 
 // From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { isPlatformIconRef } = require('../../contract/app-spec.js');

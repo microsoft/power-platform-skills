@@ -1,5 +1,5 @@
 'use strict';
-// Load the build writer again, whole. The writer is the facade lib/sdk-build.js and the modules it was cut into, lib/build-writer/*.js and,
+// Load the build writer again, whole. The writer is the facade host/sdk-build.js and the modules it was cut into, lib/build-writer/*.js and,
 // as each is purified and moved, engine/build/writer/*.js, each its own cached CommonJS module. Evicting the facade alone hands back the cached parts — with the dependencies they bound when they
 // were first loaded (a stand-in installed for a test never reaches them) and with their own module state (the protected hookups, the
 // spent quarantine acknowledgments, the settled ledgers) — so a test that needs a stand-in for a dependency the writer binds at load, or a
@@ -23,7 +23,7 @@ function writerFiles() {
 }
 
 // The writer's source, for a test that reads the code it guards: the facade and every part, in writerFiles() order, LF line endings
-// (a checkout may give CRLF), joined by a newline. A guard that read lib/sdk-build.js reads all of the writer this way, so a call
+// (a checkout may give CRLF), joined by a newline. A guard that read host/sdk-build.js reads all of the writer this way, so a call
 // moved into any part — or added to a new one — is still in what it reads. `lines` also says, for a line index of the joined text,
 // which file and line it is, so a finding can name where it is.
 function writerSource() {

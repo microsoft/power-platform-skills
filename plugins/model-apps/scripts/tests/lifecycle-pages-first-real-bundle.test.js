@@ -9,7 +9,7 @@
 //
 // A new app used to be created BEFORE its pages, its first navigation without them, so a navigation of pages only could not be
 // built at all (2.17.0 refused it before writing anything: app-navigation-empty). The build now creates the pages first and then the
-// app, whose first navigation holds them (lib/sdk-build.js, `createAppWithPages`). The fake does not model the platform's refusal, so
+// app, whose first navigation holds them (host/sdk-build.js, `createAppWithPages`). The fake does not model the platform's refusal, so
 // the seam in front of it adds it, and the cases pin, by what reached the wire and what the environment holds:
 //   * built from nothing: the page is created before the app, the one sitemap ever created holds it, no navigation without an entry
 //     is ever sent (so no temporary entry exists), and the app is published with the page in it; verify passes;

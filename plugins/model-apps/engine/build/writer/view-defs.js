@@ -1,6 +1,6 @@
 'use strict';
 // Views and charts as the build writes them: their definitions, the label checks before a write, and the identity
-// query a plan reads them by. Moved from lib/sdk-build.js unchanged.
+// query a plan reads them by. Moved from host/sdk-build.js unchanged.
 
 // From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { FORM_TYPE_CODE, labelText } = require('../../contract/app-spec.js');

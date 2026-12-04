@@ -3,7 +3,7 @@
 //
 // The bundled SDK writes a web resource, publishes it, and reads its PUBLISHED content back (a plain GET by id); when the publish fails or the
 // read-back cannot confirm what was written, it throws WEB_RESOURCE_UNVERIFIED — after the row exists, with the row's id (`error.id`). What the
-// build does with the error is in lib/sdk-build.js (writeOwnedWebResource, persistPageManifest). What it needs from a run that FOLLOWS — the
+// build does with the error is in host/sdk-build.js (writeOwnedWebResource, persistPageManifest). What it needs from a run that FOLLOWS — the
 // build's own re-run of a transient halt, and a new invocation — is to know that the row of that name is one this plugin wrote and could not
 // confirm, so that it writes the content again by id (`updateWebResource(id, { content })`, which publishes and verifies again) instead of
 // reusing it untouched as it reuses any web resource that exists. (The page manifest is compared with its published copy on every run, and kept

@@ -146,7 +146,7 @@ const POLICY = {
   'workflow-state-path-unavailable': { kinds: ['never'], via: 'workflow-engine-build.test.js' },
 };
 // The sites whose code is an expression, on purpose: the code is decided at run time, so the policy cannot be read off a literal.
-// The build writer's are in the parts lib/sdk-build.js was cut into (lib/build-writer/), each where its phase is.
+// The build writer's are in the parts host/sdk-build.js was cut into (lib/build-writer/), each where its phase is.
 const DYNAMIC = [
   { file: '../engine/build/writer/run-feature-state.js', expr: 'stopCode', kind: 'by-failure', what: 'a declared artifact that did not settle (managedStop): the code of its own first finding; never retried, save an identity read that met the metadata-cache lag of a table this invocation created (isFreshTableReadLag, #796), which the build\'s bounded retry rides out' },
   { file: '../engine/features/tables/entity-provision.js', expr: 'shown.code', kind: 'by-failure', what: 'the runner wraps every failed step with the code of what failed (command-state-contract.js checkedDisplay: the error\'s own, or `sdk-error`; a table publication\'s error in a build with commandStates keeps its own only when it has a system code\'s shape)' },
@@ -169,12 +169,12 @@ const NOT_HALTS = [
 ];
 // The files whose errors are all made by host/retry-policy.js (see the scan): the engine and the table provisioning, and every module
 // whose body was moved out of either unchanged (the readers, projections, scheduler and leaves the build and verify share). The engine is
-// the facade lib/sdk-build.js and EVERY part it was cut into, listed from both of the writer's folders — lib/build-writer/ and the parts
+// the facade host/sdk-build.js and EVERY part it was cut into, listed from both of the writer's folders — lib/build-writer/ and the parts
 // moved from it into engine/build/writer/ (helpers/fresh-writer.js WRITER_DIRS) — so a part a later cut adds, or a move carries into the
 // engine, is scanned too. Named from scripts/, as ENGINE_FILES names them.
 const WRITER_PARTS = WRITER_DIRS.flatMap((dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.js')).sort().map((f) => path.relative(SCRIPTS, path.join(dir, f)).split(path.sep).join('/')));
 const ENGINE_FILES = [
-  'lib/sdk-build.js', ...WRITER_PARTS, '../engine/features/tables/entity-provision.js', 'lib/dashboard-plain-publication.js', '../engine/features/forms/dashboard-create-projection.js',
+  'host/sdk-build.js', ...WRITER_PARTS, '../engine/features/tables/entity-provision.js', 'lib/dashboard-plain-publication.js', '../engine/features/forms/dashboard-create-projection.js',
   '../engine/features/process-flows/bpf-def.js', '../engine/transport/halt.js', '../engine/features/process-flows/business-rule-filter.js', '../engine/features/commands/commands-by-entity.js', '../engine/features/dashboards/dashboard-lookup.js', '../engine/features/views/default-view-enrichment.js',
   '../engine/features/forms/form-lookup.js', '../engine/features/tables/language-code.js', '../engine/support/map-limit.js', '../engine/features/app/persona-role-spec.js', '../engine/managed/push-outcome.js', '../engine/features/security/role-lookup.js',
   '../engine/contract/solution-component-types.js', '../engine/features/tables/status-reason-targets.js', '../engine/features/views/view-def.js', '../engine/features/charts/visualization-support.js', '../engine/features/web-resources/web-resource-content.js',

@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=root kind=pin
-// The build's managed table publisher (lib/sdk-build.js, createManagedTablePublisher, lib/managed-scope-publisher.js): a flush with no
+// The build's managed table publisher (host/sdk-build.js, createManagedTablePublisher, lib/managed-scope-publisher.js): a flush with no
 // table routed settles in a few microtasks, with no read of the run's barrier or store. (The pins of the old route's factory calls
 // went with its recordings: the route recordings are now the product route's.)
 //

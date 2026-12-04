@@ -185,7 +185,7 @@ test('the driver: a definitely-unsent state record is dispatched again under tha
 });
 
 // A body write of an existing row (the paired body update of an edit) is reached only with the conditional-edit switch,
-// which no command sets (lib/sdk-build.js hands the settlements `opts: {}`): with it off, the driver refuses before any
+// which no command sets (host/sdk-build.js hands the settlements `opts: {}`): with it off, the driver refuses before any
 // record or open; with it on, the body is recorded fresh and dispatched once.
 test('the driver: a body write is refused before any record or open with the edit switch off, and opened fresh once with it on', async () => {
   const { createManagedWire, sdkOver } = require('./helpers/managed-wire.js');

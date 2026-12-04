@@ -21,7 +21,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -39,7 +39,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -51,7 +51,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#createEngineEntry",
+    "host/sdk-build.js#createEngineEntry",
     "import",
     "bare",
     1
@@ -117,13 +117,13 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#protectedConfigurationInPlay",
+    "host/sdk-build.js#protectedConfigurationInPlay",
     "import",
     "bare",
     1
@@ -249,7 +249,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -267,7 +267,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -285,7 +285,7 @@
     4
    ],
    [
-    "lib/sdk-build.js#compileFormIntent",
+    "host/sdk-build.js#compileFormIntent",
     "import",
     "bare",
     1
@@ -297,7 +297,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#resolveExistingFormId",
+    "host/sdk-build.js#resolveExistingFormId",
     "import",
     "bare",
     1
@@ -315,7 +315,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#openBuildBindingGroups",
+    "host/sdk-build.js#openBuildBindingGroups",
     "import",
     "bare",
     1
@@ -1072,7 +1072,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -1090,7 +1090,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -1102,7 +1102,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#createEngineEntry",
+    "host/sdk-build.js#createEngineEntry",
     "import",
     "bare",
     1
@@ -1168,13 +1168,13 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#protectedConfigurationInPlay",
+    "host/sdk-build.js#protectedConfigurationInPlay",
     "import",
     "bare",
     1
@@ -1294,7 +1294,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -1312,7 +1312,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -1330,7 +1330,7 @@
     4
    ],
    [
-    "lib/sdk-build.js#compileFormIntent",
+    "host/sdk-build.js#compileFormIntent",
     "import",
     "bare",
     1
@@ -1342,7 +1342,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#resolveExistingFormId",
+    "host/sdk-build.js#resolveExistingFormId",
     "import",
     "bare",
     1
@@ -1378,7 +1378,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#normalizeFormId",
+    "host/sdk-build.js#normalizeFormId",
     "import",
     "bare",
     1
@@ -1390,7 +1390,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#openBuildBindingGroups",
+    "host/sdk-build.js#openBuildBindingGroups",
     "import",
     "bare",
     1
@@ -1865,7 +1865,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -1883,7 +1883,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -1895,7 +1895,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#createEngineEntry",
+    "host/sdk-build.js#createEngineEntry",
     "import",
     "bare",
     1
@@ -1961,13 +1961,13 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#protectedConfigurationInPlay",
+    "host/sdk-build.js#protectedConfigurationInPlay",
     "import",
     "bare",
     1
@@ -2117,7 +2117,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -2208,7 +2208,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -2226,7 +2226,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -2238,7 +2238,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#createEngineEntry",
+    "host/sdk-build.js#createEngineEntry",
     "import",
     "bare",
     1
@@ -2304,13 +2304,13 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#protectedConfigurationInPlay",
+    "host/sdk-build.js#protectedConfigurationInPlay",
     "import",
     "bare",
     1
@@ -2436,7 +2436,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -2454,7 +2454,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -2478,7 +2478,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#openBuildBindingGroups",
+    "host/sdk-build.js#openBuildBindingGroups",
     "import",
     "bare",
     1
@@ -2598,7 +2598,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#collectOwedPublishes",
+    "host/sdk-build.js#collectOwedPublishes",
     "import",
     "bare",
     1
@@ -2869,7 +2869,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -2887,7 +2887,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -2899,7 +2899,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#createEngineEntry",
+    "host/sdk-build.js#createEngineEntry",
     "import",
     "bare",
     1
@@ -2965,13 +2965,13 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#protectedConfigurationInPlay",
+    "host/sdk-build.js#protectedConfigurationInPlay",
     "import",
     "bare",
     1
@@ -3097,7 +3097,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -3115,7 +3115,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -3139,7 +3139,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#openBuildBindingGroups",
+    "host/sdk-build.js#openBuildBindingGroups",
     "import",
     "bare",
     1
@@ -3259,7 +3259,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#collectOwedPublishes",
+    "host/sdk-build.js#collectOwedPublishes",
     "import",
     "bare",
     1
@@ -3320,7 +3320,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -3338,7 +3338,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -3350,7 +3350,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#createEngineEntry",
+    "host/sdk-build.js#createEngineEntry",
     "import",
     "bare",
     1
@@ -3416,13 +3416,13 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#protectedConfigurationInPlay",
+    "host/sdk-build.js#protectedConfigurationInPlay",
     "import",
     "bare",
     1
@@ -3548,7 +3548,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -3566,7 +3566,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -3590,7 +3590,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#openBuildBindingGroups",
+    "host/sdk-build.js#openBuildBindingGroups",
     "import",
     "bare",
     1
@@ -3854,7 +3854,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#collectOwedPublishes",
+    "host/sdk-build.js#collectOwedPublishes",
     "import",
     "bare",
     1
@@ -3921,7 +3921,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -3939,7 +3939,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -3951,7 +3951,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#createEngineEntry",
+    "host/sdk-build.js#createEngineEntry",
     "import",
     "bare",
     1
@@ -4017,13 +4017,13 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#protectedConfigurationInPlay",
+    "host/sdk-build.js#protectedConfigurationInPlay",
     "import",
     "bare",
     1
@@ -4143,7 +4143,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -4161,7 +4161,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -4197,7 +4197,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#openBuildBindingGroups",
+    "host/sdk-build.js#openBuildBindingGroups",
     "import",
     "bare",
     1
@@ -4491,7 +4491,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -4509,7 +4509,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1

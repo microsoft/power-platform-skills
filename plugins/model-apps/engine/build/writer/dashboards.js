@@ -1,5 +1,5 @@
 'use strict';
-// The dashboards phase and a dashboard's tiles. Moved from lib/sdk-build.js unchanged.
+// The dashboards phase and a dashboard's tiles. Moved from host/sdk-build.js unchanged.
 
 // From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { dashboardNameKey } = require('../../contract/app-spec.js');

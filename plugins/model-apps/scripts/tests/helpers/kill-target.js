@@ -3,7 +3,7 @@
 // ends it with SIGKILL — on Windows, TerminateProcess — which gives it no chance to clean up, exactly as an agent's timeout or "End task" does).
 //
 //   node kill-target.js lock <workspaceDir> <appUnique> [<gateFile>]
-//        takes the pages lock of an app's workspace through the build's own function (lib/sdk-build.js acquireAppPagesLease). Says `ready`
+//        takes the pages lock of an app's workspace through the build's own function (host/sdk-build.js acquireAppPagesLease). Says `ready`
 //        once the module is loaded, waits for <gateFile> to exist when one is given (so several of these can start together), then says
 //        `held` and waits to be killed — or says `refused <code>` and ends. A warning the function gives is said as `warn <text>`.
 //   node kill-target.js pages <envUrl>

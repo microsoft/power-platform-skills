@@ -1,5 +1,5 @@
 'use strict';
-// What a site map rewrite may remove, and the site map written over the live one. Moved from lib/sdk-build.js unchanged.
+// What a site map rewrite may remove, and the site map written over the live one. Moved from host/sdk-build.js unchanged.
 
 const { adoptLiveSitemap, chromeByTargetKey, describeSitemapNotes } = require('../../features/app/sitemap-merge.js');
 const { RETRY } = require('../../transport/retry-policy.js');

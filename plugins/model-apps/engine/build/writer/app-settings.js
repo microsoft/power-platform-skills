@@ -1,6 +1,6 @@
 'use strict';
 // The app settings the app shell phase sets after the pages: the new look and the header and navigation refresh.
-// Moved from lib/sdk-build.js unchanged.
+// Moved from host/sdk-build.js unchanged.
 
 // The app module's uniquename (engine/contract/app-unique-name.js: the spec's own, else derived from the publisher prefix and display name). Shared
 // with the teardown engine and the standalone managed fence so all three agree on the identity.

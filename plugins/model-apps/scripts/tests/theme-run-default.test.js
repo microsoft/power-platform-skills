@@ -1,6 +1,6 @@
 'use strict'; // @test area=build layer=root kind=transition
 // The ambient route's theme run is the composition's (engine/ports/writer.js WRITER_DEFAULTS themeRun; on the local route
-// lib/sdk-build.js nodeWriterDefaults, which answers lib/app-theme-reads.js ambientThemeRunFor of the SDK it is handed): the build asks
+// host/sdk-build.js nodeWriterDefaults, which answers lib/app-theme-reads.js ambientThemeRunFor of the SDK it is handed): the build asks
 // for it where it looked the ambient run up itself before — the same run, at the same moment, between the same requests. Pinned over
 // the real vendored SDK and the theme fake (helpers/app-theme-server.js), as app-theme-port-lock.test.js runs the theme path: a changed
 // theme (an apply and the proof that follows). On the engine route the lease's theme port answers instead, and the default is never asked.

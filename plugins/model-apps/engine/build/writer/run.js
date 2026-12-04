@@ -1,6 +1,6 @@
 'use strict';
 // One attempt's phases: the prologue, the run's shared state, the steps, and what is settled after them.
-// Moved from lib/sdk-build.js unchanged.
+// Moved from host/sdk-build.js unchanged.
 
 const { PHASES } = require('../../support/stages.js');
 const { bindingReads } = require('../../features/pages/page-binding-targets.js');

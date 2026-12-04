@@ -127,7 +127,7 @@ async function todays(spec) {
 // 20, 22 and 24 make more promises than Node 26 does: as measured on each, the same 244 more on every fixture here.
 // On the SDK that answers typed push outcomes the requests are the same, and two things moved, both of it: the build reads
 // `opts.workspaceDir` and `opts.env` once more, for the default-view holds it keeps only for a typed provisioning SDK
-// (lib/sdk-build.js, lib/default-view-holds.js), and the SDK itself makes more promises — 502, 502, 462 and 486 more turns, the same
+// (host/sdk-build.js, lib/default-view-holds.js), and the SDK itself makes more promises — 502, 502, 462 and 486 more turns, the same
 // on Node 24 and Node 26. The final-outcome veto then added 110 more turns on this SDK, with the same requests, reads, order and
 // rows: it reads the table of each artifact a push sends, beside that push (engine/managed/final-outcome-veto.js tableBefore), so a final
 // answer can still name the table to hold. On this SDK that read is local, but it waits for the artifact's own lock and reads the

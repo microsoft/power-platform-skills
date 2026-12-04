@@ -90,7 +90,7 @@ function engineEntryOver(t, { org = makeOrg(), answer = null } = {}) {
     const printed = { ok: null, payload: null };
     const emitResult = (ok, payload) => { printed.ok = ok; printed.payload = payload; throw Object.assign(new Error(`process.exit(${ok ? 0 : 1})`), { exitCode: ok ? 0 : 1 }); };
     // No host is named here: the selection is made from the invocation alone, as a maker's run has it (an apply takes the engine host).
-    const run = command(folder, { ...commandOptions, modules: { './lib/sdk-build.js': realSdkBuild, './lib/dataverse-auth.js': { ...authModule, emitResult }, './host/engine-build-host.js': fixture.exports, ...modules } });
+    const run = command(folder, { ...commandOptions, modules: { './host/sdk-build.js': realSdkBuild, './lib/dataverse-auth.js': { ...authModule, emitResult }, './host/engine-build-host.js': fixture.exports, ...modules } });
     return { run: Object.assign(run, { printed }), fixture };
   };
   return {

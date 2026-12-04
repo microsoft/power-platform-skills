@@ -408,12 +408,12 @@ test('the connection inventory\'s refusal brand tells an error it marked from a 
 // Exempt too, by name: the stateless engine modules a feature part read through the library binding of a managed settlement (engine/ports/writer.js WRITER_DEFAULTS), and the
 // bindings it loaded its engine modules through. The part loaded the binding while it was a library module, and the binding the engine
 // module; the engine's part requires that engine module itself and is handed the settlement, so the module now comes with the part, and
-// the command loads the binding just after the part (lib/sdk-build.js, engine/build/writer/steps.js), after the engine module, not before.
+// the command loads the binding just after the part (host/sdk-build.js, engine/build/writer/steps.js), after the engine module, not before.
 // The dashboards part is exempt the other way: its two bindings load much of the contract, so the command loads them just before the
 // part, which keeps each of those modules in its place and moves the part alone, to just after them.
 // Exempt too, by name, since the writer's steps, entry and run moved into the engine: those three, which loaded library modules while
 // they were library modules, and the page backend's module with the modules it loads first. An engine module loads no library module,
-// so the command loads each of those library modules (lib/sdk-build.js) just after the steps, the page backend's first: the barrier,
+// so the command loads each of those library modules (host/sdk-build.js) just after the steps, the page backend's first: the barrier,
 // the command states, the app settings and the configuration runtime keep their places and the entry, its command states and its run
 // move alone, to just after them, with the modules the entry and the command states loaded first (the ports' two contracts, the command
 // states' transport) and the library binding the run's feature state loaded its passthrough through; the page backend's module, which

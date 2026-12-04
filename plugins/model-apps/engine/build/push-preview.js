@@ -200,7 +200,7 @@ async function preparePushPreview(ports, { env, httpClient, items, solutionUniqu
         }
         for (const edit of item.edits || []) await applyEdit(handle.sdk, item.type, id, edit);
         if (item.liveEdits) {
-          // The caller's change computed over the copy just fetched (lib/sdk-build.js previewTargetOf: the build's own
+          // The caller's change computed over the copy just fetched (host/sdk-build.js previewTargetOf: the build's own
           // reconcile of an existing view), so the preview is of the push the build would send, not of the live row as
           // it stands. Checked as fixed edits are; one that cannot be computed or applied leaves this item not prepared.
           const edits = await item.liveEdits(await handle.sdk.getArtifact(item.type, id));
@@ -373,7 +373,7 @@ async function runPushPreview(ports, options) {
 }
 
 /**
- * Maps dry-run plan items (lib/sdk-build.js annotateLivePlan output: `{ key: { kind, ... }, state }`) to preview items.
+ * Maps dry-run plan items (host/sdk-build.js annotateLivePlan output: `{ key: { kind, ... }, state }`) to preview items.
  * `resolve(item)` is the caller's — the build knows the artifact ids and the definitions it would send — and returns
  * `{ type, id, edits }`, `{ type, id, liveEdits }`, `{ type, create }`, or null when it has no typed artifact to name
  * WITH the change it would make (never an unedited live artifact for one it may edit). Every item whose live

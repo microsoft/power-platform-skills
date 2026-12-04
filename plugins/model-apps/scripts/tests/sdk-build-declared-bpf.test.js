@@ -3,7 +3,7 @@
 // business-process-flows phase's dispatch to the managed flow helper (lib/bpf-settlement.js settleDeclaredBpf), the halt it is
 // given, the workflow effect gate the build binds to its store (lib/deferred-workflow-gate.js), the backing table it hands to the
 // role grants, and a stored attempt whose declaration left the spec. Everything runs through the real engine
-// (lib/sdk-build.js runSdkBuild), the real vendored SDK and the plugin's real client over an in-memory workflow table
+// (host/sdk-build.js runSdkBuild), the real vendored SDK and the plugin's real client over an in-memory workflow table
 // (helpers/workflow-wire.js) that enforces If-Match, with the CLI's transport shape: the publication barrier with the send
 // observer inside it, and the gate on the client.
 // The round trip is here too: the typed approval (build-model-app.js authorizationKeys), verify's check of a bound flow

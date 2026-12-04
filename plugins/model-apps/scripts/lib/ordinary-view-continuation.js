@@ -45,7 +45,7 @@ function underLease(at, change) {
 }
 
 // The store, by workspace and record file name (the `stores.viewContinuations` writer port, engine/ports/writer.js, is these three
-// functions on the local route, looked up at each call: lib/sdk-build.js nodeWriterPorts):
+// functions on the local route, looked up at each call: host/sdk-build.js nodeWriterPorts):
 //   readRecord(dir, file)            the record, or null when the workspace or the file is not there; throws for one it cannot trust
 //   amendRecord(dir, file, change)   underLease above
 //   holdsDraftFile(dir, id)          whether the workspace holds a plain file views/<id>.json; a folder it cannot read holds none

@@ -123,7 +123,7 @@ test('build-model-app.js makes ONE budget and hands it to the HTTP client of its
       argv: ['--env', INSTANCE, '--spec', `@${path.join(dir, 'app-spec.json')}`, '--no-live-plan'],
       requires: {
         './lib/dataverse-auth.js': authCli.exports,
-        './lib/sdk-build.js': { ...sdkBuild, createEngineEntry: () => ({ ...sdkBuild.createEngineEntry(), run: async (spec, options) => { engines.push(options); return { ok: true, dryRun: true, planItems: [] }; } }) },
+        './host/sdk-build.js': { ...sdkBuild, createEngineEntry: () => ({ ...sdkBuild.createEngineEntry(), run: async (spec, options) => { engines.push(options); return { ok: true, dryRun: true, planItems: [] }; } }) },
       },
     });
     // The plan host takes createRunTransport as it loads; withPlanHostMakerSdk reloads it over this recorder (and the SDK stand-in).

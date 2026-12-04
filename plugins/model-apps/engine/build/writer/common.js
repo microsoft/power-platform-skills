@@ -1,6 +1,6 @@
 'use strict';
 // What every part of the build writer shares: the halt type, the SDK column types, the control class ids the form
-// and plan code compare with, and whether a declared family's flag is on. Moved from lib/sdk-build.js unchanged.
+// and plan code compare with, and whether a declared family's flag is on. Moved from host/sdk-build.js unchanged.
 
 const { BuildHalt: _BuildHalt } = require('../../transport/halt.js');
 const { SDK_COLUMN_TYPE: _SDK_COLUMN_TYPE } = require('../../contract/column-types.js');

@@ -132,7 +132,7 @@ test('the build never asks for a draft placement: only the page CLI (scripts/gen
   // placement is the engine's upload rule (engine/features/pages/page-upload.js), run by genpage-upload.js.
   assert.deepStrictEqual(drafting.sort(), ['engine/features/pages/page-upload.js', 'engine/features/pages/page-commands.js'].sort(), 'add-to-app --draft and upload --draft are the placements that ask for a draft');
 
-  // The build is the writer: the facade lib/sdk-build.js and the parts it was cut into (lib/build-writer/), read whole.
+  // The build is the writer: the facade host/sdk-build.js and the parts it was cut into (lib/build-writer/), read whole.
   const build = withoutComments(require('./helpers/fresh-writer.js').writerSource().text);
   const placements = callsIn(build, 'placeInApp');
   assert.strictEqual(placements.length, 1, 'the build places through one call (appWriters.placeViews)');

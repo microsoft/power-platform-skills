@@ -1,5 +1,5 @@
 'use strict';
-// The app module's uniquename, as the build names the app it creates and finds (lib/sdk-build.js re-exports it), the teardown
+// The app module's uniquename, as the build names the app it creates and finds (host/sdk-build.js re-exports it), the teardown
 // resolves it, and the standalone entries name the app's managed binding store (lib/managed-standalone-fence.js). One rule in one
 // place: a store is named by this name (managed-bindings.js storeFileName), so an entry that derived it any other way would look
 // for another file and read a build's debt as none.

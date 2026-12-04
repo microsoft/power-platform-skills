@@ -19,7 +19,7 @@ const path = require('node:path');
 
 const LIB = path.resolve(__dirname, '..', '..', 'lib');
 // Plants name a file by its name alone, so `<plant>/<file>` stays one path segment; a planted file that has moved into engine/, or a
-// part lib/sdk-build.js was cut into (lib/build-writer/), is found where it now lives.
+// part host/sdk-build.js was cut into (lib/build-writer/), is found where it now lives.
 const ENGINE = path.resolve(__dirname, '..', '..', '..', 'engine');
 const MOVED = {
   'map-limit.js': path.join(ENGINE, 'support', 'map-limit.js'),

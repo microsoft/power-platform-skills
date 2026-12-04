@@ -7,7 +7,7 @@
 // The root's store is the org's own binding store, latched as a build latches it. Each pass is the engine body's configuration,
 // composed as the body composes it (configuration-build.js carriedConfiguration over the lease's bound view and operations).
 // The M→C exits drive every protected kind on one lease, the build body's own protected create, a lost answer, a proved no-start and an
-// incomplete carrier. The last three drive the build body itself (lib/sdk-build.js, sealed by an engine entry pair) on the same root: a web
+// incomplete carrier. The last three drive the build body itself (host/sdk-build.js, sealed by an engine entry pair) on the same root: a web
 // resource's create and update, its write again by a recorded id, and a stable chart create retried after its answer was lost.
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
@@ -636,7 +636,7 @@ const NO_PAGES = Object.freeze({ dispose: async () => ({}) });
 const EMPTY = Object.freeze({ approvals: Object.freeze([]), retirements: Object.freeze([]), bindings: null });
 const API_ROOT = /^\/api\/data\/v9\.\d/;
 const at = (r) => `${r.method} ${r.path.replace(API_ROOT, '').split('?')[0]}`;
-// The build body itself (lib/sdk-build.js), sealed by an engine entry pair as the root seals a lease, on the assembled root with its
+// The build body itself (host/sdk-build.js), sealed by an engine entry pair as the root seals a lease, on the assembled root with its
 // production managed maker (each create the body runs on a lease's creation port kept in `creates`, per lease: countingSeal).
 // Each of `attempts` is one attempt `(build) => …`: `build(spec, opts)` runs the build's `phases` over that lease's sealed operations and the store the root latched.
 // `before(dir)` prepares the workspace. `marks` holds the socket's request count at the start of each attempt.

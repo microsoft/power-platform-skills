@@ -1,6 +1,6 @@
 'use strict';
 // The build harness of the commandStates tests (command-state-build.test.js, command-state-taint.test.js): the build's own entry point
-// (lib/sdk-build.js runSdkBuild) over the light mock SDK (helpers/mock-sdk.js), whose raw client publishes the tables before the app, and the
+// (host/sdk-build.js runSdkBuild) over the light mock SDK (helpers/mock-sdk.js), whose raw client publishes the tables before the app, and the
 // command rows of the fake org (helpers/command-state-org.js) reached through the real raw client (createAzHttpClient) and the feature's own
 // transport, so the retry and send-once behaviour under test is the shipped one.
 

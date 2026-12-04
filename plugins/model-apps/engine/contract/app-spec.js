@@ -140,7 +140,7 @@ function webResourceNameFromRef(ref) {
 }
 
 // App Spec column type -> { dv: Dataverse attribute type name }. (The SDK build engine
-// maps App Spec types to the SDK's own ColumnType in lib/sdk-build.js.)
+// maps App Spec types to the SDK's own ColumnType in host/sdk-build.js.)
 const TYPE_MAP = {
   Text: { dv: 'string' },
   Memo: { dv: 'memo' },
@@ -166,7 +166,7 @@ function columnTypeMap(t) {
 
 // Map every Choice / MultiChoice column's option LABELS to the integer values the
 // builder assigns (value = 100000000 + index — the same convention used for inline
-// option sets AND global option sets; see lib/sdk-build.js). Resolves inline `options[]`
+// option sets AND global option sets; see host/sdk-build.js). Resolves inline `options[]`
 // columns AND columns bound to a `globalChoice` (looked up in spec.globalChoices). Pass
 // `spec` to resolve global choices; without it, only inline-option columns resolve.
 // { columnLogicalName: { "Platinum": 100000000, ... } }.

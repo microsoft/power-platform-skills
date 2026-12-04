@@ -33,7 +33,7 @@ const drifted = () => {
   s.forms[0].tabs[0].sections[0].fields = ['contoso_name', 'contoso_owner'];
   return { ...s, app: { ...s.app, description: 'Projects and owners' } };
 };
-// What a preview can show (lib/sdk-build.js previewTargetOf): the build's own edit of a view it reuses — the spec's columns the
+// What a preview can show (host/sdk-build.js previewTargetOf): the build's own edit of a view it reuses — the spec's columns the
 // live view lacks and an explicit description (viewReconcileEdits only adds columns, so a column taken out of the spec changes
 // nothing) — and a chart it would create. A form or the app is reconciled only while the build runs, so it is listed as
 // `noTypedTarget`; preview-nothing shows that over the unchanged app.

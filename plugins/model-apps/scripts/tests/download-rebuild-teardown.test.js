@@ -600,7 +600,7 @@ test('with the earlier spec gone, a download into an empty folder mints the keys
 
 // A page id does not say which app a key belongs to — a page can be in several apps, each with its own page manifest and so its own keys — so a spec in the working
 // folder is the earlier keys of THIS app only when it says it is of this app (`app.uniqueName`). An authored spec derives its identity from its publisher prefix and
-// name (appUniqueName in lib/sdk-build.js) and writes none, and it can hold the page ids of this app with the keys of another.
+// name (appUniqueName in host/sdk-build.js) and writes none, and it can hold the page ids of this app with the keys of another.
 test('a spec of another app that names no app.uniqueName cannot give the pages of a deployed copy each other\'s keys, and the download says the file was not used', async () => {
   const { stderr } = await redeployAfterRedownload({ [OVERVIEW_ID]: 'work-order', [DETAIL_ID]: 'work-order-2' }, {
     beforeRedownload: async ({ sourceDir, first, rekeyed, portable }) => {

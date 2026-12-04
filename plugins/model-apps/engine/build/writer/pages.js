@@ -1,5 +1,5 @@
 'use strict';
-// The pages phase. Moved from lib/sdk-build.js unchanged.
+// The pages phase. Moved from host/sdk-build.js unchanged.
 
 const { leftOnDiskWarning } = require('../../support/left-on-disk.js');
 // From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.

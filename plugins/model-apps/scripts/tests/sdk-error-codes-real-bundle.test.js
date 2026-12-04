@@ -201,9 +201,9 @@ test('SDK codes (meta): the scan finds a code in every form the bundle raises on
   assert.deepEqual([...codesIn('e[e.TWO_COLUMN=1]="TWO_COLUMN";throw new SdkError("TWO_COLUMN", "bad")')], ['TWO_COLUMN'], 'a code that is also an enum member name is a code');
   assert.deepEqual([...codesIn('(function(e){e[e.ONE_COLUMN=0]="ONE_COLUMN"})(x)')], [], 'an enum reverse mapping alone is not');
   assert.deepEqual([...codesIn('Object.defineProperty(t,"FOO_UNREADABLE_CODE",{enumerable:!0,get:function(){return r.FOO_UNREADABLE_CODE}});r.FOO_UNREADABLE_CODE="FOO_UNREADABLE"')], ['FOO_UNREADABLE'], 'an export\'s property name is not a code; the constant\'s value is');
-  const mentions = new Map([['OLD_CODE', new Set(['lib/sdk-build.js'])]]);
+  const mentions = new Map([['OLD_CODE', new Set(['host/sdk-build.js'])]]);
   const drift = describeCodeDrift(new Set(['KEPT', 'NEW_CODE']), { KEPT: 'typed', OLD_CODE: 'typed' }, mentions);
   assert.match(drift, /does not classify:\n {2}NEW_CODE\n/);
-  assert.match(drift, /no longer has 1 code\(s\)[^\n]*\n {2}OLD_CODE — still named by lib\/sdk-build\.js/);
+  assert.match(drift, /no longer has 1 code\(s\)[^\n]*\n {2}OLD_CODE — still named by host\/sdk-build\.js/);
   assert.equal(describeCodeDrift(new Set(['KEPT']), { KEPT: 'typed' }, mentions), '');
 });

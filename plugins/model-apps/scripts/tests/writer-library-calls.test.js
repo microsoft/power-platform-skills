@@ -9,7 +9,7 @@
 // Each row is reached where the writer reached it: on the command line's engine route, by an apply of a declared business rule (the
 // workflow drive, the lease's carried configuration and every function taken at load); by a dry run that previews its push (the preview);
 // and, for the three the run reaches only with a stored lost view publish or a managed-create gate, at the host half that answers the
-// writer's call there (lib/sdk-build.js nodeWriterDefaults viewRecovery and configuration.protectedConfigurationFor), which the run calls
+// writer's call there (host/sdk-build.js nodeWriterDefaults viewRecovery and configuration.protectedConfigurationFor), which the run calls
 // at that moment (writer-settlement-defaults.test.js). The two values in the table (RESET_WORKSPACE, NOT_FOUND_CODE) are read, not called:
 // the first is taken at load like the functions beside it, the second is read where the hookup factory runs.
 require('./helpers/own-temp-folder.js');

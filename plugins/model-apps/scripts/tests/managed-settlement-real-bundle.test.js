@@ -656,7 +656,7 @@ test('readSystemFormPublication answers differs for a Main form whose tokens an 
   assert.equal((await readSystemFormPublication(sdk.dataverse, TABLE_FORM)).state, 'differs');
 });
 
-// The build's managedStop, as lib/sdk-build.js makes it: it answers a never-retry halt and does not throw it.
+// The build's managedStop, as host/sdk-build.js makes it: it answers a never-retry halt and does not throw it.
 const managedStop = (phase, label, stopCode, { cause } = {}) => new BuildHalt(`${label}: ${stopCode} — this declared artifact did not settle`, { phase, code: stopCode, recoverable: false, retry: RETRY.NEVER, cause });
 
 function formPorts(wire, sdk, { formxml, calls = [] } = {}) {

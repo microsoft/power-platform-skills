@@ -2,7 +2,7 @@
 // The modules that read back what a build wrote — verify, teardown, the settlement of declared rules and flows, and the restore of a
 // downloaded persona — share readers and projections with the build (the dashboard, form and role lookups, the view projection, the
 // business-rule and BPF filters, the BPF and persona-role mappings, mapLimit). They take them from the modules those live in, never
-// from lib/sdk-build.js: a reader that loads the build engine for a filter is tied to the whole build and sits in its require cycle.
+// from host/sdk-build.js: a reader that loads the build engine for a filter is tied to the whole build and sits in its require cycle.
 // verify-spec does not load the table provisioning (host/entity-provision.js) either: the two answers it reads from there (whether a
 // column's visualization is unsupported, and the language code) live in modules of their own.
 // Held by the require graph of helpers/architecture.js, where every require counts: one inside a function like one at the top of a
@@ -66,17 +66,17 @@ test('the check bites: a lazy require, a direct one, an aliased one beside an al
     // A made-up tree, not the plugin's: the key is assembled so the move tool, which repoints any
     // written-out path of a module that moved, leaves this fixture's file where the test needs it.
     [['scripts/lib', 'bpf-def.js'].join('/')]: "module.exports = { bpfFilter() {} };\n",
-    'scripts/lib/helper.js': "const b = () => require('./sdk-build.js');\nmodule.exports = { f: () => b() };\n",
+    'scripts/lib/helper.js': "const b = () => require('../host/sdk-build.js');\nmodule.exports = { f: () => b() };\n",
     'scripts/lib/clean.js': "const { bpfFilter } = require('./bpf-def.js');\nmodule.exports = { bpfFilter };\n",
     'scripts/lib/settles.js': "const { f } = require('./helper.js');\nrequire('./clean.js');\nmodule.exports = { f };\n",
-    'scripts/lib/lazy.js': "const sdkBuild = () => require('./sdk-build.js');\nmodule.exports = (n) => sdkBuild().bpfFilter(n);\n",
-    'scripts/lib/aliased.js': "const { bpfFilter } = require('./bpf-def.js');\nconst engine = require('./sdk-build');\nmodule.exports = { bpfFilter, engine };\n",
-    'scripts/lib/renamed.js': "const { bpfFilter: filter } = require('./bpf-def.js');\nconst { bpfFilter: other } = require('./sdk-build.js');\nmodule.exports = { filter, other };\n",
-    'scripts/lib/dynamic.js': "const name = './sdk-build.js';\nmodule.exports = () => require(name);\n",
+    'scripts/lib/lazy.js': "const sdkBuild = () => require('../host/sdk-build.js');\nmodule.exports = (n) => sdkBuild().bpfFilter(n);\n",
+    'scripts/lib/aliased.js': "const { bpfFilter } = require('./bpf-def.js');\nconst engine = require('../host/sdk-build');\nmodule.exports = { bpfFilter, engine };\n",
+    'scripts/lib/renamed.js': "const { bpfFilter: filter } = require('./bpf-def.js');\nconst { bpfFilter: other } = require('../host/sdk-build.js');\nmodule.exports = { filter, other };\n",
+    'scripts/lib/dynamic.js': "const name = '../host/sdk-build.js';\nmodule.exports = () => require(name);\n",
     'scripts/lint-app-spec.js': "module.exports = {};\n",
     'scripts/verify.js': "require('./lib/reads.js');\nmodule.exports = {};\n",
     'scripts/lib/reads.js': "const { review } = require('./review.js');\nconst { lint } = require('./lints.js');\nconst { gone } = require('./absent.js');\nmodule.exports = { review, lint, gone };\n",
-    'scripts/lib/review.js': "exports.review = () => { const name = './sdk-build.js'; return require(name); };\n",
+    'scripts/lib/review.js': "exports.review = () => { const name = '../host/sdk-build.js'; return require(name); };\n",
     'scripts/lib/lints.js': "exports.lint = () => require('../lint-app-spec.js');\n",
     'scripts/lib/absent.js': "exports.gone = () => require('./no-such-module.js');\n",
   });

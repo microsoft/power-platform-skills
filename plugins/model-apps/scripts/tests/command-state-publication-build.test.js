@@ -8,7 +8,7 @@
 //     publish failed is reported `failed`, never as unsent; the halt itself is the one the build always threw;
 //   - a reconciled table the SDK published after the refused envelope is confirmed by that publication, and one it refused stays `failed`;
 //   - a table the publish phase published after the refused envelope is confirmed by it, and only by an answer that names the table;
-//   - every table publication of lib/sdk-build.js goes through its one helper (createTablePublication), which tells the observer and says a
+//   - every table publication of host/sdk-build.js goes through its one helper (createTablePublication), which tells the observer and says a
 //     failure by its checked facts — the SDK's refusal, the fallback's and its settle's, the publish phase's, and a managed publish the
 //     client failed before dispatch — and a source inventory fails on a table publication added outside it.
 // tests/command-state-taint.test.js plants the marker in every position of these answers; this file pins the wording and the outcomes.
@@ -693,7 +693,7 @@ test('after a halt, a saved-layer read that fails is said by its checked facts w
   assert.match((await settle(found, true))[0], /saved but not published on the spec's tables — new_ticket: view Open Tickets\./);
 });
 
-// The inventory: every request in the build writer (lib/sdk-build.js and the parts it was cut into, lib/build-writer/) that can publish a
+// The inventory: every request in the build writer (host/sdk-build.js and the parts it was cut into, lib/build-writer/) that can publish a
 // table is made inside createTablePublication or publishTargets (which only createTablePublication calls), so a table publication added
 // anywhere else — in any part, a new one included — fails here until it goes through the helper. The one exception is the app's own publish
 // (appWriters), whose request names the app module and no table. Comment lines are skipped; the files' line endings are normalised, since

@@ -1,6 +1,6 @@
 'use strict';
 // The ownership binding groups a build opens, and whether protected configuration is in play.
-// Moved from lib/sdk-build.js unchanged, but for the store it opens: the managed binding store of record is the engine's rules
+// Moved from host/sdk-build.js unchanged, but for the store it opens: the managed binding store of record is the engine's rules
 // (engine/managed/managed-bindings.js createManagedBindings: its one opener, openManagedContext, and its read-only discovery,
 // discoverManagedStore) over the host's file store — the writer's `stores.managedBindings` port (engine/ports/managed-bindings-store.js;
 // on Node scripts/host/node/managed-bindings-store.js) — and whether a target can keep one is read through the host's `url` port.

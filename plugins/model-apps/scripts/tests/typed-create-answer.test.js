@@ -100,7 +100,7 @@ test('an adopted row is told as the ordinary create\'s lost answer only where th
 
 test('two builds in one process: the second build\'s declared row is never told as an earlier attempt\'s create', () => {
   const id = '6a4c7a0e-3c55-4c1b-8b8e-1f0a7a2e0c05';
-  // The first build pushes an ordinary view at `id` (in-process, no workspace record), as lib/sdk-build.js does.
+  // The first build pushes an ordinary view at `id` (in-process, no workspace record), as host/sdk-build.js does.
   let sent = 0;
   viewCreatesIn({}, () => assert.fail('no record is loaded')).push({}, () => { sent += 1; }, { type: 'view', id, name: 'Open Projects' });
   assert.strictEqual(sent, 1);

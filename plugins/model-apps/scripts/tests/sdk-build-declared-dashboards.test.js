@@ -2,7 +2,7 @@
 // Declared dashboards (dashboards[].reconcile: "declared") wired into the build: the spec gate, the dashboards phase's dispatch to
 // the managed dashboard helper (lib/dashboard-reconcile.js settleDeclaredDashboard and publishDeclaredDashboard), the halt it is
 // given, the publish by the dashboard's own id, and the typed approvals the halts name. Everything runs through the real engine
-// (lib/sdk-build.js runSdkBuild) and the real vendored SDK over a fake Dataverse wire that models a dashboard's saved and published
+// (host/sdk-build.js runSdkBuild) and the real vendored SDK over a fake Dataverse wire that models a dashboard's saved and published
 // layers (helpers/managed-wire.js), with the CLI's transport shape: the publication barrier with the send observer inside it.
 // The round trip is covered too: the CLI's approval parsing (authorizationKeys), verify's managed-dashboard check through
 // lib/declared-dashboard-io.js, and the managed download that restores a certified dashboard's original declaration.

@@ -714,7 +714,7 @@ test('the real vendored bundle agrees with ASYNC_SDK_METHODS (no drift in either
 // the end-to-end path the CI test uses: production source in, findings out.
 test('MUTATION: dropping an await in real plugin source is caught', () => {
   const fsx = require('node:fs');
-  // The build writer was lib/sdk-build.js alone; it is now that facade and the parts it was cut into (lib/build-writer/). Mutate the
+  // The build writer was host/sdk-build.js alone; it is now that facade and the parts it was cut into (lib/build-writer/). Mutate the
   // first guarded call in EVERY writer file that has one, so the path is pinned on each part's own source, not on one file only.
   const { writerFiles } = require('./helpers/fresh-writer.js');
   let mutatedFiles = 0;

@@ -1,6 +1,6 @@
 'use strict';
 // The checks of the app's navigation and of its pages' bindings, made before anything is written and in a plan.
-// Moved from lib/sdk-build.js unchanged.
+// Moved from host/sdk-build.js unchanged.
 
 // From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { normalizePageSource, FORM_GUID_RE } = require('../../contract/app-spec.js');

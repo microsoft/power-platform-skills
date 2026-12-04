@@ -415,7 +415,7 @@ test('real transport: a failed fetch and an SDK finding reach the result as code
   assert.doesNotMatch(JSON.stringify(stub), /SENTINEL|SECRET_VALUE/);
 });
 
-// --- the dry run's own preview (lib/sdk-build.js previewTargetOf): what the BUILD would push, not the live row as it stands ---
+// --- the dry run's own preview (host/sdk-build.js previewTargetOf): what the BUILD would push, not the live row as it stands ---
 
 async function dryRunPreview(e, s) {
   const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');

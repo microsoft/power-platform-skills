@@ -1,6 +1,6 @@
 'use strict';
 // Stable create identities (`createIdentity: "stable-v1"`) for declared views and charts, through the real engine
-// (lib/sdk-build.js runSdkBuild), the real vendored SDK and the fake Dataverse org: the create is sent with the id the spec
+// (host/sdk-build.js runSdkBuild), the real vendored SDK and the fake Dataverse org: the create is sent with the id the spec
 // derives, the binding is kept in the managed binding store, and a rerun from the same or a fresh workspace binds that row
 // instead of creating a second one. A spec without the field builds exactly as before.
 

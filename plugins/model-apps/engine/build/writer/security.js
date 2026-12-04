@@ -1,6 +1,6 @@
 'use strict';
 // The security phase: roles, their privileges, the app's availability to them, and field security assignments.
-// Moved from lib/sdk-build.js unchanged.
+// Moved from host/sdk-build.js unchanged.
 
 // From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const {

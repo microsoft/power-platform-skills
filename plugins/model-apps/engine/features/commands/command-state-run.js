@@ -5,7 +5,7 @@
 // here is persisted, and nothing here sends a publish — the build's existing before-app table publication does that, and the observer only
 // records what it answered.
 //
-// Order within one attempt (lib/sdk-build.js):
+// Order within one attempt (host/sdk-build.js):
 //   preflight()   before the build's first write: every row read and judged, every approval present — or the build stops having written nothing
 //   recheckAll()  in the commands phase: everything read again; a row that changed since its approval stops the build (approval-stale)
 //   applyRows()   then, one row at a time: a fresh read, one conditional PATCH of the flags that differ, a read back; then every row read again

@@ -4,7 +4,7 @@
 // `membership.addSolutionComponent`, with exactly the arguments the SDK's own call takes, one component per call (never a
 // batch), before the callback returns, and nothing goes through the build's own SDK. With no second argument (today's route,
 // recovery, a lifecycle that hands none) the add is today's SDK call, unchanged.
-// The build is the real engine (lib/sdk-build.js runSdkBuild) over the managed wire; the engine route's lease coordinator is a
+// The build is the real engine (host/sdk-build.js runSdkBuild) over the managed wire; the engine route's lease coordinator is a
 // stand-in whose runner runs the real managed contract and hands the second argument. The proof that the real lifecycle grants
 // that send while the attempt is saved belongs to the lifecycle's own tests.
 

@@ -29,7 +29,7 @@ const { requirePorts } = require('../support/required-ports.js');
 //
 // 2. Whose create an adoption ended. A typed bundle reports an adopted row as `outcome: 'adopted'`, which "proves nothing about who
 //    wrote the row" (the SDK's AdoptedPushResult): a declared id can meet another writer's row. The build knows better for an ORDINARY
-//    create only — the id this run's SDK just minted, or the one a stopped run kept for this rerun. lib/sdk-build.js says so at that
+//    create only — the id this run's SDK just minted, or the one a stopped run kept for this rerun. host/sdk-build.js says so at that
 //    push's own call (`requireSuccessfulPush(…, { ownCreate: true })`), never through state that outlives the call: a second build in
 //    the same process may declare a row at an id an earlier build pushed. A row at such an id can only be that create's own, landed by
 //    an earlier attempt whose answer was lost.
@@ -129,7 +129,7 @@ function pushFailed(result) {
 // a `saved === false` check, and a bundle that returns `saved` sails past a `success === false`
 // check. Either mismatch silently disarms this guard, which is the one thing it must never do, so
 // the check is written to fail CLOSED against both bundle generations rather than assume one.
-// `ownCreate`: the push is the build's own ordinary create (lib/sdk-build.js), so an adoption it met is that create's (reportPartialPush).
+// `ownCreate`: the push is the build's own ordinary create (host/sdk-build.js), so an adoption it met is that create's (reportPartialPush).
 function requireSuccessfulPush(result, what, warn, { ownCreate = false } = {}) {
   if (!result) return result;
   if (pushFailed(result)) {
@@ -246,7 +246,7 @@ function neverResendHalt(label, detail, facts, sdkCode, opts) {
   return new BuildHalt(`push ${label} stopped: ${detail} — whether this write was applied is not known, so it is not sent again. Read ${which} back from the environment and reconcile it before the next build`, { ...opts, code: haltCode, retry: RETRY.NEVER });
 }
 
-// The push of an ORDINARY form or view create — one whose id this run's SDK just minted (lib/sdk-build.js); a declared or reserved
+// The push of an ORDINARY form or view create — one whose id this run's SDK just minted (host/sdk-build.js); a declared or reserved
 // create keeps its own pending path — run so that an answer which says nothing of whether the create ran is final. The SDK already
 // types the answer it can see was lost (ARTIFACT_CREATE_OUTCOME_UNKNOWN: a reset the HTTP client marked, an interrupted success),
 // and that halt is left as it is. But a create answered 408, 425, 429 (any: the HTTP client already re-sent a service protection
@@ -362,7 +362,7 @@ function createPushOutcomeReaders(ports) {
   // The record of a stopped ordinary view create's id (lib/ordinary-view-continuation.js) is scoped by the build's HTTPS environment
   // origin and its workspace. A caller that passes neither (an in-process caller, as the older suites are) gets no record: the record
   // module is not loaded, nothing is read or written for it, the create is sent as it was, and a lost view create stops without promising
-  // that a rerun keeps its id. lib/sdk-build.js asks this at its first ordinary view only, so a build with none never reaches it.
+  // that a rerun keeps its id. host/sdk-build.js asks this at its first ordinary view only, so a build with none never reaches it.
   const NO_RECORD = Object.freeze({ resolve: (def, lookup) => lookup(), kept: () => null, drafted: (def, made) => made, push: (def, send) => send(),
     lost: (def, error, what) => (what.type === 'view' && lostViewAnswer(error) ? viewUnrecordedHalt(what.id, error) : unansweredCreateHalt(error, what) || error) });
   const httpsOrigin = (env) => { const u = parse(env); return !!u && u.protocol === 'https:' && !u.username && !u.password; };

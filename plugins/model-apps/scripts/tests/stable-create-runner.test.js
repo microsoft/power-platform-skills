@@ -7,7 +7,7 @@
 // runner handed (today's route) the settle is today's, with the build's own send observer.
 // A row's solution membership is sent through the sender the lifecycle hands over the attempt's own window (the direct add for a
 // new root, the build's checked add otherwise), never the build's own SDK; a recovery, a no-op and today's route get none.
-// The site wiring runs the real build (lib/sdk-build.js) over the fake build org with a stand-in carrier; the lifecycle runs on
+// The site wiring runs the real build (host/sdk-build.js) over the fake build org with a stand-in carrier; the lifecycle runs on
 // the real lease publication, dispatch and binding store (helpers/bound-runner-lease.js, helpers/epoch-grant-lease.js), with
 // the family's own plan, apply and membership, its preflight and proof stood in and its change one POST through the run's view.
 require('./helpers/own-temp-folder.js');

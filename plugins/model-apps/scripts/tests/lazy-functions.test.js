@@ -177,7 +177,7 @@ test('an entry export passed on lazily is captured at its first read: replacing 
   const { spawnSync } = require('node:child_process');
   for (const [entry, lib, name] of [
     ['./scripts/write-app-spec-doc.js', './engine/features/app/design-gaps.js', 'designGaps'],
-    ['./scripts/build-model-app.js', './scripts/lib/sdk-build.js', 'planFor'],
+    ['./scripts/build-model-app.js', './scripts/host/sdk-build.js', 'planFor'],
   ]) {
     const probe = `const e = require(${JSON.stringify(entry)}); const lib = require(${JSON.stringify(lib)});
       const A = e[${JSON.stringify(name)}]; const same = A === lib[${JSON.stringify(name)}];

@@ -1,6 +1,6 @@
 'use strict';
 // The views phase: undeclared views and charts recovered, views, quick find and the default views' enrichment.
-// Moved from lib/sdk-build.js unchanged.
+// Moved from host/sdk-build.js unchanged.
 
 const { requireSuccessfulPush } = require('../../features/tables/entity-provision.js');
 const { createdViewIds } = require('../../managed/app-components.js');

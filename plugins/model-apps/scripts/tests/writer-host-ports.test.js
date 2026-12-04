@@ -215,7 +215,7 @@ function loadedAfter(steps) {
 
 test('making and taking the Node writer ports loads none of the SDK bundle, the scratch folder, the view continuation records or the refused view create companions', () => {
   const [facade, taken] = loadedAfter([
-    "const sdkBuild = require('./scripts/lib/sdk-build.js')",
+    "const sdkBuild = require('./scripts/host/sdk-build.js')",
     "require('./engine/ports/writer.js').takeWriterPorts('probe', sdkBuild.nodeWriterPorts())",
   ]);
   for (const gated of ['scripts/lib/maker-sdk.js', 'scripts/lib/sdk-bundle.js', 'scripts/host/node/ports/scratch.js', 'scripts/host/node/scratch.js', 'scripts/lib/ordinary-view-continuation.js', 'scripts/lib/default-view-holds.js', 'scripts/lib/stable-view-refusal.js']) {

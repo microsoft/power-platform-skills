@@ -190,11 +190,11 @@ test('SDK options: fetchArtifact, enrichDefaultViews, queryRecords and findTable
     return { read, value, sent: org.since(mark) };
   };
 
-  // lib/sdk-build.js, lib/genpage-sdk.js: a fetch that takes the environment's copy over the workspace's (workspace-projection-real-bundle.test.js pins the effect).
+  // host/sdk-build.js, lib/genpage-sdk.js: a fetch that takes the environment's copy over the workspace's (workspace-projection-real-bundle.test.js pins the effect).
   const fetched = await call((o) => sdk.fetchArtifact('app', FOREIGN.app, o), { overwrite: true });
   assert.ok(fetched.read.has('overwrite'), 'fetchArtifact reads `overwrite`');
 
-  // lib/sdk-build.js (views phase, with --publish): the default views are saved, their publish left to the build's one envelope.
+  // host/sdk-build.js (views phase, with --publish): the default views are saved, their publish left to the build's one envelope.
   const deferred = await call((o) => sdk.enrichDefaultViews('fabrikam_widget', WIDGET_COLUMNS, o), { excludeViewIds: [], publish: false });
   assert.deepEqual([...deferred.read].sort(), ['excludeViewIds', 'publish'], 'enrichDefaultViews reads both options');
   assert.ok(deferred.value.updated.length > 0, `the table's generated default views were enriched: ${JSON.stringify(deferred.value)}`);
@@ -253,7 +253,7 @@ test('SDK option effects: the page backend\'s readConcurrency overlaps a page\'s
   assert.equal(most, 4, `the four downloads were in flight at once (most at once: ${most})`);
 });
 
-// What lib/sdk-build.js passes it for: the default-view enrichment leaves the author's own views alone. The other maker's table has its
+// What host/sdk-build.js passes it for: the default-view enrichment leaves the author's own views alone. The other maker's table has its
 // generated pair; with the Active view excluded only the Inactive one is enriched — and without the option both are.
 test('SDK option effects: enrichDefaultViews leaves an excluded view untouched, and enriches it when it is not excluded', async () => {
   const org = createLifecycleOrg();
@@ -278,7 +278,7 @@ test('SDK option effects: enrichDefaultViews leaves an excluded view untouched, 
   assert.deepEqual(both.patched, [active, inactive].map((id) => id.toLowerCase()).sort(), 'without the option the pair is written');
 });
 
-// What lib/genpage-sdk.js and lib/sdk-build.js pass it for: fetching takes the environment's copy over the workspace's. A copy edited in
+// What lib/genpage-sdk.js and host/sdk-build.js pass it for: fetching takes the environment's copy over the workspace's. A copy edited in
 // the workspace is handed back as it is without the option, and replaced by the environment's with it.
 test('SDK option effects: fetchArtifact with overwrite replaces an edited workspace copy; without it the edit is handed back', async () => {
   const org = createLifecycleOrg();
@@ -295,7 +295,7 @@ test('SDK option effects: fetchArtifact with overwrite replaces an edited worksp
 });
 
 // The read options of queryRecords, on a transport that records each URL and answers the solution list in two pages: select, filter,
-// orderBy (lib/sdk-build.js reads business process flows in order) and top reach the query; paginate follows the continuation link to
+// orderBy (host/sdk-build.js reads business process flows in order) and top reach the query; paginate follows the continuation link to
 // the end, and a read without it stops at the first page. findTables' top caps what it answers (host/entity-provision.js).
 test('SDK option effects: queryRecords puts select, filter, orderBy and top in the query, paginate reads every page, and findTables honours top', async () => {
   const ORG = 'https://contoso.crm.dynamics.com';

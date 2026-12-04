@@ -163,7 +163,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
   // created. Non-transient halts (e.g. a bad spec / genuine 400) are NOT retried.
   const maxRetries = opts.maxRetries != null ? opts.maxRetries : (opts.apply ? 3 : 0);
   // The runner is always handed in (runBuildCommand gives the host's `built.runBuild`); with no default, no caller reaches the old two-argument
-  // entry (lib/sdk-build.js runSdkBuild) by leaving it out. A test that drives this directly takes its runner from tests/helpers/build-host-for-test.js.
+  // entry (host/sdk-build.js runSdkBuild) by leaving it out. A test that drives this directly takes its runner from tests/helpers/build-host-for-test.js.
   const runBuild = typeof deps.runBuild === 'function' ? deps.runBuild : (() => { throw new TypeError('buildModelApp: deps.runBuild is the build runner the host hands in'); })();
   // The create port feature creates go through (a field security profile today). A plain pass-through: it gives no fence, so a
   // whole-build retry after a lost answer to a create can create a second row of the same name, as for every other create.

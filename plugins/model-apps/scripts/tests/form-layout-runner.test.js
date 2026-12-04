@@ -6,7 +6,7 @@
 // unobserved route. It hands the runner no owner, send observer or barrier of its own. With no runner handed (today's route)
 // the settle is today's. On the engine route its solution membership leaves through the sender the lifecycle hands the
 // membership callback as a second argument; without one, through the build's own SDK as today.
-// The site wiring runs the real build (lib/sdk-build.js) over the fake build org with a stand-in carrier; the lifecycle runs on
+// The site wiring runs the real build (host/sdk-build.js) over the fake build org with a stand-in carrier; the lifecycle runs on
 // the real lease publication, dispatch and binding store (helpers/bound-runner-lease.js), the form's own resolve / plan / apply /
 // prove replaced by one POST through the run's view.
 require('./helpers/own-temp-folder.js');

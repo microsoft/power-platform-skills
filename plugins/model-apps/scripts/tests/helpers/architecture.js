@@ -1933,7 +1933,7 @@ function readBaseline(name, baselineDir = BASELINE_DIR, { env = process.env } = 
  * @returns {{ worse: string[], stale: string[] }} worse: the code got worse; stale: the code got better and
  * the baseline must be lowered.
  */
-// While the fold is relaxed (fold-switch.js), a module cut into parts in a folder of its own (FOLD_SPLITS: lib/sdk-build.js into
+// While the fold is relaxed (fold-switch.js), a module cut into parts in a folder of its own (FOLD_SPLITS: host/sdk-build.js into
 // lib/build-writer/) is no move: its old file stays as the facade, so no recorded move renames its keys, and each fact it had now
 // shows under the part that holds the code, e.g.
 //   leaf-aliases  uses › scripts/host/app-components.js <- engine/build/writer/app-header.js :: appComponentsFor

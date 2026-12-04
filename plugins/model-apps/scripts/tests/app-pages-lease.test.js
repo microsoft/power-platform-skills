@@ -1,5 +1,5 @@
 'use strict';
-// The pages lock as two files (lib/app-operation-lease.js acquireAppPagesLease, still exported from lib/sdk-build.js): a hashed one keyed without
+// The pages lock as two files (lib/app-operation-lease.js acquireAppPagesLease, still exported from host/sdk-build.js): a hashed one keyed without
 // regard to case, then the one every earlier release takes, spelled as the app is spelled.
 //
 // What this holds:

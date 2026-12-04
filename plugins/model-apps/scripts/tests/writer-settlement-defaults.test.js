@@ -40,7 +40,7 @@ const LAZY = ['rule-settlement', 'bpf-settlement', 'workflow-drive', 'managed-sc
 
 test('loading the writer makes one contract and one effect context, and the settlements the parts required at their top', () => {
   const out = inFreshProcess(`
-    require('./scripts/lib/sdk-build.js');
+    require('./scripts/host/sdk-build.js');
     const names = loaded();
     const at = (m) => names.indexOf('scripts/lib/' + m + '.js');
     return { made, eager: ${JSON.stringify(EAGER)}.map((m) => at(m) >= 0), lazy: ${JSON.stringify(LAZY)}.map((m) => at(m) >= 0) };
@@ -52,7 +52,7 @@ test('loading the writer makes one contract and one effect context, and the sett
 
 test('both entries keep the process\'s one contract and one effect context: loading every settlement makes no other', () => {
   const out = inFreshProcess(`
-    const sdkBuild = require('./scripts/lib/sdk-build.js');
+    const sdkBuild = require('./scripts/host/sdk-build.js');
     for (const m of ${JSON.stringify(LAZY)}) require('./scripts/lib/' + m + '.js');
     sdkBuild.createEngineEntry();
     return { made };
@@ -65,7 +65,7 @@ test('both entries keep the process\'s one contract and one effect context: load
 // composition makes its own. The process's library instances stay one each, beside them.
 test('a run host without the library bindings makes one contract and one effect context of its own, at its first settlement', () => {
   const out = inFreshProcess(`
-    require('./scripts/lib/sdk-build.js');
+    require('./scripts/host/sdk-build.js');
     const { createMemoryWriterPorts } = require('./scripts/tests/helpers/memory-writer-ports.js');
     const counts = [];
     const note = () => counts.push({ ...made });
@@ -185,7 +185,7 @@ test('every other forwarder of the Node composition passes every argument on, as
 
 test('calling a settlement first loads its binding then, over the process\'s one contract', () => {
   const out = inFreshProcess(`
-    const { nodeWriterDefaults } = require('./scripts/lib/sdk-build.js');
+    const { nodeWriterDefaults } = require('./scripts/host/sdk-build.js');
     const at = (m) => loaded().includes('scripts/lib/' + m + '.js');
     const before = ['rule-settlement', 'bpf-settlement', 'managed-scope-publisher'].map(at);
     const rule = require('./scripts/lib/rule-settlement.js');

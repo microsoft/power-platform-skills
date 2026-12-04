@@ -22,7 +22,7 @@ const path = require('node:path');
 const PLUGIN = path.join(__dirname, '..', '..');
 const REGISTER = require('../contract/create-kinds.json');
 // While the fold is relaxed (scripts/tests/helpers/fold-switch.js), a call in a part of a module cut into a folder of its own
-// (FOLD_SPLITS: lib/sdk-build.js into lib/build-writer/) is counted under the file it was cut from, whose sites the register still
+// (FOLD_SPLITS: host/sdk-build.js into lib/build-writer/) is counted under the file it was cut from, whose sites the register still
 // names: the parts together must hold exactly the calls the file held, and the register is renamed to the parts at integration
 // (MODEL_APPS_FOLD_STRICT=1 counts each part as its own file).
 const fold = require('../../scripts/tests/helpers/fold-switch.js');
