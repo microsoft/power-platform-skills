@@ -595,4 +595,4 @@ const PAGE_WITNESS = Object.freeze({
   sdk: [...REACH_WITNESS.sdk, 'publishArtifact', 'fetchArtifact'],
 });
 
-module.exports = { ENVIRONMENT, ORG_ID_PREFIX, APPSETTING_TYPE, REACH_WITNESS, PAGE_WITNESS, answerWith, answeredHere, setupSpec, spec, jsonAnswer, odataError, lost, makeOrg };
+module.exports = { ENVIRONMENT, ORG_ID_PREFIX, APPSETTING_TYPE, REACH_WITNESS, PAGE_WITNESS, answerWith, answeredHere, setupSpec, spec, jsonAnswer, odataError, lost, makeOrg, priorStubs };
