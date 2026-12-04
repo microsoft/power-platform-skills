@@ -1,5 +1,5 @@
 'use strict'; // @test area=features layer=root kind=behaviour
-// The identity of a plain dashboard's one create (lib/dashboard-plain-publication.js) on the engine route. The run's gate screens a
+// The identity of a plain dashboard's one create (host/dashboard-plain-publication.js) on the engine route. The run's gate screens a
 // write at its handoff (final-leave.js `rechecked`) and again at its dispatch facets' check (dispatch-facets.js), and once more for
 // every change of the barrier while it was screened; the create pin is one-shot. The gate hands the barrier's pin screen a private
 // token of the attempt's issuance (create-facets.js), which the pin screen hands to this pin alone: the pin's record entry is prepared

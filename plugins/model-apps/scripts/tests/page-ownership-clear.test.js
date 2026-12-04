@@ -25,7 +25,7 @@ const SPEC = Object.freeze({
   appShell: { areas: [{ label: 'Main', groups: [{ label: 'Help', subAreas: [{ url: 'https://contoso.example/help', title: 'Help' }] }] }] },
 });
 const ID = '11111111-1111-4111-8111-111111111111';
-// A record of a view create as lib/ordinary-view-continuation.js writes one, at the path its scope hashes to.
+// A record of a view create as host/ordinary-view-continuation.js writes one, at the path its scope hashes to.
 const VIEW_ID = '22222222-2222-4222-8222-222222222222';
 function viewRecord({ phase = 'sent', app = APP, env = ENV, name = 'Open Projects', ...over } = {}) {
   const { sha256 } = require('../../engine/support/hash.js');
@@ -120,7 +120,7 @@ test('clear-workspace still clears a genuine disposable workspace without owners
 for (const [name, plant, said] of [
   ['a dashboard record of another app', (dir) => fs.writeFileSync(path.join(dir, `dashboard-publication.${'b'.repeat(64)}.json`), '{}'), /dashboard records \(dashboard-publication\.b+\.json\).*may still take effect/],
   ["another app's build lock", (dir) => fs.writeFileSync(path.join(dir, buildLockName('contoso_other')), '{}'), /a build of another app holds its lock in the workspace/],
-  // A view create stopped with its outcome unknown (lib/ordinary-view-continuation.js): removing its record makes the next build create a second
+  // A view create stopped with its outcome unknown (host/ordinary-view-continuation.js): removing its record makes the next build create a second
   // view. A file of that name the build cannot read is kept on its own account, never cleared as if it were a finished record.
   ['an unreadable view create record', (dir) => fs.writeFileSync(path.join(dir, `ordinary-view-create.${'c'.repeat(64)}.json`), '{}'), /view create record this build cannot read \(ordinary-view-create\.c+\.json/],
   ['a view create record held at its name by a link', (dir) => { const real = path.join(dir, '..', 'elsewhere.json'); fs.writeFileSync(real, viewRecord({ phase: 'proved' }).text); fs.linkSync(real, path.join(dir, viewRecord().file)); }, /view create record this build cannot read/],

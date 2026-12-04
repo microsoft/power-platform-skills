@@ -48,7 +48,7 @@ const row = (flags = {}) => ({ ...NONE, ...flags });
 // command line's own composition (the engine host for the build, the plan host for the plan), with a spec that has no stable creates and no protected
 // configuration, so neither reads the configuration, workflow or dashboard-receipt stores and nothing enters one. Its verify, data and teardown drives touch no store (the teardown
 // plan through the registered operation, dispatched natively over the Node host's ports). The build's publish of the plain dashboard it
-// created (lib/dashboard-plain-publication.js) carries its permit on the request (a scoped view), so it enters no permit store either.
+// created (host/dashboard-plain-publication.js) carries its permit on the request (a scoped view), so it enters no permit store either.
 const OP_DRIVER_REACH = {
   // The plan runs on the plan host (host/build-plan-host.js): no root and no gates, so it reads none of the configuration, workflow
   // or dashboard-receipt stores the older route read (always empty there), nor a publication permit store (the barrier reads its
@@ -73,7 +73,7 @@ const OP_DRIVER_REACH = {
 const READ_DRIVER_REACH = {
   'app.read': row(),
   // Outside any operation: the builds of the lifecycle trail the driver downloads from. They are gated, as the command line's are, and
-  // publish the plain dashboard they create with its permit on the request (lib/dashboard-plain-publication.js); they reach no store, so
+  // publish the plain dashboard they create with its permit on the request (host/dashboard-plain-publication.js); they reach no store, so
   // the census has no row outside an operation: one appears here if they start to.
 };
 

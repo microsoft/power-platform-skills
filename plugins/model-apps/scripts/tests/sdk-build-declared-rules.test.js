@@ -1,6 +1,6 @@
 'use strict';
 // Declared business rules (businessRules[].reconcile: "declared") wired into the build: the spec gate, the business-rules phase's
-// dispatch to the managed rule helper (lib/rule-settlement.js settleDeclaredRule), the halt it is given, the workflow effect gate the
+// dispatch to the managed rule helper (host/rule-settlement.js settleDeclaredRule), the halt it is given, the workflow effect gate the
 // build binds to its store (lib/deferred-workflow-gate.js), the "cannot host rules" skip, and a stored attempt whose declaration
 // left the spec. Everything runs through the real engine (host/sdk-build.js runSdkBuild), the real vendored SDK and the plugin's real
 // client over an in-memory workflow table (helpers/workflow-wire.js) that enforces If-Match, with the CLI's transport shape: the

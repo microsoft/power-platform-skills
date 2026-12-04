@@ -47,7 +47,7 @@ function setupFeatureState(run) {
     // (managed-adoption-required, form-layout-adoption-not-authorized), a saved layout that drifted the overwrite one.
     // A declared dashboard's the same way: `declared dashboard "<key>"` for the dashboard (dashboard-adoption-not-authorized,
     // dashboard-drift) and `declared dashboard "<key>/<tile>"` for one tile's drift (dashboard-tile-drift), whose overwrite
-    // approval is that tile's own (lib/dashboard-reconcile.js asks for dashboard:<key>/<tile>).
+    // approval is that tile's own (host/dashboard-reconcile.js asks for dashboard:<key>/<tile>).
     // A declared business rule's or process flow's halt carries a finding labelled `declared rule "<table>/<name>"` /
     // `declared bpf "<table>/<name>"` (declaredWorkflowStop). Those families are managed whole and have no overwrite: every
     // stop an approval settles is a complete read-only adoption (adopt:rule:<table>/<name>, adopt:bpf:<table>/<name>) — a

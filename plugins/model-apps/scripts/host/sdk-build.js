@@ -188,7 +188,7 @@ const nodeWriterDefaults = Object.freeze({
 // and the default build must not load that module (creates-port.test.js). Its store is a frozen forwarder to the library binding's
 // functions, looked up at each call, rather than the binding's exports object itself, so naming it does not load it. So are the maker
 // SDK (the vendored bundle: lib/maker-sdk.js), the scratch folder (host/node/ports/scratch.js, whose folders come from
-// lib/temp-workspace.js), the ordinary view create records (lib/ordinary-view-continuation.js, which the build loads only for an
+// lib/temp-workspace.js), the ordinary view create records (host/ordinary-view-continuation.js, which the build loads only for an
 // ordinary view: lib/run-artifacts.js) and the refused stable view create companions (lib/stable-view-refusal.js, which the build loads
 // only for a stable create): each forwards to the module's own function, looked up when called. `pageViews` and the binding
 // store of record are the library bindings' own functions, by identity: both modules are loaded with the facade already.

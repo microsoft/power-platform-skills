@@ -3,7 +3,7 @@
 // publisher (host/managed-scope-publisher.js) routing a view's table, reading both layers, sending ONE PublishXml and confirming
 // the debt; a PublishXml the service refused and the halt it makes (its finding, its cause, what `onHalt` is told) and the table
 // refused again after it; a wiring with a part missing and a publisher without its store, refused before any work; the recovery
-// of a view publish an earlier run lost (lib/view-publication-recovery.js) proved, unproved and unreadable, with every word it
+// of a view publish an earlier run lost (host/view-publication-recovery.js) proved, unproved and unreadable, with every word it
 // says and the halt the publisher then throws; the catalog intents of a spec's declared views and charts and the bound on the
 // bytes one view or chart change may add to the binding store (host/creates-stable-build.js, its pure facts in
 // engine/managed/stable-create-facts.js), for keys with astral characters,

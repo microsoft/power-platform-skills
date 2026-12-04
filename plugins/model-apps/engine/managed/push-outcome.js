@@ -15,7 +15,7 @@ const pushFacts = require('../support/push-facts.js');
 const { rateLimitedCreate } = require('../transport/answer-evidence.js');
 const { requirePorts } = require('../support/required-ports.js');
 
-// How the readers of a lost or unanswered create (here and lib/ordinary-view-continuation.js) see an SDK that answers
+// How the readers of a lost or unanswered create (here and host/ordinary-view-continuation.js) see an SDK that answers
 // typed outcomes. Inert on the vendored bundle: it never throws PUSH_OUTCOME_UNKNOWN, and an adoption carries no push facts there.
 //
 // 1. The SDK's own error beneath the adapter's. A typed bundle answers a create whose outcome is unknown by value
@@ -94,7 +94,7 @@ function sdkWordsOf(error, type) {
 //     (`teardown-model-app.js --clear-workspace` refuses to clear a workspace that holds one, for the same reason.)
 //   - ordinary-view-create.*.json, the id of an ordinary view create that stopped with its outcome unknown, and the SDK's draft at
 //     that id (views/<id>.json): the row may stand unpublished, where a lookup by name does not see it, so without both the next
-//     build creates a second view under a new id (lib/ordinary-view-continuation.js). --clear-workspace refuses while one is still owed.
+//     build creates a second view under a new id (host/ordinary-view-continuation.js). --clear-workspace refuses while one is still owed.
 // And the changed-only snapshot can hold a RUNNING teardown's registration and a build's lease, which are
 // that run's guard against a concurrent one: deleting them under a live run removes it. Every remedy that
 // resets the workspace says exactly this.
@@ -261,7 +261,7 @@ const limitedWords = (error, type, name, id, then) => { const limited = rateLimi
 // The build's own advice for a form whose create may stand: the way to bind to that row instead of creating another.
 const FORM_REMEDY = ' If it is your form, set `forms[].formId` to this ID and run the build again.';
 const haltOfUnknownCreate = (message, cause) => new BuildHalt(message, { phase: 'push', recoverable: true, cause, code: 'ARTIFACT_CREATE_OUTCOME_UNKNOWN', retry: RETRY.NEVER });
-// The stops of a view create the build keeps for a deliberate rerun (lib/ordinary-view-continuation.js). Each is final for the build's own
+// The stops of a view create the build keeps for a deliberate rerun (host/ordinary-view-continuation.js). Each is final for the build's own
 // retry, which would draft the view afresh under a new id; the cause is the original failure.
 const viewStop = (message, cause) => new BuildHalt(message, { phase: 'push', recoverable: true, cause, code: 'ARTIFACT_CREATE_OUTCOME_UNKNOWN', retry: RETRY.NEVER });
 const VIEW_RERUN = ' Keep this workspace and the view definition unchanged, then run the build again. It will use the same ID, not create another view with a new ID.';
@@ -359,7 +359,7 @@ function createPushOutcomeReaders(ports) {
     const reason = UNPROVED_REASON.exec(String(error.message || ''));
     return { words: 'returned no usable answer; a read of that ID did not prove it was the view sent', reason: reason ? reason[1] : String(error.message || '') };
   }
-  // The record of a stopped ordinary view create's id (lib/ordinary-view-continuation.js) is scoped by the build's HTTPS environment
+  // The record of a stopped ordinary view create's id (host/ordinary-view-continuation.js) is scoped by the build's HTTPS environment
   // origin and its workspace. A caller that passes neither (an in-process caller, as the older suites are) gets no record: the record
   // module is not loaded, nothing is read or written for it, the create is sent as it was, and a lost view create stops without promising
   // that a rerun keeps its id. host/sdk-build.js asks this at its first ordinary view only, so a build with none never reaches it.

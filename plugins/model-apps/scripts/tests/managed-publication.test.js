@@ -3295,7 +3295,7 @@ test('the engine route\'s table publisher names a table failed only after the di
   assert.deepEqual(told, [{ published: [], withheld: [], failed: [] }]);
   assert.equal(s.wire.publishes('account').length, 0, 'nothing was sent');
 });
-// The next run's one read-only pass over a view's table publish an earlier run lost (lib/view-publication-recovery.js), over the
+// The next run's one read-only pass over a view's table publish an earlier run lost (host/view-publication-recovery.js), over the
 // real store, barrier, layer readers and table publisher. Proof needs every group of the dispatch to show what it shipped and one
 // layer the publish changed; whatever stays uncertain is said unproved with that dispatch's own approval and nothing else.
 const { visit: visitLostViewPublish } = require('../host/view-publication-recovery.js');

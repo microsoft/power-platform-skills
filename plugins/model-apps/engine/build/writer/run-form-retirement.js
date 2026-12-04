@@ -4,7 +4,7 @@
 
 const { isDeclaredFormOn } = require('../../contract/form-order.js');
 const { refusal } = require('../../transport/retry-policy.js');
-// Declared forms (forms[].reconcile "declared", lib/form-layout-reconcile.js) are dispatched only while their enable flag is on
+// Declared forms (forms[].reconcile "declared", host/form-layout-reconcile.js) are dispatched only while their enable flag is on
 // (engine/contract/declared-features.js). With it off, no form is declared here — validation refuses `reconcile` on a form — so every form
 // takes the build's own path and every spec sends the requests it always sent.
 const { declaredFeatureOn } = require('../../contract/declared-features.js');

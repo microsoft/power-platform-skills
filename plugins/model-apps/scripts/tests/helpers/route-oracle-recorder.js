@@ -598,7 +598,7 @@ function installStoreNotes({ emit, pluginFile, fold, Module, acknowledged }) {
   };
 }
 // Today's dashboard draft, in a parity run's evidence sidecar only (runEntry `evidence`, today's route). Today's create records its
-// draft on the attempt's store directly (lib/dashboard-reconcile.js createReceipted: `store.noteDashboardCreateDraft(token, …)`), before
+// draft on the attempt's store directly (host/dashboard-reconcile.js createReceipted: `store.noteDashboardCreateDraft(token, …)`), before
 // it pins the create and long before the observer's receipt opens; the engine records the same draft through its receipt's prepare
 // (engine/build/managed-lifecycle.js), which the parity child's store notes tell in the stream (installStoreNotes). So each store
 // handle the store's rules open is observed in place (observeStoreOpeners), and a draft note that RETURNED is told to the sidecar with the number of

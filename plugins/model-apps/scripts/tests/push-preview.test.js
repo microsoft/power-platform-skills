@@ -1,5 +1,5 @@
 'use strict';
-// The read-only push preview (lib/push-preview.js, `--preview-push`): an isolated throwaway workspace, fresh fetches, typed
+// The read-only push preview (host/push-preview.js, `--preview-push`): an isolated throwaway workspace, fresh fetches, typed
 // local edits, then the bundled SDK's previewPush — over the REAL vendored SDK, the plugin's own HTTP client and the
 // stateful fake Dataverse the lifecycle tests share. Pinned here: nothing but GETs reaches the environment, a write
 // attempt is refused before it is sent and makes the result untrustworthy, a stale token is reported as stale (not

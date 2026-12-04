@@ -18,7 +18,7 @@ const { migrateAppSpec, validateAppSpec, lookupColumnsFor, normalizePageSource, 
 const { lintAppSpec } = pluginEngine('contract/spec-lint.js');
 const { isDeclaredView, compileViewIntent } = pluginEngine('managed/view-reconcile.js');
 const { planFor, PHASES, appDef, viewDef, chartDef, compileFormIntent, formFieldLogicals, defaultViewColumns, enrichesDefaultViews, subgridLabel, personaRoleSpecFor, businessRuleDef, bpfDef, dashboardTileOpts, dashboardComponent } = pluginHost('sdk-build.js');
-const { compileRuleIntent, isDeclaredRule } = pluginLib('rule-settlement.js');
+const { compileRuleIntent, isDeclaredRule } = pluginHost('rule-settlement.js');
 const { subgridSectionIntent, isNonFieldControl } = pluginEngine('features/forms/artifact-intent.js');
 const { SUBGRID_CLASS_ID, splitSubgrids, columnItems } = pluginEngine('contract/form-subgrid-placement.js');
 const { TIMELINE_CLASS_ID, wantsTimeline } = pluginEngine('contract/form-timeline.js');

@@ -1,7 +1,7 @@
 'use strict';
 // The seam every build the CLI runs has (build-model-app.js): one publication barrier, with the requests of the build's client through the
 // transport it gates (gateRequest). A new dashboard's create is sent only through that gate — its record entry is written and read back before
-// the create leaves (lib/dashboard-plain-publication.js) — so a build over a mock SDK with no gated client sends none. This gives a mock SDK
+// the create leaves (host/dashboard-plain-publication.js) — so a build over a mock SDK with no gated client sends none. This gives a mock SDK
 // the same seam: its dashboard push is the create POST the real SDK sends, with the artifact's name and description, through the gated client
 // the build also reads the row back, publishes it and asks membership with; and a stand-in for the systemforms answers as the service does:
 //   POST /systemforms                                             → 204, OData-EntityId naming the id

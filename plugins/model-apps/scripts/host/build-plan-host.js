@@ -9,7 +9,7 @@
 // One ungated session of that transport is opened, and its client is the only HTTP client of the run: both SDK instances
 // (host/build-root-bases.js, made as an apply's root makes them, over a throwaway workspace — a plan never opens or binds the app
 // folder's), the folder probe that says whether an --apply would be refused, the command-state reads and, for a preview, the
-// read-only view of it lib/push-preview.js reads through. The session's send policy admits a bodyless GET and nothing else: a write
+// read-only view of it host/push-preview.js reads through. The session's send policy admits a bodyless GET and nothing else: a write
 // reaching it is refused unsent with PLAN_READ_ONLY, whatever asked for it.
 //
 // The body runs through the invocation's engine entry (engine/build/entry-pair.js): the SDKs are sealed for a lease of this host's own,

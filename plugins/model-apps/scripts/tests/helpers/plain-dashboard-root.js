@@ -2,7 +2,7 @@
 // A plain dashboard (one the spec does not declare) built on a sealed engine root (helpers/secure-build-root.js) through the engine
 // entry pair, over a Dataverse that keeps each dashboard create and answers its two layers: the saved one (RetrieveUnpublished) as
 // the create sent it, and the published one with its captions blank until the dashboard is published (the window the plain record
-// publishes in, lib/dashboard-plain-publication.js) unless `published` says the layers already agree. Nothing here stands in for
+// publishes in, host/dashboard-plain-publication.js) unless `published` says the layers already agree. Nothing here stands in for
 // the root's ordinary publish, guard, permit or store: they are the root's own, and its ordinary registration check is the
 // production one (engine-build-parts.js), which a test may only watch or narrow (`verify`), never replace with one that admits.
 const fs = require('node:fs');

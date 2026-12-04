@@ -169,7 +169,7 @@ function createLifecycleHarness(org, root, { createMakerSdk = createVendoredMake
   // `gated`: the build's client sends through the publication barrier the build is handed, as build-model-app.js makeSdk wires the
   // CLI's (publicationBarrier.gateRequest). A stable build (createIdentity "stable-v1") needs it: it refuses to send a create it cannot
   // tie to its draft at the transport (creates-stable-build.js), and a plain dashboard create is published only when the barrier gates
-  // the transport (lib/dashboard-plain-publication.js). On by default, as the CLI always gates; a test of the ungated client passes false.
+  // the transport (host/dashboard-plain-publication.js). On by default, as the CLI always gates; a test of the ungated client passes false.
   // `configurationBindings`: what build-model-app.js main reads from --deployment-settings (readDeploymentBindings) — the current values
   // and connections the build binds to the spec's protected configuration. None by default, as a build without the option has none.
   // Protected configuration in play (configurationIdentity "stable-v1", or a store still holding its state) is wired as main wires it:

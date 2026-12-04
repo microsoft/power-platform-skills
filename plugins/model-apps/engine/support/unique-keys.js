@@ -1,6 +1,6 @@
 'use strict';
 // Unique keys for a list whose keys a maker writes freely (a form's name, a command's caption), for the inputs that refuse
-// a repeated key for the whole run (lib/push-preview.js, engine/verify/feature-verify.js).
+// a repeated key for the whole run (host/push-preview.js, engine/verify/feature-verify.js).
 //
 // The first item with a key keeps it; a repeat gets the first `#2`, `#3`, … that no item uses — neither one already
 // emitted nor one a LATER item carries as its own. Counting repeats alone is not enough: names "Ticket", "Ticket",

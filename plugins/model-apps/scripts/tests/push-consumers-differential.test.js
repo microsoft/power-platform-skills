@@ -398,7 +398,7 @@ for (const c of ENRICH_CASES) {
   });
 }
 
-// The hold outlives the invocation (lib/default-view-holds.js): a NEW build of the same workspace — a new barrier, as a new CLI run
+// The hold outlives the invocation (host/default-view-holds.js): a NEW build of the same workspace — a new barrier, as a new CLI run
 // has — loads it, so the held table is neither enriched nor published again. Today's bundle holds nothing, so it records nothing.
 S.both('build enrichment: deliberate change — a held table stays held for the next invocation of the same workspace', async (bundle) => {
   const workspaceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dv-hold-'));

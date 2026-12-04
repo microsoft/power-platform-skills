@@ -705,7 +705,7 @@ const FIRST_BUILD_WRITES = {
   'POST systemforms': 1, // the dashboard
   'POST AddSolutionComponent': 4, // the dashboard, the app icon, the app and its site map
   'POST webresourceset': 1, // the generated app icon
-  // The dashboard's own publish (lib/dashboard-plain-publication.js): its captions read blank in the window after the create, the
+  // The dashboard's own publish (host/dashboard-plain-publication.js): its captions read blank in the window after the create, the
   // default model of the doubles; then the solution's, the app's and the site map's.
   'POST PublishXml': 4,
   'POST appmodules': 1, 'POST sitemaps': 1, 'POST AddAppComponents': 1, 'POST appmodules/appmoduleroles_association/$ref': 1, 'POST appsettings': 1,

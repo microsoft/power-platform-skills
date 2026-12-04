@@ -17,7 +17,7 @@ const METHODS = ['readRecord', 'amendRecord', 'holdsDraftFile'];
 const VIEW_ID = '11111111-2222-4333-8444-555555555555';
 const HEX = 'a'.repeat(64);
 
-// A record and its file name, as lib/ordinary-view-continuation.js names them: ordinary-view-create.<sha256 of the scope tuple>.json.
+// A record and its file name, as host/ordinary-view-continuation.js names them: ordinary-view-create.<sha256 of the scope tuple>.json.
 function recordOf(nameKey, extra = {}) {
   const scope = { environmentFingerprint: HEX, appUniqueName: 'contoso_app', solutionUniqueName: 'contososolution', table: 'contoso_project', queryType: 0, nameKey };
   const file = `ordinary-view-create.${sha256(JSON.stringify([scope.environmentFingerprint, scope.appUniqueName, scope.solutionUniqueName, scope.table, scope.queryType, scope.nameKey]))}.json`;

@@ -8,7 +8,7 @@ const { mayHaveWritten } = require('../../support/push-facts.js');
 const { ensureSolutionComponent } = require('../../managed/membership.js');
 const { refusal } = require('../../transport/retry-policy.js');
 const { HTTP_SEND_HISTORY } = require('../../transport/http-client.js');
-// Declared forms (forms[].reconcile "declared", lib/form-layout-reconcile.js) are dispatched only while their enable flag is on
+// Declared forms (forms[].reconcile "declared", host/form-layout-reconcile.js) are dispatched only while their enable flag is on
 // (engine/contract/declared-features.js). With it off, no form is declared here — validation refuses `reconcile` on a form — so every form
 // takes the build's own path and every spec sends the requests it always sent.
 const { declaredFeatureOn } = require('../../contract/declared-features.js');
@@ -259,7 +259,7 @@ async function businessRulesPhase(callInputs, attemptState) {
       return { nothing: true };
     };
     // A declared rule (businessRules[].reconcile "declared", its flag on) is one managed workflow, settled whole by
-    // lib/rule-settlement.js settleDeclaredRule: created Draft under a stable id, proved by a fresh read, then activated by a
+    // host/rule-settlement.js settleDeclaredRule: created Draft under a stable id, proved by a fresh read, then activated by a
     // conditional state write; an existing rule is never edited unless conditional writes are switched on (they are off in the
     // build). One create catalog for the run's declared rules, so a new one takes the same id on every plan; built at first use,
     // with the helper, so a build with no declared rule loads neither (tests/creates-port.test.js).

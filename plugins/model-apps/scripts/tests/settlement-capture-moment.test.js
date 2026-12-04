@@ -8,6 +8,7 @@
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { libOrHost } = require('./helpers/lib-or-host.js');
 // The settlement functions the build takes when the writer loads, each replaced BEFORE the writer loads by a strict function that hands
 // on only a bare call (`this` undefined) and throws for any other: the parts destructured these at their top and called them bare, so
 // the build must still call them so, whatever group it is handed them in.
@@ -21,7 +22,7 @@ const BARE = [
 ];
 const bareCalls = {};
 for (const [file, name] of BARE) {
-  const binding = require(`../lib/${file}.js`);
+  const binding = require(libOrHost(file));
   const real = binding[name];
   binding[name] = function bareOnly(...args) {
     if (this !== undefined) throw new Error(`${name} was called with a receiver`);
@@ -48,7 +49,7 @@ const CASES = [
 for (const c of CASES) {
   for (const when of ['after the writer loads', 'at the first POST']) {
     test(`${c.name}: its settlement replaced ${when} does not reach the build`, async (t) => {
-      const binding = require(`../lib/${c.file}.js`);
+      const binding = require(libOrHost(c.file));
       const real = binding[c.method];
       let called = 0;
       const replace = () => { binding[c.method] = () => { called += 1; throw new Error('the replacement was reached'); }; };

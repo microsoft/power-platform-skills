@@ -115,12 +115,12 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
       }
     }
     plan.forEach((p, i) => emit({ phase: p.phase, status: p.state === 'reuse' ? 'skip' : 'skip', label: p.label, state: p.state, stateWhy: p.stateWhy, n: i + 1, total: plan.length }));
-    // --preview-push: what a push of each planned artifact would do, read-only (lib/push-preview.js). Only on a
+    // --preview-push: what a push of each planned artifact would do, read-only (host/push-preview.js). Only on a
     // live plan — it names the artifacts the probe found — and only when asked: a dry run without it loads
     // neither module and sends nothing more.
     let preview;
     if (opts.previewPush === true && canProbe) {
-      // The host's preview where it hands one (WRITER_DEFAULTS_OPTIONAL pushPreview: on Node lib/push-preview.js, looked up here, its two
+      // The host's preview where it hands one (WRITER_DEFAULTS_OPTIONAL pushPreview: on Node host/push-preview.js, looked up here, its two
       // functions as they stand now, called bare, as the run took them before it moved), else one over the writer's scratch folder and
       // maker SDK ports.
       const { runPushPreview, previewItemsFromPlan } = run.defaults.pushPreview ? run.defaults.pushPreview() : (() => {

@@ -1,5 +1,5 @@
 'use strict'; // @test area=features layer=root kind=behaviour
-// A declared dashboard's publish on the engine route (lib/dashboard-reconcile.js publishDeclaredDashboard) runs its fetch and its
+// A declared dashboard's publish on the engine route (host/dashboard-reconcile.js publishDeclaredDashboard) runs its fetch and its
 // publish on the one facet its publication's permit hands its work: the SELECTED workspace forked over the permit's child, for
 // the scope's own row. It never touches the SDK it was given, so its requests are that scope's, behind the permit's mark. Today's
 // route (no publication) is locked in dashboard-route-lock.test.js.

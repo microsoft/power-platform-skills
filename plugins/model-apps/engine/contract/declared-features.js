@@ -10,11 +10,11 @@ const DECLARED_FEATURES = {
   // forms[].reconcile: "declared" — the managed form layout (engine/features/forms/form-layout-reconcile.js reconcileDeclaredForm). On: the build, verify
   // (verify-spec.js verifyManagedForm), the explicit managed download (host/declared-form-io.js) and the typed approvals are wired.
   forms: true,
-  // dashboards[].reconcile: "declared" — a managed global Standard dashboard (lib/dashboard-reconcile.js settleDeclaredDashboard). On:
+  // dashboards[].reconcile: "declared" — a managed global Standard dashboard (host/dashboard-reconcile.js settleDeclaredDashboard). On:
   // the build, verify (verify-spec.js verifyManagedDashboard), the explicit managed download (host/declared-dashboard-io.js) and the
   // typed approvals are wired.
   dashboards: true,
-  // businessRules[].reconcile: "declared" — a business rule managed whole as one workflow (lib/rule-settlement.js settleDeclaredRule):
+  // businessRules[].reconcile: "declared" — a business rule managed whole as one workflow (host/rule-settlement.js settleDeclaredRule):
   // created Draft under a stable id, then activated by a conditional write; an existing rule's body or state is never edited. On: the
   // build, verify (verify-spec.js verifyManagedRule), the explicit managed download (host/declared-rule-io.js) and the typed approval
   // (adopt:rule:<table>/<name>) are wired.

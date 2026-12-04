@@ -65,7 +65,7 @@ const ROOT_CODES = Object.freeze({ NOT_COMPOSED: 'not-composed', ...BOOTSTRAP_CO
 //                     of the value entrance, the managed feature runner each lease's managed lifecycle runs its attempts
 //                     through (engine/build/managed-lifecycle.js), the maker of the build's one protected configuration hookup,
 //                     the maker of a plain lease's creation port (asked once per plain lease, build-create-drivers.js), and
-//                     the check of a plain dashboard's ordinary registration (lib/dashboard-plain-publication.js, the only
+//                     the check of a plain dashboard's ordinary registration (host/dashboard-plain-publication.js, the only
 //                     issuer of its claims; build-root-leases.js asks it, and a stand-in that admits nothing answers false).
 //                     Handed in because the modules that define them reach the host's file system and processes, which a
 //                     portable root must not load.

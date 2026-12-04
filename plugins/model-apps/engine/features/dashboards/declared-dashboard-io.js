@@ -3,7 +3,7 @@
 // download read about them. Nothing here writes, binds, clears a debt or publishes.
 //
 // Both hold a stored dashboard to its group's last proof through the helper's ONE read-only projection
-// (lib/dashboard-reconcile.js projectDashboard over committedProjectionInput), never a looser copy of it. A dashboard is
+// (host/dashboard-reconcile.js projectDashboard over committedProjectionInput), never a looser copy of it. A dashboard is
 // certified only when the projection finds its root and seed valid, every managed tile on it exactly once, and both of
 // its hashes equal to the proof's: a tile in `missing` or `duplicated` is absent from both hashes, so the hashes alone
 // would pass it. The declaration they compare with the spec and restore into a download is the group's

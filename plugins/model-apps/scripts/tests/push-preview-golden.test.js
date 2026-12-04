@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=unit kind=golden
-// `--preview-push` (lib/push-preview.js): what a push of each prepared artifact would do, read in a throwaway folder over a read-only
+// `--preview-push` (host/push-preview.js): what a push of each prepared artifact would do, read in a throwaway folder over a read-only
 // client. Pinned here as a golden of plain data, captured from the module before it took its folder and its SDK loader as ports, so a
 // change that alters one finding, one projected field, one SDK call or its order, or when the folder is made and removed fails: each
 // case's SDK is scripted through the module's own `deps.makerSdk` seam and its every call traced, beside the folder's make and

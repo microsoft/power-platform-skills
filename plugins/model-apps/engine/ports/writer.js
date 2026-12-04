@@ -27,7 +27,7 @@
 //                keeps, each the shape its engine/state (or engine/features/views) factory makes; and three host stores, each the
 //                shape its host's store half has (two with no engine factory yet; the managed binding store's rules are the engine's):
 //                  viewContinuations { readRecord(dir, file), amendRecord(dir, file, change), holdsDraftFile(dir, id) }   the record
-//                  of an ordinary view create that stopped with its outcome unknown (lib/ordinary-view-continuation.js):
+//                  of an ordinary view create that stopped with its outcome unknown (host/ordinary-view-continuation.js):
 //                    readRecord      the record `file` of workspace `dir`, or null when there is none; throws for one it cannot trust
 //                    amendRecord     run change(current) under the record's lease and make what it answers so (null: nothing, false:
 //                                    remove, an object: write), read back; throws when the lease is not taken, change throws, or the

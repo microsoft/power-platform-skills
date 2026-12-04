@@ -56,7 +56,7 @@ const POLICY = {
   // An ordinary form or view create answered 408/425/429/502/503/504 or ended by a timeout once it could have left (host/push-outcome.js unansweredCreateHalt): it may have landed, and a run
   // again drafts it under a new id, so it is final whatever the answer would say. The SDK raises the same code for a create whose answer it sees was lost.
   'ARTIFACT_CREATE_OUTCOME_UNKNOWN': { kinds: ['never'] },
-  // A rerun that found the record of a view create an earlier run stopped, and cannot prove it may send that create again at its id (lib/ordinary-view-continuation.js):
+  // A rerun that found the record of a view create an earlier run stopped, and cannot prove it may send that create again at its id (host/ordinary-view-continuation.js):
   // a run again finds the same record, draft and row, and only the maker's check of that id changes them (lost-create-resend.test.js holds each refusal end to end).
   'view-continuation-refused': { kinds: ['never'] },
   'version-conflict': { kinds: ['never'] },
@@ -174,7 +174,7 @@ const NOT_HALTS = [
 // engine, is scanned too. Named from scripts/, as ENGINE_FILES names them.
 const WRITER_PARTS = WRITER_DIRS.flatMap((dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.js')).sort().map((f) => path.relative(SCRIPTS, path.join(dir, f)).split(path.sep).join('/')));
 const ENGINE_FILES = [
-  'host/sdk-build.js', ...WRITER_PARTS, '../engine/features/tables/entity-provision.js', 'lib/dashboard-plain-publication.js', '../engine/features/forms/dashboard-create-projection.js',
+  'host/sdk-build.js', ...WRITER_PARTS, '../engine/features/tables/entity-provision.js', 'host/dashboard-plain-publication.js', '../engine/features/forms/dashboard-create-projection.js',
   '../engine/features/process-flows/bpf-def.js', '../engine/transport/halt.js', '../engine/features/process-flows/business-rule-filter.js', '../engine/features/commands/commands-by-entity.js', '../engine/features/dashboards/dashboard-lookup.js', '../engine/features/views/default-view-enrichment.js',
   '../engine/features/forms/form-lookup.js', '../engine/features/tables/language-code.js', '../engine/support/map-limit.js', '../engine/features/app/persona-role-spec.js', '../engine/managed/push-outcome.js', '../engine/features/security/role-lookup.js',
   '../engine/contract/solution-component-types.js', '../engine/features/tables/status-reason-targets.js', '../engine/features/views/view-def.js', '../engine/features/charts/visualization-support.js', '../engine/features/web-resources/web-resource-content.js',

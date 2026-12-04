@@ -701,7 +701,7 @@ const BUSINESS_RULE_VALUELESS_OPERATORS = new Set(['ContainsData', 'DoesNotConta
 // does the wrong thing. Expose them from an environment where they can be live-verified.
 const BUSINESS_RULE_ACTIONS = { SetVisibility: 'visible', LockUnlock: 'lock', SetBusinessRequired: 'required', SetFieldValue: 'value' };
 const BUSINESS_RULE_ACTION_TYPES = Object.keys(BUSINESS_RULE_ACTIONS);
-// The three shapes above that a DECLARED business rule takes (lib/rule-settlement.js compiles, proves and live-verifies them as
+// The three shapes above that a DECLARED business rule takes (host/rule-settlement.js compiles, proves and live-verifies them as
 // one managed workflow). An undeclared rule still refuses them, for the reason above.
 const DECLARED_RULE_ONLY_ACTION_TYPES = ['SetDefaultValue', 'ShowErrorMessage', 'Recommendation'];
 // Boolean-payload actions, so a string "false" (truthy in JS) is rejected rather than silently
@@ -2128,7 +2128,7 @@ function usesDeclaredReconcile(spec) {
     || (declaredFeatureOn('bpf') && any(spec.businessProcessFlows, (p) => p.reconcile !== undefined));
 }
 
-// A declared dashboard (dashboards[].reconcile: "declared", lib/dashboard-reconcile.js) is one managed group: its root row, its seed
+// A declared dashboard (dashboards[].reconcile: "declared", host/dashboard-reconcile.js) is one managed group: its root row, its seed
 // tab and section and its keyed tiles, proved and published as one dashboard. Refused here, before any build work:
 //   - the tile grammar the helper needs (validateDeclaredDashboard: a key on every tile, a supported type, a GUID componentId);
 //   - a dashboard `key` outside the tile key grammar, and a name with '/' and no `key`: the approval of one tile is
@@ -3591,7 +3591,7 @@ function validateAppSpec(spec, opts = {}, facts = {}) {
   // silently (the rule just never fires), so nothing downstream would catch it.
   //
   // A declared rule (reconcile: "declared", while its build is switched on in engine/contract/declared-features.js) is managed whole by
-  // lib/rule-settlement.js, which compiles and proves every action shape the SDK models. So it also takes the three shapes the
+  // host/rule-settlement.js, which compiles and proves every action shape the SDK models. So it also takes the three shapes the
   // rules below keep closed (SetDefaultValue, ShowErrorMessage, Recommendation), the AllForms scope and conditionLogic, and must
   // carry the helper's grammar (validateDeclaredRule: a key on every condition, action and apply-action, closed key sets, literal
   // values). Its approval is typed by the table and name (rule:<table>/<name>, whatever its key), so two rules on one table with
@@ -3938,7 +3938,7 @@ function validateAppSpec(spec, opts = {}, facts = {}) {
     } else {
       seenDashboardNames.set(dashKey, d.name);
     }
-    // A declared dashboard's "" is the explicit clear of its live description (approved with --allow-destructive, lib/dashboard-reconcile.js).
+    // A declared dashboard's "" is the explicit clear of its live description (approved with --allow-destructive, host/dashboard-reconcile.js).
     validateDescription(d.description, `dashboard '${d.name}'`, errors, { allowEmpty: declaredFeatureOn('dashboards') && d.reconcile === 'declared' });
     if (!Array.isArray(d.tiles) || !d.tiles.length) { errors.push(`dashboard '${d.name}': needs tiles[]`); continue; }
     for (const t of d.tiles) {

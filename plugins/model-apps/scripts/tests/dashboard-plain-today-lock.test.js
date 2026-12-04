@@ -4,7 +4,7 @@
 // reads and writes of its inputs, the promises it makes (its turns), the modules it loads, what it sends and in what order, and how its
 // create pin is prepared and answered are locked, so a change made for the engine route cannot move any of them here.
 //
-// The create pin (lib/dashboard-plain-publication.js) writes and reads back its `prepared` record entry exactly once before the one
+// The create pin (host/dashboard-plain-publication.js) writes and reads back its `prepared` record entry exactly once before the one
 // physical create leaves, and is told the transport's own answer once, before the SDK's push settles.
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
@@ -124,7 +124,7 @@ async function todays() {
 // outcome a stop), which joined the loaded set; reads, turns and requests are unchanged.
 // Reads a9076b0a34852fcf, turns 755 (from 639) and modules 089bdc7796dec696 on the newer SDK, whose pushes answer a typed outcome: the
 // build then vetoes a final push of unknown outcome and holds the default views a lost write left (engine/managed/final-outcome-veto.js and
-// lib/default-view-holds.js join the loaded set and read opts.env and opts.workspaceDir); the requests are unchanged.
+// host/default-view-holds.js join the loaded set and read opts.env and opts.workspaceDir); the requests are unchanged.
 // Modules a505c03ceaebcc37 once both of those met: the newer SDK's set with lib/genpage-compiler-identity.js and
 // engine/transport/insert-outcome.js, and engine/transport/unanswered-create.js, which the readers of a create sent once moved to from host/retry-policy.js;
 // reads, turns and requests are unchanged.

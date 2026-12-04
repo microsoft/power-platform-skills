@@ -3219,7 +3219,7 @@ test('dashboards: a build whose client the publication barrier does not gate sen
 });
 
 // Solution membership is the only later proof that a dashboard is this app's. A dashboard whose add to the solution failed was once
-// deleted again; no build deletes a dashboard now (lib/dashboard-plain-publication.js). The row stays, published, and so does its record
+// deleted again; no build deletes a dashboard now (host/dashboard-plain-publication.js). The row stays, published, and so does its record
 // entry, which notes the add as uncertain: the next build reads membership and adds it, under the same id, without a second create.
 test('dashboards: a dashboard the build cannot add to its solution is kept with its record, and the next build adds it', async () => {
   const { isTransientHalt } = require(path.join(__dirname, '..', 'build-model-app.js'));
@@ -10241,7 +10241,7 @@ test('form topology: an authored section named like a sub-grid host never takes 
   assert.deepStrictEqual(sectionAdds(calls).map((c) => c.args[3].name), ['section_grid_new_ticket'], 'the authored section is created');
 });
 
-// --- --preview-push (build-model-app.js): the dry run hands lib/push-preview.js the artifacts its live probe found ---
+// --- --preview-push (build-model-app.js): the dry run hands host/push-preview.js the artifacts its live probe found ---
 const PUSH_PREVIEW_PATH = require.resolve('../host/push-preview.js');
 // Stands a fake runPushPreview in for the real one for the length of `fn`; the dry run requires the module lazily, so
 // it gets these exports. The real previewItemsFromPlan stays: the items the build makes are the ones it would send.
@@ -10326,7 +10326,7 @@ test('--preview-push: without the flag, or on a plan with no live probe, the pre
     const r = await runSdkBuild(makeSpec(), { sdk: previewEnvironment(), ...opts });
     assert.strictEqual(r.dryRun, true);
     assert.ok(!('pushPreview' in r), JSON.stringify(Object.keys(r)));
-    assert.ok(!(PUSH_PREVIEW_PATH in require.cache), 'lib/push-preview.js was not required');
+    assert.ok(!(PUSH_PREVIEW_PATH in require.cache), 'host/push-preview.js was not required');
   }
 });
 

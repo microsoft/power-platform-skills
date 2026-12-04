@@ -58,7 +58,7 @@ const take = portsOnUse('createAuthorizationKeys', host, HOST);
 // view named "quickFind" on a table that declares quickFind, is refused, before any write, with the typed keys it could mean. Every refusal prints its artifact's typed key.
 // The two approvals are separate Sets (opts.authorizedAdoption, opts.authorizedOverwrite), so consent to one is never consent to the
 // other or to a destructive schema change.
-// A declared business rule (businessRules[].reconcile "declared", lib/rule-settlement.js) takes adopt only, by its table and name:
+// A declared business rule (businessRules[].reconcile "declared", host/rule-settlement.js) takes adopt only, by its table and name:
 //   adopt:rule:<table>/<name>           binding an existing rule of that name whole, or re-adopting one changed outside the spec
 // (the untyped adopt:<table>/<name> reads it too when it names nothing else). A rule is never overwritten by an approval.
 // A declared business process flow (businessProcessFlows[].reconcile "declared", host/bpf-settlement.js) likewise, adopt only:
@@ -131,7 +131,7 @@ function authorizationKeys(argv, spec) {
   if (declaredFeatureOn('forms')) {
     for (const f of (spec && Array.isArray(spec.forms) ? spec.forms : [])) if (isDeclaredForm(f)) declared.form.add(formLayoutKey(f));
   }
-  // A declared dashboard's (dashboards[].reconcile "declared", lib/dashboard-reconcile.js) is its key as the helper spells it
+  // A declared dashboard's (dashboards[].reconcile "declared", host/dashboard-reconcile.js) is its key as the helper spells it
   // (dashboardKey: its `key`, or its name in lower case), and each of its tiles' is `<key>/<tile key>`; only while the declared
   // dashboard build is on. The helper matches approvals exactly, so a key typed in any case is mapped back to that spelling here
   // (validation refuses two declared dashboards whose keys differ only in case, and two tiles of one dashboard alike).
@@ -161,7 +161,7 @@ function authorizationKeys(argv, spec) {
     }
     return out;
   };
-  // A declared business rule's (businessRules[].reconcile "declared", lib/rule-settlement.js) and a declared business process flow's
+  // A declared business rule's (businessRules[].reconcile "declared", host/rule-settlement.js) and a declared business process flow's
   // (businessProcessFlows[].reconcile "declared", host/bpf-settlement.js bpfKey) approval id is `<table>/<name>`, the
   // table in lower case and the name as written: the helper's approval id, whatever `key` the rule or flow has. Only while that
   // feature's declared build is on. The helpers match approvals exactly, so a key typed in any case is mapped back to that spelling here

@@ -1,7 +1,7 @@
 'use strict'; // @test area=features layer=root kind=pin
 // Locks of what the dashboard and form layout paths send today, on the run's ambient connection, and in what order: the
-// receipted create of a declared dashboard (lib/dashboard-reconcile.js createReceipted), its scope publish
-// (publishDeclaredDashboard), the publish of a plain dashboard this build created (lib/dashboard-plain-publication.js), and
+// receipted create of a declared dashboard (host/dashboard-reconcile.js createReceipted), its scope publish
+// (publishDeclaredDashboard), the publish of a plain dashboard this build created (host/dashboard-plain-publication.js), and
 // the arguments the declared dashboard and the declared form layout hand the managed settlement (runManagedFeature). A
 // later binding of these paths to a build's lease must leave every sequence here as it is when no lease binds them.
 const test = require('node:test');

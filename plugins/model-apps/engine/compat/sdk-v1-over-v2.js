@@ -123,7 +123,7 @@ function settledPush(settle, adapter, live, args) {
 // v1's facade reported 1033 as its `languageCode` when it was given none. This entry reports the language it was given, and
 // nothing when it was given none: a reader that took the 1033 as the SDK's language would label (or read a label) in a language
 // nobody resolved. The plugin's readers of the field take its absence as "no language" (a dry-run SDK is made with none, and a
-// dashboard settle refuses before it sends anything: lib/dashboard-reconcile.js dashboardAdapter).
+// dashboard settle refuses before it sends anything: host/dashboard-reconcile.js dashboardAdapter).
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // The `dataverse` field: v1's private DataverseClient, rebuilt over the host's HttpClient.

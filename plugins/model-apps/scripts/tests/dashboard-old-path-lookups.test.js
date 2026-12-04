@@ -1,7 +1,7 @@
 'use strict'; // @test area=features layer=entry kind=behaviour
 // Before the dashboard modules moved into the engine, the library's dashboard paths looked four of their sibling modules' exports up
 // at each call: lib/dashboard-recovery-workspace.js read cli-failure.js authorizeFlag, dashboard-create-reopen.js rateLimitedWords and
-// managed-bindings.js dashboardCreateAcknowledged, and lib/dashboard-reconcile.js read dashboard-create-reopen.js reopenedDraft. The
+// managed-bindings.js dashboardCreateAcknowledged, and host/dashboard-reconcile.js read dashboard-create-reopen.js reopenedDraft. The
 // engine modules take their hand-ins once, so the library bindings hand in functions that still look each export up when called: a
 // replacement of one of those exports after the modules loaded (a test double, a host's patch) is the one called, as before.
 const test = require('node:test');

@@ -5,7 +5,7 @@
 // it had. What a teardown deletes, in which order, and why, is said there.
 //
 // One apply is made here, at load, and kept: KIND_HANDLERS is that apply's own table, which tests stand a handler in for, so the run
-// reads the table this module exports. The held default views are read through lib/default-view-holds.js, loaded on the first apply
+// reads the table this module exports. The held default views are read through host/default-view-holds.js, loaded on the first apply
 // that asks (an SDK whose deletes are guarded), as before.
 
 const { nodePorts } = require('./node/ports.js');

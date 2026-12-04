@@ -143,7 +143,7 @@ const BUILD_WRITES = {
 const BUILD_PUBLISHES = [
   'webresource', 'webresource', // the script and the table icon, each published before anything points at it
   'contoso_project', // the table whose icon was just set
-  'dashboard', // the dashboard the build created, whose captions read blank in the window after its create (lib/dashboard-plain-publication.js)
+  'dashboard', // the dashboard the build created, whose captions read blank in the window after its create (host/dashboard-plain-publication.js)
   'webresource', // the generated app icon
   'contoso_project contoso_tag contoso_task', // the tables before the app's first publish, so their saved labels go live
   'app', // the app's create

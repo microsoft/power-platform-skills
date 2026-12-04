@@ -28,7 +28,7 @@ function holdDefaultViews(barrier, logical, ids) {
   if (ids.length) barrier.block(logical, `${holdLabel(logical)}view ${ids.join(', ')} may hold a write the workspace did not record — fetch it with overwrite and review it, then remove its entry from the workspace's default-view-holds.json)`);
 }
 
-// The hold is also kept beyond the invocation, through the `holds` port (lib/default-view-holds.js: the workspace's record, which the next
+// The hold is also kept beyond the invocation, through the `holds` port (host/default-view-holds.js: the workspace's record, which the next
 // build loads into its barrier and the next teardown stops on); blocked first, so a record that cannot be written still holds this invocation.
 function holdUnsettled(barrier, logical, record, holds) {
   const ids = unsettledEnrichmentOf(record);

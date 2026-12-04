@@ -65,7 +65,7 @@ function setupPublishAndApp(run) {
   run.solutionMembers = solutionMembers;
   const ensureInSolution = (componentId, componentType, table) => ensureSolutionComponent(provision, solutionMembers, { componentId, componentType, solutionUniqueName: sol.uniqueName }, { table });
   run.ensureInSolution = ensureInSolution;
-  // The halt factory handed to the declared business-rule and process-flow helpers (lib/rule-settlement.js, host/bpf-settlement.js),
+  // The halt factory handed to the declared business-rule and process-flow helpers (host/rule-settlement.js, host/bpf-settlement.js),
   // which call it with { cause } only. Such a workflow is managed whole, so its stop is one finding labelled with its family and the
   // approval id the helper names (`<table>/<name>`): cliApproval reads that label to print the adoption flag.
   const declaredWorkflowStop = (family, approvalId) => (phase, label, code, { cause } = {}) => managedStop(phase, label, code, {
@@ -287,7 +287,7 @@ function setupPublishAndApp(run) {
       };
       // An app write or publish puts live the saved forms the app holds, ahead of their table's publish — which, for a table whose publish is withheld in this run (owed.barrier), would leave the
       // forms' saved labels unpublished for good. So while a table is withheld, an app that holds, or whose write adds, a form of it is not written. A declared dashboard that did not settle or publish in
-      // this run is withheld the same way (lib/dashboard-reconcile.js): a new app pins every dashboard the build resolved (and names the ones its navigation shows), and its publish would put that
+      // this run is withheld the same way (host/dashboard-reconcile.js): a new app pins every dashboard the build resolved (and names the ones its navigation shows), and its publish would put that
       // dashboard's saved layer live. Only a withheld id counts, so a build with no declared dashboard is checked as before; an existing app whose holdings are not read is held while any dashboard is withheld.
       const checkApp = async () => { if (owed.barrier.active) { await readHoldings();
         const verdict = owed.barrier.checkAppWrite({ added, held: appHolds.unread ? undefined : [...(appHolds.tables || []), ...appAdded], existingApp: !!existingAppId, addedDashboards: Object.values(result.created.dashboards || {}).filter(Boolean) });

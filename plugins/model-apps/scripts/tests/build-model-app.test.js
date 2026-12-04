@@ -3946,7 +3946,7 @@ test('#587 a plain --apply calls the snapshot guard before building', () => {
   assert.ok(command.indexOf('if (!opts.apply) {') > -1 && command.indexOf('if (!opts.apply) {') < command.indexOf('return runApplyCommand('), 'a dry run returns before the apply');
 });
 
-// --- --preview-push: what the dry run prints of the push preview (lib/push-preview.js), and what the engine is handed ---
+// --- --preview-push: what the dry run prints of the push preview (host/push-preview.js), and what the engine is handed ---
 const previewDryRun = async (pushPreview, { opts = {}, deps = {} } = {}) => {
   const logs = [];
   const handed = [];

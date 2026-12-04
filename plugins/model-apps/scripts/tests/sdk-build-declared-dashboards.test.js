@@ -1,6 +1,6 @@
 'use strict';
 // Declared dashboards (dashboards[].reconcile: "declared") wired into the build: the spec gate, the dashboards phase's dispatch to
-// the managed dashboard helper (lib/dashboard-reconcile.js settleDeclaredDashboard and publishDeclaredDashboard), the halt it is
+// the managed dashboard helper (host/dashboard-reconcile.js settleDeclaredDashboard and publishDeclaredDashboard), the halt it is
 // given, the publish by the dashboard's own id, and the typed approvals the halts name. Everything runs through the real engine
 // (host/sdk-build.js runSdkBuild) and the real vendored SDK over a fake Dataverse wire that models a dashboard's saved and published
 // layers (helpers/managed-wire.js), with the CLI's transport shape: the publication barrier with the send observer inside it.

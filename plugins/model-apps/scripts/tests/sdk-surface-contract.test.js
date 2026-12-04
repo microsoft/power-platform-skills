@@ -97,7 +97,7 @@ const SKILL_SDK_SURFACE = [
   // connectivity reads, which need the factory's `connectivity` option); `scripts/list-connections.js` lists the connections.
   'getConnectorOperationSchema',
   'getDeploymentSettingsTemplate',
-  // The push preview (lib/push-preview.js) previews exactly the set it prepared in its throwaway workspace, and these
+  // The push preview (host/push-preview.js) previews exactly the set it prepared in its throwaway workspace, and these
   // name that set; `previewPush` answers per artifact.
   'getDirtyArtifacts',
   'getEntityPrivileges',
@@ -122,7 +122,7 @@ const SKILL_SDK_SURFACE = [
   'listConnections',
   'listConnectorOperations',
   'moveElement',
-  // Declared business rules and business process flows (lib/rule-settlement.js, host/bpf-settlement.js) stage the workflow row's
+  // Declared business rules and business process flows (host/rule-settlement.js, host/bpf-settlement.js) stage the workflow row's
   // write first (preparePush sends nothing and returns exactly what will be sent), save its id and body before anything is
   // sent, then send exactly that preparation (pushPrepared, under the artifact lock; refused if the local copy changed since).
   'preparePush',

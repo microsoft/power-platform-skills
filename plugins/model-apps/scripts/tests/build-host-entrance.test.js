@@ -1159,7 +1159,7 @@ function languagesOverRequest(log) {
 }
 // The body's readers of the languages, as the body calls them with what it is handed (`provisionedLanguages`): the localized-label check
 // before anything is written (host/entity-provision.js checkLocalizedLabelLanguages), and a dashboard write that adds a tile, which reads
-// them for its settle (lib/dashboard-reconcile.js tileCaptionLanguages).
+// them for its settle (host/dashboard-reconcile.js tileCaptionLanguages).
 const languageReaders = (spec, tile) => async (o) => {
   await require('../host/entity-provision.js').checkLocalizedLabelLanguages(spec, o.provisionedLanguages);
   if (tile) await o.provisionedLanguages();
@@ -1207,7 +1207,7 @@ test('on the engine route declared business rules and process flows are taken in
   t.mock.method(require('../lib/workflow-effect-context.js'), 'runWithWorkflowEffect', async () => { opened += 1; throw new Error('a workflow effect was opened over the process'); });
   // The body and the workflow driver bind the opener when they load, so they are loaded again over the observed one and kept for the run
   // (the body loads the settlement modules only when a rule or a flow is reached).
-  const chain = ['host/sdk-build.js', 'lib/managed-feature-contract.js', 'lib/workflow-drive.js', 'lib/rule-settlement.js', 'host/bpf-settlement.js'].map((f) => require.resolve(`../${f}`));
+  const chain = ['host/sdk-build.js', 'lib/managed-feature-contract.js', 'lib/workflow-drive.js', 'host/rule-settlement.js', 'host/bpf-settlement.js'].map((f) => require.resolve(`../${f}`));
   const kept = chain.map((f) => require.cache[f]);
   t.after(() => chain.forEach((f, i) => { if (kept[i]) require.cache[f] = kept[i]; else delete require.cache[f]; }));
   chain.forEach((f) => { delete require.cache[f]; });

@@ -1,5 +1,5 @@
 'use strict'; // @test area=features layer=root kind=behaviour
-// What a plain dashboard's record (lib/dashboard-plain-publication.js `classify`) makes of its one create on the engine route: the
+// What a plain dashboard's record (host/dashboard-plain-publication.js `classify`) makes of its one create on the engine route: the
 // answer of the one physical send that left, told once to the pin that let it through, where the gate hands the send to the port
 // (engine/gates/effect-handle.js attemptReply) — never what the SDK, a retry the pin refused, or a sibling's reply made of it. A
 // veto after the record was prepared sends nothing and tells nothing. Each case runs on the sealed engine root, the service's
