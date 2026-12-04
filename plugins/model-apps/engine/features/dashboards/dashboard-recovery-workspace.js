@@ -50,6 +50,7 @@ const changedSource = (id) => unsent(`the local copy of dashboard ${id} changed 
 // row must read present. The adoption commit records the draft's digest (dashboard-retained-draft.js), so the next build isolates the same copy.
 // Every refusal keeps the copy, the receipt and the attempt as they are, and sends nothing.
 const retainedDraft = () => require('../../managed/dashboard-retained-draft.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const sha = (v) => textSha256(canonicalJson(v));
 const refused = (key, id, why) => unsent(`the workspace copy of dashboard "${key}" at ${id} ${why}. Nothing was sent, adopted or bound. Keep the workspace copy and check that ID, then save the copy's edits into the spec or discard the copy before running the build again`, id);
 // The hash of the maker's copy at `id` read as a still-pending create, never as a dirty synced copy; none when unreadable.
@@ -196,7 +197,7 @@ function createDashboardRecoveryWorkspace(ports) {
     draftSha256 = pending.dashboardCreate.draftSha256;
     const local = await pendingDraft(scope.sourceSdk, id);
     if (local.hash !== draftSha256) throw refused(key, id, local.dirty ? 'holds edits made after the workspace saved it, not this build\'s pending create draft' : 'is no longer the draft this build sent in its create');
-    if ((await presence(scope.sourceSdk.dataverse, id)) === 'absent') throw absentAt(key, id);
+    if ((await presence(requestClientOf(scope.sourceSdk), id)) === 'absent') throw absentAt(key, id);
     return retain(scope, id, draftSha256);
   }
 
@@ -249,7 +250,7 @@ function createDashboardRecoveryWorkspace(ports) {
           if (recorded.id !== id || recorded.draftSha256 !== draftSha256) throw new Error('the dashboard workspace scope is already isolated for another copy');
           return isolated;
         }
-        const conn = sourceSdk.dataverse;
+        const conn = requestClientOf(sourceSdk);
         if (!conn || typeof conn.instanceUrl !== 'string' || !conn.httpClient) throw new Error('the SDK exposes no connection to make an isolated workspace over');
         const dir = scratch.make('dashboard-recover-');
         let made;
