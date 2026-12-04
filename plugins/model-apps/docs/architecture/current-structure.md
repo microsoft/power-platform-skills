@@ -15,7 +15,7 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 4 | n/a |
 
-The largest entry script has ~510 lines and the median one ~130: much of the
+The largest entry script has ~500 lines and the median one ~130: much of the
 orchestration still lives in entry scripts rather than in the library.
 
 ## Library by responsibility
