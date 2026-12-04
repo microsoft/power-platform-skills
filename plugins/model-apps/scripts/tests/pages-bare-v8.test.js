@@ -21,7 +21,7 @@ const { performance } = require('node:perf_hooks');
 const { createBareRealm, moduleTexts, PLUGIN } = require('./helpers/bare-commonjs.js');
 const { committedPages } = require('./helpers/page-corpus.js');
 const live = require('./helpers/live-shaped-pages.js');
-const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
 
 const ROOTS = ['scripts/lib/prepare-genpage.js', 'scripts/host/page-structure.js', 'engine/features/pages/griffel-styles.js', 'scripts/host/pageref-resolver.js',
   'scripts/host/page-scroll.js', 'engine/support/page-nesting.js', 'engine/support/sha256.js', 'engine/pages/typescript-script.js'];
@@ -29,7 +29,7 @@ const ROOTS = ['scripts/lib/prepare-genpage.js', 'scripts/host/page-structure.js
 // Node-only, but the realm hands its hash in as a port (engine/support/sha256.js), so a path that reached the module instead of the port would be
 // a page check that ignores its port. A path that reaches either fails in the realm and is recorded, so the byte-equal answers below are not an
 // accident of a swallowed error.
-const NODE_ONLY = ['scripts/lib/typescript-compiler.js', 'engine/support/hash.js'];
+const NODE_ONLY = ['scripts/host/typescript-compiler.js', 'engine/support/hash.js'];
 
 // The checks, as ONE self-contained function, run as written in both realms: in Node over Node's modules, in the bare realm over the realm's.
 // `req` takes a plugin-relative module path. `hash` is undefined in Node, so Node's crypto answers there (the old path, unchanged).

@@ -12,7 +12,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { runtimeProblems } = require('../lib/custom-api-contract.js');
-const { loadVendoredTypeScript } = require('../../../../plugins/model-apps/scripts/lib/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('../../../../plugins/model-apps/scripts/host/typescript-compiler.js');
 
 const PLUGIN = path.join(__dirname, '..', '..', '..', '..', 'plugins', 'model-apps');
 const read = (...parts) => fs.readFileSync(path.join(PLUGIN, ...parts), 'utf8').replace(/\r\n/g, '\n');

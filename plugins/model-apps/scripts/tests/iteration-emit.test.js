@@ -4,7 +4,7 @@
 //
 // The bundled SDK compiles a page with TypeScript's `transpileModule` and `{ target: ES5, module: ES2020, jsx: React,
 // downlevelIteration: true }` — its default iteration profile, 'iterator', which is what the maker portal's page compiler source
-// sets too (scripts/lib/typescript-compiler.js keeps the compiler the portal uses). Under it the inlined helpers follow
+// sets too (scripts/host/typescript-compiler.js keeps the compiler the portal uses). Under it the inlined helpers follow
 // `Symbol.iterator`: a spread becomes `__spreadArray([], __read(value), false)`, a `for...of` loop walks `__values(value)`, and an
 // array destructure reads `__read(value, n)`, so a Map, a Set, their iterators, a generator, a native `matchAll` result,
 // URLSearchParams, FormData, Headers and a string iterate as modern JavaScript does.
@@ -24,7 +24,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
 
 const RULES = fs.readFileSync(path.join(__dirname, '..', '..', 'references', 'rules.md'), 'utf8').replace(/\r\n?/g, '\n');
 const HEADING = '### 5. Iteration that another page compiler can lose';

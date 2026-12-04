@@ -135,7 +135,7 @@ function prepareGenpage(input, deps = {}) {
   let ts = injected;
   if (!ts) {
     try {
-      ts = require('./typescript-compiler.js').loadVendoredTypeScript();
+      ts = require('../host/typescript-compiler.js').loadVendoredTypeScript();
     } catch (error) {
       add('error', 'PAGE_COMPILER_UNAVAILABLE', `the TypeScript compiler could not be loaded, so the page could not be checked: ${error && error.message ? error.message : error}`);
       ts = null;

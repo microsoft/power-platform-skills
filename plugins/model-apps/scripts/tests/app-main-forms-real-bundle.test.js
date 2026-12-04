@@ -8,7 +8,7 @@ const path = require('node:path');
 const { appDef } = require('../host/sdk-build.js');
 const { applyAppMainForms, resolveMainForms } = require('../../engine/managed/app-components.js');
 const { membershipSpec, APP, PUBLISHED, FORM_A, FORM_B, META, ICON } = require('./helpers/app-membership-sdk.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
 const SITEMAP = '55555555-0000-4000-8000-000000000001';
 
 async function bundleSdk(t, { duplicateNames = false } = {}) {

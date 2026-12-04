@@ -16,7 +16,7 @@ const os = require('node:os');
 
 const { loadBare } = require('./helpers/bare-context');
 const { hostBootstrap, provenanceRecord } = require('./helpers/sdk-host-bootstrap');
-const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
 const { moduleLoads } = require('../_vendor-build/build-v2.js');
 
 const VENDOR = path.resolve(__dirname, '..', 'vendor');

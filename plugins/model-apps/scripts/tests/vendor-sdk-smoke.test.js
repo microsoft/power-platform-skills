@@ -9,7 +9,7 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const BUNDLE_TEXT = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs');
 // The migration's pure intent helpers, used to drive the generic surface in the CONTRACT tests below.
 const { formEventsRegionIntent, findFieldCellPointer } = require('../../engine/features/forms/artifact-intent.js');
@@ -137,7 +137,7 @@ test('vendored SDK exposes the AI methods', () => {
 });
 
 test('vendored SDK exposes the consolidation methods', () => {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
   const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(require('os').tmpdir()), instanceUrl: 'https://x/', httpClient: { get: async () => ({}), post: async () => ({}), patch: async () => ({}), delete: async () => ({}), put: async () => ({}) } });
   for (const m of ['resolveArtifact', 'findArtifact', 'deleteAppCascade', 'seedRecordGraph', 'enrichDefaultViews']) {
     assert.strictEqual(typeof sdk[m], 'function', `sdk.${m} should be a function`);

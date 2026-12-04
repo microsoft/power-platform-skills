@@ -14,8 +14,8 @@ const path = require('node:path');
 
 const { createSessionDecorator } = require('../../engine/transport/sdk-session.js');
 const makerSdk = require('../lib/maker-sdk.js');
-const bundle = require('../lib/sdk-bundle.js');
-const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
+const bundle = require('../host/sdk-bundle.js');
+const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
 const { parseUrlFacts } = require('../lib/contract-host.js');
 const { redactOutput, guardWorkspaceStorage } = require('../lib/output-redaction.js');
 const { guardPageNesting } = require('../../engine/support/page-nesting.js');
@@ -58,7 +58,7 @@ function oldFactory(write) {
         warnLegacyCopies(own);
       }
       if (connectivity && made.powerAppsServiceClient === undefined) {
-        const { createPowerAppsServiceClient } = require('../lib/power-apps-service-client.js');
+        const { createPowerAppsServiceClient } = require('../host/power-apps-service-client.js');
         made.powerAppsServiceClient = createPowerAppsServiceClient();
       }
       const sdk = create(made);
@@ -78,7 +78,7 @@ function newFactory(write) {
     listLegacyCopies: legacyCopyFolders,
     warn: (text) => write(`WARNING: ${text}\n`),
     loadThemeReads: () => require('../host/app-theme-reads.js'),
-    createServiceClient: () => require('../lib/power-apps-service-client.js').createPowerAppsServiceClient(),
+    createServiceClient: () => require('../host/power-apps-service-client.js').createPowerAppsServiceClient(),
   });
   return (create) => session.decorate(create);
 }

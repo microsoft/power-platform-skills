@@ -14,7 +14,7 @@
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const bundle = require('../lib/sdk-bundle.js');
+const bundle = require('../host/sdk-bundle.js');
 const { callEntryOf } = require('../../engine/context/scope-lineage.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { evidencedRoot, serve, settle } = require('./helpers/write-root-probe.js');

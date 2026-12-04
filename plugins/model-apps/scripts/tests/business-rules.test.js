@@ -18,7 +18,7 @@ const fs = require('node:fs');
 const { validateAppSpec } = require('../host/app-spec.js');
 const { businessRuleDef } = require('../host/sdk-build.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const BUNDLE_TEXT = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs');
 const dirs = [];
 test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });

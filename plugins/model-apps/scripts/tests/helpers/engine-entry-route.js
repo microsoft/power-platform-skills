@@ -25,7 +25,7 @@ const { makeOrg, spec: orgSpec, ENVIRONMENT } = require('./route-oracle-org.js')
 const { createCloud } = require('./fake-power-platform.js');
 const capture = require('./build-command-capture.js');
 const { loadCli } = require('./cli-harness.js');
-const powerAppsClient = require('../../lib/power-apps-service-client.js');
+const powerAppsClient = require('../../host/power-apps-service-client.js');
 
 const POWER_APPS = 'https://service.powerapps.com/';
 const tokenFor = (audience) => `token-for-${String(audience).replace(/[^a-z0-9.]+/gi, '-')}`;

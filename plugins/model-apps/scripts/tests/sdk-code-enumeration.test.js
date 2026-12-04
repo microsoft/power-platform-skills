@@ -12,7 +12,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
 const { enumerateSdkCodes, pinnedProjection, pinDifferences, EnumerationError } = require('../_vendor-build/sdk-codes.js');
 
 const ts = loadVendoredTypeScript();

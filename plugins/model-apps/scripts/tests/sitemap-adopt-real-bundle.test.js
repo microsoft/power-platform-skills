@@ -22,7 +22,7 @@ const { adoptLiveSitemap, chromeByTargetKey, describeSitemapNotes } = require('.
 const { subareaDashboardHasLauncher, subareaHasDashboard } = require('../host/verify-spec.js');
 const { deployedIdsFor } = require('../host/deployed-baseline.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const APP_ID = '11111111-1111-1111-1111-111111111111';
 const APP_UNIQUE = 'new_eventcenter';
 const APP_IDUNIQUE = '33333333-3333-3333-3333-333333333333';

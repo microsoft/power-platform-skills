@@ -15,7 +15,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { stripComments, dtsProblems, exportedNames } = require('./dts-hygiene.js');
 const { rushFolders } = require('./sdk-package.js');
-const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
 
 const DTS_FILE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.d.ts');
 // The SDK entries whose exports the vendored files carry: the root entry, its ./dataverse and ./node subpaths, and the

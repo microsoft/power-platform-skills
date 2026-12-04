@@ -288,7 +288,7 @@ const deferred = () => {
 // An SDK whose workspace read of artifact `gate.id` pauses inside the SDK's own publish of it, before
 // any request is sent (the SDK reads the artifact from its workspace and takes its lock first).
 async function pausingSdk(httpClient, gate) {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
   const store = createNodeWorkspaceStorage(makeTempDir('barrier-race-'));
   const storage = new Proxy(store, { get(t, p) {
     if (p === 'readText') {

@@ -21,7 +21,7 @@ const { verifySpec } = require('../host/verify-spec.js');
 const { readerFor } = require('../verify-model-app.js');
 const { isTransientHalt } = require('../build-model-app.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const SCHEMA = 'contoso_project_contoso_task';
 
 const ONE_TO_MANY = {

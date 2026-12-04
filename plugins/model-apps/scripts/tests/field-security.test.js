@@ -332,7 +332,7 @@ test('before a seed-only run, every declared secured column must be read as secu
 
 // ---------------------------------------------------------------- real bundle (measured wire evidence)
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 
 // The real SDK over a recording HTTP client. `route(verb, url, body)` answers a request, or returns undefined for the default
 // (204, empty). Reads of the profile go through the SDK's own client (`sdk.dataverse`), so they arrive here as absolute URLs.

@@ -18,7 +18,7 @@ const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk
 const { keepSensitiveConfigurationInMemory } = require('../host/workspace-configuration-memory.js');
 const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
 // The SDK as an earlier plugin version made it: the bundle with no overlay, so its copies land on disk (as 2.26's verify left them).
-const bundle = require('../lib/sdk-bundle.js');
+const bundle = require('../host/sdk-bundle.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { configurationSendOnce } = require('../lib/configuration-transport.js');
 const { readDeploymentBindings } = require('../host/configuration-artifacts.js');

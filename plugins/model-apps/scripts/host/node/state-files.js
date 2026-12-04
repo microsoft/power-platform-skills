@@ -63,7 +63,7 @@ function createNodeStateFiles({ fs: customFs } = {}) {
     safeDir: (dir, options) => require('../safe-fs.js').assertSafeOutputDir(dir, withFs(options)),
     // An exclusive create that never writes over a name holding anything (lib/exclusive-file.js says what it answers, and why it looks
     // before and after the open); written through the output guard, as writeSafe writes.
-    createNew: (file, text) => require('../../lib/exclusive-file.js').createExclusiveFile(fs(), file, text, (data) => require('../../lib/output-redaction.js').redactFileData(data)),
+    createNew: (file, text) => require('../exclusive-file.js').createExclusiveFile(fs(), file, text, (data) => require('../../lib/output-redaction.js').redactFileData(data)),
     appSource: own ? refuse('appSource') : (rootDir, file) => require('../app-source-path.js').resolveAppSource(rootDir, file),
   });
 }

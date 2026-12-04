@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { requireCollectionAnswers, unreadableAnswer, isCollection, describeAnswer, guardTableLists, TABLES_UNREADABLE } = require('../../engine/transport/collection-answers.js');
-const bundle = require('../lib/sdk-bundle.js');
+const bundle = require('../host/sdk-bundle.js');
 const { createMakerSdk, createNodeWorkspaceStorage, SdkError, ConnectionError } = require('../lib/maker-sdk.js');
 
 const TABLE_LIST = /\/EntityDefinitions\?/;

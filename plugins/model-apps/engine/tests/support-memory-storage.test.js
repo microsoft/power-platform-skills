@@ -20,7 +20,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { seeded, int, randomText, CORPUS, bareSupport } = require('./helpers/support-corpus.js');
 const { createMemoryStorage } = require('../support/memory-storage.js');
-const { createNodeWorkspaceStorage } = require('../../scripts/lib/sdk-bundle.js');
+const { createNodeWorkspaceStorage } = require('../../scripts/host/sdk-bundle.js');
 
 const ROOMY = { maxBytes: 1 << 24, maxEntries: 1 << 16 };
 const SEGMENTS = ['a', 'b', 'c', 'd'];

@@ -29,7 +29,7 @@ const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { desiredBpfStages, deployedBpfStages, diffBpfStages, describeBpfEdit, describeBpfRefusals } = require('../../engine/features/process-flows/stages.js');
 const { classifyChanges } = require('../../engine/build/changed-only/classify.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const tempDirs = [];
 test.after(() => { for (const d of tempDirs) fs.rmSync(d, { recursive: true, force: true }); });
 const clone = (v) => JSON.parse(JSON.stringify(v));

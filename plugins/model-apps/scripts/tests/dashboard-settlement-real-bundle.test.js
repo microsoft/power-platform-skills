@@ -15,7 +15,7 @@ const { ORIGIN, createManagedWire: createWire, sdkOver, clientOver } = require('
 // published read until its own publish, so the build's own publish is owed. Pinned here so a change of the default does not move them.
 const createManagedWire = (options = {}) => createWire({ ...options, platform: { createPublishesDashboardCaptions: false, ...(options.platform || {}) } });
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
 const X = require('./helpers/dashboard-formxml.js');
 const { openManagedContext } = require('../host/managed-bindings.js');
 const { writeFileAtomic } = require('../host/apply-snapshot-store.js');

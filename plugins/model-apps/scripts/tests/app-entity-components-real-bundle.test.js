@@ -19,7 +19,7 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const { appDef } = require('../host/sdk-build.js');
 // Every app the PLUGIN creates carries an icon: `ensureAppIcon` (sdk-build.js) resolves the author's
 // `spec.app.icon` or generates an SVG web resource, and `appDef` passes its id as

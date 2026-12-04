@@ -6,7 +6,7 @@
 // added later is one more entry there.
 
 const { sdkFirst, connectivity, connectivityRouteRefusal } = require('./sdk-first.js');
-const { TOKEN_UNAVAILABLE } = require('../lib/power-apps-service-client.js');
+const { TOKEN_UNAVAILABLE } = require('./power-apps-service-client.js');
 const { connectionRowFromSdk, listConnectionsWithPac } = require('../list-connections.js');
 const { fallbackUnlessCancelled } = require('../../engine/gates/build-ports.js');
 // Called through the module at each call, not destructured: a reference taken at load would keep whatever `makeGenpageSdk` was when

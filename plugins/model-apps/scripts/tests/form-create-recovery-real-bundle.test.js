@@ -29,7 +29,7 @@ const { RETRY, retryPolicyFor } = require('../host/retry-policy.js');
 const { unansweredCreateHalt } = require('../host/push-outcome.js');
 
 const scriptsDir = path.join(__dirname, '..');
-const BUNDLE = path.join(scriptsDir, 'lib', 'sdk-bundle.js');
+const BUNDLE = path.join(scriptsDir, 'host', 'sdk-bundle.js');
 const ENV = 'https://contoso.crm.dynamics.com';
 const SENTINEL = new Error('stop after construction');
 

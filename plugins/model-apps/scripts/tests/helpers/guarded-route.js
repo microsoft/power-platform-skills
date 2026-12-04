@@ -9,7 +9,7 @@
 // returns them unchanged on today's.
 const { answersTypedOutcomes } = require('../../../engine/compat/push-result.js');
 
-const GUARDED = answersTypedOutcomes(require('../../lib/sdk-bundle.js'));
+const GUARDED = answersTypedOutcomes(require('../../host/sdk-bundle.js'));
 
 // A plan label that is the page manifest's step: `web resource <app>_pagemanifest (page manifest)`, with whatever an apply adds after
 // it (` (1 deleted)`, ` (not found)`).

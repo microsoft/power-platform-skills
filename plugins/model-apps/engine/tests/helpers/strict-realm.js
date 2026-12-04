@@ -8,7 +8,7 @@
 //   judgeBaseline(found, list)    → the findings a committed baseline does not waive, and its entries nothing uses
 //   createStrictRealm({ mode })   → a fresh vm context with ONLY the allowed globals, whose global object traps the rest
 //
-// THE STATIC SCAN parses the bundle with the vendored TypeScript compiler (scripts/lib/typescript-compiler.js) rather than a
+// THE STATIC SCAN parses the bundle with the vendored TypeScript compiler (scripts/host/typescript-compiler.js) rather than a
 // hand-written scanner: deciding whether a name is free needs real scopes (block scoping, hoisting, destructuring, default
 // parameters, class and function expression names), which a tokenizer cannot give, and the compiler is already vendored for
 // tests. The compiler only parses; scopes come from engine/build/js-scopes.js, which the bundler uses too (a parameter
@@ -69,7 +69,7 @@
 
 const path = require('node:path');
 const vm = require('node:vm');
-const { loadVendoredTypeScript } = require('../../../scripts/lib/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('../../../scripts/host/typescript-compiler.js');
 const { analyzeScopes, isFunctionLike } = require('../../build/js-scopes.js');
 
 // The ECMAScript (ECMA-262) global properties the engine may read: the value properties, the function properties and the

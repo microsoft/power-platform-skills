@@ -17,7 +17,7 @@ const SOURCES = ['scripts', 'engine'];
 const AMBIENT_MODULES = new Set(['scripts/host/app-theme-reads.js', 'engine/features/app/app-theme-reads.js']);
 const USE = /\bambientThemeReads\b|\bthemeReads: true\b|require\(['"][^'"]*app-theme-reads(?:\.js)?['"]\)/;
 // Generated or vendored: never a caller of the plugin's own modules.
-const SKIP = new Set(['scripts/lib/sdk-bundle.js']);
+const SKIP = new Set(['scripts/host/sdk-bundle.js']);
 
 const BASELINE = Object.freeze({
   // The engine build root's one theme registry (engine/build/apply-lease-ports.js createLeaseThemes): it binds the theme runs once per root,

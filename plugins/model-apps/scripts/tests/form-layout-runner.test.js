@@ -13,7 +13,7 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
 const { runSdkBuild, createEngineEntry } = require('../host/sdk-build.js');
 const { configuration, configurationView, leaseCreates } = require('./helpers/plain-configuration-lease.js');
 const { standInTablePublication } = require('./helpers/stand-in-table-publication.js');

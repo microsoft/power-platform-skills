@@ -4,7 +4,7 @@
 // loaded only for a page with a default export, so every caller keeps the API it had: `ts`, a compiler to use instead (tests).
 const engine = require('../../engine/features/pages/page-scroll.js');
 
-const loadTypeScript = () => require('../lib/typescript-compiler.js').loadVendoredTypeScript();
+const loadTypeScript = () => require('./typescript-compiler.js').loadVendoredTypeScript();
 
 function analyzePageScroll(source, { ts = null } = {}) {
   return engine.analyzePageScroll(source, { ts, loadTypeScript });

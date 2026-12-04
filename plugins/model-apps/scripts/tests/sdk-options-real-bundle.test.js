@@ -43,7 +43,7 @@ const { seedForeignWork, FOREIGN } = require('./helpers/lifecycle-harness.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const makerSdk = require('../lib/maker-sdk.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 
 // Every option the scripts pass to createMakerSdk, and where its effect is pinned. Alphabetical, one per line.
 const SKILL_FACTORY_OPTIONS = {

@@ -13,7 +13,7 @@ const crypto = require('node:crypto');
 
 const crb = require('../host/create-request-body.js');
 const throwaway = require('../host/throwaway-sdk.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { canonicalJson } = require('../../engine/contract/canonical.js');

@@ -22,7 +22,7 @@ function refusal(code, message) {
   return e;
 }
 
-// The members the plugin's Power Apps service client has (scripts/lib/power-apps-service-client.js): `get` for the SDK's reads, a
+// The members the plugin's Power Apps service client has (scripts/host/power-apps-service-client.js): `get` for the SDK's reads, a
 // refusal for every other, so an SDK that tried to write through it fails here rather than reaching the compat connection.
 const REFUSED_MEMBERS = Object.freeze(['post', 'patch', 'delete', 'put', 'postRaw', 'patchRaw']);
 

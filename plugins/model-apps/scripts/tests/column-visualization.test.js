@@ -20,7 +20,7 @@ const { validateAppSpec, COLUMN_VISUALIZATIONS } = require('../host/app-spec.js'
 const { provisionDataModel, isVisualizationUnsupported } = require('../host/entity-provision.js');
 const { verifySpec } = require('../host/verify-spec.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const BUNDLE_TEXT = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs');
 
 function specWith(columns) {

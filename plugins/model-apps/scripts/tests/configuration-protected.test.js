@@ -944,7 +944,7 @@ test('a workspace copy an earlier version left, which the SDK refuses, stops the
   const h = await harness();
   const spec = apiSpec();
   await created(h, spec);
-  const bundle = require('../lib/sdk-bundle.js');
+  const bundle = require('../host/sdk-bundle.js');
   const { LEGACY_COPY_CODE } = require('../host/workspace-configuration-memory.js');
   // The refusal the workspace overlay raises at the SDK's first touch of a legacy copy it cannot prove clean
   // (host/workspace-configuration-memory.js): an overwrite fetch is refused the same way, so an overwrite approval

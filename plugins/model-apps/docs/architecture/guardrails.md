@@ -438,7 +438,7 @@ so a run's own Dataverse requests go out on one socket. `dataverse-request.js` s
 helper when the adapter would frame it differently (a `GET` or `DELETE` with a body) or does not take its method (the
 user's, when it is not upper-case letters only), so the request is sent, or refused, as before. Two listed sites still use the older helper inside such a process: the completion event's
 identity read (`lib/telemetry/skill-completed.js`, one read after the operation, PCF ships it byte for byte), and
-the Power Apps API client (`lib/power-apps-service-client.js`, a different host). Both helpers use Node's global
+the Power Apps API client (`host/power-apps-service-client.js`, a different host). Both helpers use Node's global
 agent, so they share its connections. `check-auth.js`, which PCF also ships byte for byte, stays whole on the
 older helper.
 

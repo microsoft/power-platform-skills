@@ -1365,7 +1365,7 @@ test('entityPrivileges REAL BUNDLE: the SDK method exists and returns the shape 
   // The seam that matters. A hand-written SDK stub proves only that the mapping is self-consistent;
   // it would stay green if `getEntityPrivileges` were renamed or dropped by a re-vendor, or if it
   // returned a different shape. Drive the actual bundle over a fake Dataverse instead.
-  const { createMakerSdk, createNodeWorkspaceStorage } = require(path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js'));
+  const { createMakerSdk, createNodeWorkspaceStorage } = require(path.resolve(__dirname, '..', 'host', 'sdk-bundle.js'));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'entpriv-real-'));
   const urls = [];
   const httpClient = {
@@ -1838,7 +1838,7 @@ test('readerFor + verifySpec: on two layers in two languages, a dashboard that c
 // the reader hands verify is the tiles the SDK reads out of the saved layer. `publishedVersion` is the published row's `@odata.etag`
 // when given (the row answers none otherwise) and `version` the saved layer's; `reads` is the order the stub was asked in.
 async function readDashboardThroughRealBundle(t, id, published, draft, { publishedVersion, version = 'W/"7"' } = {}) {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require(path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js'));
+  const { createMakerSdk, createNodeWorkspaceStorage } = require(path.resolve(__dirname, '..', 'host', 'sdk-bundle.js'));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-dash-layers-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const reads = [];

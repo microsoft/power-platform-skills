@@ -28,7 +28,7 @@ const { verifySpec } = require('../host/verify-spec.js');
 const { planTeardown, KIND_HANDLERS } = require('../host/sdk-teardown.js');
 const { PHASES: STAGE_PHASES, STAGES } = require('../../engine/support/stages.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const BUNDLE_TEXT = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs');
 const dirs = [];
 test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });

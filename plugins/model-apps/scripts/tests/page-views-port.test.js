@@ -10,7 +10,7 @@ const assert = require('node:assert/strict');
 const { PAGE_VIEWS_CASES, PAGES } = require('./helpers/page-views-contract.js');
 const { createMemoryPageViews } = require('./helpers/memory-page-views.js');
 const hostViews = require('../host/typescript-views.js');
-const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
 const resolver = require('../../engine/features/pages/pageref-resolver.js');
 const structure = require('../../engine/features/pages/page-structure.js');
 

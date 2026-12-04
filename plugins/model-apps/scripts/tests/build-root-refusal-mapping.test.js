@@ -17,7 +17,7 @@
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const bundle = require('../lib/sdk-bundle.js');
+const bundle = require('../host/sdk-bundle.js');
 const { callEntryOf } = require('../../engine/context/scope-lineage.js');
 const { retryPolicyFor, RETRY } = require('../host/retry-policy.js');
 const { BuildHalt } = require('../../engine/transport/halt.js');

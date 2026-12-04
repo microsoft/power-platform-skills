@@ -13,7 +13,7 @@ const { createIntentCatalog, identityFor, reserveChildren, compositeCapability, 
 const { intentFor } = require('../../engine/contract/creates-capabilities.js');
 const { stableChildIdV1 } = require('../../engine/contract/creates-identity.js');
 
-const BUNDLE = path.join(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.join(__dirname, '..', 'host', 'sdk-bundle.js');
 const ENV = 'https://contoso.crm.dynamics.com';
 const SCOPE = { kind: 'table', solution: 'contosocore', table: 'account' };
 const DEF = chartDef({}, { entity: 'account', name: 'By owner', chartType: 'column', groupBy: 'ownerid' });

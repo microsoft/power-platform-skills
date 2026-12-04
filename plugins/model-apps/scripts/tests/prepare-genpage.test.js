@@ -11,7 +11,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { prepareGenpage } = require('../lib/prepare-genpage.js');
 const { pageStructure } = require('../host/page-structure.js');
-const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
 const { makeGenpageSdk } = require('../host/genpage-sdk.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE } = require('./helpers/fake-genpage-server.js');
 
@@ -116,7 +116,7 @@ test('prepare with a caller\'s compiler needs no file system: nothing it loads o
   const script = `
     const Module = require('node:module');
     const path = require('node:path');
-    const ts = require(${JSON.stringify(path.join(lib, 'typescript-compiler.js'))}).loadVendoredTypeScript();
+    const ts = require(${JSON.stringify(path.join(lib, '..', 'host', 'typescript-compiler.js'))}).loadVendoredTypeScript();
     const asked = [];
     const load = Module._load;
     Module._load = function (request, parent, isMain) { asked.push(request); return load.apply(this, arguments); };

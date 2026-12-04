@@ -28,7 +28,7 @@ test('an SDK made through lib/maker-sdk.js is given the vendored compiler, lazil
 
 test('lib/maker-sdk.js exports the bundle\'s surface, with createMakerSdk wired', () => {
   const sdk = require('../lib/maker-sdk.js');
-  const bundle = require('../lib/sdk-bundle.js');
+  const bundle = require('../host/sdk-bundle.js');
   for (const name of Object.keys(bundle)) assert.ok(name in sdk, `${name} is exported`);
   assert.notStrictEqual(sdk.createMakerSdk, bundle.createMakerSdk, 'the wired factory, not the bundle\'s');
   assert.strictEqual(sdk.createNodeWorkspaceStorage, bundle.createNodeWorkspaceStorage);

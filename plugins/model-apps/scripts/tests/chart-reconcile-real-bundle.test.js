@@ -376,7 +376,7 @@ const path = require('node:path');
 const { buildPublishPaths } = require('./helpers/feature-ports.js');
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
 const runSdkBuild = inOwnFolder(require('../host/sdk-build.js').runSdkBuild);
 
 const legacyChartSpec = () => ({

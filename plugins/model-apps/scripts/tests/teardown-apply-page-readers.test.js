@@ -55,7 +55,7 @@ const PAGES_STEP = 'generative pages proven for this app';
 // (compat guardedDeletesOf), today's does not. On the guarded route a page step whose read refuses stops the run in the guard's words,
 // which carry the reader's own words in parentheses; the preview says the reader's words alone on both routes. The guard's words are
 // written out here, not built by engine/teardown/delete-outcomes.js (the code under test), so a change to them shows in this file.
-const GUARDED = answersTypedOutcomes(require('../lib/sdk-bundle.js'));
+const GUARDED = answersTypedOutcomes(require('../host/sdk-bundle.js'));
 const refusal = (words) => (GUARDED
   ? `kept what this step would delete: the read that finds its rows failed (${words}), so whether any is still there is unknown; the teardown stops here — nothing after this step runs, and a re-run reads them again`
   : words);

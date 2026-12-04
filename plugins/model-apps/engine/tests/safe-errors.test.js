@@ -15,7 +15,7 @@ const { memoryVerifyEnvironment, untouchedVerifyEnvironment, withVerifyRun } = r
 const { leftOnDiskWarning } = require('../support/left-on-disk.js');
 const { projectFailure } = require('../create-with-profile.js');
 
-const SDK = require(path.join(__dirname, '..', '..', 'scripts', 'lib', 'sdk-bundle.js'));
+const SDK = require(path.join(__dirname, '..', '..', 'scripts', 'host', 'sdk-bundle.js'));
 
 const URL_TEXT = 'https://contoso.crm.dynamics.com/api/data/v9.2/accounts';
 const BEARER = 'Bearer eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.c2VjcmV0.c2lnbmF0dXJl';

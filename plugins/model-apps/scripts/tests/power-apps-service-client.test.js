@@ -6,7 +6,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const http = require('node:http');
-const { createPowerAppsServiceClient, isAllowedHost, PowerAppsClientError, BAP_HOSTS, REQUEST_TIMEOUT_MS } = require('../lib/power-apps-service-client.js');
+const { createPowerAppsServiceClient, isAllowedHost, PowerAppsClientError, BAP_HOSTS, REQUEST_TIMEOUT_MS } = require('../host/power-apps-service-client.js');
 const auth = require('../lib/dataverse-auth.js');
 
 const TOKEN = 'power-apps-secret-token-value';

@@ -46,7 +46,7 @@ const { recordPageCreation } = require('../lib/page-ownership-records.js');
 const { workspaceParent } = require('../host/temp-workspace.js');
 
 const scriptsDir = path.join(__dirname, '..');
-const BUNDLE = path.join(scriptsDir, 'lib', 'sdk-bundle.js');
+const BUNDLE = path.join(scriptsDir, 'host', 'sdk-bundle.js');
 const V1_BUNDLE = path.join(scriptsDir, 'vendor', 'cds-maker-sdk.cjs');
 // What the scripts make their SDK with: the bundle, given the vendored compiler (lib/maker-sdk.js).
 const FACTORY = path.join(scriptsDir, 'lib', 'maker-sdk.js');

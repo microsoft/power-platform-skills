@@ -10,7 +10,7 @@ const fs = require('node:fs');
 
 const { makeRunner, provisionDataModel } = require('../host/entity-provision.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 
 // `route(verb, path, body)` answers a request by its decoded path below the API root (e.g. `/EntityDefinitions(...)`), or returns

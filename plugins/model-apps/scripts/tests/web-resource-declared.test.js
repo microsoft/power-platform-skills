@@ -436,7 +436,7 @@ test('the CLI hands the engine a web resource\'s approvals in their own sets, ne
 // A declared view `script` of contoso_case and a declared web resource named contoso_case/script, built by the real vendored
 // SDK against the stateful fake environment (helpers/fake-app-build-org.js), so what is asserted is what reached the wire.
 function realBundle({ emptyAsNull = false, displace = false } = {}) {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
   const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
   // `emptyAsNull`: answer an empty row as the platform does — the property present, its value null. `displace`: a content read
   // of a row holding a saved change replaces that change, as measured on the platform.

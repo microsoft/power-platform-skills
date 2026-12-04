@@ -32,8 +32,8 @@
 //     which an instance that never reads connections does not need.
 // The decorator is made once per process, so the legacy-copy warning is given once per workspace folder per process: a build makes
 // several SDKs over one folder, and the maker needs the warning once, not once per instance.
-const bundle = require('./sdk-bundle.js');
-const { loadVendoredTypeScript } = require('./typescript-compiler.js');
+const bundle = require('../host/sdk-bundle.js');
+const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
 const { parseUrlFacts } = require('./contract-host.js');
 const { createSessionDecorator } = require('../../engine/transport/sdk-session.js');
 const { redactOutput } = require('./output-redaction.js');
@@ -47,7 +47,7 @@ const session = createSessionDecorator({
   listLegacyCopies: legacyCopyFolders,
   warn: (text) => process.stderr.write(`WARNING: ${text}\n`),
   loadThemeReads: () => require('../host/app-theme-reads.js'),
-  createServiceClient: () => require('./power-apps-service-client.js').createPowerAppsServiceClient(),
+  createServiceClient: () => require('../host/power-apps-service-client.js').createPowerAppsServiceClient(),
 });
 
 // `create` with every decoration (a seam for the test: the bundle's own exports are read-only). The `connectivity` and `themeReads`

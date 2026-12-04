@@ -44,7 +44,7 @@ const lazyParser = process.argv.includes('lazy-parser');
 const { readModelApp, priorSpecReaders, nodeReadServices } = require('../../download-model-app.js');
 const { pagesApp, SWAP_A, SWAP_B } = require('./page-swap.js');
 const { fakeGenpage } = require('./fake-genpage.js');
-const { loadVendoredTypeScript, VENDOR_DIR } = require('../../lib/typescript-compiler.js');
+const { loadVendoredTypeScript, VENDOR_DIR } = require('../../host/typescript-compiler.js');
 // The compiler this "host" hands in, loaded through the loader's test seam (another spelling of the vendor folder is never cached), so
 // the loader's own cache stays empty: a download that loaded the vendored compiler itself would have to read it from disk.
 const ts = loadVendoredTypeScript({ dir: VENDOR_DIR + path.sep });

@@ -1324,7 +1324,7 @@ function installChild(configFile) {
   // Application Platform and Power Apps runtime hosts) sends through dataverse-auth.js makeRequest, which it takes at load, so
   // it would ask for a socket. Its `request` seam is given the port instead, as its exports are first loaded: each of its
   // reads is then a send like any other, answered by the scenario (with no offer — it is not the SDK's Dataverse client).
-  const serviceClient = fold(pluginFile('scripts/lib/power-apps-service-client.js'));
+  const serviceClient = fold(pluginFile('scripts/host/power-apps-service-client.js'));
   const loadBeforeClient = Module._load;
   let clientWrapped = false;
   Module._load = function loadGivingClientPort(request, parent, isMain) {

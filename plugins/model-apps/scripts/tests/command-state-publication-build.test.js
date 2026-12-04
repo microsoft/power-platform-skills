@@ -504,7 +504,7 @@ test('a publish owed after a halt that throws or is refused is said by its check
 //   - with commandStates the halt and every line around it say the thrown error by its checked facts; its code, cause, status and retry
 //     policy are the same as without, where it is quoted as 2.23.0 quoted it.
 test('a table the real SDK published stays confirmed when a later target of the same publication throws before its request', async () => {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
   const { createTablePublication } = require('../host/sdk-build.js');
   const { createCommandStatePublicationObserver } = require('../../engine/features/commands/command-state-run.js');
   const { mapLimit } = require('../host/entity-provision.js');

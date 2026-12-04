@@ -37,7 +37,7 @@ const { createNodeUrl } = require('./node/url.js');
 const { UNREACHABLE_DEADLINE_MS } = require('./node/http.js');
 // Called through the modules at each call, not destructured, so a test watching a token read sees each one and when it came.
 const auth = require('../lib/dataverse-auth.js');
-const { createPowerAppsServiceClient, TOKEN_UNAVAILABLE } = require('../lib/power-apps-service-client.js');
+const { createPowerAppsServiceClient, TOKEN_UNAVAILABLE } = require('./power-apps-service-client.js');
 // Called through the module at each call, not destructured, for the same reason as `auth` above: a watched barrier factory sees each
 // root's barrier, whichever test first loaded this file.
 const publicationBarrier = require('../lib/publication-barrier.js');

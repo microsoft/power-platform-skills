@@ -17,7 +17,7 @@
 const path = require('node:path');
 const { makeTempDir } = require('./temp-dirs.js');
 
-const BUNDLE = path.resolve(__dirname, '..', '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', '..', 'host', 'sdk-bundle.js');
 const ENTITY_METADATA_ID = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee';
 const BIND_RE = /^\/(appactions|webresourceset|entities)\(([^()]+)\)$/;
 

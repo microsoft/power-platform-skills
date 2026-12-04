@@ -167,10 +167,10 @@ function renderStructure(m) {
   p();
   p('`scripts/vendor/cds-maker-sdk.v2.core.cjs` is the headless maker SDK\'s hosted core, which requires no module, and');
   p('`scripts/vendor/cds-maker-sdk.v2.node.cjs` its Node adapters (the file-system workspace store and the compiler loader; see');
-  p('`scripts/vendor/PROVENANCE.v2.json`). Both are reached only through `scripts/lib/sdk-bundle.js`, which gives them the v1 call shape');
+  p('`scripts/vendor/PROVENANCE.v2.json`). Both are reached only through `scripts/host/sdk-bundle.js`, which gives them the v1 call shape');
   p('the scripts still use (`engine/compat/sdk-v1-over-v2.js`). The adapters require Node\'s `fs`, so every module that reaches the SDK');
   p('can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeScript compiler, loaded only through');
-  p('`scripts/lib/typescript-compiler.js`.');
+  p('`scripts/host/typescript-compiler.js`.');
   p();
   p(`- Modules that require the SDK directly: ${m.sdk.direct.length}`);
   for (const k of m.sdk.direct) p(`  - \`${k}\``);

@@ -173,7 +173,7 @@ test('REAL BUNDLE + REAL CLIENT: the change set the SDK itself renders (createCo
 
 // The SDK deletes an app and its sitemap in ONE change set, each under the row token it read, and so sends a batch that names the app module table without writing its texts. The bare bundle and the
 // bundle made through the factory (which has the guard) are run over the same fake platform: what the guard lets through must be what the bundle sends, byte for byte but for the ids it makes up.
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const DELETE_APP_UNIQUE_ID = '22222222-2222-2222-2222-222222222222';
 const DELETE_SITEMAP_ID = '33333333-3333-3333-3333-333333333333';
 const { appSitemapLinkRows } = require('./helpers/app-sitemap-link-rows.js');

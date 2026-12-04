@@ -367,6 +367,22 @@
     [
       "scripts/lib/workflow-effect-context.js",
       "scripts/host/workflow-effect-context.js"
+    ],
+    [
+      "scripts/lib/sdk-bundle.js",
+      "scripts/host/sdk-bundle.js"
+    ],
+    [
+      "scripts/lib/power-apps-service-client.js",
+      "scripts/host/power-apps-service-client.js"
+    ],
+    [
+      "scripts/lib/typescript-compiler.js",
+      "scripts/host/typescript-compiler.js"
+    ],
+    [
+      "scripts/lib/exclusive-file.js",
+      "scripts/host/exclusive-file.js"
     ]
   ]
 }

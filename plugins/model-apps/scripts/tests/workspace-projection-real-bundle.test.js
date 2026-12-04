@@ -21,7 +21,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { makeRunner, BuildHalt } = require('../host/entity-provision.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const APP_ID = '11111111-1111-1111-1111-111111111111';
 const APP_UNIQUE = 'new_probeapp';
 const TABLE_METADATA_ID = '22222222-2222-2222-2222-222222222222';

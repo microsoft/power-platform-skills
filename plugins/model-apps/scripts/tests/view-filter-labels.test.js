@@ -44,7 +44,7 @@ const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 const { isTransientHalt, buildModelApp: buildModelAppInPlace } = require('./helpers/build-host-for-test.js');
 const buildModelApp = inOwnFolder(buildModelAppInPlace);
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 
 // ── fixtures ─────────────────────────────────────────────────────────────────────────────────────
 

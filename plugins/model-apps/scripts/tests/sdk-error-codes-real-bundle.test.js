@@ -53,7 +53,7 @@ const { writeOutcome } = require('../host/genpage-sdk.js');
 const { SdkError, ConnectionError } = require('../lib/maker-sdk.js');
 
 const SCRIPTS = path.resolve(__dirname, '..');
-const BUNDLE = path.join(SCRIPTS, 'lib', 'sdk-bundle.js');
+const BUNDLE = path.join(SCRIPTS, 'host', 'sdk-bundle.js');
 const BUNDLE_TEXT = path.join(SCRIPTS, 'vendor', 'cds-maker-sdk.v2.core.cjs');
 const FIXTURE = path.join(__dirname, 'fixtures', 'sdk-error-codes.json');
 const CATEGORIES = ['connection', 'outcome-unknown', 'wraps-failure', 'page-pre-write', 'typed', 'diagnostic'];

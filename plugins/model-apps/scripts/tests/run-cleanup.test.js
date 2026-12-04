@@ -185,7 +185,7 @@ test('a later summary failure still reports and keeps an earlier same-name model
 });
 
 test('the real SDK rolls back only its new model id while plugin cleanup keeps same-name rows', async (t) => {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'contoso-summary-receipt-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const wireDeletes = [];
@@ -257,7 +257,7 @@ test('an org with no row-summary AI template skips the summary with one warning 
 });
 
 test('the real SDK refuses a row summary on an org with no AI template before any write, and the build skips it', async (t) => {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'contoso-summary-template-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const writes = [];
@@ -304,7 +304,7 @@ const listOf = (value) => ({ status: 200, headers: {}, body: { value } });
 // `configureRowSummary` (the errors it throws are kept, `sdkErrors`) and a `queryRecords` over the same transport that records the table each read names (`reads`): the
 // table set of the template table is answered, so that a read of that table by the build itself would show up in `requests` instead of failing the transport.
 async function orgWithTemplateAnswers(t, answers, { skills = listOf([]) } = {}) {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'contoso-summary-template-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const requests = [];

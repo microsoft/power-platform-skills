@@ -27,7 +27,7 @@ const { validateAppSpec } = require('../host/app-spec.js');
 const { viewDef, chartDef, businessRuleDef, compileFormIntent, personaRoleSpecFor } = require('../host/sdk-build.js');
 const { provisionDataModel, provisionSolution } = require('../host/entity-provision.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const DESC = 'Tracks a customer support ticket from intake to resolution.';
 
 // ------------------------------------------------------------------ spec fixtures

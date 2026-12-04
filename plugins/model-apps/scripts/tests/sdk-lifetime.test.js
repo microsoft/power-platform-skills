@@ -114,7 +114,7 @@ test('sdkFirst ends its instance before its folder goes — after an answer and 
 // never meets that refusal — what disposal releases there is the claim and the write subscription an instance would otherwise hold for the
 // life of the process, and a disposed instance then refuses every call.
 test('the bundled SDK holds its storage until disposed, and a disposed instance refuses work', async () => {
-  const bundle = require('../lib/sdk-bundle.js');
+  const bundle = require('../host/sdk-bundle.js');
   const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lifetime-real-'));
   const httpClient = { get: async () => { throw new Error('no request expected'); } };

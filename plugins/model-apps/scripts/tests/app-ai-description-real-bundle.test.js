@@ -32,7 +32,7 @@ const fs = require('node:fs');
 const { appDef, applyAppAiDescription, haltOnUnpublishedAppHeader, pushAppHeader } = require('../host/sdk-build.js');
 const { requireSuccessfulPush } = require('../host/entity-provision.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const APP_ID = '11111111-1111-1111-1111-111111111111';
 const APP_UNIQUE = 'new_probeapp';
 const APP_IDUNIQUE = '33333333-3333-3333-3333-333333333333';

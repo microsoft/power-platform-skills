@@ -20,7 +20,7 @@ function parserCheckEnabled() {
   return parserCheck;
 }
 
-const loadVendoredParser = () => require('../lib/typescript-compiler.js').loadVendoredTypeScript();
+const loadVendoredParser = () => require('./typescript-compiler.js').loadVendoredTypeScript();
 
 const { typescriptViews, parseViews, guessedPageViews } = createPageViews({ defaultLoader: loadVendoredParser, parserCheck: parserCheckEnabled });
 

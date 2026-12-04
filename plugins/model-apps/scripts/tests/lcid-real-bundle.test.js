@@ -48,7 +48,7 @@ const fs = require('node:fs');
 // silent fallback. A synthetic id is right here — the mock transport never dereferences it.
 const APP_ICON_ID = '11111111-2222-3333-4444-555555555555';
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const dirs = [];
 
 // Offline client that records every write so the serialized payload can be inspected. Reads answer

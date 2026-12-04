@@ -25,7 +25,7 @@ const { deleteStep, runTeardown, teardownHandlers } = require('../host/sdk-teard
 const { appSitemapLinkRows } = require('./helpers/app-sitemap-link-rows.js');
 const { answersTypedOutcomes } = require('../../engine/compat/push-result.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const TYPED = answersTypedOutcomes(require(BUNDLE));
 const ENV = 'https://contoso.crm.dynamics.com';
 const APP_ID = '11111111-1111-1111-1111-111111111111';

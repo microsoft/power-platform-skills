@@ -7,7 +7,7 @@ const crypto = require('node:crypto');
 const { decodeUtf8Fatal, encodeUtf8 } = require('../../engine/pages/utf8.js');
 const { sha256Hex } = require('../../engine/support/sha256.js');
 const { typescriptFromScript } = require('../../engine/pages/typescript-script.js');
-const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
 
 // mulberry32: a seeded stream, so a failure names bytes that can be replayed.
 function random(seed) {

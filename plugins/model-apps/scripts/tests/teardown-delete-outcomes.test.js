@@ -1033,7 +1033,7 @@ test('an answered role delete is absent only on a complete, empty read of its id
 // The bundle the plugin loads (sdk-bundle.js) carries guarded deletes, and its conditional deletes go to the fake service as the guarded
 // handlers send them.
 test('REAL BUNDLE: the teardown reads the bundle\'s own capability; a guarded bundle fetches each view, chart, form and dashboard and deletes it on the version it fetched', async (t) => {
-  const bundle = require('../lib/sdk-bundle.js');
+  const bundle = require('../host/sdk-bundle.js');
   const fake = createFakeDataverse({ entities: { new_ticket: { attributes: { new_name: 'String' } } } });
   // A row changed by someone else between the fetch and the delete: the service moves its version just before that DELETE lands.
   const STALE = '6f3c1b2a-0000-4000-8000-00000000b002';
@@ -1087,7 +1087,7 @@ test('REAL BUNDLE: the teardown reads the bundle\'s own capability; a guarded bu
 // words, marked for the table's delete to settle — after one fetch and one conditional delete, and
 // with no row kept as a survivor (a re-run is refused the same way, so a stop there could never end).
 test('REAL BUNDLE: the refusal of a table\'s last active Main form reaches the run marked for its table\'s delete, never a survivor', async (t) => {
-  const bundle = require('../lib/sdk-bundle.js');
+  const bundle = require('../host/sdk-bundle.js');
   const fake = createFakeDataverse({ entities: { new_ticket: { attributes: { new_name: 'String' } } } });
   const FORM = '6f3c1b2a-0000-4000-8000-00000000f661';
   const WORDS = 'This operation can’t be completed. You must have at least one active Main form.';

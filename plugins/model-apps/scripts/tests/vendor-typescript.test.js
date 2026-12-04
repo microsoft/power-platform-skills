@@ -16,7 +16,7 @@ const path = require('node:path');
 const zlib = require('node:zlib');
 const vm = require('node:vm');
 const crypto = require('node:crypto');
-const { loadVendoredTypeScript, VENDOR_DIR } = require('../lib/typescript-compiler.js');
+const { loadVendoredTypeScript, VENDOR_DIR } = require('../host/typescript-compiler.js');
 
 const FIXTURES = path.join(__dirname, 'fixtures', 'vendored-typescript');
 const provenance = JSON.parse(fs.readFileSync(path.join(VENDOR_DIR, 'PROVENANCE.json'), 'utf8'));
