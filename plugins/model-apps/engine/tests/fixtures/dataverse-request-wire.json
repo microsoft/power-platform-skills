@@ -1,0 +1,962 @@
+{
+ "solution": {
+  "get, plain": [
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts?$select=name&$filter=name%20eq%20%27a%27",
+    "optionKeys": null,
+    "headers": null,
+    "body": null,
+    "facet": null
+   }
+  ],
+  "get, no leading slash": [
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename eq 'S'",
+    "optionKeys": null,
+    "headers": null,
+    "body": null,
+    "facet": null
+   }
+  ],
+  "get, metadata (Consistency added)": [
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')?$select=EntitySetName",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "Consistency",
+      "Strong"
+     ]
+    ],
+    "body": null,
+    "facet": null
+   }
+  ],
+  "get, metadata with the caller's headers": [
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions?$select=SchemaName",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "Prefer",
+      "odata.include-annotations=\"*\""
+     ],
+     [
+      "Consistency",
+      "Strong"
+     ]
+    ],
+    "body": null,
+    "facet": null
+   }
+  ],
+  "getAbsolute, next page": [
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/GlobalOptionSetDefinitions?$skiptoken=%3Ccookie%20page%3D%222%22%2F%3E",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "Consistency",
+      "Strong"
+     ]
+    ],
+    "body": null,
+    "facet": null
+   }
+  ],
+  "getAbsolute, other version": [
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.2/accounts?$skiptoken=x",
+    "optionKeys": null,
+    "headers": null,
+    "body": null,
+    "facet": null
+   }
+  ],
+  "post with Prefer": [
+   {
+    "verb": "post",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "Prefer",
+      "return=representation"
+     ],
+     [
+      "MSCRM.SolutionUniqueName",
+      "ContosoCore"
+     ]
+    ],
+    "body": "6362660c234bac0b",
+    "facet": null
+   }
+  ],
+  "post, publish": [
+   {
+    "verb": "post",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "MSCRM.SolutionUniqueName",
+      "ContosoCore"
+     ]
+    ],
+    "body": "6cd7b02bcefa4048",
+    "facet": null
+   }
+  ],
+  "post, no body": [
+   {
+    "verb": "post",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/WhoAmI",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "MSCRM.SolutionUniqueName",
+      "ContosoCore"
+     ]
+    ],
+    "body": null,
+    "facet": null
+   }
+  ],
+  "patch with If-Match": [
+   {
+    "verb": "patch",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/systemforms(00000000-0000-0000-0000-000000000001)",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "If-Match",
+      "W/\"123\""
+     ],
+     [
+      "MSCRM.SolutionUniqueName",
+      "ContosoCore"
+     ]
+    ],
+    "body": "6306f228c3afc4f1",
+    "facet": null
+   }
+  ],
+  "put with MergeLabels": [
+   {
+    "verb": "put",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes(LogicalName='name')",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "MSCRM.MergeLabels",
+      "true"
+     ],
+     [
+      "MSCRM.SolutionUniqueName",
+      "ContosoCore"
+     ]
+    ],
+    "body": "dfb13adc877ff6db",
+    "facet": null
+   }
+  ],
+  "delete": [
+   {
+    "verb": "delete",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries(00000000-0000-0000-0000-000000000002)",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "If-Match",
+      "*"
+     ],
+     [
+      "MSCRM.SolutionUniqueName",
+      "ContosoCore"
+     ]
+    ],
+    "body": null,
+    "facet": null
+   }
+  ],
+  "withoutSolution post": [
+   {
+    "verb": "post",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/environmentvariablevalues?$select=environmentvariablevalueid",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "Prefer",
+      "return=representation"
+     ]
+    ],
+    "body": "da1fa454c2b3e417",
+    "facet": null
+   }
+  ],
+  "scoped post": [
+   {
+    "verb": "post",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/workflows",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "Prefer",
+      "return=representation"
+     ],
+     [
+      "MSCRM.SolutionUniqueName",
+      "ContosoCore"
+     ]
+    ],
+    "body": "d97922556d1c28a6",
+    "facet": "outer"
+   }
+  ],
+  "scoped get": [
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/workflows?$select=name",
+    "optionKeys": [],
+    "headers": null,
+    "body": null,
+    "facet": "read"
+   }
+  ],
+  "three in one turn": [
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/a1",
+    "optionKeys": null,
+    "headers": null,
+    "body": null,
+    "facet": null
+   },
+   {
+    "verb": "post",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/a2",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "MSCRM.SolutionUniqueName",
+      "ContosoCore"
+     ]
+    ],
+    "body": "363379742f80b51b",
+    "facet": null
+   },
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$filter=LogicalName eq 'b'",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "Consistency",
+      "Strong"
+     ]
+    ],
+    "body": null,
+    "facet": null
+   }
+  ]
+ },
+ "none": {
+  "get, plain": [
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts?$select=name&$filter=name%20eq%20%27a%27",
+    "optionKeys": null,
+    "headers": null,
+    "body": null,
+    "facet": null
+   }
+  ],
+  "get, no leading slash": [
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename eq 'S'",
+    "optionKeys": null,
+    "headers": null,
+    "body": null,
+    "facet": null
+   }
+  ],
+  "get, metadata (Consistency added)": [
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')?$select=EntitySetName",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "Consistency",
+      "Strong"
+     ]
+    ],
+    "body": null,
+    "facet": null
+   }
+  ],
+  "get, metadata with the caller's headers": [
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions?$select=SchemaName",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "Prefer",
+      "odata.include-annotations=\"*\""
+     ],
+     [
+      "Consistency",
+      "Strong"
+     ]
+    ],
+    "body": null,
+    "facet": null
+   }
+  ],
+  "getAbsolute, next page": [
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/GlobalOptionSetDefinitions?$skiptoken=%3Ccookie%20page%3D%222%22%2F%3E",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "Consistency",
+      "Strong"
+     ]
+    ],
+    "body": null,
+    "facet": null
+   }
+  ],
+  "getAbsolute, other version": [
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.2/accounts?$skiptoken=x",
+    "optionKeys": null,
+    "headers": null,
+    "body": null,
+    "facet": null
+   }
+  ],
+  "post with Prefer": [
+   {
+    "verb": "post",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "Prefer",
+      "return=representation"
+     ]
+    ],
+    "body": "6362660c234bac0b",
+    "facet": null
+   }
+  ],
+  "post, publish": [
+   {
+    "verb": "post",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+    "optionKeys": null,
+    "headers": null,
+    "body": "6cd7b02bcefa4048",
+    "facet": null
+   }
+  ],
+  "post, no body": [
+   {
+    "verb": "post",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/WhoAmI",
+    "optionKeys": null,
+    "headers": null,
+    "body": null,
+    "facet": null
+   }
+  ],
+  "patch with If-Match": [
+   {
+    "verb": "patch",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/systemforms(00000000-0000-0000-0000-000000000001)",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "If-Match",
+      "W/\"123\""
+     ]
+    ],
+    "body": "6306f228c3afc4f1",
+    "facet": null
+   }
+  ],
+  "put with MergeLabels": [
+   {
+    "verb": "put",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes(LogicalName='name')",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "MSCRM.MergeLabels",
+      "true"
+     ]
+    ],
+    "body": "dfb13adc877ff6db",
+    "facet": null
+   }
+  ],
+  "delete": [
+   {
+    "verb": "delete",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries(00000000-0000-0000-0000-000000000002)",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "If-Match",
+      "*"
+     ]
+    ],
+    "body": null,
+    "facet": null
+   }
+  ],
+  "withoutSolution post": [
+   {
+    "verb": "post",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/environmentvariablevalues?$select=environmentvariablevalueid",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "Prefer",
+      "return=representation"
+     ]
+    ],
+    "body": "da1fa454c2b3e417",
+    "facet": null
+   }
+  ],
+  "scoped post": [
+   {
+    "verb": "post",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/workflows",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "Prefer",
+      "return=representation"
+     ]
+    ],
+    "body": "d97922556d1c28a6",
+    "facet": "outer"
+   }
+  ],
+  "scoped get": [
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/workflows?$select=name",
+    "optionKeys": [],
+    "headers": null,
+    "body": null,
+    "facet": "read"
+   }
+  ],
+  "three in one turn": [
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/a1",
+    "optionKeys": null,
+    "headers": null,
+    "body": null,
+    "facet": null
+   },
+   {
+    "verb": "post",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/a2",
+    "optionKeys": null,
+    "headers": null,
+    "body": "363379742f80b51b",
+    "facet": null
+   },
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$filter=LogicalName eq 'b'",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "Consistency",
+      "Strong"
+     ]
+    ],
+    "body": null,
+    "facet": null
+   }
+  ]
+ },
+ "viewed": {
+  "get, plain": [
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts?$select=name&$filter=name%20eq%20%27a%27",
+    "optionKeys": null,
+    "headers": null,
+    "body": null,
+    "facet": null
+   }
+  ],
+  "get, no leading slash": [
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/solutions?$select=solutionid&$filter=uniquename eq 'S'",
+    "optionKeys": null,
+    "headers": null,
+    "body": null,
+    "facet": null
+   }
+  ],
+  "get, metadata (Consistency added)": [
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')?$select=EntitySetName",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "Consistency",
+      "Strong"
+     ]
+    ],
+    "body": null,
+    "facet": null
+   }
+  ],
+  "get, metadata with the caller's headers": [
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/RelationshipDefinitions?$select=SchemaName",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "Prefer",
+      "odata.include-annotations=\"*\""
+     ],
+     [
+      "Consistency",
+      "Strong"
+     ]
+    ],
+    "body": null,
+    "facet": null
+   }
+  ],
+  "getAbsolute, next page": [
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/GlobalOptionSetDefinitions?$skiptoken=%3Ccookie%20page%3D%222%22%2F%3E",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "Consistency",
+      "Strong"
+     ]
+    ],
+    "body": null,
+    "facet": null
+   }
+  ],
+  "getAbsolute, other version": [
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.2/accounts?$skiptoken=x",
+    "optionKeys": null,
+    "headers": null,
+    "body": null,
+    "facet": null
+   }
+  ],
+  "post with Prefer": [
+   {
+    "verb": "post",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "Prefer",
+      "return=representation"
+     ],
+     [
+      "MSCRM.SolutionUniqueName",
+      "ContosoCore"
+     ]
+    ],
+    "body": "6362660c234bac0b",
+    "facet": null
+   }
+  ],
+  "post, publish": [
+   {
+    "verb": "post",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "MSCRM.SolutionUniqueName",
+      "ContosoCore"
+     ]
+    ],
+    "body": "6cd7b02bcefa4048",
+    "facet": null
+   }
+  ],
+  "post, no body": [
+   {
+    "verb": "post",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/WhoAmI",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "MSCRM.SolutionUniqueName",
+      "ContosoCore"
+     ]
+    ],
+    "body": null,
+    "facet": null
+   }
+  ],
+  "patch with If-Match": [
+   {
+    "verb": "patch",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/systemforms(00000000-0000-0000-0000-000000000001)",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "If-Match",
+      "W/\"123\""
+     ],
+     [
+      "MSCRM.SolutionUniqueName",
+      "ContosoCore"
+     ]
+    ],
+    "body": "6306f228c3afc4f1",
+    "facet": null
+   }
+  ],
+  "put with MergeLabels": [
+   {
+    "verb": "put",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes(LogicalName='name')",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "MSCRM.MergeLabels",
+      "true"
+     ],
+     [
+      "MSCRM.SolutionUniqueName",
+      "ContosoCore"
+     ]
+    ],
+    "body": "dfb13adc877ff6db",
+    "facet": null
+   }
+  ],
+  "delete": [
+   {
+    "verb": "delete",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries(00000000-0000-0000-0000-000000000002)",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "If-Match",
+      "*"
+     ],
+     [
+      "MSCRM.SolutionUniqueName",
+      "ContosoCore"
+     ]
+    ],
+    "body": null,
+    "facet": null
+   }
+  ],
+  "withoutSolution post": [
+   {
+    "verb": "post",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/environmentvariablevalues?$select=environmentvariablevalueid",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "Prefer",
+      "return=representation"
+     ]
+    ],
+    "body": "da1fa454c2b3e417",
+    "facet": null
+   }
+  ],
+  "scoped post": [
+   {
+    "verb": "post",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/workflows",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "Prefer",
+      "return=representation"
+     ],
+     [
+      "MSCRM.SolutionUniqueName",
+      "ContosoCore"
+     ]
+    ],
+    "body": "d97922556d1c28a6",
+    "facet": "outer"
+   }
+  ],
+  "scoped get": [
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/workflows?$select=name",
+    "optionKeys": [],
+    "headers": null,
+    "body": null,
+    "facet": "read"
+   }
+  ],
+  "three in one turn": [
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/a1",
+    "optionKeys": null,
+    "headers": null,
+    "body": null,
+    "facet": null
+   },
+   {
+    "verb": "post",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/a2",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "MSCRM.SolutionUniqueName",
+      "ContosoCore"
+     ]
+    ],
+    "body": "363379742f80b51b",
+    "facet": null
+   },
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$filter=LogicalName eq 'b'",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "Consistency",
+      "Strong"
+     ]
+    ],
+    "body": null,
+    "facet": null
+   }
+  ]
+ },
+ "failures": {
+  "transport failure on a read": {
+   "error": {
+    "name": "D",
+    "code": "CONNECTION_ERROR",
+    "statusCode": 0,
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts",
+    "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/accounts: socket closed at https://contoso.crm.dynamics.com/api/data/v9.0/accounts"
+   },
+   "synchronous": false,
+   "causeMessage": "socket closed at https://contoso.crm.dynamics.com/api/data/v9.0/accounts",
+   "sent": 1
+  },
+  "transport failure on a write": {
+   "error": {
+    "name": "D",
+    "code": "CONNECTION_ERROR",
+    "statusCode": 0,
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts",
+    "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/accounts: socket closed at https://contoso.crm.dynamics.com/api/data/v9.0/accounts"
+   },
+   "synchronous": false,
+   "causeMessage": "socket closed at https://contoso.crm.dynamics.com/api/data/v9.0/accounts",
+   "sent": 1
+  },
+  "cross-origin next page": {
+   "error": {
+    "name": "w",
+    "code": "INVALID_ARGUMENT",
+    "statusCode": null,
+    "url": null,
+    "message": "Refusing to follow a cross-origin link ('https://fabrikam.example.org' is not the configured instance 'https://contoso.crm.dynamics.com'); server-driven pagination must stay on-instance."
+   },
+   "synchronous": true,
+   "causeMessage": null,
+   "sent": 0
+  },
+  "malformed next page": {
+   "error": {
+    "name": "w",
+    "code": "INVALID_ARGUMENT",
+    "statusCode": null,
+    "url": null,
+    "message": "Refusing to follow a malformed absolute URL: 'not a url'"
+   },
+   "synchronous": true,
+   "causeMessage": null,
+   "sent": 0
+  },
+  "transport failure on a delete": {
+   "error": {
+    "name": "D",
+    "code": "CONNECTION_ERROR",
+    "statusCode": 0,
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts(1)",
+    "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/accounts(1): socket closed at https://contoso.crm.dynamics.com/api/data/v9.0/accounts(1)"
+   },
+   "synchronous": false,
+   "causeMessage": "socket closed at https://contoso.crm.dynamics.com/api/data/v9.0/accounts(1)",
+   "sent": 1
+  },
+  "disposed": {
+   "error": {
+    "name": "C",
+    "code": "SESSION_DISPOSED",
+    "statusCode": null,
+    "url": null,
+    "message": "The authoring session was disposed; create a new session."
+   },
+   "synchronous": false,
+   "causeMessage": null,
+   "sent": 0
+  }
+ },
+ "gated": {
+  "events": [
+   "open get",
+   "send",
+   "close",
+   "open patch",
+   "send",
+   "close",
+   "open post",
+   "refuse https://contoso.crm.dynamics.com/api/data/v9.0/accounts"
+  ],
+  "trail": [
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts",
+    "optionKeys": null,
+    "headers": null,
+    "body": null,
+    "facet": null
+   },
+   {
+    "verb": "patch",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts(1)",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "If-Match",
+      "*"
+     ],
+     [
+      "MSCRM.SolutionUniqueName",
+      "S"
+     ]
+    ],
+    "body": "015abd7f5cc57a2d",
+    "facet": null
+   }
+  ],
+  "refused": {
+   "name": "C",
+   "code": "GATE_SCOPE_REFUSED",
+   "statusCode": null,
+   "url": null,
+   "message": "scope closed"
+  }
+ }
+}
