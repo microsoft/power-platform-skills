@@ -59,9 +59,9 @@ const CONSTRUCTORS = new Set(['createMakerSdk', 'createAzHttpClient']);
 const FACTORY_HOMES = new Set(['scripts/host/node/maker-ports.js']);
 const BODY_CALLS = new Set(['buildModelApp', 'teardownModelApp']);
 // The two-argument build body is defined in engine/build/writer/entry.js, and named by the facade that exports it (sdk-build.js) and the
-// entries over it (engine/build/entry-pair.js), and re-exported by the binding at its old path (lib/build-writer/entry.js); any other
+// entries over it (engine/build/entry-pair.js); any other
 // reference is a caller that hands it an SDK.
-const BODY_HOMES = new Set(['scripts/lib/sdk-build.js', 'engine/build/entry-pair.js', 'engine/build/writer/entry.js', 'scripts/lib/build-writer/entry.js']);
+const BODY_HOMES = new Set(['scripts/lib/sdk-build.js', 'engine/build/entry-pair.js', 'engine/build/writer/entry.js']);
 const HOSTS = ['scripts/host/engine-build-host.js'];
 const ENGINE_ENTRIES = new Set(['scripts/build-model-app.js', 'scripts/download-model-app.js', 'scripts/teardown-model-app.js', 'scripts/verify-model-app.js']);
 const NODE_TRANSPORT = /^\.\/host\/node-transport(?:\.js)?$/;
