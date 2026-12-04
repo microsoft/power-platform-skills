@@ -6,7 +6,7 @@
 //   pac org who                     check-auth.js: the pre-flight compares pac's identity with az's (a mismatch is what makes a
 //                                   later write fail with 403), and reads the environment when --env is omitted.
 //   pac connection list             list-connections.js: when the SDK refuses the read (an org in a cloud or behind a route it does
-//                                   not serve), pac answers instead (lib/sdk-first.js decides when).
+//                                   not serve), pac answers instead (host/sdk-first.js decides when).
 //   pac model genpage list-connector-operations | get-connector-schema
 //                                   connector.js, through lib/pac-fallback.js: the same, for a connector's operations and schemas, and
 //                                   for a tabular connector's table columns. The argv is built by pacArgs of
@@ -164,7 +164,7 @@ test('runPac — the one wrapper that takes its argv from a caller — runs only
 });
 
 test('only these scripts hold the string pac in their code, so an indirection cannot hide a new start', () => {
-  // connector.js, engine/features/solution/settings-run.js (solution.settings) and engine/transport/sdk-first.js (the rule of lib/sdk-first.js, split from its Node binding) also report `source: 'pac'` in their output;
+  // connector.js, engine/features/solution/settings-run.js (solution.settings) and engine/transport/sdk-first.js (the rule of host/sdk-first.js, split from its Node binding) also report `source: 'pac'` in their output;
   // the engine operations connector.describe and connection.list name 'pac' only as a value of that answer field (contract/operation-inputs.js SOURCES,
   // connection-list.js's result schema) and start no process.
   assert.deepStrictEqual(PRODUCTION.literalFiles, ALLOWED_LITERAL_FILES);
@@ -257,7 +257,7 @@ test('a pac start planted in a script, a hook, a .cjs or a .mjs file on disk is 
 
 // --- the one pac start no refusal of the SDK precedes -----------------------------------------------------------------------------------
 
-// Every other pac start of the plugin is a pre-flight, telemetry, or the fallback behind a typed refusal of the SDK (lib/sdk-first.js decides when; pac-fallback-commands.test.js pins that each pac
+// Every other pac start of the plugin is a pre-flight, telemetry, or the fallback behind a typed refusal of the SDK (host/sdk-first.js decides when; pac-fallback-commands.test.js pins that each pac
 // code path is reached only from its fallback hook). A route that is none of those is named here, with the code that is it, when it is reached and why pac is the only way — so that a second one
 // cannot arrive unargued, and this one cannot leave the code and stay on the list. `solution-settings.js` says the same in its own header, and AGENTS.md names it as one of the two pac-only paths. The pac start is in the
 // operation's Node ports (host/solution-settings-node.js); the route into it is in the operation's rules (engine/features/solution/settings-run.js),

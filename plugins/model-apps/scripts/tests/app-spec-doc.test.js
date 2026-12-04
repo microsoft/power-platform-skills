@@ -300,7 +300,7 @@ test('CLI warnings equal designGaps(spec) — the JSON echo of the callouts in t
   // JSON `warnings` array MUST match designGaps exactly (order and text). Pinning the equality
   // prevents the two from drifting when a new gap is added to only one side.
   const { designGaps } = require('../write-app-spec-doc.js');
-  const { migrateAppSpec } = require('../lib/app-spec.js');
+  const { migrateAppSpec } = require('../host/app-spec.js');
 
   // A spec that trips all three gaps: no personas, no pages. (`personas` empty implies no jobs.)
   const s = realisticSpec();

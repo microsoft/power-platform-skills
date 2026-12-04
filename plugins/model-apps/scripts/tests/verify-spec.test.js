@@ -3,13 +3,13 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const { verifySpec, hasElement, parseFetchXml, liveNavEntries, subareaDashboardHasLauncher } = require('../lib/verify-spec.js');
 const { sitemapXmlFor } = require('../verify-model-app.js');
-const { SDK_ROLE_MARKER } = require('../lib/app-spec.js');
-const { parseTranslationWorkbook, readTranslationLabels } = require('../lib/translation-labels.js');
+const { SDK_ROLE_MARKER } = require('../host/app-spec.js');
+const { parseTranslationWorkbook, readTranslationLabels } = require('../host/translation-labels.js');
 const { workbookXml, exportZip, exportAnswer } = require('./helpers/translation-export.js');
 const { OBJECT_DIVISION_PAGE, MISREAD_PAGES, TEMPLATE_LINE_PAGE, JSX_TEXT_PAGE, ELEMENT_AFTER_OPERATOR_PAGES, ELEMENT_LOOKALIKE_PAGES, ELEMENT_PAGE_TOKEN_LINE, FUNCTION_TYPE_PAGES } = require('./helpers/misread-page.js');
-// What a guess costs a page where the TypeScript parser does not settle it (lib/typescript-views.js): these tests read the page with the lexer alone.
+// What a guess costs a page where the TypeScript parser does not settle it (host/typescript-views.js): these tests read the page with the lexer alone.
 // parser-check.test.js holds what the parser settles.
-const { setParserCheck } = require('../lib/typescript-views.js');
+const { setParserCheck } = require('../host/typescript-views.js');
 const lexerAlone = (t) => { setParserCheck(false); t.after(() => setParserCheck(true)); };
 
 const idFor = (set) => ({ savedquery: 'savedqueryid', savedqueryvisualization: 'savedqueryvisualizationid', systemform: 'formid' }[set] || 'id');
@@ -520,7 +520,7 @@ test('verifySpec pages: a PAGEREF_ token the lexer hid in deployed code FAILS th
   assert.strictEqual(clean.ok, true, JSON.stringify(clean.missing));
 });
 
-// The same page, read as the TypeScript parser reads it where the lexer guessed (lib/typescript-views.js): the second call is seen, so its token is the token of a call
+// The same page, read as the TypeScript parser reads it where the lexer guessed (host/typescript-views.js): the second call is seen, so its token is the token of a call
 // that the resolve step left — with no guess to name — and the check still fails.
 test('verifySpec pages: a PAGEREF_ token left in a call the lexer misreads FAILS the no-pageref check, read as TypeScript parses the page', async () => {
   const deployed = OBJECT_DIVISION_PAGE.replace('"PAGEREF_detail"', `"${GP_DETAIL}"`);

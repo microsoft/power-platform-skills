@@ -1,5 +1,5 @@
 'use strict';
-// Does a generated page establish its own scroll context? (AB#6793599) — lib/page-scroll.js, which check-griffel-styles.js runs on every page.
+// Does a generated page establish its own scroll context? (AB#6793599) — host/page-scroll.js, which check-griffel-styles.js runs on every page.
 //
 // The host shows a page in a container of fixed height and never scrolls it, so a page in which nothing both has a bounded height and
 // scrolls is cut off below the fold, silently. Measured on the host for each root shape: a root with `height: "100%"` and `overflowY: "auto"`
@@ -16,7 +16,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
 
-const { analyzePageScroll, pageScrollProblems, REMEDY_KEYS } = require('../lib/page-scroll.js');
+const { analyzePageScroll, pageScrollProblems, REMEDY_KEYS } = require('../host/page-scroll.js');
 const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
 const { griffelStyleProblems } = require('../../engine/features/pages/griffel-styles.js');
 

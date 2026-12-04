@@ -18,8 +18,8 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { validateAppSpec, pageBindingsProblem, statedPageBindings, migrateAppSpec, PAGE_BINDINGS } = require('../lib/app-spec.js');
-const { statableBindings } = require('../lib/page-bindings.js');
+const { validateAppSpec, pageBindingsProblem, statedPageBindings, migrateAppSpec, PAGE_BINDINGS } = require('../host/app-spec.js');
+const { statableBindings } = require('../host/page-bindings.js');
 const { hydrateSpec } = require('./helpers/node-read.js');
 const { parseDownloadedPages, pageBindingsReport, pageBindingsNote } = require('../download-model-app.js');
 const { runDownload } = require('./helpers/handed-sdk-download.js');
@@ -603,7 +603,7 @@ test('a download\'s answer carries pageBindings as the read reported it, and lea
 // ── a spec states a list only whole, and only what is known to be safe ───────────────────────────────────────────────────────────
 // The spec is the artifact that is committed, reviewed and shared; the page's own config.json is the environment's. A binding a page holds can carry more than the runtime reads — a connection id of the
 // environment it was made in, a credential someone put in a connectors.json (as a value, a key, or inside a URL), a property a later runtime adds — and none of it is the spec's to carry. So a list is in the
-// spec only when every key of every entry is a documented property and every value has a conservative shape known to be safe (lib/page-bindings.js has the threat model); otherwise the WHOLE list is left out,
+// spec only when every key of every entry is a documented property and every value has a conservative shape known to be safe (host/page-bindings.js has the threat model); otherwise the WHOLE list is left out,
 // and the download says where — the page, the list, the entry's place and the vetted property — never what. A list left out is one a rebuild does not send: the page keeps it as it is.
 
 // Synthetic values, none a real credential. Each is looked for in everything a download writes or prints.

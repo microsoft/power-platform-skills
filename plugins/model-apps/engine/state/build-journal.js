@@ -15,7 +15,7 @@
 
 // The journal's logic takes its I/O as ports: `files` (path math, the plugin's checked folder and its safe writes), `redact.text` (the host's
 // token scrub, applied to every line before the store sees it), `clock` (the
-// time each line is stamped with) and `warn` (the one line it prints when journaling is off); scripts/lib/build-journal.js binds
+// time each line is stamped with) and `warn` (the one line it prints when journaling is off); scripts/host/build-journal.js binds
 // them to Node's, so every caller keeps the API it had.
 
 function createBuildJournal({ files, clock, warn, redact }) {

@@ -267,7 +267,7 @@ function joinRule(env, r, path_, res) {
 // The solution's translation export (the bound ExportTranslation action), which the organisation does not model: the captions of
 // the tabs and sections of the forms it holds, each keyed by the id the element has in the form's FormXML, in the base language as
 // the build wrote them, and in every other language `translations` gives — `{ <lcid>: { <base-language caption>: <caption> } }`, the
-// translations a maker imported, which the platform keeps beside the form and a form read does not carry (lib/translation-labels.js).
+// translations a maker imported, which the platform keeps beside the form and a form read does not carry (host/translation-labels.js).
 //   POST /solutions/Microsoft.Dynamics.CRM.ExportTranslation  { "SolutionName": "<uniquename>" }
 //   -> 200 { "@odata.context": "…#Microsoft.Dynamics.CRM.ExportTranslationResponse", "ExportTranslationFile": "<base64 of a zip>" }
 // The zip is STORED, not deflated as the platform's is: a deflated entry's bytes are zlib's choice and may change with the Node
@@ -548,7 +548,7 @@ function priorStubs() {
   const lib = (name) => path.join(__dirname, '..', '..', 'lib', name);
   return {
     './lib/changed-only-flow.js': { ...require(lib('changed-only-flow.js')), resolveLiveIdentity: async () => null },
-    './lib/entity-provision.js': { ...require(lib('entity-provision.js')), resolveAuthoringLanguage: async () => 1033 },
+    './host/entity-provision.js': { ...require(path.join(__dirname, '..', '..', 'host', 'entity-provision.js')), resolveAuthoringLanguage: async () => 1033 },
     './lib/genpage-sdk.js': { ...require(lib('genpage-sdk.js')), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
     './lib/telemetry/skill-completed.js': { ...require(lib(path.join('telemetry', 'skill-completed.js'))), emitSkillCompleted: async () => {} },
   };
@@ -574,10 +574,10 @@ const REACH_WITNESS = Object.freeze({
   modules: [
     { file: 'scripts/lib/configuration-create-writer.js', exports: [{ name: 'createDefaultConfigurationWriter', returns: ['executeCreateUnit', 'publishNewRuleOnce'] }] },
     { file: 'scripts/lib/configuration-create-bindings.js', exports: ['postPlannedVariableValue'] },
-    { file: 'scripts/lib/web-resource-reconcile.js', exports: ['applyWebResourceUpdate'] },
+    { file: 'engine/features/web-resources/web-resource-reconcile.js', exports: ['applyWebResourceUpdate'] },
     { file: 'scripts/lib/dashboard-reconcile.js', exports: ['settleDeclaredDashboard', 'publishDeclaredDashboard'] },
     { file: 'scripts/lib/managed-scope-publisher.js', exports: [{ name: 'createManagedTablePublisher', returns: ['flush'] }] },
-    { file: 'scripts/lib/translation-labels.js', exports: ['readTranslationLabels'] },
+    { file: 'scripts/host/translation-labels.js', exports: ['readTranslationLabels'] },
     { file: 'engine/managed/membership.js', exports: ['ensureSolutionComponent'] },
   ],
   sdk: ['pushArtifact', 'setSolutionVersion', 'addSolutionComponent', 'setAppTheme', 'createWebResource', 'updateWebResource'],

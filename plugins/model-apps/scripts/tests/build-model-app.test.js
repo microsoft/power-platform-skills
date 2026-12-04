@@ -12,8 +12,8 @@ const { inOwnWorkspace } = require('./helpers/own-app-folder.js');
 const { buildModelApp: buildModelAppInPlace, isTransientHalt, discoverOpDiffState, parseLanguageCode, assertSnapshotInvalidated } = require('./helpers/build-host-for-test.js');
 const buildModelApp = inOwnWorkspace(buildModelAppInPlace);
 const { verifySpec } = require(path.join(__dirname, '..', 'lib', 'verify-spec.js'));
-const { resolveLanguageCode } = require(path.join(__dirname, '..', 'lib', 'entity-provision.js'));
-const { validateAppSpec, normalizeLanguageCode } = require(path.join(__dirname, '..', 'lib', 'app-spec.js'));
+const { resolveLanguageCode } = require(path.join(__dirname, '..', 'host', 'entity-provision.js'));
+const { validateAppSpec, normalizeLanguageCode } = require(path.join(__dirname, '..', 'host', 'app-spec.js'));
 const { readProvisionedLanguages } = require(path.join(__dirname, '..', 'lib', 'dataverse-auth.js'));
 
 const desk = JSON.parse(
@@ -230,7 +230,7 @@ test('language resolution refuses when org-language discovery fails, naming the 
 });
 
 test('an apply that cannot read the base language says the environment was not reached or did not answer, names it and the cause, and does not ask for a language code', async () => {
-  const { resolveAuthoringLanguage } = require('../lib/entity-provision.js');
+  const { resolveAuthoringLanguage } = require('../host/entity-provision.js');
   const { readOrgLanguageCode } = require('../lib/dataverse-auth.js');
   const env = 'https://fabrikam.crm.dynamics.com';
   const over = (request) => resolveAuthoringLanguage({ envUrl: env, spec: {}, warn: () => {}, readOrg: (url, failed) => readOrgLanguageCode(url, request, failed), provisionedLanguages: async () => null });
@@ -257,7 +257,7 @@ test('an apply that cannot read the base language says the environment was not r
 // same refusals, word for word, and the same language; the provisioned list is read through the port too. A port that lacks a read is
 // refused by name before anything is read.
 test('the authoring language read through the languages port stops and resolves as the injected readers do', async () => {
-  const { resolveAuthoringLanguage } = require('../lib/entity-provision.js');
+  const { resolveAuthoringLanguage } = require('../host/entity-provision.js');
   const { nodePorts } = require('../host/node/ports.js');
   const env = 'https://fabrikam.crm.dynamics.com';
   const over = (answer, provisioned = null, languageCode) => {
@@ -449,7 +449,7 @@ test('isTransientHalt classifies lock/timeout/429/503 as transient, others not',
   assert.ok(isTransientHalt({ cause: { message: 'SQL timeout expired' } }));
   assert.ok(isTransientHalt({ message: 'More than one concurrent Delete requests detected' }));
   // A SQL deadlock victim was rolled back, so running the idempotent build again is safe — captured live. Said in words alone (an error with no status), it is still read; as the service answers it, a 500, it takes the
-  // generic SQL error code every SQL failure shares AND the platform's signature in the service's own answer (lib/retry-policy.js, isDeadlockVictimAnswer): neither alone is a deadlock victim.
+  // generic SQL error code every SQL failure shares AND the platform's signature in the service's own answer (host/retry-policy.js, isDeadlockVictimAnswer): neither alone is a deadlock victim.
   const DEADLOCK = ' Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205';
   const answered = (words, code) => Object.assign(new Error(`HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/workflows(1): ${words}`), { code: 'CONNECTION_ERROR', statusCode: 500, url: 'https://contoso.crm.dynamics.com/api/data/v9.0/workflows(1)', cause: { error: { ...(code ? { code } : {}), message: words } } });
   assert.ok(isTransientHalt({ message: `HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/workflows(1): ${DEADLOCK}` }));
@@ -488,12 +488,12 @@ test('isTransientHalt: a halt that names the words it is judged by is judged by 
 
 // ── What a halt is judged by ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 // A halt's message is the plugin's own, and it quotes what the maker named; the failure the halt wraps is the service's. The decision to run the whole build again reads the second, by
-// structure first (the HTTP status, the transport, the SDK's typed errors) and by the service's words after — never the first. lib/retry-policy.js holds the rule; halt-retry-policy.test.js holds each halt.
+// structure first (the HTTP status, the transport, the SDK's typed errors) and by the service's words after — never the first. host/retry-policy.js holds the rule; halt-retry-policy.test.js holds each halt.
 const SERVICE_URL = "https://contoso.crm.dynamics.com/api/data/v9.2/roles?$filter=name eq 'SQL Timeout Reader'";
 const serviceError = (statusCode, words, url = SERVICE_URL) => Object.assign(new Error(`${statusCode > 0 ? `HTTP ${statusCode} from ${url}` : `Transport failure reaching ${url}`}: ${words}`), { code: 'CONNECTION_ERROR', statusCode, url });
 
 test('isTransientHalt: a halt is judged by the failure it wraps — its own message, which quotes the maker, is never read', () => {
-  const { BuildHalt } = require('../lib/entity-provision.js');
+  const { BuildHalt } = require('../host/entity-provision.js');
   const quoting = 'security role "SQL Timeout Reader" could not be authored: same-name role is managed';
   assert.strictEqual(isTransientHalt(new BuildHalt(quoting, { phase: 'security', code: 'security-role-failed' })), false, 'a halt with no failure behind it');
   assert.strictEqual(isTransientHalt(new BuildHalt(quoting, { phase: 'security', code: 'security-role-failed', cause: new Error('same-name role is managed') })), false, 'a failure with nothing transient in it');
@@ -537,7 +537,7 @@ test('transient auto-retry: a refusal whose message quotes a name that reads as 
   assert.strictEqual(await run(serviceError(503, 'The service is unavailable.')), 4, 'a 503: the first run and three more');
 });
 
-// The lag is the SERVICE's answer — an HTTP 400 — and a 400 is final unless the service names the condition by the code it returns (lib/retry-policy.js): `QueryBuilderNoAttribute`, "The specified attribute does not
+// The lag is the SERVICE's answer — an HTTP 400 — and a 400 is final unless the service names the condition by the code it returns (host/retry-policy.js): `QueryBuilderNoAttribute`, "The specified attribute does not
 // exist on this entity" (https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/web-service-error-codes). The words alone — which any answer that echoes a table can hold — decide nothing; the code
 // says what kind of answer it is, and the spec says whether the missing column is one this build creates. The SDK's own ConnectionError carries the answer's body as its cause.
 // Live-captured words, renamed onto the support-desk sample: a view pushed moments after the build created the relationship whose lookup the view names. `new_CustomerId` is declared with mixed case; Dataverse
@@ -668,7 +668,7 @@ test('transient auto-retry: a declared column that never appears exhausts the re
   assert.strictEqual(events.filter((e) => e.status === 'retry').length, 3, 'three retries, then the halt');
 });
 
-// The lag of a TABLE the build has only just created (lib/retry-policy.js, markFreshTable). Live-captured: the update of a default view, which names its table, is refused 400 `0x80040203` while the server that
+// The lag of a TABLE the build has only just created (host/retry-policy.js, markFreshTable). Live-captured: the update of a default view, which names its table, is refused 400 `0x80040203` while the server that
 // validates it does not have the new table, and a read of the table's forms is refused 400 `0x80041102` in the same window. Neither is a refusal of the request; a run again succeeds. The same answers are final for
 // a table no attempt of this invocation created, and for any other answer.
 const NO_TABLE_WORDS = 'Saved Query cannot have returnedTypeCode of 0 and a non null fetchXml';
@@ -794,7 +794,7 @@ test('transient auto-retry: the same answers for a table the build did not creat
 });
 
 test('isTransientHalt: the lag of a created table is read only where the build marked the table, and the answer names no other', () => {
-  const { markFreshTable } = require('../lib/retry-policy.js');
+  const { markFreshTable } = require('../host/retry-policy.js');
   const answers = [noTable(), lagAnswer(notInCache('new_ticket'), '0x80041102')];
   for (const answer of answers) {
     assert.strictEqual(isTransientHalt(answer, { spec: desk }), false, 'no mark: the answer alone decides nothing');
@@ -1007,7 +1007,7 @@ test('transient auto-retry: a non-transient halt is NOT retried', async () => {
 // nothing may be sent (`retryNotBefore`). The loop that runs the build again then waits for THAT — never its own, shorter, backoff — and every wait it spends on a throttle comes out of the budget the backend spends from:
 // five minutes for the whole run (engine/transport/throttle-budget.js). A wait that does not fit ends the run with a halt that says what the service asked, and that a later run continues.
 const throttleDriver = async ({ failures, budget, retryDelayMs, spec = desk, onRun }) => {
-  const { BuildHalt } = require('../lib/entity-provision.js');
+  const { BuildHalt } = require('../host/entity-provision.js');
   const { sdk } = mockSdk();
   let clock = 1800000000000;
   let attempts = 0;
@@ -1056,7 +1056,7 @@ test('retry loop: the wait the service asked for crosses to the build — it is 
 
 test('retry loop: the ask is a moment on the clock — what has passed since the answer is not waited again, and a fraction of a second is waited as the whole second the service counts in', async () => {
   // The failure was raised 2.5 s before the loop looked at it (the layers between did work): 4.5 s of the 7 s are left, and that is waited as 5 s.
-  const { BuildHalt } = require('../lib/entity-provision.js');
+  const { BuildHalt } = require('../host/entity-provision.js');
   const { sdk } = mockSdk();
   let clock = 1800000000000;
   const sleeps = [];
@@ -1218,13 +1218,13 @@ const secondsOf = (sleeps) => sleeps.map((ms) => Math.floor(ms / 1000));
 // generative page saved and not published (the halt `pages-publish-failed`), whose next run does not compare the compiled runtime the service publishes, so it keeps
 // the ordinary wait. Each carries the publish's answer as its cause.
 const pageRefused = (opts) => {
-  const { BuildHalt } = require('../lib/entity-provision.js');
-  const { retryFrom } = require('../lib/retry-policy.js');
+  const { BuildHalt } = require('../host/entity-provision.js');
+  const { retryFrom } = require('../host/retry-policy.js');
   const cause = publishAnswerError(opts);
   return new BuildHalt(`page "Overview" was updated as p1 and saved, but publishing it failed (${cause.message})`, { phase: 'pages', code: 'pages-publish-failed', recoverable: true, ...retryFrom(cause) });
 };
 const resourceRefused = (opts) => {
-  const { serviceFailure } = require('../lib/retry-policy.js');
+  const { serviceFailure } = require('../host/retry-policy.js');
   const cause = publishAnswerError(opts);
   return Object.assign(serviceFailure(`Web resource 'contoso_/app.js' (wr-1): ${cause.message}`, { cause }), { code: 'WEB_RESOURCE_UNVERIFIED', id: 'wr-1' });
 };
@@ -1304,8 +1304,8 @@ test('retry loop: only a 429 that names the lock by its code, answered to a web-
 // a view's, a site map's, an app's (the SDK's, or the plugin's own publishAppComponents), the bulk publish — keeps the ordinary wait, as before: its next run is not
 // shown to write or read the target first, so a longer wait would only make a blind re-publish likelier to land.
 test('retry loop: a lock-refused publish whose next run is not proven to write or read its target first — a table, an app, the plugin\'s own app publish — keeps the ordinary 3, 6, 12 s', async () => {
-  const { BuildHalt } = require('../lib/entity-provision.js');
-  const { retryFrom } = require('../lib/retry-policy.js');
+  const { BuildHalt } = require('../host/entity-provision.js');
+  const { retryFrom } = require('../host/retry-policy.js');
   const bare = await throttleDriver({ failures: () => publishAnswerError() });
   assert.strictEqual(bare.attempts, 4);
   assert.deepStrictEqual(secondsOf(bare.sleeps), [3, 6, 12], `the SDK's table or app publish, refused by the lock: ${bare.sleeps}`);
@@ -1602,8 +1602,8 @@ test('a build that succeeds after a retry settles nothing: what the retry owed i
 // confirm, sdk-build.js haltOnUnconfirmedRetirements) settles nothing an earlier attempt of the same run left: no table publish and no
 // name column length, because nothing may be sent after it. It says what is left instead, and the halt says which attempt stopped.
 // Every other halt settles as before (the control).
-const { BuildHalt: StopHalt } = require(path.join(__dirname, '..', 'lib', 'entity-provision.js'));
-const { RETRY: STOP_RETRY } = require(path.join(__dirname, '..', 'lib', 'retry-policy.js'));
+const { BuildHalt: StopHalt } = require(path.join(__dirname, '..', 'host', 'entity-provision.js'));
+const { RETRY: STOP_RETRY } = require(path.join(__dirname, '..', 'host', 'retry-policy.js'));
 const STOP_FINDINGS = [{ key: 'contoso_item/main/declared item', code: 'managed-not-settled', message: 'managed form "contoso_item/main/declared item" (its retirement could not be confirmed: busy); the build stopped before writing anything, and the next build reads it again' }];
 function retirementStop({ signal = true } = {}) {
   const halt = new StopHalt('retirement of form "contoso_item/main/declared item": managed-not-settled — the build stopped before writing anything, and the next build reads it again', { phase: 'preflight', code: 'managed-not-settled', recoverable: false, retry: STOP_RETRY.NEVER });
@@ -3522,7 +3522,7 @@ test('readProvisionedLanguages never returns a non-empty list of non-LCIDs (it w
 // a build must not halt because the diagnostic returned nonsense. Asserting only on
 // readProvisionedLanguages would leave the coupling to checkProvisioned untested.
 test('a garbage provisioned-languages payload cannot halt a build', async () => {
-  const { resolveLanguageCode } = require(path.join(__dirname, '..', 'lib', 'entity-provision.js'));
+  const { resolveLanguageCode } = require(path.join(__dirname, '..', 'host', 'entity-provision.js'));
   const garbage = async () => readProvisionedLanguages(
     'https://contoso.crm.dynamics.com',
     async () => ({ status: 200, data: { RetrieveProvisionedLanguages: [null, ''] } })

@@ -44,7 +44,7 @@ const take = portsOnUse('createApplyDeps', host, HOST);
 //                            live theme readers the lease handed the verify; a lease without it (not a post lease) hands none, so the
 //                            theme check says the theme is unknown before it reads any of the theme;
 //   translationExportClient  the lease's translation export reader (build-root-leases.js translationExport, which a lease has when its
-//                            root reserved the role), shaped as the one request lib/translation-labels.js reads: the reader answers the
+//                            root reserved the role), shaped as the one request host/translation-labels.js reads: the reader answers the
 //                            export's archive bytes, the action answers that archive in base64. A lease without the reader hands none, and
 //                            the captions it would check stay unverified; they are never exported through the provision SDK instead;
 //   isolateOnly(reader)      a dashboard's tiles are read only through the lease's isolate: over a lease with none, the verify reader's
@@ -99,7 +99,7 @@ async function withGenpage(keepPrimary, lease, wanted, disposed, fn, { handOver 
 // Whether a final halt's settlement has anything to send (build-model-app.js, the halt after the last attempt): an owed publish the
 // barrier let through (a target is `[type, id, names]`, lib/sdk-build.js settleOwedPublishes), the saved-layer reads that say what a
 // build that stopped before its publish phase still holds unpublished (`tables`, read only when there is a warning to say it with), or
-// a name column length no attempt tried (lib/entity-provision.js settleOwedLengths; a halt records a length debt only for a table
+// a name column length no attempt tried (host/entity-provision.js settleOwedLengths; a halt records a length debt only for a table
 // whose spec asks a length). Zero owed publishes is not nothing to send: the saved-layer reads are sent all the same.
 const owes = ({ owed, tables, lengths, warn }) => (Array.isArray(owed) && owed.some((t) => Array.isArray(t) && t[0] && t[1]))
   || (typeof warn === 'function' && Array.isArray(tables) && tables.length > 0)
@@ -115,7 +115,7 @@ function engineBuildDeps(built, run, given) {
   const pages = (o) => !o.phases || o.phases.includes('pages');
   // The first lease that fails to open is final for the root (build-root.js withAttempt): its work never ran, and the root refuses every
   // later lease. So that failure ends the build as it is: never retried however transient it looks (`transient: false` on the error that
-  // carries it, lib/retry-policy.js judgeFailure), since a retry would ask a root that refuses it and report only that refusal. The carrier keeps
+  // carries it, host/retry-policy.js judgeFailure), since a retry would ask a root that refuses it and report only that refusal. The carrier keeps
   // the original's own fields (its phase, status, next step) for whatever reports it; a transient status among them is safe, since an
   // explicit `transient: false` decides before any status is read.
   // The carriers of those refusals are kept (`unopened`), so a halt that is one settles nothing (settleHalt): a failure inside a lease

@@ -25,6 +25,34 @@ const HOST_DIR = path.join(PLUGIN_ROOT, 'scripts', 'host');
 // Generated bundles and installed packages are not readers of the host's modules.
 const SKIPPED_DIRS = new Set(['node_modules', 'vendor', '.git']);
 
+// Modules that moved here from scripts/lib keeping the export statement their old path had: an engine module's names spread with the
+// Node pieces bound in, or the object an engine factory returns. That statement is the shape their importers were promised (and what
+// Node's CommonJS name detection offers an `import` of them), so it is kept as it was rather than written out key by key: a spread
+// follows the engine module's names as they change, and writing them out would make this check demand that every engine name
+// nobody reads through the binding be dropped — a change of surface, not of form. Each must still be one this check cannot read,
+// and must be under scripts/host, so the list cannot go stale.
+const BINDING_SHAPED = new Set([
+  'scripts/host/app-components.js',
+  'scripts/host/app-spec.js',
+  'scripts/host/content-hash.js',
+  'scripts/host/page-bindings.js',
+  'scripts/host/retry-policy.js',
+  'scripts/host/sdk-first.js',
+  'scripts/host/workspace-configuration-memory.js',
+]);
+
+// The listed modules the walk of scripts/host did not meet. An exemption outliving its module (deleted, renamed or moved back) would
+// silently exempt whatever later takes that path, so each must name a module that is there.
+function staleExemptions(listed, seen) {
+  return [...listed].filter((relative) => !seen.has(relative)).sort();
+}
+
+test('an exemption naming a module the host folder does not have is reported', () => {
+  const listed = new Set(['scripts/host/a.js', 'scripts/host/gone.js']);
+  assert.deepEqual(staleExemptions(listed, new Set(['scripts/host/a.js', 'scripts/host/b.js'])), ['scripts/host/gone.js']);
+  assert.deepEqual(staleExemptions(listed, new Set(['scripts/host/a.js', 'scripts/host/gone.js'])), []);
+});
+
 function sourcesUnder(dir, out = []) {
   if (!fs.existsSync(dir)) return out;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -92,15 +120,20 @@ test('every name a scripts/host module exports is read by another file of the pl
   // name -> the modules that export it -> whether another file reads it.
   const exported = new Map();
   const unreadable = [];
+  const seen = new Set();
   for (const file of modules) {
     const names = exportedNames(fs.readFileSync(file, 'utf8'));
-    if (names === null) { unreadable.push(path.relative(PLUGIN_ROOT, file).split(path.sep).join('/')); continue; }
+    const relative = path.relative(PLUGIN_ROOT, file).split(path.sep).join('/');
+    seen.add(relative);
+    if (BINDING_SHAPED.has(relative)) { assert.equal(names, null, `${relative} now ends with one readable module.exports object: take it off BINDING_SHAPED`); continue; }
+    if (names === null) { unreadable.push(relative); continue; }
     for (const name of names) {
       if (!exported.has(name)) exported.set(name, new Map());
       exported.get(name).set(file, false);
     }
   }
   assert.deepEqual(unreadable, [], 'each host module ends with one module.exports object this check can read');
+  assert.deepEqual(staleExemptions(BINDING_SHAPED, seen), [], 'take a module that is no longer under scripts/host off BINDING_SHAPED');
 
   const readers = [
     ...['scripts', 'engine', 'hooks', 'skills'].flatMap((dir) => sourcesUnder(path.join(PLUGIN_ROOT, dir))),

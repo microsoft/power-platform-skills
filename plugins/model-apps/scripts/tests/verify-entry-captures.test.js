@@ -13,7 +13,17 @@ const os = require('node:os');
 const path = require('node:path');
 const { captureScenario, FIXTURE } = require('./helpers/record-verify-captures.js');
 
-const { scenarios, extended } = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
+// The fixture is a history record and names each module where it was then, e.g.
+//   "read scripts/lib/<module>.js#readTranslationLabels load"
+// (the module's old path is left out of this comment on purpose: the move tool would rewrite a written-out one to where it is
+// now, and the example would no longer show an old path), so a module a recorded move took elsewhere (helpers/fold-switch.js
+// readMoves) is compared where it is now.
+const MOVES = require('./helpers/fold-switch.js').readMoves();
+const movedEvent = (event) => event.replace(/\bscripts\/[\w./-]+\.js(?=#)/g, (file) => MOVES.get(file) || file);
+const movedTable = (table) => Object.fromEntries(Object.entries(table).map(([name, events]) => [name, events.map(movedEvent)]));
+const recorded = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
+const scenarios = movedTable(recorded.scenarios);
+const extended = movedTable(recorded.extended);
 const PLUGIN = path.join(__dirname, '..', '..');
 // The fixture was recorded at a commit from before app.plan ran in the engine; since then the dispatcher makes app.plan's files port
 // (host/engine-node-host.js defaultFiles over host/build-plan-ports.js) with the defaults of every run, a verify's too. That is the

@@ -18,8 +18,8 @@ const theme = require('../../engine/features/app/app-theme.js');
 const { classifyAppShell } = require('../../engine/build/changed-only/classify.js');
 const { verifySpec } = require('../lib/verify-spec.js');
 const { readerFor } = require('../verify-model-app.js');
-const { planTeardown } = require('../lib/sdk-teardown.js');
-const { appMembershipWarnings, validateAppSpec } = require('../lib/app-spec.js');
+const { planTeardown } = require('../host/sdk-teardown.js');
+const { appMembershipWarnings, validateAppSpec } = require('../host/app-spec.js');
 const { setAppThemeFloor } = require('../../engine/managed/app-components.js');
 
 const THEME = { basePaletteColor: '#0f6cbd' };
@@ -291,7 +291,7 @@ test('the wiring loads the theme modules only for a spec that declares a theme (
     const { inOwnFolder } = require('./helpers/own-app-folder.js');
     const { runSdkBuild } = require('../lib/sdk-build.js');
     const { membershipSpec, membershipSdk } = require('./helpers/app-membership-sdk.js');
-    const { validateAppSpec, appMembershipWarnings } = require('../lib/app-spec.js');
+    const { validateAppSpec, appMembershipWarnings } = require('../host/app-spec.js');
     (async () => {
       const spec = membershipSpec();
       validateAppSpec(spec); appMembershipWarnings(spec);

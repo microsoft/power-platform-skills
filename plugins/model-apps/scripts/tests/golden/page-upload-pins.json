@@ -7,17 +7,18 @@
   "fs:readFileSync | run | bare | 2",
   "fs:readFileSync | run | module | 1",
   "fs:readFileSync | run | module | 2",
+  "host/genpage-base.js:compareWithMarker | run | module | 2",
+  "host/genpage-base.js:deployedCopyPath | run | module | 1",
+  "host/genpage-base.js:lineDelta | run | module | 2",
+  "host/genpage-base.js:pageHash | run | module | 1",
+  "host/genpage-base.js:readMarker | run | module | 1",
+  "host/genpage-base.js:readPlainText | run | module | 1",
+  "host/genpage-base.js:writeMarker | run | module | 2",
   "host/node-transport.js:nodeTransport | import | bare | 1",
+  "host/standalone-page-lease.js:withStandalonePagesLease | import | bare | 2",
   "lib/dataverse-auth.js:emitResult | import | bare | 2",
   "lib/dataverse-auth.js:parseArgs | import | bare | 1",
   "lib/dataverse-auth.js:validateFlags | import | bare | 2",
-  "lib/genpage-base.js:compareWithMarker | run | module | 2",
-  "lib/genpage-base.js:deployedCopyPath | run | module | 1",
-  "lib/genpage-base.js:lineDelta | run | module | 2",
-  "lib/genpage-base.js:pageHash | run | module | 1",
-  "lib/genpage-base.js:readMarker | run | module | 1",
-  "lib/genpage-base.js:readPlainText | run | module | 1",
-  "lib/genpage-base.js:writeMarker | run | module | 2",
   "lib/genpage-sdk.js:makeGenpageSdk | import | bare | 2",
   "lib/genpage-sdk.js:readTurnRecord | import | bare | 2",
   "lib/managed-standalone-fence.js:openStandaloneAppWriteFence | import | bare | 1",
@@ -25,7 +26,6 @@
   "lib/page-turn-store.js:appTurnStore | import | bare | 1",
   "lib/safe-fs.js:writeFileSafe | import | bare | 3",
   "lib/safe-fs.js:writeFileSafe | run | module | 3",
-  "lib/standalone-page-lease.js:withStandalonePagesLease | import | bare | 2",
   "lib/telemetry/skill-completed.js:emitSkillCompleted | import | bare | 1"
  ],
  "cases": {
@@ -597,7 +597,7 @@
     ],
     [
      "call",
-     "lib/genpage-base.js:readPlainText",
+     "host/genpage-base.js:readPlainText",
      "run+45",
      "module",
      1
@@ -620,7 +620,7 @@
     ],
     [
      "call",
-     "lib/genpage-base.js:pageHash",
+     "host/genpage-base.js:pageHash",
      "run+48",
      "module",
      1
@@ -669,14 +669,14 @@
     ],
     [
      "call",
-     "lib/genpage-base.js:pageHash",
+     "host/genpage-base.js:pageHash",
      "run+56",
      "module",
      1
     ],
     [
      "call",
-     "lib/genpage-base.js:writeMarker",
+     "host/genpage-base.js:writeMarker",
      "run+57",
      "module",
      2
@@ -1082,7 +1082,7 @@
     ],
     [
      "call",
-     "lib/genpage-base.js:readPlainText",
+     "host/genpage-base.js:readPlainText",
      "run+45",
      "module",
      1
@@ -1105,7 +1105,7 @@
     ],
     [
      "call",
-     "lib/genpage-base.js:pageHash",
+     "host/genpage-base.js:pageHash",
      "run+48",
      "module",
      1
@@ -1154,14 +1154,14 @@
     ],
     [
      "call",
-     "lib/genpage-base.js:pageHash",
+     "host/genpage-base.js:pageHash",
      "run+56",
      "module",
      1
     ],
     [
      "call",
-     "lib/genpage-base.js:writeMarker",
+     "host/genpage-base.js:writeMarker",
      "run+57",
      "module",
      2
@@ -1474,7 +1474,7 @@
     ],
     [
      "call",
-     "lib/standalone-page-lease.js:withStandalonePagesLease",
+     "host/standalone-page-lease.js:withStandalonePagesLease",
      "import",
      "bare",
      2
@@ -1793,7 +1793,7 @@
     ],
     [
      "call",
-     "lib/genpage-base.js:readPlainText",
+     "host/genpage-base.js:readPlainText",
      "run+60",
      "module",
      1
@@ -1816,7 +1816,7 @@
     ],
     [
      "call",
-     "lib/genpage-base.js:pageHash",
+     "host/genpage-base.js:pageHash",
      "run+63",
      "module",
      1
@@ -1865,14 +1865,14 @@
     ],
     [
      "call",
-     "lib/genpage-base.js:pageHash",
+     "host/genpage-base.js:pageHash",
      "run+71",
      "module",
      1
     ],
     [
      "call",
-     "lib/genpage-base.js:writeMarker",
+     "host/genpage-base.js:writeMarker",
      "run+72",
      "module",
      2
@@ -2928,7 +2928,7 @@
     ],
     [
      "call",
-     "lib/genpage-base.js:readPlainText",
+     "host/genpage-base.js:readPlainText",
      "run+49",
      "module",
      1
@@ -2951,7 +2951,7 @@
     ],
     [
      "call",
-     "lib/genpage-base.js:pageHash",
+     "host/genpage-base.js:pageHash",
      "run+52",
      "module",
      1
@@ -3000,14 +3000,14 @@
     ],
     [
      "call",
-     "lib/genpage-base.js:pageHash",
+     "host/genpage-base.js:pageHash",
      "run+60",
      "module",
      1
     ],
     [
      "call",
-     "lib/genpage-base.js:writeMarker",
+     "host/genpage-base.js:writeMarker",
      "run+61",
      "module",
      2
@@ -3395,7 +3395,7 @@
     ],
     [
      "call",
-     "lib/standalone-page-lease.js:withStandalonePagesLease",
+     "host/standalone-page-lease.js:withStandalonePagesLease",
      "import",
      "bare",
      2
@@ -3690,7 +3690,7 @@
     ],
     [
      "call",
-     "lib/genpage-base.js:readPlainText",
+     "host/genpage-base.js:readPlainText",
      "run+56",
      "module",
      1
@@ -3713,7 +3713,7 @@
     ],
     [
      "call",
-     "lib/genpage-base.js:pageHash",
+     "host/genpage-base.js:pageHash",
      "run+59",
      "module",
      1
@@ -3762,14 +3762,14 @@
     ],
     [
      "call",
-     "lib/genpage-base.js:pageHash",
+     "host/genpage-base.js:pageHash",
      "run+67",
      "module",
      1
     ],
     [
      "call",
-     "lib/genpage-base.js:writeMarker",
+     "host/genpage-base.js:writeMarker",
      "run+68",
      "module",
      2
@@ -4234,7 +4234,7 @@
     ],
     [
      "call",
-     "lib/standalone-page-lease.js:withStandalonePagesLease",
+     "host/standalone-page-lease.js:withStandalonePagesLease",
      "import",
      "bare",
      2
@@ -4680,7 +4680,7 @@
     ],
     [
      "call",
-     "lib/genpage-base.js:readPlainText",
+     "host/genpage-base.js:readPlainText",
      "run+83",
      "module",
      1
@@ -4703,7 +4703,7 @@
     ],
     [
      "call",
-     "lib/genpage-base.js:pageHash",
+     "host/genpage-base.js:pageHash",
      "run+86",
      "module",
      1
@@ -4752,14 +4752,14 @@
     ],
     [
      "call",
-     "lib/genpage-base.js:pageHash",
+     "host/genpage-base.js:pageHash",
      "run+94",
      "module",
      1
     ],
     [
      "call",
-     "lib/genpage-base.js:writeMarker",
+     "host/genpage-base.js:writeMarker",
      "run+95",
      "module",
      2
@@ -4939,7 +4939,7 @@
     ],
     [
      "call",
-     "lib/genpage-base.js:writeMarker",
+     "host/genpage-base.js:writeMarker",
      "run+124",
      "module",
      2
@@ -5150,7 +5150,7 @@
     ],
     [
      "call",
-     "lib/genpage-base.js:readMarker",
+     "host/genpage-base.js:readMarker",
      "run+2",
      "module",
      1
@@ -5241,7 +5241,7 @@
     ],
     [
      "call",
-     "lib/standalone-page-lease.js:withStandalonePagesLease",
+     "host/standalone-page-lease.js:withStandalonePagesLease",
      "import",
      "bare",
      2
@@ -5440,7 +5440,7 @@
     ],
     [
      "call",
-     "lib/genpage-base.js:readMarker",
+     "host/genpage-base.js:readMarker",
      "run+43",
      "module",
      1
@@ -5463,7 +5463,7 @@
     ],
     [
      "call",
-     "lib/genpage-base.js:compareWithMarker",
+     "host/genpage-base.js:compareWithMarker",
      "run+46",
      "module",
      2
@@ -5728,7 +5728,7 @@
     ],
     [
      "call",
-     "lib/genpage-base.js:readPlainText",
+     "host/genpage-base.js:readPlainText",
      "run+90",
      "module",
      1
@@ -5751,7 +5751,7 @@
     ],
     [
      "call",
-     "lib/genpage-base.js:pageHash",
+     "host/genpage-base.js:pageHash",
      "run+93",
      "module",
      1
@@ -5800,14 +5800,14 @@
     ],
     [
      "call",
-     "lib/genpage-base.js:pageHash",
+     "host/genpage-base.js:pageHash",
      "run+101",
      "module",
      1
     ],
     [
      "call",
-     "lib/genpage-base.js:writeMarker",
+     "host/genpage-base.js:writeMarker",
      "run+102",
      "module",
      2
@@ -6164,7 +6164,7 @@
     ],
     [
      "call",
-     "lib/genpage-base.js:readMarker",
+     "host/genpage-base.js:readMarker",
      "run+2",
      "module",
      1
@@ -6255,7 +6255,7 @@
     ],
     [
      "call",
-     "lib/standalone-page-lease.js:withStandalonePagesLease",
+     "host/standalone-page-lease.js:withStandalonePagesLease",
      "import",
      "bare",
      2
@@ -6454,7 +6454,7 @@
     ],
     [
      "call",
-     "lib/genpage-base.js:readMarker",
+     "host/genpage-base.js:readMarker",
      "run+43",
      "module",
      1
@@ -6477,21 +6477,21 @@
     ],
     [
      "call",
-     "lib/genpage-base.js:compareWithMarker",
+     "host/genpage-base.js:compareWithMarker",
      "run+46",
      "module",
      2
     ],
     [
      "call",
-     "lib/genpage-base.js:lineDelta",
+     "host/genpage-base.js:lineDelta",
      "run+47",
      "module",
      2
     ],
     [
      "call",
-     "lib/genpage-base.js:deployedCopyPath",
+     "host/genpage-base.js:deployedCopyPath",
      "run+48",
      "module",
      1
@@ -6696,7 +6696,7 @@
     ],
     [
      "call",
-     "lib/genpage-base.js:readMarker",
+     "host/genpage-base.js:readMarker",
      "run+2",
      "module",
      1
@@ -6787,7 +6787,7 @@
     ],
     [
      "call",
-     "lib/standalone-page-lease.js:withStandalonePagesLease",
+     "host/standalone-page-lease.js:withStandalonePagesLease",
      "import",
      "bare",
      2
@@ -7244,7 +7244,7 @@
     ],
     [
      "call",
-     "lib/genpage-base.js:readPlainText",
+     "host/genpage-base.js:readPlainText",
      "run+86",
      "module",
      1
@@ -7267,7 +7267,7 @@
     ],
     [
      "call",
-     "lib/genpage-base.js:pageHash",
+     "host/genpage-base.js:pageHash",
      "run+89",
      "module",
      1
@@ -7316,14 +7316,14 @@
     ],
     [
      "call",
-     "lib/genpage-base.js:pageHash",
+     "host/genpage-base.js:pageHash",
      "run+97",
      "module",
      1
     ],
     [
      "call",
-     "lib/genpage-base.js:writeMarker",
+     "host/genpage-base.js:writeMarker",
      "run+98",
      "module",
      2
@@ -7745,7 +7745,7 @@
     ],
     [
      "call",
-     "lib/standalone-page-lease.js:withStandalonePagesLease",
+     "host/standalone-page-lease.js:withStandalonePagesLease",
      "import",
      "bare",
      2
@@ -8441,7 +8441,7 @@
     ],
     [
      "call",
-     "lib/standalone-page-lease.js:withStandalonePagesLease",
+     "host/standalone-page-lease.js:withStandalonePagesLease",
      "import",
      "bare",
      2

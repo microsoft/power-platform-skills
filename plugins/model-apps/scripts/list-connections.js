@@ -6,11 +6,11 @@
 // Business Application Platform, with an Azure CLI token for the Power Apps service)
 // for an environment in the Public cloud. Where the SDK has no route — an environment in
 // the Test cloud or any other (the plugin decides this from the host before asking the SDK,
-// and asks PAC at once: lib/sdk-first.js says why the SDK is given no client for the
+// and asks PAC at once: host/sdk-first.js says why the SDK is given no client for the
 // Test cloud), a service that has been switched off (HTTP 410), a token the service
 // refused (401 or 403), no Power Apps token to be had — the connections come from PAC
 // instead (`pac connection list --environment <envUrl>`, parsed below) and the output
-// says so; lib/sdk-first.js holds the rule and its codes. Any other
+// says so; host/sdk-first.js holds the rule and its codes. Any other
 // failure of the SDK's read is a failure of this script, never answered by PAC.
 // connectionreferences come from Dataverse because the GenPage runtime binds
 // config.json connectorBindings[].logicalName to those rows.
@@ -39,7 +39,7 @@ const {
   emitResult,
   requireDataverseOrigin,
 } = require('./lib/dataverse-auth');
-const { sdkFirst, connectivity } = require('./lib/sdk-first.js');
+const { sdkFirst, connectivity } = require('./host/sdk-first.js');
 const { PAC_READ_TIMEOUT_MS, PAC_BANNER, LINE_BREAK, LEFTOVER_ADVICE, pacErrorText, stopClaim } = require('./lib/pac-fallback.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { nodeTransport } = require('./host/node-transport.js');
@@ -325,13 +325,13 @@ function pacFailureMessage(pac) {
 }
 
 // The connections as `pac connection list` shows them: the path this script has always had — run PAC, refuse output it cannot read, parse what
-// it can. It is the FALLBACK now, reached only when the SDK's read is refused in a way lib/sdk-first.js names (see main).
+// it can. It is the FALLBACK now, reached only when the SDK's read is refused in a way host/sdk-first.js names (see main).
 //
 // `--environment` pins the listing to the environment this script was asked about. Without it pac answers for the ACTIVE organization of its auth profile, which is
 // not necessarily that one: measured, a pac whose active organization was another environment listed that environment's connections, and the script printed them as
 // the connections of `env` (an import that bound one of them then failed in the platform, which could not find the connection in the environment it was imported into).
 //
-// `refusal` is why PAC is asked at all — the SDK's `{ code, message }` (lib/sdk-first.js). A failure of PAC keeps it on the error, as connector.js and solution-settings.js keep theirs, and
+// `refusal` is why PAC is asked at all — the SDK's `{ code, message }` (host/sdk-first.js). A failure of PAC keeps it on the error, as connector.js and solution-settings.js keep theirs, and
 // `failureLine` prints it: PAC read alone would send a maker to repair a PAC they never chose to depend on, for a route (a Test-cloud environment, a token the service refused) that is the
 // real reason.
 async function listConnectionsWithPac(env, refusal = null) {
@@ -356,7 +356,7 @@ async function listConnectionsWithPac(env, refusal = null) {
 }
 
 // What a failure prints: one `ok: false` line — `error`, and the error's `code` when it has one — and `emitResult` writes the message on stderr as well. An SDK error always has a code
-// (CONNECTION_ERROR for an HTTP status, CONNECTIVITY_RESPONSE_UNREADABLE for an answer it cannot read, …), and lib/sdk-first.js throws it unchanged; a `pac` failure, an origin that is not a
+// (CONNECTION_ERROR for an HTTP status, CONNECTIVITY_RESPONSE_UNREADABLE for an answer it cannot read, …), and host/sdk-first.js throws it unchanged; a `pac` failure, an origin that is not a
 // Dataverse one and a refused read of the connection references are plain errors, which say what failed in their message and have none. The code is the error's own property, never
 // read out of a message. A failure of `pac` carries, as `connectionsFallback` — the key a listing `pac` gave uses — the SDK's reason for asking `pac` (listConnectionsWithPac), when it has one.
 function failureLine(error) {
@@ -371,7 +371,7 @@ function failureLine(error) {
 }
 
 // The environment's connections as rows (connectionRowFromSdk's shape): the SDK's read, or `pac connection list` when the SDK refuses
-// (lib/sdk-first.js), answered as sdkFirst answers ({ source, value[, fallback, warnings] }). One definition for every reader of them:
+// (host/sdk-first.js), answered as sdkFirst answers ({ source, value[, fallback, warnings] }). One definition for every reader of them:
 // this script, a build's proof of a connection reference's binding (build-model-app.js) and a managed download's (download-model-app.js),
 // so a download cannot call a reference bound on connections a rebuild would not see. `env` is a validated Dataverse origin; `deps` goes to sdkFirst (a download hands its process end in).
 async function readConnections(env, deps = {}) {

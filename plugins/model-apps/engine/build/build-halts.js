@@ -156,7 +156,7 @@ function stoppedAfterEarlierAttempts(err, attempt, owedPublishes, owedLengths, w
 // customization lock, concurrent-op guard, SQL timeout, "try again later". What the build or the maker named
 // is never read: a halt's message quotes views, roles, personas, flows, pages, paths and the workspace's
 // folder. So the decision is made from the STRUCTURE of the failure first, and the plugin's own text is out of
-// it — lib/retry-policy.js holds the rule (`judgeFailure`), and tests/halt-retry-policy.test.js holds every
+// it — host/retry-policy.js holds the rule (`judgeFailure`), and tests/halt-retry-policy.test.js holds every
 // halt the build raises to a policy of its own. A failure that says it must not be retried (`transient: false`
 // anywhere along its causes) or that the SDK or the plugin types as a refusal (VALIDATION_ERROR,
 // VERSION_CONFLICT, a file system error) is never retried, whatever it quotes.
@@ -164,7 +164,7 @@ function stoppedAfterEarlierAttempts(err, attempt, owedPublishes, owedLengths, w
 // deliberately NOT used here.
 //
 // `spec` (optional) enables the one condition that depends on what the build itself creates — the lag of a
-// column the spec declares (see MISSING_ATTRIBUTE_CODES in lib/retry-policy.js). Without it that condition never
+// column the spec declares (see MISSING_ATTRIBUTE_CODES in host/retry-policy.js). Without it that condition never
 // fires, so a caller that passes no spec gets exactly the classification it always had.
 function isTransientHalt(err, { spec } = {}) {
   if (!err) return false;
@@ -194,7 +194,7 @@ function backoffMs(attempt, random) {
   return Math.min(30000, 3000 * Math.pow(2, attempt - 1)) + Math.floor(random() * 1000);
 }
 
-// The wait before the next run after a web-resource publish the customization lock refused (lib/retry-policy.js, publishLockRefusalOf): ~30 s, 60 s, 90 s, with the same jitter. The
+// The wait before the next run after a web-resource publish the customization lock refused (host/retry-policy.js, publishLockRefusalOf): ~30 s, 60 s, 90 s, with the same jitter. The
 // lock is held for as long as the operation that holds it runs — a solution import, another publish — which is a minute and more, so the ordinary backoff spent all
 // three runs while it was still held (#848). The runs are the same three: only the wait before each is longer. 180 s in all, inside the five-minute budget a run
 // allows itself for waiting out a throttle (engine/transport/throttle-budget.js), which a 429 draws from.

@@ -217,7 +217,7 @@ test('a composition that hands no page backend or theme maker still builds what 
 // to the library's own functions here, and the observer's own use to the command states' tests.
 test('an attempt\'s default barrier is made by the maker its composition hands, once per attempt, and only when the options hand none', async () => {
   const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-  const { createCommandStatePublicationObserver } = require('../lib/command-state-run.js');
+  const { createCommandStatePublicationObserver } = require('../host/command-state-run.js');
   assert.deepEqual([sdkBuild.nodeWriterDefaults.publicationBarrier, sdkBuild.nodeWriterDefaults.commandStateObserver], [createPublicationBarrier, createCommandStatePublicationObserver]);
   assert.ok(Object.isFrozen(sdkBuild.nodeWriterDefaults));
   for (const entry of ['ambient', 'engine']) {

@@ -1,7 +1,7 @@
 'use strict'; // @test area=build layer=unit kind=pin
 // What lib/verify-spec.js takes from the host and when, pinned from the code before the pass moved into the engine:
-//   extractNavTargets, strayPageRefs   lib/pageref-resolver.js's, taken when verify-spec.js loads;
-//   webResourceContentState            lib/web-resource-content.js's, taken when verify-spec.js loads;
+//   extractNavTargets, strayPageRefs   host/pageref-resolver.js's, taken when verify-spec.js loads;
+//   webResourceContentState            host/web-resource-content.js's, taken when verify-spec.js loads;
 //   proveAppOverride                   lib/ai-app-settings.js's, taken when verify-spec.js loads;
 //   stableViewIdentityFor              lib/creates-stable-build.js's, read where a pass first needs it, every pass.
 // A function replaced on its module BEFORE verify-spec.js loads is the one the pass calls, and it is called bare (no receiver); one
@@ -17,15 +17,15 @@ const { replay } = require('../../engine/tests/helpers/verify-goldens-replay.js'
 const FIXTURE = path.join(__dirname, 'golden', 'verify-spec-goldens.json.gz');
 const { records } = JSON.parse(zlib.gunzipSync(fs.readFileSync(FIXTURE)).toString('utf8'));
 const VERIFY = require.resolve('../lib/verify-spec.js');
-const lib = (name) => require(`../lib/${name}`);
+const lib = (name) => require(`../${name}`);
 
 const smallest = (pred) => records.filter(pred).sort((a, b) => JSON.stringify(a).length - JSON.stringify(b).length)[0];
 const portCalled = (p) => (r) => r.ports.some((x) => x.p === p) && !r.opts?.appDir;
 const CASES = [
-  { module: 'pageref-resolver.js', name: 'extractNavTargets', rec: smallest(portCalled('pageRefs.extractNavTargets')) },
-  { module: 'pageref-resolver.js', name: 'strayPageRefs', rec: smallest(portCalled('pageRefs.strayPageRefs')) },
-  { module: 'web-resource-content.js', name: 'webResourceContentState', rec: smallest(portCalled('webResources.contentState')) },
-  { module: 'ai-app-settings.js', name: 'proveAppOverride', rec: smallest((r) => r.calls.some((c) => c.k === 'retrieveSetting')) },
+  { module: 'host/pageref-resolver.js', name: 'extractNavTargets', rec: smallest(portCalled('pageRefs.extractNavTargets')) },
+  { module: 'host/pageref-resolver.js', name: 'strayPageRefs', rec: smallest(portCalled('pageRefs.strayPageRefs')) },
+  { module: 'host/web-resource-content.js', name: 'webResourceContentState', rec: smallest(portCalled('webResources.contentState')) },
+  { module: 'lib/ai-app-settings.js', name: 'proveAppOverride', rec: smallest((r) => r.calls.some((c) => c.k === 'retrieveSetting')) },
 ];
 
 function freshVerify() {
@@ -80,7 +80,7 @@ test('stableViewIdentityFor is read where each pass first needs it, and called b
   const rec = smallest((r) => r.ports.some((x) => x.p === 'stableViewIdentityFor'));
   assert.ok(rec, 'a golden pass calls stableViewIdentityFor');
   const { verifySpec } = freshVerify();
-  const stable = lib('creates-stable-build.js');
+  const stable = lib('lib/creates-stable-build.js');
   await withSpy(stable, 'stableViewIdentityFor', async (first) => {
     await sameReport(verifySpec, rec);
     assert.ok(first.length > 0);

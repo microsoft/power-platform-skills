@@ -17,7 +17,7 @@ const { createEngine, CAPABILITIES } = require('../../engine/index.js');
 const { OPERATIONS } = require('../../engine/operations/registry.js');
 const { CONFIGURATION_RECOVER_PORTS } = require('../../engine/contract/configuration-recover-ports.js');
 const { createConfigurationRecoveryRun } = require('../../engine/features/configuration/configuration-recovery-run.js');
-const { pluginVersion } = require('../lib/app-spec.js');
+const { pluginVersion } = require('../host/app-spec.js');
 const { createNodeUrl } = require('../host/node/url.js');
 // The recovery command line registers the host the operation runs over as it loads.
 require('../configuration-recovery.js');

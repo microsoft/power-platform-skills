@@ -3,7 +3,7 @@
 // downloaded persona — share readers and projections with the build (the dashboard, form and role lookups, the view projection, the
 // business-rule and BPF filters, the BPF and persona-role mappings, mapLimit). They take them from the modules those live in, never
 // from lib/sdk-build.js: a reader that loads the build engine for a filter is tied to the whole build and sits in its require cycle.
-// verify-spec does not load the table provisioning (lib/entity-provision.js) either: the two answers it reads from there (whether a
+// verify-spec does not load the table provisioning (host/entity-provision.js) either: the two answers it reads from there (whether a
 // column's visualization is unsupported, and the language code) live in modules of their own.
 // Held by the require graph of helpers/architecture.js, where every require counts: one inside a function like one at the top of a
 // file, under any name, beside any other.
@@ -16,7 +16,7 @@ const arch = require('./helpers/architecture');
 
 const BUILD = 'scripts/lib/sdk-build.js';
 // The table provisioning is its Node binding and the engine's half the binding hands its ports to.
-const PROVISION = ['scripts/lib/entity-provision.js', 'engine/features/tables/entity-provision.js'];
+const PROVISION = ['scripts/host/entity-provision.js', 'engine/features/tables/entity-provision.js'];
 
 // The modules `start` requires directly through which `target` can be reached (`target` itself when it is required directly).
 // Empty when `start` never reaches it, however indirectly.
@@ -99,7 +99,7 @@ test('the check bites: a lazy require, a direct one, an aliased one beside an al
 const READERS = [
   'scripts/lib/verify-spec.js',
   'scripts/verify-model-app.js',
-  'scripts/lib/sdk-teardown.js',
+  'scripts/host/sdk-teardown.js',
   'scripts/lib/rule-settlement.js',
   'scripts/lib/bpf-settlement.js',
   'engine/features/app/persona-restore.js',

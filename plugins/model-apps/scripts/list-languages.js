@@ -7,7 +7,7 @@
 //
 // The SDK's `getEnvironmentLanguages()` answers LCIDs only: three read-only GETs through the org client, in the order
 // base, provisioned, available — nothing cached, nothing written, no workspace used. Culture codes and the
-// right-to-left flag are the host's to map (lib/lcid-cultures.js); an LCID that table does not name stays numeric,
+// right-to-left flag are the host's to map (host/lcid-cultures.js); an LCID that table does not name stays numeric,
 // has no code or direction, and is reported in `unmapped` — never guessed.
 //
 // The read is strict. An answer the SDK cannot read as a list of languages fails with `ENVIRONMENT_LANGUAGES_UNREADABLE`
@@ -42,7 +42,7 @@
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
 const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
-const { languageName } = require('./lib/lcid-cultures.js');
+const { languageName } = require('./host/lcid-cultures.js');
 const { runReadOperation } = require('./host/read-operation.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 

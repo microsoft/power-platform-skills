@@ -91,7 +91,7 @@ test('each spec operation reads the spec it is handed and changes nothing in it,
 });
 
 test('the host stock page-file check, which the engine hands its frozen snapshot, reads a deeply frozen spec and answers as on a mutable one', () => {
-  const { appSourceFileErrors } = require('../lib/content-hash.js');
+  const { appSourceFileErrors } = require('../host/content-hash.js');
   const deepFreeze = (value) => { if (value !== null && typeof value === 'object') { Object.values(value).forEach(deepFreeze); Object.freeze(value); } return value; };
   const appDir = path.join(__dirname, 'fixtures', 'no-such-app-folder');
   let checked = 0;

@@ -228,7 +228,7 @@ test('engine route: the compat adapter hands the idle timeout to the socket, a p
 
 // --- The compat GET's Power Apps credential, read off the event loop and ended with the invocation ------------------------------
 //
-// On the engine route the compat GET's token is read the way today's route reads it (lib/sdk-first.js: getPowerAppsTokenAsync), so
+// On the engine route the compat GET's token is read the way today's route reads it (host/sdk-first.js: getPowerAppsTokenAsync), so
 // the event loop keeps running while the Azure CLI does, and an interrupt is not deferred until the CLI's own timeout. These tests run
 // the REAL helper (lib/dataverse-auth.js) against a stand-in `az` on PATH: a node program that records its pid, starts a child of its
 // own that holds its output pipe (as the Azure CLI's Python does under az.cmd), waits `hold` ms — its own bounded watchdog, so a run

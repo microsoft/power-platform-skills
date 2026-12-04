@@ -20,8 +20,8 @@ const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
 const { makeAppComponentScope } = require('./app-component-scope.js');
 const { makeTempWorkspace } = require('./temp-workspace.js');
-const { withCause } = require('./retry-policy.js');
-const { mergeBindings } = require('./page-bindings.js');
+const { withCause } = require('../host/retry-policy.js');
+const { mergeBindings } = require('../host/page-bindings.js');
 // A caller-held page turn id: the complete request it is bound to (lib/page-turn-intent.js) and the caller's store of those bindings (lib/page-turn-store.js).
 const { normalizeTurnId, normalizeTurnRequest, hashEffectiveInputs, makeTurnRecord, validateTurnRecord, turnDifference } = require('./page-turn-intent.js');
 const { makeTurnBindingStore } = require('./page-turn-store.js');
@@ -82,7 +82,7 @@ const backend = createGenpageBackend({
     },
     cliFailure: () => require('./cli-failure.js'),
     appComponents: () => {
-      const appComponentsExports = require('./app-components.js');
+      const appComponentsExports = require('../host/app-components.js');
       return {
         get currentAppLayer() { return appComponentsExports.currentAppLayer; },
         get appComponentRows() { return appComponentsExports.appComponentRows; },

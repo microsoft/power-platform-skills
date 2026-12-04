@@ -251,7 +251,7 @@ test('a non-Main form is addressed by its own identity, not the entity default',
 // assignment is offered to EVERY role, so a malformed or empty assignment REMOVES access rather than
 // failing to add it. They are therefore hard errors, not warnings.
 
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 const errorsFor = (securityRoles, mutate) => {
   const spec = specWithFormRoles(securityRoles);
   if (mutate) mutate(spec);

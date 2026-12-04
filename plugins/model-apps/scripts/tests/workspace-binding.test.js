@@ -41,7 +41,7 @@ const { engineAnswer } = require('./helpers/engine-answer.js');
 const { withPlanHostMakerSdk, withPlanHostSocket } = require('./helpers/plan-host-maker-sdk.js');
 const { scriptsMatching } = require('./helpers/production-scripts.js');
 const { pastTransientRefusal } = require('./helpers/transient-fs.js');
-const { isWorkspaceOrgMismatch, workspaceBindingError, workspaceBindingNote } = require('../lib/workspace-binding.js');
+const { isWorkspaceOrgMismatch, workspaceBindingError, workspaceBindingNote } = require('../host/workspace-binding.js');
 const { recordPageCreation } = require('../lib/page-ownership-records.js');
 const { workspaceParent } = require('../lib/temp-workspace.js');
 
@@ -375,12 +375,12 @@ for (const [what, add] of Object.entries(SOMETHING_SAVED)) {
 // written, which the plugin asks for its manifest and nothing else.
 function probeFor(dir, instanceUrl) {
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
-  const { readOnlyWorkspaceStorage } = require('../lib/workspace-binding.js');
+  const { readOnlyWorkspaceStorage } = require('../host/workspace-binding.js');
   return createMakerSdk({ workspaceStorage: readOnlyWorkspaceStorage(createNodeWorkspaceStorage(dir)), instanceUrl, httpClient: inertClient() });
 }
 
 test('the dry run\'s probe is made read-only, disposed once asked, and gives no note when it cannot even be made', async () => {
-  const { probeWorkspaceBindingNote } = require('../lib/workspace-binding.js');
+  const { probeWorkspaceBindingNote } = require('../host/workspace-binding.js');
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
   const empty = tempDir('binding-probe-');
   const disposed = [];
@@ -398,7 +398,7 @@ test('the dry run\'s probe is made read-only, disposed once asked, and gives no 
 });
 
 test('an apply that stops before it opens the app folder asks the folder for the halt it would meet there, writing nothing and sending nothing', async () => {
-  const { probeWorkspaceBindingError } = require('../lib/workspace-binding.js');
+  const { probeWorkspaceBindingError } = require('../host/workspace-binding.js');
   const real = require(FACTORY);
   const requests = [];
   const disposed = [];
@@ -626,7 +626,7 @@ function loadBuild(argv, { requests = [], sdkTempDirs = [], answer = null } = {}
     env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
     requires: {
       './lib/dataverse-auth.js': { ...authCli.exports, preflightAuth: async () => ({ ok: true }) },
-      './lib/entity-provision.js': { resolveAuthoringLanguage: async () => 1033 },
+      './host/entity-provision.js': { resolveAuthoringLanguage: async () => 1033 },
       './lib/sdk-http-client.js': { createAzHttpClient: () => inertClient(requests), SQL_DEADLOCK_VICTIM: /Sql Number: 1205/ },
       './lib/maker-sdk.js': makerSdk,
       ...answered.host().modules,
@@ -832,8 +832,8 @@ test('a dry run from a folder that belongs to its own environment says nothing a
 });
 
 test('a dry run still reports what changed since the last apply, from the folder\u2019s baseline, without opening the folder', async () => {
-  const { writeBaseline } = require('../lib/deployed-baseline.js');
-  const { migrateAppSpec } = require('../lib/app-spec.js');
+  const { writeBaseline } = require('../host/deployed-baseline.js');
+  const { migrateAppSpec } = require('../host/app-spec.js');
   const { appUniqueName } = require('../lib/sdk-build.js');
   const app = appFolder();
   const spec = migrateAppSpec(JSON.parse(fs.readFileSync(app.spec, 'utf8')));
@@ -1045,7 +1045,7 @@ test('the same environment spelled differently is not a mismatch', async () => {
 
 test('build --apply opens a folder that belongs to its environment although a saved copy in it is corrupt: that is no halt for a manifest', async () => {
   // Opening a workspace parses its manifest and nothing else, so a corrupt saved copy is not met here — which is what makes the
-  // parser's error name enough to recognize a corrupt MANIFEST (lib/workspace-binding.js): nothing asked of a workspace at this
+  // parser's error name enough to recognize a corrupt MANIFEST (host/workspace-binding.js): nothing asked of a workspace at this
   // point can throw it for a copy. The SDK meets the copy when it first reads it, later in the build.
   for (const damage of [{ copy: '{"name": "Support' }, { meta: '{"etag":' }]) {
     const app = appFolder();
@@ -1125,8 +1125,8 @@ test('verify does not bind a folder that has no workspace yet to the environment
 });
 
 test('verify still reads the build\u2019s baseline from the folder, for the environment it describes', async () => {
-  const { writeBaseline } = require('../lib/deployed-baseline.js');
-  const { migrateAppSpec } = require('../lib/app-spec.js');
+  const { writeBaseline } = require('../host/deployed-baseline.js');
+  const { migrateAppSpec } = require('../host/app-spec.js');
   const { appUniqueName } = require('../lib/sdk-build.js');
   const app = appFolder();
   const spec = migrateAppSpec(JSON.parse(fs.readFileSync(app.spec, 'utf8')));

@@ -132,7 +132,7 @@ const tablesPublishXml = (names) => `<importexportxml><entities>${names.map((t) 
 // the client alone (lib/sdk-http-client.js; see engine/codec/publish-xml.js). A refusal's platform text, when it gives one, is kept: `{ "error": { "code": "0x80040217", "message": "..." } }`.
 // `facts: true` adds `facts` to a failure: the answer's status, its `error.code` and a thrown failure's `code`, as they came and UNCHECKED. A caller
 // that must not print the platform's text (a build with commandStates) words the failure from them alone, through a formatter that checks each
-// (lib/command-state-contract.js serviceAnswerText). Without it the answer is exactly what it always was.
+// (host/command-state-contract.js serviceAnswerText). Without it the answer is exactly what it always was.
 async function publishTablesXml(client, tables, { facts = false } = {}) {
   const names = Array.isArray(tables) ? tables : [];
   if (!names.length) return { ok: true };

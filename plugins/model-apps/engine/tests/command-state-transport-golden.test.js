@@ -3,7 +3,7 @@
 // refusal), which reads, continuations and row writes it sends or refuses and what it sends, and which sends the raw client makes exactly
 // once — and so must the vocabulary it speaks (bars, row versions, reasons and their codes, row ids, its error). Every case of
 // helpers/command-state-transport-cases.js gives the answer recorded in fixtures/command-state-transport.json, which was captured from
-// scripts/lib/command-state-transport.js and scripts/lib/command-state-contract.js before anything moved; its `edges` were recorded later
+// scripts/lib/command-state-transport.js and scripts/host/command-state-contract.js before anything moved; its `edges` were recorded later
 // the same way, from that library before its split (commit 0b7fbc20b).
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -21,14 +21,14 @@ test('the recording covers accepted and refused roots, reads, continuations and 
   assert.ok(recorded.vocabulary.codes.length > 150, 'every reason alone and every pair');
 });
 
-test('scripts/lib/command-state-contract.js says the recorded vocabulary', () => {
-  assert.deepEqual(JSON.parse(runCommandStateVocabularyCases(require('../../scripts/lib/command-state-contract.js'))), recorded.vocabulary);
+test('scripts/host/command-state-contract.js says the recorded vocabulary', () => {
+  assert.deepEqual(JSON.parse(runCommandStateVocabularyCases(require('../../scripts/host/command-state-contract.js'))), recorded.vocabulary);
 });
 
 test('engine/contract/command-state-contract.js says the recorded vocabulary, and the library re-exports its very values', () => {
   const engine = require('../contract/command-state-contract.js');
   assert.deepEqual(JSON.parse(runCommandStateVocabularyCases(engine)), recorded.vocabulary);
-  const lib = require('../../scripts/lib/command-state-contract.js');
+  const lib = require('../../scripts/host/command-state-contract.js');
   for (const name of ['BAR_BY_LOCATION', 'UNSUPPORTED_BAR', 'ROW_VERSION', 'REASONS', 'CODE_BY_REASON', 'codeForReasons', 'guidOf', 'CommandStateError']) {
     assert.equal(lib[name], engine[name], `scripts/lib re-exports the engine's ${name}`);
   }

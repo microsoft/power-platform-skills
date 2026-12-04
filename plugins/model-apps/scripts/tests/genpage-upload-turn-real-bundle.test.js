@@ -9,7 +9,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
 const { main: upload } = require('../genpage-upload.js');
-const genpageBase = require('../lib/genpage-base.js');
+const genpageBase = require('../host/genpage-base.js');
 const { readMarker, markerPath } = genpageBase;
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE, appTransport, APP_ID, APP_EXISTING_PAGE_ID } = require('./helpers/fake-genpage-server.js');
 

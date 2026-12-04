@@ -1,5 +1,5 @@
 'use strict';
-// The run guard of one teardown (lib/sdk-teardown.js runTeardown): a single run-scoped object, pure state, through which the runner
+// The run guard of one teardown (host/sdk-teardown.js runTeardown): a single run-scoped object, pure state, through which the runner
 // does everything effectful. It makes the stop rule (engine/teardown/delete-outcomes.js) true by construction instead of at each call
 // site: once a survivor is recorded, nothing the runner still reaches can send, read or write.
 //
@@ -8,7 +8,7 @@
 //                      bookkeeping and evidence writes, the managed fence's read. Before a stop it calls fn() and returns what fn
 //                      returns, synchronously — the very value or promise, so the guard adds no promise turn and reorders nothing
 //                      (scripts/tests/teardown-run-guard.test.js measures that). After the stop it runs nothing and returns STOPPED.
-//                      scripts/tests/teardown-run-guard.test.js also scans lib/sdk-teardown.js for an effectful call outside it.
+//                      scripts/tests/teardown-run-guard.test.js also scans host/sdk-teardown.js for an effectful call outside it.
 //   stop(rows)         records the survivor rows — { step, id, outcome, cause } — and latches. It is the FIRST thing done on meeting
 //                      a survivor, before any bookkeeping or I/O, so an error thrown after or during the stop can never replace or
 //                      drop it: later stops append (deduplicated), nothing removes a row, and the run's result is built from
@@ -85,7 +85,7 @@ function createRunGuard({ handlers = {} } = {}) {
 }
 
 // The tables whose delete removes a step's rows with them: a component of one table names it; a relationship to its own table is
-// held by it (`heldBy … 'itself'`, lib/sdk-teardown.js planTeardown); any other relationship may be removed with either of its tables,
+// held by it (`heldBy … 'itself'`, host/sdk-teardown.js planTeardown); any other relationship may be removed with either of its tables,
 // so it waits for none ('*'). The app, its pages, dashboards, roles, web resources, global choices and the solution go with no table.
 function cascadingTables(step) {
   const t = (step && step.target) || {};
@@ -106,7 +106,7 @@ function orderRefusal(step, table) {
 }
 
 // The plan a run with this guard follows, or { refusal } when it cannot be followed safely. A self-referencing 1:N is planned after its
-// table on purpose (the platform refuses it before, while the table's own form uses its lookup — lib/sdk-teardown.js planTeardown):
+// table on purpose (the platform refuses it before, while the table's own form uses its lookup — host/sdk-teardown.js planTeardown):
 // guarded, it can be deleted neither before its table nor after it, so the plan is refused instead of run as `table → relationship`.
 // A table the spec reuses (`existing: true`) is never deleted, and holds nothing back.
 function planFor(plan, guard) {
@@ -119,7 +119,7 @@ function planFor(plan, guard) {
       && (tables.includes('*') || tables.includes(String(p.target.logical).toLowerCase())));
     if (before) return { plan, refusal: orderRefusal(step, before) };
   }
-  // The evidence clean-up — the page manifest, the web resource named as a genpage step's `manifestName` (lib/sdk-teardown.js keeps it
+  // The evidence clean-up — the page manifest, the web resource named as a genpage step's `manifestName` (host/sdk-teardown.js keeps it
   // by that name too) — moved after the last step, so it runs only in a run no survivor stopped.
   const manifests = new Set(plan.filter((p) => p.kind === 'genpage').map((p) => String(p.target.manifestName).toLowerCase()));
   const isEvidence = (p) => p.kind === 'webResource' && manifests.has(String(p.target.name).toLowerCase());
@@ -127,7 +127,7 @@ function planFor(plan, guard) {
 }
 
 // The kinds whose deletes are guarded on an SDK whose remote deletes are (engine/compat/push-result.js guardedDeletesOf): the
-// command line's runner gives each its guarded handler (lib/sdk-teardown.js teardownHandlers), and the engine's preview, which has no
+// command line's runner gives each its guarded handler (host/sdk-teardown.js teardownHandlers), and the engine's preview, which has no
 // handlers of its own, judges its plan by these flags (guardedFlags) — so a dry run and the registered preview plan one order.
 const GUARDED_KINDS = Object.freeze(['view', 'chart', 'dashboard', 'form', 'genpage', 'commands', 'role']);
 const guardedFlags = (guarded) => (guarded === true ? Object.fromEntries(GUARDED_KINDS.map((kind) => [kind, Object.freeze({ guarded: true })])) : {});

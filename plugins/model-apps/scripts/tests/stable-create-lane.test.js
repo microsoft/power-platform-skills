@@ -13,7 +13,7 @@ const gate = () => {
   return { opened, open };
 };
 const turns = async (n = 10) => { for (let i = 0; i < n; i += 1) await null; };
-// A fan-out as the build's runner makes it (engine/support/map-limit.js through lib/entity-provision.js makeRunner), recording how it was called.
+// A fan-out as the build's runner makes it (engine/support/map-limit.js through host/entity-provision.js makeRunner), recording how it was called.
 const runnerOf = (calls) => ({
   mapLimit: (items, limit, fn, ...rest) => {
     calls.push({ items, limit, rest });

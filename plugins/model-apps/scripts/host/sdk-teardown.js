@@ -1,5 +1,5 @@
 'use strict';
-// The Node binding of the teardown apply: its logic is engine/teardown/apply.js, which takes its waits and this workspace's page-ownership
+// The Node host module of the teardown apply: its logic is engine/teardown/apply.js, which takes its waits and this workspace's page-ownership
 // records as ports, and engine/teardown/run.js, which takes the apply, the managed standalone fence, the held default views and the
 // compat SDK's guarded-deletes mark as ports; this file hands them the Node ones (scripts/host/node/ports.js, and the `wait` key's own module), so every caller keeps the API
 // it had. What a teardown deletes, in which order, and why, is said there.
@@ -8,10 +8,10 @@
 // reads the table this module exports. The held default views are read through lib/default-view-holds.js, loaded on the first apply
 // that asks (an SDK whose deletes are guarded), as before.
 
-const { nodePorts } = require('../host/node/ports.js');
-const { waitPort } = require('../host/node/ports/wait.js');
+const { nodePorts } = require('./node/ports.js');
+const { waitPort } = require('./node/ports/wait.js');
 const { guardedDeletesOf } = require('../../engine/compat/push-result.js');
-const { openStandaloneManagedFence } = require('./managed-standalone-fence.js');
+const { openStandaloneManagedFence } = require('../lib/managed-standalone-fence.js');
 const { planTeardown, odataStr, deleteStep, createTeardownApply } = require('../../engine/teardown/apply.js');
 const { createTeardownRun } = require('../../engine/teardown/run.js');
 
@@ -19,7 +19,7 @@ const { KIND_HANDLERS, handlersFor, runTeardownSteps } = createTeardownApply({ w
 const { runTeardown, teardownHandlers } = createTeardownRun({
   apply: { handlersFor, runTeardownSteps },
   fence: { open: openStandaloneManagedFence },
-  views: { stopHeld: (...args) => require('./default-view-holds.js').stopHeldTeardown(...args) },
+  views: { stopHeld: (...args) => require('../lib/default-view-holds.js').stopHeldTeardown(...args) },
   marks: { guardedDeletes: guardedDeletesOf },
 });
 

@@ -37,7 +37,7 @@ const isObject = (value) => value !== null && typeof value === 'object' && !Arra
 const has = (row, key) => Object.prototype.hasOwnProperty.call(row, key);
 
 // The `code` of a Dataverse error answer — { "error": { "code": "0x80040217" } }, spelled `Error` by some surfaces — in lower case. It is
-// compared, never said: what is said of an answer is serviceAnswerText's (lib/command-state-contract.js), which checks the code's shape.
+// compared, never said: what is said of an answer is serviceAnswerText's (host/command-state-contract.js), which checks the code's shape.
 function errorCode(body) {
   const envelope = isObject(body) ? (body.error || body.Error) : null;
   return isObject(envelope) && typeof envelope.code === 'string' ? envelope.code.toLowerCase() : '';

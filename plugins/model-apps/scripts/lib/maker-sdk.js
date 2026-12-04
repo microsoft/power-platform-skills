@@ -17,14 +17,14 @@
 // CLI call and only those reads use it: an instance made without it is exactly what it was, and the SDK then refuses those three
 // reads before any request (`CONNECTIVITY_NOT_CONFIGURED`). A `powerAppsServiceClient` the caller names wins, as `typescript` does. This is the only
 // client the factory gives: the SDK's reads through the Power Platform API (a Test org's, and a connector's tables) need a `powerPlatformApiClient`, and the
-// tables a `connectorRuntimeClient` too, which an Azure CLI token cannot back (lib/sdk-first.js, "No Power Platform API client").
+// tables a `connectorRuntimeClient` too, which an Azure CLI token cannot back (host/sdk-first.js, "No Power Platform API client").
 //
 // What the Node host hands the decorator:
 //   - the error: the bundle's SdkError, which the bundle rethrows as it is;
 //   - the url port: lib/contract-host.js parseUrlFacts (WHATWG `URL`, read once into plain facts);
 //   - the token redaction: lib/output-redaction.js redactOutput — the access tokens this process obtained, taken out of every text the
 //     workspace storage is asked to write;
-//   - the leftover lister: lib/workspace-configuration-memory.js legacyCopyFolders — the sensitive folders of a workspace still holding
+//   - the leftover lister: host/workspace-configuration-memory.js legacyCopyFolders — the sensitive folders of a workspace still holding
 //     files an earlier plugin version wrote (names only, never content); the warning goes to stderr as every script's warnings do;
 //   - the client theme read policy (lib/app-theme-reads.js, scoped by each request's view), required only for a caller that asks for
 //     `themeReads` (the build and verify; the download takes the explicit route, engine/gates/session-root.js);
@@ -37,7 +37,7 @@ const { loadVendoredTypeScript } = require('./typescript-compiler.js');
 const { parseUrlFacts } = require('./contract-host.js');
 const { createSessionDecorator } = require('../../engine/transport/sdk-session.js');
 const { redactOutput } = require('./output-redaction.js');
-const { legacyCopyFolders } = require('./workspace-configuration-memory.js');
+const { legacyCopyFolders } = require('../host/workspace-configuration-memory.js');
 
 const session = createSessionDecorator({
   makeError: (code, message) => new bundle.SdkError(code, message),

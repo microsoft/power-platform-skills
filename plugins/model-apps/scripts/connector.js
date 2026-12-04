@@ -13,13 +13,13 @@
 //                                    each operation's own, the operation's winning. As the SDK documents the difference, pac's answer leaves a path
 //                                    item's parameters out, so for a connector that has them the SDK's `parameters` list is pac's plus exactly those.
 //                                    When the SDK has no route — an environment in the Test
-//                                    cloud or any other (decided from the host, before the SDK is asked: lib/sdk-first.js says why the SDK is
+//                                    cloud or any other (decided from the host, before the SDK is asked: host/sdk-first.js says why the SDK is
 //                                    given no client for the Test cloud), a service that has been switched off (HTTP 410), a token the service
 //                                    refused (401 or 403), a connector definition it does not project, no Power Apps token to be had — the
 //                                    same question goes to pac, and the output says so (`source` and `fallback`). Any other failure of the
-//                                    SDK's read is a failure of this script, never answered by pac (lib/sdk-first.js holds the rule and its codes).
+//                                    SDK's read is a failure of this script, never answered by pac (host/sdk-first.js holds the rule and its codes).
 //   schema --dataset --table         pac directly: a connector's tables are read by the SDK only through the Power Platform API and a connector
-//                                    runtime client, neither of which the plugin can build on an Azure CLI token (lib/sdk-first.js).
+//                                    runtime client, neither of which the plugin can build on an Azure CLI token (host/sdk-first.js).
 // `--connection-id` is required for every form because pac requires it; the SDK route does not use it (the connector's definition is the
 // same whichever connection asks), so there it is only checked for shape.
 //
@@ -43,7 +43,7 @@
 // Exit codes: 0 answered; 1 usage error (stderr names the flag, stdout stays empty) or a failure — stdout then holds
 //   { "ok": false, "error": "<message>", "code": "<the SDK's or the PAC step's code, when it has one>", "fallback": { … } } and stderr the message.
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
-const { sdkFirst, connectivity } = require('./lib/sdk-first.js');
+const { sdkFirst, connectivity } = require('./host/sdk-first.js');
 const { runPac, pacPayload } = require('./lib/pac-fallback.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { nodeTransport } = require('./host/node-transport.js');
@@ -176,7 +176,7 @@ async function main() {
     process.exit(1);
   }
   // emitResult() ends the process, so the answer is settled first and emitted outside the try: an exit inside it would be caught as a failure.
-  // The answer is handed the process's end, which stops a token preflight in flight and starts no pac (lib/sdk-first.js powerAppsPreflight).
+  // The answer is handed the process's end, which stops a token preflight in flight and starts no pac (host/sdk-first.js powerAppsPreflight).
   let outcome, failure;
   try {
     outcome = await describe(request, { onProcessEnd: require('./host/node/exit-cleanup.js').onProcessEnd });

@@ -15,7 +15,7 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 const { businessRuleDef } = require('../lib/sdk-build.js');
 
 const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
@@ -346,7 +346,7 @@ test('REAL BUNDLE: dataType maps to a WorkflowAttributeType on CONDITIONS and is
   const UNTYPED_TOKEN = '0';
   // What the SetFieldValue action path emits for every token: WorkflowAttributeType.String.
   const ACTION_STRING_TOKEN = '14';
-  const { BUSINESS_RULE_DATA_TYPES } = require('../lib/app-spec.js');
+  const { BUSINESS_RULE_DATA_TYPES } = require('../host/app-spec.js');
   // The enum the SDK serializes into, restated here INDEPENDENTLY of the engine's own table so this
   // is an oracle rather than a restatement of `workflowAttributeType`.
   const EXPECTED_ENUM = {
@@ -616,7 +616,7 @@ test('REAL BUNDLE: the validator accepts EVERY shape this spec surface can autho
   // App Spec already allows. So the assertion is over the spec surface's OWN declared sets rather
   // than a hand-picked sample — a future operator or action type added to app-spec.js is covered the
   // day it is added, without anyone remembering to extend this test.
-  const { BUSINESS_RULE_OPERATORS, BUSINESS_RULE_VALUELESS_OPERATORS, BUSINESS_RULE_ACTION_TYPES, BUSINESS_RULE_SCOPES, BUSINESS_RULE_DATA_TYPES } = require('../lib/app-spec.js');
+  const { BUSINESS_RULE_OPERATORS, BUSINESS_RULE_VALUELESS_OPERATORS, BUSINESS_RULE_ACTION_TYPES, BUSINESS_RULE_SCOPES, BUSINESS_RULE_DATA_TYPES } = require('../host/app-spec.js');
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'brval-'));
   dirs.push(dir);
@@ -763,7 +763,7 @@ test('every business-rule query constrains workflow type intentionally', () => {
     // ...and the source read is the one that queries rules: a scan of a file with no rule query would pass whatever the queries did.
     assert.match(src, /\bbusinessRuleFilter\(/, `${file} queries business rules through businessRuleFilter`);
   }
-  // The teardown's handlers are its pure half (engine/teardown/apply.js), which lib/sdk-teardown.js binds to the Node ports.
+  // The teardown's handlers are its pure half (engine/teardown/apply.js), which host/sdk-teardown.js binds to the Node ports.
   const teardown = fs.readFileSync(path.resolve(__dirname, '..', '..', 'engine', 'teardown', 'apply.js'), 'utf8');
   assert.match(teardown, /type eq 1 or type eq 2/, 'teardown must include the activated-copy row it is responsible for deleting');
 });
@@ -819,7 +819,7 @@ test('an object-valued businessRules is a validation error, not a TypeError', ()
   // spec-shape normalises collections so a malformed spec fails at the gate with a message naming
   // the field. `businessRules`/`conditions`/`actions` were missing from that map, so an object where
   // an array belongs reached a raw `for...of` and threw.
-  const { validateAppSpec: validate } = require('../lib/app-spec.js');
+  const { validateAppSpec: validate } = require('../host/app-spec.js');
   const spec = specWith([]);
   spec.businessRules = { name: 'not an array' };
   const res = validate(spec); // must not throw
@@ -828,7 +828,7 @@ test('an object-valued businessRules is a validation error, not a TypeError', ()
 });
 
 test('object-valued conditions/actions are reported, not thrown', () => {
-  const { validateAppSpec: validate } = require('../lib/app-spec.js');
+  const { validateAppSpec: validate } = require('../host/app-spec.js');
   for (const field of ['conditions', 'actions']) {
     const spec = specWith([{ ...RULE, [field]: { bad: true } }]);
     const res = validate(spec); // must not throw
@@ -1106,7 +1106,7 @@ test('REAL BUNDLE: every spec operator EXISTS in the SDK table, and none silentl
   const sdkOperators = [...m[0].matchAll(/(\w+):\s*[A-Za-z_$][\w$]*(?:\.WorkflowConditionOperator)?\.\w+/g)].map((x) => x[1]);
   assert.ok(sdkOperators.length >= 16, `expected the full table, got ${sdkOperators.length}: ${sdkOperators}`);
 
-  const { BUSINESS_RULE_OPERATORS } = require('../lib/app-spec.js');
+  const { BUSINESS_RULE_OPERATORS } = require('../host/app-spec.js');
   const notInSdk = BUSINESS_RULE_OPERATORS.filter((o) => !sdkOperators.includes(o));
   assert.deepStrictEqual(notInSdk, [],
     `these spec operators are NOT in the SDK table, so they would silently deploy as Equals: ${notInSdk}`);

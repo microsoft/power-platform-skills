@@ -964,7 +964,7 @@ function autoNumberFormatProblem(column) {
 
 // What a column's — or the primary name column's — `required` may be: true (Dataverse's ApplicationRequired, "Business Required"), "recommended"
 // (Recommended) or false (None); or nothing, which asks nothing of a new column's create (it is created not required) and leaves an existing column as
-// it is. The build reads exactly these (REQUIRED, lib/entity-provision.js) and took every other value for None, so every other value was a silent
+// it is. The build reads exactly these (REQUIRED, host/entity-provision.js) and took every other value for None, so every other value was a silent
 // one: `"ApplicationRequired"`, `"true"`, `"required"`, `"Recommended"`, `1` or `null` made a new column not required and, on an existing column —
 // which the build reconciles whenever the spec states a `required` — wrote None where the level differed, demoting a column a maker had made
 // Business Required. Refused here instead, naming what was written and what to write. `undefined` is "not stated", as it is for every optional
@@ -999,7 +999,7 @@ function askedPrimaryNameLength(entity) {
 // (KEY_BYTES_LIMIT) — 2 for each character of a text column.
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/define-alternate-keys-entity#create-alternate-keys
 // A new table's name column is created asking for a length, but some environments make it 850 characters (1,700 bytes) whatever is
-// asked (DEFAULT_PRIMARY_NAME_LENGTH, lib/entity-provision.js) — the whole of what a key may hold, so a key over it and another column
+// asked (DEFAULT_PRIMARY_NAME_LENGTH, host/entity-provision.js) — the whole of what a key may hold, so a key over it and another column
 // can be created only once the build has set the length the spec asks for (keyHasRoomOnlyAfterLength). Matched case-insensitively: a
 // column's logical name is its schema name in lower case.
 function keyNeedsNameLength(entity, key) {
@@ -1029,7 +1029,7 @@ function labelGoesOutInOneLanguage(value) {
 // to strip, so it may follow the step; a key labelled in several languages keeps the place it has always had, ahead of it — except where
 // the environment made the name column too long for the key to fit beside the others, which only the environment can say
 // (keyHasRoomOnlyAfterLength, decided by the build from the length it reads) — and where the platform then refuses it for the length of
-// its column, the build says so (alternateKeyAheadOfLength, lib/entity-provision.js).
+// its column, the build says so (alternateKeyAheadOfLength, host/entity-provision.js).
 //
 // It does not depend on the language the build writes in, so the dry run and the apply cannot disagree about it however either is given one.
 //
@@ -1056,14 +1056,14 @@ const SDK_TEXT_MAX_LENGTH = 100;
 // The `maxLength` the build passes on to the SDK when it creates a column of the spec, or undefined when it passes none: only a column that names its
 // type `Text` or `Memo` carries one, and only a value that is truthy, as written — the platform judges it. So an auto-number column, and a column that
 // gives no type (which the build creates as text all the same), are made SDK_TEXT_MAX_LENGTH characters long whatever `maxLength` the spec writes for
-// them. The ONE rule behind what the build sends (columnOptions, lib/entity-provision.js) and the length a key counts a column at (keyBytesAtLeast), so
+// them. The ONE rule behind what the build sends (columnOptions, host/entity-provision.js) and the length a key counts a column at (keyBytesAtLeast), so
 // that a key is never sized from a length the build does not create.
 function maxLengthSent(column) {
   return column && (column.type === 'Text' || column.type === 'Memo') && column.maxLength ? column.maxLength : undefined;
 }
 
 // The types of the spec the build creates as a single line of text — a StringAttributeMetadata, which a key holds at 2 bytes a character: `Text`, which
-// is also what a column that gives no type is made as (SDK_COLUMN_TYPE[c.type || 'Text'], lib/entity-provision.js), and `AutoNumber`, a text column
+// is also what a column that gives no type is made as (SDK_COLUMN_TYPE[c.type || 'Text'], host/entity-provision.js), and `AutoNumber`, a text column
 // with a format.
 const TEXT_COLUMN_TYPES = new Set(['Text', 'AutoNumber']);
 
@@ -2064,7 +2064,7 @@ function subgridDuplicateProblems(spec, formSpec) {
 }
 
 // The plugin's own version, for the `minimumPluginVersion` capability gate, is a FACT the caller passes
-// (`validateAppSpec(spec, opts, { pluginVersion })`; scripts/lib/app-spec.js reads it from the manifest). The contract
+// (`validateAppSpec(spec, opts, { pluginVersion })`; scripts/host/app-spec.js reads it from the manifest). The contract
 // reads no file, so whoever hosts it says which version it is.
 //
 // NULL when the caller has none. The caller decides what that means, and it is not "satisfied":
@@ -3543,7 +3543,7 @@ function validateAppSpec(spec, opts = {}, facts = {}) {
       checkCmdAction(`command '${c.label}' on ${c.entity}`, c.library, c.function);
     }
   }
-  // commandStates (2.24.0): the hidden / disabled state of existing modern command rows, by row id (lib/command-state-contract.js). Loaded only for a
+  // commandStates (2.24.0): the hidden / disabled state of existing modern command rows, by row id (host/command-state-contract.js). Loaded only for a
   // spec that has the key, so every other spec validates exactly as before. Nothing here touches commands[] above: the two never share an entry.
   // The structural profile (teardown, preview) reads a spec only for what it names, so there the findings are warnings, as for configuration.
   if (Object.prototype.hasOwnProperty.call(spec, 'commandStates')) {

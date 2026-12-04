@@ -11,9 +11,9 @@ const { makeTempDir } = require('./temp-dirs.js');
 const { loadCli } = require('./cli-harness.js');
 const { engineAnswer, engineBody } = require('./engine-answer.js');
 const { sha256 } = require('../../../engine/support/hash.js');
-const realEntityProvision = require('../../lib/entity-provision.js');
+const realEntityProvision = require('../../host/entity-provision.js');
 const realSdkBuild = require('../../lib/sdk-build.js');
-const realBaseline = require('../../lib/deployed-baseline.js');
+const realBaseline = require('../../host/deployed-baseline.js');
 
 const SCRIPTS = path.join(__dirname, '..', '..');
 const ENV = 'https://contoso.crm.dynamics.com';
@@ -85,7 +85,7 @@ function command(folder, { argv = [], apply = true, auth, language, makeSdk, ope
       },
       emitResult: (ok, payload) => { printed.ok = ok; printed.payload = payload; printed.heldThen = held(); printed.at = calls.length; authCli.exports.emitResult(ok, payload); },
     },
-    './lib/entity-provision.js': { ...realEntityProvision, resolveAuthoringLanguage: async () => { note('language'); return language ? language(held) : 1033; } },
+    './host/entity-provision.js': { ...realEntityProvision, resolveAuthoringLanguage: async () => { note('language'); return language ? language(held) : 1033; } },
     // The build command attaches the configuration create bridge (lib/configuration-create-bridge.js) to the SDK of every apply
     // that declares configuration, and the bridge requires a client with `post`. This harness mocks the engine, so no request is
     // ever sent; both methods throw to prove that.
@@ -103,14 +103,14 @@ function command(folder, { argv = [], apply = true, auth, language, makeSdk, ope
     './lib/sdk-build.js': { ...realSdkBuild, runSdkBuild: async (s, o) => { note('engine'); return engine ? engine(held, o) : { ok: true, dryRun: false, created: {} }; } },
     './lib/genpage-sdk.js': { ...require('../../lib/genpage-sdk.js'), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
     './lib/verify-spec.js': { ...require('../../lib/verify-spec.js'), verifySpec: async () => { note('verify'); return verify ? verify(held) : { ok: true, checks: [], missing: [] }; } },
-    './lib/deployed-baseline.js': { ...realBaseline, writeBaseline: (...a) => { note('baseline'); if (writeBaseline) writeBaseline(held); return realBaseline.writeBaseline(...a); } },
+    './host/deployed-baseline.js': { ...realBaseline, writeBaseline: (...a) => { note('baseline'); if (writeBaseline) writeBaseline(held); return realBaseline.writeBaseline(...a); } },
   };
   if (live) {
     requires['./lib/changed-only-flow.js'] = { ...require('../../lib/changed-only-flow.js'), resolveLiveIdentity: async () => live };
   }
   if (openJournal) {
-    const realJournal = require('../../lib/build-journal.js');
-    requires['./lib/build-journal.js'] = { ...realJournal, openJournal: (...a) => { note('journal'); openJournal(held); return realJournal.openJournal(...a); } };
+    const realJournal = require('../../host/build-journal.js');
+    requires['./host/build-journal.js'] = { ...realJournal, openJournal: (...a) => { note('journal'); openJournal(held); return realJournal.openJournal(...a); } };
   }
   if (answered) Object.assign(requires, answered.host().modules, engineBody(requires));
   // Copied as descriptors, so a module given as a getter is read each time the command requires it (a test can see when that is).

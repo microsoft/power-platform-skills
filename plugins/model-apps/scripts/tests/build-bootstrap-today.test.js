@@ -9,7 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { appFolder, command, settle, ENV } = require('./helpers/build-command-harness.js');
 const { preflightAuth, readProvisionedLanguages } = require('../lib/dataverse-auth.js');
-const realEntityProvision = require('../lib/entity-provision.js');
+const realEntityProvision = require('../host/entity-provision.js');
 
 const SPEC = {
   schemaVersion: 2,
@@ -81,7 +81,7 @@ test('a WhoAmI that throws, or that answers any other failure status, does not h
 
 test('the provisioned languages are read only for an explicit language, and a failed read does not halt the build', async () => {
   // The real language resolution, over an organization whose base language reads as 1033 and a provisioned-languages read that fails.
-  const languageOver = (failure, probes) => ({ './lib/entity-provision.js': { ...realEntityProvision,
+  const languageOver = (failure, probes) => ({ './host/entity-provision.js': { ...realEntityProvision,
     resolveAuthoringLanguage: (args) => realEntityProvision.resolveAuthoringLanguage({ ...args, readOrg: async () => 1033,
       provisionedLanguages: () => { probes.push('RetrieveProvisionedLanguages'); return readProvisionedLanguages(ENV, failure); } }) } });
   const ok = () => ({ status: 200, data: { UserId: 'u' } });

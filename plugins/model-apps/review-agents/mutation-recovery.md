@@ -15,7 +15,7 @@ decides a retry; or local state. In `plugins/model-apps/scripts/`, that includes
 ## Read first
 
 1. `plugins/model-apps/REVIEW.md`.
-2. `plugins/model-apps/scripts/lib/retry-policy.js` and its header.
+2. `plugins/model-apps/scripts/host/retry-policy.js` and its header.
 3. `plugins/model-apps/scripts/tests/halt-retry-policy.test.js` and
    `scripts/tests/helpers/halt-sites.js` (every halt is held to a retry policy).
 4. In `plugins/model-apps/AGENTS.md`: the paragraphs on page writes and retries (search

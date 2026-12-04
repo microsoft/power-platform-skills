@@ -20,7 +20,7 @@ const { createLifecycleHarness, appUniqueName, publishesOf } = require('./helper
 const { main } = require('../download-model-app.js');
 const { PREFIX } = require('../lib/managed-bindings.js');
 const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 
 const roots = [];
 test.after(() => { for (const d of roots) fs.rmSync(d, { recursive: true, force: true }); });
@@ -474,7 +474,7 @@ test('a reference a page names is restored only when the connections prove it bo
   for (const [where, text] of written) for (const canary of Object.values(CONFIG_CANARY)) assert.ok(!text.includes(canary), `${canary} in ${where}`);
   assert.deepEqual(org.unexpected, []);
 });
-// The download's connections read starts two Azure CLI token reads (lib/sdk-first.js powerAppsPreflight) before an SDK is made. The
+// The download's connections read starts two Azure CLI token reads (host/sdk-first.js powerAppsPreflight) before an SDK is made. The
 // download hands them the end of the process, as connector.js does: Ctrl+C while they run stops both Azure CLI trees — the program
 // doing the work, not only the shim Node started (helpers/secure-build-root.js fakeCli records each pid) — and pac is never asked.
 // The process is ended from JavaScript (process.emit), with nothing of the program's listening; the cleanup then ends it as cancelled

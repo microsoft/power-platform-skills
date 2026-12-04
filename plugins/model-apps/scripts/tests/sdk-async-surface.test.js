@@ -569,7 +569,7 @@ test('a STALE_ARTIFACT from the async surface HALTS the build (fails closed, wit
   // The requirement is NOT that the engine recovers — it is that it fails CLOSED and says what to
   // do, rather than continuing and shipping a half-applied artifact. This pins that, so a future
   // refactor of the error path cannot quietly downgrade it to a warning.
-  const { makeRunner, BuildHalt } = require(path.resolve(SCRIPTS_DIR, 'lib', 'entity-provision.js'));
+  const { makeRunner, BuildHalt } = require(path.resolve(SCRIPTS_DIR, 'host', 'entity-provision.js'));
   const { SdkError, createNodeWorkspaceStorage } = require(BUNDLE);
 
   const events = [];

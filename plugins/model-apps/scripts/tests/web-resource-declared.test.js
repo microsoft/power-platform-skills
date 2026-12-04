@@ -11,8 +11,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { runSdkBuild } = require('../lib/sdk-build.js');
 const { writeUnconfirmedWebResources, readUnconfirmedWebResources } = require('../lib/web-resource-records.js');
-const { RETRY } = require('../lib/retry-policy.js');
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { RETRY } = require('../host/retry-policy.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 const { verifySpec } = require('../lib/verify-spec.js');
 
 const dirs = [];
@@ -49,7 +49,7 @@ async function run({ webResources = declared(), exists = false, live = 'var a = 
   const seq = [];
   const calls = { creates: [], updates: [], adds: [] };
   const L = (x) => ledger.push(x);
-  // The raw reads the helper makes (lib/web-resource-reconcile.js webResourceReads, readWebResourceDependents):
+  // The raw reads the helper makes (engine/features/web-resources/web-resource-reconcile.js webResourceReads, readWebResourceDependents):
   //   GET /webresourceset?$select=webresourceid,name,webresourcetype&$filter=name eq '<name>'               the row of that name
   //   GET /webresourceset(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=...              the saved row of an id
   //   GET /RetrieveDependentComponents(ObjectId=@p1,ComponentType=@p2)?@p1=<id>&@p2=61               its platform-reported dependents

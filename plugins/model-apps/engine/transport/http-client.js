@@ -44,7 +44,7 @@ const HTTP_SEND_HISTORY = Symbol.for('power-platform-skills.http-send-history');
 // The key under which a failure's body carries the wait its answer's `Retry-After` asked (`{ askedMs, notBefore }`: the whole ask, not capped as this client caps its own waits,
 // and the moment on this client's clock before which nothing should be sent). Recorded on the body for the same reason as the history above: the SDK keeps that body as the
 // `cause` of the error it raises and drops the headers, so without it the ask is lost on the way to the build. The build reads it for a publish the customization lock refused
-// (lib/retry-policy.js, publishLockRefusalOf), and waits for it before its next run. Not enumerable, so the body prints, serializes and compares as it did.
+// (host/retry-policy.js, publishLockRefusalOf), and waits for it before its next run. Not enumerable, so the body prints, serializes and compares as it did.
 const HTTP_RETRY_AFTER = Symbol.for('power-platform-skills.http-retry-after');
 
 // The most distinct ambiguous writes one client remembers (see `ambiguousSends`). A build sends a few hundred writes at most, so this is far above any real use; it
@@ -54,7 +54,7 @@ const MAX_AMBIGUOUS_SENDS = 1000;
 // it back. Two live captures, both HTTP 500 (a process-flow delete during a teardown, and PublishXml):
 //   HTTP 500 from …/api/data/v9.0/workflows(<id>):  Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205
 //   {"error":{"code":"0x80044150","message":" Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205"}}
-// Only the SQL number identifies it; the code and message text are shared with every other SQL error. (The build's own retry, lib/retry-policy.js, reads this same marker — and only in an answer that also carries that code.)
+// Only the SQL number identifies it; the code and message text are shared with every other SQL error. (The build's own retry, host/retry-policy.js, reads this same marker — and only in an answer that also carries that code.)
 // The number that counts is the LAST one the answer gives. The platform writes its diagnostic (`CRM ErrorCode: … Sql ErrorCode: … Sql Number: <n>`) at the END of a SQL error's message, after the SQL text, and the SQL text can quote what a
 // maker named: a duplicate-key error quotes the value that collided, so a name spelled `Sql Number: 1205` is in the answer to a unique-key violation, which no re-send changes:
 //   Sql error: Violation of UNIQUE KEY constraint 'ndx_name'. Cannot insert duplicate key. The duplicate key value is (Sql Number: 1205). CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 2627
@@ -576,7 +576,7 @@ function completeBatchStatus(res) {
 // WHAT DECIDES is Node's code, when the failure came with one: a code in TRANSIENT_TRANSPORT_CODES is sent again and any other code is final, whatever the words beside it say. A certificate that does not verify quotes the host and the
 // names the certificate carries, a name can spell anything (`DNS:ECONNRESET.example.com` is a valid alternative name), and a transient word found ANYWHERE in such a message sent the request six times. Only a failure with NO code — one this
 // module words itself, or a transport that reports none — is read by its words, and there the phrases of a certificate that does not verify (CERTIFICATE_FAILURE) are read first, so a name quoted in them is not a reset either.
-// Both are the same list lib/retry-policy.js uses to tell the build a failure is a blip (TRANSPORT_CODES, TRANSPORT_WORDS, CERTIFICATE_WORDS), kept equal by a test: this file is copied into the pcf plugin, which has no policy.
+// Both are the same list host/retry-policy.js uses to tell the build a failure is a blip (TRANSPORT_CODES, TRANSPORT_WORDS, CERTIFICATE_WORDS), kept equal by a test: this file is copied into the pcf plugin, which has no policy.
 // See https://nodejs.org/api/errors.html#common-system-errors, https://nodejs.org/api/tls.html#x509-certificate-error-codes and https://docs.openssl.org/3.0/man1/openssl-verification-flags/
 const TRANSIENT_TRANSPORT_CODES = Object.freeze(new Set(['ECONNRESET', 'ETIMEDOUT', 'ESOCKETTIMEDOUT', 'ECONNABORTED', 'EPIPE', 'EAI_AGAIN']));
 const TRANSIENT_TRANSPORT_FAILURE = /\b(?:ECONNRESET|ETIMEDOUT|ESOCKETTIMEDOUT|ECONNABORTED|EPIPE|EAI_AGAIN)\b|socket hang up|timed out|Connection closed before the response completed|Response (?:aborted|failed) before it completed|Client network socket disconnected before secure TLS connection was established/i;
@@ -596,7 +596,7 @@ function isTransientTransportFailure(error, code) {
 }
 // The error thrown for a request that failed: the same message as ever — the caller has taken the access token out of it (scrubText, below) — with Node's code on it when Node gave one, which is Node's
 // own name for the failure (`ECONNRESET`), never the request's or the service's words, so there is nothing in it to take out. The SDK wraps whatever this client throws in a ConnectionError of status 0 and keeps it as that error's `cause`, and the
-// build's retry decision (lib/retry-policy.js) reads the code there — so a certificate that does not verify is not run again because a name in its message spells a reset.
+// build's retry decision (host/retry-policy.js) reads the code there — so a certificate that does not verify is not run again because a name in its message spells a reset.
 function transportError(res, message) {
   return Object.assign(new Error(message), typeof res.code === 'string' && res.code ? { code: res.code } : {});
 }
@@ -683,7 +683,7 @@ function createHttpClient(orgUrl, deps, options) {
   // flow), the re-send meets the row the first attempt already created or bumped, so the outcome
   // comes back as a definitive-looking 412 — a version conflict, or "already exists" — for a write
   // that succeeded. That is a spurious FAILURE, never a lost write, and it halts the build with the
-  // remedy for that code (`requireSuccessfulPush`, lib/entity-provision.js). Note "already exists" is
+  // remedy for that code (`requireSuccessfulPush`, host/entity-provision.js). Note "already exists" is
   // NOT cleared by simply re-running: the workspace keeps the copy it never recorded as pushed, which
   // is why that halt names a workspace reset. Without the retry the same commit would still fail (as
   // a bare 502), while an attempt that genuinely did not commit would no longer recover. So the
@@ -695,7 +695,7 @@ function createHttpClient(orgUrl, deps, options) {
   // `$batch` change set of PATCHes on `/workflows(<id>)` under `If-Match`, which this client sends once
   // (a `$batch`, below) and the SDK re-sends itself while the customization lock refuses it, bound by
   // the same `If-Match`; a Draft flow's one PATCH under `If-Match` — and teardown deactivates and deletes a
-  // flow's row through the record surface (lib/sdk-teardown.js). Exempt such writes from the retry before anything issues them.
+  // flow's row through the record surface (host/sdk-teardown.js). Exempt such writes from the retry before anything issues them.
   const TRANSIENT = new Set([429, 500, 502, 503, 504]);
   // How long to wait for an answer before giving up. A WRITE gets far longer than a read, because a
   // write we stop waiting for is not a failed write — the server may still be executing it, so its
@@ -999,7 +999,7 @@ function createHttpClient(orgUrl, deps, options) {
         // A row create only on the two answers that prove it did not run (the service protection limits' 429, a deadlock victim rolled back); any other 429 or 5xx goes back as it came, unknown.
         // A bulk create (CreateMultiple) only on that 429, never on a 500. Its answer's text can quote the rows it carries — a SQL timeout that quotes a row:
         //   {"error":{"code":"0x80044151","message":"SQL timeout expired while processing sample row 'Sql Number: 1205'."}}
-        // reads as a deadlock victim to isSqlDeadlockVictim — and the one deadlock body on record is another request's, a live capture (lib/retry-policy.js):
+        // reads as a deadlock victim to isSqlDeadlockVictim — and the one deadlock body on record is another request's, a live capture (host/retry-policy.js):
         //   {"error":{"code":"0x80044150","message":" Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205"}}
         // Neither it nor Microsoft Learn (web-service-error-codes; bulk-operations) fixes where this action's answer puts the trailer, so no 500 is proof that its
         // rows rolled back, and a second send writes every row again. The 500 goes up as it came, and the build stops on it as an unknown outcome (transport/insert-outcome.js).

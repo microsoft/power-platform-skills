@@ -12,7 +12,7 @@
 //
 // `--app-id` is optional for `record`: a page needs no app, and a first page is created before the app that
 // will hold it (apps.js create takes the page's id), so such a page is recorded with the page alone — a marker
-// with no app, which lib/genpage-base.js already allows. The first update that names the app the page was
+// with no app, which host/genpage-base.js already allows. The first update that names the app the page was
 // then placed in proves the page is in that app's navigation, goes ahead on that marker, and records the app.
 // `check` still takes the app: it reads the deployed page the way an update of it would.
 //
@@ -34,7 +34,7 @@ const {
   writeMarker,
   readPlainText,
   markerPath,
-} = require('./lib/genpage-base.js');
+} = require('./host/genpage-base.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { createNodeEngine } = require('./host/engine-node-core.js');
 const { nodePorts } = require('./host/node/ports.js');

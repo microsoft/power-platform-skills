@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=unit kind=transition
-// A LOST CREATE ON AN SDK THAT ANSWERS TYPED OUTCOMES (lib/push-outcome.js).
+// A LOST CREATE ON AN SDK THAT ANSWERS TYPED OUTCOMES (host/push-outcome.js).
 //
 // Such an SDK answers a create whose outcome is unknown by value, and the push-result adapter (engine/compat/push-result.js) throws
 // that as its own PUSH_OUTCOME_UNKNOWN, the SDK's error beneath it. The build's rules for a lost create read that error as they read
@@ -12,8 +12,8 @@ require('../vendor/cds-maker-sdk.v2.node.cjs');
 const V2 = require('../vendor/cds-maker-sdk.v2.core.cjs');
 const { createPushResultAdapter } = require('../../engine/compat/push-result.js');
 const { ConnectionError } = require('../lib/maker-sdk.js');
-const { retryPolicyFor, RETRY } = require('../lib/retry-policy.js');
-const { unansweredCreateHalt, lostViewAnswer, viewRerunHalt, requireSuccessfulPush, viewCreatesIn } = require('../lib/push-outcome.js');
+const { retryPolicyFor, RETRY } = require('../host/retry-policy.js');
+const { unansweredCreateHalt, lostViewAnswer, viewRerunHalt, requireSuccessfulPush, viewCreatesIn } = require('../host/push-outcome.js');
 
 const A = createPushResultAdapter(V2, { typed: true });
 const ENV = 'https://contoso.crm.dynamics.com/api/data/v9.2';

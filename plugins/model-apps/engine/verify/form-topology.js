@@ -288,7 +288,7 @@ function parseFormTopology(xml) {
     return v === 'true' || v === '1' ? true : (v === 'false' || v === '0' ? false : undefined);
   };
   // The `id` of a tab or a section as the FormXML writes it (`<tab id="0a0a0a0a-…" name="tab_one" …>`), kept only when the element has one. It is what a translation
-  // export keys the element's captions by (lib/translation-labels.js), so the captions a read of this form cannot show can be found there.
+  // export keys the element's captions by (host/translation-labels.js), so the captions a read of this form cannot show can be found there.
   const idOf = (raw) => { const id = attr(raw, 'id'); return id === undefined ? {} : { id }; };
   let m;
   while ((m = re.exec(s)) !== null) {

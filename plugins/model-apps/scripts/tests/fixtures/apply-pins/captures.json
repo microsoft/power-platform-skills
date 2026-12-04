@@ -75,7 +75,7 @@
     1
    ],
    [
-    "lib/entity-provision.js#resolveAuthoringLanguage",
+    "host/entity-provision.js#resolveAuthoringLanguage",
     "import",
     "bare",
     1
@@ -99,13 +99,13 @@
     1
    ],
    [
-    "lib/deployed-baseline.js#baselinePath",
+    "host/deployed-baseline.js#baselinePath",
     "guard",
     "bare",
     1
    ],
    [
-    "lib/deployed-baseline.js#confinedReader",
+    "host/deployed-baseline.js#confinedReader",
     "guard",
     "bare",
     1
@@ -201,7 +201,7 @@
     1
    ],
    [
-    "lib/build-journal.js#openJournal",
+    "host/build-journal.js#openJournal",
     "guard",
     "bare",
     1
@@ -213,13 +213,13 @@
     1
    ],
    [
-    "lib/deployed-baseline.js#readBaseline",
+    "host/deployed-baseline.js#readBaseline",
     "guard",
     "bare",
     1
    ],
    [
-    "lib/deployed-baseline.js#baselineForBuild",
+    "host/deployed-baseline.js#baselineForBuild",
     "guard",
     "bare",
     1
@@ -237,7 +237,7 @@
     1
    ],
    [
-    "lib/content-hash.js#appSourceFileErrors",
+    "host/content-hash.js#appSourceFileErrors",
     "guard",
     "bare",
     1
@@ -291,7 +291,7 @@
     1
    ],
    [
-    "lib/entity-provision.js#entityHasLocalizedLabels",
+    "host/entity-provision.js#entityHasLocalizedLabels",
     "import",
     "bare",
     1
@@ -1011,7 +1011,7 @@
     1
    ],
    [
-    "lib/deployed-baseline.js#writeBaseline",
+    "host/deployed-baseline.js#writeBaseline",
     "guard",
     "bare",
     1
@@ -1126,7 +1126,7 @@
     1
    ],
    [
-    "lib/entity-provision.js#resolveAuthoringLanguage",
+    "host/entity-provision.js#resolveAuthoringLanguage",
     "import",
     "bare",
     1
@@ -1150,13 +1150,13 @@
     1
    ],
    [
-    "lib/deployed-baseline.js#baselinePath",
+    "host/deployed-baseline.js#baselinePath",
     "guard",
     "bare",
     1
    ],
    [
-    "lib/deployed-baseline.js#confinedReader",
+    "host/deployed-baseline.js#confinedReader",
     "guard",
     "bare",
     1
@@ -1246,7 +1246,7 @@
     1
    ],
    [
-    "lib/build-journal.js#openJournal",
+    "host/build-journal.js#openJournal",
     "guard",
     "bare",
     1
@@ -1258,13 +1258,13 @@
     1
    ],
    [
-    "lib/deployed-baseline.js#readBaseline",
+    "host/deployed-baseline.js#readBaseline",
     "guard",
     "bare",
     1
    ],
    [
-    "lib/deployed-baseline.js#baselineForBuild",
+    "host/deployed-baseline.js#baselineForBuild",
     "guard",
     "bare",
     1
@@ -1282,7 +1282,7 @@
     1
    ],
    [
-    "lib/content-hash.js#appSourceFileErrors",
+    "host/content-hash.js#appSourceFileErrors",
     "guard",
     "bare",
     1
@@ -1336,7 +1336,7 @@
     1
    ],
    [
-    "lib/entity-provision.js#entityHasLocalizedLabels",
+    "host/entity-provision.js#entityHasLocalizedLabels",
     "import",
     "bare",
     1
@@ -1804,7 +1804,7 @@
     1
    ],
    [
-    "lib/deployed-baseline.js#writeBaseline",
+    "host/deployed-baseline.js#writeBaseline",
     "guard",
     "bare",
     1
@@ -1919,7 +1919,7 @@
     1
    ],
    [
-    "lib/entity-provision.js#resolveAuthoringLanguage",
+    "host/entity-provision.js#resolveAuthoringLanguage",
     "import",
     "bare",
     1
@@ -1943,13 +1943,13 @@
     1
    ],
    [
-    "lib/deployed-baseline.js#baselinePath",
+    "host/deployed-baseline.js#baselinePath",
     "guard",
     "bare",
     1
    ],
    [
-    "lib/deployed-baseline.js#confinedReader",
+    "host/deployed-baseline.js#confinedReader",
     "guard",
     "bare",
     1
@@ -2039,7 +2039,7 @@
     1
    ],
    [
-    "lib/build-journal.js#openJournal",
+    "host/build-journal.js#openJournal",
     "guard",
     "bare",
     1
@@ -2051,13 +2051,13 @@
     1
    ],
    [
-    "lib/deployed-baseline.js#readBaseline",
+    "host/deployed-baseline.js#readBaseline",
     "guard",
     "bare",
     1
    ],
    [
-    "lib/deployed-baseline.js#baselineForBuild",
+    "host/deployed-baseline.js#baselineForBuild",
     "guard",
     "bare",
     1
@@ -2093,7 +2093,7 @@
     1
    ],
    [
-    "lib/content-hash.js#annotateContentHashes",
+    "host/content-hash.js#annotateContentHashes",
     "import",
     "bare",
     1
@@ -2141,7 +2141,7 @@
     2
    ],
    [
-    "lib/deployed-baseline.js#writeBaseline",
+    "host/deployed-baseline.js#writeBaseline",
     "guard",
     "bare",
     1
@@ -2262,7 +2262,7 @@
     1
    ],
    [
-    "lib/entity-provision.js#resolveAuthoringLanguage",
+    "host/entity-provision.js#resolveAuthoringLanguage",
     "import",
     "bare",
     1
@@ -2286,13 +2286,13 @@
     1
    ],
    [
-    "lib/deployed-baseline.js#baselinePath",
+    "host/deployed-baseline.js#baselinePath",
     "guard",
     "bare",
     1
    ],
    [
-    "lib/deployed-baseline.js#confinedReader",
+    "host/deployed-baseline.js#confinedReader",
     "guard",
     "bare",
     1
@@ -2388,7 +2388,7 @@
     1
    ],
    [
-    "lib/build-journal.js#openJournal",
+    "host/build-journal.js#openJournal",
     "guard",
     "bare",
     1
@@ -2400,13 +2400,13 @@
     1
    ],
    [
-    "lib/deployed-baseline.js#readBaseline",
+    "host/deployed-baseline.js#readBaseline",
     "guard",
     "bare",
     1
    ],
    [
-    "lib/deployed-baseline.js#baselineForBuild",
+    "host/deployed-baseline.js#baselineForBuild",
     "guard",
     "bare",
     1
@@ -2424,7 +2424,7 @@
     1
    ],
    [
-    "lib/content-hash.js#appSourceFileErrors",
+    "host/content-hash.js#appSourceFileErrors",
     "guard",
     "bare",
     1
@@ -2808,7 +2808,7 @@
     1
    ],
    [
-    "lib/deployed-baseline.js#writeBaseline",
+    "host/deployed-baseline.js#writeBaseline",
     "guard",
     "bare",
     1
@@ -2923,7 +2923,7 @@
     1
    ],
    [
-    "lib/entity-provision.js#resolveAuthoringLanguage",
+    "host/entity-provision.js#resolveAuthoringLanguage",
     "import",
     "bare",
     1
@@ -2947,13 +2947,13 @@
     1
    ],
    [
-    "lib/deployed-baseline.js#baselinePath",
+    "host/deployed-baseline.js#baselinePath",
     "guard",
     "bare",
     1
    ],
    [
-    "lib/deployed-baseline.js#confinedReader",
+    "host/deployed-baseline.js#confinedReader",
     "guard",
     "bare",
     1
@@ -3049,7 +3049,7 @@
     1
    ],
    [
-    "lib/build-journal.js#openJournal",
+    "host/build-journal.js#openJournal",
     "guard",
     "bare",
     1
@@ -3061,13 +3061,13 @@
     1
    ],
    [
-    "lib/deployed-baseline.js#readBaseline",
+    "host/deployed-baseline.js#readBaseline",
     "guard",
     "bare",
     1
    ],
    [
-    "lib/deployed-baseline.js#baselineForBuild",
+    "host/deployed-baseline.js#baselineForBuild",
     "guard",
     "bare",
     1
@@ -3085,7 +3085,7 @@
     1
    ],
    [
-    "lib/content-hash.js#appSourceFileErrors",
+    "host/content-hash.js#appSourceFileErrors",
     "guard",
     "bare",
     1
@@ -3374,7 +3374,7 @@
     1
    ],
    [
-    "lib/entity-provision.js#resolveAuthoringLanguage",
+    "host/entity-provision.js#resolveAuthoringLanguage",
     "import",
     "bare",
     1
@@ -3398,13 +3398,13 @@
     1
    ],
    [
-    "lib/deployed-baseline.js#baselinePath",
+    "host/deployed-baseline.js#baselinePath",
     "guard",
     "bare",
     1
    ],
    [
-    "lib/deployed-baseline.js#confinedReader",
+    "host/deployed-baseline.js#confinedReader",
     "guard",
     "bare",
     1
@@ -3500,7 +3500,7 @@
     1
    ],
    [
-    "lib/build-journal.js#openJournal",
+    "host/build-journal.js#openJournal",
     "guard",
     "bare",
     1
@@ -3512,13 +3512,13 @@
     1
    ],
    [
-    "lib/deployed-baseline.js#readBaseline",
+    "host/deployed-baseline.js#readBaseline",
     "guard",
     "bare",
     1
    ],
    [
-    "lib/deployed-baseline.js#baselineForBuild",
+    "host/deployed-baseline.js#baselineForBuild",
     "guard",
     "bare",
     1
@@ -3536,7 +3536,7 @@
     1
    ],
    [
-    "lib/content-hash.js#appSourceFileErrors",
+    "host/content-hash.js#appSourceFileErrors",
     "guard",
     "bare",
     1
@@ -3975,7 +3975,7 @@
     1
    ],
    [
-    "lib/entity-provision.js#resolveAuthoringLanguage",
+    "host/entity-provision.js#resolveAuthoringLanguage",
     "import",
     "bare",
     1
@@ -3999,13 +3999,13 @@
     1
    ],
    [
-    "lib/deployed-baseline.js#baselinePath",
+    "host/deployed-baseline.js#baselinePath",
     "guard",
     "bare",
     1
    ],
    [
-    "lib/deployed-baseline.js#confinedReader",
+    "host/deployed-baseline.js#confinedReader",
     "guard",
     "bare",
     1
@@ -4095,7 +4095,7 @@
     1
    ],
    [
-    "lib/build-journal.js#openJournal",
+    "host/build-journal.js#openJournal",
     "guard",
     "bare",
     1
@@ -4107,13 +4107,13 @@
     1
    ],
    [
-    "lib/deployed-baseline.js#readBaseline",
+    "host/deployed-baseline.js#readBaseline",
     "guard",
     "bare",
     1
    ],
    [
-    "lib/deployed-baseline.js#baselineForBuild",
+    "host/deployed-baseline.js#baselineForBuild",
     "guard",
     "bare",
     1
@@ -4131,7 +4131,7 @@
     1
    ],
    [
-    "lib/content-hash.js#appSourceFileErrors",
+    "host/content-hash.js#appSourceFileErrors",
     "guard",
     "bare",
     1
@@ -4563,7 +4563,7 @@
     1
    ],
    [
-    "lib/deployed-baseline.js#writeBaseline",
+    "host/deployed-baseline.js#writeBaseline",
     "guard",
     "bare",
     1

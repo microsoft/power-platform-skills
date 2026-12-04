@@ -38,7 +38,7 @@ const { normalizeChoiceOptions, CHOICE_VALUE_BASE } = require('../../../../plugi
 const {
   writtenSemanticsProblems, readWrittenSemantics, readPreviewSemantics, requiredContractProblems, compareSemantics, semanticRecord,
   lookupEvidenceProblems, normalizeValue,
-} = require('../../../../plugins/model-apps/scripts/lib/genpage-plan-semantics.js');
+} = require('../../../../plugins/model-apps/scripts/host/genpage-plan-semantics.js');
 
 function fail(reason) { return { status: 'fail', reason }; }
 function pass() { return { status: 'pass', reason: '' }; }
@@ -196,7 +196,7 @@ const REQUIRED_PLAN_SECTIONS = [
 
 const OPTIONAL_PLAN_SECTIONS = new Set(['Assumptions', 'Dataverse Operations', 'Solution Packaging']);
 
-// The codes of the plan's semantic records (plugins/model-apps/scripts/lib/genpage-plan-semantics.js): a present Assumptions
+// The codes of the plan's semantic records (plugins/model-apps/scripts/host/genpage-plan-semantics.js): a present Assumptions
 // section or per-page Data semantics / Lookup metadata block that the reader refuses. Phase 5a routes them like the page rules —
 // a plan that fails one must not reach the builders.
 const SEMANTIC_CODES = ['invalid-assumptions', 'unknown-assumption', 'missing-semantic-source', 'unmatched-requirement-quote', 'invalid-data-semantics', 'invalid-lookup-metadata'];

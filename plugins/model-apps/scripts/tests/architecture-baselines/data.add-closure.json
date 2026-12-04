@@ -3,14 +3,14 @@
   "lower": "node scripts/tests/helpers/op-closure-baseline.js --lower",
   "executed": [
     "scripts/build-model-app.js",
+    "scripts/host/app-source-path.js",
+    "scripts/host/app-spec.js",
+    "scripts/host/content-hash.js",
     "scripts/host/node/http-headers.js",
     "scripts/host/node/http.js",
     "scripts/lib/app-operation-lease.js",
-    "scripts/lib/app-source-path.js",
-    "scripts/lib/app-spec.js",
     "scripts/lib/apply-snapshot-store.js",
     "scripts/lib/build-writer/binding-groups.js",
-    "scripts/lib/content-hash.js",
     "scripts/lib/contract-host.js",
     "scripts/lib/creates-passthrough.js",
     "scripts/lib/output-redaction.js",
@@ -22,6 +22,6 @@
   ],
   "constants": [
     "scripts/host/node/http-headers.js",
-    "scripts/lib/retry-policy.js"
+    "scripts/host/retry-policy.js"
   ]
 }

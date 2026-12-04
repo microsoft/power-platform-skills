@@ -9,7 +9,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const ops = require('../../engine/contract/dataverse-operations.js');
-const { statableBindings } = require('../lib/page-bindings.js');
+const { statableBindings } = require('../host/page-bindings.js');
 
 const WHO_AM_I = {
   name: 'WhoAmI',

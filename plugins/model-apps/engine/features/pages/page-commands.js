@@ -206,7 +206,7 @@ async function prepareRefresh({ pageId, file, expectedBaseSha256, outputFile }, 
   } catch (error) {
     throw scriptError('COMPILER_REFRESH_SOURCE_UNREADABLE', `--file ${source} could not be read (${error.code || error.message}): download the page first. Nothing was changed.`, { pageId, outcome: 'nothing' });
   }
-  // The vendored compiler parses the source: the CLI takes no compiler of its own, and only syntax is checked (lib/compiler-refresh.js).
+  // The vendored compiler parses the source: the CLI takes no compiler of its own, and only syntax is checked (host/compiler-refresh.js).
   const prepared = await environment.compilerRefresh({ pageId, localSource, ...(expectedBaseSha256 !== undefined ? { expectedBaseSha256 } : {}) });
   const answer = { ok: true, ...prepared };
   if (prepared.action === 'refresh' && target) {

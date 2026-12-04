@@ -33,7 +33,7 @@ const {
   writeTransport: () => require('./configuration-transport.js'),
   bodyCreates: () => require('./configuration-body-creates.js'),
   passthroughCreates: () => require('./creates-passthrough.js'),
-  copyMemory: () => require('./workspace-configuration-memory.js'),
+  copyMemory: () => require('../host/workspace-configuration-memory.js'),
   inventoryRefusals: () => require('./connection-inventory-refusals.js'),
 });
 

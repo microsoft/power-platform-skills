@@ -21,7 +21,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { deleteStep, runTeardown, teardownHandlers } = require('../lib/sdk-teardown.js');
+const { deleteStep, runTeardown, teardownHandlers } = require('../host/sdk-teardown.js');
 const { appSitemapLinkRows } = require('./helpers/app-sitemap-link-rows.js');
 const { answersTypedOutcomes } = require('../../engine/compat/push-result.js');
 

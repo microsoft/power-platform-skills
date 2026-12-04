@@ -162,7 +162,7 @@ registerRefusedViewCreatesConformance('memory writer ports', async () => {
 });
 
 test('the Node pageViews are the library binding\'s own functions, and the binding store of record\'s file store is the Node one, in every composition', () => {
-  const views = require('../lib/typescript-views.js');
+  const views = require('../host/typescript-views.js');
   const { managedBindingsStore } = require('../host/node/managed-bindings-store.js');
   for (const ports of [nodeWriterPorts(), nodeWriterPorts()]) {
     assert.equal(ports.pageViews.guessedPageViews, views.guessedPageViews);

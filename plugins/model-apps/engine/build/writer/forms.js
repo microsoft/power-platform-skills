@@ -1,7 +1,7 @@
 'use strict';
 // The forms phase. Moved from lib/sdk-build.js unchanged.
 
-// From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
+// From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const {
   childRelationshipsFor,
   formIdentityKey,

@@ -1,5 +1,5 @@
 'use strict';
-// The parser check (lib/typescript-views.js). The lexer (source-literals.js) has no parser, and where it guesses what a construct is it says so (`onAmbiguity`):
+// The parser check (host/typescript-views.js). The lexer (source-literals.js) has no parser, and where it guesses what a construct is it says so (`onAmbiguity`):
 // the navigation oracle (pageref-resolver.js) then trusted nothing at or after the guess, and the structure gate (page-structure.js) read the page as the lexer
 // guessed it — a generic call signature in an interface, read as an element whose text runs on, made a complete page look cut off. Now both ask the TypeScript
 // compiler the pages are compiled with, where the lexer guessed, and read the page as it parses it. These tests hold three things:
@@ -16,10 +16,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { blankLiterals, blankNonCodePreservingTemplateExpressions, commentRanges, endsMidStatement, findElisionMarker, hasDefaultExport, hasUnbalancedBrackets } = require('../../engine/features/pages/source-literals.js');
-const { typescriptViews, guessedPageViews, setParserCheck } = require('../lib/typescript-views.js');
+const { typescriptViews, guessedPageViews, setParserCheck } = require('../host/typescript-views.js');
 const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
-const { resolvePageRefs, strayPageRefs, navigationFrontier, navReferencedKeys } = require('../lib/pageref-resolver.js');
-const { pageStructureProblems } = require('../lib/page-structure.js');
+const { resolvePageRefs, strayPageRefs, navigationFrontier, navReferencedKeys } = require('../host/pageref-resolver.js');
+const { pageStructureProblems } = require('../host/page-structure.js');
 const { validPages, heldOpenLinePages, NAVIGATION_CALL } = require('./helpers/valid-pages.js');
 const { loadBabelOracle } = require('./helpers/typescript-oracle.js');
 
@@ -159,7 +159,7 @@ test('parser check: the shapes the lexer refused after a guess resolve their nav
 
 // The page readers hold no compiler and no switch of their own (engine/features/pages/typescript-views.js createPageViews): a set parses with the parser it is
 // handed, keeps its own parses, and asks its check before each; the navigation oracle in the engine reads a page only with readers its caller hands it — the
-// host wrappers hand this process's set (lib/typescript-views.js, lib/pageref-resolver.js), the download's read one of its own per read.
+// host wrappers hand this process's set (host/typescript-views.js, host/pageref-resolver.js), the download's read one of its own per read.
 test('parser check: a set of page readers parses with the parser it is handed and keeps its own parses; the engine oracle reads a page only with readers handed in', () => {
   const { createPageViews } = require('../../engine/features/pages/typescript-views.js');
   const engineResolver = require('../../engine/features/pages/pageref-resolver.js');

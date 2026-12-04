@@ -17,7 +17,7 @@ const { membershipSpec, membershipSdk } = require('./helpers/app-membership-sdk.
 
 test('loading the default build, verify, download and teardown entry points loads no theme module', () => {
   require(path.join(LIB, 'maker-sdk.js'));
-  require(path.join(LIB, 'sdk-teardown.js'));
+  require(path.join(LIB, '..', 'host', 'sdk-teardown.js'));
   require(path.join(__dirname, '..', 'verify-model-app.js'));
   require(path.join(__dirname, '..', 'download-model-app.js'));
   assert.deepEqual(themeModules(), []);

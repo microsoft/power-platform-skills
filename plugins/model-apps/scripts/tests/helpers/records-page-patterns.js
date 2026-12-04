@@ -1,5 +1,5 @@
 'use strict';
-// The page records (lib/page-ownership-records.js, lib/page-publish-records.js, lib/deployed-baseline.js), written two ways on a
+// The page records (lib/page-ownership-records.js, lib/page-publish-records.js, host/deployed-baseline.js), written two ways on a
 // workspace folder: by today's functions under today's leases (`legacy`: acquireAppPagesLease, withAppBuildLease, or none) and
 // through the Node records adapter (`adapter`, scripts/host/node/records.js) under the port's lease, with the decisions today's
 // functions make taken here, around the port's reads and writes, from today's file names and bodies. helpers/records-patterns.js
@@ -25,7 +25,7 @@ const { sha256 } = require('../../../engine/support/hash.js');
 const { acquireAppPagesLease, withAppBuildLease } = require('../../lib/app-operation-lease.js');
 const ownership = require('../../lib/page-ownership-records.js');
 const { writePublishedPages, publishedRecordPath } = require('../../lib/page-publish-records.js');
-const { writeBaseline } = require('../../lib/deployed-baseline.js');
+const { writeBaseline } = require('../../host/deployed-baseline.js');
 const { because } = require('./records-reasons.js');
 
 const APP = 'Contoso_App';

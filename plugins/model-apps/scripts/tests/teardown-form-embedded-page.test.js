@@ -14,7 +14,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { runTeardown } = require('../lib/sdk-teardown.js');
+const { runTeardown } = require('../host/sdk-teardown.js');
 const { appUniqueName } = require('../lib/sdk-build.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

@@ -3,15 +3,15 @@
 // targets, styling warnings, source hashes). Cut from pagesPhase (pages.js) unchanged; it awaits nothing while it runs (the async functions it
 // declares run when the phase calls them), so what the phase sends, and in what order, is the same.
 
-// From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
+// From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { normalizePageSource } = require('../../contract/app-spec.js');
 const { pagesMadeUnchecked } = require('../../features/pages/page-binding-targets.js');
 // The page backend's pure half (lib/genpage-sdk.js re-exports these same functions; the backend itself stays on the host).
 const { suppliedButBlank, sourceText } = require('../../features/app/genpage-sdk.js');
 // Structural nav oracle — used in the §9 PAGEREF_ scan/parity/resolve pipeline. `extractNavTargets`
 // classifies every generative navigateTo pageId at a REAL call site (never a decoy string / comment GUID).
-// The engine's oracle, handed the page readers from the writer's `pageViews` port: on Node that is lib/typescript-views.js's set, the one
-// lib/pageref-resolver.js injected before, so every page is read the same way.
+// The engine's oracle, handed the page readers from the writer's `pageViews` port: on Node that is host/typescript-views.js's set, the one
+// host/pageref-resolver.js injected before, so every page is read the same way.
 const {
   extractNavTargets,
   navReferencedKeys,
@@ -165,7 +165,7 @@ function ownCopy(bytes) {
 function setupPageCreation(pagesRun) {
   const { spec, opts, provision, phases, sol, runner, unconfirmedWebResources, solutionMembers, genpage, appUnique, resumeIds, resumeSent, keyToId } = pagesRun;
   // The page creation records, the read of a page's source and its hash come from the writer's ports (engine/ports/writer.js): on Node
-  // `files.appSource` is lib/app-source-path.js resolveAppSource, `files.readBytes` fs.readFileSync and `hash.sha256Hex` the library's
+  // `files.appSource` is host/app-source-path.js resolveAppSource, `files.readBytes` fs.readFileSync and `hash.sha256Hex` the library's
   // sha256, the calls this made itself before — so the bytes read, and the hash recorded as the source sent, are the same.
   // The page readers are taken first (takePageReader), before the other ports are read and before any source is read or hashed.
   const readers = { pageViews: takePageReader(pagesRun) };

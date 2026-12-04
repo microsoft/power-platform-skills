@@ -345,7 +345,7 @@ function vendorBuiltins(src) {
  * The require graph of the plugin's production code: scripts/** (without tests, vendor, _vendor-build) and
  * engine/** (without engine/tests). Every require is an edge, at top level or inside a function: a lazy
  * require still runs when the function does, so it is part of what the module can reach.
- * Keys are plugin-relative posix paths ('scripts/lib/app-spec.js').
+ * Keys are plugin-relative posix paths ('scripts/host/app-spec.js').
  */
 // `hooks` adds the plugin's hooks/ (only the fold's set measure reads them: the import-graph ratchet's keys stay as recorded).
 function buildGraph(pluginRoot = PLUGIN_ROOT, { hooks = false } = {}) {
@@ -1156,7 +1156,11 @@ const HOST_NODE_PORTS = `${HOST_NODE_DIR}/ports.js`;
 // port takes that module, so it reaches that adapter's I/O and no other key's.
 const HOST_NODE_PORT_KEY = new RegExp(`^${HOST_NODE_DIR}/ports/[A-Za-z0-9_-]+\\.js$`);
 const isNodePortsFactory = (target) => target === HOST_NODE_PORTS || HOST_NODE_PORT_KEY.test(target);
-const mayBindNodePorts = (file, target, folding, splits) => folding && isNodePortsFactory(target) && file.startsWith('scripts/lib/') && splits.has(file);
+// A split's library binding that a recorded move took, unchanged, from scripts/lib/ to scripts/host/ is the same binding at its new
+// path: its require of the factory is measured as it was before the move, or the move alone would read as new reach. `moves` is the
+// recorded moves (fold.readMoves); without it only the scripts/lib/ path qualifies.
+const movedLibBinding = (file, splits, moves) => file.startsWith('scripts/host/') && (splits.get(file) || '').startsWith('scripts/lib/') && moves.get(splits.get(file)) === file;
+const mayBindNodePorts = (file, target, folding, splits, moves = new Map()) => folding && isNodePortsFactory(target) && splits.has(file) && (file.startsWith('scripts/lib/') || movedLibBinding(file, splits, moves));
 
 // The factory only composes its key modules (docs/architecture/guardrails.md, "Adding a Node port key"): it may require nothing but
 // ./ports/<key>.js, and each line of its KEYS and GIVEN tables is `<key>: … require('./ports/<key>.js').<key>Port(…) …` with that
@@ -1206,6 +1210,7 @@ const HOST_NODE_FOLD_ALLOWED = Object.freeze([
 })));
 // The splits recorded beside a plugin tree (its own scripts/tests/fold-moves/), so a fixture tree is read with its own records.
 const splitsOf = (root) => fold.readSplits(path.join(root, 'scripts', 'tests', 'fold-moves'));
+const movesOf = (root) => fold.readMoves(path.join(root, 'scripts', 'tests', 'fold-moves'));
 
 /**
  * Every route to scripts/host/node/ from a file that may not take one: anything outside scripts/host/, scripts/tests/ and
@@ -1358,7 +1363,7 @@ function builtinSocketSites(src) {
 
 // The two modules every host loads to validate and lint an App Spec: the smaller their closure, the less a
 // hosted runtime has to carry to run them.
-const CLOSURE_WATCH = ['scripts/lib/app-spec.js', 'engine/contract/spec-lint.js'];
+const CLOSURE_WATCH = ['scripts/host/app-spec.js', 'engine/contract/spec-lint.js'];
 
 const SIZE_BUDGET_LINES = 600;
 // A file over the budget may grow by this many lines past its baseline before the ratchet fails. A focused
@@ -1376,7 +1381,7 @@ const measures = {
     // factory builds every unit's ports, so following it would charge each binding with the I/O of all of them and with
     // cycles through adapters it never calls. The factory's own reach is still measured at the factory, and the binding's own
     // built-ins are compared as a set (measureFoldSets). The strict run follows the edge.
-    if (folding) { const splits = splitsOf(root); for (const node of nodes.values()) if (mayBindNodePorts(node.key, HOST_NODE_PORTS, true, splits)) node.edges.delete(HOST_NODE_PORTS); }
+    if (folding) { const splits = splitsOf(root); const moves = movesOf(root); for (const node of nodes.values()) if (mayBindNodePorts(node.key, HOST_NODE_PORTS, true, splits, moves)) node.edges.delete(HOST_NODE_PORTS); }
     const cycles = cycleStats(nodes);
     const hardIo = {};
     for (const key of sourceKeys(nodes)) hardIo[key] = hardIoOf(nodes, key).length;
@@ -1658,7 +1663,7 @@ const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
  * The entry scripts a document names: `scripts/build-model-app.js`, or `build-model-app.js` on its own.
- * `lib/genpage-base.js` is a library module, not the entry of the same name, so a name glued to a preceding
+ * `host/genpage-base.js` is a library module, not the entry of the same name, so a name glued to a preceding
  * path segment counts only when that segment is `scripts/`.
  */
 function scriptsNamedIn(text, entryNames) {
@@ -1852,7 +1857,7 @@ const inFoldScope = (key) => /^scripts\/[^/]+\.(?:c?js|mjs)$/.test(key) || key.s
 /** The sets the fold compares: direct and reached Node built-ins per product module, edges inside cycles, ambient uses. */
 function measureFoldSets(root = PLUGIN_ROOT, { folding = fold.relaxed() } = {}) {
   const nodes = buildGraph(root, { hooks: true });
-  if (folding) { const splits = splitsOf(root); for (const node of nodes.values()) if (mayBindNodePorts(node.key, HOST_NODE_PORTS, true, splits)) node.edges.delete(HOST_NODE_PORTS); }
+  if (folding) { const splits = splitsOf(root); const moves = movesOf(root); for (const node of nodes.values()) if (mayBindNodePorts(node.key, HOST_NODE_PORTS, true, splits, moves)) node.edges.delete(HOST_NODE_PORTS); }
   const builtins = {};
   const hardIo = {};
   for (const key of sourceKeys(nodes).filter(inFoldScope)) {
@@ -1931,8 +1936,8 @@ function readBaseline(name, baselineDir = BASELINE_DIR, { env = process.env } = 
 // While the fold is relaxed (fold-switch.js), a module cut into parts in a folder of its own (FOLD_SPLITS: lib/sdk-build.js into
 // lib/build-writer/) is no move: its old file stays as the facade, so no recorded move renames its keys, and each fact it had now
 // shows under the part that holds the code, e.g.
-//   leaf-aliases  uses › scripts/lib/app-components.js <- engine/build/writer/app-header.js :: appComponentsFor
-//   was           uses › scripts/lib/app-components.js <- scripts/lib/sdk-build.js :: appComponentsFor
+//   leaf-aliases  uses › scripts/host/app-components.js <- engine/build/writer/app-header.js :: appComponentsFor
+//   was           uses › scripts/host/app-components.js <- scripts/lib/sdk-build.js :: appComponentsFor
 // Only for a presence ratchet (every value 1, `presence`): such a new key is carried when the same key naming the file the part was
 // cut from is in the baseline. A count ratchet (size-budget, …) gets no such pass, because a count can grow when it is spread over
 // parts. The integrator's strict run (MODEL_APPS_FOLD_STRICT=1) compares exactly and records the parts' keys.

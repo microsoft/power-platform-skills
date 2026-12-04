@@ -31,7 +31,7 @@ function teardownRecords({ workspaceDir, clock }) {
 }
 
 /**
- * The page-ownership readers the engine's teardown apply hands the command line's runner (scripts/lib/sdk-teardown.js
+ * The page-ownership readers the engine's teardown apply hands the command line's runner (scripts/host/sdk-teardown.js
  * `opts.pageReaders`): the same composition and the same checks as the preview's (host/app-teardown-plan.js), so the apply refuses
  * what its preview refused. Made LAZILY, at the first read: the entry hands these on before the spec is validated (runTeardownApp
  * validates it), and a malformed spec must be refused there, in today's words, never by a page-name map made from it here. The

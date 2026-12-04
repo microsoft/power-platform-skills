@@ -4,14 +4,11 @@
   "groups": {
     "async_hooks": {},
     "process": {
-      "scripts/lib/app-components.js": 1,
       "scripts/lib/app-operation-lease.js": 1,
       "scripts/lib/apply-snapshot-store.js": 1,
-      "scripts/lib/build-journal.js": 1,
       "scripts/lib/cli-failure.js": 1,
       "scripts/lib/dataverse-auth.js": 1,
       "scripts/lib/detect-browser.js": 1,
-      "scripts/lib/entity-provision.js": 1,
       "scripts/lib/feature-flags.js": 1,
       "scripts/lib/interaction-mode.js": 1,
       "scripts/lib/lexer-alone.js": 1,
@@ -36,7 +33,6 @@
     },
     "fs": {
       "scripts/lib/app-operation-lease.js": 1,
-      "scripts/lib/app-source-path.js": 1,
       "scripts/lib/apply-snapshot-store.js": 1,
       "scripts/lib/dashboard-create-journal.js": 1,
       "scripts/lib/dashboard-recovery-workspace.js": 1,
@@ -67,9 +63,7 @@
       "scripts/lib/telemetry/skill-completed.js": 1,
       "scripts/lib/temp-workspace.js": 1,
       "scripts/lib/typescript-compiler.js": 1,
-      "scripts/lib/web-resource-content.js": 1,
       "scripts/lib/windows-folder-acl.js": 1,
-      "scripts/lib/workspace-configuration-memory.js": 1,
       "scripts/lib/workspace-paths.js": 1
     }
   }

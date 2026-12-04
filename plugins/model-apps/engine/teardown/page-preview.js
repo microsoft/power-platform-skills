@@ -1,8 +1,8 @@
 'use strict';
-// The teardown preview's page step, shared by the command line's runner (scripts/lib/sdk-teardown.js) and the engine's read-only preview
+// The teardown preview's page step, shared by the command line's runner (scripts/host/sdk-teardown.js) and the engine's read-only preview
 // (engine/operations/app-teardown-plan.js), so both find the same pages and say the same about each:
 //   resolvePageCandidates   which generative pages this app's build made and the teardown would delete, which it would keep and why — the
-//                           genpage step's resolution (its reasons are at KIND_HANDLERS.genpage in scripts/lib/sdk-teardown.js)
+//                           genpage step's resolution (its reasons are at KIND_HANDLERS.genpage in scripts/host/sdk-teardown.js)
 //   dryRunFormBlockers      the pages a form embeds, which the apply would refuse to delete, read with the caller's form scan
 //   previewLines            the preview's lines and errors
 // The page-ownership records are the caller's: `readers.ownership()` answers { created, teardown } and `readers.pendingCreations()` a Map of

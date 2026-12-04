@@ -2,7 +2,7 @@
 // The table publication of a build with commandStates, end to end through the build's own entry (build-model-app.js) and its journal: the
 // before-app envelope's plain PublishXml, the managed publisher's PublishXml of a table a managed group routes
 // (lib/managed-scope-publisher.js), and the SDK's publication of a reconciled table after the envelope is refused. Three things are pinned here:
-//   - a refused publication is said by its checked facts only (lib/command-state-contract.js serviceAnswerText), never by the platform's
+//   - a refused publication is said by its checked facts only (host/command-state-contract.js serviceAnswerText), never by the platform's
 //     text, while a build without commandStates keeps quoting that text as it always did;
 //   - a table the managed publisher confirmed is reported confirmed even when a later table's publish halts the build, and the table whose
 //     publish failed is reported `failed`, never as unsent; the halt itself is the one the build always threw;
@@ -20,7 +20,7 @@ const { commandRow, ORIGIN } = require('./helpers/command-state-org.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { openManagedContext } = require('../lib/managed-bindings.js');
 const { createManagedTablePublisher } = require('../lib/managed-scope-publisher.js');
-const { RETRY } = require('../lib/retry-policy.js');
+const { RETRY } = require('../host/retry-policy.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { transferRequestScope } = require('../../engine/context/request-scope.js');
 
@@ -507,7 +507,7 @@ test('a table the real SDK published stays confirmed when a later target of the 
   const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
   const { createTablePublication } = require('../lib/sdk-build.js');
   const { createCommandStatePublicationObserver } = require('../../engine/features/commands/command-state-run.js');
-  const { mapLimit } = require('../lib/entity-provision.js');
+  const { mapLimit } = require('../host/entity-provision.js');
   const requests = [];
   const client = Object.fromEntries(['get', 'post', 'patch', 'put', 'delete'].map((method) => [method, async (url, body) => {
     requests.push({ method, url, body });
@@ -594,7 +594,7 @@ test('a table proven by the batch stays confirmed when another table\'s retry th
 
 test('a reconcile\'s own table publication that throws is said by its checked facts with commandStates, and is the SDK\'s error unchanged', async () => {
   const { createTablePublication } = require('../lib/sdk-build.js');
-  const { checkedDisplay } = require('../lib/command-state-contract.js');
+  const { checkedDisplay } = require('../host/command-state-contract.js');
   for (const observer of [{ observeSdk: () => {} }, null]) {
     const boom = sdkThrown();
     const pub = createTablePublication({ observer, provision: { publishArtifact: async () => { throw boom; } }, runner: { mapLimit: async () => [] }, warn: () => {} });

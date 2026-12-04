@@ -1,7 +1,7 @@
 'use strict';
 // The business rules phase and a rule's definition. Moved from lib/sdk-build.js unchanged.
 
-// From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
+// From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { BUSINESS_RULE_VALUELESS_OPERATORS } = require('../../contract/app-spec.js');
 const { requireSuccessfulPush, errorCodeChain } = require('../../features/tables/entity-provision.js');
 const { mayHaveWritten } = require('../../support/push-facts.js');

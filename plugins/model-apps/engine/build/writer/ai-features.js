@@ -144,7 +144,7 @@ async function aiFeaturesPhase(callInputs, attemptState) {
     // The code is the SDK's word for an EMPTY template list and for nothing else (cds-maker-sdk 9a0c9f03):
     //   GET /msdyn_aitemplates?$select=msdyn_aitemplateid&$filter=msdyn_uniquename eq 'GptPowerPrompt'&$top=1   ->   { "value": [] }    the org has no template: this code
     // Every other answer it cannot read as a template — no `value` list, a first row that is no row (`[ null ]`), a row without a GUID `msdyn_aitemplateid` (`[ {} ]`) — is a
-    // ConnectionError, which stops the build like any read that failed (and is run again when it was the service that failed it, lib/retry-policy.js). So the code needs no
+    // ConnectionError, which stops the build like any read that failed (and is run again when it was the service that failed it, host/retry-policy.js). So the code needs no
     // confirming read of the build's own: before that SDK it was raised for `[ {} ]` and `[ null ]` as well, and 2.16.0 read the list a second time to tell them apart.
     const NO_TEMPLATE_REASON = 'no row-summary AI template in this environment';
     const aiSummaryUnsupported = (err) => {

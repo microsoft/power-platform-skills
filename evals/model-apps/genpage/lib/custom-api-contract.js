@@ -2,7 +2,7 @@
 
 const { isDeepStrictEqual } = require('node:util');
 const { PARAMETER_KIND_BY_TYPE } = require('../../../../plugins/model-apps/scripts/list-custom-apis.js');
-const { pageStructureProblems } = require('../../../../plugins/model-apps/scripts/lib/page-structure.js');
+const { pageStructureProblems } = require('../../../../plugins/model-apps/scripts/host/page-structure.js');
 const { workflowCalls, isUpload, resultObject, unassociatedCallProblems } = require('./workflow-evidence.js');
 const { artifactText, artifactJson, commandInfo, fileName, isGuid, pathKey, gradeEvidence } = require('./evidence-utils.js');
 const { planSection, parseMarkdownRows } = require('./plan-evidence.js');

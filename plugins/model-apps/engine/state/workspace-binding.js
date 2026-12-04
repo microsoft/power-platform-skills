@@ -49,7 +49,7 @@ const { WORKSPACE_MANIFEST } = require('./workspace-manifest.js');
 
 // The module's I/O is two ports, taken once by createWorkspaceBinding: `files` (the reads of the folder: its manifest and its
 // listing, and the path math) and `url` (the WHATWG parse a recorded URL is read with — null where `new URL` throws).
-// scripts/lib/workspace-binding.js binds them to Node's, so every caller keeps the API it had.
+// scripts/host/workspace-binding.js binds them to Node's, so every caller keeps the API it had.
 function createWorkspaceBinding({ files, url: urls }) {
 
 // The code of the SDK's refusal (`WorkspaceOrgMismatchError`, which also carries `workspaceInstanceUrl` and

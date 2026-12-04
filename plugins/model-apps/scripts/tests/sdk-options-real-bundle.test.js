@@ -204,7 +204,7 @@ test('SDK options: fetchArtifact, enrichDefaultViews, queryRecords and findTable
   const published = await call((o) => sdk.enrichDefaultViews('fabrikam_widget', WIDGET_COLUMNS, o), {});
   assert.equal(published.sent.filter((r) => r.path === '/PublishXml').length, 1, 'without it, the enrichment publishes the table');
 
-  // download-model-app.js, verify-model-app.js, …: the read options of queryRecords, and findTables' cap (lib/entity-provision.js).
+  // download-model-app.js, verify-model-app.js, …: the read options of queryRecords, and findTables' cap (host/entity-provision.js).
   const queried = await call((o) => sdk.queryRecords('solution', o), { select: ['solutionid'], filter: "uniquename eq 'FabrikamCore'", top: 1 });
   assert.deepEqual([...queried.read].filter((k) => ['select', 'filter', 'top'].includes(k)).sort(), ['filter', 'select', 'top'], 'queryRecords reads select, filter and top');
   assert.equal(queried.value.length, 1, 'and the filter is applied');
@@ -296,7 +296,7 @@ test('SDK option effects: fetchArtifact with overwrite replaces an edited worksp
 
 // The read options of queryRecords, on a transport that records each URL and answers the solution list in two pages: select, filter,
 // orderBy (lib/sdk-build.js reads business process flows in order) and top reach the query; paginate follows the continuation link to
-// the end, and a read without it stops at the first page. findTables' top caps what it answers (lib/entity-provision.js).
+// the end, and a read without it stops at the first page. findTables' top caps what it answers (host/entity-provision.js).
 test('SDK option effects: queryRecords puts select, filter, orderBy and top in the query, paginate reads every page, and findTables honours top', async () => {
   const ORG = 'https://contoso.crm.dynamics.com';
   const NEXT = `${ORG}/api/data/v9.2/solutions?$select=solutionid&$skiptoken=page2`;

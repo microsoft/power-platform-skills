@@ -30,7 +30,7 @@ const { openManagedBindings } = require('../lib/managed-bindings.js');
 const { buildModelApp, isTransientHalt, authorizationKeys } = require('./helpers/build-host-for-test.js');
 const { runSdkBuild } = require('../lib/sdk-build.js');
 const { STAGES } = require('../../engine/support/stages.js');
-const { RETRY } = require('../lib/retry-policy.js');
+const { RETRY } = require('../host/retry-policy.js');
 
 const SP = '/providers/Microsoft.PowerApps/apis/shared_sharepointonline';
 const SQL = '/providers/Microsoft.PowerApps/apis/shared_sql';
@@ -883,7 +883,7 @@ const liveIdentityOf = (org) => ({ orgId: '11111111-2222-4333-8444-555555555555'
 function seedEligibleSnapshot(appDir, spec, live) {
   const snap = require('../lib/apply-snapshot.js');
   const baseline = snap.makeEnvelope(live);
-  baseline.priorSpec = require('../lib/content-hash.js').annotateContentHashes(spec, () => null);
+  baseline.priorSpec = require('../host/content-hash.js').annotateContentHashes(spec, () => null);
   snap.markEligible(baseline);
   require('../lib/apply-snapshot-store.js').writeSnapshotAtomic(path.join(appDir, '.maker-workspace'), baseline);
 }

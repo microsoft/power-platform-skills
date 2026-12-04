@@ -56,7 +56,7 @@ function runCommand(spec, { org, appDir, apply = true, argv = ['--stage', 'data'
   //   GET <origin>/api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default'
   // which the strict org does not model. That read is refused here, as `readConnections` below fails on the command's own read: the
   // binding stays unproven, and the org sees no request it was never asked to model. A 403 from Dataverse is the SDK's failure, not
-  // a connectivity refusal (lib/sdk-first.js), so pac is never asked, and it is not retried as a 5xx would be.
+  // a connectivity refusal (host/sdk-first.js), so pac is never asked, and it is not retried as a 5xx would be.
   const engine = engineAnswer((req) => (/\/RetrieveCurrentOrganization\(/.test(req.url)
     ? { statusCode: 403, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040220', message: 'the connections are not read in this test' } }) }
     : org.request(req)), { makerSdk });
@@ -77,7 +77,7 @@ function runCommand(spec, { org, appDir, apply = true, argv = ['--stage', 'data'
       './lib/dataverse-auth.js': { ...authCli.exports, ...signIn },
       // The changed-only flow's live identity (a WhoAmI and an app lookup the org does not model).
       './lib/changed-only-flow.js': { ...require('../../lib/changed-only-flow.js'), resolveLiveIdentity: async () => (typeof liveIdentity === 'function' ? liveIdentity() : liveIdentity || null) },
-      './lib/entity-provision.js': { ...require('../../lib/entity-provision.js'), resolveAuthoringLanguage: async () => 1033 },
+      './host/entity-provision.js': { ...require('../../host/entity-provision.js'), resolveAuthoringLanguage: async () => 1033 },
       // The connections a declared reference may be bound to (build-model-app.js `connections`). The real read asks the Azure CLI for
       // two tokens and then falls back to `pac connection list`: on a signed-in machine that is a real token and a real pac call, on a
       // CI runner a failure. A failed read is what the build already meets there (the binding stays unproven), so it is answered here.

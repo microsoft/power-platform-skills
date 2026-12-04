@@ -36,9 +36,9 @@
 
 const path = require('node:path');
 const { parseArgs, validateFlags, readJsonArg, emitResult } = require('./lib/dataverse-auth.js');
-const { VALIDATION_PROFILES, facts } = require('./lib/app-spec.js');
+const { VALIDATION_PROFILES, facts } = require('./host/app-spec.js');
 const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { lintReport } = lazyFunctions(() => require('../engine/features/app/lint-report.js'));
-const { appSourceFileErrors } = lazyFunctions(() => require('./lib/content-hash.js'));
+const { appSourceFileErrors } = lazyFunctions(() => require('./host/content-hash.js'));
 // The engine's operation is the one entry point; this script parses the command line, runs `spec.lint` and prints the report.
 const { createNodeEngine, heldRequest, rethrow } = require('./host/engine-node-core.js');
 
@@ -46,8 +46,8 @@ const USAGE = 'Usage: node lint-app-spec.js --spec @<path-to-app-spec.json> [--p
 
 // Pure core: spec in, report out. Exported so tests can assert the contract without spawning a process or writing fixture files
 // to disk. The report itself is the engine's (engine/features/app/lint-report.js, the `spec.lint` operation); this binds it to
-// what Node knows — this plugin's version and Node's URL parser (lib/app-spec.js facts) and the app folder on disk
-// (lib/content-hash.js) — synchronously, as callers of this function have always had it.
+// what Node knows — this plugin's version and Node's URL parser (host/app-spec.js facts) and the app folder on disk
+// (host/content-hash.js) — synchronously, as callers of this function have always had it.
 //
 // `profile` defaults to `plan`, not `deploy`; see the report module for why, and for why an empty value is refused.
 function lintSpec(rawSpec, opts) {

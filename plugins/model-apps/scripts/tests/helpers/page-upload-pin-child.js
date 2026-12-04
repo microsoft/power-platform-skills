@@ -114,15 +114,15 @@ instrument('lib/dataverse-auth.js', ['parseArgs', 'validateFlags', 'emitResult']
 instrument('lib/genpage-sdk.js', ['makeGenpageSdk', 'readTurnRecord']);
 instrument('host/node-transport.js', ['nodeTransport']);
 instrument('lib/page-turn-store.js', ['appTurnStore']);
-instrument('lib/standalone-page-lease.js', ['withStandalonePagesLease']);
+instrument('host/standalone-page-lease.js', ['withStandalonePagesLease']);
 instrument('lib/managed-standalone-fence.js', ['openStandaloneAppWriteFence']);
 instrument('../engine/transport/throttle-budget.js', ['makeThrottleBudget']);
 instrument('../engine/support/left-on-disk.js', ['leftOnDiskWarning']);
 instrument('lib/safe-fs.js', ['writeFileSafe']);
 instrument('lib/output-redaction.js', ['makeWritesBlocking']);
 instrument('lib/telemetry/skill-completed.js', ['emitSkillCompleted'], { record: (n, a) => [sanitize(a[0])], callThrough: ['emitSkillCompleted'] });
-const base = require(path.join(SCRIPTS, 'lib', 'genpage-base.js'));
-instrument('lib/genpage-base.js', Object.keys(base).filter((k) => typeof base[k] === 'function').sort());
+const base = require(path.join(SCRIPTS, 'host', 'genpage-base.js'));
+instrument('host/genpage-base.js', Object.keys(base).filter((k) => typeof base[k] === 'function').sort());
 
 // fs reads of the case's own files: the getter is not replaced (every module in the process reads fs), the call is. A path is recorded
 // relative to the case's folder in the spelling the script named it by — the folder as made or its real path (a short name, a link) — so

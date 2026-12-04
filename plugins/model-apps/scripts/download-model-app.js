@@ -59,7 +59,7 @@
 // names another language than the spec on disk pins is refused (`navigation-language-conflict`).
 //
 // A page's connector and Custom API bindings are written into the spec (`pages[].connectorBindings`, `pages[].actionBindings`) when the spec can state a list WHOLE — every key one of the properties the
-// references document, every value of a shape known to be safe (lib/page-bindings.js, which holds the threat model and every sink) — so a rebuild keeps them in this environment and writes them into another
+// references document, every value of a shape known to be safe (host/page-bindings.js, which holds the threat model and every sink) — so a rebuild keeps them in this environment and writes them into another
 // one. A list holding anything else (a connection id, a credential, a property this plugin does not know) is left out whole, named by its place and the vetted property, never a value or an unrecognized key,
 // and stays on the page. What a rebuild cannot make in another environment — the connection references and the connections behind them, the Custom APIs, the service resources a connector binding points at
 // — is said on stderr and in the JSON result as `pageBindings` (pageBindingsReport): { pages, neededInTarget, notCarried?, note }. It is left out of the result when no page holds a binding and none had to be left out; a list the spec cannot state is never a refusal (see parseDownloadedPages).
@@ -71,7 +71,7 @@ const { generatedFolders } = require('./host/node/page-tree-swap.js');
 const { parseArgs, validateFlags, emitResult, preflightAuth, readLanguageCodeFlag } = require('./lib/dataverse-auth.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { nodeReadServices, loadPageParser } = require('./host/download-read.js');
-const { appComponentEntities } = require('./lib/app-components.js');
+const { appComponentEntities } = require('./host/app-components.js');
 const { compareText } = require('../engine/contract/compare-text.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { labelFromDataverse, columnDisplayName } = require('../engine/read/download-basics.js');
@@ -98,7 +98,7 @@ const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const 
 //   { "app": { "uniqueName": "contoso_app" }, "pages": [ { "key": "work-order", "pageId": "10000000-0000-4000-8000-000000000001", ... }, ... ] }
 // A page id does not say which app a key belongs to — a page can be in several apps, each with its own page manifest and so its own keys — so the file is
 // this app's only when it SAYS so: `app.uniqueName` is a text and is this app's unique name. The name is read as the build reads an app's identity
-// (appUniqueName, engine/contract/app-unique-name.js) and compared without case, as Dataverse compares unique names (lib/deployed-baseline.js readBaseline does the same).
+// (appUniqueName, engine/contract/app-unique-name.js) and compared without case, as Dataverse compares unique names (host/deployed-baseline.js readBaseline does the same).
 // A gap is never a wildcard. A spec that names another app is skipped. One that names none is skipped too — an authored spec derives its identity from its
 // publisher prefix and name and writes none, and a hand edit can leave a null, a blank or a number — and is reported (`unidentified`) when it held keys that
 // could have been used. (The identity appUniqueName derives for such a spec is a guess at what the build would create, not something the file says.)

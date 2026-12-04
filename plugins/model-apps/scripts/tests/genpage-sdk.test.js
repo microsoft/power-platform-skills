@@ -453,8 +453,8 @@ test('create: a first send refused with a throttle (429) wrote nothing — it wa
 
 test('create: a throttle that outlasts the waits is not final — nothing was written, the error says so and reads as the service\'s to say: six sends in all, the schedule\'s five waits, no read', async () => {
   const { isTransientHalt } = require('../build-model-app.js');
-  const { BuildHalt } = require('../lib/entity-provision.js');
-  const { retryPolicyFor } = require('../lib/retry-policy.js');
+  const { BuildHalt } = require('../host/entity-provision.js');
+  const { retryPolicyFor } = require('../host/retry-policy.js');
   const sdk = new FakeSdk().script('push', ...Array.from({ length: 6 }, () => throttled('Too many requests, try again later')), 'commit');
   const { slept, deps } = pausing();
   await assert.rejects(backend(sdk, deps).create({ name: 'SQL Timeouts', source: 'src' }), (e) => {
@@ -1359,7 +1359,7 @@ test('every page write the backend can fail is marked transient:false, on the er
 // on the halt that wraps it; the words alone DO read as transient (the control), so it is the marker that is tested.
 test('no error a page write raises is one the build retries — whatever the page is called, whatever the service said', async () => {
   const { isTransientHalt } = require('../build-model-app.js');
-  const { BuildHalt } = require('../lib/entity-provision.js');
+  const { BuildHalt } = require('../host/entity-provision.js');
   const TRY_AGAIN = connectionError(503, 'The service is unavailable. Please try again later.');
   let controls = 0;
   for (const pageName of ['SQL Timeouts', 'Concurrent Deletes', 'Overview']) {
@@ -1392,7 +1392,7 @@ test('no error a page write raises is one the build retries — whatever the pag
 // own answer (engine/compat/push-result.js) for a typed result, handed to the backend by the stand-in SDK.
 const V2 = require('../vendor/cds-maker-sdk.v2.core.cjs');
 const { createPushResultAdapter } = require('../../engine/compat/push-result.js');
-const { retryPolicyFor, RETRY } = require('../lib/retry-policy.js');
+const { retryPolicyFor, RETRY } = require('../host/retry-policy.js');
 const typedAdapter = createPushResultAdapter(V2, { typed: true });
 const typedRow = (result) => ({ report: typedAdapter.single({ type: 'genPage', id: ID, ...result }) });
 const versionConflict = () => new V2.SdkError('VERSION_CONFLICT', 'Version conflict (412)');

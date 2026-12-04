@@ -50,14 +50,14 @@ const MODULES = {
   },
   'configuration-create-guard': {
     make: createConfigurationCreateGuard,
-    made: () => ({ BuildHalt: require('../lib/entity-provision.js').BuildHalt, RETRY: require('../lib/retry-policy.js').RETRY }),
+    made: () => ({ BuildHalt: require('../host/entity-provision.js').BuildHalt, RETRY: require('../host/retry-policy.js').RETRY }),
     onUse: ['files', 'parseUrl', 'createRecovery', 'createState', 'createPlan', 'configurationArtifacts', 'pageBindingTargets', 'pageBindings'],
     // The guard's whole-workspace check takes these, in this order: the file system by the members it reads first.
     clearTakes: ['files.resolve', 'files.lstat', 'files.readdir', 'createRecovery', 'createState', 'createPlan', 'parseUrl', 'configurationArtifacts', 'pageBindingTargets', 'pageBindings'],
   },
   'configuration-build': {
     make: createConfigurationBuild,
-    made: () => ({ artifacts: require('../lib/configuration-artifacts.js'), BuildHalt: require('../lib/entity-provision.js').BuildHalt, RETRY: require('../lib/retry-policy.js').RETRY }),
+    made: () => ({ artifacts: require('../lib/configuration-artifacts.js'), BuildHalt: require('../host/entity-provision.js').BuildHalt, RETRY: require('../host/retry-policy.js').RETRY }),
     onUse: ['createWriter', 'createState', 'createPlan', 'bodyCreates', 'createRecovery', 'parseUrl'],
   },
   'configuration-protected': {

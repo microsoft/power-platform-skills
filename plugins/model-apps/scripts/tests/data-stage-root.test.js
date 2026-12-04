@@ -115,7 +115,7 @@ function environment({ lose = null } = {}) {
 const STUBS = {
   // The changed-only flow's live identity (a WhoAmI and an app lookup the org does not model): none.
   './lib/changed-only-flow.js': { ...require('../lib/changed-only-flow.js'), resolveLiveIdentity: async () => null },
-  './lib/entity-provision.js': { ...require('../lib/entity-provision.js'), resolveAuthoringLanguage: async () => 1033 },
+  './host/entity-provision.js': { ...require('../host/entity-provision.js'), resolveAuthoringLanguage: async () => 1033 },
   './lib/genpage-sdk.js': { ...require('../lib/genpage-sdk.js'), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
   './lib/telemetry/skill-completed.js': { ...require('../lib/telemetry/skill-completed.js'), emitSkillCompleted: async () => {} },
 };
@@ -255,7 +255,7 @@ const outcome = (fields) => ({ saved: [], unchanged: [], pendingPublish: [], ref
 const VERSION_SAVED = outcome({ saved: [{ kind: 'solutionVersion', key: SOLUTION, id: '<solution>', action: 'update', fields: ['/version'] }] });
 const BLOCKING = [{ kind: 'customApi', key: 'contoso_Calc', code: 'CUSTOM_API_IMPLEMENTATION_UNPROVEN', blocksConsumers: true }];
 
-// What the sample-data phase itself prints (lib/entity-provision.js, outside the entry's sandbox) before it sends a keyless group.
+// What the sample-data phase itself prints (host/entity-provision.js, outside the entry's sandbox) before it sends a keyless group.
 const KEYLESS_WARNING = 'WARNING: sample rows for contact have no idempotency key (no single-column alternate key, and not every row has a non-empty fullname) '
   + '— a re-run or a retried insert will DUPLICATE these 1 row(s). Add a single-column alternate key or give every row a unique fullname value.\n';
 

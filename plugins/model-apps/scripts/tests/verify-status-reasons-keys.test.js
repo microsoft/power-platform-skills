@@ -13,7 +13,7 @@ const assert = require('node:assert');
 const { verifySpec } = require('../lib/verify-spec.js');
 const { readerFor } = require('../verify-model-app.js');
 const { readChoiceAttributes } = require('../../engine/features/tables/filter-labels.js');
-const { statusReasonTargets } = require('../lib/entity-provision.js');
+const { statusReasonTargets } = require('../host/entity-provision.js');
 const { instrument } = require('./helpers/read-probe.js');
 
 // A status option as the reader answers it: { value, state, labels, shown }.

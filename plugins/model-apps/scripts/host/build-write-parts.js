@@ -15,7 +15,7 @@
 //              keeps a token out of output), and — only when the input reserves the compat connection — the Power Apps service
 //              client's bound GET, which signs with its own credential (lib/power-apps-service-client.js) and sends on the socket
 //              above, never on the client's own request path (`compatRequest`). That credential is read as today's route reads it
-//              (lib/sdk-first.js: getPowerAppsTokenAsync), off the event loop and ended with the invocation (`powerAppsTokenOver`).
+//              (host/sdk-first.js: getPowerAppsTokenAsync), off the event loop and ended with the invocation (`powerAppsTokenOver`).
 //   barrier    the invocation's ONE publication barrier (lib/publication-barrier.js): every publish of the run is screened by it.
 //   dispatch   the dispatch kit, the ambient observer's own reply rules (lib/managed-feature-contract.js).
 //   managedCreate the managed create set's content kit: the readers the ambient managed create transport judges content with.
@@ -152,7 +152,7 @@ function compatRequest({ agents, lookup, cancel }) {
 // Cancelling: the invocation's `cancel` port and the process ending (host/node/exit-cleanup.js, only while a read is outstanding) abort the
 // read, which stops the CLI's whole process tree (lib/process-runner.js, a tree call) and settles once it is gone. A read that was
 // cancelled — before it began, while it ran, or after it answered — is refused as a CANCELLATION: not as a missing credential (which
-// lib/sdk-first.js would answer by starting pac), with no failure recorded and the memo left as it was. Overlapping GETs of one
+// host/sdk-first.js would answer by starting pac), with no failure recorded and the memo left as it was. Overlapping GETs of one
 // invocation share one outstanding read, so a cold inventory starts one `az`; a read that settled is not kept here (the helper's memo
 // keeps a token), so a failure or an abort is never answered twice.
 function powerAppsTokenOver(cancel) {
@@ -213,7 +213,7 @@ const bindGet = (client) => (url) => client.get(url);
 
 // Whether this invocation has a Power Apps credential, asked once by the connections part (host/engine-build-parts.js) only after
 // the SDK's organisation discovery failed with a final 5xx. Today's route reads the credential BEFORE that discovery
-// (lib/sdk-first.js preflight) and falls back to `pac connection list` when there is none; the engine route reads it lazily at its
+// (host/sdk-first.js preflight) and falls back to `pac connection list` when there is none; the engine route reads it lazily at its
 // first compat GET, which a failed discovery never reaches, so without this check it would never learn the credential is missing.
 // It reads through the invocation's own reader (the same outstanding `az`, memo and cancel port as the compat GET), takes no input,
 // keeps no answer (an absence is read again, never remembered) and hands on no token: only 'available' or the client's own

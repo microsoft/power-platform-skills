@@ -10,7 +10,7 @@
 //   createTerminalAuthority the two terminal continuations between the configuration and managed create families.
 //
 // Every refusal here is made BEFORE anything of the caller's (its URL, its options) is read, and is a plain Error with a `code`
-// — never the Power Apps client's own "no token" error. That matters to scripts/lib/sdk-first.js: it sends a read to pac only for
+// — never the Power Apps client's own "no token" error. That matters to scripts/host/sdk-first.js: it sends a read to pac only for
 // a refusal the SDK raised about its ROUTE, or for that exact "no token" error (connectivityRefusal). A lease that was revoked is
 // neither, so a read on a finished lease is thrown to its caller and is never answered by pac instead.
 
@@ -74,7 +74,7 @@ function createGetOnly(compat) {
 }
 
 /**
- * The pac fallback of an SDK-first read (scripts/lib/sdk-first.js `plan.fromPac`), run only while its task is live. sdkFirst asks
+ * The pac fallback of an SDK-first read (scripts/host/sdk-first.js `plan.fromPac`), run only while its task is live. sdkFirst asks
  * pac after the SDK refused and after the throwaway workspace is gone; by then the lease may have been cancelled, and a pac
  * process started then would outlive the attempt that asked for it. So the task's `cancelled()` is read at that moment, and a
  * cancelled task is refused with `task-cancelled` without calling `fromPac`.

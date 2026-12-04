@@ -12,7 +12,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const uploadMod = require('../genpage-upload.js');
-const realBase = require('../lib/genpage-base.js');
+const realBase = require('../host/genpage-base.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 

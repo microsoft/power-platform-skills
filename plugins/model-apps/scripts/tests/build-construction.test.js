@@ -28,7 +28,7 @@ const rows = {
   'scripts/lib/managed-create-context.js': [],
   'scripts/lib/managed-create-transport.js': [],
   'scripts/lib/creates-stable-build.js': [],
-  'scripts/lib/web-resource-reconcile.js': [],
+  'engine/features/web-resources/web-resource-reconcile.js': [],
   'engine/features/web-resources/web-resource-reconcile.js': [],
   'scripts/lib/create-request-body.js': [],
   'scripts/lib/dashboard-reconcile.js': [],
@@ -39,8 +39,8 @@ const rows = {
   'scripts/lib/publication-barrier.js': [],
   'scripts/lib/app-theme-reads.js': [],
   'scripts/lib/genpage-sdk.js': [],
-  'scripts/lib/command-state-run.js': [],
-  'scripts/lib/sdk-first.js': [],
+  'scripts/host/command-state-run.js': [],
+  'scripts/host/sdk-first.js': [],
   'engine/features/app/app-theme.js': [],
 };
 

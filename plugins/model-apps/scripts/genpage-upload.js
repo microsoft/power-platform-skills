@@ -25,7 +25,7 @@
 //   (`--add-to-sitemap`) first reads the titles of the pages in the app's saved navigation, in the base language, and one that already has the page's name refuses it, nothing
 //   written (`code: "page-name-taken"`, `existingPageId`): run without `--page-id` a second time, it made a second page under the same title (lib/page-name-taken.js).
 //
-//   With `--app-id` the upload takes the app's pages lease (lib/standalone-page-lease.js) for the whole write and placement, in the app folder's
+//   With `--app-id` the upload takes the app's pages lease (host/standalone-page-lease.js) for the whole write and placement, in the app folder's
 //   .maker-workspace — `--app-dir <folder>`, default the current folder, as a build of the spec in that folder uses — so a build of the app, or another
 //   edit of it from that folder, refuses with `pages-locked` (exit 1, `outcome: "nothing"`) instead of interleaving its writes. It costs one read (the
 //   app's unique name, which names the lock); an app whose name cannot be read is `GENPAGE_APP_LEASE_UNRESOLVED`, nothing written. A single-machine
@@ -81,11 +81,11 @@ const { parseArgs, validateFlags, emitResult } = require('./lib/dataverse-auth.j
 const { makeGenpageSdk, readTurnRecord } = require('./lib/genpage-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { appTurnStore } = require('./lib/page-turn-store.js');
-const { withStandalonePagesLease } = require('./lib/standalone-page-lease.js');
+const { withStandalonePagesLease } = require('./host/standalone-page-lease.js');
 const { openStandaloneAppWriteFence } = require('./lib/managed-standalone-fence.js');
 const { makeThrottleBudget } = require('../engine/transport/throttle-budget.js');
 const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
-const genpageBase = require('./lib/genpage-base.js');
+const genpageBase = require('./host/genpage-base.js');
 const { writeFileSafe } = require('./lib/safe-fs.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { emitSkillCompleted } = require('./lib/telemetry/skill-completed.js');
@@ -117,7 +117,7 @@ async function main(argv = process.argv.slice(2), deps = {}) {
   const { flags } = parseArgs(argv);
 
   // Every check before the environment is asked anything: a refusal is printed with nothing sent. The base-marker store is a test's
-  // own (`deps.base`) or lib/genpage-base.js, chosen when the rule opens it, after the turn id is read.
+  // own (`deps.base`) or host/genpage-base.js, chosen when the rule opens it, after the turn id is read.
   // The checks run in their three steps here (engine/features/pages/page-upload-checks.js prepareUpload): a refusal before what the run is
   // has been read is printed before main() returns, and the only wait before the rest is reading what the run is.
   const files = filesPort({ path, readFile, chooseBase: () => deps.base || genpageBase, captured: CAPTURED });

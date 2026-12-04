@@ -13,7 +13,7 @@ const { admitNative, openNative } = require('../../engine/native-views.js');
 const { takeUrl, contractParse } = require('../../engine/ports/url.js');
 const { PREFIX, MAX_LISTED, RECORD_LIMITS } = require('../../engine/contract/page-ownership-names.js');
 const { createRunGuard } = require('../../engine/teardown/run-guard.js');
-const { KIND_HANDLERS } = require('../lib/sdk-teardown.js');
+const { KIND_HANDLERS } = require('../host/sdk-teardown.js');
 const plan = require('../../engine/operations/app-teardown-plan.js');
 const appRead = require('../../engine/operations/app-read.js');
 

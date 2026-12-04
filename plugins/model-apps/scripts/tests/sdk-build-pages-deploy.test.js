@@ -18,7 +18,7 @@ const { FakeSdk, connectionError, sdkError } = require('./helpers/fake-genpage-s
 // The page backend double these tests hand the build is named `genpageCli` throughout — what it stood in for until pages went through the SDK
 // (lib/genpage-sdk.js) — and the build takes it as `genpage`.
 const runSdkBuild = (spec, opts) => runBuild(spec, { ...opts, ...(opts.genpageCli ? { genpage: opts.genpageCli } : {}) });
-const { writeBaseline, readBaseline } = require('../lib/deployed-baseline.js');
+const { writeBaseline, readBaseline } = require('../host/deployed-baseline.js');
 const { sha256 } = require('../../engine/support/hash.js');
 const { readPageOwnership, readPendingCreations, recordPagePending, recordPageCreation } = require('../lib/page-ownership-records.js');
 const { currentReadSdk } = require('./helpers/app-membership-sdk.js');
@@ -26,9 +26,9 @@ const { shortRenameWait } = require('./helpers/short-rename-wait.js');
 const { OBJECT_DIVISION_PAGE, MISREAD_PAGES, HIDDEN_CALL_PAGE, PREFIX_INCREMENT_PAGE, TEMPLATE_LINE_PAGE, JSX_TEXT_PAGE, ELEMENT_AFTER_OPERATOR_PAGES, ELEMENT_LOOKALIKE_PAGES, ELEMENT_PAGE_TOKEN_LINE, FUNCTION_TYPE_PAGES } = require('./helpers/misread-page.js');
 const { withPageType, PAGE_TYPE } = require('./helpers/page-component-type.js');
 const { loadWriterFresh } = require('./helpers/fresh-writer.js');
-// What a guess costs a page where the TypeScript parser does not settle it (lib/typescript-views.js): these tests read the page with the lexer alone.
+// What a guess costs a page where the TypeScript parser does not settle it (host/typescript-views.js): these tests read the page with the lexer alone.
 // parser-check.test.js holds what the parser settles.
-const { setParserCheck } = require('../lib/typescript-views.js');
+const { setParserCheck } = require('../host/typescript-views.js');
 const lexerAlone = (t) => { setParserCheck(false); t.after(() => setParserCheck(true)); };
 
 // Real GUIDs for the three-authority sitemap mock. SELF_* resolve THIS app's appmodule + sitemap so
@@ -361,7 +361,7 @@ test('deploy: each misread page HALTs before any upload, naming the token and th
   }
 });
 
-// The same pages, read as the TypeScript parser reads them where the lexer guessed (lib/typescript-views.js): the `/` after the object literal is the division it is,
+// The same pages, read as the TypeScript parser reads them where the lexer guessed (host/typescript-views.js): the `/` after the object literal is the division it is,
 // and so is `of/2`, so every call is seen, resolved and deployed — where the lexer alone halts the build.
 test('deploy: a page the lexer misreads is read as TypeScript parses it, and every call in it deploys resolved', async () => {
   for (const [what, code, calls] of [['the object-division page', OBJECT_DIVISION_PAGE, 2], ['the page whose call the lexer hid', HIDDEN_CALL_PAGE.code, 1]]) {
@@ -2201,7 +2201,7 @@ test('deploy: a page create the SDK answered final is never sent again — its p
     assert.deepStrictEqual(pendingOf(spec, appDir).get('p')[0].sent, [{ name: 'Overview', sourceSha256: sha256(PAGE_SOURCE), final: true }], 'the verdict is in the record of that create');
 
     // Build 2: the page is not there, and the create is not sent again under its id.
-    const { RETRY, retryPolicyFor } = require('../lib/retry-policy.js');
+    const { RETRY, retryPolicyFor } = require('../host/retry-policy.js');
     await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), (e) => e.phase === 'pages' && e.cause && e.cause.code === 'GENPAGE_CREATE_FINAL' && retryPolicyFor(e) === RETRY.NEVER);
     assert.deepStrictEqual([server.batches.length, server.state.projects.size], [0, 0], 'nothing was sent');
     assert.strictEqual(pendingOf(spec, appDir).size, 1, 'and the record stays until the page is reviewed');
@@ -2247,7 +2247,7 @@ test('deploy: a create that never arrived is not sent again by the next build �
     // Build 2 finds no such page, and the record says the create's outcome was final: it is not sent again, under any id, because the send
     // build 1 gave up on can still land.
     server.strandBatch = undefined;
-    const { RETRY, retryPolicyFor } = require('../lib/retry-policy.js');
+    const { RETRY, retryPolicyFor } = require('../host/retry-policy.js');
     await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), (e) => e.phase === 'pages' && e.cause && e.cause.code === 'GENPAGE_CREATE_FINAL' && e.cause.pageId === pending.pageId && retryPolicyFor(e) === RETRY.NEVER);
     assert.deepStrictEqual([server.batches.length, server.state.projects.size], [1, 0], 'nothing was sent');
     assert.deepStrictEqual([...pendingOf(spec, appDir).keys()], ['p'], 'and the record is kept');
@@ -4415,7 +4415,7 @@ test('deploy: the automatic re-run publishes the page another writer published o
 
 // ── The build's retry reads the failure, not the words a maker chose ─────────────────────────────────────────────────────────────────────────────
 // A halt's message quotes what the maker named — a page, a workspace folder, a source file — and the build used to read it as if the service had said it: a page, folder or file whose name holds "SQL Timeout"
-// made a refusal no run could change run again, three more times, from the first phase. Each halt now declares what a run again may do (lib/retry-policy.js), and a failure it wraps is judged by its structure: the
+// made a refusal no run could change run again, three more times, from the first phase. Each halt now declares what a run again may do (host/retry-policy.js), and a failure it wraps is judged by its structure: the
 // status, the transport, the SDK's own types. These tests drive the REAL retry loop over the real pages phase, with the name in a path, in a file error's cause, and in a page's name, and count the runs.
 // halt-retry-policy.test.js holds every halt the build can raise against a table; the halts of the pages phase are held here, beside the page doubles.
 const LABEL_503 = 'SQL Timeout 503 try again later';
@@ -4621,7 +4621,7 @@ test('deploy: the scan for pages shared across apps that fails is run again for 
 });
 
 test('deploy: a listing of the environment\'s pages that fails is judged by the error the backend caught, not by the words it printed — a 503 behind innocent words is run again, a typed refusal behind "try again later" is not', async () => {
-  const { withCause } = require('../lib/retry-policy.js');
+  const { withCause } = require('../host/retry-policy.js');
   for (const { what, failure, runs } of retriedFailures()) {
     const { appDir, spec } = onePageApp('SQL Timeout Report');
     const genpage = mockGenpageCli();

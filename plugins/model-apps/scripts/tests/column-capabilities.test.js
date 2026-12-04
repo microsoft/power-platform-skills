@@ -29,8 +29,8 @@ const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
 
-const { validateAppSpec, INTEGER_FORMATS } = require('../lib/app-spec.js');
-const { makeRunner, provisionDataModel } = require('../lib/entity-provision.js');
+const { validateAppSpec, INTEGER_FORMATS } = require('../host/app-spec.js');
+const { makeRunner, provisionDataModel } = require('../host/entity-provision.js');
 
 const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
 

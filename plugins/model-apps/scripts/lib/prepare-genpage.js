@@ -10,7 +10,7 @@
 // sends, and a write of different content does not match it.
 //
 // THE COMPILER. `deps.typescript` is a compiler in the shape the SDK takes one (engine/features/pages/typescript-provider.js: the namespace, or a function that answers it). Given
-// one, every parse here is that compiler's — the structure gate's (lib/page-structure.js, through typescript-views.js, which keeps its views apart per compiler)
+// one, every parse here is that compiler's — the structure gate's (host/page-structure.js, through typescript-views.js, which keeps its views apart per compiler)
 // and the parse check below — and the vendored compiler is never loaded. Given none, the vendored compiler is loaded lazily, exactly as before, where it is first
 // needed. No provider is set globally: a call's compiler is that call's. This module and the modules it requires need no file system at load (the vendored
 // compiler, which reads its own files to check their provenance, is required only on the default path), so it can run where there is none.
@@ -19,7 +19,7 @@
 // not exist yet. A page that names tables without supplied types is prepared with a warning that its use of them was not checked here (the write reads them).
 // The compiled output is not produced: the SDK compiles with its own options at write time, so a compiled hash from here would be a second definition of it.
 const { genpageError, contentFieldsOf, contentFingerprint, isPlainJson } = require('../../engine/features/pages/content.js');
-const { pageStructure } = require('./page-structure.js');
+const { pageStructure } = require('../host/page-structure.js');
 const { PAGE_NESTING_TOO_DEEP, PAGE_NESTING_MESSAGE, isStackOverflow } = require('../../engine/support/page-nesting.js');
 const { resolveTypescriptProvider } = require('../../engine/features/pages/typescript-provider.js');
 const { stableStringify } = require('../../engine/contract/phase-diff.js');
@@ -143,7 +143,7 @@ function prepareGenpage(input, deps = {}) {
   }
 
   if (fields) {
-    // The structure gate both page gates run (lib/page-structure.js), with this call's compiler settling where the lexer guessed.
+    // The structure gate both page gates run (host/page-structure.js), with this call's compiler settling where the lexer guessed.
     const structure = pageStructure(fields.source, { ts: injected });
     if (structure.code === PAGE_NESTING_TOO_DEEP) add('error', PAGE_NESTING_TOO_DEEP, PAGE_NESTING_MESSAGE);
     else for (const problem of structure.problems) add('error', 'PAGE_STRUCTURE_INVALID', problem);

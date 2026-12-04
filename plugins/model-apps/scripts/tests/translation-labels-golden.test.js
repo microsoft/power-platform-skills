@@ -1,6 +1,6 @@
 'use strict'; // @test area=build layer=unit kind=golden
 // The captions `--verify` compares in a language a form's own read does not carry come from ONE translation export of the app's
-// solution (lib/translation-labels.js): the export is asked for once, its base64 archive opened, its workbook decoded as UTF-8 and
+// solution (host/translation-labels.js): the export is asked for once, its base64 archive opened, its workbook decoded as UTF-8 and
 // read; anything it cannot read with certainty is a reason, never an answer. Pinned here as a golden of plain data, captured from
 // the module before it took its URL parser and archive codec as ports and before it stopped using Buffer and TextDecoder, so a change
 // that alters one reason, one request, one caption or which request is sent once fails: every refusal on the way (the client, the
@@ -25,7 +25,7 @@ const NAME = 'translation-labels-vectors.json';
 const vectorText = (v) => `${[...v.reads.map((r) => JSON.stringify(r)), ...v.urls.map((u) => JSON.stringify(u))].join('\n')}\n`;
 
 test('the translation export reasons, requests, captions and send-once rule match the golden (Node)', async () => {
-  assertGolden(NAME, vectorText(await translationLabelVectors(require('../lib/translation-labels.js'), translationLabelCases())));
+  assertGolden(NAME, vectorText(await translationLabelVectors(require('../host/translation-labels.js'), translationLabelCases())));
 });
 
 test('the golden compares the same under a CRLF checkout', () => {
@@ -97,7 +97,7 @@ test('a large valid export is read under the heap the released module needed (No
     + "const {readTranslationLabels}=require(process.argv[1]);const a=JSON.parse(s);s='';"
     + "const r=await readTranslationLabels({post:async()=>a},'contoso_app');"
     + `process.stdout.write(JSON.stringify(r.ok?{ok:true,languages:[...r.languages],lookup:r.lookup('account','${id}')}:r,(k,v)=>v instanceof Map?[...v]:v));});`;
-  const run = spawnSync(process.execPath, ['--max-old-space-size=40', '-e', child, path.join(__dirname, '..', 'lib', 'translation-labels.js')], {
+  const run = spawnSync(process.execPath, ['--max-old-space-size=40', '-e', child, path.join(__dirname, '..', 'host', 'translation-labels.js')], {
     input: answer,
     encoding: 'utf8',
     env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },

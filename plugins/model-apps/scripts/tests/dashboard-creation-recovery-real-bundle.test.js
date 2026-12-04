@@ -33,7 +33,7 @@ const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk
 const { isTransientHalt } = require('../build-model-app.js');
 const { sha256 } = require('../../engine/support/hash.js');
 const { environmentFingerprint } = require('../lib/page-ownership-records.js');
-const { dashboardNameKey } = require('../lib/app-spec.js');
+const { dashboardNameKey } = require('../host/app-spec.js');
 const { leaveLocksOfKilledBuild } = require('./helpers/killed-build-locks.js');
 
 // Loaded where it is used, so that every test below fails on its own assertion when the module is not there.

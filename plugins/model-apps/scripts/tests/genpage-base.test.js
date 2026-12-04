@@ -19,7 +19,7 @@ const {
   compareWithMarker,
   lineDelta,
   deployedCopyPath,
-} = require('../lib/genpage-base.js');
+} = require('../host/genpage-base.js');
 
 const dirs = [];
 test.after(() => {

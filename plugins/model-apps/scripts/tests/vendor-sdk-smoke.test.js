@@ -341,7 +341,7 @@ test('CONTRACT: vendored deleteAppCascade returns a structured { success, delete
   // The app (and its sitemap) delete atomically. A generative page referenced by the sitemap is
   // deliberately NOT deleted: a `uxagentproject` is REFERENCED by an app, not owned by one — another
   // app's sitemap, or a form's UxAgentControl `RefId`, can point at the same row — so the SDK reports
-  // it in `retained[]` and leaves the decision to the caller. `scripts/lib/sdk-teardown.js` is that
+  // it in `retained[]` and leaves the decision to the caller. `scripts/host/sdk-teardown.js` is that
   // caller: it deletes only the pages the build's own page manifest records as authored here, and
   // lets Dataverse's dependency graph reject anything still referenced.
   //
@@ -643,7 +643,7 @@ test('CONTRACT: the vendored bundle still carries the exact SDK role-ownership m
   // teardown + verify re-implement the SEC-1 ownership guard by string-matching this marker (the SDK
   // does not export it). If a re-vendored bundle changes the marker text, teardown would stop
   // recognizing its own roles (leak) and verify would false-fail — so pin the exact string here.
-  const { SDK_ROLE_MARKER } = require('../lib/app-spec.js');
+  const { SDK_ROLE_MARKER } = require('../host/app-spec.js');
   const bundle = fs.readFileSync(BUNDLE_TEXT, 'utf8');
   assert.ok(bundle.includes(SDK_ROLE_MARKER), `the vendored bundle must contain the role marker '${SDK_ROLE_MARKER}'`);
 });

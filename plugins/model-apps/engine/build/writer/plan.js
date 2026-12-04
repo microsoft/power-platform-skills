@@ -6,7 +6,7 @@
 // legacy top-level `codeFile` (pre-migration). PHASES: canonical ordered phase list — imported
 // here so the engine and the stage layer can never drift.
 const { describeRelationship, describeIncomplete, readExact, compareRelationship, findRelationshipHolder } = require('../../features/tables/relationship-metadata.js');
-// From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
+// From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const {
   sampleRecordsFor,
   relationshipSchemaName,
@@ -149,7 +149,7 @@ function planFor(spec, opts) {
     // apply cannot disagree about it). The plan lists it
     // where a table the build creates has it; a table that already exists is not written to, and
     // its keys are made with the table — the same steps, in another place, so the count holds. The same goes for a key labelled in several
-    // languages that the environment made the name column too long to fit beside (keyMustWaitForShorterNameColumn, lib/entity-provision.js):
+    // languages that the environment made the name column too long to fit beside (keyMustWaitForShorterNameColumn, host/entity-provision.js):
     // only the environment can say, so the plan lists such a key with its table, and the apply makes it after the length step.
     for (const e of spec.entities) {
       for (const k of e.alternateKeys || []) {

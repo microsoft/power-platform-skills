@@ -28,7 +28,7 @@
 //     openMarker()                         fixes the base-marker store the run uses; answers nothing;
 //     readMarker(codeFile) / readPlainText(p) / pageHash(text) / lineDelta(a, b) / compareWithMarker(marker, facts) /
 //     deployedCopyPath(codeFile) / writeMarker(codeFile, marker) / deleteMarker(codeFile)
-//                                          the base-marker store (lib/genpage-base.js), each its method of the same name;
+//                                          the base-marker store (host/genpage-base.js), each its method of the same name;
 //     markerStore()                        that store itself, the one openMarker fixed. As with backend(): readPlainText and the unfinished
 //                                          state's writeMarker are called on it, and checkPageName is handed it, as they always were.
 const PREPARE = Object.freeze({

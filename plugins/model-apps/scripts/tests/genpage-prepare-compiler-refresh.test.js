@@ -1,5 +1,5 @@
 'use strict';
-// scripts/genpage.js prepare-compiler-refresh: the command line of an explicit compiler refresh of one page (lib/compiler-refresh.js). It reads the page once, prints the
+// scripts/genpage.js prepare-compiler-refresh: the command line of an explicit compiler refresh of one page (host/compiler-refresh.js). It reads the page once, prints the
 // reviewed change — one comment line appended to the local source — and writes the proposed source only to --output-file, never to the page. Every refusal is one JSON line
 // with its code and `outcome: "nothing"`. The helper itself is tested over the real bundle in compiler-refresh.test.js; this is what the SCRIPT does with it.
 const { test, after } = require('node:test');
@@ -9,7 +9,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { main, parseCommand, VERBS } = require('../genpage.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
-const { COMPILER_REFRESH_MARKER } = require('../lib/compiler-refresh.js');
+const { COMPILER_REFRESH_MARKER } = require('../host/compiler-refresh.js');
 const { sha256 } = require('../../engine/support/hash.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

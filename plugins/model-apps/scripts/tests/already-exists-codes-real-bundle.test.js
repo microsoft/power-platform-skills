@@ -10,7 +10,7 @@
 // models: once answered in English and once in another language, with the same code. The other language must come to the same outcome
 // — the same steps, warnings, requests and result. Of the non-English texts only the key's Spanish one is the platform's own (the same
 // environment answered the other creates in English, and those English texts are its own too where a test says so); the others are
-// written for these tests, to be words the English rule cannot read. The codes are the ones lib/entity-provision.js documents
+// written for these tests, to be words the English rule cannot read. The codes are the ones host/entity-provision.js documents
 // (ALREADY_EXISTS_CODES). What must not move: a code of ANOTHER create, a generic code, and a code that the words only quote do not by
 // themselves make an answer an already-exists one — given words the English rule cannot read, such an answer stops the build (the 409
 // and English-word rules are unchanged and still apply whatever code an answer carries, save a key create's 0x80060894, whose words are
@@ -26,7 +26,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { makeRunner, provisionDataModel, BuildHalt, ALREADY_EXISTS_CODES } = require('../lib/entity-provision.js');
+const { makeRunner, provisionDataModel, BuildHalt, ALREADY_EXISTS_CODES } = require('../host/entity-provision.js');
 
 const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
 const ORG = 'https://contoso.crm.dynamics.com';
@@ -170,7 +170,7 @@ test('an alternate key refused in another language with a code that does not say
 // build naming it, the columns and what to do; and a read that fails, or shows no key over exactly those columns, stops it with the
 // platform's own error. The Spanish text is written for these tests; the English one is the reference's.
 const { isTransientHalt } = require('../build-model-app.js');
-const { retryPolicyFor, RETRY } = require('../lib/retry-policy.js');
+const { retryPolicyFor, RETRY } = require('../host/retry-policy.js');
 
 const KEYS_PROBE = `${PROBE}&$expand=Keys($select=SchemaName,KeyAttributes)`;
 const TABLE_LIST = '/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity';

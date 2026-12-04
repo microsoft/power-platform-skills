@@ -6,7 +6,7 @@
 // tokens the run sends (recordingTokens) and the guard on the streams that takes them out of what the script prints (guardOutput).
 //
 // The test seams are the script's, unchanged — a run's `deps`: `http` (getToken, request, sleep, now), `pac`, `process`, `privateFile`,
-// `sdkFirst`, `sdkModule` and the SDK's other seams (lib/sdk-first.js), `readCleanupWarnings`, `readJobLog`, `jobLogTimeoutMs`,
+// `sdkFirst`, `sdkModule` and the SDK's other seams (host/sdk-first.js), `readCleanupWarnings`, `readJobLog`, `jobLogTimeoutMs`,
 // `importJobId` and `tokens`.
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -16,7 +16,7 @@ const { webApiUrl, getAuthToken } = require('../lib/dataverse-auth.js');
 const { nodeTransport } = require('./node-transport.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { MIN_SCRUBBED_TOKEN_LENGTH } = require('../../engine/support/token-scrub.js');
-const { sdkFirst } = require('../lib/sdk-first.js');
+const { sdkFirst } = require('./sdk-first.js');
 const { runPac } = require('../lib/pac-fallback.js');
 const { assertPlainFileTarget, assertSafeOutputDir, writeFileSafe, removeTreeWithRetry } = require('../lib/safe-fs.js');
 const { makeTempWorkspace, pruneWorkspaceParents } = require('../lib/temp-workspace.js');

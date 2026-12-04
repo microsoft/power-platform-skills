@@ -21,8 +21,8 @@ const path = require('node:path');
 
 const OBSERVED = Object.freeze({
   'lib/configuration-create-guard.js': ['assertConfigurationCreatesClear', 'acknowledgeQuarantines'],
-  'lib/deployed-baseline.js': ['baselinePath', 'confinedReader'],
-  'lib/content-hash.js': ['annotateContentHashes', 'appSourceFileErrors'],
+  'host/deployed-baseline.js': ['baselinePath', 'confinedReader'],
+  'host/content-hash.js': ['annotateContentHashes', 'appSourceFileErrors'],
   'lib/sdk-build.js': ['createEngineEntry'],
   'host/node-transport.js': ['nodeTransport'],
   'node:crypto': ['randomUUID'],

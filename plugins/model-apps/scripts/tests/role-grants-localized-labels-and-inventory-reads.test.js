@@ -7,7 +7,7 @@
 // broke, not by the shape of the fix.
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { validateAppSpec, choiceValueMap, labelText, resolveSampleRecords } = require('../lib/app-spec.js');
+const { validateAppSpec, choiceValueMap, labelText, resolveSampleRecords } = require('../host/app-spec.js');
 const { validateProvisionInput } = require('../../engine/features/tables/provision-input.js');
 const { phaseInputs } = (() => { const m = require('../../engine/contract/phase-diff.js'); return { phaseInputs: m.PHASE_INPUTS || m.phaseInputs }; })();
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).

@@ -39,7 +39,7 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
   const engineRefusal = ops === undefined ? undefined : opts.commandStateTransport !== undefined ? '`commandStateTransport` is not an option on the engine route; the command rows are read only with the lease\'s client' : may('pages') && !opts.genpage ? 'the lease handed no page backend for the page work'
     : undefined;
   if (engineRefusal) throw Object.assign(new TypeError(`the build was not run: ${engineRefusal}`), { code: require('../entry-pair.js').BUILD_ENTRY_CODES.REFUSED });
-  // commandStates (lib/command-state-run.js commandStateSpecHalt): checked here, at the engine's public entry, before the lease, the mode
+  // commandStates (host/command-state-run.js commandStateSpecHalt): checked here, at the engine's public entry, before the lease, the mode
   // choice or any request, so a direct caller gets the same refusal as the CLI and a bad value is never read as absent.
   const commandStateSpecError = commandStateSpecHalt(spec);
   if (commandStateSpecError) throw commandStateSpecError;
@@ -161,7 +161,7 @@ async function runSdkBuildAttempt(spec, opts, buildLease, ops, bound, ports, inv
   // (oweTablePublish). lengths: table logical -> { table, column, asked, tried, tableId, columnId? } of a name column whose
   // length is owed.
   const owed = { tables: new Map(), paid: false, lengths: new Map(), barrier: opts.publicationBarrier || defaults.publicationBarrier(), buildLease, debtsSettled: false };
-  // commandStates (lib/command-state-run.js): whether this invocation's table publication covered each table a command row was written on is
+  // commandStates (host/command-state-run.js): whether this invocation's table publication covered each table a command row was written on is
   // recorded by one observer for the whole invocation — build-model-app.js hands every attempt the same one; a direct caller's attempt has one made by the composition's maker.
   owed.commandStateObserver = commandStateModeOf(spec, opts).mode === 'apply' ? (opts.commandStateObserver || defaults.commandStateObserver()) : null;
   // A record this attempt was handed is a debt it has not tried to pay yet, whatever an earlier attempt did with it.

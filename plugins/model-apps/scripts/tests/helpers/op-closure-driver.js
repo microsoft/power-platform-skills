@@ -79,7 +79,7 @@ const { verifySpec } = require('../../lib/verify-spec.js');
 // The App Spec binding and the version module it loads (plugin-version.js), loaded here outside every operation as verify-spec.js
 // loaded them before its pass moved into the engine (which takes the pure contract directly): which operation first loads a module is
 // load order, not work, and charging app.plan with it would make its list depend on what else the driver required.
-require('../../lib/app-spec.js');
+require('../../host/app-spec.js');
 const { readerFor } = require('../../verify-model-app.js');
 const { commandVerifyEnvironment } = require('../../host/verify-node.js');
 const { appUniqueName } = require('../../lib/sdk-build.js');

@@ -37,7 +37,7 @@ the architecture ratchet tests are in [`architecture/`](architecture/README.md).
             │      │  provision-entities.js │                 │
             │      │ provision-solution.js  │                 │
             │      │  dataverse-request.js  │                 │
-            │      │  lib/entity-provision  │                 │
+            │      │  host/entity-provision │                 │
             │      │  engine provision-input│                 │
             │      └─────────────┬──────────┘                 │
             │                    │                            │
@@ -229,7 +229,7 @@ The durable `<app>_pagemanifest` web resource carries page semantics across down
 **Existing button state (`commandStates[]`, run 2 only):** a full build with `--publish` reads every
 declared command row and checks its exact approvals in the earliest preflight, before the first write;
 the `commands` phase re-reads each row and sends one conditional flag-only update per changed row
-(`lib/command-state-run.js`); the existing before-app table publication (`publishTablesBeforeApp`)
+(`host/command-state-run.js`); the existing before-app table publication (`publishTablesBeforeApp`)
 also names each declared table, and the run succeeds only when that publication is seen to cover the
 latest row write. No SDK push and no publish request of its own is added. Exactly `--stage data` leaves
 command states alone; any other partial apply is refused before it reads.

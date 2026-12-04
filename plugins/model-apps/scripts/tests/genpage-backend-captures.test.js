@@ -37,6 +37,9 @@ function server() {
 
 const TABLE = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
 const PLUGIN = path.join(__dirname, '..', '..');
+// A module the table names beside the binding that a recorded move took elsewhere (helpers/fold-switch.js readMoves) is read where it is now.
+const MOVES = require('./helpers/fold-switch.js').readMoves();
+const libFile = (spec) => { const file = path.resolve(PLUGIN, 'scripts', 'lib', spec); const rel = path.relative(PLUGIN, file).split(path.sep).join('/'); return fs.existsSync(file) || !MOVES.has(rel) ? file : path.join(PLUGIN, ...MOVES.get(rel).split('/')); };
 let probed;
 function probe() {
   if (!probed) {
@@ -51,7 +54,7 @@ test('receivers: every function the base took at load and called bare is called 
   const binding = require('../lib/genpage-sdk.js');
   const engineFile = fs.readFileSync(path.join(PLUGIN, 'engine', 'features', 'app', 'genpage-backend.js'), 'utf8');
   const engineTakes = (row) => {
-    const at = path.relative(path.join(PLUGIN, 'engine', 'features', 'app'), path.resolve(PLUGIN, 'scripts', 'lib', row.module)).split(path.sep).join('/');
+    const at = path.relative(path.join(PLUGIN, 'engine', 'features', 'app'), libFile(row.module)).split(path.sep).join('/');
     const line = engineFile.split(/\r?\n/).find((l) => l.startsWith('const {') && l.includes(`require('${at.startsWith('.') ? at : `./${at}`}')`));
     return Boolean(line && new RegExp(`[{,]\\s*${row.name}\\s*[,}]`).test(line));
   };
@@ -63,7 +66,7 @@ test('receivers: every function the base took at load and called bare is called 
     const handed = direct.some((member) => member.endsWith(`.${row.name}`));
     const reached = label in TABLE.receivers;
     const owned = !row.module.startsWith('node:') && engineTakes(row);
-    const holder = row.module.startsWith('node:') ? require(row.module) : require(path.resolve(PLUGIN, 'scripts', 'lib', row.module));
+    const holder = row.module.startsWith('node:') ? require(row.module) : require(libFile(row.module));
     const exported = binding[row.name] !== undefined && binding[row.name] === holder[row.name];
     if (handed) assert.deepStrictEqual(receivers[label], ['undefined'], `${label}: handed to the engine, called bare`);
     if (reached) assert.deepStrictEqual(receivers[label], TABLE.receivers[label], `${label}: called with the receiver the base called it with`);
@@ -90,7 +93,7 @@ test('receivers, guarded: a load-time function the base only called is only call
 // (`const { a, b } = require(x)`), so every member that operation reads comes from the exports object it resolved first, and the next
 // operation resolves the then-current one afresh.
 async function republished(file, members, fn) {
-  const id = require.resolve(`../lib/${file}`);
+  const id = require.resolve(libFile(file));
   const original = require(id);
   const reads = [];
   const alternate = {};

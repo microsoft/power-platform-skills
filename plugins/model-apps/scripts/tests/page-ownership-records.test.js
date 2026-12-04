@@ -22,7 +22,7 @@ const lib = () => require('../lib/page-ownership-records.js');
 // unconfirmed publication; dashboard creation records retain the id of a dashboard an interrupted build
 // created before it joined the solution. Its named globs must cover the actual files these modules write.
 test('the workspace-reset advice keeps the baseline, approval and every page, resource and dashboard recovery store', (t) => {
-  const { RESET_WORKSPACE } = require('../lib/entity-provision.js');
+  const { RESET_WORKSPACE } = require('../host/entity-provision.js');
   const dir = workspace(t);
   lib().recordPageCreation(dir, APP, 'overview', ID, 'Overview', ENV_A);
   lib().recordPagePending(dir, APP, 'detail', OTHER, 'Detail', ENV_A, 'a'.repeat(64));

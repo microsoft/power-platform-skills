@@ -54,7 +54,7 @@ function engineEntryOver(t, { org = makeOrg(), answer = null } = {}) {
   realAuth.getAuthToken = (audience, options) => { tokens.push({ audience, fresh: Boolean(options && options.fresh) }); return tokenFor(audience); };
   // The Power Apps service's audience (lib/dataverse-auth.js POWER_APPS_RESOURCE), read by the connectivity client the root's parts make.
   // Those reads pass the root's own abort signal (host/build-write-parts.js); a read with none — the ambient preflight's shape
-  // (lib/sdk-first.js) — goes on to whatever answered before, so this double never stands in for the ambient route. Restored only while
+  // (host/sdk-first.js) — goes on to whatever answered before, so this double never stands in for the ambient route. Restored only while
   // it is still the module's: todayInventory mocks the same property (t.mock.method), and whichever is put back last must not
   // reinstate a double that has ended — so an ended one passes every read on.
   const getPowerAppsTokenAsync = realAuth.getPowerAppsTokenAsync;

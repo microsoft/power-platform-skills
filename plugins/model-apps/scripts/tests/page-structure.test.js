@@ -3,7 +3,7 @@
 // words: they were two copies once, and a check added to one had to be found missing from the other.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { pageStructureProblems } = require('../lib/page-structure.js');
+const { pageStructureProblems } = require('../host/page-structure.js');
 const workerGate = require('../genpage-worker-output.js').structuralProblems;
 const promotionGate = require('../promote-intent-pages.js').structuralProblems;
 

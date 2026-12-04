@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=root kind=behaviour
-// PROBES of an SDK-first read (scripts/lib/sdk-first.js `sdkFirst`, the real function, its real connectivity plan) composed the
+// PROBES of an SDK-first read (scripts/host/sdk-first.js `sdkFirst`, the real function, its real connectivity plan) composed the
 // way the build root will compose it: the throwaway SDK's Dataverse client is a view of the root (the org read goes through the
 // gate, with the Dataverse credential, as a named send), and its Power Apps client is the lease's GET-only client over the root's
 // compat connection (engine/gates/build-ports.js createGetOnly — the Power Apps credential, not in the attempts). pac is a fake
@@ -15,7 +15,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const https = require('node:https');
-const { sdkFirst, connectivity } = require('../lib/sdk-first.js');
+const { sdkFirst, connectivity } = require('../host/sdk-first.js');
 const makerSdk = require('../lib/maker-sdk.js');
 const { createPowerAppsServiceClient } = require('../lib/power-apps-service-client.js');
 const { createGetOnly, fallbackUnlessCancelled } = require('../../engine/gates/build-ports.js');

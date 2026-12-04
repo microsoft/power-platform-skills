@@ -1111,16 +1111,16 @@ const { assignPageKeys, missingDownloads, recoverAppSolution, appComponentEntiti
 const { runDownload } = require('./helpers/handed-sdk-download.js');
 const { reconcilePageIds, buildManifest } = require('../../engine/features/pages/manifest.js');
 const { hydrateSpec } = require('./helpers/node-read.js');
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 // `enrichesDefaultViews` gates the destructive default-view rewrite; a DOWNLOADED table is flagged
 // `existing: true` because ownership is unprovable, so it must never trigger that rewrite.
 const { enrichesDefaultViews } = require('../lib/sdk-build.js');
 const { appUniqueName } = require('../lib/sdk-build.js');
-const { resolvePageRefs, reverseResolveNavIds } = require('../lib/pageref-resolver.js');
+const { resolvePageRefs, reverseResolveNavIds } = require('../host/pageref-resolver.js');
 const { OBJECT_DIVISION_PAGE, LONG_KEY, lookBehindPage } = require('./helpers/misread-page.js');
-// What a guess costs a page where the TypeScript parser does not settle it (lib/typescript-views.js): these tests read the page with the lexer alone.
+// What a guess costs a page where the TypeScript parser does not settle it (host/typescript-views.js): these tests read the page with the lexer alone.
 // parser-check.test.js holds what the parser settles.
-const { setParserCheck } = require('../lib/typescript-views.js');
+const { setParserCheck } = require('../host/typescript-views.js');
 const lexerAlone = (t) => { setParserCheck(false); t.after(() => setParserCheck(true)); };
 
 test('runDownload translates a fail-closed app read into a graceful error, not a raw SDK throw', async () => {
@@ -1423,7 +1423,7 @@ test('download reports the id in a call the lexer hid, though no call it recogni
   } finally { run.cleanup(); }
 });
 
-// The same pages, read as the TypeScript parser reads them where the lexer guessed (lib/typescript-views.js): every call is seen, so every id in one is a token
+// The same pages, read as the TypeScript parser reads them where the lexer guessed (host/typescript-views.js): every call is seen, so every id in one is a token
 // again, and the page of twenty calls in an `if` head — whose tokens the lexer alone would read past its look-behind — is written with its tokens, and nothing is left.
 test('download turns the ids of a page the lexer misreads back into tokens, read as TypeScript parses it', async () => {
   const run = await downloadOverview((id) => OBJECT_DIVISION_PAGE.replaceAll('"PAGEREF_detail"', `"${id}"`));
@@ -3302,7 +3302,7 @@ test('runDownload does not guess a publisher prefix when the candidate solutions
   const APP_UNIQUE = 'contoso_disagree';
   // One with a foreign prefix, and one that still has the name the build generated under its real prefix —
   // which must be carried too: omitted, a rebuild under the placeholder prefix generated another and created it twice.
-  const { manyToManySchemaName } = require('../lib/app-spec.js');
+  const { manyToManySchemaName } = require('../host/app-spec.js');
   const generated = manyToManySchemaName({ entity1: 'contoso_item', entity2: 'contoso_item' }, 'contoso');
   const manyToMany = [
     { SchemaName: 'fabrikam_ItemItemLink', Entity1LogicalName: 'contoso_item', Entity2LogicalName: 'contoso_item', IsCustomRelationship: true },
@@ -3400,7 +3400,7 @@ test('entityFromMetadata reports a NULL primaryAttribute rather than synthesizin
 test('a downloaded entity WITH real metadata validates as an App Spec entity', () => {
   // Guards the regression the null-signalling above could otherwise introduce: the normal path must
   // still produce a spec that actually validates and can be rebuilt.
-  const { validateAppSpec } = require('../lib/app-spec.js');
+  const { validateAppSpec } = require('../host/app-spec.js');
   const account = entityFromMetadata({ logicalName: 'account', schemaName: 'Account', displayName: 'Account', primaryNameAttribute: 'name' }, 'account');
   const spec = {
     solution: { uniqueName: 'S', publisherPrefix: 'co' },
@@ -3506,7 +3506,7 @@ test('appComponentEntities is best-effort — every failure path yields [] so do
 });
 
 // The engine's reader has no stderr: it hands each note to the `warn` it is given and refuses to run without one. The download's
-// export (the Node wrapper, lib/app-components.js) still writes each note as a WARNING line on stderr when handed none.
+// export (the Node wrapper, host/app-components.js) still writes each note as a WARNING line on stderr when handed none.
 test('appComponentEntities: the engine reader needs a warn; the exported one writes its notes to stderr as before', async () => {
   const failing = { dataverse: { get: async () => { throw new Error('layer read refused'); } }, queryRecords: async () => [] };
   const engine = require('../../engine/managed/app-components.js');
@@ -4057,7 +4057,7 @@ test('#564 a downloaded spec carrying Choice/MultiChoice types still passes vali
   // obliges the column to carry options[] or a globalChoice, and a spec that fails its own gate is
   // useless. This is the positive counterpart to the long-standing "must not claim a type it cannot
   // substantiate" test — now that we CAN substantiate it, the result still has to validate.
-  const { validateAppSpec: validate } = require('../lib/app-spec.js');
+  const { validateAppSpec: validate } = require('../host/app-spec.js');
   const sdk = sdkWithOptionSets({
     attributes: [
       { logicalName: 'new_status', displayName: 'Status', attributeType: 'Picklist', isCustomAttribute: true },
@@ -4317,7 +4317,7 @@ test('a cross-language AMBIGUOUS option set leaves the column untyped instead of
   assert.strictEqual(col.options, undefined, 'and must not carry the invalid options[]');
   assert.deepStrictEqual(untypedColumnNames([e]), ['pp_t.pp_status'], 'it is named in the untyped warning instead');
   // The whole point: the emitted spec must still validate.
-  const { validateAppSpec: validate } = require('../lib/app-spec.js');
+  const { validateAppSpec: validate } = require('../host/app-spec.js');
   const res = validate({ solution: { uniqueName: 'S', publisherPrefix: 'pp' }, app: { name: 'A' }, entities: [e], appShell: { areas: [] } }, { profile: 'plan', reconstructed: true });
   assert.deepStrictEqual(res.errors, [], res.errors.join(' | '));
 });
@@ -4538,7 +4538,7 @@ test('runDownload emits ONLY referenced globalChoices (drives the real wiring, n
     assert.deepStrictEqual(((res.spec.descriptionInventory || {}).globalChoices || []).map((g) => g.name).sort(), ['bound_set', 'orphan_set']);
     // And tearing down this downloaded spec RETAINS the set it declares, as it retains the tables —
     // an org-wide option set this download cannot prove the app created (#587 item 6).
-    const { planTeardown } = require('../lib/sdk-teardown.js');
+    const { planTeardown } = require('../host/sdk-teardown.js');
     const gcSteps = planTeardown(res.spec).filter((s) => s.kind === 'globalChoice');
     assert.deepStrictEqual(gcSteps.map((s) => [s.target.name, s.target.existing]), [['bound_set', true]]);
     // And the emitted spec must still validate.
@@ -4760,7 +4760,7 @@ test('readRelationships carries a divergent N:N SchemaName, and omits it when it
   assert.strictEqual(nn[0].schemaName, 'new_CustomTicketTagLink', 'a deployed name a rebuild could not guess must be carried');
 
   // 2. The GENERATED default -> omitted, so the spec stays minimal and the build composes it.
-  const { manyToManySchemaName } = require('../lib/app-spec.js');
+  const { manyToManySchemaName } = require('../host/app-spec.js');
   const auto = manyToManySchemaName({ entity1: 'new_ticket', entity2: 'new_tag' }, 'new');
   const matching = await readRelationships(mk(auto), ['new_ticket', 'new_tag'], 'new');
   const nn2 = (matching.relationships || []).filter((r) => r.type === 'ManyToMany');

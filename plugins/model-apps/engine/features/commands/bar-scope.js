@@ -2,7 +2,7 @@
 // A command bar's delete scope, as teardown enumerates it and as the SDK does, and the line a dry run shows for it.
 //
 // Teardown deletes a command bar only on a table the spec creates (`ownsTable`): no other app can have buttons on a brand-new table,
-// while the bar of an existing one may carry buttons this spec never made, and nothing deletes one button alone (lib/sdk-teardown.js,
+// while the bar of an existing one may carry buttons this spec never made, and nothing deletes one button alone (host/sdk-teardown.js,
 // KIND_HANDLERS.commands). Two reads name the bar's rows:
 //   - teardown's own, by the table's NAME:  GET appactions?$select=appactionid,_parentappactionid_value&$filter=contextvalue eq '<table>'
 //   - the SDK's (SDK commit ac96a6ebc8eb, barFilter), by the table's ID: $filter=_contextentity_value eq <EntityMetadataId>, or the
@@ -149,7 +149,7 @@ function describeMismatch(table, mismatch) {
   return `the command bar of ${table} is not the scope that was reviewed: ${parts.join('; ')}; nothing is deleted`;
 }
 
-// The dry run's line for a command bar step: what today's apply deletes, said as it does it (lib/sdk-teardown.js KIND_HANDLERS.commands:
+// The dry run's line for a command bar step: what today's apply deletes, said as it does it (host/sdk-teardown.js KIND_HANDLERS.commands:
 // one listing of at most 200 rows by name, deleted children first, a listing that fails read as none, then the SDK's bar delete) — not
 // a promise that every row is found. Text only: the dry run sends no read for it. `target` is the plan step's ({ entity, ownsTable }).
 // Before it, the line was the bare label: "command bar for <table>".

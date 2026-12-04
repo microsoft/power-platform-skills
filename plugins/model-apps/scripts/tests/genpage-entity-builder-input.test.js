@@ -12,7 +12,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { validateProvisionInput } = require('../../engine/features/tables/provision-input.js');
-const { TYPE_MAP } = require('../lib/app-spec.js');
+const { TYPE_MAP } = require('../host/app-spec.js');
 const { provisionEntities } = require('../provision-entities.js');
 
 const DOC = path.join(__dirname, '..', '..', 'agents', 'genpage-entity-builder.md');
@@ -82,7 +82,7 @@ function typeRows() {
 // A property name in a row is a backticked identifier that starts in lower case (`maxLength`); a value is not (`Email`, `DateOnly`, a JSON example).
 const propertyNames = (cell) => [...cell.matchAll(/`([a-z][A-Za-z]*)`/g)].map((m) => m[1]);
 
-// A value each documented property can take, and the key of the SDK's column options it reaches (lib/entity-provision.js columnOptions).
+// A value each documented property can take, and the key of the SDK's column options it reaches (host/entity-provision.js columnOptions).
 const SAMPLE = {
   maxLength: [250, 'maxLength'], format: ['Email', 'stringFormat'], minValue: [0, 'minValue'], maxValue: [10, 'maxValue'],
   precision: [2, 'precision'], dateFormat: ['DateOnly', 'dateFormat'], defaultValue: [true, 'defaultValue'],
@@ -152,7 +152,7 @@ test('every property the type mapping table names reaches the column the build c
     assert.ok(Object.hasOwn(TYPE_MAP, row.type), `${row.planType} maps to an App Spec type: ${row.type}`);
     for (const property of propertyNames(row.properties)) {
       if (property === 'options') continue; // the Choice test above
-      assert.ok(SAMPLE[property], `${row.type}: '${property}' is not a property the build reads for a column (lib/entity-provision.js columnOptions)`);
+      assert.ok(SAMPLE[property], `${row.type}: '${property}' is not a property the build reads for a column (host/entity-provision.js columnOptions)`);
       const [value, sdkKey] = SAMPLE[property];
       const input = oneTable([{ schemaName: 'new_sample', displayName: 'Sample', type: row.type, [property]: value }]);
       assert.deepStrictEqual(validateProvisionInput(input), { ok: true, errors: [] }, `${row.type}.${property}`);

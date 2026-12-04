@@ -8,7 +8,7 @@ const assert = require('node:assert');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { createCommandStateTransport } = require('./helpers/command-state-node-transport.js');
 const { resolveCommandStateContext, readCommandStateRow, decodeCommandStateRow, listCommandStateRows, verifyCommandStates } = require('../../engine/features/commands/command-state-read.js');
-const { REASONS, codeForReasons, canonicalRowId, ROW_SELECT } = require('../lib/command-state-contract.js');
+const { REASONS, codeForReasons, canonicalRowId, ROW_SELECT } = require('../host/command-state-contract.js');
 const { createCommandStateOrg, commandRow, json, ORIGIN, APP_ID, OTHER_APP_ID, SELECT_ALL } = require('./helpers/command-state-org.js');
 
 const API = `${ORIGIN}/api/data/v9.0`;

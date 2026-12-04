@@ -1,6 +1,6 @@
 'use strict';
 // The teardown PREVIEW: what a teardown of this App Spec would remove, read and never changed — the plan half of the command line's
-// runner (scripts/lib/sdk-teardown.js runTeardown / runTeardownSteps without --apply), for the engine's read-only operation
+// runner (scripts/host/sdk-teardown.js runTeardown / runTeardownSteps without --apply), for the engine's read-only operation
 // (engine/operations/app-teardown-plan.js). The apply half stays the command line's, and nothing here can reach it: this module is
 // handed a read-only client and the page-ownership readers, and has no delete, publish or record write to call.
 //
@@ -50,7 +50,7 @@ function failedStep(error) {
   return { failed: true, error, reason, ...(candidates ? { candidates } : {}) };
 }
 
-// The page-ownership readers a caller handed the command line's runner (scripts/lib/sdk-teardown.js `opts.pageReaders`), as the runner
+// The page-ownership readers a caller handed the command line's runner (scripts/host/sdk-teardown.js `opts.pageReaders`), as the runner
 // takes them. Each answer is taken ONCE: `new Promise(resolve => resolve(answer))` reads a thenable's `then` a single time and calls it on
 // the answer itself, so a host thenable whose `then` answers only once still works, and the runner's later `isThenable` checks meet a
 // plain promise. A refusal becomes the runner's own Error, its words read once (failedStep) — never the value the host threw, whose

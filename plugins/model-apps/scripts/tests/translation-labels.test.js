@@ -1,5 +1,5 @@
 'use strict';
-// lib/translation-labels.js: the captions of a solution's forms, read from ONE translation export.
+// host/translation-labels.js: the captions of a solution's forms, read from ONE translation export.
 //
 // The platform's form reads carry the labels of some languages only (a form built with Spanish captions in an English-language organization reads back
 // in English alone), and a translation export is the one read that carries every provisioned language. This module turns the export into an answer to
@@ -9,7 +9,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { parseTranslationWorkbook, readTranslationLabels, settleCaption, isTranslationExport, WORKBOOK_ENTRY, LABELS_SHEET } = require('../lib/translation-labels.js');
+const { parseTranslationWorkbook, readTranslationLabels, settleCaption, isTranslationExport, WORKBOOK_ENTRY, LABELS_SHEET } = require('../host/translation-labels.js');
 const { workbookXml, zipOf, exportZip, exportAnswer, EXPORT_PATH, SPREADSHEET_NAMESPACE } = require('./helpers/translation-export.js');
 
 const TAB = '0a0a0a0a-0000-4000-8000-000000000001';
@@ -311,7 +311,7 @@ test('readTranslationLabels: a small export nested deep answers "not readable" i
   const path = require('node:path');
   // In its own process, with a 64 MB heap, so that the failure this guards against — the end of the process — cannot touch the test runner's.
   const script = `
-    const { readTranslationLabels } = require(${JSON.stringify(path.join(__dirname, '..', 'lib', 'translation-labels.js'))});
+    const { readTranslationLabels } = require(${JSON.stringify(path.join(__dirname, '..', 'host', 'translation-labels.js'))});
     const { exportZip, exportAnswer, workbookXml, SPREADSHEET_NAMESPACE } = require(${JSON.stringify(path.join(__dirname, 'helpers', 'translation-export.js'))});
     const nest = (depth, name) => ('<' + name + '>').repeat(depth) + ('</' + name + '>').repeat(depth);
     const cases = {

@@ -23,7 +23,7 @@ const path = require('node:path');
 const { lazyFunctions } = require('../../engine/support/lazy-functions.js');
 
 // The modules the legacy-copies check loads (legacyCopiesCheck), by the request string the build entry names each by (from scripts/).
-const PLAN_REQUESTS = Object.freeze(['./lib/maker-sdk.js', './lib/workspace-configuration-memory.js']);
+const PLAN_REQUESTS = Object.freeze(['./lib/maker-sdk.js', './host/workspace-configuration-memory.js']);
 
 /**
  * A loader over a table of literal requires (request string → thunk), naming exactly PLAN_REQUESTS: checked when the loader is made,
@@ -42,19 +42,19 @@ function planModuleLoader(table) {
 // The same modules from this folder, for a host that is not the entry (host/engine-node-host.js, the dispatcher's default files port).
 const HOST_REQUIRE = planModuleLoader({
   './lib/maker-sdk.js': () => require('../lib/maker-sdk.js'),
-  './lib/workspace-configuration-memory.js': () => require('../lib/workspace-configuration-memory.js'),
+  './host/workspace-configuration-memory.js': () => require('./workspace-configuration-memory.js'),
 });
 
 /**
  * #807: every environment-variable and connection-reference pair (copy + last-synced snapshot) an earlier plugin version left in
- * `workspaceDir`, orphans included, must be absent or proven clean (lib/workspace-configuration-memory.js checkLegacyConfigurationPair);
+ * `workspaceDir`, orphans included, must be absent or proven clean (host/workspace-configuration-memory.js checkLegacyConfigurationPair);
  * the first that is not is refused as the SDK refuses it (SdkError WORKSPACE_LEGACY_CONFIGURATION_COPY). Reads only: a folder that is
  * absent holds nothing, one that cannot be listed throws.
  * @param {(request: string) => object} req the build entry's module loader
  */
 function legacyCopiesCheck(req) {
   return async function assertLegacyConfigurationCopiesClean(workspaceDir) {
-    const { legacyConfigurationArtifacts, checkLegacyConfigurationPair } = req('./lib/workspace-configuration-memory.js');
+    const { legacyConfigurationArtifacts, checkLegacyConfigurationPair } = req('./host/workspace-configuration-memory.js');
     const { createNodeWorkspaceStorage, SdkError } = req('./lib/maker-sdk.js');
     const storage = createNodeWorkspaceStorage(workspaceDir);
     const refuse = (code, message) => new SdkError(code, message);
@@ -74,8 +74,8 @@ function hostCaptures() {
   const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
   const { createEngineEntry } = lazyFunctions(() => require('../lib/sdk-build.js'));
   const { createPublicationBarrier } = lazyFunctions(() => require('../lib/publication-barrier.js'));
-  const { annotateContentHashes } = lazyFunctions(() => require('../lib/content-hash.js'));
-  const { baselinePath, confinedReader } = lazyFunctions(() => require('../lib/deployed-baseline.js'));
+  const { annotateContentHashes } = lazyFunctions(() => require('./content-hash.js'));
+  const { baselinePath, confinedReader } = lazyFunctions(() => require('./deployed-baseline.js'));
   const { readConnections } = lazyFunctions(() => require('../list-connections.js'));
   hostBindings = Object.freeze({
     randomUUID, nodeTransport, dataverseRequest, readProvisionedLanguages, assertConfigurationCreatesClear, acknowledgeQuarantines,

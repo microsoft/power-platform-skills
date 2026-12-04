@@ -20,7 +20,7 @@ const {
   scratch: { make: (prefix) => makeTempWorkspace(prefix), remove: (dir) => fs.rmSync(dir, { recursive: true, force: true }) },
   makerSdk: { load: () => require('./maker-sdk.js') },
   flags: { authorizeFlag(...args) { return require('./cli-failure.js').authorizeFlag(...args); } },
-  reopen: { rateLimitedWords(...args) { return require('./dashboard-create-reopen.js').rateLimitedWords(...args); } },
+  reopen: { rateLimitedWords(...args) { return require('../../engine/features/dashboards/dashboard-create-reopen.js').rateLimitedWords(...args); } },
   facts: { dashboardCreateAcknowledged(...args) { return require('./managed-bindings.js').dashboardCreateAcknowledged(...args); } },
 });
 

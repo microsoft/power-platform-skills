@@ -10,8 +10,8 @@ const assert = require('node:assert');
 const { makeGenpageSdk, writeOutcome, PRE_WRITE_REFUSALS } = require('../lib/genpage-sdk.js');
 const { guardPageNesting, isStackOverflow, PAGE_NESTING_TOO_DEEP, PAGE_NESTING_MESSAGE } = require('../../engine/support/page-nesting.js');
 const { SdkError, createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
-const { pageStructure, pageStructureProblems } = require('../lib/page-structure.js');
-const { guessedPageViews, parseViews } = require('../lib/typescript-views.js');
+const { pageStructure, pageStructureProblems } = require('../host/page-structure.js');
+const { guessedPageViews, parseViews } = require('../host/typescript-views.js');
 const { validatePageOutput } = require('../genpage-worker-output.js');
 const { validatePage } = require('../promote-intent-pages.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
@@ -190,7 +190,7 @@ test('the gates keep today\'s answers for every page that is not one the parser 
 // `outcome: 'nothing'`, never run again. This drives the real bundle with the vendored compiler UNguarded, so it is the SDK's own refusal that reaches the backend.
 test('the SDK\'s own compile-depth refusal reaches the maker as PAGE_NESTING_TOO_DEEP, wrote nothing, and is never sent again — on create and on update', async () => {
   const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
-  const { retryPolicyFor, RETRY } = require('../lib/retry-policy.js');
+  const { retryPolicyFor, RETRY } = require('../host/retry-policy.js');
   const server = makeServer();
   const folder = makeTempDir('nest-sdk-');
   const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(folder), instanceUrl: INSTANCE, httpClient: server.http(), typescript: () => loadVendoredTypeScript() });

@@ -12,7 +12,7 @@ const { entriesOver } = require('../../engine/build/entry-pair.js');
 const { engineBuildDeps } = require('../host/engine-build-deps.js');
 const { settleNet } = require('../../engine/build/host-select.js');
 const { BuildHalt } = require('../lib/sdk-build.js');
-const { RETRY } = require('../lib/retry-policy.js');
+const { RETRY } = require('../host/retry-policy.js');
 const { createPublicationBarrier, describeWithheld } = require('../lib/publication-barrier.js');
 
 const SPEC = Object.freeze({

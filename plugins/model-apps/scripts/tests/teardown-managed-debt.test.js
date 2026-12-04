@@ -9,7 +9,7 @@
 //
 // What the barrier decides, and where, depends on the SDK:
 //   - With the bundled SDK the engine defers the default-view resets' publish and asks the barrier, table by table, before it
-//     builds the one publish it sends (lib/sdk-teardown.js settleDeferredResetPublishes, barrier.allow). The publish that reaches
+//     builds the one publish it sends (host/sdk-teardown.js settleDeferredResetPublishes, barrier.allow). The publish that reaches
 //     the transport already names only permitted tables, so the write root's screen has nothing left to cut: those
 //     cases prove LOOKUP WIRING — the barrier the entry opened over the store is the one the engine asks — and a dispatch screen
 //     that passed every publish through would not change one of them.
@@ -198,7 +198,7 @@ function storeFile(harness) {
 }
 
 // The real SDK bundle with its batched publish hidden: what an SDK without publishArtifacts/publishArtifact looks like to the
-// engine (lib/sdk-teardown.js canBatchResetDefaultViewPublishes answers false), every other method the bundle's own.
+// engine (host/sdk-teardown.js canBatchResetDefaultViewPublishes answers false), every other method the bundle's own.
 const HIDDEN = new Set(['publishArtifacts', 'publishArtifact']);
 const sdkWithoutBatchedPublish = {
   ...bundledSdk,
@@ -395,7 +395,7 @@ describe('teardown command line over managed publication debt (engine route)', (
 
 describe('teardown command line with an SDK that has no batched publish: the write root\'s screen decides (engine route)', () => {
   // DECLARED: a store that cannot be read left the retired older route with no barrier, so the publish each reset sends inline
-  // (lib/sdk-teardown.js resetDefaultViews.del without deferPublish) went out with no gate at all. The engine route binds a barrier that withholds every table when the holds cannot be read (host/teardown-apply.js teardownBarrier,
+  // (host/sdk-teardown.js resetDefaultViews.del without deferPublish) went out with no gate at all. The engine route binds a barrier that withholds every table when the holds cannot be read (host/teardown-apply.js teardownBarrier,
   // lib/publication-barrier.js createWithholdAllBarrier): both publishes reach its screen, are answered there, and are not sent — and, as with
   // a held table's publish above, the SDK's reset treats the answer as done, so the document and log are those of no debt.
   test('DECLARED: an unreadable store — the engine route withholds each child\'s inline publish', async () => {

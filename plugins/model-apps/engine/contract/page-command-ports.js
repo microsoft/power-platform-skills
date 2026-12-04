@@ -10,7 +10,7 @@
 //     describe(pageId) / baseLanguage()    a page's name and tables / the environment's base language code;
 //     placeInApp(appId, plan) / removeFromApp(appId, pageId, options) / delete(pageId, options)   the backend's writes, each answering
 //                                          what it did or throwing what it knows of it;
-//     compilerRefresh(input)               the compiler refresh of one page (lib/compiler-refresh.js) over that backend.
+//     compilerRefresh(input)               the compiler refresh of one page (host/compiler-refresh.js) over that backend.
 //   files — the maker's disk:
 //     resolve(p) / dirname(p) / join(folder, name)   `p` made absolute against the working folder / its folder / a path in a folder;
 //     isThere(p)                           whether ANY entry is at `p` (lstat: a dangling link is there);

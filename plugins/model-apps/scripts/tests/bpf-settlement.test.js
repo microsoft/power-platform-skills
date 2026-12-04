@@ -20,8 +20,8 @@ const { createWorkflowEffectGate } = require('../lib/workflow-effect-context.js'
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
 const { createIntentCatalog } = require('../../engine/contract/creates-catalog.js');
-const { BuildHalt } = require('../lib/entity-provision.js');
-const { RETRY } = require('../lib/retry-policy.js');
+const { BuildHalt } = require('../host/entity-provision.js');
+const { RETRY } = require('../host/retry-policy.js');
 const { settleDeclaredBpf, validateDeclaredBpf } = require('../lib/bpf-settlement.js');
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
 const { largestFlow } = require('./helpers/workflow-largest.js');
@@ -216,7 +216,7 @@ const nameRead = (e) => e.method === 'GET' && e.path === 'workflows';
 const answer400 = (code, message) => ({ statusCode: 400, body: { error: { code, message } } });
 
 test('an identity read that meets the metadata-cache lag of a table the build just created stops as the retry may ride out, sends nothing, and the next settlement creates once', async () => {
-  const { retryPolicyFor, isFreshTableReadLag } = require('../lib/retry-policy.js');
+  const { retryPolicyFor, isFreshTableReadLag } = require('../host/retry-policy.js');
   const wire = createWorkflowWire();
   const dir = makeTempDir('bpf-settle-');
   wire.script(nameRead, answer400('0x80041102', notInCache('account')));
@@ -232,7 +232,7 @@ test('an identity read that meets the metadata-cache lag of a table the build ju
 });
 
 test('an identity read that fails for a table the build did not create, for another table, or with any other answer stays final', async () => {
-  const { retryPolicyFor, isFreshTableReadLag } = require('../lib/retry-policy.js');
+  const { retryPolicyFor, isFreshTableReadLag } = require('../host/retry-policy.js');
   for (const [label, answer, freshTable] of [
     ['no freshTable', answer400('0x80041102', notInCache('account')), undefined],
     ['the answer names another table', answer400('0x80041102', notInCache('contoso_other')), 'account'],
@@ -661,7 +661,7 @@ test('a local copy with an edit no run sent stops every path before any request 
     advice = String(out.error.cause && out.error.cause.message);
     assert.equal(causeCategory(out.error), 'workspace-copy-unsent-edits');
     // A table the build just created changes nothing here (#796): the stop is the local copy's, never the lag's.
-    assert.equal(require('../lib/retry-policy.js').isFreshTableReadLag(out.error), false);
+    assert.equal(require('../host/retry-policy.js').isFreshTableReadLag(out.error), false);
     assert.deepEqual(wire.log.slice(out.from), [], 'no request at all');
     assert.deepEqual(fs.readFileSync(file), bytes, 'the local copy is kept');
   }

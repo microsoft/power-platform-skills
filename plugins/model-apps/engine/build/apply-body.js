@@ -335,7 +335,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
       // asked (the SDK's error holds no headers), and the client tells the budget instead (`declined`, engine/transport/throttle-budget.js). The service said it was not ready for longer than the run may wait, so running the phases again would meet the
       // same answer: stop here, as for a wait of the build's own that does not fit — and so on the last run as on the first.
       const refused = transient && ask.throttled && declinedCount() > declinedBefore ? throttle.declined() : null;
-      // A publish the customization lock refused (lib/retry-policy.js, publishLockRefusalOf: a 429 with a lock's code, to the publish of a web resource the build
+      // A publish the customization lock refused (host/retry-policy.js, publishLockRefusalOf: a 429 with a lock's code, to the publish of a web resource the build
       // could not confirm): the next run waits for the lock, longer than the ordinary backoff (LOCK_WAITS_MS), and for what the answer's Retry-After asked when that is
       // longer still. It is the same run again, and no run is added. Before that run publishes the web resource again it writes it again by id, or reads the page
       // manifest's copy and writes it again by id where it differs — the only publishes the classifier admits, so no publish follows the wait unproven. A generative

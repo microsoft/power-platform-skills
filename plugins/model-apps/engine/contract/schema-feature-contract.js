@@ -30,7 +30,7 @@ const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const isPlainObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const lower = (v) => String(v == null ? '' : v).toLowerCase();
 
-// Same rule as compareVersions in lib/app-spec.js: compare the release core only, so a pre-release requirement is met by its release.
+// Same rule as compareVersions in host/app-spec.js: compare the release core only, so a pre-release requirement is met by its release.
 function compareVersions(a, b) {
   const core = (v) => String(v || '').split(/[-+]/)[0].split('.').map((n) => parseInt(n, 10) || 0);
   const [pa, pb] = [core(a), core(b)];
@@ -46,7 +46,7 @@ function compareVersions(a, b) {
 // Is this option entry the explicit `{ value, label }` form, as opposed to a plain label or a localized label MAP?
 //
 // A localized label map is ALSO a plain object — `{ "1033": "Open", "3082": "Abierto" }` — so "is it an object" cannot tell them
-// apart (lib/app-spec.js isLocalizedLabelMap answers true for both). The discriminator is the own keys: a map's keys are LCIDs, and
+// apart (host/app-spec.js isLocalizedLabelMap answers true for both). The discriminator is the own keys: a map's keys are LCIDs, and
 // no LCID is spelled `value` or `label`. An object that carries either name is therefore meant as the explicit form, and is held to
 // it exactly: `{ label: "Open" }` alone, or `{ value: 1, label: "Open", color: "red" }`, is an error, never a map with odd keys.
 function isChoiceOptionObject(entry) {

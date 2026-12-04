@@ -1,7 +1,7 @@
 'use strict';
 // The handlers a teardown uses on an SDK whose remote deletes are GUARDED (engine/compat/push-result.js guardedDeletesOf), in place of
-// their kinds' own (lib/sdk-teardown.js KIND_HANDLERS, teardownHandlers). The runner calls each only through its run guard, as it calls
-// every handler. Made with lib/sdk-teardown.js's own "not found" test, handed in, so this module requires nothing of it.
+// their kinds' own (host/sdk-teardown.js KIND_HANDLERS, teardownHandlers). The runner calls each only through its run guard, as it calls
+// every handler. Made with host/sdk-teardown.js's own "not found" test, handed in, so this module requires nothing of it.
 const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { FOREIGN_BAR_REASON } = require('../features/commands/bar-scope.js');
 const { FORM_GUID_RE } = require('../contract/app-spec.js');
@@ -39,7 +39,7 @@ function guardedHandlers({ isNotFound, isLastMainFormRefusal }) {
     }
   }
 
-  // The platform's refusal of the delete of a table's last active Main form (lib/sdk-teardown.js isLastMainFormRefusal: HTTP 400,
+  // The platform's refusal of the delete of a table's last active Main form (host/sdk-teardown.js isLastMainFormRefusal: HTTP 400,
   // code 0x8004F661) is no unknown answer: the row is certainly still there, and a re-run is refused the same way for ever. It is
   // passed on as today's handler passes it on — the same words, marked `lastMainFormRefusal` — so the run settles it exactly as
   // today's (runTeardownSteps: it waits for the table's own delete, which removes the form, and stands as the failure otherwise)

@@ -30,7 +30,7 @@ async function withRecordedTimer(body) {
 }
 
 test('teardown apply vectors match the golden (Node, the command line binding)', async () => {
-  const subject = require('../lib/sdk-teardown.js');
+  const subject = require('../host/sdk-teardown.js');
   const vectors = await withRecordedTimer((waits) => applyVectors(subject, runGuard, waits));
   assertGolden(NAME, vectorText(vectors));
 });

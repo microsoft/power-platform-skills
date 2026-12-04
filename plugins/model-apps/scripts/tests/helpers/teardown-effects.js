@@ -2,7 +2,7 @@
 // The effectful calls of the teardown runner that the run guard does not mediate, derived from the source rather than listed from
 // memory (the technique of engine/tests/helpers/hand-off-points.js). scripts/tests/teardown-run-guard.test.js requires this to find
 // none, so an edit that adds a raw send, read, publish or workspace write outside `guard.effect(…)` fails it. The runner is three files
-// (RUNNERS): the Node binding (lib/sdk-teardown.js), which hands the pure halves their Node ports; the steps (engine/teardown/apply.js),
+// (RUNNERS): the Node binding (host/sdk-teardown.js), which hands the pure halves their Node ports; the steps (engine/teardown/apply.js),
 // which make their handlers and step loop in a factory; and the run around them (engine/teardown/run.js, runTeardown), made in a factory
 // over the steps, the managed fence and the held default views as ports (FACTORY names both factories). Each is scanned on its own.
 //
@@ -41,7 +41,7 @@ const EFFECT_MODULES = [
 ];
 
 // The files of the runner, by their path in the plugin: the binding first, then the pure halves it binds.
-const RUNNERS = ['scripts/lib/sdk-teardown.js', 'engine/teardown/apply.js', 'engine/teardown/run.js'];
+const RUNNERS = ['scripts/host/sdk-teardown.js', 'engine/teardown/apply.js', 'engine/teardown/run.js'];
 // The pure halves' factories: the functions declared directly in a factory's body are the module's own, and what it returns is its surface.
 const FACTORY = Object.freeze(['createTeardownApply', 'createTeardownRun']);
 // The run's ports that read the workspace (engine/teardown/run.js): each call is an effect. Its `apply` port is the steps, whose own

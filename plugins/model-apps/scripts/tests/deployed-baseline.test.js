@@ -1,14 +1,14 @@
 'use strict';
-// lib/deployed-baseline.js: the last-applied/downloaded spec is a sitemap baseline ONLY for the app and
+// host/deployed-baseline.js: the last-applied/downloaded spec is a sitemap baseline ONLY for the app and
 // environment it describes (AB#6726727).
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { baselinePath, confinedReader, deployedIdsFor, writeBaseline, readBaseline, baselineForBuild } = require('../lib/deployed-baseline.js');
+const { baselinePath, confinedReader, deployedIdsFor, writeBaseline, readBaseline, baselineForBuild } = require('../host/deployed-baseline.js');
 const { chromeByTargetKey } = require('../../engine/features/app/sitemap-merge.js');
-const { recordedContentSha } = require('../lib/content-hash.js');
+const { recordedContentSha } = require('../host/content-hash.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const spec = () => ({ solution: { uniqueName: 'S', publisherPrefix: 'new' }, app: { name: 'A', uniqueName: 'new_a' }, pages: [{ key: 'home', name: 'Home', source: { kind: 'tsx', codeFile: 'pages/home.tsx' } }] });
@@ -145,8 +145,8 @@ test('the baseline is written with its deployed ids and read back as schemaVersi
 // here against one that does.
 test('a baseline the migrator cannot read is no baseline, not a crash', () => {
   const dir = tmp();
-  const modPath = require.resolve('../lib/deployed-baseline.js');
-  // The pure logic takes its migrator from the engine's own app-spec contract (lib/app-spec.js re-exports that one), so that is the module stubbed.
+  const modPath = require.resolve('../host/deployed-baseline.js');
+  // The pure logic takes its migrator from the engine's own app-spec contract (host/app-spec.js re-exports that one), so that is the module stubbed.
   const specPath = require.resolve('../../engine/contract/app-spec.js');
   // The module's logic is state/deployed-baseline.js (the lib file binds it to Node's ports), so that is the module reloaded too.
   const purePath = require.resolve('../../engine/state/deployed-baseline.js');
@@ -158,7 +158,7 @@ test('a baseline the migrator cannot read is no baseline, not a crash', () => {
     delete require.cache[modPath];
     delete require.cache[purePath];
     require.cache[specPath] = { ...saved.spec, exports: { ...saved.spec.exports, migrateAppSpec: () => { throw new Error('unreadable'); } } };
-    const fresh = require('../lib/deployed-baseline.js');
+    const fresh = require('../host/deployed-baseline.js');
     assert.strictEqual(fresh.readBaseline(ws, { environment: ENV, appUniqueName: 'new_a' }), null);
   } finally {
     require.cache[specPath] = saved.spec;

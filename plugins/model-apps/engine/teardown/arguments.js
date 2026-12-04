@@ -1,7 +1,7 @@
 'use strict';
 // The teardown command line's arguments (scripts/teardown-model-app.js), read: its usage text, its flag list, and what a parsed command
 // line asks for, or why it is refused. Pure — the parse is the host's (lib/dataverse-auth.js parseArgs, validateFlags), and printing a
-// refusal and ending the process is the host's tail (scripts/lib/teardown-arguments.js).
+// refusal and ending the process is the host's tail (scripts/host/teardown-arguments.js).
 
 const USAGE =
   'Usage: node scripts/teardown-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--allow-destructive] [--clear-workspace] [--workspace <dir>]\n' +

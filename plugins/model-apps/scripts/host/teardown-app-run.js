@@ -10,7 +10,7 @@
 //                 (lib/configuration-create-guard.js), and the folders a lease makes.
 //
 // The caller's `deps` and `opts` are read here once, as the command line's own run read them: nothing of either before the spec is
-// validated, the SDK only when the steps start, and the caller's under-lease work only when it is due; the run's steps are scripts/lib/sdk-teardown.js runTeardown, the
+// validated, the SDK only when the steps start, and the caller's under-lease work only when it is due; the run's steps are scripts/host/sdk-teardown.js runTeardown, the
 // handler table its tests stand handlers in for.
 //
 // The Node modules behind both ports, and the Node engine itself (host/engine-node-core.js), are the entry's own (`node` below:

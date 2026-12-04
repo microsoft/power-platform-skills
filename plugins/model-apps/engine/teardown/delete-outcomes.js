@@ -1,5 +1,5 @@
 'use strict';
-// What a teardown delete means, for a step whose deletes are CONDITIONAL — a handler marked `guarded: true` (lib/sdk-teardown.js
+// What a teardown delete means, for a step whose deletes are CONDITIONAL — a handler marked `guarded: true` (host/sdk-teardown.js
 // KIND_HANDLERS): it reads a row, then deletes it only if the row is still what it read (an If-Match on the version the read returned)
 // and still this tooling's own. Every answer such a delete gets is one of five classes, each said in its own words:
 //
@@ -35,7 +35,7 @@
 // handled"). Since a survivor ends the run, the only repeat there can be is of a row already settled.
 //
 // Only a guarded handler's deletes are read here. A handler is guarded only on an SDK whose remote deletes are themselves guarded
-// (engine/compat/push-result.js guardedDeletesOf; lib/sdk-teardown.js teardownHandlers): there, views, charts, forms, dashboards,
+// (engine/compat/push-result.js guardedDeletesOf; host/sdk-teardown.js teardownHandlers): there, views, charts, forms, dashboards,
 // generative pages, command bars and roles are. On today's bundle none is, so every result is deleteStep's own reading, unchanged.
 // Nothing in this module opens a store or touches the workspace.
 //
@@ -147,7 +147,7 @@ const idKey = (id) => (typeof id === 'string' && id.trim() ? id.trim().toLowerCa
 // An error's text for the operator, read without trusting the error: a getter that throws is no text.
 const textOf = (err) => { try { return String((err && err.message) || err); } catch { return 'an unreadable error'; } };
 
-// One guarded step's deletes, item by item, every answer classed, ending at the first survivor. `hooks` (lib/sdk-teardown.js deleteStep
+// One guarded step's deletes, item by item, every answer classed, ending at the first survivor. `hooks` (host/sdk-teardown.js deleteStep
 // builds them from the handler):
 //   del(item)            sends the conditional delete
 //   receipt(answer, item) 'deleted' only when the delete's answer proves it FOR THIS ROW; anything else is no receipt — the SDK's role
@@ -254,7 +254,7 @@ function guardedListing(resolved) {
 // FOREIGN by design: kept, explained, and it blocks nothing. An owned role (marker, unmanaged, created by the caller) last modified by
 // another identity is PROTECTED. Anything unread is UNRESOLVED — never a deletion candidate. Only a role the caller created and last
 // modified, unused, with a concrete version, may be deleted — and a 412 on that delete is protected (changed after the read), never a
-// re-read and a retry. The name + business-unit match and the "no other app uses it" read (lib/sdk-teardown.js
+// re-read and a retry. The name + business-unit match and the "no other app uses it" read (host/sdk-teardown.js
 // KIND_HANDLERS.role.resolve) stay the way a role is found: this decides what may happen to one that was found.
 function roleDeleteVerdict(evidence) {
   const e = evidence && typeof evidence === 'object' ? evidence : {};
@@ -276,7 +276,7 @@ function roleDeleteVerdict(evidence) {
 
 const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// One evidence rule for a role step on both teardown routes (lib/sdk-teardown.js KIND_HANDLERS.role: the guarded listing below, and the
+// One evidence rule for a role step on both teardown routes (host/sdk-teardown.js KIND_HANDLERS.role: the guarded listing below, and the
 // unguarded resolve today's bundle takes), so the two cannot disagree on what licenses a delete. The bundled SDK answers a page that
 // names an `@odata.nextLink` as an array with a non-enumerable `hasMore: true` (support/query-completeness.js) — an empty one too, so
 // by its length alone an empty association page with a next link read as "no app uses this role", when only that next page can say.
@@ -293,7 +293,7 @@ function roleInventoryProblem(rows) {
 }
 // A role inventory that was not read whole is no evidence for any role, on either route: not "no role there" (which the unguarded route
 // once made of it, deleting the next persona's role on), and not this step alone — the next persona's role may be the one the unread
-// part names. So the error stops the whole run (lib/sdk-teardown.js runTeardownSteps reads `stopsTeardown`): nothing further is deleted.
+// part names. So the error stops the whole run (host/sdk-teardown.js runTeardownSteps reads `stopsTeardown`): nothing further is deleted.
 // A teardown is not transactional, so a role an earlier step deleted stays deleted; the promise is about what comes after.
 function inventoryUnread(message) {
   const e = new Error(message);
@@ -303,7 +303,7 @@ function inventoryUnread(message) {
 }
 // Reads a role inventory (`read` answers the SDK's paged query) and answers its rows only when they are every matching role: a read that
 // throws — on any page, the SDK's pager throws for the whole query — and an answer that is not a list, or says more roles exist, all end
-// in the same whole-run stop. Both role routes take their inventory through it (lib/sdk-teardown.js KIND_HANDLERS.role.resolve).
+// in the same whole-run stop. Both role routes take their inventory through it (host/sdk-teardown.js KIND_HANDLERS.role.resolve).
 async function readRoleInventory(read) {
   let rows;
   try { rows = await read(); } catch (err) { throw inventoryUnread(`the role query failed (${textOf(err)}), so which roles exist is unknown`); }
@@ -318,7 +318,7 @@ function roleUseOf(apps) {
 }
 
 // The role inventory of a complete scan, settled by id — the one selection both role routes make (the guarded listing below, and the
-// unguarded resolve in lib/sdk-teardown.js KIND_HANDLERS.role). Every row is read whole FIRST — an object with a GUID `roleid`, a boolean
+// unguarded resolve in host/sdk-teardown.js KIND_HANDLERS.role). Every row is read whole FIRST — an object with a GUID `roleid`, a boolean
 // `ismanaged` and a `description` that is a string or null (a role with no description answers null: read, and no marker) — and one
 // that is not throws before any role is judged: a malformed row stops both routes alike. The rows are then grouped by id (a GUID, so
 // case-insensitive), because a paged scan can answer one role twice, and what each answer says of it — managed, unmarked or owned
@@ -351,7 +351,7 @@ function settleRoleRows(rows, marker) {
   }
   return { owned, foreign, conflicting };
 }
-// Why a role whose answers disagree is kept — the unguarded route's kept line (lib/sdk-teardown.js KIND_HANDLERS.role), the guarded one's
+// Why a role whose answers disagree is kept — the unguarded route's kept line (host/sdk-teardown.js KIND_HANDLERS.role), the guarded one's
 // error — from what the reads said, in order: "managed, then unmanaged without this tooling's marker". A later reading drops the words
 // an earlier one already said (unmanaged, the marker) so the list reads as a sentence.
 const READING_WORDS = { owned: 'unmanaged with this tooling\'s marker', 'no-marker': 'unmanaged without this tooling\'s marker', managed: 'managed' };
@@ -360,7 +360,7 @@ function roleEvidenceConflict(readings) {
   return `the role query answered it with different evidence on different reads (${words.join(', then ')}), so whether it is this tooling's is unknown`;
 }
 
-// A guarded role step's listing (lib/sdk-teardown.js KIND_HANDLERS.role.resolve), from the answer of its (name, business unit) query:
+// A guarded role step's listing (host/sdk-teardown.js KIND_HANDLERS.role.resolve), from the answer of its (name, business unit) query:
 // { items, kept }. The rows are settled by id first (settleRoleRows): a malformed row throws, and a role whose answers disagree makes the
 // step unresolved (it throws, so nothing further is deleted and the run stops on it) — never kept AND listed. A managed role, one without the
 // marker, and one another app still uses are FOREIGN by design: kept, each with its reason, blocking nothing. `appsUsing(id)` reads the
@@ -400,7 +400,7 @@ function refusalParts(skipped) {
 
 const rowName = (s) => (s.id === null || s.id === undefined ? 'a row it could not identify' : `row ${s.id}`);
 
-// The error a step that met a survivor ends the run on, or null when it met none. By the time the step (lib/sdk-teardown.js
+// The error a step that met a survivor ends the run on, or null when it met none. By the time the step (host/sdk-teardown.js
 // runTeardownSteps) throws it, the survivor is already in the run guard (`hooks.stop` above, before any bookkeeping) and the guard
 // has latched, so no later effect runs; the runner reports every later step not attempted (the stop rule above). `keptRows` is the summary's class — 'unresolved' when any kept row is, else 'protected' — `survivorRows` the kept rows,
 // each { step, id, outcome, cause }, and `label` the step's line. `parts` (the step's other report parts) defaults to the refused rows

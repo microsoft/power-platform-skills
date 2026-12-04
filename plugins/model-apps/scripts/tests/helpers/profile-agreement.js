@@ -26,7 +26,7 @@ const { TOP_LEVEL_KEYS } = require('../../../engine/contract/spec-features.js');
 const { MAX_FINDINGS, WITHHELD_WARNINGS } = require('../../../engine/safe-envelope.js');
 const { createNodeEngine, rolloutFlags } = require('../../host/engine-node-core.js');
 const { createNodeUrl } = require('../../host/node/url.js');
-const { pluginVersion } = require('../../lib/app-spec.js');
+const { pluginVersion } = require('../../host/app-spec.js');
 
 // The refusals a `hosting` answer may give where `local` answers: a profile cell that is off, a rule of the hosting policy, a
 // feature whose rollout flag is off. Anything else where `local` succeeded is a difference.

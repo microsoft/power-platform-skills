@@ -3,7 +3,7 @@
 // claiming of those keys back out of a command line. They are not in ./command-state-contract.js because the App Spec contract
 // (./app-spec.js) requires that module to validate a spec, and these keys hash (declared-reconcile.js canonicalJson, support/sha256.js):
 // kept apart, a module that only validates a spec does not carry a hash implementation it never calls.
-// scripts/lib/command-state-contract.js binds both for the library, reading the environment's origin through a url port it hands in.
+// scripts/host/command-state-contract.js binds both for the library, reading the environment's origin through a url port it hands in.
 const { requirePorts } = require('../support/required-ports.js');
 const { BAR_BY_LOCATION, guidOf, validateCommandStates, normalizeCommandStates } = require('./command-state-contract.js');
 

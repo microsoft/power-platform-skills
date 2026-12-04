@@ -61,7 +61,7 @@ async function runClear(dir, { sdk, spec = SPEC, realEngine = false, store } = {
     env: { POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
     requires: {
       ...(!realEngine ? {
-        './lib/sdk-teardown.js': { runTeardown: async () => ({ ok: true, dryRun: false, deleted: {} }) },
+        './host/sdk-teardown.js': { runTeardown: async () => ({ ok: true, dryRun: false, deleted: {} }) },
       } : {}),
       ...(store ? { './lib/apply-snapshot-store.js': store } : {}),
       './lib/dataverse-auth.js': {

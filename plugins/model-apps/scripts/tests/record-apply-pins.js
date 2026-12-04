@@ -239,10 +239,10 @@ const SECTIONS = { dispatcher, base64, exports: exportsSection, captures, rules,
 
 // The declared differences from the unchanged code, each applied to the recorded reference before `--check` compares it (the
 // reference itself stays the unchanged code's answer). captures: an apply no longer computes the path of the baseline a dry run diffs
-// against (lib/deployed-baseline.js baselinePath) — the dry run is the engine's plan (engine/build/plan-run.js), which reads it itself.
+// against (host/deployed-baseline.js baselinePath) — the dry run is the engine's plan (engine/build/plan-run.js), which reads it itself.
 const DECLARED = Object.freeze({
   captures: (want) => Object.fromEntries(Object.entries(want).map(([key, value]) => [key, value && Array.isArray(value.table)
-    ? { ...value, table: value.table.filter((row) => row[0] !== 'lib/deployed-baseline.js#baselinePath') } : value])),
+    ? { ...value, table: value.table.filter((row) => row[0] !== 'host/deployed-baseline.js#baselinePath') } : value])),
 });
 
 async function main() {

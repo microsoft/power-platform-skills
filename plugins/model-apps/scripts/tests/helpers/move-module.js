@@ -18,7 +18,8 @@
 //   node scripts/tests/helpers/move-module.js --repoint                                rewrite every reference still
 //                      naming the old path of any recorded move (after a merge brings in another unit's moves)
 //   node scripts/tests/helpers/move-module.js --integrate                              the integrator's step after a merge:
-//                      repoint, regenerate the generated files, fold the moves into the ratchet baselines (--lower)
+//                      repoint, regenerate the generated files, rename the recorded moves in the ratchet baselines' keys
+//                      (a rename only; it refuses a collision), then fold the moves into them (--lower)
 //   node scripts/tests/helpers/move-module.js --verify-move <rev> [--allow <file>]     prove commit <rev> is a pure move by
 //                      REPLAYING it: in a temporary worktree (inside the repository's git directory) at <rev>'s parent, the
 //                      batch each changed fold-moves/<unit>.json records is moved with this tool (--pcf on), and the result
@@ -62,6 +63,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
+const util = require('node:util');
 const arch = require('./architecture.js');
 const fold = require('./fold-switch.js');
 
@@ -78,6 +80,11 @@ const NEVER = [
   // A record of an old commit names each file where it was then (helpers/record-writer-library-calls.js --check compares it with
   // that commit), so a path that has since gone must stay written as it was.
   'scripts/tests/fixtures/writer-library-calls.json',
+  // Two more records of old commits: the verify entry's captures (helpers/record-verify-captures.js --check compares the
+  // fixture with a fresh capture read through the recorded moves) and a copy of a source file as it was at one commit. A
+  // rewrite of either makes the record say something that commit never said.
+  'scripts/tests/fixtures/verify-entry-captures.json',
+  'scripts/tests/fixtures/output-redaction-fe40289db.js.txt',
   // The tool's own source and test name example paths.
   'scripts/tests/helpers/move-module.js',
   'scripts/tests/move-module.test.js',
@@ -1010,9 +1017,97 @@ function renameRecordings(L) {
   return [`renamed the recorded moves in ${n} route oracle recording(s)`];
 }
 
+// The strict run reads each ratchet baseline exactly as committed (fold-switch.js baselineOf), while the ratchets measure a moved
+// module at its new path. The --lower commands cannot carry an entry across: they drop the old key as gone and refuse the new one
+// as a new entry (an allowance only a person may add), so after every move strict mode failed on modules that merely moved.
+// Integration therefore renames, BEFORE lowering, each baseline entry that names a recorded move's old path — an object key, or a
+// string item of a list (the operation closures are lists of paths) — to the new path, when the old file is gone. A rename only:
+//   - every value is kept as written (a count, a note, a nested list's other items), and a string value is never rewritten;
+//   - an entry whose new key already exists with a DIFFERENT value refuses the whole step (nothing written): merging the two
+//     would either drop a measure or grant one, and that is a person's decision. Equal values collapse into one, which only ever
+//     removes an allowance;
+//   - an object or list whose keys / items were in code-unit order (the order every --lower writes) is re-sorted after the
+//     rename; any other keeps its order, the renamed entry in its own place;
+//   - a file is rewritten only when something in it was renamed, with its own line endings, and only when it reads as its writer
+//     writes it (JSON.stringify(value, null, 2) + '\n'); otherwise the rewrite would change bytes that were not renamed, so it
+//     refuses. A second run finds nothing to rename (each recorded move maps to its final place) and writes nothing.
+const BASELINES_REL = 'scripts/tests/architecture-baselines';
+const inOrder = (list) => list.every((x, i) => i === 0 || list[i - 1] <= x);
+const codeUnitSort = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+function rekeyValue(value, moves, where, renamed) {
+  if (Array.isArray(value)) {
+    const strings = value.every((v) => typeof v === 'string');
+    const out = [];
+    // A list of paths is a set: an item renamed onto one already listed (or onto another renamed item) is the same entry, kept
+    // once. Items that are not renamed stay exactly as they are, repeats included.
+    const kept = new Set(value.filter((v) => typeof v === 'string' && fold.renameString(v, moves) === v));
+    const added = new Set();
+    for (const item of value) {
+      if (typeof item !== 'string') { out.push(rekeyValue(item, moves, `${where}[]`, renamed)); continue; }
+      const next = fold.renameString(item, moves);
+      if (next === item) { out.push(item); continue; }
+      renamed.push(`${where}: ${item} -> ${next}`);
+      if (kept.has(next) || added.has(next)) continue;
+      added.add(next);
+      out.push(next);
+    }
+    return strings && inOrder(value) ? out.sort(codeUnitSort) : out;
+  }
+  if (!value || typeof value !== 'object') return value;
+  const keys = Object.keys(value);
+  const out = new Map();
+  for (const key of keys) {
+    const next = fold.renameString(key, moves);
+    const inner = rekeyValue(value[key], moves, `${where} › ${next}`, renamed);
+    if (next !== key) renamed.push(`${where} › ${key} -> ${next}`);
+    if (out.has(next)) {
+      if (!util.isDeepStrictEqual(out.get(next), inner)) {
+        throw new Error(`re-keying ${where} › ${key} -> ${next} refused: ${next} is already there with a different value (${JSON.stringify(out.get(next))} vs ${JSON.stringify(inner)}); merging them is a hand edit`);
+      }
+      continue;
+    }
+    out.set(next, inner);
+  }
+  const order = inOrder(keys) ? [...out.keys()].sort(codeUnitSort) : [...out.keys()];
+  const result = {};
+  for (const key of order) result[key] = out.get(key);
+  return result;
+}
+
+function rekeyBaselines(L, recorded = fold.readMoves(L.movesDir)) {
+  const dir = path.join(L.pluginRoot, ...BASELINES_REL.split('/'));
+  // Only a move whose old path is GONE renames anything. A split's product that moved on may leave a binding at its old path
+  // (scripts/lib/build-writer/run.js after its body went to engine/build/writer/run.js): both files are still measured, each under
+  // its own key, so an entry for the old path describes a file that is still there and is not this module's at a new place.
+  const moves = new Map([...recorded].filter(([from]) => !fs.existsSync(absOf(L, from))));
+  if (!moves.size || !fs.existsSync(dir)) return [];
+  const writes = [];
+  const report = [];
+  for (const name of fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
+    const abs = path.join(dir, name);
+    const text = fs.readFileSync(abs, 'utf8');
+    const eol = text.includes('\r\n') ? '\r\n' : '\n';
+    const value = JSON.parse(text);
+    const renamed = [];
+    const next = rekeyValue(value, moves, name, renamed);
+    if (!renamed.length) continue;
+    const written = (v) => `${JSON.stringify(v, null, 2)}\n`.replace(/\n/g, eol);
+    if (written(value) !== text) throw new Error(`re-keying ${BASELINES_REL}/${name} refused: the file is not written as its --lower writes it, so a rewrite would change more than the renamed entries`);
+    writes.push([abs, written(next)]);
+    report.push(`re-keyed ${renamed.length} entr${renamed.length === 1 ? 'y' : 'ies'} of ${BASELINES_REL}/${name} through the recorded moves`, ...renamed.map((r) => `  ${r}`));
+  }
+  // Every file is planned before any is written, so a refusal in the last file leaves the first one as it was too.
+  for (const [abs, text] of writes) fs.writeFileSync(abs, text);
+  return report;
+}
+
 function integrate(L, { run = (args) => execFileSync(process.execPath, args, { cwd: L.pluginRoot, stdio: 'inherit', env: { ...process.env, [fold.STRICT_ENV]: '1' } }) } = {}) {
+  // The baselines are re-keyed first: a refusal there then stops integration before anything at all is written.
+  const rekeyed = rekeyBaselines(L);
   const report = [...repoint(L).report];
   report.push(...renameRecordings(L));
+  report.push(...rekeyed);
   for (const args of INTEGRATE) {
     if (!fs.existsSync(path.join(L.pluginRoot, args[0]))) { report.push(`skipped ${args.join(' ')} (not in this tree)`); continue; }
     run(args);
@@ -1189,4 +1284,4 @@ function main(argv, { pluginRoot = arch.PLUGIN_ROOT, out = (s) => process.stdout
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { main, moveBatch, repoint, integrate, checkPlaced, plannedPlaces, planRewrites, recordMoves, pairsFromCsv, layout, pathEdits, codeEdits, declaredBases, verifyMove, INTEGRATE };
+module.exports = { main, moveBatch, repoint, integrate, rekeyBaselines, NEVER, checkPlaced, plannedPlaces, planRewrites, recordMoves, pairsFromCsv, layout, pathEdits, codeEdits, declaredBases, verifyMove, INTEGRATE };

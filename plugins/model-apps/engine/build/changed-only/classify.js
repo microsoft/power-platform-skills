@@ -255,7 +255,7 @@ function classifyForms(cur, prior) {
 }
 
 // commandStates[]: matched by row id. Every change is applied by a full build, which reads each declared row and asks for approval of what it
-// finds (lib/command-state-run.js), so none is debt. An entry no longer declared leaves its row's flags as they are: that is not a divergence
+// finds (host/command-state-run.js), so none is debt. An entry no longer declared leaves its row's flags as they are: that is not a divergence
 // a later build could close either, so it is said and not recorded.
 function classifyCommandStates(cur, prior) {
   const out = { fast: [], full: [], debt: [] };

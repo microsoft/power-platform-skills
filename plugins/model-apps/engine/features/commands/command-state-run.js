@@ -16,7 +16,7 @@
 //
 // Pure: it reads and writes only through the transport it is handed, and the one thing it takes from the host is a URL parser, the `url`
 // port (engine/ports/url.js) the environment's origin is read with for the approval keys (engine/contract/command-state-approvals.js).
-// A host that hands no url port is refused by name before anything is read. scripts/lib/command-state-run.js is this module bound to
+// A host that hands no url port is refused by name before anything is read. scripts/host/command-state-run.js is this module bound to
 // Node's parser, with the one-argument createCommandStateRun its callers use.
 
 const {
@@ -347,13 +347,13 @@ function fail(code, message, detail) {
 }
 
 /**
- * The build halt for a command-state refusal or unknown outcome: never retried automatically (lib/retry-policy.js RETRY.NEVER), with its code
+ * The build halt for a command-state refusal or unknown outcome: never retried automatically (host/retry-policy.js RETRY.NEVER), with its code
  * and the CommandStateError as its cause. Any other error is returned as it is.
  */
 function commandStateHalt(error, phase) {
   if (!(error instanceof CommandStateError)) return error;
   // Loaded only when a halt is made, so a dry run or a run that succeeds never loads them (the transport's halt and retry policy, which
-  // lib/entity-provision.js and lib/retry-policy.js re-export as these very values).
+  // host/entity-provision.js and host/retry-policy.js re-export as these very values).
   const { BuildHalt } = require('../../transport/halt.js');
   const { RETRY } = require('../../transport/retry-policy.js');
   const halt = new BuildHalt(`${error.code}: ${error.message}`, { phase, code: error.code, recoverable: false, retry: RETRY.NEVER, cause: error });
@@ -375,7 +375,7 @@ function withApprovalDisplay(error, text) {
 }
 
 /**
- * The offline check of the spec's commandStates (lib/command-state-contract.js validateCommandStates), as the build halt the engine throws
+ * The offline check of the spec's commandStates (host/command-state-contract.js validateCommandStates), as the build halt the engine throws
  * before it does anything else, or null when the declaration is absent, empty or valid. The engine runs it itself because a direct caller
  * (or the CLI with a structural profile, where these findings are only warnings) never passed through the App Spec validator: a supplied
  * value that is not valid (null, an object, an entry with a commands[] field or app scope) is refused, never treated as absent. Any

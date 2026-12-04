@@ -9,7 +9,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 const { verifySpec } = require('../lib/verify-spec.js');
 
 // --- AB#6689110: a requested row summary must not verify clean when it does not exist ------------
@@ -143,7 +143,7 @@ test('AB#6689110 follow-up: build, verify and teardown share ONE ai opt-in predi
   assert.strictEqual(specOptsIntoAi(undefined), false);
 
   // And that teardown agrees with the build for the shape that regressed: `appFeatures` only.
-  const { planTeardown } = require('../lib/sdk-teardown.js');
+  const { planTeardown } = require('../host/sdk-teardown.js');
   const spec = {
     solution: { uniqueName: 'S', publisherPrefix: 'new' },
     app: { name: 'A' },

@@ -45,7 +45,7 @@ async function probeDeployedPage(genpage, pageId) {
 // so a retry could create a second page. A failed marker write deletes any previous marker: a
 // stale base is worse than no base. Answers the marker it wrote, or null when it wrote none.
 //
-// `unfinished` marks a page this upload CREATED and has not finished: it is recorded with the marker (lib/genpage-base.js) so that naming the page again completes it
+// `unfinished` marks a page this upload CREATED and has not finished: it is recorded with the marker (host/genpage-base.js) so that naming the page again completes it
 // (completionMarker) — and a marker that could not be written is no way to complete anything, which the caller has to know to say so (hence the answer).
 async function recordObservedBase(args) {
   try {
@@ -96,7 +96,7 @@ async function writeObservedBase({ genpage, flags, pageId, base, warnings, check
       version: 1,
       pageId,
       // No app for a page created without one: the marker then records the page alone, and the first update that names
-      // the app the page was placed in goes ahead on it (lib/genpage-base.js compareWithMarker) and records the app.
+      // the app the page was placed in goes ahead on it (host/genpage-base.js compareWithMarker) and records the app.
       ...(flags['app-id'] ? { appId: flags['app-id'] } : {}),
       deployedSha256,
       localSha256,

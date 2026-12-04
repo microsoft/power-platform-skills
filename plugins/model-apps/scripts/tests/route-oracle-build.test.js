@@ -528,7 +528,7 @@ test('a reach marker that names the wrong producer or witness fails', { skip }, 
   assert.throws(() => proveMarker({ ...formEdit, witness: { scope: { ...formEdit.witness.scope, by: ['engine/features/forms/form-layout-reconcile.js#sendCreate'] } } }), /0 witnessed sends/);
   // The change set's membership is the new child's, not the API's: an edit with no new child adds no member.
   assert.throws(() => proveMarker({ ...marker('configuration.protected.bound-batch-membership'), scenario: 'build/custom-api-described' }), /0 witnessed sends/);
-  // A part moved out of a split (engine/verify/translation-labels.js, cut from lib/translation-labels.js) matches its folded frame by
+  // A part moved out of a split (engine/verify/translation-labels.js, cut from host/translation-labels.js) matches its folded frame by
   // its function, not by its file alone.
   const exported = marker('verify.translation.export');
   assert.throws(() => proveMarker({ ...exported, witness: { frames: ['engine/verify/translation-labels.js#parseTranslationWorkbook', exported.witness.frames[1]] } }), /0 witnessed sends/);

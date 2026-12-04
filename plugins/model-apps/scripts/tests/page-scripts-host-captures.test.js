@@ -39,7 +39,7 @@ const withFiles = (prefix, files) => {
 test('the worker gate uses the page reader it took at start-up, on the object it always used, and a stamp reads none', () => {
   const dir = makeTempDir('captures-worker-');
   const r = child(dir, `
-const views = require(path.join(S, 'lib', 'typescript-views.js'));
+const views = require(path.join(S, 'host', 'typescript-views.js'));
 const original = views.guessedPageViews;
 const receivers = [];
 // Installed before the script is loaded, so the script takes this reader: it records what it is called on.
@@ -67,7 +67,7 @@ say({ stamp: stamp.ok, validate: validate.ok, receivers });`);
 test('the promotion calls the structural reader and the navigation reader each on the object it always used, read once at start-up', () => {
   const dir = withFiles('captures-promote-', { 'one.tsx': GOOD });
   const r = child(dir, `
-const views = require(path.join(S, 'lib', 'typescript-views.js'));
+const views = require(path.join(S, 'host', 'typescript-views.js'));
 const original = views.guessedPageViews;
 const receivers = [];
 views.guessedPageViews = function (...args) {
@@ -95,7 +95,7 @@ test('the page plan is written with the spec migration and the page-file rule ta
   fs.writeFileSync(path.join(dir, 'app-spec.json'), JSON.stringify({ app: { name: 'A' }, pages: [{ key: 'overview', name: 'Overview', source: { kind: 'intent' } }] }), 'utf8');
   const r = child(dir, `
 const script = require(path.join(S, 'write-page-plan.js'));
-require(path.join(S, 'lib', 'app-spec.js')).migrateAppSpec = () => { throw new Error('replaced after start-up'); };
+require(path.join(S, 'host', 'app-spec.js')).migrateAppSpec = () => { throw new Error('replaced after start-up'); };
 require(path.join(S, 'lib', 'page-file-targets.js')).pageFileProblems = () => { throw new Error('replaced after start-up'); };
 process.argv = [process.execPath, 'write-page-plan.js', '--spec', '@' + path.join(D, 'app-spec.json'), '--working-dir', D];
 script.main();`);

@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { runTeardown: engineTeardown, KIND_HANDLERS } = require('../lib/sdk-teardown.js');
+const { runTeardown: engineTeardown, KIND_HANDLERS } = require('../host/sdk-teardown.js');
 
 const runTeardown = (spec, opts, deps) => engineTeardown(spec, { env: 'https://contoso.crm.dynamics.com', ...opts }, deps);
 const PARTIAL_ENRICHMENT = Symbol.for('cds-maker-sdk.partialDefaultViewEnrichment');

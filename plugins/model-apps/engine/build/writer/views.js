@@ -55,7 +55,7 @@ async function viewsPhase(callInputs, attemptState) {
     // #845: two declared views may share one name on one table under two keys (views[].key), and the build makes both, but the
     // `entity|name` entry above holds only the last of them. Each other one is listed in `sameNamedViews` as { entity, name, key, id },
     // so the views this run made or reused are all recorded: the app's components and declared pins and the views the default-view
-    // enrichment leaves alone read them through createdViewIds (lib/app-components.js). A list of fields, not more `entity|name|key`
+    // enrichment leaves alone read them through createdViewIds (host/app-components.js). A list of fields, not more `entity|name|key`
     // entries: a view may itself be named `Twin|v1`, and a joined key would take its entry. The `entity|name` entries are exactly as
     // before, so a lookup by name (a dashboard tile, a sub-grid, the per-table publish, the snapshot index) is unchanged, and a spec
     // without same-named declared views records exactly what it did (no `sameNamedViews`).
