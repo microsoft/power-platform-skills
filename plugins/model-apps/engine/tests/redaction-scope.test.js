@@ -12,6 +12,7 @@ const vm = require('node:vm');
 const { createRedactionScope } = require('../redaction.js');
 const { createEngine, CODES } = require('../index.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
+const { withVerifyRun } = require('./helpers/verify-environment.js');
 
 const TOKEN = 'synthetic-token-value-0123456789abcdef';
 const scoped = () => {
@@ -93,20 +94,21 @@ test('any other value that is not plain data is refused with NOT_PLAIN_DATA rath
   assert.deepEqual(scope.scrub([shared, shared]), [{ s: '[REDACTED]' }, { s: '[REDACTED]' }]);
 });
 
-// An engine whose `app.verify` reads a token (or does not) and then answers with what the test says. The spec is one verification
-// accepts, so the run reaches the environment's port.
+// An engine whose `app.verify` reads a token (or does not) and then answers with what the test says. The operation is only the vehicle:
+// its run is stood in for the length of the call (helpers/verify-environment.js withVerifyRun) by a run that, as the delegate it once called
+// did, reads the token for the environment and answers — and warns — whatever the test says, so the engine's scope is what is tested.
 function engineAnswering(answer, { token = true } = {}) {
   const ports = {
     files: {},
-    environment: {
-      verifyDeployment: async (input, { warn, tokens }) => {
-        if (token) tokens.get(input.env);
-        return answer(warn);
-      },
-    },
+    environment: {},
     tokens: { identity: () => 'someone', read: () => ({ token: TOKEN, expiresOn: null, identity: 'someone' }), now: () => 0 },
   };
-  return createEngine(ports, { profile: 'local', capabilities: ['files', 'environment'], diagnostics: 'full', services: { url: { parse: nodeUrlFacts }, facts: { pluginVersion: '2.25.0' } } });
+  const stand = async ({ input, warn, tokens }) => {
+    if (token) tokens.get(input.env);
+    return answer(warn);
+  };
+  const engine = createEngine(ports, { profile: 'local', capabilities: ['files', 'environment'], diagnostics: 'full', services: { url: { parse: nodeUrlFacts }, facts: { pluginVersion: '2.25.0' } } });
+  return { run: (request, options) => withVerifyRun(stand, () => engine.run(request, options)) };
 }
 const validSpec = {
   solution: { uniqueName: 'ContosoTasks', publisherPrefix: 'contoso' },

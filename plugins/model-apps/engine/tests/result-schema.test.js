@@ -9,6 +9,7 @@ const assert = require('node:assert/strict');
 const { createEngine } = require('../index.js');
 const { checkSchema, undeclared, assemble, R, MAX_REQUESTED_DEPTH } = require('../contract/result-schema.js');
 const { OPERATIONS } = require('../operations/registry.js');
+const { memoryVerifyEnvironment } = require('./helpers/verify-environment.js');
 const { fallbackEnvelope, MAX_FINDINGS } = require('../safe-envelope.js');
 const { SERVICES } = require('./helpers/node-url-facts.js');
 const { planFiles, planSpec } = require('./helpers/plan-files.js');
@@ -46,10 +47,10 @@ test('a field the schema does not declare is named by undeclared and is not emit
 });
 
 test('an engine value outside its registry is a broken contract: the run answers the fixed failure envelope, not "other"', async () => {
-  const report = (kind) => ({ report: { ok: false, checks: [{ kind, name: 'contoso_task', present: false, detail: '' }] } });
+  const report = (kind) => ({ ok: false, checks: [{ kind, name: 'contoso_task', present: false, detail: '' }] });
   const verifying = (kind) => ({
     files: {},
-    environment: { verifyDeployment: () => report(kind) },
+    environment: memoryVerifyEnvironment({ verifySpec: async () => report(kind) }),
   });
   // A spec verification accepts, so the run reaches the environment's port; verification judges it with the engine services.
   const valid = { solution: { uniqueName: 'ContosoTasks', publisherPrefix: 'contoso' }, app: { name: 'Task Tracker' }, entities: [{ schemaName: 'contoso_task', displayName: 'Task', primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' }, columns: [] }] };

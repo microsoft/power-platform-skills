@@ -39,6 +39,9 @@ const OPS = {
 };
 // The port methods the command line's host names as its own read-only ones (scripts/host/engine-node-core.js readOnlyPorts).
 const READ_ONLY = ['files.appSourceFileErrors', 'environment.verifyDeployment'];
+// The member each read-only name stands for, where it is not itself handed the spec: a verification hands the spec to the comparison pass,
+// and the host names its environment read-only by the command line's own deployment check beside it (engine/operations/app-verify.js).
+const READ_ONLY_AS = { 'environment.verifySpec': 'environment.verifyDeployment' };
 const ENV = 'https://contoso.crm.dynamics.com';
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const deepFreeze = (value) => {
@@ -82,14 +85,21 @@ const emptySdk = () => {
 function memoryPorts(handed, trusted) {
   const note = (port, spec) => {
     handed.push([port, deeplyFrozen(spec), spec.portWrote === undefined]);
-    if (trusted && READ_ONLY.includes(port)) return;
+    if (trusted && READ_ONLY.includes(READ_ONLY_AS[port] || port)) return;
     spec.portWrote = port;
     if (spec.solution) spec.solution.portWrote = port;
   };
   return {
 
     environment: {
-      verifyDeployment: (input) => { note('environment.verifyDeployment', input.spec); return { ok: true, report: { app: input.spec.app, solution: input.spec.solution } }; },
+      // A verification's members (engine/contract/app-verify-ports.js): they open nothing, and only the comparison pass is handed the spec.
+      ...Object.fromEntries(OPS['app.verify'].calls.environment.map((member) => [member, () => undefined])),
+      openClient: () => ({}),
+      openSession: async () => ({ sdk: {}, dispose() {} }),
+      openPageBackend: () => ({}),
+      specFolder: () => '.',
+      readerHost: () => new Proxy({}, { get: () => () => undefined, has: () => true }),
+      verifySpec: async (spec) => { note('environment.verifySpec', spec); return { ok: true, app: spec.app, solution: spec.solution }; },
       readAppAccess: (envUrl, spec) => { note('environment.readAppAccess', spec); return { ok: true, roles: [] }; },
     },
     // app.plan's files port (engine/contract/app-plan-ports.js): a clean workspace, and a plan host whose build notes the spec it plans.

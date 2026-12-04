@@ -133,7 +133,7 @@ async function resolveLanguageCode({ provision, spec, languageCode, warn, provis
     rows = await provision.queryRecords('organization', { select: ['languagecode'], top: 1 });
   } catch (err) {
     const unread = (err && err.message) || String(err);
-    // The build's own read reports a status as its words (`HTTP 403`, engine/read/navigation-language.js); the SDK's read throws an error
+    // The build's own read reports a status as its words (`HTTP 403`, engine/features/tables/org-language.js); the SDK's read throws an error
     // carrying `statusCode`.
     return fallback(`the organization read failed: ${unread}`, unread, (err && (err.statusCode === 403 || err.status === 403)) || /^HTTP 403\b/.test(unread));
   }
