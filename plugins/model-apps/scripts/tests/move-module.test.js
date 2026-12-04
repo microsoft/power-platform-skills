@@ -162,7 +162,7 @@ test('--repoint rewrites what still names another unit\'s moved module, and a pc
 // --- integration re-keys the ratchet baselines through the recorded moves -------------------------------------------------
 
 const BASE = 'plugins/model-apps/scripts/tests/architecture-baselines/';
-const REKEY_MOVES = { 'plugins/model-apps/scripts/tests/fold-moves/U42.json': JSON.stringify({ moves: [['scripts/lib/a.js', 'scripts/host/a.js'], ['scripts/lib/b.js', 'engine/x/b.js']] }) };
+const REKEY_MOVES = { 'plugins/model-apps/scripts/tests/fold-moves/U42.json': JSON.stringify({ moves: [['scripts/lib/a.js', 'scripts/host/a.js'], ['scripts/lib/b.js', 'engine/x/b.js'], ['scripts/lib/k.js', 'engine/x/k.js']] }) };
 const json = (lines) => `${lines.join('\n')}\n`;
 
 test('integration re-keys a moved baseline entry (a key, a list item) to its new path, keeps every value, re-sorts as the file had it, and a second run is a no-op', () => {
@@ -193,7 +193,9 @@ test('integration re-keys a moved baseline entry (a key, a list item) to its new
   const closure = json(['{', '  "executed": [', '    "scripts/host/x.js",', '    "scripts/lib/a.js",', '    "scripts/lib/c.js"', '  ],', '  "constants": [', '    "scripts/host/a.js",', '    "scripts/lib/a.js"', '  ]', '}']).replace(/\n/g, '\r\n');
   // A file with nothing to rename is never rewritten, even one not written as --lower writes it.
   const untouched = '{"scripts/lib/c.js":1}\n';
-  const { root, L } = tree({ ...REKEY_MOVES, [`${BASE}presence.json`]: presence, [`${BASE}closure.json`]: closure, [`${BASE}untouched.json`]: untouched });
+  // A move whose old file is still there (a split's binding left behind) renames nothing: both files are measured, each under its key.
+  const kept = json(['{', '  "engine/x/k.js": 0,', '  "scripts/lib/k.js": 5', '}']);
+  const { root, L } = tree({ ...REKEY_MOVES, [`${BASE}presence.json`]: presence, [`${BASE}closure.json`]: closure, [`${BASE}untouched.json`]: untouched, [`${BASE}kept.json`]: kept, 'plugins/model-apps/scripts/lib/k.js': 'module.exports = {};\n' });
 
   const report = mover.rekeyBaselines(L);
   assert.match(report.join('\n'), /re-keyed \d+ entries of scripts\/tests\/architecture-baselines\/presence\.json/);
@@ -225,6 +227,7 @@ test('integration re-keys a moved baseline entry (a key, a list item) to its new
   // A sorted list stays sorted, an item renamed onto one already listed is kept once, and the file keeps its CRLF line endings.
   assert.equal(read(root, `${BASE}closure.json`), json(['{', '  "executed": [', '    "scripts/host/a.js",', '    "scripts/host/x.js",', '    "scripts/lib/c.js"', '  ],', '  "constants": [', '    "scripts/host/a.js"', '  ]', '}']).replace(/\n/g, '\r\n'));
   assert.equal(read(root, `${BASE}untouched.json`), untouched);
+  assert.equal(read(root, `${BASE}kept.json`), kept);
 
   const once = snapshot(root);
   assert.deepEqual(mover.rekeyBaselines(L), [], 'nothing is left to rename');

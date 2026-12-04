@@ -1021,7 +1021,7 @@ function renameRecordings(L) {
 // module at its new path. The --lower commands cannot carry an entry across: they drop the old key as gone and refuse the new one
 // as a new entry (an allowance only a person may add), so after every move strict mode failed on modules that merely moved.
 // Integration therefore renames, BEFORE lowering, each baseline entry that names a recorded move's old path — an object key, or a
-// string item of a list (the operation closures are lists of paths) — to the new path. A rename only:
+// string item of a list (the operation closures are lists of paths) — to the new path, when the old file is gone. A rename only:
 //   - every value is kept as written (a count, a note, a nested list's other items), and a string value is never rewritten;
 //   - an entry whose new key already exists with a DIFFERENT value refuses the whole step (nothing written): merging the two
 //     would either drop a measure or grant one, and that is a person's decision. Equal values collapse into one, which only ever
@@ -1075,8 +1075,12 @@ function rekeyValue(value, moves, where, renamed) {
   return result;
 }
 
-function rekeyBaselines(L, moves = fold.readMoves(L.movesDir)) {
+function rekeyBaselines(L, recorded = fold.readMoves(L.movesDir)) {
   const dir = path.join(L.pluginRoot, ...BASELINES_REL.split('/'));
+  // Only a move whose old path is GONE renames anything. A split's product that moved on may leave a binding at its old path
+  // (scripts/lib/build-writer/run.js after its body went to engine/build/writer/run.js): both files are still measured, each under
+  // its own key, so an entry for the old path describes a file that is still there and is not this module's at a new place.
+  const moves = new Map([...recorded].filter(([from]) => !fs.existsSync(absOf(L, from))));
   if (!moves.size || !fs.existsSync(dir)) return [];
   const writes = [];
   const report = [];
