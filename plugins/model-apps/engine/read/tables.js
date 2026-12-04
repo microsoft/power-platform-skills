@@ -2,6 +2,7 @@
 // The app download's tables: each table the app holds, read through the SDK (its metadata, option sets, media columns and
 // descriptions) and turned into the spec's table entry (entityFromMetadata). What a table holds that the spec cannot state is
 // reported by the caller, never dropped silently.
+const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { descriptionFromDataverse, withDescription } = require('../features/app/hydrate-spec.js');
 const { isLocalizedLabelMap, derivedPluralName, ambiguousChoiceAliases } = require('../contract/app-spec.js');
 const { mapLimit } = require('../support/map-limit.js');
@@ -329,7 +330,7 @@ async function readEntityAuxMetadata(sdk, logical, concurrency) {
   const tasks = [
     async () => {
       try {
-        const res = await sdk.dataverse.get(`${entityPath}?$select=LogicalName,Description,DisplayName,DisplayCollectionName,IconVectorName&$expand=Keys($select=SchemaName,DisplayName,KeyAttributes,IsManaged)`);
+        const res = await requestClientOf(sdk).get(`${entityPath}?$select=LogicalName,Description,DisplayName,DisplayCollectionName,IconVectorName&$expand=Keys($select=SchemaName,DisplayName,KeyAttributes,IsManaged)`);
         if (res && res.status >= 200 && res.status < 300 && res.body) {
           return { kind: 'entityLabels', body: res.body };
         }
@@ -340,7 +341,7 @@ async function readEntityAuxMetadata(sdk, logical, concurrency) {
     },
     async () => {
       try {
-        const res = await sdk.dataverse.get(`${entityPath}/Attributes?$select=LogicalName,Description,DisplayName,IsLogical,AttributeOf,AttributeTypeName`);
+        const res = await requestClientOf(sdk).get(`${entityPath}/Attributes?$select=LogicalName,Description,DisplayName,IsLogical,AttributeOf,AttributeTypeName`);
         if (!res || res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res && res.status}`);
         if (!res.body || !Array.isArray(res.body.value)) throw new Error('the response carried no value[] array');
         return { kind: 'attributeLabels', rows: res.body.value };
@@ -350,7 +351,7 @@ async function readEntityAuxMetadata(sdk, logical, concurrency) {
     },
     async () => {
       try {
-        const res = await sdk.dataverse.get(`${entityPath}/Attributes/Microsoft.Dynamics.CRM.MoneyAttributeMetadata?$select=LogicalName,IsBaseCurrency,MinValue,MaxValue,Precision,PrecisionSource`);
+        const res = await requestClientOf(sdk).get(`${entityPath}/Attributes/Microsoft.Dynamics.CRM.MoneyAttributeMetadata?$select=LogicalName,IsBaseCurrency,MinValue,MaxValue,Precision,PrecisionSource`);
         if (res && res.status >= 200 && res.status < 300 && res.body && Array.isArray(res.body.value)) {
           return {
             kind: 'moneyFlags',
@@ -512,7 +513,7 @@ async function readEntityWithDescriptions(sdk, logical, { concurrency } = {}) {
     const row = columnOptions.rows.get(attributeLogicalName(a));
     return row ? { ...a, ...row } : a;
   });
-  const statuses = await readStatusOptions(sdk.dataverse, logical);
+  const statuses = await readStatusOptions(requestClientOf(sdk), logical);
   if (statuses.options) meta.statusOptions = statuses.options;
   meta.schemaReadFailures = [
     ...columnOptions.failures,

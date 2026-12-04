@@ -41,6 +41,19 @@ function requestClientOf(holder) {
   return port === undefined ? holder.dataverse : port.remember(() => clientOver(port, true));
 }
 
+/**
+ * The request client of `holder` when it holds its OWN request port as a data property (every facade and view the compat factory
+ * makes), else undefined. For a reader that takes what it is handed as own data only — a read-only session's facade, a port set
+ * read once (read/lookup-metadata.js) — and falls back to the holder's own raw client itself: no getter and no inherited value is
+ * read here.
+ */
+function ownRequestClientOf(holder) {
+  if (holder === null || (typeof holder !== 'object' && typeof holder !== 'function')) return undefined;
+  const descriptor = Object.getOwnPropertyDescriptor(holder, REQUEST_PORT);
+  const port = descriptor && 'value' in descriptor ? descriptor.value : undefined;
+  return port === null || typeof port !== 'object' ? undefined : port.remember(() => clientOver(port, true));
+}
+
 const ownsOptions = (options) => options !== null && typeof options === 'object'
   && (scopeOf(options) !== null || Object.keys(options).some((key) => key !== 'headers'));
 
@@ -85,4 +98,4 @@ function clientOver(port, withSolution) {
   return Object.freeze(client);
 }
 
-module.exports = { requestClientOf };
+module.exports = { requestClientOf, ownRequestClientOf };
