@@ -27,17 +27,19 @@ const BUCKETS = [
   ['Build orchestration and data model', /^(sdk-build|entity-provision|configuration-build|table-publish|publish-xml|app-components|app-pin-recovery|app-publication-policy|app-theme|app-theme-reads|app-component-scope|field-security|lookup-(labels|cell-labels)|view-filter-labels|solution-membership|page-solution|unsynced-edits|relationship-metadata|table-schema-metadata|system-solutions|workflow-drive|form-page-embeds|page-binding-targets|command-state-(read|run|transport)|changed-only-flow|page-manifest|sitemap-pages|page-reference-guard|app-sitemap-dangling|app-roles|status-reasons-keys)\.js$/],
   ['Declared and managed reconcile, stable creates', /^((view|chart|command|dashboard|form-layout|web-resource)-reconcile|quick-find|reconcile-common|rule-settlement|bpf-settlement|managed-.*|creates-.*|create-request-body|configuration-(artifacts|create-bindings|protected|transport|value-entrance)|declared-.*-io|publication-barrier|workflow-effect-context|deferred-workflow-gate|persona-restore|savedquery-published|systemform-published|formxml-layers|form-caption-diagnostics|query-completeness|dashboard-recovery-workspace)\.js$/],
   ['Verify, download, teardown and read-only operations', /^(verify-spec|chart-verify|feature-verify|translation-labels|hydrate-spec|download-column-options|sdk-teardown|push-preview|solution-inventory|promotion-plan|data-fix-runner|readonly-operations|lookup-metadata|schema-facts|import-job-proof)\.js$/],
-  ['Transport: HTTP, retry, throttling, auth, compiler', /^(sdk-http-client|retry-policy|throttle-budget|batch-request|collection-answers|dataverse-auth|power-apps-service-client|maker-sdk|throwaway-sdk|sdk-first|pac-fallback|typescript-(compiler|provider|views)|compiler-refresh|workspace-storage-guard|workspace-configuration-memory)\.js$/],
+  ['Transport: HTTP, retry, throttling, auth, compiler', /^(sdk-http-client|retry-policy|throttle-budget|batch-request|collection-answers|dataverse-auth|power-apps-service-client|maker-sdk|throwaway-sdk|dataverse-origin|sdk-first|pac-fallback|typescript-(compiler|provider|views)|compiler-refresh|workspace-storage-guard|workspace-configuration-memory)\.js$/],
   ['Local state: workspace records, leases, file safety', /^(app-operation-lease|record-lease|standalone-page-lease|apply-snapshot.*|deployed-baseline|.*-records|page-turn-(store|intent)|workspace-(binding|paths)|safe-fs|rename-retry|temp-workspace|process-owner|private-folder|windows-folder-acl|exit-cleanup|left-on-disk|app-source-path|build-journal|genpage-base|page-file-targets)\.js$/],
   ['Generative page backend and page analysis', /^(genpage-sdk|genpage-plan-semantics|plan-sections|prepare-genpage|source-literals|griffel-styles|page-scroll|page-structure|page-nesting|page-content|page-name-taken|pageref-resolver|strict-xml|zip-read)\.js$/],
   ['Previews and document rendering', /^(app-preview|form-preview|app-spec-doc)\.js$/],
-  ['CLI, process and host plumbing', /^(cli-failure|output-redaction|process-runner|interaction-mode|feature-flags|detect-browser|modelapps-hook-utils|utf8-stream)\.js$/],
+  ['CLI, process and host plumbing', /^(cli-failure|contract-host|output-redaction|process-runner|interaction-mode|feature-flags|detect-browser|modelapps-hook-utils|utf8-stream)\.js$/],
 ];
 const TELEMETRY = 'Telemetry (scripts/lib/telemetry/, a copy of the repository\'s shared library plus routing)';
 const UNCLASSIFIED = 'Not yet classified';
 
 // Where state lives on disk. Each row names the module that owns it and a literal that module must still
-// contain, so the row fails the drift test when the code moves on.
+// contain, so the row fails the drift test when the code moves on. A scripts/host module that only binds an
+// engine module to Node ports owns its state through that engine module, so the literal may also sit in a
+// module the named one requires directly by a relative path (one level, never further).
 const STATE = [
   { where: '`<app folder>/.maker-workspace/`', what: 'the SDK workspace of one app (its `manifest.json` proves it is one)', module: 'scripts/host/workspace-paths.js', literal: '.maker-workspace' },
   { where: '`.maker-workspace/last-applied.json`', what: 'the spec last applied or downloaded, stamped with its environment and app', module: 'scripts/host/deployed-baseline.js', literal: 'last-applied.json' },
@@ -47,6 +49,18 @@ const STATE = [
   { where: 'lease files in the workspace folder', what: 'keep two builds of one app from writing at the same time', module: 'scripts/host/app-operation-lease.js', literal: 'lease' },
   { where: '`~/.power-platform-skills/`', what: 'per-user telemetry choice, region cache and local diagnostic mirror', module: 'scripts/lib/telemetry/region/region-cache.js', literal: '.power-platform-skills' },
 ];
+
+// e.g. `const pure = require('../../engine/state/deployed-baseline.js');` in a binding; only './' or '../'
+// specifiers are followed, so a package or built-in name is never read.
+function ownsLiteral(abs, literal) {
+  const text = fs.readFileSync(abs, 'utf8');
+  if (text.includes(literal)) return true;
+  for (const [, spec] of text.matchAll(/require\(\s*'(\.{1,2}\/[^']+)'\s*\)/g)) {
+    const dep = path.resolve(path.dirname(abs), spec);
+    if (fs.existsSync(dep) && fs.statSync(dep).isFile() && fs.readFileSync(dep, 'utf8').includes(literal)) return true;
+  }
+  return false;
+}
 
 const approx = (n) => {
   const step = n >= 1000 ? 100 : 10;
@@ -87,7 +101,7 @@ function measureStructure(root = arch.PLUGIN_ROOT) {
 
   const state = STATE.map((row) => {
     const abs = path.join(root, ...row.module.split('/'));
-    const ok = fs.existsSync(abs) && fs.readFileSync(abs, 'utf8').includes(row.literal);
+    const ok = fs.existsSync(abs) && ownsLiteral(abs, row.literal);
     return { ...row, ok };
   });
 
