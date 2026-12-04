@@ -132,7 +132,10 @@ async function todays() {
 // host/node/state-files.js and host/node/state-locks.js joined the loaded set; reads, turns and requests are unchanged.
 // Turns 822 (from 755) on the bundle from SDK commit 4e3a1001250e, whose own create and push make more promises; reads, wire and
 // modules are unchanged.
-const TODAY = Object.freeze({ reads: 'a9076b0a34852fcf', turns: 822, wire: 'b78bea3ecc0d30bc', modules: '01e1a019433115f5' });
+// Turns 851 (from 822) and modules 107a461a22331097 since the engine sends its Dataverse requests through the SDK's own request call:
+// each request answers its caller a few promise turns later, and engine/transport/dataverse-requests.js and engine/compat/request-port.js
+// joined the loaded set; reads, wire and the order of the writes are unchanged.
+const TODAY = Object.freeze({ reads: 'a9076b0a34852fcf', turns: 851, wire: 'b78bea3ecc0d30bc', modules: '107a461a22331097' });
 
 test("today's route, a plain iframe dashboard: the same reads and writes of its inputs, turns, modules and requests", async () => {
   await todays();
