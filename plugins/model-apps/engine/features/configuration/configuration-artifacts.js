@@ -62,6 +62,7 @@
 // and the default create port's key are one per instance.
 const { commandArgOrPlaceholder } = require('../../contract/cli-failure.js');
 const { portsOnUse } = require('../../support/required-ports.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 const ON_USE = Object.freeze({
   createPlan: null, createState: null, writeTransport: null, bodyCreates: null, passthroughCreates: null, copyMemory: null, inventoryRefusals: null,
@@ -969,7 +970,7 @@ const duplicateRulePlan = {
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/entitymetadata
 async function tableDetectionEnabled(sdk, table) {
   const { odataLit } = require('../../contract/odata.js');
-  const answer = await sdk.dataverse.get(`/EntityDefinitions(LogicalName='${odataLit(table)}')?$select=IsDuplicateDetectionEnabled`);
+  const answer = await requestClientOf(sdk).get(`/EntityDefinitions(LogicalName='${odataLit(table)}')?$select=IsDuplicateDetectionEnabled`);
   const flag = answer && answer.body && answer.body.IsDuplicateDetectionEnabled;
   if (!flag || typeof flag.Value !== 'boolean') {
     const error = new Error('duplicate detection setting unreadable');
@@ -984,7 +985,7 @@ async function tableDetectionEnabled(sdk, table) {
 async function publishedRuleIds(sdk, table) {
   const { odataLit } = require('../../contract/odata.js');
   const filter = encodeURIComponent(`baseentityname eq '${odataLit(table)}' and statecode eq 1`);
-  const answer = await sdk.dataverse.get(`/duplicaterules?$select=duplicateruleid&$filter=${filter}`);
+  const answer = await requestClientOf(sdk).get(`/duplicaterules?$select=duplicateruleid&$filter=${filter}`);
   const rows = answer && answer.body && Array.isArray(answer.body.value) ? answer.body.value : null;
   if (!rows) {
     const error = new Error('published duplicate rules unreadable');
@@ -1897,7 +1898,7 @@ function membershipOf(ctx) {
     if (typeof table === 'number') return table;
     if (!types.has(kind)) {
       types.set(kind, (async () => {
-        const answer = await ctx.sdk.dataverse.get(`/EntityDefinitions(LogicalName='${table}')?$select=ObjectTypeCode`);
+        const answer = await requestClientOf(ctx.sdk).get(`/EntityDefinitions(LogicalName='${table}')?$select=ObjectTypeCode`);
         const code = answer && answer.body && answer.body.ObjectTypeCode;
         if (!Number.isInteger(code) || code <= 0) {
           const error = new Error(`the ${table} component type is unreadable`);

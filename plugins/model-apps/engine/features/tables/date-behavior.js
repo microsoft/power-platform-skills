@@ -25,6 +25,7 @@
 
 const { odataLit } = require('../../contract/odata.js');
 const { DATE_TIME_BEHAVIORS, isAuthorized, emptyFeatureResult } = require('./schema-feature-contract.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 const DATE_SELECT = 'LogicalName,DateTimeBehavior,CanChangeDateTimeBehavior';
 const DATETIME_TYPE = 'Microsoft.Dynamics.CRM.DateTimeAttributeMetadata';
@@ -75,7 +76,7 @@ function parseDateBehaviors(res) {
 async function readExistingDateBehaviors(provision, table, { cache } = {}) {
   const key = lower(table);
   if (cache && cache.has(key)) return cache.get(key);
-  const raw = provision && provision.dataverse;
+  const raw = provision && requestClientOf(provision);
   let evidence;
   if (!raw || typeof raw.get !== 'function') evidence = { complete: false, reason: 'no metadata reader is available' };
   else {
@@ -167,7 +168,7 @@ async function applyDateBehaviorRepairs(plan, ctx, { evidence } = {}) {
   for (const op of plan.operations || []) {
     await ctx.sdk.updateColumn(op.table, op.column, { dateTimeBehavior: op.behavior });
     let back = null;
-    const raw = ctx.provision && ctx.provision.dataverse;
+    const raw = ctx.provision && requestClientOf(ctx.provision);
     if (raw && typeof raw.get === 'function') {
       try {
         const res = await raw.get(dateBehaviorPath(op.table, op.column));

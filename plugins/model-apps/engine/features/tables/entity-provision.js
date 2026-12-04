@@ -73,6 +73,7 @@ const { readExistingDateBehaviors, planDateBehaviorRepairs, applyDateBehaviorRep
 const { readColumnSecurity, planColumnSecurity, applyColumnSecurity } = require('./field-security.js');
 
 const { SDK_COLUMN_TYPE } = require('../../contract/column-types.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 // The level a spec's `required` asks for: true, "recommended" or false (None). Those are the only values the spec gate lets through
 // (requiredValueProblem, host/app-spec.js) — it refuses the rest instead of having them read as None here.
 const REQUIRED = (c) => (c.required === true ? 'ApplicationRequired' : c.required === 'recommended' ? 'Recommended' : 'None');
@@ -304,7 +305,7 @@ const metadataKey = (id, logical) => id || `LogicalName='${odataLit(logical)}'`;
 // then no lag, since the table is proved to have been there: it is the table or the column that is gone, and it is not asked again.
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/query-metadata-web-api#retrieve-attributes
 async function readTextColumn(provision, tableLogical, columnLogical, { sleep, bound = null } = {}) {
-  const raw = provision && provision.dataverse;
+  const raw = provision && requestClientOf(provision);
   if (!raw || typeof raw.get !== 'function') throw refusal('there is no Dataverse client to read the column with');
   const wait = sleep;
   const url = `/EntityDefinitions(${metadataKey(bound && bound.tableId, tableLogical)})/Attributes(${metadataKey(bound && bound.columnId, columnLogical)})/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=MaxLength`;
@@ -359,7 +360,7 @@ async function updateTextColumnLengthById(sdk, { tableId, columnId, entityLogica
 // the replacement is already there.
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/query-metadata-web-api#query-the-entitymetadata-entity-type
 async function readTableIdentity(provision, tableLogical) {
-  const raw = provision && provision.dataverse;
+  const raw = provision && requestClientOf(provision);
   if (!raw || typeof raw.get !== 'function') throw refusal('there is no Dataverse client to read the table with');
   const res = await raw.get(`/EntityDefinitions(LogicalName='${odataLit(tableLogical)}')?$select=MetadataId,PrimaryNameAttribute`);
   if (res && res.status >= 200 && res.status < 300) {
@@ -980,10 +981,10 @@ function lagContext({ now, sleep, random, warn, runner }) {
 // create of the table is handled as it always was.
 function lagWindow(lag, provision, entity, createdTable) {
   const tableId = createdTable && guidOf(createdTable.metadataId);
-  if (!lag || !tableId || !provision || !provision.dataverse || typeof provision.dataverse.get !== 'function') return null;
+  if (!lag || !tableId || !provision || !requestClientOf(provision) || typeof requestClientOf(provision).get !== 'function') return null;
   const logical = entity.schemaName.toLowerCase();
   if (!lag.budgets.has(logical)) lag.budgets.set(logical, { spentMs: 0, probes: 0, warned: false });
-  return { lag, raw: provision.dataverse, logical, schemaName: entity.schemaName, tableId, primaryLogical: String(entity.primaryAttribute.schemaName).toLowerCase(), budget: lag.budgets.get(logical) };
+  return { lag, raw: requestClientOf(provision), logical, schemaName: entity.schemaName, tableId, primaryLogical: String(entity.primaryAttribute.schemaName).toLowerCase(), budget: lag.budgets.get(logical) };
 }
 
 const lagSpent = (budget) => budget.spentMs >= LAG_ADMISSION_MS || budget.probes >= LAG_PROBES;
@@ -1177,7 +1178,7 @@ async function createInLagWindow(create, { window, column, stop, warn, charge = 
 // A short answer is read again, up to `attempts` times (3 unless told otherwise, 1 second apart).
 async function confirmInlineColumns(provision, table, columns, { warn, sleep, attempts = 3 } = {}) {
   const confirmed = new Map();
-  const raw = provision && provision.dataverse;
+  const raw = provision && requestClientOf(provision);
   const byId = GUID_RE.test(String(table && table.metadataId));
   if (!columns.length || !raw || typeof raw.get !== 'function' || (!byId && !(table && table.logicalName))) return confirmed;
   const tableKey = byId ? `(${table.metadataId})` : `(LogicalName='${odataLit(table.logicalName)}')`;
@@ -1387,7 +1388,7 @@ function columnRequiredLevel(c) {
 // `findColumns` is therefore reserved for the one case where it cannot poison anything: no raw
 // client at all, which in practice means a unit-test double.
 async function findExistingColumns(provision, logical, warn) {
-  const raw = provision && provision.dataverse;
+  const raw = provision && requestClientOf(provision);
   if (raw && typeof raw.get === 'function') {
     let res = null;
     let err = null;
@@ -1447,7 +1448,7 @@ async function relationshipExists(provision, entityLogical, schemaName, type, op
   const hasLocalizedLabels = opts.hasLocalizedLabels === true;
   const declared = opts.declared;
   const collectionKind = type === 'ManyToMany' ? 'ManyToMany' : 'OneToMany';
-  const raw = provision && provision.dataverse;
+  const raw = provision && requestClientOf(provision);
   let probed = null;
   if (raw && typeof raw.get === 'function') {
     // Same narrow collection read as before, now selecting the endpoint scalars too. Scalars only —
@@ -1497,7 +1498,7 @@ async function relationshipExists(provision, entityLogical, schemaName, type, op
 
 
 async function readAttributeRequiredLevels({ sdk, provision, logical }) {
-  const client = (provision && provision.dataverse) || (sdk && sdk.dataverse);
+  const client = (provision && requestClientOf(provision)) || (sdk && requestClientOf(sdk));
   if (!client || typeof client.get !== 'function') return new Map();
 
   // The public SDK discovery methods currently project RequiredLevel away: `findColumns` returns
@@ -1743,7 +1744,7 @@ function tableProbeUrl(logical, { includeKeys = false } = {}) {
 // fixing a label after the fact is a manual job.
 async function findExistingTable(provision, schemaName, { hasLocalizedLabels = false, attempts = 3, includeKeys = false } = {}) {
   const logical = String(schemaName).toLowerCase();
-  const raw = provision && provision.dataverse;
+  const raw = provision && requestClientOf(provision);
   if (raw && typeof raw.get === 'function') {
     // Keys' identities are scalars, so they can ride this already-required probe
     // without a label-bearing read ahead of a localized create.
@@ -1942,7 +1943,7 @@ async function reconcileColumnSecurity({ sdk, provision, runner, name, logical, 
 }
 
 async function applyStatusReasons({ sdk, provision, runner, warn }, { entity, logical, languageCode, window }, result, checkExisting = false) {
-  const read = checkExisting ? await readStatusOptions(provision && provision.dataverse, logical) : {};
+  const read = checkExisting ? await readStatusOptions(provision && requestClientOf(provision), logical) : {};
   if (read.failed && typeof warn === 'function') {
     warn(`could not read status reasons for ${logical} (${read.failed}); using the duplicate-protected insert instead`);
   }
@@ -2095,7 +2096,7 @@ const KEY_OVER_SAME_COLUMNS = '0x80060894';
 // languages that follows it keeps its labels (findExistingTable). The client resolves a status that is not 2xx and throws only for a request
 // that got no answer; neither throws here.
 async function keyOverSameColumns(provision, logical, key) {
-  const raw = provision && provision.dataverse;
+  const raw = provision && requestClientOf(provision);
   if (!raw || typeof raw.get !== 'function') return { state: 'unknown' };
   let res;
   try { res = await raw.get(tableProbeUrl(logical, { includeKeys: true })); } catch { return { state: 'unknown' }; }
@@ -2398,7 +2399,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
     // `createColumns` and a read can confirm them afterwards (createColumnsInOneRequest). `inlineColumns: false` is the
     // one-request-per-column path, which is also the oracle the table-columns-in-create tests compare to.
     const inlineEnabled = inlineColumns !== false && !!sdk && typeof sdk.createColumns === 'function'
-      && !!provision && !!provision.dataverse && typeof provision.dataverse.get === 'function';
+      && !!provision && !!requestClientOf(provision) && typeof requestClientOf(provision).get === 'function';
     // Which of the columns that went in the change set the table was then confirmed to have, keyed by the column object (never
     // by its name: two columns of a spec can share one, and only the one that went in the request was created by it), each with
     // the id createColumn would have returned.
@@ -2679,9 +2680,9 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
         // A downloaded Whole Number format is an instruction to preserve it, not a reason to
         // PUT an unchanged definition on every rebuild. This scalar read replaces updateColumn's
         // own GET on a no-op; a real edit still takes the SDK's read-mutate-write path.
-        if (Object.keys(opts).length === 1 && opts.integerFormat !== undefined && provision.dataverse && typeof provision.dataverse.get === 'function') {
+        if (Object.keys(opts).length === 1 && opts.integerFormat !== undefined && requestClientOf(provision) && typeof requestClientOf(provision).get === 'function') {
           try {
-            const current = await provision.dataverse.get(`/EntityDefinitions(LogicalName='${odataLit(logical)}')/Attributes(LogicalName='${odataLit(columnLogical)}')/Microsoft.Dynamics.CRM.IntegerAttributeMetadata?$select=Format`);
+            const current = await requestClientOf(provision).get(`/EntityDefinitions(LogicalName='${odataLit(logical)}')/Attributes(LogicalName='${odataLit(columnLogical)}')/Microsoft.Dynamics.CRM.IntegerAttributeMetadata?$select=Format`);
             if (current && current.status >= 200 && current.status < 300 && current.body && current.body.Format === opts.integerFormat) {
               runner.skip('data-model', `column capabilities ${e.schemaName}.${c.schemaName} (already ${opts.integerFormat})`);
               return;
@@ -2781,7 +2782,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
     if (e.statusReasons && e.statusReasons.length) {
       // `window`: a table this attempt created, whose inserts refused with its lag are queued for the end of the phase (applyStatusReasons).
       const status = { entity: e, logical, languageCode: resolvedLanguageCode, window };
-      if (existingTable && provision.dataverse && typeof provision.dataverse.get === 'function') waitingStatuses.push(status);
+      if (existingTable && requestClientOf(provision) && typeof requestClientOf(provision).get === 'function') waitingStatuses.push(status);
       else await applyStatusReasons({ sdk, provision, runner, warn }, status, result);
     }
     // Alternate keys' scalar identity rides the table probe: an identical name/column set skips
@@ -2916,7 +2917,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
         // skipIf is synchronous, so classify the holder here and rethrow a marked error. The
         // SchemaName key is case-sensitive; findRelationshipHolder falls back to the declared
         // endpoints when the exact spelling 404s.
-        let holder = await findRelationshipHolder(provision && provision.dataverse, schema, {
+        let holder = await findRelationshipHolder(provision && requestClientOf(provision), schema, {
           candidates: rel.type === 'ManyToMany' ? [rel.entity1, rel.entity2] : [rel.referenced, rel.referencing],
         });
         if (holder.found === true) settle(holder.holder);
@@ -2925,7 +2926,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
           // under a different name (a download that omitted the deployed name, or an authored spec
           // that derived one). That is not lag: say which name to set.
           if (rel.type === 'OneToMany' && rel.lookup && rel.lookup.schemaName) {
-            const owned = await readRelationshipsOf(provision && provision.dataverse, rel.referencing, 'ManyToOne');
+            const owned = await readRelationshipsOf(provision && requestClientOf(provision), rel.referencing, 'ManyToOne');
             const wantLookup = String(rel.lookup.schemaName).toLowerCase();
             const owner = owned.ok && (owned.rows || []).find((row) => String(row.referencingAttribute || '').toLowerCase() === wantLookup);
             if (owner) {
@@ -2951,7 +2952,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
           const candidates = rel.type === 'ManyToMany' ? [rel.entity1, rel.entity2] : [rel.referenced, rel.referencing];
           for (const delay of [2000, 4000]) {
             await wait(delay);
-            holder = await findRelationshipHolder(provision && provision.dataverse, schema, { candidates });
+            holder = await findRelationshipHolder(provision && requestClientOf(provision), schema, { candidates });
             if (holder.found === true) settle(holder.holder);
             if (holder.found !== false) break;
           }
@@ -3002,7 +3003,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
   // A changed column or table definition reaches model-driven apps only once its table is published (see publishRelabelledTables, which
   // this follows: one envelope, best-effort, a warning that says how to show the change). Only tables a schema-feature change altered.
   const defs = publicationBarrier ? publicationBarrier.allowTables([...changedDefinitions], 'definition change') : [...changedDefinitions];
-  if (defs.length) await publishChangedDefinitions(provision && provision.dataverse, defs, warn);
+  if (defs.length) await publishChangedDefinitions(provision && requestClientOf(provision), defs, warn);
 
   return result;
 }
@@ -3059,7 +3060,7 @@ function relationshipsInCreateOrder(spec) {
 // the same predicate (lookupsWithDefaultLabel). The labels are read once per CHILD TABLE, not once per
 // lookup, and only for the lookups this run did not just create.
 async function reconcileLookupLabelsPass({ spec, sdk, provision, runner, warn, languageCode, createdLookups, readParentLabel, reusedTables, result, publicationBarrier }) {
-  const client = provision && provision.dataverse;
+  const client = provision && requestClientOf(provision);
   const owned = lookupsWithDefaultLabel(spec);
   // child -> the lookup columns of it that need reading, so one request answers for all of them.
   const toRead = new Map();

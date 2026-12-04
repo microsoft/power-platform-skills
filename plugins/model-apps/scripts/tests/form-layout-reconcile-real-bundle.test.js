@@ -1114,7 +1114,10 @@ test('the publish of a declared form table answers the client\'s answer unchange
     const returned = [];
     const publish = formTableReturning(returned);
     const answers = [];
-    const dv = first.sdk.dataverse;
+    // The publish is sent on the SDK's request client (engine/transport/dataverse-requests.js), which is frozen: the answer is
+    // replaced on a copy of it, handed in a holder with no request port, which the engine reads its own `dataverse` from.
+    const { requestClientOf } = require('../../engine/transport/dataverse-requests.js');
+    const dv = { ...requestClientOf(first.sdk) };
     const post = dv.post.bind(dv);
     dv.post = async (url, ...rest) => {
       const real = await post(url, ...rest);
@@ -1122,7 +1125,7 @@ test('the publish of a declared form table answers the client\'s answer unchange
       answers.push(given);
       return given;
     };
-    return { wire, ctx, spec, sdk: first.sdk, returned, answers, publish };
+    return { wire, ctx, spec, sdk: { dataverse: dv }, returned, answers, publish };
   };
 
 

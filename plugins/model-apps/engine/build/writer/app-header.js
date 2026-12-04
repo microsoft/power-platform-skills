@@ -23,6 +23,7 @@ const { RETRY, refusal } = require('../../transport/retry-policy.js');
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../contract/app-unique-name.js');
 const { BuildHalt } = require('./common.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 // The pages lock (acquireAppPagesLease) lives in lib/app-operation-lease.js, beside the build lease that every apply holds outside it; it is
 // still exported from this module, where the build and its callers have always found it.
@@ -323,7 +324,7 @@ async function pushAppHeader(provision, appId, name, header, mainFormsByTable, w
         if (declared) await pinDeclaredArtifacts(provision, appId, declared);
         await takeNonPlainTextOffCopy(provision, appId, held);
       }
-      const pushed = await explainAppPushWarnings(provision.dataverse, await provision.pushArtifact('app', appId), name);
+      const pushed = await explainAppPushWarnings(requestClientOf(provision), await provision.pushArtifact('app', appId), name);
       // What this push asked the server to hold, recorded apart from the header and navigation: the recovery's re-fetch
       // carries neither the Main-form directives nor any explicit pin (lib/app-pin-recovery.js). It is read only when the
       // pin's answer was lost (APP_PIN_OUTCOME_UNKNOWN), so every other push makes exactly the calls it always made. The

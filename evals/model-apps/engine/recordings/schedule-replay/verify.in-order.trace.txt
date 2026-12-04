@@ -121,31 +121,31 @@ s60 GET /EntityDefinitions(LogicalName='role')?$select=EntitySetName #-
 s61 GET /EntityDefinitions(LogicalName='contoso_project')?$select=MetadataId #-
   <- s60 200 #6341d58ffc47
   <- s61 200 #3762a007b152
-s62 GET /EntityDefinitions(LogicalName='contoso_task')?$select=MetadataId #-
-s63 GET /roles?$select=roleid,description,ismanaged&$filter=name eq 'Kitchen Planner' and _businessunitid_value eq 11111111-0000-4000-8000-000000000002&$top=5 #-
-  <- s62 200 #a519cf8f270e
-  <- s63 200 #733f1ab8a354
+s62 GET /roles?$select=roleid,description,ismanaged&$filter=name eq 'Kitchen Planner' and _businessunitid_value eq 11111111-0000-4000-8000-000000000002&$top=5 #-
+s63 GET /EntityDefinitions(LogicalName='contoso_task')?$select=MetadataId #-
+  <- s62 200 #733f1ab8a354
+  <- s63 200 #a519cf8f270e
 s64 GET /systemforms?$select=formid,formxml&$filter=formid eq f66cab58-b9f8-44a5-8d96-043d2288e912&$top=1 #-
-s65 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=MetadataId #-
   <- s64 200 #e92eade1ddb8
-  <- s65 200 #a78d6bdaddf0
-s66 GET /appmodules?$select=appmoduleid&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #-
+s65 GET /appmodules?$select=appmoduleid&$filter=uniquename eq 'contoso_kitchensink'&$top=1 #-
+s66 GET /EntityDefinitions(LogicalName='contoso_tag')?$select=MetadataId #-
 s67 GET /roles?$select=roleid,name&$filter=name eq 'Basic User' and _businessunitid_value eq 11111111-0000-4000-8000-000000000002&$top=5 #-
-s68 GET /EntityDefinitions(LogicalName='contact')?$select=MetadataId #-
-  <- s66 200 #a11f6d3b647d
-s69 GET /systemforms(f66cab58-b9f8-44a5-8d96-043d2288e912)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formxml #-
+  <- s66 200 #a78d6bdaddf0
+  <- s65 200 #a11f6d3b647d
+s68 GET /systemforms(f66cab58-b9f8-44a5-8d96-043d2288e912)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formxml #-
   <- s67 200 #284cce41c7b3
-  <- s68 200 #103f050ec42c
-  <- s69 200 #b1515f779869
-s70 GET /EntityDefinitions(LogicalName='entity')?$select=MetadataId #-
-s71 GET /appmodules(bb7cadaa-4a1b-45ce-a8a4-f0c45e654339)/appmoduleroles_association?$select=roleid #-
-s72 GET /EntityDefinitions(LogicalName='roleprivileges')?$select=EntitySetName #-
-  <- s70 404 #69cf9ede0449
-s73 GET /savedqueryvisualizations?$select=primaryentitytypecode&$filter=savedqueryvisualizationid eq bf8299d2-dec1-48c8-bf1d-4f1ae6ac711c&$top=1 #-
-  <- s72 200 #78eb2158a4ca
-  <- s71 200 #c3714a65c7d9
-  <- s73 200 #b90d81aa634c
+  <- s68 200 #b1515f779869
+s69 GET /EntityDefinitions(LogicalName='contact')?$select=MetadataId #-
+s70 GET /appmodules(bb7cadaa-4a1b-45ce-a8a4-f0c45e654339)/appmoduleroles_association?$select=roleid #-
+s71 GET /EntityDefinitions(LogicalName='roleprivileges')?$select=EntitySetName #-
+  <- s69 200 #103f050ec42c
+s72 GET /savedqueryvisualizations?$select=primaryentitytypecode&$filter=savedqueryvisualizationid eq bf8299d2-dec1-48c8-bf1d-4f1ae6ac711c&$top=1 #-
+  <- s71 200 #78eb2158a4ca
+  <- s70 200 #c3714a65c7d9
+  <- s72 200 #b90d81aa634c
+s73 GET /EntityDefinitions(LogicalName='entity')?$select=MetadataId #-
 s74 GET /roleprivilegescollection?$select=privilegeid,privilegedepthmask&$filter=roleid eq 11111111-0000-4000-8000-000000000007 #-
+  <- s73 404 #69cf9ede0449
   <- s74 200 #f8dd8c28a9d6
 s75 GET /savedqueries?$select=returnedtypecode&$filter=savedqueryid eq f7feffe8-eee3-4d98-b2dd-6cb79bed48f6&$top=1 #-
   <- s75 200 #74070eb3bdb5

@@ -35,6 +35,7 @@ const { canonicalJson } = require('../../engine/contract/declared-reconcile.js')
 const { sha256 } = require('../../engine/support/hash.js');
 const { environmentFingerprint } = require('../lib/page-ownership-records.js');
 const { dashboardNameKey } = require('../host/app-spec.js');
+const { requestClientOf } = require('../../engine/transport/dataverse-requests.js'); // the client the engine sends its Dataverse requests through
 
 const sha = (text) => crypto.createHash('sha256').update(text).digest('hex');
 
@@ -145,7 +146,7 @@ test('the arguments a declared dashboard hands the managed settlement: these key
     'phase', 'family', 'key', 'label', 'knownScopes', 'knownIds', 'store', 'barrier', 'halt', 'sendObserver', 'adoptionApproved', 'incarnation',
     'client', 'readers', 'preflight', 'resumeCreate', 'resolve', 'plan', 'apply', 'prove', 'ensureMembership',
   ]);
-  assert.deepEqual([a.store, a.barrier, a.sendObserver, a.client], [store, barrier, observer, w.sdk.dataverse]);
+  assert.deepEqual([a.store, a.barrier, a.sendObserver, a.client], [store, barrier, observer, requestClientOf(w.sdk)]);
 });
 
 // --- the declared form layout ---
@@ -187,7 +188,7 @@ test('the arguments a declared form layout hands the managed settlement: these k
     ]);
     assert.equal(a.store, store);
     assert.equal(a.barrier, barrier);
-    assert.equal(a.client, sdk.dataverse);
+    assert.equal(a.client, requestClientOf(sdk));
   } finally {
     h.cleanup();
   }

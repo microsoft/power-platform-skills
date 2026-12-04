@@ -13,6 +13,7 @@ const { makers: { workflow } } = require('../../engine/build/lease-makers.js');
 const { createWorkflowWire } = require('./helpers/workflow-wire.js');
 const { AS, leaseRoot, wireAnswer, writes, end, settleOver } = require('./helpers/workflow-port-settle.js');
 const { MISMATCH } = require('../../engine/context/workflow-effect-gate.js');
+const { requestClientOf } = require('../../engine/transport/dataverse-requests.js');
 
 for (const kind of ['rule', 'bpf']) {
   const as = AS[kind];
@@ -71,18 +72,20 @@ for (const kind of ['rule', 'bpf']) {
 
   test(`a declared ${kind} whose port's child lacks a member is refused before anything is sent or started`, async () => {
     for (const lacks of ['pushPrepared', 'patch']) {
-      // The lease's bases with the provision SDK's push, or the raw client's PATCH, taken away: the maker leaves that member out
-      // of the child.
+      // The lease's bases with the provision SDK's push, or its client's PATCH, taken away: the maker leaves that member out of the
+      // child. The PATCH is taken off the client the child's view sends the state PATCH through (the SDK's own client, not the
+      // session's pieces, which the SDK itself requires to have one).
       const bases = async (...args) => {
         const real = await makeBuildBases(...args);
         const provision = real.provisionSdk;
         const without = (sdk) => new Proxy(sdk, {
-          get: (t, key) => (lacks === 'pushPrepared' && key === 'pushPrepared' ? undefined
-            : lacks === 'patch' && key === 'dataverse' ? new Proxy(t.dataverse, { get: (d, k) => (k === 'httpClient' ? new Proxy(d.httpClient, { get: (h, m) => (m === 'patch' ? undefined : Reflect.get(h, m)) }) : Reflect.get(d, k)) })
-              : Reflect.get(t, key)),
+          get: (t, key) => (lacks === 'pushPrepared' && key === 'pushPrepared' ? undefined : Reflect.get(t, key)),
           has: (t, key) => !(lacks === 'pushPrepared' && key === 'pushPrepared') && Reflect.has(t, key),
         });
-        return { ...real, provisionSdk: Object.freeze({ withTransport: (bind) => without(provision.withTransport(bind)) }) };
+        const client = requestClientOf(provision).httpClient;
+        const noPatch = (transport) => new Proxy(transport, { get: (h, m) => (m === 'patch' ? undefined : Reflect.get(h, m)) });
+        const bound = (bind) => (lacks === 'patch' ? (transport) => (transport === client ? noPatch(bind(transport)) : bind(transport)) : bind);
+        return { ...real, provisionSdk: Object.freeze({ withTransport: (bind) => without(provision.withTransport(bound(bind))) }) };
       };
       const wire = createWorkflowWire();
       const w = await witness({ makers: { workflow }, workflow: 'deferred', ...leaseRoot(), serverAnswer: wireAnswer(wire), bases });

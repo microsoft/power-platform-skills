@@ -14,6 +14,7 @@ const { commandStateModeOf } = require('./command-states.js');
 const { settleHaltDebts } = require('./halt-debts.js');
 const { runSdkBuildPhases } = require('./run.js');
 const { managesTables, reachesViews, callsConfigurationRuntime, callsProtectedHookup } = require('./when-used.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 // The entry every caller enters by. An APPLY holds the app's build lease for the whole of it (lib/app-operation-lease.js): one taken here when the
 // caller holds none, or the caller's own (`opts.buildLease`, which buildModelApp hands to each attempt), borrowed and left to the caller to let go. A
@@ -90,7 +91,7 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
   const willCall = {
     genpageSdk: () => may('pages') && !opts.genpage && declares(() => (declared.pages || []).length),
     themeRun: () => ops === undefined && may('app-shell') && declares(() => declared.app && declared.app.theme !== undefined),
-    managedContract: () => Boolean(opts.apply) && (declares(() => (opts.provisionSdk || opts.sdk).dataverse) || may('dashboards')) && mayStore(),
+    managedContract: () => Boolean(opts.apply) && (declares(() => requestClientOf(opts.provisionSdk || opts.sdk)) || may('dashboards')) && mayStore(),
     formSettlement: () => may('forms') && declaredOn(() => declared.forms, () => require('../../contract/form-order.js').isDeclaredFormOn),
     workflowSettlement: () => (may('business-rules') && declaredOn(() => declared.businessRules, () => require('./common.js').isDeclaredRuleOn))
       || (may('business-process-flows') && declaredOn(() => declared.businessProcessFlows, () => require('./common.js').isDeclaredBpfOn)),
@@ -105,7 +106,7 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
     provisioning: () => may('solution'),
     // Asked by an apply whose managed table publisher (a store and a dataverse client) has a stored publish that may have been sent, and
     // only where it runs a phase from `views` onward (run.js).
-    viewRecovery: () => Boolean(opts.apply) && reachesViews(may) && declares(() => managesTables(mayStore(), (opts.provisionSdk || opts.sdk).dataverse)),
+    viewRecovery: () => Boolean(opts.apply) && reachesViews(may) && declares(() => managesTables(mayStore(), requestClientOf(opts.provisionSdk || opts.sdk))),
   };
   refuseUnhandedDefaults('runSdkBuild', defaults, (name) => willCall[name]());
   // The managed binding store's members (engine/ports/managed-bindings-store.js), taken here — read, once, and kept for every later

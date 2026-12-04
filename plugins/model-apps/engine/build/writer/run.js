@@ -53,6 +53,7 @@ const { setupFormTopology } = require('./run-form-topology.js');
 const { setupFormCells } = require('./run-form-cells.js');
 const { setupFormReconcile } = require('./run-form-reconcile.js');
 const { setupArtifacts } = require('./run-artifacts.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 
 async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation, defaults) {
@@ -188,7 +189,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
     const store = bindingGroups.store;
     const declaredOn = new Set((spec.dashboards || []).filter(isDeclaredDashboardOn).map(declaredDashboardKey));
     const settledHere = has('dashboards') ? declaredOn : new Set();
-    const client = provision && provision.dataverse;
+    const client = provision && requestClientOf(provision);
     // A removed declaration's group that may be retired: no attempt (journal empty or not, it is never retired here), bound
     // to a root, and with an owed, definitely-unsent dashboard publish or none to settle.
     const retirable = (unit) => {
@@ -302,7 +303,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
     Object.defineProperty(halt, 'stopsServiceWrites', { value: true, enumerable: false, configurable: true });
     throw halt;
   }
-  const storedUncertain = managedTables ? managedTables.routeStored() : null, pubRecovery = storedUncertain && reachesViews(has) ? await defaults.viewRecovery()({ store: bindingGroups.store, barrier: owed.barrier, client: provision.dataverse, units: storedUncertain, publisher: managedTables }) : null;
+  const storedUncertain = managedTables ? managedTables.routeStored() : null, pubRecovery = storedUncertain && reachesViews(has) ? await defaults.viewRecovery()({ store: bindingGroups.store, barrier: owed.barrier, client: requestClientOf(provision), units: storedUncertain, publisher: managedTables }) : null;
   run.pubRecovery = pubRecovery;
   const isRouted = (logical) => !!managedTables && managedTables.routed(logical);
   run.isRouted = isRouted;

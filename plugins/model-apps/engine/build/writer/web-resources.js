@@ -8,6 +8,7 @@ const { isDeclaredWebResource, webResourceReads, readWebResourceDependents, plan
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
 const { createWebResourceContent } = require('../../features/web-resources/web-resource-content.js');
 const { keepRowOf, writeOwnedWebResource } = require('./web-resource-writes.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 // The web-resources phase.
 async function webResourcesPhase(callInputs, attemptState) {
@@ -40,12 +41,12 @@ async function webResourcesPhase(callInputs, attemptState) {
           // answers a null options as unknown 'web-resource-source-unreadable' and writes nothing.
           let options = null;
           try { options = webResourceOpts(wr, opts.appDir); } catch { options = null; }
-          const reads = webResourceReads(provision.dataverse);
+          const reads = webResourceReads(requestClientOf(provision));
           const plan = await planWebResourceUpdate({
             webResource: wr,
             options,
             reads,
-            readDependents: readWebResourceDependents(provision.dataverse),
+            readDependents: readWebResourceDependents(requestClientOf(provision)),
             recordedId: unconfirmedWebResources.idOf(wr.name),
           }, wrCtx);
           // The same reads confirm a write the SDK could not, once its publish completed (an emptied row reads back as `content: null`).

@@ -16,6 +16,7 @@ const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js')
 const { viewDef, resolveFilterValue, primaryNameOf } = require('../../features/views/view-def.js');
 const { defaultViewColumns, enrichesDefaultViews } = require('../../features/views/default-view-enrichment.js');
 const { defaultViewStop, resolveViewLabelsOrHalt } = require('./view-defs.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 // views or charts: the recovery of undeclared views and charts a stable build changed.
 async function recoverUndeclaredViewsAndCharts(callInputs, attemptState) {
@@ -27,7 +28,7 @@ async function recoverUndeclaredViewsAndCharts(callInputs, attemptState) {
   // One that proves is committed and its table's owed publish paid here; any other keeps its hold, with a warning.
   {
     const tables = await stable.recoverUndeclared({
-      phase: 'views', client: provision.dataverse, halt: managedStop, warn: opts.warn, authorizedAdoption: featureCtx.authorizedAdoption,
+      phase: 'views', client: requestClientOf(provision), halt: managedStop, warn: opts.warn, authorizedAdoption: featureCtx.authorizedAdoption,
       ensureMember: (kind, id, table) => ensureInSolution(id, COMPONENT_TYPE[kind], table),
     });
     if (tables.length && managedTables) await tablePublication.managed(tables, { phase: 'views', path: 'recovered change of an undeclared view or chart', observed: 'managed-views-phase' });

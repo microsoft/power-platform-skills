@@ -68,6 +68,7 @@ const { resolveTypescriptProvider } = require('../pages/typescript-provider.js')
 const { assertPageDeletionSafe } = require('../forms/page-reference-guard.js');
 const { GUID_RE } = require('../../contract/operation-inputs.js');
 const { takePorts } = require('../../support/required-ports.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 const PORTS = Object.freeze({
   library: ['makeAppComponentScope', 'makeTempWorkspace', 'withCause', 'mergeBindings', 'normalizeTurnId', 'normalizeTurnRequest', 'hashEffectiveInputs', 'makeTurnRecord', 'validateTurnRecord', 'turnDifference', 'retiredCompilerRecord', 'isDeepStrictEqual'],
@@ -363,7 +364,7 @@ function createGenpageBackend(host) {
   // The settings are read as the SDK reads them: a JSON object (one leading byte order mark is ignored), `dataSources` a list of names, `model` a text, the two bindings as they are, every other key left alone.
   // A page laid out otherwise — no source row or two, a file that is not UTF-8, settings that are not those — is one this reads no content from. It throws, and what a caller takes from that is "cannot be told".
   async function readPublishedPage(sdk, id, { runtime = false } = {}) {
-    const client = sdk.dataverse;
+    const client = requestClientOf(sdk);
     if (!client || typeof client.get !== 'function') throw genpageError('the SDK has no Dataverse client to read the published layer with', { code: 'GENPAGE_PUBLISHED_UNREADABLE' });
     const get = async (path, what) => {
       const response = await client.get(path);
@@ -429,7 +430,7 @@ function createGenpageBackend(host) {
   //   GET /uxagentprojectfiles(<file id>)/filecontent/$value                                                               the bytes (a 404 is a row with no content)
   // A read that fails throws, which a caller takes as "cannot be told" — never as "there is none". `rows` are the rows of the page's files when the caller has just listed them (the published copy's read does): the listing is then not made again.
   async function compiledOutputSha256(sdk, id, { unpublished = false, rows: listed } = {}) {
-    const client = sdk.dataverse;
+    const client = requestClientOf(sdk);
     if (!client || typeof client.get !== 'function') throw genpageError('the SDK has no Dataverse client to read the compiled output with', { code: 'GENPAGE_PUBLISHED_UNREADABLE' });
     const options = unpublished ? { headers: { 'MSCRM.IncludeUnpublished': 'true' } } : undefined;
     const get = async (path, what) => {
@@ -1679,7 +1680,7 @@ function createGenpageBackend(host) {
           throw genpageError(`page ${who} was not deleted: ${apps.length === 1 ? 'the navigation of this app names it' : `the navigation of these ${apps.length} apps names it`} — ${text}. Dataverse refuses to delete a page an app still names, and an app left pointing at a deleted page shows an error where the page was. Take the page out of ${apps.length === 1 ? 'that app' : 'each of them'} first (genpage.js remove-from-app), then delete it.`, { code: 'GENPAGE_IN_APP', outcome: 'nothing', pageId: id, apps });
         }
         try {
-          await assertPageDeletionSafe(sdk.dataverse, [id]);
+          await assertPageDeletionSafe(requestClientOf(sdk), [id]);
         } catch (error) {
           throw genpageError(`page ${who} was not deleted: ${messageOf(error)}`, { code: error && error.code, cause: error, outcome: 'nothing', pageId: id, references: error && error.references, unknown: error && error.unknown });
         }
@@ -1794,7 +1795,7 @@ function createGenpageBackend(host) {
         if (isRestrictedSolution(name)) return { uniqueName: name, systemSolution: true };
         const sdk = await getSdk();
         const solution = await readTargetSolution(sdk, name);
-        return { uniqueName: solution.uniqueName, systemSolution: false, componentType: await readPageComponentType(sdk.dataverse) };
+        return { uniqueName: solution.uniqueName, systemSolution: false, componentType: await readPageComponentType(requestClientOf(sdk)) };
       },
 
       // Adds the page to the solution `target` names (solutionTarget's answer): the page's own row, and with it its file rows (AddRequiredComponents). A system solution
@@ -2063,7 +2064,7 @@ function createGenpageBackend(host) {
   //   appmodulecomponent rows of type 26 (savedquery): [{ objectid: '<view id>', componenttype: 26 }]
   async function viewsHeldBy(sdk, appId) {
     const { currentAppLayer, appComponentRows } = modules.appComponents();
-    const layer = sdk.dataverse ? await currentAppLayer(sdk.dataverse, appId) : { ok: false };
+    const layer = requestClientOf(sdk) ? await currentAppLayer(requestClientOf(sdk), appId) : { ok: false };
     if (!layer.ok) return null;
     return new Set((await appComponentRows(sdk, layer.appModuleIdUnique, 26)).map((row) => String(row.objectid).replace(/[{}]/g, '').toLowerCase()));
   }
@@ -2093,7 +2094,7 @@ function createGenpageBackend(host) {
   // The unique name of the app with this id, from its saved layer, or null when no app has it (see `appUniqueName`).
   async function readAppUniqueName(sdk, id) {
     const { collectionRows } = modules.appComponents();
-    const rows = await collectionRows(sdk.dataverse, `/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename&$filter=appmoduleid eq ${id}`, `app ${id}`);
+    const rows = await collectionRows(requestClientOf(sdk), `/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename&$filter=appmoduleid eq ${id}`, `app ${id}`);
     const row = (rows || []).find((r) => r && String(r.appmoduleid || '').replace(/[{}]/g, '').toLowerCase() === id && r.uniquename);
     return row ? String(row.uniquename) : null;
   }
@@ -2106,7 +2107,7 @@ function createGenpageBackend(host) {
       const { odataLit } = require('../../contract/odata.js');
       const { collectionRows } = modules.appComponents();
       const filter = named.map((unique) => `uniquename eq '${odataLit(unique)}'`).join(' or ');
-      const rows = await collectionRows(sdk.dataverse, `/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename&$filter=${filter}`, 'the apps that name the page');
+      const rows = await collectionRows(requestClientOf(sdk), `/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename&$filter=${filter}`, 'the apps that name the page');
       for (const row of rows) if (row && row.uniquename && row.appmoduleid) known.set(String(row.uniquename).toLowerCase(), { appId: String(row.appmoduleid).toLowerCase(), name: row.name });
     } catch { /* the unique names are the answer; an id and a name are added when they can be read */ }
     return named.map((uniqueName) => {

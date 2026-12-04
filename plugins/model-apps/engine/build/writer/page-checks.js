@@ -19,6 +19,7 @@ const { hasConfigurationDefinitions } = require('../../contract/configuration-ar
 const { appUniqueName } = require('../../contract/app-unique-name.js');
 const { BuildHalt } = require('./common.js');
 const { readPageManifest } = require('./app-artifacts.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 // True when any sitemap subarea targets a generative page — the app must then be created first
 // (app_early) and its sitemap rewritten after the pages phase resolves the genPageIds.
@@ -225,9 +226,9 @@ async function confirmDeployedTargets(spec, { provision, phases, changedOnly, wa
     const specIds = new Map((spec.pages || []).map((page) => [page.key || page.name, page.pageId]));
     const idsOf = new Map(leftOut.map((page) => [page.key, [specIds.get(page.key), manifestIds.get(page.key)].filter((id) => typeof id === 'string' && FORM_GUID_RE.test(id)).map((id) => id.toLowerCase())]));
     const wanted = [...new Set([...idsOf.values()].flat())];
-    if (wanted.length && !(provision.dataverse && typeof provision.dataverse.get === 'function')) unsettled = 'the pages cannot be read here';
+    if (wanted.length && !(requestClientOf(provision) && typeof requestClientOf(provision).get === 'function')) unsettled = 'the pages cannot be read here';
     else if (wanted.length) {
-      const rows = await savedPageRows(provision.dataverse, wanted, { label: 'the pages recorded as deployed' });
+      const rows = await savedPageRows(requestClientOf(provision), wanted, { label: 'the pages recorded as deployed' });
       for (const page of leftOut) if (idsOf.get(page.key).some((id) => rows.has(id))) found.add(page.key);
     }
   } catch (error) {

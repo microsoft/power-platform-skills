@@ -12,6 +12,7 @@ const { hasLabelUses, viewsForLabels, makeChoiceReader, makeGlobalChoiceReader, 
 const { odataLit } = require('../../contract/odata.js');
 const { RETRY, isTransientStatus, refusal, withCause, unsentDefaultView } = require('../../transport/retry-policy.js');
 const { BuildHalt } = require('./common.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 // --- phase builders (pure: spec -> SDK payloads) ---------------------------------------
 // Build a saved-query def. `v.filters[]` adds rich conditions ({ attr, op, value?/values? });
@@ -68,7 +69,7 @@ function viewReconcileEdits(current, def) {
 // The raw-client readers every view-label check shares. `read` is null with no client to ask (a test double), and
 // every check then does what it did before there was one.
 function viewLabelReaders(spec, provision) {
-  const client = provision && provision.dataverse;
+  const client = provision && requestClientOf(provision);
   const languageCode = spec && spec.languageCode;
   return { read: makeChoiceReader({ client, languageCode }), readGlobalChoice: makeGlobalChoiceReader({ client, languageCode }) };
 }

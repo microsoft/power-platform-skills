@@ -17,6 +17,7 @@ const { resolveExistingFormId, normalizeFormId } = require('../../features/forms
 // with the teardown engine and the standalone managed fence so all three agree on the identity.
 const { appUniqueName } = require('../../contract/app-unique-name.js');
 const { takePorts } = require('../../support/required-ports.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 // One workflow row read by its EXACT id, through the plugin's client (the one every state change of a declared workflow goes through):
 //   GET <envUrl>/api/data/v9.2/workflows(<id>)?$select=workflowid
@@ -29,7 +30,7 @@ const { takePorts } = require('../../support/required-ports.js');
 // Answers { state: 'present', id } | { state: 'absent', id } | { state: 'unreadable', id, why, status? }.
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/workflow
 async function readWorkflowRowPresence(provision, instanceUrl, id) {
-  const client = provision && provision.dataverse && provision.dataverse.httpClient;
+  const client = provision && requestClientOf(provision) && requestClientOf(provision).httpClient;
   if (!client || typeof client.get !== 'function' || !instanceUrl) return { state: 'unreadable', id, why: 'no client to read the workflow row by its id' };
   let response;
   try {
@@ -163,7 +164,7 @@ function setupArtifacts(run) {
           // With a store: settled as one managed group (lib/creates-stable-build.js settle), whose membership is made before
           // the commit, and whose table publish is paid through the managed coverage protocol.
           const out = await run.stable.settle({
-            kind: 'view', key: stableKey, phase: 'views', label: `view ${stableKey}`, halt: managedStop, client: provision.dataverse,
+            kind: 'view', key: stableKey, phase: 'views', label: `view ${stableKey}`, halt: managedStop, client: requestClientOf(provision),
             sendObserver: opts.sendObserver || null, authorizedAdoption: featureCtx.authorizedAdoption, pinned: !!(meta.specView && meta.specView.viewId),
             planOnce: async () => {
               const first = await planView();
@@ -439,7 +440,7 @@ function setupArtifacts(run) {
     };
   };
   let mainFormsP;
-  const resolvedMainForms = () => mainFormsP || (mainFormsP = resolveMainForms(provision.dataverse, spec, result.created.formIds));
+  const resolvedMainForms = () => mainFormsP || (mainFormsP = resolveMainForms(requestClientOf(provision), spec, result.created.formIds));
   run.resolvedMainForms = resolvedMainForms;
 
   // 7c. AI features (opt-in via spec.ai). Enable app-level agents + configure per-table row

@@ -18,6 +18,7 @@ const { boundRunner } = require('../../managed/bound-runner.js');
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
 const { businessRuleFilter } = require('../../features/process-flows/business-rule-filter.js');
 const { BuildHalt, isDeclaredRuleOn, storeIncarnations } = require('./common.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 // The ONLY supported way to author a business rule: the bound member the modern business-rule
 // designer itself uses. Named here for the warning text so the operator can search for it, and so a
@@ -341,7 +342,7 @@ async function businessRulesPhase(callInputs, attemptState) {
             label,
             barrier: owed.barrier,
             // The raw conditional state write (If-Match) goes through the same gated client the SDK sends through.
-            httpClient: provision.dataverse && provision.dataverse.httpClient,
+            httpClient: requestClientOf(provision) && requestClientOf(provision).httpClient,
             instanceUrl: opts.env,
             sendObserver: opts.sendObserver || null, ...(workflow && { workflowEffect: workflow.effect }),
             // #796: the rule's table when this invocation created it, so an identity read that meets the table's metadata-cache lag

@@ -29,6 +29,7 @@
 const { odataLit } = require('../../contract/odata.js');
 const { compareText } = require('../../contract/compare-text.js');
 const { collectionRows } = require('../../managed/app-components.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 // A failure as the one line a caller shows: the message, cut at 200 characters (an error text can carry a whole response body).
 const reasonOf = (err) => ((err && err.message) ? String(err.message).slice(0, 200) : 'read failed');
@@ -50,8 +51,8 @@ async function appRoleIdsFor(sdk, appUnique) {
   try {
     const appId = await appIdFor(sdk, appUnique);
     if (!appId) return { ok: false, reason: `app '${appUnique}' could not be resolved` };
-    if (!sdk.dataverse || typeof sdk.dataverse.get !== 'function') return { ok: false, reason: 'SDK dataverse reader is unavailable' };
-    const res = await sdk.dataverse.get(associationPath(appId, ['roleid']));
+    if (!requestClientOf(sdk) || typeof requestClientOf(sdk).get !== 'function') return { ok: false, reason: 'SDK dataverse reader is unavailable' };
+    const res = await requestClientOf(sdk).get(associationPath(appId, ['roleid']));
     if (!res || res.status < 200 || res.status >= 300) return { ok: false, reason: `HTTP ${res && res.status}` };
     return {
       ok: true,
@@ -76,8 +77,8 @@ async function appRoleIdsComplete(sdk, appUnique) {
   try {
     const appId = await appIdFor(sdk, appUnique);
     if (!appId) return { ok: false, reason: `app '${appUnique}' could not be resolved` };
-    if (!sdk.dataverse || typeof sdk.dataverse.get !== 'function') return { ok: false, reason: 'SDK dataverse reader is unavailable' };
-    const rows = await collectionRows(sdk.dataverse, associationPath(appId, ['roleid']), 'the association rows');
+    if (!requestClientOf(sdk) || typeof requestClientOf(sdk).get !== 'function') return { ok: false, reason: 'SDK dataverse reader is unavailable' };
+    const rows = await collectionRows(requestClientOf(sdk), associationPath(appId, ['roleid']), 'the association rows');
     const roleIds = [];
     for (const row of rows) {
       const id = row && typeof row.roleid === 'string' ? row.roleid.trim().toLowerCase().replace(/^\{|\}$/g, '') : '';
@@ -109,8 +110,8 @@ async function appRolesOf(sdk, appUnique) {
     if (!found.length) return { state: 'absent', appUnique };
     const appId = found[0] && typeof found[0].id === 'string' ? found[0].id.trim() : '';
     if (!appId) return unreadable('the app lookup answered a row with no id');
-    if (!sdk.dataverse || typeof sdk.dataverse.get !== 'function') return unreadable('SDK dataverse reader is unavailable');
-    const rows = await collectionRows(sdk.dataverse, associationPath(appId, ['roleid', 'name', 'ismanaged']), 'the association rows');
+    if (!requestClientOf(sdk) || typeof requestClientOf(sdk).get !== 'function') return unreadable('SDK dataverse reader is unavailable');
+    const rows = await collectionRows(requestClientOf(sdk), associationPath(appId, ['roleid', 'name', 'ismanaged']), 'the association rows');
     const roles = [];
     for (const row of rows) {
       if (!row || typeof row !== 'object' || typeof row.roleid !== 'string' || !row.roleid) return unreadable('an association row names no role');

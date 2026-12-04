@@ -11,6 +11,7 @@
 
 const { normalizeGuid, canonicalJson } = require('../contract/declared-reconcile.js');
 const { requirePorts } = require('../support/required-ports.js');
+const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 /**
  * The create body readers over `ports`, checked before anything is made: { url: { parse }, throwawaySdk: () => ({ withThrowawaySdk }) }.
@@ -55,7 +56,7 @@ function createRequestBodies(ports) {
   async function expectedCreateBody(sdk, family, id, artifact, options) {
     if (options !== undefined) return dryCreateBody(family, id, artifact, options);
     const { kind, collection, idField, load = 'create' } = family || {};
-    const conn = sdk && sdk.dataverse;
+    const conn = sdk && requestClientOf(sdk);
     if (!conn || typeof conn.instanceUrl !== 'string' || !conn.httpClient || typeof conn.httpClient.get !== 'function') {
       throw new Error('the SDK exposes no connection to serialise the create with');
     }
@@ -154,7 +155,7 @@ function createRequestBodies(ports) {
     let apiRoot = null;
     const pin = (sdk) => {
       let root = null;
-      try { const dv = sdk && sdk.dataverse; root = dv && typeof dv.apiUrl === 'function' ? dv.apiUrl('') : null; } catch { root = null; }
+      try { const dv = sdk && requestClientOf(sdk); root = dv && typeof dv.apiUrl === 'function' ? dv.apiUrl('') : null; } catch { root = null; }
       apiRoot = typeof root === 'string' ? root.replace(/\/$/, '') : null;
     };
     return { client, wrote: () => first !== null, take, pin: strict ? pin : null };

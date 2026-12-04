@@ -14,6 +14,7 @@
     "scripts/host/node/clock.js",
     "scripts/host/node/engine-node-tokens.js",
     "scripts/host/node/entropy.js",
+    "scripts/host/node/http-failures.js",
     "scripts/host/node/http.js",
     "scripts/host/node/maker-ports.js",
     "scripts/host/node/storage.js",
@@ -26,6 +27,7 @@
     "scripts/lib/content-hash.js",
     "scripts/lib/contract-host.js",
     "scripts/lib/creates-passthrough.js",
+    "scripts/lib/dataverse-auth.js",
     "scripts/lib/default-view-holds.js",
     "scripts/lib/deployed-baseline.js",
     "scripts/lib/process-owner.js",
@@ -34,7 +36,8 @@
     "scripts/lib/sdk-build.js",
     "scripts/lib/temp-workspace.js",
     "scripts/lib/workspace-binding.js",
-    "scripts/lib/workspace-configuration-memory.js"
+    "scripts/lib/workspace-configuration-memory.js",
+    "scripts/vendor/cds-maker-sdk.v2.core.cjs"
   ],
   "constants": [
     "scripts/host/node-command-run.js",

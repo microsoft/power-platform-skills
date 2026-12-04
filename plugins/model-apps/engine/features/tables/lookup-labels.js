@@ -15,6 +15,7 @@
 
 const { odataLit } = require('../../contract/odata.js');
 const { labelText } = require('../../contract/app-spec.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 // Dataverse sends a Label as:
 //   { "LocalizedLabels": [ { "Label": "Account", "LanguageCode": 1033, "IsManaged": true, ... },
@@ -115,7 +116,7 @@ async function readColumnLabels(client, entityLogical, columnLogicals) {
 // table the environment would not answer for falls back to a humanized name rather than failing a
 // build over a label.
 function makeTableLabelReader({ provision, languageCode, warn }) {
-  const client = provision && provision.dataverse;
+  const client = provision && requestClientOf(provision);
   if (!client || typeof client.get !== 'function') return null;
   const cache = new Map();
   return (logical) => {

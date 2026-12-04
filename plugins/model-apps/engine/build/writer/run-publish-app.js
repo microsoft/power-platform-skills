@@ -24,6 +24,7 @@ const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js')
 const { BuildHalt } = require('./common.js');
 const { pushAppHeader } = require('./app-header.js');
 const { reconciledPublishHalt } = require('./publication.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 // `run` is the attempt's one shared state object (runSdkBuildPhases in run.js): what this reads from it was set before the call,
 // and what a later step needs is put back on it as soon as it is declared.
@@ -59,7 +60,7 @@ function setupPublishAndApp(run) {
   // find. The membership asks for the table's MetadataId — the `objectid` of the table's row — only when it needs
   // it, once per table, through the raw client the build already uses for table metadata (`tableRefs`). A client
   // without `get`, a table that does not resolve, any failure at all: no proof, and the component is added.
-  const resolveTableId = async (logical) => (await tableRefs(provision.dataverse, [logical])).get(String(logical).toLowerCase()).metadataId;
+  const resolveTableId = async (logical) => (await tableRefs(requestClientOf(provision), [logical])).get(String(logical).toLowerCase()).metadataId;
   const solutionMembers = createSolutionMembership({ read: provision, solutionUniqueName: sol && sol.uniqueName, componentTypes: Object.values(COMPONENT_TYPE), resolveTableId });
   run.solutionMembers = solutionMembers;
   const ensureInSolution = (componentId, componentType, table) => ensureSolutionComponent(provision, solutionMembers, { componentId, componentType, solutionUniqueName: sol.uniqueName }, { table });
@@ -268,7 +269,7 @@ function setupPublishAndApp(run) {
   const publishTablesBeforeApp = (existingAppId, { addedTables, publishPhaseAsk, carriesStepAsk } = {}) => {
     const tablesRun = beforeApp.then(async () => {
       const reconciled = new Set(reconciledTables);
-      const client = provision.dataverse;
+      const client = requestClientOf(provision);
       let added;
       const readHoldings = async () => {
         if (added === undefined) added = (typeof addedTables === 'function' && await addedTables()) || [];
@@ -412,7 +413,7 @@ function setupPublishAndApp(run) {
       // A raw PublishXml skips the SDK's exact-membership guard: refused for an app that holds an exact obligation.
       appPublication.assertRawPublishAllowed(appId);
       await publishTablesBeforeApp(appId);
-      return publishAppComponents(provision.dataverse, appId);
+      return publishAppComponents(requestClientOf(provision), appId);
     },
     // The page backend's placement of default views: it reads the app, and pushes and publishes it by itself only when it finds a view to pin, so it is handed the request to await
     // right before its first write, and a placement that finds nothing to pin sends nothing and asks for nothing. It pushes the app as the server holds it, not the spec's navigation,
@@ -459,7 +460,7 @@ function setupPublishAndApp(run) {
   // sends nothing, so a build that uses neither makes exactly the requests it made before.
   const appPublication = createAppPublication({
     appWrite: appWriters,
-    client: provision.dataverse,
+    client: requestClientOf(provision),
     scopes: {
       table: {
         owe: (target) => {

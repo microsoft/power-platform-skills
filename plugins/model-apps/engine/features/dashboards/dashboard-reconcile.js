@@ -103,6 +103,7 @@ const KIND = 'dashboard';
 const TILE_KIND = 'dashboard-tile';
 const PROOF_SCHEMA = 'dashboard-v1';
 const { OWNED_PARAMS, lc, isDeclaredDashboard, dashboardKey, validateDeclaredDashboard } = require('../../contract/dashboard-reconcile.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const GUID_PARAMS = new Set(['ViewId', 'VisualizationId']);
 // Catalog locators of a dashboard's children (creates-capabilities.js CHILD_KINDS).
 const SEED_TAB = 'seed-tab';
@@ -1096,7 +1097,7 @@ async function resolveDashboard(s, committed, pending) {
 
   let pub;
   try {
-    pub = await readSystemFormPublication(sdk.dataverse, id, { rootFields: true });
+    pub = await readSystemFormPublication(requestClientOf(sdk), id, { rootFields: true });
   } catch (err) {
     throw stop('dashboard-published-unreadable', `whether the saved state of dashboard "${key}" is published could not be read`, { cause: err });
   }
@@ -1498,7 +1499,7 @@ async function proveDashboard(s, expected, applied, { token = null, recovering =
     throw stop('dashboard-unreadable', `dashboard "${key}" was written and could not be read back to prove it`, { cause: err });
   }
   try {
-    pub = await readSystemFormPublication(sdk.dataverse, id, { rootFields: true });
+    pub = await readSystemFormPublication(requestClientOf(sdk), id, { rootFields: true });
   } catch (err) {
     throw stop('dashboard-published-unreadable', `whether the saved state of dashboard "${key}" is published could not be read`, { cause: err });
   }
@@ -1764,13 +1765,13 @@ function createDashboardReconcile(ports) {
         // A publish of this dashboard that an earlier run may have sent and not confirmed is confirmed read-only (the
         // registered layer readers over the SDK's client) before a requested change; without the client every such run
         // stops, and the documented settle-then-publish sequence never reaches its publisher.
-        client: sdk.dataverse,
+        client: requestClientOf(sdk),
         readers: LAYER_READERS,
         preflight: async ({ committed, pending, effects }) => preflightDashboard(s, { committed, pending, effects }),
         // A create names its root id (the catalog id), so an attempt whose create no answer acknowledged is resumed when
         // both layers of that row read absent; a read that fails is the wrapper's hold (never caught here). A recovered draft's row read present at preflight stops instead (requireRetainedPresent): its approval adopts, it never creates again.
         resumeCreate: async ({ pending }) => {
-          const root = await readSystemFormRootPresence(sdk.dataverse, pending.root.id);
+          const root = await readSystemFormRootPresence(requestClientOf(sdk), pending.root.id);
           if (root === 'absent') (0, env.recovery.requireRetainedPresent)(s, pending.root.id);
           return { root };
         },
@@ -1877,7 +1878,7 @@ function createDashboardReconcile(ports) {
       requireOriginalDeclaration(key, store.readGroup(KIND, key));
       const out = await (0, env.contract.publishManagedScope)({
         store, barrier: gate, scope, groups: [{ family: KIND, key }], path: `declared dashboard "${key}"`, newToken, settle,
-        client: sdk.dataverse, publication,
+        client: requestClientOf(sdk), publication,
         publish: async (facet, view) => {
           const via = publication ? (0, env.recovery.permitFacet)(facet) : view ? view(sdk) : sdk;
           await via.fetchArtifact(KIND, scope.id);

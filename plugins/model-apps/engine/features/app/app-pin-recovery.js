@@ -28,6 +28,7 @@ const { odataLit } = require('../../contract/odata.js');
 const { neverResend } = require('../../support/push-facts.js');
 // From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { FORM_GUID_RE } = require('../../contract/app-spec.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 const guidKey = (id) => String(id || '').replace(/^\{|\}$/g, '').toLowerCase();
 const listOf = (value) => (Array.isArray(value) ? value : []);
@@ -187,7 +188,7 @@ async function reconcileUnconfirmedPin({ provision, appId, intent, pushed, push 
     // overwrite: the workspace copy may hold the push's own token, which the lost change set may have moved; a fresh
     // copy is the server's, with any concurrent header or navigation change, and nothing local is replayed.
     await provision.fetchArtifact('app', appId, { overwrite: true });
-    missing = await missingKeys(provision.dataverse, appId, intent);
+    missing = await missingKeys(requestClientOf(provision), appId, intent);
   } catch (error) {
     return incomplete(reasonOf(error));
   }
@@ -212,7 +213,7 @@ async function reconcileUnconfirmedPin({ provision, appId, intent, pushed, push 
   if (pinWarningOf(second, appId)) return incomplete('the repair push\'s pin answer was lost too', missing, second);
   let still;
   try {
-    still = await missingKeys(provision.dataverse, appId, intent);
+    still = await missingKeys(requestClientOf(provision), appId, intent);
   } catch (error) {
     return incomplete(`the membership re-read failed: ${reasonOf(error)}`, missing, second);
   }

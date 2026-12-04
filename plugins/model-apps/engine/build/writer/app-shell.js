@@ -22,10 +22,12 @@ const { ensureAppIcon, ensureSitemapInSolution } = require('./app-artifacts.js')
 const { appHasPageSubareas, existingAppSitemapIsWritten, pagesFirstRule } = require('./page-checks.js');
 const { appDef, applyAppHeader, refuseUnpushedAppCopy, warnAppIconNotApplied } = require('./app-header.js');
 const { assertAuthorizedSitemapRewrite, siteMapOverLive } = require('./sitemap-fence.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 // The app-shell phase.
 async function appShellPhase(callInputs, attemptState) {
   const { spec, opts, provision, phases, has } = callInputs;
+  const requests = requestClientOf(provision);
   const { sol, runner, result, unconfirmedWebResources, solutionMembers, ensureInSolution, publishTablesBeforeApp, appWriters, appPublication, ensureThemeApplied, resolvedMainForms } = attemptState;
 
   // 7. App module + sitemap. When the app has generative-page subareas, create it WITHOUT them
@@ -42,10 +44,10 @@ async function appShellPhase(callInputs, attemptState) {
     // are now available; partial/changed-only runs resolve undeclared forms from the active Main catalog.
     const mainFormsByTable = await resolvedMainForms();
     const appTables = (spec.app && spec.app.tables) || [];
-    const refs = appTables.length ? await tableRefs(provision.dataverse, appTables) : null;
+    const refs = appTables.length ? await tableRefs(requests, appTables) : null;
     const pinTables = async (appId, alreadyPublished) => {
       if (!refs) return;
-      const pinned = await pinAppTables(provision.dataverse, appId, appTables, { refs });
+      const pinned = await pinAppTables(requests, appId, appTables, { refs });
       if (pinned.added.length && alreadyPublished) {
         // An app with an exact Main-form list is published only through the SDK's guarded publish (the push that follows
         // in this step pays the queued entry); a raw publish here would skip that guard.
@@ -71,7 +73,7 @@ async function appShellPhase(callInputs, attemptState) {
     // re-run cannot see (it would POST the same unique name again), the pages phase would find no sitemap
     // and halt, and a build without --publish would never publish it. Pinned in sdk-opt-ins.test.js.
     const createApp = async (createDef, carriesStepAsk) => {
-      const pushed = requireSuccessfulPush(await explainAppPushWarnings(provision.dataverse, await appWriters.create(createDef, carriesStepAsk), createDef.name), `app ${createDef.name}`, opts.warn);
+      const pushed = requireSuccessfulPush(await explainAppPushWarnings(requests, await appWriters.create(createDef, carriesStepAsk), createDef.name), `app ${createDef.name}`, opts.warn);
       // Join the solution straight after the push, before the hidden-table pin, its read-back and the
       // publish that follows it can fail. A re-run finds the app and takes this step's reuse branch, which
       // re-asserts the membership too, so a create interrupted here never leaves a solution without its app.

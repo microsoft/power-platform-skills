@@ -20,6 +20,7 @@ const { boundRunner } = require('../../managed/bound-runner.js');
 const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js');
 const { bpfDef, bpfFilter } = require('../../features/process-flows/bpf-def.js');
 const { BuildHalt, isDeclaredBpfOn, storeIncarnations } = require('./common.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 // --- Stage edits to a flow a rebuild reuses ---------------------------------------------------------
 // engine/features/process-flows/stages.js decides WHICH edits a rebuild applies and which it refuses, and why (it is pure,
@@ -199,7 +200,7 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
             label,
             barrier: owed.barrier,
             // The raw conditional state write (If-Match) goes through the same gated client the SDK sends through.
-            httpClient: provision.dataverse && provision.dataverse.httpClient,
+            httpClient: requestClientOf(provision) && requestClientOf(provision).httpClient,
             instanceUrl: opts.env,
             sendObserver: opts.sendObserver || null, ...(workflow && { workflowEffect: workflow.effect }),
             // #796: as for a declared rule, the flow's table when this invocation created it (an identity read that meets its

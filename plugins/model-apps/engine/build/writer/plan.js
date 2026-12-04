@@ -61,6 +61,7 @@ const { SEED_SECURITY_STEP, deferredAssignmentsLabel, fieldSecurityAssignmentsLa
 const { artifactIdentityQuery, chartDef, existingViewLabelNote, viewLabelReaders, viewReconcileEdits } = require('./view-defs.js');
 const { appHasCrossPageNav } = require('./page-checks.js');
 const { roleGrantLabel } = require('./security.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 // --- the ordered plan (dry-run + totals) -----------------------------------------------
 function planFor(spec, opts) {
@@ -389,7 +390,7 @@ async function annotateLivePlan(plan, { spec, provision, warn } = {}) {
   // "absent" because the create absorbs the race, which a dry run must not copy. Handing it a
   // reader with no `fetchEntityMetadata` makes an inconclusive probe return `null`, which becomes
   // `unknown` below.
-  const relReader = { dataverse: provision && provision.dataverse };
+  const relReader = { dataverse: provision && requestClientOf(provision) };
 
   // ADO 6691114: a view the build would CREATE writes its filter labels as option values, so say now when
   // one cannot be resolved — the apply would halt on it. A dry run writes nothing, so it is asked exactly what the
@@ -516,7 +517,7 @@ async function annotateLivePlan(plan, { spec, provision, warn } = {}) {
         } else if (present === false) {
           // The typed collection of this end cannot see a holder of the other type (an N:N name
           // held by a 1:N). One exact-name read, no collection scan — the plan stays cheap.
-          const exact = await readExact(provision && provision.dataverse, k.name);
+          const exact = await readExact(provision && requestClientOf(provision), k.name);
           const declared = Object.assign({}, k.declared, { schemaName: (k.declared && k.declared.schemaName) || k.name });
           // A holder that exists is reused only when it states its whole identity. Otherwise the item is unknown, and the reason says
           // whether the name belongs to another relationship or the environment's answer left a part out (compareRelationship).
@@ -536,7 +537,7 @@ async function annotateLivePlan(plan, { spec, provision, warn } = {}) {
             const ends = k.declared
               ? (k.relType === 'ManyToMany' ? [k.declared.entity1, k.declared.entity2] : [k.declared.referenced, k.declared.referencing])
               : [k.entity];
-            const holder = await findRelationshipHolder(provision && provision.dataverse, k.name, { candidates: ends, cache: relationshipReads, skipExact: true });
+            const holder = await findRelationshipHolder(provision && requestClientOf(provision), k.name, { candidates: ends, cache: relationshipReads, skipExact: true });
             if (holder.found === true) judgeHolder(holder.holder);
             else if (holder.found === false) item.state = 'create';
             else {

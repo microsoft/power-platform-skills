@@ -3,6 +3,7 @@
 const { mapLimit } = require('../../support/map-limit.js');
 const { odataLit } = require('../../contract/odata.js');
 const { INTEGER_FORMATS } = require('../../contract/app-spec.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 // These are the vendored SDK's create defaults, not Maker's defaults. A download leaves them
 // implicit so an ordinary column does not acquire options its author never needed to write.
@@ -59,7 +60,7 @@ async function readColumnOptions(sdk, logical, attributes, concurrency) {
   const present = new Set(authored.map(columnType).filter(Boolean));
   const results = await mapLimit(CASTS.filter((c) => present.has(c.type)), concurrency, async ({ type, cast, select }) => {
     try {
-      const res = await sdk.dataverse.get(`/EntityDefinitions(LogicalName='${odataLit(logical)}')/Attributes/Microsoft.Dynamics.CRM.${cast}AttributeMetadata?$select=${select}`);
+      const res = await requestClientOf(sdk).get(`/EntityDefinitions(LogicalName='${odataLit(logical)}')/Attributes/Microsoft.Dynamics.CRM.${cast}AttributeMetadata?$select=${select}`);
       if (!res || res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res && res.status}`);
       if (!res.body || !Array.isArray(res.body.value)) throw new Error('the response carried no value[] array');
       return { type, rows: res.body.value };

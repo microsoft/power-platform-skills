@@ -17,6 +17,8 @@ const { isolatedReaderFor } = require('../verify-model-app.js');
 const { workbookXml, exportZip, exportAnswer } = require('./helpers/translation-export.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { makeBuildBases } = require('../host/build-root-bases.js');
+const { requestClientOf } = require('../../engine/transport/dataverse-requests.js');
+const REQUEST_PORT = Symbol.for('power-platform-skills.model-apps.dataverse-request-port');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 
@@ -38,14 +40,16 @@ const noting = (who, into) => (transport) => {
   return view;
 };
 // The production bases (host/build-root-bases.js), each seen through a view whose `withTransport` notes what its derived SDKs send.
-// `apiUrl(answer, path)`, when given, answers the provision SDK's `dataverse.apiUrl` in each derived view in place of its own, so a test
+// `apiUrl(answer, path)`, when given, answers the provision SDK's request client's `apiUrl` in each derived view in place of its own, so a test
 // can tell a url the root composed through that SDK's API root from one it spelled itself.
 function notedBases(into, apiUrl) {
   const asking = (sdk) => {
-    const dataverse = Object.create(sdk.dataverse);
-    dataverse.apiUrl = (p) => apiUrl(sdk.dataverse.apiUrl(p), p);
+    // The engine asks the SDK's request client for its API root (engine/transport/dataverse-requests.js): the view holds a copy of
+    // that client with `apiUrl` answered here, and no request port of its own, so the copy is the client the engine is handed.
+    const requests = requestClientOf(sdk);
     const view = Object.create(sdk);
-    view.dataverse = dataverse;
+    Object.defineProperty(view, REQUEST_PORT, { value: undefined });
+    view.dataverse = { ...requests, apiUrl: (p) => apiUrl(requests.apiUrl(p), p) };
     return view;
   };
   const over = (base, who) => {
