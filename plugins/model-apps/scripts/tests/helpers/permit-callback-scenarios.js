@@ -1,5 +1,5 @@
 'use strict';
-// The publish permit of the publication barrier (lib/publication-barrier.js withSendPermit) driven through the plugin's
+// The publish permit of the publication barrier (host/publication-barrier.js withSendPermit) driven through the plugin's
 // real HTTP client over the barrier's transport gate, as the CLI composes them, one scenario per kind of answer — an
 // ordinary permitted publish, a refusal, a withheld publish, a 401, a $batch — and the two cases where the permit's own
 // callback throws and the caller swallows the failure and publishes again. Each scenario answers its callers' outcomes

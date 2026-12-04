@@ -10,7 +10,7 @@ const { applyWorkspaceOf } = require('./app-operation-lease.js');
 const { makeStandaloneFence, APP_WRITE_WITHHELD } = require('../../engine/managed/managed-standalone-fence.js');
 
 // Taken when this module loads and found when called, as the module took and found them before it moved: the store's prefix and codes,
-// the discovery, the environment rule, the two barrier constructors (the ones lib/publication-barrier.js made over its Node adapters
+// the discovery, the environment rule, the two barrier constructors (the ones host/publication-barrier.js made over its Node adapters
 // when it loaded) and the workspace rule are what those modules exported at this module's load (a later replacement is not seen), each
 // handed as an arrow that calls it bare, as the module's destructured names called it; the `fs` and `path` members are read at each
 // call, with their module as the receiver (a test's `t.mock.method(fs, 'readdirSync')` is seen).

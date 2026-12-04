@@ -24,7 +24,7 @@ const OBSERVED = Object.freeze([
   'lib/dataverse-auth.js',
   'host/entity-provision.js',
   'host/build-journal.js',
-  'lib/publication-barrier.js',
+  'host/publication-barrier.js',
   'host/genpage-sdk.js',
   'host/verify-spec.js',
   'host/engine-build-deps.js',

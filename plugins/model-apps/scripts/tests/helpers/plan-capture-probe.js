@@ -26,7 +26,7 @@ const OBSERVED = Object.freeze({
   'host/sdk-build.js': ['createEngineEntry'],
   'host/node-transport.js': ['nodeTransport'],
   'node:crypto': ['randomUUID'],
-  'lib/publication-barrier.js': ['createPublicationBarrier'],
+  'host/publication-barrier.js': ['createPublicationBarrier'],
   'lib/dataverse-auth.js': ['readProvisionedLanguages', 'dataverseRequest'],
 });
 

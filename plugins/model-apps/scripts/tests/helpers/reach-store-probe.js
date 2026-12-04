@@ -9,7 +9,7 @@
 //   createRun          host/creates-stable-build.js         the build's create run
 //   managedCreate      host/managed-create-transport.js     the deferred managed-create gate
 //   dashboardReceipts  host/managed-feature-contract.js     the dashboard receipts of a managed build
-//   permits            lib/publication-barrier.js          the publication barrier's send permits
+//   permits            host/publication-barrier.js          the publication barrier's send permits
 // `entered` counts run/enterWith; `readValue` and `readEmpty` count getStore calls that found a store and found none.
 // Calls are passed through unchanged: the probe observes, it never changes what a store holds. Install it before the
 // modules under test are loaded (a module may keep a method of its store) and restore it when the file is done; node --test

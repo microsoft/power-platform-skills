@@ -14,7 +14,7 @@ const PLUGIN = path.resolve(__dirname, '..', '..');
 test('loading the barrier does not load the default transport: it is required at the first gateRequest() handed none', () => {
   const probe = [
     "const loaded = () => Object.keys(require.cache).some((k) => k.endsWith('dataverse-auth.js'));",
-    "const b = require('./scripts/lib/publication-barrier.js');",
+    "const b = require('./scripts/host/publication-barrier.js');",
     'const before = loaded();',
     'b.createPublicationBarrier().gateRequest(() => null);',
     'const handed = loaded();',
@@ -121,7 +121,7 @@ urls.urlPort = function urlPort() {
   let reads = 0;
   return Object.freeze({ parse(...args) { if (++reads === n) throw new Error('parser failed'); return inner.parse(...args); } });
 };
-const { createPublicationBarrier } = require('./scripts/lib/publication-barrier.js');
+const { createPublicationBarrier } = require('./scripts/host/publication-barrier.js');
 const { withRequestScope } = require('./engine/context/request-scope.js');
 const barrier = createPublicationBarrier();
 const sent = [];

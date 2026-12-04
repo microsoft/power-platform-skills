@@ -421,7 +421,7 @@ function remedyFor(code) {
  * result) -> { ok }, and the caller stops that artifact when !ok. In this order, so that nothing which can
  * fail after it — reporting, or recording a binding — can leave a saved-but-failed row publishable:
  *   1. a result with a refusal or an unknown blocks the tables of its saved or possibly-saved scopes on
- *      the run's publication barrier (`barrier.noteResult`, lib/publication-barrier.js);
+ *      the run's publication barrier (`barrier.noteResult`, host/publication-barrier.js);
  *   2. each refusal and unknown is reported as required work not done (`markIncomplete(phase, line,
  *      detail)`), with its code and remedy — a later artifact still runs, but the run ends incomplete;
  *   3. the result's managed bindings are recorded (`recordBinding`; skipped when the build has no store),

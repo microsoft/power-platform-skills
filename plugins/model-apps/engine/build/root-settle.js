@@ -29,7 +29,7 @@ function primaryOf(outcome) {
 
 // What the run withheld, copied out of the run's publication barrier as data: each item as the barrier reports it,
 //   { table: 'account', blockedBy: ['<the reason>'], skipped: ['<path>'] }   or   { dashboard: '<id>', blockedBy, skipped }
-// (lib/publication-barrier.js `withheld()`; the build's report site describes each with `describeWithheld`). Only those members
+// (host/publication-barrier.js `withheld()`; the build's report site describes each with `describeWithheld`). Only those members
 // are copied, strings only, and frozen at every level, so the list carries nothing of the barrier and no later block reaches it.
 const NOTHING_WITHHELD = Object.freeze([]);
 const strings = (list) => Object.freeze(Array.isArray(list) ? list.map(String) : []);

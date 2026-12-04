@@ -1,6 +1,6 @@
 'use strict'; // @test area=engine-core layer=unit kind=golden
 
-// Before a trimmed publish leaves, the barrier (lib/publication-barrier.js screenPublish) and the gate's trim
+// Before a trimmed publish leaves, the barrier (host/publication-barrier.js screenPublish) and the gate's trim
 // (engine/gates/publish-trim.js publishesSomething) ask whether anything is left in it once its empty elements are gone.
 // They answered by replacing EMPTY_ELEMENT with '' until the text stopped changing: one pass a level of nesting, so the
 // deepest ParameterXml within the publish budget (some 37,000 levels) took over eleven seconds in each. Both now read it

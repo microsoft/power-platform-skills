@@ -21,7 +21,7 @@ const { unsettledEnrichmentOf } = require('../../support/push-facts.js');
 const { partialEnrichment } = require('./default-view-enrichment.js');
 
 // The hold is the barrier's own block under this label, so it lives exactly as long as the invocation's barrier
-// (lib/publication-barrier.js) and is read back from it (withheld()): an engine module keeps no table of its own between callers.
+// (host/publication-barrier.js) and is read back from it (withheld()): an engine module keeps no table of its own between callers.
 const holdLabel = (logical) => `the default-view enrichment of ${logical} (`;
 
 function holdDefaultViews(barrier, logical, ids) {

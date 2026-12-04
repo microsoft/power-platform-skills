@@ -1220,7 +1220,7 @@ function createManagedBindings(port) {
 
   /**
    * Open the store of one environment, app and solution in a workspace. Nothing is created until the first write.
-   * `barrier` (lib/publication-barrier.js) receives the scope registrations, holds and quarantines the handle forwards.
+   * `barrier` (host/publication-barrier.js) receives the scope registrations, holds and quarantines the handle forwards.
    * `deps`, for tests: `writeFileAtomic(path, text)` and `lease` (the record-lease.js deps).
    */
   // Charge one write's growth to SEVERAL attempts' reservations (a set mutation: mutate's `spend` named more than one).

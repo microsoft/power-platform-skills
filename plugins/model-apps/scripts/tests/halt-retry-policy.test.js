@@ -169,7 +169,7 @@ const NOT_HALTS = [
 ];
 // The files whose errors are all made by host/retry-policy.js (see the scan): the engine and the table provisioning, and every module
 // whose body was moved out of either unchanged (the readers, projections, scheduler and leaves the build and verify share). The engine is
-// the facade host/sdk-build.js and EVERY part it was cut into, listed from both of the writer's folders — lib/build-writer/ and the parts
+// the facade host/sdk-build.js and EVERY part it was cut into, listed from both of the writer's folders — host/build-writer/ and the parts
 // moved from it into engine/build/writer/ (helpers/fresh-writer.js WRITER_DIRS) — so a part a later cut adds, or a move carries into the
 // engine, is scanned too. Named from scripts/, as ENGINE_FILES names them.
 const WRITER_PARTS = WRITER_DIRS.flatMap((dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.js')).sort().map((f) => path.relative(SCRIPTS, path.join(dir, f)).split(path.sep).join('/')));
@@ -227,7 +227,7 @@ test('a halt built without the constructor (an object with phase, code and recov
 
 test('the build\'s engine makes no bare `new Error(`: every failure it raises says what a run again may do (refusal, serviceFailure)', () => {
   // The scan reads the parts in both of the writer's folders: one moved into the engine is still read, not dropped from the list.
-  for (const dir of ['lib/build-writer/', '../engine/build/writer/']) assert.ok(WRITER_PARTS.some((f) => f.startsWith(dir)), `no writer part read from ${dir}`);
+  for (const dir of ['host/build-writer/', '../engine/build/writer/']) assert.ok(WRITER_PARTS.some((f) => f.startsWith(dir)), `no writer part read from ${dir}`);
   const bare = scanBareErrors(SCRIPTS, ENGINE_FILES).map((b) => `${b.file}:${b.line}`);
   assert.deepStrictEqual(bare, [], 'use refusal(message) for a deterministic refusal and serviceFailure(message, …) for a failure of the service (host/retry-policy.js)');
 });

@@ -69,7 +69,7 @@ test('a gated read retried after a 503 and re-sent after a 401: every attempt ma
 // same way, unbooked and unsent, though the observer heard the attempt. A read keeps the order of an ungated send (app.read):
 // its policy before its observers and not asked again, so the same observer lets it go.
 test('a write is decided again after its dispatch observers — a policy an observer turned refuses it, a create pin answers it 409 — with nothing booked or sent; a read is decided before them only', async () => {
-  // The pin's 409 as lib/publication-barrier.js refusePin answers it: a fresh object each time, with a reason of its closed list.
+  // The pin's 409 as host/publication-barrier.js refusePin answers it: a fresh object each time, with a reason of its closed list.
   const PIN = () => ({ statusCode: 409, headers: { 'content-type': 'application/json; charset=utf-8' }, body: JSON.stringify({ error: { code: 'create-local-draft-changed', message: 'a PATCH of the row at 11111111-1111-1111-1111-111111111111 was not sent: the create of that row is pinned to the draft this build made' } }) });
   const r = {};
   for (const [label, method, pinned] of [['write', 'PATCH', null], ['pinned write', 'PATCH', (out) => (out.method === 'PATCH' ? PIN() : null)], ['read', 'GET', null]]) {

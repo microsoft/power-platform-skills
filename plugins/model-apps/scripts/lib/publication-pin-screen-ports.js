@@ -1,7 +1,7 @@
 'use strict';
 // The Node adapters the create pin's screen reads through, made ONCE, when this module first loads: Node's URL parser
 // (scripts/host/node/ports/url.js), then its byte reader (scripts/host/node/ports/hostBytes.js). Two bindings read through these
-// same two adapters — the pin screen's (host/publication-pin-screen.js) and the publication barrier's (lib/publication-barrier.js),
+// same two adapters — the pin screen's (host/publication-pin-screen.js) and the publication barrier's (host/publication-barrier.js),
 // whose every address and body went through the pin screen's before the barrier moved into the engine — so whichever of them a
 // process loads first makes them, at that moment, and the other takes the same ones. The module cache keeps them: nothing here
 // changes after load.

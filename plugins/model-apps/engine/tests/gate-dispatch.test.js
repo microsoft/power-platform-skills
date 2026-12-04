@@ -159,7 +159,7 @@ for (const [where, E] of [['node', loaded], ['bare vm', bare.exports]]) {
   });
 
   test(`dispatch facets (${where}): the barrier's answers are read fail-closed — a "trim" that changes more than the body, leaves a stale Content-Length, a junk screen answer or a reply with no integer status is refused, nothing sent; control: a trim of the body alone, its Content-Length the new body's, is sent`, async () => {
-    // The barrier's trim (lib/publication-barrier.js screenPublish): the body, and a Content-Length it carried set to the
+    // The barrier's trim (host/publication-barrier.js screenPublish): the body, and a Content-Length it carried set to the
     // new body's byte length.
     const trimTo = (out, tables, length = true) => {
       const body = JSON.stringify(D.publishOf(tables));
@@ -813,7 +813,7 @@ for (const [where, E] of [['node', loaded], ['bare vm', bare.exports]]) {
   });
 
   // A call's claim is recognised through its ticket only. A 401 re-send of a publish is the same call, but the permit its
-  // first send took was dispatched, and a dispatched permit is never given back (lib/publication-barrier.js `permitted`):
+  // first send took was dispatched, and a dispatched permit is never given back (host/publication-barrier.js `permitted`):
   // the re-send is answered sent once, locally, one dispatch recorded. Options stamped for another call, handed to the
   // client again while that call still holds the permit, borrow nothing — the spent ticket is refused unsent.
   test(`dispatch facets (${where}): a re-send recognises its call's claim and a new call cannot borrow it — a 401 re-send of a dispatched publish is answered sent once, one socket, one dispatch recorded; options stamped for another call are refused, nothing sent`, async () => {
@@ -1056,7 +1056,7 @@ for (const [where, E] of [['node', loaded], ['bare vm', bare.exports]]) {
     assert.equal(as('a,b'), null, '(c) a scalar "a,b" in place of the list is not the trim');
     assert.equal(as('a;b'), null, '(c) control: a header that differs is not a trim');
     assert.deepEqual(PT.trimCut(shown, built), cut, '(c) control: the gate\'s own trim is');
-    // (d) A pin screen's answer: only the pin's own 409 (lib/publication-barrier.js refusePin) is answered.
+    // (d) A pin screen's answer: only the pin's own 409 (host/publication-barrier.js refusePin) is answered.
     for (const [name, screen, expected] of [
       ['a bare 409', () => ({ statusCode: 409, headers: {}, body: '' }), /did not answer whether it may leave/],
       ['a 201', () => ({ statusCode: 201, headers: {}, body: '' }), /did not answer whether it may leave/],

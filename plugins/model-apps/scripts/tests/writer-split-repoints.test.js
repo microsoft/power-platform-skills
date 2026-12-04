@@ -18,7 +18,7 @@ const SPLITS = {
   'engine/contract/form-layout-reconcile.js': 'scripts/host/form-layout-reconcile.js',
 };
 // The parts are looked up in both writer folders, since a part moves from the library to the engine when its gates are in.
-const WRITER_DIRS = ['scripts/lib/build-writer', 'engine/build/writer'];
+const WRITER_DIRS = ['scripts/host/build-writer', 'engine/build/writer'];
 const PARTS = ['forms.js', 'views.js', 'plan.js', 'run-artifacts.js', 'publication.js', 'run-form-retirement.js', 'run-publish-app.js'];
 
 function partFile(name) {

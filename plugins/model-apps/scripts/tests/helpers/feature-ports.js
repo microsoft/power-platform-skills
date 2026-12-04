@@ -205,7 +205,7 @@ function buildPublicationQueues() {
 
 /**
  * The build's publication paths a declared view, chart or Quick Find list can reach, each guarded by
- * the run-wide publication barrier (lib/publication-barrier.js) at the same point the integration
+ * the run-wide publication barrier (host/publication-barrier.js) at the same point the integration
  * guards it. Everything is published through the real bundle (`sdk`) or the raw client (`client`), so a
  * test counts the PublishXml requests on the wire. `publish` is the publish phase in the run
  * (`has('publish') && publish`). `barrier: null` is the build as it was before the barrier, for

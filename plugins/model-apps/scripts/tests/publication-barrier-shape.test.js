@@ -1,5 +1,5 @@
 'use strict'; // @test area=engine-core layer=unit kind=pin
-// The publication barrier (lib/publication-barrier.js) is the command line's own module: what the explicit gates add to it
+// The publication barrier (host/publication-barrier.js) is the command line's own module: what the explicit gates add to it
 // must not change what today's callers see of it. Every method keeps its identity — the very function its object defines,
 // with the name and declared arity it had before any gate was bound to it (a wrapper would report `''` and 0) — and the
 // count a gate keeps of its changes moves only when its state does.

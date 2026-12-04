@@ -147,9 +147,9 @@ test('the deny hook fails a check whose entry requires a denied module, and does
 
 // Planted faults, each a file `--require`d after the recorder: what a later route that drops, changes or reorders an effect
 // would do. Each must fail the comparison, and the diff must point at the line it broke.
-// The barrier every run makes (lib/publication-barrier.js), changed as it is made.
+// The barrier every run makes (host/publication-barrier.js), changed as it is made.
 const wrapBarrier = (body) => `'use strict';
-const pb = require(${lib('lib', 'publication-barrier.js')});
+const pb = require(${lib('host', 'publication-barrier.js')});
 const make = pb.createPublicationBarrier;
 pb.createPublicationBarrier = (...args) => {
   const barrier = make(...args);

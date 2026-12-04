@@ -55,7 +55,7 @@ function storeHolding(fingerprint, { phase = 'prepared' } = {}) {
   };
 }
 
-// A barrier that records each call it is given (lib/publication-barrier.js has these methods).
+// A barrier that records each call it is given (host/publication-barrier.js has these methods).
 function recordingBarrier() {
   const calls = [];
   const barrier = {};

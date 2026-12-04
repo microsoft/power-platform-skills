@@ -1,6 +1,6 @@
 'use strict';
 // Publication of managed forms and dashboards: the holds, quarantines and publication debt of the managed settlement
-// (host/managed-feature-contract.js, host/managed-bindings.js) on the run's publication barrier (lib/publication-barrier.js),
+// (host/managed-feature-contract.js, host/managed-bindings.js) on the run's publication barrier (host/publication-barrier.js),
 // through the plugin's real HTTP client and the barrier's real transport gate, counting the PublishXml requests that
 // reach the wire. A table publish ships everything saved on the table, and a dashboard publish everything saved on the
 // dashboard, so a scope whose managed change is not proved must not be published by anyone in the run — a sibling's

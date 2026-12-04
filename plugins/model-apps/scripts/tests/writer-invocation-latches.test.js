@@ -211,7 +211,7 @@ test('a composition that hands no page backend or theme maker still builds what 
 });
 
 // The publication barrier an attempt uses when its options hand none is made by the composition's maker (engine/ports/writer.js
-// WRITER_DEFAULTS; on the local route lib/publication-barrier.js's own), called by each attempt where it made its own before: once per
+// WRITER_DEFAULTS; on the local route host/publication-barrier.js's own), called by each attempt where it made its own before: once per
 // attempt, on both entries, and never when the options hand one. The command states' observer is made the same way, by an attempt that
 // applies command states (a full published build, pages and all), which this lease-less fixture cannot run: the Node makers are held
 // to the library's own functions here, and the observer's own use to the command states' tests.

@@ -1,7 +1,7 @@
 'use strict'; // @test area=engine-core layer=unit kind=golden
 
 // Two readers of a PublishXml body run before anything is sent, so each must stay linear in the body it reads:
-//   - parameterTargets (engine/gates/publish-request.js, the gate's byte copy of lib/publication-barrier.js's) found the
+//   - parameterTargets (engine/gates/publish-request.js, the gate's byte copy of host/publication-barrier.js's) found the
 //     children of the root and of every list by filtering every element of the document, which is quadratic in a wide
 //     ParameterXml (a 256 KB one of empty `<nodes/>` once took about 18 seconds);
 //   - the trim's ENTITY_ELEMENT and DASHBOARD_ELEMENT (engine/gates/publish-trim.js, and the barrier's own) matched the

@@ -16,7 +16,7 @@
 //              client's bound GET, which signs with its own credential (host/power-apps-service-client.js) and sends on the socket
 //              above, never on the client's own request path (`compatRequest`). That credential is read as today's route reads it
 //              (host/sdk-first.js: getPowerAppsTokenAsync), off the event loop and ended with the invocation (`powerAppsTokenOver`).
-//   barrier    the invocation's ONE publication barrier (lib/publication-barrier.js): every publish of the run is screened by it.
+//   barrier    the invocation's ONE publication barrier (host/publication-barrier.js): every publish of the run is screened by it.
 //   dispatch   the dispatch kit, the ambient observer's own reply rules (host/managed-feature-contract.js).
 //   managedCreate the managed create set's content kit: the readers the ambient managed create transport judges content with.
 //   powerAppsAvailability  only with the compat role: whether the invocation has a Power Apps credential, over the compat client's

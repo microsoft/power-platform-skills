@@ -9,7 +9,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
 const BINDINGS = {
-  barrier: './scripts/lib/publication-barrier.js',
+  barrier: './scripts/host/publication-barrier.js',
   pin: './scripts/host/publication-pin-screen.js',
   all: './scripts/host/withhold-all-batch.js',
 };

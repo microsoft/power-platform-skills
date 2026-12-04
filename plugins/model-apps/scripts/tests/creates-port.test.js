@@ -280,7 +280,7 @@ const SCRIPTS = path.join(__dirname, '..');
 // edge cannot fall back to a basename another module shares.
 const importerName = (file) => {
   const rel = path.relative(SCRIPTS, file).split(path.sep).join('/');
-  if (rel.startsWith('lib/build-writer/')) return rel;
+  if (rel.startsWith('lib/build-writer/') || rel.startsWith('host/build-writer/')) return rel;
   if (rel.startsWith('../engine/build/writer/')) return rel.slice('../'.length);
   return path.basename(file);
 };
@@ -360,7 +360,10 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   // reaches the part and not the binding (fold-switch.js readMoves names each moved path).
   const { writerFiles, writerSource } = require('./helpers/fresh-writer.js');
   const movedFrom = fold.readMoves();
-  const bindingOnly = (f) => movedFrom.has(path.relative(PLUGIN, f).split(path.sep).join('/'));
+  // A binding a part's split left at scripts/lib/build-writer/ and a later move carried to scripts/host/build-writer/ is still a binding: its
+  // library path's record names the engine part, not it.
+  const movedBinding = (rel) => rel.startsWith('scripts/host/build-writer/') && (movedFrom.get(`scripts/lib/${rel.slice('scripts/host/'.length)}`) || rel) !== rel;
+  const bindingOnly = (f) => { const rel = path.relative(PLUGIN, f).split(path.sep).join('/'); return movedFrom.has(rel) || movedBinding(rel); };
   assert.deepEqual(writerFiles().filter((f) => !graph.has(f) && !bindingOnly(f)).map((f) => path.basename(f)), [], 'the walk reaches every part of the build writer (control)');
   assert.ok(requireGraph(path.join(SCRIPTS, 'build-model-app.js')).has(libOrHost('creates-port', SCRIPTS)), 'the gated edge is the wiring (control)');
   // The engine is the whole build writer (the facade and every part, LF): a count over it is a count over the engine as it was over the
