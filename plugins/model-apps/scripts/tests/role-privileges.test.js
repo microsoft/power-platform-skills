@@ -231,7 +231,7 @@ test('depthFromMask: tolerates a numeric string', () => {
 });
 
 // compileRolePrivileges compiles a persona's requests as the vendored SDK does before ReplacePrivilegesRole: what the managed
-// download's persona proof (lib/persona-restore.js) compares a role's held privileges to. The privileges are getEntityPrivileges rows.
+// download's persona proof (engine/features/app/persona-restore.js) compares a role's held privileges to. The privileges are getEntityPrivileges rows.
 const sdkPrivs = (entity, id, scopes = ['user', 'businessUnit', 'parentChild', 'organization']) => [
   { name: `prvRead${entity}`, privilegeId: `{${id}-read}`, privilegeType: 'Read', scopes },
   { name: `prvWrite${entity}`, privilegeId: `${id}-write`, privilegeType: 'Write', scopes },

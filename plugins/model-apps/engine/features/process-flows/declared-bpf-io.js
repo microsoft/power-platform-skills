@@ -106,7 +106,7 @@ function createDeclaredBpfIo(ports) {
    *   - a fresh read of its bound flow through `sdk` (the download's own throwaway SDK) answers,
    *   - that read certifies the group's last proof (bpfProofIssues answers none),
    *   - every persona its securityRoles name is declared in the downloaded spec, or is read from its role and proved to rebuild
-   *     that role exactly with the flow's grants already on it (lib/persona-restore.js; then it is added to `spec.personas`), and
+   *     that role exactly with the flow's grants already on it (engine/features/app/persona-restore.js; then it is added to `spec.personas`), and
    *   - the downloaded spec still validates with it (`validate`, the download's own validator).
    * Every other group (unread, changed since, not valid here, or still pending or unusable in the store) is answered in `stale` with
    * its reason, never silently dropped. Answers { restored: [key], stale: [{ key, reason }], personas?: [{ name, flows: [key] }] },
@@ -153,7 +153,7 @@ function createDeclaredBpfIo(ports) {
       // A flow's securityRoles name personas of the spec it was built from, and a persona is not a reference: the build OWNS
       // its role and converges it onto exactly the privileges declared (ReplacePrivilegesRole). So a persona the downloaded
       // spec lacks is written only when it is read from its role and PROVED to rebuild that role exactly, and the flow's grants
-      // are already on it (lib/persona-restore.js). A persona this download wrote for an earlier flow needs this flow's grants
+      // are already on it (engine/features/app/persona-restore.js). A persona this download wrote for an earlier flow needs this flow's grants
       // proved too. The flow is not restored without its roles either (that would drop authored intent): when any persona is
       // not proved, it is left out with what to copy.
       const missing = personasNotIn(spec, declaration);

@@ -67,7 +67,7 @@ async function appRoleIdsFor(sdk, appUnique) {
 }
 
 /**
- * The managed download's view (lib/persona-restore.js): the same ids as appRoleIdsFor, read the strict way, because there the answer is not a check
+ * The managed download's view (engine/features/app/persona-restore.js): the same ids as appRoleIdsFor, read the strict way, because there the answer is not a check
  * but a value WRITTEN into the spec — a role missing from it becomes `appAccess: false`, and a build from that spec dissociates the role from the app.
  * So the rows come through collectionRows (every page, a malformed or refused answer an error) and every row must name a role by a GUID; anything
  * less is { ok: false, reason }, never a shorter list. appRoleIdsFor keeps its lenient contract for verify, where a short list fails safe.

@@ -1,7 +1,7 @@
 'use strict';
 // Security roles over a workflow wire (helpers/workflow-wire.js): `withRoles(wire)` replaces `wire.request` with one that
 // serves the role, privilege and metadata requests the REAL vendored SDK (createPersonaRole, addEntityPrivilegesToRole,
-// getEntityPrivileges) and the download's persona proof (lib/persona-restore.js) send, and hands every other request to the
+// getEntityPrivileges) and the download's persona proof (engine/features/app/persona-restore.js) send, and hands every other request to the
 // wire as before. Install it BEFORE any SDK is made over the wire: the client captures `wire.request` when it is made.
 // Every request it serves is recorded in `wire.log` too, so a test that pins the writes of a run sees the role writes.
 //

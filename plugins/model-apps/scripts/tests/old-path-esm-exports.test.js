@@ -18,7 +18,6 @@ const RELEASED = {
   'scripts/host/build-writer/binding-groups.js': ['openBuildBindingGroups', 'protectedConfigurationInPlay'],
   'scripts/host/build-writer/run.js': ['runSdkBuildPhases'],
   'scripts/host/build-writer/steps.js': ['BUILD_STEPS', 'driveBuildSteps'],
-  'scripts/lib/build-writer/run-feature-state.js': ['setupFeatureState'],
   'scripts/host/managed-feature-contract.js': ['CREATION_RECORD_UNSETTLED', 'LAYER_READER_MISSING', 'PUBLICATION_REFUSED', 'PUBLICATION_SETTLE_DELAYS_MS', 'PUBLICATION_UNCONFIRMED', 'PUBLICATION_UNVERIFIED',
     'WORKFLOW_EDIT_REFUSED', 'WORKFLOW_EFFECT_FULFILLED', 'attemptProvenUnsent', 'confirmUncertainPublication', 'createAnswered', 'createAttemptSendObserver', 'dataverseErrorCode',
     'editSwitchRequired', 'existingRowDispatches', 'notStartedAnswer', 'publishAnswerProvesPublication', 'publishManagedScope', 'receiptOwns', 'receiptRefused', 'rowsCreatedByAttempt',
@@ -78,8 +77,6 @@ const RELEASED = {
     'readOnlyCapture', 'resumableCreate', 'rootCreateAcknowledged', 'storeFileName'],
   'scripts/host/record-lease.js': ['LEASE_ATTEMPTS', 'LEASE_WAIT_MS', 'withRecordLease'],
   'scripts/lib/publication-barrier.js': ['createPublicationBarrier', 'createWithholdAllBarrier', 'describeWithheld', 'describeWithheldApp'],
-  'scripts/lib/publication-permits.js': ['permitFacets', 'permitFor', 'permitRecord'],
-  'scripts/lib/persona-restore.js': ['JOB_NAME', 'createPersonaProver'],
   'scripts/host/managed-fragments.js': ['FRAGMENTS_FORMAT', 'FRAGMENTS_KIND', 'fragmentsText', 'settleFragments', 'stubPersona', 'stubWebResource'],
   'scripts/host/declared-form-io.js': ['committedUnits', 'readLiveForm', 'readManagedFormFile', 'readVerifyManifest', 'restoreManagedForms'],
   'scripts/host/declared-view-io.js': ['restoreManagedViews', 'viewDeclarationFromLive'],
@@ -163,7 +160,6 @@ const ORDER = {
     'themeReadView', 'ambientThemeReads', 'ambientThemeRunFor', 'themeRunsOver', 'THEME_BASES', 'isReadIncomplete', 'assertThemeIdentityConstraint',
     'readThemeSettingIdentity', 'READ_INCOMPLETE', 'IDENTITY_UNPROVEN', 'MAX_PAGES', 'THEME_SETTING', 'HEADER_SETTING', 'KEY_ATTRIBUTES'],
   'scripts/lib/publication-barrier.js': ['createPublicationBarrier', 'createWithholdAllBarrier', 'describeWithheld', 'describeWithheldApp'],
-  'scripts/lib/publication-permits.js': ['permitRecord', 'permitFor', 'permitFacets'],
   'scripts/host/verify-spec.js': ['verifySpec', 'hasElement', 'subareaHasDashboard', 'subareaDashboardHasLauncher', 'liveNavEntries', 'subareaHasGenPage', 'appShellReferencesPage',
     'layoutColumnNames', 'parseFetchXml', 'notesHostInspector'],
   'scripts/host/configuration-artifacts.js': [
@@ -271,7 +267,6 @@ const SHAPES = {
   },
   'scripts/host/build-writer/run.js': { runSdkBuildPhases: '8/call/runSdkBuildPhases' },
   'scripts/host/build-writer/steps.js': { BUILD_STEPS: 'object', driveBuildSteps: '3/call/driveBuildSteps' },
-  'scripts/lib/build-writer/run-feature-state.js': { setupFeatureState: '1/new/setupFeatureState' },
   'scripts/host/genpage-sdk.js': {
     GUID_RE: 'object', PRE_WRITE_REFUSALS: 'object', configJson: '1/new/configJson', contentFingerprint: '1/new/contentFingerprint', dataSourcesOf: '1/new/dataSourcesOf',
     describeDivergence: '2/new/describeDivergence', draftOf: '1/new/draftOf', entityTablesOfSiteMap: '1/new/entityTablesOfSiteMap', genPagesOfSiteMap: '1/new/genPagesOfSiteMap',
@@ -308,7 +303,6 @@ const SHAPES = {
     createPublicationBarrier: '0/call/createPublicationBarrier', createWithholdAllBarrier: '1/call/createWithholdAllBarrier',
     describeWithheld: '1/new/describeWithheld', describeWithheldApp: '1/new/describeWithheldApp',
   },
-  'scripts/lib/publication-permits.js': { permitFacets: '2/new/permitFacets', permitFor: '4/new/permitFor', permitRecord: '1/new/permitRecord' },
   'scripts/host/verify-spec.js': {
     appShellReferencesPage: '2/new/appShellReferencesPage', hasElement: '3/new/hasElement', layoutColumnNames: '1/new/layoutColumnNames', liveNavEntries: '1/new/liveNavEntries',
     notesHostInspector: '3/new/notesHostInspector', parseFetchXml: '1/new/parseFetchXml', subareaDashboardHasLauncher: '2/new/subareaDashboardHasLauncher',
@@ -375,7 +369,6 @@ const SHAPES = {
 const ASYNC = {
   'scripts/host/build-writer/run.js': ['runSdkBuildPhases'],
   'scripts/host/build-writer/steps.js': ['driveBuildSteps'],
-  'scripts/lib/build-writer/run-feature-state.js': [],
   'scripts/host/genpage-sdk.js': ['readTurnRecord'],
   'scripts/host/app-component-scope.js': [],
   'scripts/lib/configuration-transport.js': [],
@@ -383,7 +376,6 @@ const ASYNC = {
   'scripts/host/managed-bindings.js': [],
   'scripts/host/record-lease.js': [],
   'scripts/lib/publication-barrier.js': [],
-  'scripts/lib/publication-permits.js': [],
   'scripts/host/verify-spec.js': ['verifySpec'],
   'scripts/host/configuration-artifacts.js': [
     'applyConfiguration', 'applyConnectionReferences', 'applyCustomApis', 'applyDuplicateRules', 'applyEnvironmentVariables', 'applySolutionVersion',

@@ -29,7 +29,7 @@
 // A declared form's handler library the spec does not declare is downloaded with the form, as an `external` web resource, when it is
 // this publisher's own unmanaged script (host/declared-form-io.js libraryEntry; `managedForms.libraries`).
 // A persona a declared flow's securityRoles name that the downloaded spec lacks is read from its role and written into personas[] only
-// when a rebuild provably leaves that role exactly as it is (lib/persona-restore.js; `managedBpfs.personas`).
+// when a rebuild provably leaves that role exactly as it is (engine/features/app/persona-restore.js; `managedBpfs.personas`).
 // A declared view (views[].reconcile "declared") a stable build (createIdentity "stable-v1") created, settled and still proves is
 // written into views[] as a declaration inverted from the row, pinned to its id, only when it compiles back to the row exactly and
 // the build's planner answers noChange for it (host/declared-view-io.js; `managedViews`), and is then no longer named as left out;

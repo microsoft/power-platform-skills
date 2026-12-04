@@ -1,5 +1,5 @@
 'use strict'; // @test area=download layer=unit kind=pin
-// The declared read and write-back modules (lib/declared-{form,view,chart,dashboard,rule,bpf}-io.js, lib/persona-restore.js,
+// The declared read and write-back modules (lib/declared-{form,view,chart,dashboard,rule,bpf}-io.js, engine/features/app/persona-restore.js,
 // host/managed-fragments.js, host/managed-restore-report.js), pinned at their old paths against answers recorded from the code
 // before it moved into the engine (fixtures/declared-io-pins.json): what each old path exports and the shape of each export, the
 // pure answers over malformed inputs, every restore over a scripted SDK (its calls, its answer and the spec it leaves), the store
@@ -109,11 +109,13 @@ const dashboardIo = require('../host/declared-dashboard-io.js');
 const ruleIo = require('../host/declared-rule-io.js');
 const bpfIo = require('../host/declared-bpf-io.js');
 const fragments = require('../host/managed-fragments.js');
-const personaRestore = require('../lib/persona-restore.js');
+const personaRestore = require('../../engine/features/app/persona-restore.js');
 formIo.readManagedFormFile = realReader;
-// The shapes are recorded under each module's old name; a module since moved from scripts/lib to scripts/host is read there.
+// The shapes are recorded under each module's old name; a module since moved from scripts/lib to scripts/host is read there, and
+// one whose old path was a pure re-export, since removed, is read from the engine module it re-exported (the same names, in order).
 const HOST = path.join(__dirname, '..', 'host');
-const at = (name) => (fs.existsSync(path.join(LIB, `${name}.js`)) ? path.join(LIB, `${name}.js`) : path.join(HOST, `${name}.js`));
+const REMOVED = { 'persona-restore': path.join(__dirname, '..', '..', 'engine', 'features', 'app', 'persona-restore.js') };
+const at = (name) => REMOVED[name] || (fs.existsSync(path.join(LIB, `${name}.js`)) ? path.join(LIB, `${name}.js`) : path.join(HOST, `${name}.js`));
 for (const name of OLD_PATHS) shapes[name] = shapes[name] || shapeOf(require(at(name)));
 
 test('the old paths export the same names, kinds, lengths and property shapes', () => {
