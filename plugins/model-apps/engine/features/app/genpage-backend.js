@@ -97,7 +97,7 @@ function createGenpageBackend(host) {
   // The error of a write the service REFUSED with a throttle every time it was sent, or whose next wait did not fit what is left of the run's budget — the one page-write error that does not say `transient: false`. Nothing was
   // written: a request the service declines to start commits nothing, and the page's id (a create) and the turn's identity (an update) were fixed before the first send, so a run again sends the same page, never a second one.
   // What refused it is the service's load, which a run again a little later may find lifted, so the build is left to read the failure itself — the status 429 it carries, and the SDK's own error kept as the cause
-  // (lib/retry-policy.js) — and run the phase again, as it does for every failure that is the service's to say. What the last answer ASKED travels with it — `retryAfterMs`, and `retryNotBefore`, the moment on the backend's
+  // (host/retry-policy.js) — and run the phase again, as it does for every failure that is the service's to say. What the last answer ASKED travels with it — `retryAfterMs`, and `retryNotBefore`, the moment on the backend's
   // clock before which nothing may be sent — so the layer that runs the build again waits for that and not for its own, shorter, backoff (build-model-app.js, via throttleAskOf).
   function throttledError(message, props = {}) {
     const { cause, ...rest } = props;

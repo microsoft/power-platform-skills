@@ -1,6 +1,6 @@
 'use strict';
 // How a result that reports a failure by value carries the failure itself. Pure and free of Node: the read (the sitemap reads of
-// engine/features/app/sitemap-pages.js) attaches its failures with it, and lib/retry-policy.js, whose `retryFrom` reads the cause back,
+// engine/features/app/sitemap-pages.js) attaches its failures with it, and host/retry-policy.js, whose `retryFrom` reads the cause back,
 // re-exports it for the build.
 
 // A result that reports a failure BY VALUE (`{ ok: false, error: '…' }`, `{ kind: 'failed', detail: '…' }` — a listing never throws) flattens the failure to a string, and a string holds the SDK's url and

@@ -2799,7 +2799,7 @@ test('a key that could not wait for the length fails the way the length step fai
   }
 });
 
-// The stop is a halt raised around the failure of the length step (retry: retryPolicyFor(…), lib/retry-policy.js), so the build's retry judges that failure and never the halt's own
+// The stop is a halt raised around the failure of the length step (retry: retryPolicyFor(…), host/retry-policy.js), so the build's retry judges that failure and never the halt's own
 // words: they name the key, and a key's schema name can hold a word the retry once looked for in a message.
 test('a key that could not wait for the length is judged by the failure of the length step, never by its own words: a key named like a lock, over a length the platform refused, is not run again', async () => {
   const { isTransientHalt } = require('../build-model-app.js');
@@ -3030,7 +3030,7 @@ test('a length step that fails on its own stops the build at the key that waited
 
 // The engine's own requests — the read of the column's length, the read of which table answers to a name and the update that pays a carried length (readTextColumn,
 // readTableIdentity, updateTextColumnLengthById: the last two address the table and the column by their ids) — fail as the engine's error around the answer (statusError),
-// and the answer's OData `error.code` rides on it to the build's retry (lib/retry-policy.js), as it rides on the SDK's ConnectionError for the first attempt's update
+// and the answer's OData `error.code` rides on it to the build's retry (host/retry-policy.js), as it rides on the SDK's ConnectionError for the first attempt's update
 // (the SDK's own updateColumn). A condition the service names by its code is run again whatever the status; any other status is final, whatever the answer's words say.
 // Here the first attempt's update is refused with a 503 — the key that waited for it stops that attempt, and the retry is handed the debt — and the retry's update, the
 // engine's own request, gets the answer under test.

@@ -165,7 +165,7 @@ function reportTablePush(result, label, warn, checked) {
   return result;
 }
 
-// ONE way the build publishes a table, and tells commandStates' observer (lib/command-state-run.js createCommandStatePublicationObserver)
+// ONE way the build publishes a table, and tells commandStates' observer (host/command-state-run.js createCommandStatePublicationObserver)
 // what it published, so a table publication can no longer be added that the observer never hears about: every PublishXml of
 // sdk-build.js that can name a table goes through a member of this (the contract test in command-state-publication-build.test.js reads
 // this file and fails on one that does not; only the app's own publish, whose request names no table, is outside it).

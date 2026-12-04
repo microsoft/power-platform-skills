@@ -262,7 +262,7 @@ test('old and new factory: a token the process obtained is taken out of a stored
     require('./lib/output-redaction.js').noteToken(TOKEN);
     const { withVendoredCompiler, SdkError } = require('./lib/maker-sdk.js');
     const { guardWorkspaceStorage } = require('./lib/output-redaction.js');
-    const { keepSensitiveConfigurationInMemory } = require('./lib/workspace-configuration-memory.js');
+    const { keepSensitiveConfigurationInMemory } = require('./host/workspace-configuration-memory.js');
     const run = async (wrap) => {
       const written = [];
       const own = { getRoot: () => null, async writeTextAtomic(key, text) { written.push([key.join('/'), text]); }, async readText() { return null; } };

@@ -18,7 +18,7 @@ const OBSERVED = Object.freeze([
   'lib/apply-snapshot-store.js',
   'lib/configuration-create-guard.js',
   'host/deployed-baseline.js',
-  'lib/content-hash.js',
+  'host/content-hash.js',
   'lib/sdk-build.js',
   'host/node-transport.js',
   'lib/dataverse-auth.js',

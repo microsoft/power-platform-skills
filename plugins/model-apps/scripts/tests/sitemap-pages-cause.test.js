@@ -2,7 +2,7 @@
 // engine/features/app/sitemap-pages.js reports a read that failed BY VALUE ({ ok: false, reason, detail } and { ok: false, error }), as a check that decides whether the build may go on has to be able to tell "the app is not
 // there" from "the service did not answer". The words of such a result are the error's message, which opens with the url the SDK asked — where what the maker named can be — so a caller that has to decide
 // whether to run the build again must not read them. The error itself rides along as `cause`, not enumerable: the result prints and compares as it always did, and the halt raised around it decides from the
-// error's structure (lib/retry-policy.js: its HTTP status, its type).
+// error's structure (host/retry-policy.js: its HTTP status, its type).
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { fetchSitemap, fetchAppsForPages } = require('../../engine/features/app/sitemap-pages.js');

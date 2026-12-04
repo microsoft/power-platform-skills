@@ -1,6 +1,6 @@
 'use strict';
 // The web-resource vectors: what the build's declared web-resource reconcile (engine/features/web-resources/web-resource-reconcile.js) and the content
-// comparison behind its reuse line and verify's check (lib/web-resource-content.js) answer, for every decision they make. These
+// comparison behind its reuse line and verify's check (host/web-resource-content.js) answer, for every decision they make. These
 // modules CREATE and UPDATE web resources in a user's environment and decide "changed / unchanged" by comparing bytes, so the
 // vectors record every request they send (each GET path, each createWebResource / updateWebResource call with its whole body),
 // every plan and result, and every receipt they note or clear.

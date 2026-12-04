@@ -429,7 +429,7 @@ for (const [what, answer, words] of [
 }
 
 // A failure of the SDK's own read of the template list. The build runs this attempt again, by itself, for a failure the SERVICE calls transient — a throttle (429), a service that is down or overloaded
-// (503), a connection that was reset — and reads that from the errors along the halt's causes (lib/retry-policy.js, judgeFailure). The SDK's read is the one read of the list, and its error is the halt's
+// (503), a connection that was reset — and reads that from the errors along the halt's causes (host/retry-policy.js, judgeFailure). The SDK's read is the one read of the list, and its error is the halt's
 // own cause: a ConnectionError that carries the status, or the reset, so the chain says what the service said. The read is scripted to fail once and then to answer, so that a second attempt can finish.
 const refusedWith = (status, message) => ({ status, headers: {}, body: { error: { message } } });
 const connectionReset = () => Object.assign(new Error('Request failed: read ECONNRESET'), { code: 'ECONNRESET' });

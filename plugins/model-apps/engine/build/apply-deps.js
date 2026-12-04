@@ -115,7 +115,7 @@ function engineBuildDeps(built, run, given) {
   const pages = (o) => !o.phases || o.phases.includes('pages');
   // The first lease that fails to open is final for the root (build-root.js withAttempt): its work never ran, and the root refuses every
   // later lease. So that failure ends the build as it is: never retried however transient it looks (`transient: false` on the error that
-  // carries it, lib/retry-policy.js judgeFailure), since a retry would ask a root that refuses it and report only that refusal. The carrier keeps
+  // carries it, host/retry-policy.js judgeFailure), since a retry would ask a root that refuses it and report only that refusal. The carrier keeps
   // the original's own fields (its phase, status, next step) for whatever reports it; a transient status among them is safe, since an
   // explicit `transient: false` decides before any status is read.
   // The carriers of those refusals are kept (`unopened`), so a halt that is one settles nothing (settleHalt): a failure inside a lease

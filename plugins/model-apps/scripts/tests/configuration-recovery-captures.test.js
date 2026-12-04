@@ -29,7 +29,7 @@ const LIBRARY = [
   'scripts/lib/dataverse-auth', 'scripts/lib/app-spec', 'engine/contract/app-unique-name', 'scripts/lib/app-operation-lease',
   'engine/support/readonly-operations', 'engine/managed/system-solutions', 'scripts/lib/configuration-artifacts',
   'scripts/lib/configuration-create-bindings', 'scripts/lib/configuration-create-plan', 'scripts/lib/configuration-create-state',
-  'scripts/lib/configuration-create-recovery', 'scripts/lib/configuration-create-guard', 'scripts/lib/workspace-configuration-memory',
+  'scripts/lib/configuration-create-recovery', 'scripts/lib/configuration-create-guard', 'scripts/host/workspace-configuration-memory',
   'engine/support/unsynced-edits', 'engine/transport/sdk-lifetime', 'scripts/lib/maker-sdk', 'scripts/host/node/workspace-upgrade',
   'scripts/lib/sdk-http-client', 'scripts/host/node-transport',
 ];

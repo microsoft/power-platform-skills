@@ -17,7 +17,7 @@
 //   - readText is Node's fs.readFileSync(file, 'utf8') (helpers/state-ports-contract.js, engine/tests/port-conformance/writer-files.js):
 //     a byte order mark and line ends kept, each ill-formed UTF-8 subpart one U+FFFD, a lone surrogate written in a text read back as
 //     U+FFFD (Node writes it as EF BF BD), and a name that is not there, or a folder, failing with Node's code and message;
-//   - appSource takes '/' and '\' alike as separators, as lib/app-source-path.js does on every host, and refuses with its messages.
+//   - appSource takes '/' and '\' alike as separators, as host/app-source-path.js does on every host, and refuses with its messages.
 // It loads in a hosted realm too (engine/tests/helpers/hosted-realm.js): it reaches no Node global, and a realm caller hands its own
 // `url` port, so the Node one (scripts/host/node/url.js) is required only when none is given.
 const { isAppSourcePath } = require('../../../engine/contract/app-source-path.js');
@@ -31,7 +31,7 @@ const notFound = (p) => failure('ENOENT', `ENOENT: no such file or directory, '$
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
 const bytesOf = (stored) => (typeof stored === 'string' ? encodeUtf8(stored) : ownedCopy(stored));
 const textOf = (stored) => (typeof stored === 'string' ? stored.replace(LONE_SURROGATE, '\uFFFD') : decodeUtf8(stored, UTF8_MODES.REPLACE));
-// The app source refusals, worded as lib/app-source-path.js resolveAppSource words them.
+// The app source refusals, worded as host/app-source-path.js resolveAppSource words them.
 const APP_SOURCE_INVALID = 'must be an app-folder-confined relative path (no parent escape, rooted or drive path, or alternate stream)';
 
 function createMemoryStatePorts(root = '/memory', { url } = {}) {

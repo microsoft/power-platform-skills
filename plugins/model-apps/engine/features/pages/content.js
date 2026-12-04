@@ -11,7 +11,7 @@ const { decodeUtf8Fatal } = require('../../pages/utf8.js');
 
 const defaultSha256 = (text) => require('../../support/sha256.js').sha256Hex(text);
 
-// An error that must never be answered by trying again. The build re-runs a whole phase when a failure looks transient (isTransientHalt in build-model-app.js, by the rule of lib/retry-policy.js), and an error that says
+// An error that must never be answered by trying again. The build re-runs a whole phase when a failure looks transient (isTransientHalt in build-model-app.js, by the rule of host/retry-policy.js), and an error that says
 // `transient: false` — on itself or anywhere along its causes — is never run again, whatever its text quotes (the page's name is the maker's: "SQL Timeouts", "Concurrent Deletes"). So every error a page write raises says
 // so. A write that failed for a known reason would only fail again, and one whose outcome is not
 // known must not be sent by a re-run that does not know it: a create would mint a second page beside the first one if it landed,

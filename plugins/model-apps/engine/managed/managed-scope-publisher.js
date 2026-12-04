@@ -118,7 +118,7 @@ function createManagedTablePublisher({ publishManagedScope }, { store, barrier, 
               // Never `definiteNoStart`: an answer, or the lack of one, is not proof the publish never started.
               if (!wired) handed = true; // wired, only the permit's dispatch mark tells it (scoped), never this entry
               const words = typeof sayRefusal === 'function';
-              // The answer's status and code ride on the error, unprinted, so the stop can say a customization lock refused it (lib/retry-policy.js lockRefusalText).
+              // The answer's status and code ride on the error, unprinted, so the stop can say a customization lock refused it (host/retry-policy.js lockRefusalText).
               const r = await publishTablesXml(client, [table], { facts: true });
               if (!r.ok) throw withPublishAnswer(Object.assign(new Error((words ? sayRefusal(r) : r.reason) || `the publish of table ${table} was refused`), { code: 'publish-failed' }), r.facts);
             }),

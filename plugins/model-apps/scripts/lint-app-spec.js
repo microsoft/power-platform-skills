@@ -47,7 +47,7 @@ const USAGE = 'Usage: node lint-app-spec.js --spec @<path-to-app-spec.json> [--p
 // Pure core: spec in, report out. Exported so tests can assert the contract without spawning a process or writing fixture files
 // to disk. The report itself is the engine's (engine/features/app/lint-report.js, the `spec.lint` operation); this binds it to
 // what Node knows — this plugin's version and Node's URL parser (lib/app-spec.js facts) and the app folder on disk
-// (lib/content-hash.js) — synchronously, as callers of this function have always had it.
+// (host/content-hash.js) — synchronously, as callers of this function have always had it.
 //
 // `profile` defaults to `plan`, not `deploy`; see the report module for why, and for why an empty value is refused.
 function lintSpec(rawSpec, opts) {

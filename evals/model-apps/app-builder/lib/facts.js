@@ -39,7 +39,7 @@ const { entityFromMetadata, parseDownloadedPages, assignPageKeys, nodeReadServic
 const hydrateSpec = (read) => hydrateWith(read, nodeReadServices());
 const { unescapePacName } = pluginLib('genpage-sdk.js');
 const { classifyChanges } = pluginEngine('build/changed-only/classify.js');
-const { annotateContentHashes, pageSourceFileErrors } = pluginLib('content-hash.js');
+const { annotateContentHashes, pageSourceFileErrors } = pluginHost('content-hash.js');
 const { makeEnvelope, markEligible, parseEnvelope, serializeEnvelope, isFastPathEligible } = pluginLib('apply-snapshot.js');
 
 // Retain the legacy optional resolver path for older plugin checkouts. The current verifier also

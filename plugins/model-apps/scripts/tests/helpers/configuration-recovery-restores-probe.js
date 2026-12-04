@@ -20,6 +20,7 @@ const path = require('node:path');
 const PLUGIN = path.resolve(__dirname, '..', '..', '..');
 const ENTRY = path.join(PLUGIN, 'scripts', 'configuration-recovery.js');
 const lib = (name) => require(path.join(PLUGIN, 'scripts', 'lib', `${name}.js`));
+const host = (name) => require(path.join(PLUGIN, 'scripts', 'host', `${name}.js`));
 
 async function main() {
   const V = require('./configuration-fold-vectors.js');
@@ -61,7 +62,7 @@ async function main() {
     ...realTable,
     'custom-api': Object.defineProperty({ ...realTable['custom-api'] }, 'bindingKind', { enumerable: true, get: () => (draftKindChanged ? 'probe-changed-kind' : realDraftKind) }),
   };
-  const memory = lib('workspace-configuration-memory');
+  const memory = host('workspace-configuration-memory');
   const realLegacy = memory.legacyConfigurationArtifacts;
   let armLegacy = false;
   memory.legacyConfigurationArtifacts = (...args) => {

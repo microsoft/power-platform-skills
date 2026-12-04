@@ -165,7 +165,7 @@ function ownCopy(bytes) {
 function setupPageCreation(pagesRun) {
   const { spec, opts, provision, phases, sol, runner, unconfirmedWebResources, solutionMembers, genpage, appUnique, resumeIds, resumeSent, keyToId } = pagesRun;
   // The page creation records, the read of a page's source and its hash come from the writer's ports (engine/ports/writer.js): on Node
-  // `files.appSource` is lib/app-source-path.js resolveAppSource, `files.readBytes` fs.readFileSync and `hash.sha256Hex` the library's
+  // `files.appSource` is host/app-source-path.js resolveAppSource, `files.readBytes` fs.readFileSync and `hash.sha256Hex` the library's
   // sha256, the calls this made itself before — so the bytes read, and the hash recorded as the source sent, are the same.
   // The page readers are taken first (takePageReader), before the other ports are read and before any source is read or hashed.
   const readers = { pageViews: takePageReader(pagesRun) };

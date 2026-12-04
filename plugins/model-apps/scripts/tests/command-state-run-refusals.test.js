@@ -1,7 +1,7 @@
 'use strict'; // @test area=genpage layer=root kind=behaviour
 // The command-state writer's refusals that the build tests do not reach: a run with no usable transport, a row the platform says does not
 // exist, and a retry of the build that finds a row holding its flags after an earlier attempt's write got no usable answer. Each drives
-// lib/command-state-run.js through its own steps against the fake org (helpers/command-state-org.js), reached through the real raw client
+// host/command-state-run.js through its own steps against the fake org (helpers/command-state-org.js), reached through the real raw client
 // and the feature's transport, the way command-state-outcomes.test.js does.
 const test = require('node:test');
 const assert = require('node:assert');

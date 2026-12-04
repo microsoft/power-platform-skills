@@ -4,7 +4,7 @@
 // Scripted service answers and local faults are given to the vendored SDK bundle behind the compat entry. The SDK answers a push
 // with a typed outcome; the adapter maps it back to the result the plugin reads. Each scenario pins what the entry point resolves
 // with or throws, how many times the write went on the wire (the plugin's own HTTP client decides re-sends), what the build would
-// do with it (host/push-outcome.js and lib/retry-policy.js), and the richer facts carried beside it.
+// do with it (host/push-outcome.js and host/retry-policy.js), and the richer facts carried beside it.
 //
 // Until 2.30.0 every scenario also ran on the bundle vendored before it, which answered no typed outcome. A test named "deliberate
 // change — … today …; newer …" records a change the adapter's table made against that bundle; the newer side is what it pins now.

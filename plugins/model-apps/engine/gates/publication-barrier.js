@@ -804,7 +804,7 @@ function barrierOver(everything, host) {
     return null;
   }
 
-  // The 409 a pinned create is refused with, before the transport: a final status (lib/retry-policy.js), so the client
+  // The 409 a pinned create is refused with, before the transport: a final status (host/retry-policy.js), so the client
   // does not send it again, and the attempt send observer inside the gate never counts it as dispatched.
   function refusePin(pin, what) {
     pin.refused = true;

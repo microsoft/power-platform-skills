@@ -237,7 +237,7 @@
     1
    ],
    [
-    "lib/content-hash.js#appSourceFileErrors",
+    "host/content-hash.js#appSourceFileErrors",
     "guard",
     "bare",
     1
@@ -1282,7 +1282,7 @@
     1
    ],
    [
-    "lib/content-hash.js#appSourceFileErrors",
+    "host/content-hash.js#appSourceFileErrors",
     "guard",
     "bare",
     1
@@ -2093,7 +2093,7 @@
     1
    ],
    [
-    "lib/content-hash.js#annotateContentHashes",
+    "host/content-hash.js#annotateContentHashes",
     "import",
     "bare",
     1
@@ -2424,7 +2424,7 @@
     1
    ],
    [
-    "lib/content-hash.js#appSourceFileErrors",
+    "host/content-hash.js#appSourceFileErrors",
     "guard",
     "bare",
     1
@@ -3085,7 +3085,7 @@
     1
    ],
    [
-    "lib/content-hash.js#appSourceFileErrors",
+    "host/content-hash.js#appSourceFileErrors",
     "guard",
     "bare",
     1
@@ -3536,7 +3536,7 @@
     1
    ],
    [
-    "lib/content-hash.js#appSourceFileErrors",
+    "host/content-hash.js#appSourceFileErrors",
     "guard",
     "bare",
     1
@@ -4131,7 +4131,7 @@
     1
    ],
    [
-    "lib/content-hash.js#appSourceFileErrors",
+    "host/content-hash.js#appSourceFileErrors",
     "guard",
     "bare",
     1

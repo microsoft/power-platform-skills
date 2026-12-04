@@ -347,13 +347,13 @@ function fail(code, message, detail) {
 }
 
 /**
- * The build halt for a command-state refusal or unknown outcome: never retried automatically (lib/retry-policy.js RETRY.NEVER), with its code
+ * The build halt for a command-state refusal or unknown outcome: never retried automatically (host/retry-policy.js RETRY.NEVER), with its code
  * and the CommandStateError as its cause. Any other error is returned as it is.
  */
 function commandStateHalt(error, phase) {
   if (!(error instanceof CommandStateError)) return error;
   // Loaded only when a halt is made, so a dry run or a run that succeeds never loads them (the transport's halt and retry policy, which
-  // lib/entity-provision.js and lib/retry-policy.js re-export as these very values).
+  // lib/entity-provision.js and host/retry-policy.js re-export as these very values).
   const { BuildHalt } = require('../../transport/halt.js');
   const { RETRY } = require('../../transport/retry-policy.js');
   const halt = new BuildHalt(`${error.code}: ${error.message}`, { phase, code: error.code, recoverable: false, retry: RETRY.NEVER, cause: error });

@@ -1,5 +1,5 @@
 'use strict';
-// What an App Spec states of a generative page's connector and Custom API bindings, and what a rebuild does with it (lib/page-bindings.js).
+// What an App Spec states of a generative page's connector and Custom API bindings, and what a rebuild does with it (host/page-bindings.js).
 //
 // A binding a page holds can carry more than the runtime reads: a connection id of the environment it was made in, a credential someone put in a connectors.json (genpage-upload.js takes any JSON array),
 // a property a later runtime adds — as a value, as a key, inside a URL. The spec is committed, reviewed and shared, so it states a list only WHOLE: every key one of the properties references/connectors.md and

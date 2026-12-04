@@ -24,7 +24,7 @@
 //   - the url port: lib/contract-host.js parseUrlFacts (WHATWG `URL`, read once into plain facts);
 //   - the token redaction: lib/output-redaction.js redactOutput — the access tokens this process obtained, taken out of every text the
 //     workspace storage is asked to write;
-//   - the leftover lister: lib/workspace-configuration-memory.js legacyCopyFolders — the sensitive folders of a workspace still holding
+//   - the leftover lister: host/workspace-configuration-memory.js legacyCopyFolders — the sensitive folders of a workspace still holding
 //     files an earlier plugin version wrote (names only, never content); the warning goes to stderr as every script's warnings do;
 //   - the client theme read policy (lib/app-theme-reads.js, scoped by each request's view), required only for a caller that asks for
 //     `themeReads` (the build and verify; the download takes the explicit route, engine/gates/session-root.js);

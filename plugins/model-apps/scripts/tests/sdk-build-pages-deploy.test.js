@@ -4415,7 +4415,7 @@ test('deploy: the automatic re-run publishes the page another writer published o
 
 // ── The build's retry reads the failure, not the words a maker chose ─────────────────────────────────────────────────────────────────────────────
 // A halt's message quotes what the maker named — a page, a workspace folder, a source file — and the build used to read it as if the service had said it: a page, folder or file whose name holds "SQL Timeout"
-// made a refusal no run could change run again, three more times, from the first phase. Each halt now declares what a run again may do (lib/retry-policy.js), and a failure it wraps is judged by its structure: the
+// made a refusal no run could change run again, three more times, from the first phase. Each halt now declares what a run again may do (host/retry-policy.js), and a failure it wraps is judged by its structure: the
 // status, the transport, the SDK's own types. These tests drive the REAL retry loop over the real pages phase, with the name in a path, in a file error's cause, and in a page's name, and count the runs.
 // halt-retry-policy.test.js holds every halt the build can raise against a table; the halts of the pages phase are held here, beside the page doubles.
 const LABEL_503 = 'SQL Timeout 503 try again later';

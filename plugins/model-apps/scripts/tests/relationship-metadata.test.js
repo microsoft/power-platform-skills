@@ -146,7 +146,7 @@ test('a 429 on the exact-name read is found:null with status 429', async () => {
   assert.ok(!c.paths.some((p) => p.includes('/EntityDefinitions(')));
 });
 
-// A read that failed is reported by value, and the halt raised around it (lib/entity-provision.js) hands the service's code to the build's retry (lib/retry-policy.js, serviceFailure's
+// A read that failed is reported by value, and the halt raised around it (lib/entity-provision.js) hands the service's code to the build's retry (host/retry-policy.js, serviceFailure's
 // `answered`): so the OData `error` of the answer rides along on the result — not enumerable, so a result prints and compares as it did — and only an object is one.
 test('a failed read carries the OData error of its answer, unseen: the exact-name read, its cast, and a candidate collection', async () => {
   const LOCKED = { code: '0x8004F064', message: 'Cannot start the requested operation [Update] because there is another [EntityCustomization] running at this moment.' };

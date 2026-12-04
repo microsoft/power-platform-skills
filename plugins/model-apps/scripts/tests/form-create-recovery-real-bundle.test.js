@@ -6,7 +6,7 @@
 // again, and marks its failure for the SDK as a lost create answer; the SDK then stops the push with
 // ARTIFACT_CREATE_OUTCOME_UNKNOWN, keeping the draft and naming the id, and reads nothing: an unpublished form's read cannot
 // prove the row is the one sent (an intervening unpublished edit can hide behind the same token). The build never runs that
-// stop again by itself (lib/retry-policy.js); the maker checks the id, and pins it (`forms[].formId`) when it is theirs.
+// stop again by itself (host/retry-policy.js); the maker checks the id, and pins it (`forms[].formId`) when it is theirs.
 //
 // A later DELIBERATE push of the kept draft sends the create once more at the same id, and then the SDK's existing rules
 // answer: the row absent → created; a genuine 412 "already exists" → with `createRecovery: 'adoptExact'` the row is read and,

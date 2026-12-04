@@ -3506,7 +3506,7 @@ test('appComponentEntities is best-effort — every failure path yields [] so do
 });
 
 // The engine's reader has no stderr: it hands each note to the `warn` it is given and refuses to run without one. The download's
-// export (the Node wrapper, lib/app-components.js) still writes each note as a WARNING line on stderr when handed none.
+// export (the Node wrapper, host/app-components.js) still writes each note as a WARNING line on stderr when handed none.
 test('appComponentEntities: the engine reader needs a warn; the exported one writes its notes to stderr as before', async () => {
   const failing = { dataverse: { get: async () => { throw new Error('layer read refused'); } }, queryRecords: async () => [] };
   const engine = require('../../engine/managed/app-components.js');

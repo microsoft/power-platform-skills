@@ -418,7 +418,7 @@ async function pagesPhase(callInputs, attemptState) {
             // too, but the page's own are kept when the spec has none (the SDK writes only what differs; pac stored whatever `--model` it was
             // sent, so a re-upload without one used to wipe a deployed page's model id to ""). A downloaded spec carries the model (pages[].model).
             // The connector and Custom API bindings go the same way, and only when the page states them: one it leaves out is the deployed page's own, and a list it states — `[]` too — replaces it. They are the spec's, which
-            // states each entry by the properties it can carry (lib/page-bindings.js), so the update reads them against the page's own entries (`specBindings`): a page that already holds what the spec states is not
+            // states each entry by the properties it can carry (host/page-bindings.js), so the update reads them against the page's own entries (`specBindings`): a page that already holds what the spec states is not
             // written, and an entry that is changed keeps what the spec could not state of it.
             // `caller: 'build'` words the advice for an UPDATE that may have landed: the build keeps no base marker, and reads every page again when it runs.
             const fields = { name: p.name, source: deployedBytes, prompt: p.prompt, agentMessage: p.agentMessage, dataSources: p.dataSources || [], model: p.model, ...statedPageBindings(p) };

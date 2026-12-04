@@ -16,7 +16,7 @@ class BuildHalt extends Error {
     this.recoverable = recoverable;
     this.cause = cause;
     if (retry !== undefined) {
-      if (retry !== RETRY.NEVER && retry !== RETRY.SERVICE) throw new TypeError(`BuildHalt: unknown retry policy ${JSON.stringify(retry)} (halt ${code}): use RETRY.NEVER or RETRY.SERVICE (lib/retry-policy.js)`);
+      if (retry !== RETRY.NEVER && retry !== RETRY.SERVICE) throw new TypeError(`BuildHalt: unknown retry policy ${JSON.stringify(retry)} (halt ${code}): use RETRY.NEVER or RETRY.SERVICE (host/retry-policy.js)`);
       this.retry = retry;
       if (retry === RETRY.NEVER) this.transient = false;
     }

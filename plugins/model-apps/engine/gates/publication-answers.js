@@ -19,7 +19,7 @@ function dashboardKey(id) {
 // lib/dataverse-auth.js: { statusCode, headers, body }). `nothingLeft`: every table it named is withheld,
 // so it would publish nothing — answered as an accepted publish of nothing (204). Otherwise the request
 // cannot be cut down (a publish of everything, a change set) and is refused with a status the build's
-// retry policy reads as final (409, lib/retry-policy.js), so it is never sent again in this run.
+// retry policy reads as final (409, host/retry-policy.js), so it is never sent again in this run.
 function withheldAnswer(nothingLeft, message) {
   if (nothingLeft) return { statusCode: 204, headers: {}, body: '' };
   return {
@@ -30,7 +30,7 @@ function withheldAnswer(nothingLeft, message) {
 }
 
 // What a send permit answers a publish request it refuses because the request does not publish exactly the permit's
-// scope: a final status (409, lib/retry-policy.js), so the client does not send it again.
+// scope: a final status (409, host/retry-policy.js), so the client does not send it again.
 function refusedAnswer(message) {
   return {
     statusCode: 409,

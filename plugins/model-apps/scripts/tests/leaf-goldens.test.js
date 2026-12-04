@@ -63,15 +63,15 @@ async function nodeProof() {
 async function nodeAnswers() {
   return {
     hash: V.hashVectors(require('../../engine/support/hash.js')),
-    contentHash: V.contentHashVectors(lib('content-hash')),
+    contentHash: V.contentHashVectors(host('content-hash')),
     appSpecVersions: await withManifest((hostFor) => V.appSpecVersionVectors(hostFor, require('../../engine/contract/app-spec.js'))),
     commandState: V.commandStateVectors(host('command-state-contract')),
     aiProof: await nodeProof(),
     cultures: V.cultureVectors(host('lcid-cultures')),
     featureFlags: V.featureFlagVectors(lib('feature-flags')),
     node: V.nodeVectors({
-      hash: require('../../engine/support/hash.js'), contentHash: lib('content-hash'), appSpec: lib('app-spec'), commandState: host('command-state-contract'), featureFlags: lib('feature-flags'),
-      appComponents: lib('app-components'), aiAppSettings: lib('ai-app-settings'), lcidCultures: host('lcid-cultures'),
+      hash: require('../../engine/support/hash.js'), contentHash: host('content-hash'), appSpec: lib('app-spec'), commandState: host('command-state-contract'), featureFlags: lib('feature-flags'),
+      appComponents: host('app-components'), aiAppSettings: lib('ai-app-settings'), lcidCultures: host('lcid-cultures'),
     }),
   };
 }

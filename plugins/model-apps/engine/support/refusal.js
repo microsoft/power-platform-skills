@@ -1,5 +1,5 @@
 'use strict';
-// The build's deterministic refusal, moved unchanged out of lib/retry-policy.js (which re-exports both): a module that only refuses —
+// The build's deterministic refusal, moved unchanged out of host/retry-policy.js (which re-exports both): a module that only refuses —
 // the phase list (support/stages.js), read by every entry script — takes it from here without loading the retry policy and the HTTP
 // client the policy reads answers through.
 

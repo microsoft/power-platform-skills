@@ -60,7 +60,7 @@ test('the library binds the engine run to Node\'s parser and re-exports every ot
 });
 
 // Node learns a CommonJS module's named exports by reading its source, not by running it, so an ES-module importer of the old path
-// (`import { createCommandStateRun } from '…/scripts/lib/command-state-run.js'`) finds only the names the binding writes out as plain
+// (`import { createCommandStateRun } from '…/scripts/host/command-state-run.js'`) finds only the names the binding writes out as plain
 // identifiers. The list is what the same import found in the released module before it moved.
 test('an ES-module importer of the library path finds every named export it found before the move', async () => {
   const { pathToFileURL } = require('node:url');

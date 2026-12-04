@@ -25,7 +25,7 @@ const contentOf = (options) => (options.contentBase64 !== undefined ? { contentB
 
 // The error a step stops with for such a row: the SDK's own words (which name the row, its id, why its publication is unconfirmed, and the SDK call
 // that recovers it), then the plugin's — what this build did with the row and what a run again does, which makes that call. Its code is the SDK's, so the
-// runner's halt carries it, and the SDK's error is its cause: the build's retry reads that as the wrapper it is (lib/retry-policy.js, CAUSE_WRAPPER_CODES),
+// runner's halt carries it, and the SDK's error is its cause: the build's retry reads that as the wrapper it is (host/retry-policy.js, CAUSE_WRAPPER_CODES),
 // judged by the failure the SDK's error carries, and run again when it carries none.
 // What a run again does is not the same at every site. The spec's web resources and the generated icon are written again by id whatever was published
 // (writeOwnedWebResource). The page manifest is first compared with its PUBLISHED copy, and written again only where that copy is not the content the run

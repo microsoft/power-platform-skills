@@ -42,7 +42,7 @@ const heldUnsettled = (barrier, logical) => barrier.withheld().some((w) => (w.bl
 // A failed enrichment whose receipt leaves views in doubt stops naming them: the SDK's own stop (e.g. WORKSPACE_MANIFEST_NOT_RECORDED,
 // "enrichDefaultViews changed workspace files, but their manifest update could not be confirmed") names no view, and a maker cannot
 // tell which ones to review. The SDK's error is never changed (it may be frozen, or held elsewhere): it is the cause of a stop with
-// the same code, its words and the views', and `transient: false` (lib/retry-policy.js reads it), so the write in doubt is never
+// the same code, its words and the views', and `transient: false` (host/retry-policy.js reads it), so the write in doubt is never
 // sent again. With no view in doubt (always, on a bundle without the facts) the error is answered as it was.
 function namingUnsettled(err, ids) {
   if (!ids.length) return err;

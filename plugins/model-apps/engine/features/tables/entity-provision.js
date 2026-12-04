@@ -273,7 +273,7 @@ function answerWhy(res) {
   return `HTTP ${res.status}${detail ? `: ${detail}` : ''}`;
 }
 
-// An answer that is not a success, as an error that carries what the SDK's own errors carry of it — made by serviceFailure (lib/retry-policy.js), the engine's maker of the plugin's
+// An answer that is not a success, as an error that carries what the SDK's own errors carry of it — made by serviceFailure (host/retry-policy.js), the engine's maker of the plugin's
 // words around a failure of the service: the status, and the OData `error` of the answer (`answered`, recorded only when the body has one as an object), e.g.
 //   HTTP 500  { "error": { "code": "0x80044151", "message": "SQL timeout expired." } }   ->   could not read the column's length (HTTP 500: SQL timeout expired.)
 // The build's retry reads them as it reads the same answer through the SDK's ConnectionError: a 429, 502, 503 or 504 is run again, and so is a condition the service names by
@@ -874,7 +874,7 @@ async function afterRefusedBatch(err, { provision, table, tableSchemaName, colum
 //   POST $batch (the columns of a new table)  HTTP 400, first change-set part  {"error":{"code":"0x80040216","message":"An unexpected error occurred."}}
 //   POST …/Attributes (one column)             HTTP 400                         {"error":{"code":"0x80040216","message":"An unexpected error occurred."}}
 //   POST /InsertStatusValue                    HTTP 400                         {"error":{"code":"0x80090457","message":"Component of type Entity with name  and id <id> does not exist."}}
-// Nothing retried them: a 400 is final to the HTTP client and to the build's own retry (lib/retry-policy.js), and neither code means "already
+// Nothing retried them: a 400 is final to the HTTP client and to the build's own retry (host/retry-policy.js), and neither code means "already
 // exists" (ALREADY_EXISTS_CODES). Both codes are generic, so neither is ever read as a success or as a condition to run the build again; a create
 // refused with one of them is sent again ONLY when all of these hold:
 //   - THIS attempt created the table (not a table that existed, not one found after a create whose answer was lost, not a later attempt);
@@ -1266,7 +1266,7 @@ function causeChain(err, maxDepth = 6) {
 // anything reads its words (KEY_OVER_SAME_COLUMNS).
 // Names and messages are the platform's reference:
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/web-service-error-codes
-// Lower case, because serviceCodeOf (lib/retry-policy.js) lower-cases what it reads: the platform writes a code in either case (the
+// Lower case, because serviceCodeOf (host/retry-policy.js) lower-cases what it reads: the platform writes a code in either case (the
 // reference spells 0x8004432B with a capital).
 const ALREADY_EXISTS_CODES = Object.freeze({
   // POST EntityDefinitions. Live-captured, the create of a table that exists (names replaced; the server's stack trace that follows cut):
@@ -2271,7 +2271,7 @@ async function keyMustWaitForShorterNameColumn({ provision, entity, logical, key
 // key is made as the key on any table the build found is, and the platform decides.
 //
 // That stop is retried when the step failed the way a build's retry rides out (a 429, a lock, a 503) and not otherwise: it is a halt
-// raised with the step's failure as its cause and the policy that failure gives (`retry: retryPolicyFor(…)`, lib/retry-policy.js), so the
+// raised with the step's failure as its cause and the policy that failure gives (`retry: retryPolicyFor(…)`, host/retry-policy.js), so the
 // build's check (isTransientHalt, build-model-app.js) judges the failure of the step — the status it carries (and the status the step
 // failed with, which the halt declares), the code of the service's answer, a reset, an explicit "never retry" — and never the halt's own
 // words or code. The retry then finds the length still owed (`owedLengths`), sets it, and asks for the key.
@@ -2288,7 +2288,7 @@ async function createWaitingKeys({ runner, sdk, provision }, waitingKeys, outcom
         ? `It ${room.provenTooLarge}`
         : `Set ${column} to ${asked} characters in Maker, or clear the cause above; running the build again may then create the key: ${room.condition}. ${room.uncertain} ${room.nextRun}`;
       // A halt, not an error with a code of its own: the build's retry takes an error's `code` for a refusal of that kind and reads nothing under it
-      // (lib/retry-policy.js), while a halt's code only names it. So the stop follows the step's failure, which it carries as its cause.
+      // (host/retry-policy.js), while a halt's code only names it. So the stop follows the step's failure, which it carries as its cause.
       const chain = causeChain(outcome.error);
       const status = chain.map((e) => e.statusCode || e.status).find(Boolean);
       const halt = new BuildHalt(

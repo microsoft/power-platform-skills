@@ -383,7 +383,7 @@ async function runChangedOnlyApplyHeld({ spec, opts, deps }) {
   if (deps.managedCreateGate && (decision.decision === 'fast' || decision.decision === 'noop')) {
     decision = { ...decision, decision: 'full', reason: PROTECTED_CONFIGURATION_FULL };
   }
-  // commandStates are applied only by a full build (lib/command-state-run.js commandStateMode): it reads every declared row and asks for
+  // commandStates are applied only by a full build (host/command-state-run.js commandStateMode): it reads every declared row and asks for
   // approval of what it finds, which the snapshot cannot stand in for — a row edited in the designer since leaves the spec unchanged.
   if (usesCommandStates(spec) && (decision.decision === 'fast' || decision.decision === 'noop')) {
     decision = { ...decision, decision: 'full', reason: COMMAND_STATES_FULL };

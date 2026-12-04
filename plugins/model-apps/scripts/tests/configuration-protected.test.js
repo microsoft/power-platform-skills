@@ -947,7 +947,7 @@ test('a workspace copy an earlier version left, which the SDK refuses, stops the
   const bundle = require('../lib/sdk-bundle.js');
   const { LEGACY_COPY_CODE } = require('../host/workspace-configuration-memory.js');
   // The refusal the workspace overlay raises at the SDK's first touch of a legacy copy it cannot prove clean
-  // (lib/workspace-configuration-memory.js): an overwrite fetch is refused the same way, so an overwrite approval
+  // (host/workspace-configuration-memory.js): an overwrite fetch is refused the same way, so an overwrite approval
   // could never clear it; only the maker's removal of the two files does.
   const diff = h.sdk.diffArtifact.bind(h.sdk);
   h.sdk.diffArtifact = async (kind, ...rest) => {

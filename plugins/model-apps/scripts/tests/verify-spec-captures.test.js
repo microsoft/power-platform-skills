@@ -1,7 +1,7 @@
 'use strict'; // @test area=build layer=unit kind=pin
 // What lib/verify-spec.js takes from the host and when, pinned from the code before the pass moved into the engine:
 //   extractNavTargets, strayPageRefs   host/pageref-resolver.js's, taken when verify-spec.js loads;
-//   webResourceContentState            lib/web-resource-content.js's, taken when verify-spec.js loads;
+//   webResourceContentState            host/web-resource-content.js's, taken when verify-spec.js loads;
 //   proveAppOverride                   lib/ai-app-settings.js's, taken when verify-spec.js loads;
 //   stableViewIdentityFor              lib/creates-stable-build.js's, read where a pass first needs it, every pass.
 // A function replaced on its module BEFORE verify-spec.js loads is the one the pass calls, and it is called bare (no receiver); one
@@ -24,7 +24,7 @@ const portCalled = (p) => (r) => r.ports.some((x) => x.p === p) && !r.opts?.appD
 const CASES = [
   { module: 'host/pageref-resolver.js', name: 'extractNavTargets', rec: smallest(portCalled('pageRefs.extractNavTargets')) },
   { module: 'host/pageref-resolver.js', name: 'strayPageRefs', rec: smallest(portCalled('pageRefs.strayPageRefs')) },
-  { module: 'lib/web-resource-content.js', name: 'webResourceContentState', rec: smallest(portCalled('webResources.contentState')) },
+  { module: 'host/web-resource-content.js', name: 'webResourceContentState', rec: smallest(portCalled('webResources.contentState')) },
   { module: 'lib/ai-app-settings.js', name: 'proveAppOverride', rec: smallest((r) => r.calls.some((c) => c.k === 'retrieveSetting')) },
 ];
 

@@ -7,6 +7,8 @@
       "engine/transport/sdk-lifetime.disposeSdk on none args 1",
       "process.stderr.write on stderr args 1",
       "scripts/host/node-transport.nodeTransport on module args 1",
+      "scripts/host/workspace-configuration-memory.legacyConfigurationArtifacts on none args 1",
+      "scripts/host/workspace-configuration-memory.legacyCopyFolders on none args 1",
       "scripts/lib/app-operation-lease.withAppBuildLease on none args 2",
       "scripts/lib/app-spec.migrateAppSpec on none args 1",
       "scripts/lib/configuration-artifacts.buildArtifact on module args 5",
@@ -74,9 +76,7 @@
       "scripts/lib/maker-sdk.createMakerSdk on none args 1",
       "scripts/lib/maker-sdk.createNodeWorkspaceStorage on none args 1",
       "scripts/lib/sdk-http-client.createAzHttpClient on module args 2",
-      "scripts/lib/sdk-http-client.createAzHttpClient on none args 2",
-      "scripts/lib/workspace-configuration-memory.legacyConfigurationArtifacts on none args 1",
-      "scripts/lib/workspace-configuration-memory.legacyCopyFolders on none args 1"
+      "scripts/lib/sdk-http-client.createAzHttpClient on none args 2"
     ],
     "locked": [],
     "outcomes": {

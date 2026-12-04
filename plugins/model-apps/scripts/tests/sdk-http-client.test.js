@@ -322,7 +322,7 @@ const X509_CODES = [
   'OUT_OF_MEM', 'DEPTH_ZERO_SELF_SIGNED_CERT', 'SELF_SIGNED_CERT_IN_CHAIN', 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'CERT_CHAIN_TOO_LONG', 'CERT_REVOKED', 'INVALID_CA',
   'PATH_LENGTH_EXCEEDED', 'INVALID_PURPOSE', 'CERT_UNTRUSTED', 'CERT_REJECTED', 'HOSTNAME_MISMATCH', 'ERR_TLS_CERT_ALTNAME_INVALID',
 ];
-// What the transport says when a connection is reset, or a request or its answer times out or is cut off — the failures the build's own retry policy calls transient too (lib/retry-policy.js).
+// What the transport says when a connection is reset, or a request or its answer times out or is cut off — the failures the build's own retry policy calls transient too (host/retry-policy.js).
 const TRANSIENT_TRANSPORT_FAILURES = [
   'read ECONNRESET', 'write EPIPE', 'connect ETIMEDOUT 10.0.0.1:443', 'ESOCKETTIMEDOUT', 'ECONNABORTED', 'getaddrinfo EAI_AGAIN contoso.crm.dynamics.com',
   'Request timed out', 'socket hang up', 'Response aborted before it completed', 'Response failed before it completed: aborted',
@@ -375,7 +375,7 @@ test('a failure that is not a blip — an unknown host, a refused connection, a 
 });
 
 // There is ONE definition of "a blip": the client's and the policy's are written apart (the client is copied into the pcf plugin, which has no policy), so this holds them together.
-test('the transport failures this client sends again are exactly the ones lib/retry-policy.js calls a blip — a message either decides the same way', () => {
+test('the transport failures this client sends again are exactly the ones host/retry-policy.js calls a blip — a message either decides the same way', () => {
   const { judgeFailure } = require('../host/retry-policy.js');
   const blip = (words) => judgeFailure(Object.assign(new Error(`Transport failure reaching https://org.crm.dynamics.com/api/data/v9.0/x: Request failed: ${words}`), { code: 'CONNECTION_ERROR', statusCode: 0, url: 'https://org.crm.dynamics.com/api/data/v9.0/x' })).transport;
   const { isTransientTransportFailure } = require('../lib/sdk-http-client.js');
@@ -464,7 +464,7 @@ test('the error the client throws for a failed request carries Node\'s code besi
 });
 
 // The client and the build's policy are written apart (the client is copied into the pcf plugin, which has no policy), so these hold them together for the code, as the test above holds the words: a failure either calls a blip is a blip for both.
-test('the client and lib/retry-policy.js decide a failure alike by its code — with the words beside it, whatever they quote', () => {
+test('the client and host/retry-policy.js decide a failure alike by its code — with the words beside it, whatever they quote', () => {
   const { judgeFailure, TRANSPORT_CODES } = require('../host/retry-policy.js');
   const { ConnectionError } = require('../lib/maker-sdk.js');
   const { isTransientTransportFailure, TRANSIENT_TRANSPORT_CODES } = require('../lib/sdk-http-client.js');

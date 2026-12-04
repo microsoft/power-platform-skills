@@ -179,6 +179,6 @@ test('the build creates every app published: its app definition leaves `publishe
 // not know, and lists what it skipped (tests/solution-inventory.test.js); any other reader fails here until it is looked at.
 // engine/compat/sdk-v1-over-v2.js names both only to route the v1 call to its v2 family; it reads neither result and hands it back.
 test('no script reads upsertRecord(), and only the solution inventory reads fetchSolution(), whose results the bundled SDK changed', () => {
-  assert.deepStrictEqual(scriptsMatching(/\bupsertRecord\b/), ['engine/compat/sdk-v1-over-v2.js'], 'upsertRecord: `created` is undefined unless reportCreated is asked; UPSERT_OUTCOME_UNKNOWN is never re-sent (lib/retry-policy.js)');
+  assert.deepStrictEqual(scriptsMatching(/\bupsertRecord\b/), ['engine/compat/sdk-v1-over-v2.js'], 'upsertRecord: `created` is undefined unless reportCreated is asked; UPSERT_OUTCOME_UNKNOWN is never re-sent (host/retry-policy.js)');
   assert.deepStrictEqual(scriptsMatching(/\bfetchSolution\b/), ['engine/compat/sdk-v1-over-v2.js', 'engine/read/solution-inventory.js'], 'fetchSolution: it returns kinds the plugin does not model');
 });

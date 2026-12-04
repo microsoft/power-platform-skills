@@ -107,7 +107,7 @@ const buildSendOnce = (method, url, scope) => isTranslationExport(method, url) |
 // literal path.
 const PLAN_MODULES = Object.freeze({
   './lib/maker-sdk.js': () => require('./lib/maker-sdk.js'),
-  './lib/workspace-configuration-memory.js': () => require('./host/workspace-configuration-memory.js'),
+  './host/workspace-configuration-memory.js': () => require('./host/workspace-configuration-memory.js'),
 });
 const entryRequire = planModuleLoader(PLAN_MODULES);
 // #807: the check of the configuration copies an earlier plugin version left in the workspace (host/build-plan-ports.js
@@ -448,7 +448,7 @@ let completionRun = null;
 function planThroughEngine({ env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined }, opts) {
   const files = {
     ...planPortsOver(entryCaptures, (text) => process.stderr.write(text), () => require('./host/build-plan-host.js').planBuildHost),
-    // The source check through this entry's own binding (lib/content-hash.js, the lazy group the diff's hashing shares).
+    // The source check through this entry's own binding (host/content-hash.js, the lazy group the diff's hashing shares).
     appSourceFileErrors: (s, appDir) => appSourceFileErrors(s, appDir),
   };
   return createNodeEngine({ env: process.env, files })
