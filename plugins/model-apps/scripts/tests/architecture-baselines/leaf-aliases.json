@@ -2,44 +2,23 @@
   "description": "Leaf aliases left at the old scripts/lib path of a module that moved into the engine, and the named wrappers; 1 = present. uses: '<old path> <- <importer> :: <member>' for every first-party importer that is not a test (this plugin, PCF, and their evaluation code); '*' means the importer uses the whole object. Every list may only shrink; an alias or wrapper with no use left is deleted unless keep names it with the reason.",
   "lower": "node scripts/tests/helpers/architecture.js --lower",
   "wrappers": {
-    "scripts/lib/app-components.js": "Node host wrapper of engine/managed/app-components.js: appComponentEntities writes each note to stderr when its caller hands no warn (the download's export), which the engine module may not do; genpage-sdk.js and sdk-build.js also still require this path.",
     "scripts/lib/sdk-http-client.js": "Node host wrapper of engine/transport/http-client.js: it makes the client with the socket, Azure CLI token and redaction note of lib/dataverse-auth.js and lib/output-redaction.js, Node's URL parser, clock, randomness, timers and Date.parse, and returns Buffers, so every request and answer is as before.",
-    "scripts/lib/page-bindings.js": "Node host wrapper of engine/contract/page-bindings.js: it passes Node's URL parser (contract-host.js) to the functions that check a URL, so they decide exactly as before.",
-    "scripts/lib/pageref-resolver.js": "Node host wrapper of engine/features/pages/pageref-resolver.js: it hands this process's shared page readers (lib/typescript-views.js) to every reader that reads a page, so its callers read pages exactly as before.",
-    "scripts/lib/typescript-views.js": "Node host wrapper of engine/features/pages/typescript-views.js: it holds this process's one set of page readers, with the vendored compiler as their default loader and the lexer-alone switch (MODEL_APPS_LEXER_ALONE, setParserCheck), which the engine module may not hold.",
     "scripts/lib/zip-read.js": "Node host wrapper of engine/codec/zip-read.js: it supplies zlib as the inflate codec and returns Buffers."
   },
   "keep": {},
   "groups": {
     "aliases": {},
     "wrappers": {
-      "scripts/lib/app-components.js -> engine/managed/app-components.js": 1,
-      "scripts/lib/page-bindings.js -> engine/contract/page-bindings.js": 1,
-      "scripts/lib/pageref-resolver.js -> engine/features/pages/pageref-resolver.js": 1,
       "scripts/lib/sdk-http-client.js -> engine/transport/http-client.js": 1,
-      "scripts/lib/typescript-views.js -> engine/features/pages/typescript-views.js": 1,
       "scripts/lib/zip-read.js -> engine/codec/zip-read.js": 1
     },
     "impure": {},
     "uses": {
-      "scripts/lib/app-components.js <- scripts/download-model-app.js :: appComponentEntities": 1,
-      "scripts/lib/app-components.js <- scripts/lib/genpage-sdk.js :: appComponentRows": 1,
-      "scripts/lib/app-components.js <- scripts/lib/genpage-sdk.js :: collectionRows": 1,
-      "scripts/lib/app-components.js <- scripts/lib/genpage-sdk.js :: currentAppLayer": 1,
-      "scripts/lib/page-bindings.js <- scripts/lib/configuration-create-guard.js :: PAGE_BINDINGS": 1,
-      "scripts/lib/page-bindings.js <- scripts/lib/genpage-sdk.js :: mergeBindings": 1,
-      "scripts/lib/pageref-resolver.js <- evals/model-apps/genpage/lib/navigation-contract.js :: describePageRefLocations": 1,
-      "scripts/lib/pageref-resolver.js <- evals/model-apps/genpage/lib/navigation-contract.js :: extractNavTargets": 1,
-      "scripts/lib/pageref-resolver.js <- evals/model-apps/genpage/lib/navigation-contract.js :: navTargetParity": 1,
-      "scripts/lib/pageref-resolver.js <- evals/model-apps/genpage/lib/navigation-contract.js :: navigationFrontier": 1,
-      "scripts/lib/pageref-resolver.js <- evals/model-apps/genpage/lib/navigation-contract.js :: resolvePageRefs": 1,
-      "scripts/lib/pageref-resolver.js <- evals/model-apps/genpage/lib/navigation-contract.js :: strayPageRefs": 1,
-      "scripts/lib/pageref-resolver.js <- scripts/lib/verify-spec.js :: extractNavTargets": 1,
-      "scripts/lib/pageref-resolver.js <- scripts/lib/verify-spec.js :: strayPageRefs": 1,
       "scripts/lib/sdk-http-client.js <- scripts/ai-preflight.js :: createAzHttpClient": 1,
       "scripts/lib/sdk-http-client.js <- scripts/configuration-recovery.js :: createAzHttpClient": 1,
       "scripts/lib/sdk-http-client.js <- scripts/create-connection-reference.js :: createAzHttpClient": 1,
       "scripts/lib/sdk-http-client.js <- scripts/data-fix.js :: createAzHttpClient": 1,
+      "scripts/lib/sdk-http-client.js <- scripts/host/sdk-first.js :: createAzHttpClient": 1,
       "scripts/lib/sdk-http-client.js <- scripts/host/solution-settings-node.js :: createAzHttpClient": 1,
       "scripts/lib/sdk-http-client.js <- scripts/lib/genpage-sdk.js :: RETRY_AFTER_CAP_MS": 1,
       "scripts/lib/sdk-http-client.js <- scripts/lib/genpage-sdk.js :: batchRetryAfterMs": 1,
@@ -48,7 +27,6 @@
       "scripts/lib/sdk-http-client.js <- scripts/lib/genpage-sdk.js :: isBatchThrottled": 1,
       "scripts/lib/sdk-http-client.js <- scripts/lib/genpage-sdk.js :: retryAfterMs": 1,
       "scripts/lib/sdk-http-client.js <- scripts/lib/genpage-sdk.js :: throttleBackoffMs": 1,
-      "scripts/lib/sdk-http-client.js <- scripts/lib/sdk-first.js :: createAzHttpClient": 1,
       "scripts/lib/sdk-http-client.js <- scripts/lib/throwaway-sdk.js :: createAzHttpClient": 1,
       "scripts/lib/sdk-http-client.js <- scripts/list-command-states.js :: createAzHttpClient": 1,
       "scripts/lib/sdk-http-client.js <- scripts/plan-app-promotion.js :: createAzHttpClient": 1,
@@ -56,13 +34,7 @@
       "scripts/lib/sdk-http-client.js <- scripts/provision-solution.js :: createAzHttpClient": 1,
       "scripts/lib/sdk-http-client.js <- scripts/solutions.js :: createAzHttpClient": 1,
       "scripts/lib/sdk-http-client.js <- scripts/verify-model-app.js :: createAzHttpClient": 1,
-      "scripts/lib/typescript-views.js <- scripts/host/download-read.js :: loadVendoredParser": 1,
-      "scripts/lib/typescript-views.js <- scripts/host/download-read.js :: parserCheckEnabled": 1,
-      "scripts/lib/typescript-views.js <- scripts/lib/host-page-views.js :: guessedPageViews": 1,
-      "scripts/lib/typescript-views.js <- scripts/lib/host-page-views.js :: parseViews": 1,
-      "scripts/lib/typescript-views.js <- scripts/lib/host-page-views.js :: typescriptViews": 1,
-      "scripts/lib/typescript-views.js <- scripts/lib/sdk-build.js :: guessedPageViews": 1,
-      "scripts/lib/zip-read.js <- scripts/lib/translation-labels.js :: ZLIB_CODEC": 1
+      "scripts/lib/zip-read.js <- scripts/host/translation-labels.js :: ZLIB_CODEC": 1
     }
   }
 }
