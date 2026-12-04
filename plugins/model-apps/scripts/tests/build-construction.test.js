@@ -19,7 +19,7 @@ const rows = {
   'scripts/host/configuration-protected.js': [],
   'scripts/host/configuration-create-bindings.js': [],
   'scripts/host/configuration-artifacts.js': [],
-  'scripts/lib/configuration-transport.js': [],
+  'scripts/host/configuration-transport.js': [],
   'scripts/lib/deferred-workflow-gate.js': [],
   'scripts/host/workflow-drive.js': [],
   'scripts/host/workflow-effect-context.js': [],

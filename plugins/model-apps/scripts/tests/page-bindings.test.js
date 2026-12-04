@@ -1311,7 +1311,7 @@ test('a dry run whose read of the references fails says so, and halts nothing', 
 const configurationRouted = (() => {
   const { createConfigOrg } = require('./helpers/fake-config-org.js');
   const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
-  const { configurationSendOnce } = require('../lib/configuration-transport.js');
+  const { configurationSendOnce } = require('../host/configuration-transport.js');
   const { createPassthroughCreates } = require('../host/creates-passthrough.js');
   const { attachConfigurationCreateBridge } = require('../host/configuration-create-writer.js');
   const CONFIG_KIND = /^(environmentVariable|connectionReference|customApi|duplicateRule)/;

@@ -20,7 +20,7 @@ const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
 // The SDK as an earlier plugin version made it: the bundle with no overlay, so its copies land on disk (as 2.26's verify left them).
 const bundle = require('../host/sdk-bundle.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { configurationSendOnce } = require('../lib/configuration-transport.js');
+const { configurationSendOnce } = require('../host/configuration-transport.js');
 const { readDeploymentBindings } = require('../host/configuration-artifacts.js');
 const { attachConfigurationCreateBridge } = require('../host/configuration-create-writer.js');
 const { buildModelApp } = require('./helpers/build-host-for-test.js');

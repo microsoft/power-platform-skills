@@ -30,7 +30,7 @@ const {
 } = createConfigurationArtifacts({
   createPlan: () => require('./configuration-create-plan.js'),
   createState: () => require('./configuration-create-state.js'),
-  writeTransport: () => require('../lib/configuration-transport.js'),
+  writeTransport: () => require('./configuration-transport.js'),
   bodyCreates: () => require('./configuration-body-creates.js'),
   passthroughCreates: () => require('./creates-passthrough.js'),
   copyMemory: () => require('./workspace-configuration-memory.js'),

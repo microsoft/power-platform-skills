@@ -679,7 +679,7 @@ test('no product module loads node:async_hooks in any form: there is no ambient 
 // filled later — the engine's module-state rule
 // (helpers/architecture.js engineFileFindings), read the same way for the scripts/lib and scripts/host files.
 const GATE_FILES = [
-  'engine/context/configuration-transport.js', 'scripts/lib/configuration-transport.js',
+  'engine/context/configuration-transport.js', 'scripts/host/configuration-transport.js',
   'engine/managed/workflow-effect-context.js', 'scripts/host/workflow-effect-context.js',
   'engine/features/app/app-theme-reads.js', 'scripts/host/app-theme-reads.js',
   'engine/managed/managed-feature-contract.js', 'scripts/host/managed-feature-contract.js',

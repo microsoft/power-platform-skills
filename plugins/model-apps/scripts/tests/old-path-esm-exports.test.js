@@ -66,7 +66,7 @@ const RELEASED = {
   'scripts/host/app-component-scope.js': ['makeAppComponentScope'],
   'scripts/host/page-turn-intent.js': ['MIGRATION_ADVICE', 'TURN_INTENT_DOMAIN', 'TURN_RECORD_FORMAT', 'TURN_REQUEST_DOMAIN', 'canonicalJson', 'environmentFingerprint', 'finalTurnIntent',
     'hashEffectiveInputs', 'hashTurnRequest', 'incompleteRecord', 'makeTurnRecord', 'normalizeTurnId', 'normalizeTurnRequest', 'strictJsonCopy', 'turnDifference', 'validateTurnRecord'],
-  'scripts/lib/configuration-transport.js': ['configurationSendOnce', 'configurationWriteFacets', 'inConfigurationWrite', 'withConfigurationWrite', 'withConfigurationWriteView'],
+  'scripts/host/configuration-transport.js': ['configurationSendOnce', 'configurationWriteFacets', 'inConfigurationWrite', 'withConfigurationWrite', 'withConfigurationWriteView'],
   'scripts/host/app-theme-reads.js': ['HEADER_SETTING', 'IDENTITY_UNPROVEN', 'KEY_ATTRIBUTES', 'MAX_PAGES', 'READ_INCOMPLETE', 'THEME_BASES', 'THEME_SETTING', 'ambientThemeReads',
     'ambientThemeRunFor', 'assertThemeIdentityConstraint', 'assertThemeReadGuard', 'guardAppThemeReads', 'isReadIncomplete', 'isThemeReadGuarded', 'markThemeReadGuarded',
     'readThemeSettingIdentity', 'themeReadFacets', 'themeReadView', 'themeRunsOver', 'withThemeReadScope'],
@@ -155,7 +155,7 @@ const LEXED = {
 // The order of an old path's exports where it was pinned (`Object.keys` of the released module): a caller that walks them finds
 // them in the order it did.
 const ORDER = {
-  'scripts/lib/configuration-transport.js': ['withConfigurationWrite', 'withConfigurationWriteView', 'configurationSendOnce', 'inConfigurationWrite', 'configurationWriteFacets'],
+  'scripts/host/configuration-transport.js': ['withConfigurationWrite', 'withConfigurationWriteView', 'configurationSendOnce', 'inConfigurationWrite', 'configurationWriteFacets'],
   'scripts/host/app-theme-reads.js': ['guardAppThemeReads', 'markThemeReadGuarded', 'isThemeReadGuarded', 'assertThemeReadGuard', 'withThemeReadScope', 'themeReadFacets',
     'themeReadView', 'ambientThemeReads', 'ambientThemeRunFor', 'themeRunsOver', 'THEME_BASES', 'isReadIncomplete', 'assertThemeIdentityConstraint',
     'readThemeSettingIdentity', 'READ_INCOMPLETE', 'IDENTITY_UNPROVEN', 'MAX_PAGES', 'THEME_SETTING', 'HEADER_SETTING', 'KEY_ATTRIBUTES'],
@@ -276,7 +276,7 @@ const SHAPES = {
     watchThrottles: '2/new/watchThrottles', writeOutcome: '1/new/writeOutcome',
   },
   'scripts/host/app-component-scope.js': { makeAppComponentScope: '0/new/makeAppComponentScope' },
-  'scripts/lib/configuration-transport.js': {
+  'scripts/host/configuration-transport.js': {
     configurationSendOnce: '3/new/configurationSendOnce', configurationWriteFacets: '0/new/configurationWriteFacets', inConfigurationWrite: '0/call/inConfigurationWrite',
     withConfigurationWrite: '1/new/withConfigurationWrite', withConfigurationWriteView: '1/new/withConfigurationWriteView',
   },
@@ -371,7 +371,7 @@ const ASYNC = {
   'scripts/host/build-writer/steps.js': ['driveBuildSteps'],
   'scripts/host/genpage-sdk.js': ['readTurnRecord'],
   'scripts/host/app-component-scope.js': [],
-  'scripts/lib/configuration-transport.js': [],
+  'scripts/host/configuration-transport.js': [],
   'scripts/host/app-theme-reads.js': ['assertThemeIdentityConstraint', 'readThemeSettingIdentity'],
   'scripts/host/managed-bindings.js': [],
   'scripts/host/record-lease.js': [],

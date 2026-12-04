@@ -14,7 +14,7 @@
 const P = require('./configuration-create-plan.js');
 const B = require('./configuration-create-bindings.js');
 const S = require('./configuration-create-state.js');
-const { withConfigurationWriteView } = require('../lib/configuration-transport.js');
+const { withConfigurationWriteView } = require('./configuration-transport.js');
 const { waitPort } = require('./node/ports/wait.js');
 const { createConfigurationCreateWriter } = require('../../engine/features/configuration/configuration-create-writer.js');
 

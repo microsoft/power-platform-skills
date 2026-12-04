@@ -19,7 +19,7 @@ const { createMakerSdk } = require('../../host/maker-sdk.js');
 const { createMemoryStorage } = require('../../../engine/support/memory-storage.js');
 const { createConfigOrg } = require('./fake-config-org.js');
 const { createStableCreatePort, readFromOrg } = require('./stable-create-port.js');
-const { configurationSendOnce } = require('../../lib/configuration-transport.js');
+const { configurationSendOnce } = require('../../host/configuration-transport.js');
 
 const SP = '/providers/Microsoft.PowerApps/apis/shared_sharepointonline';
 const SQL = '/providers/Microsoft.PowerApps/apis/shared_sql';

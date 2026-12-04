@@ -52,7 +52,7 @@ const { standaloneClient } = require('./host/standalone-read.js');
 const {
   validateConfiguration, readDeploymentBindings, planConfiguration, applyConfiguration, configurationAuthorizationKeys, configurationContext,
 } = require('./host/configuration-artifacts.js');
-const { configurationSendOnce } = require('./lib/configuration-transport.js');
+const { configurationSendOnce } = require('./host/configuration-transport.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 
 const USAGE = 'Usage: node create-connection-reference.js <envUrl> <logicalName> <connectorId> [--connection-id <id>] [--display-name <name>] [--solution <uniqueName>] [--authorize <token>]';

@@ -6,7 +6,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { carriedBy } = require('./helpers/sdk-views.js');
 const { markReach, callClock, fresh, binding, measureCall: measure } = require('./helpers/build-reach.js');
 
-const configuration = require('../lib/configuration-transport.js');
+const configuration = require('../host/configuration-transport.js');
 const workflow = require('../host/workflow-effect-context.js');
 const managed = require('../host/managed-create-transport.js');
 const { scopeOf, transferRequestScope } = require('../../engine/context/request-scope.js');

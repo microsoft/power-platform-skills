@@ -14,7 +14,7 @@ const { validateAppSpec, CONFIGURATION_IDENTITY_MIN_VERSION } = require('../host
 const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
-const { configurationSendOnce } = require('../lib/configuration-transport.js');
+const { configurationSendOnce } = require('../host/configuration-transport.js');
 const { createDeferredManagedCreateGate } = require('../host/managed-create-transport.js');
 const { createManagedCreateContext } = require('../host/managed-create-context.js');
 const { openManagedBindings, managedManifestView, storeFileName } = require('../host/managed-bindings.js');
@@ -2845,7 +2845,7 @@ const said = (out) => `${out.halt ? `${out.halt.code}: ${out.halt.message}` : ''
 
 test('a resumed variable value opens its captured configuration scope before the managed send', async (t) => {
   const { callClock, fresh, binding, measureCall } = require('./helpers/build-reach.js');
-  const transport = require('../lib/configuration-transport.js');
+  const transport = require('../host/configuration-transport.js');
   const events = [];
   const error = new Error('managed value stopped before sending');
   let mark;

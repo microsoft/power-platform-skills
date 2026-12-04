@@ -130,7 +130,7 @@ test('the engine route of create-connection-reference.js loads little more than 
       'scripts/host/connection-reference-create-node.js',
       'scripts/host/standalone-read.js',
       'scripts/host/node-transport.js',
-      'scripts/lib/configuration-transport.js',
+      'scripts/host/configuration-transport.js',
       'scripts/host/maker-sdk.js',
       'engine/features/configuration/connection-reference-create.js',
       // What the run loads before its first request whatever route it takes: the spec rules the reference's validation reads, the

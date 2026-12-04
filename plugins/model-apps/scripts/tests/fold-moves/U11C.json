@@ -387,6 +387,10 @@
     [
       "scripts/lib/maker-sdk.js",
       "scripts/host/maker-sdk.js"
+    ],
+    [
+      "scripts/lib/configuration-transport.js",
+      "scripts/host/configuration-transport.js"
     ]
   ]
 }

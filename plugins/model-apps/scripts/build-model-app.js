@@ -95,7 +95,7 @@ const { emitSkillCompleted, createStepTally } = lazyFunctions(() => require('./l
 const { createNodeEngine, rethrow } = require('./host/engine-node-core.js');
 const { buildHostOf } = require('../engine/build/host-select.js');
 const { isTranslationExport } = lazyFunctions(() => require('./host/translation-labels.js'));
-const { configurationSendOnce } = require('./lib/configuration-transport.js');
+const { configurationSendOnce } = require('./host/configuration-transport.js');
 // The destructive-approval record's rules (engine/build/apply-approvals.js); its file I/O is below (readApprovalRecord, writeApprovalRecord).
 const { normalizeApprovalRecord } = lazyFunctions(() => require('../engine/build/apply-approvals.js').createApplyApprovals({ normalizeFormId: (...args) => normalizeFormId(...args) }));
 const buildSendOnce = (method, url, scope) => isTranslationExport(method, url) || configurationSendOnce(method, url, scope); // sent once, never retried

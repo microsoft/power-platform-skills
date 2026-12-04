@@ -33,7 +33,7 @@ const missing = (fn) => {
 const SUPPLIERS = {
   createPlan: () => require('../host/configuration-create-plan.js'),
   createState: () => require('../host/configuration-create-state.js'),
-  writeTransport: () => require('../lib/configuration-transport.js'),
+  writeTransport: () => require('../host/configuration-transport.js'),
   bodyCreates: () => require('../host/configuration-body-creates.js'),
   passthroughCreates: () => require('../host/creates-passthrough.js'),
   copyMemory: () => require('../host/workspace-configuration-memory.js'),

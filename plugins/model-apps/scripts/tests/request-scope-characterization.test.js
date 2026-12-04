@@ -9,7 +9,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const { withConfigurationWriteView, configurationSendOnce } = require('../lib/configuration-transport.js');
+const { withConfigurationWriteView, configurationSendOnce } = require('../host/configuration-transport.js');
 const { runWithWorkflowEffect, withWorkflowEffectView, createWorkflowEffectGate, currentWorkflowEffect, currentWorkflowContext } = require('../host/workflow-effect-context.js');
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
 const S = require('./helpers/request-scope-scenarios.js');

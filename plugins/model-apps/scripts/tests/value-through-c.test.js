@@ -12,7 +12,7 @@
 
 // The completion takes withConfigurationWrite when its module is first loaded, so the count is installed before anything
 // requires it: a call made from the completion on the port's route is a scope the completion opened itself.
-const T = require('../lib/configuration-transport.js');
+const T = require('../host/configuration-transport.js');
 const realWrite = T.withConfigurationWrite;
 const writesFromCompletion = [];
 T.withConfigurationWrite = function withConfigurationWrite(...args) {
