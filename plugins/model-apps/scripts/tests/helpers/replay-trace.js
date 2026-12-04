@@ -281,7 +281,7 @@ function renderTrace(result, { root, title } = {}) {
 // Each answers a list of violations (strings), empty when the trace holds it. They read the structured events, not the text.
 
 // A record that marks a dispatch is written before the request it marks is handed over. The marks the kitchen-sink build writes are the
-// page backend's pending-create records (lib/page-ownership-records.js): "a create of this page under this id may have reached the
+// page backend's pending-create records (host/page-ownership-records.js): "a create of this page under this id may have reached the
 // environment", written BEFORE the create is sent, under the id the build minted for the page. So: the first request in the trace that
 // names a pending record's page id must come after that record.
 const PENDING_PAGE = /(^|\/)page-ownership\.pending\.[0-9a-f]{64}\.json$/;

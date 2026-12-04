@@ -254,7 +254,7 @@ async function sitemapAnswers(ensureSitemapInSolution) {
   return out;
 }
 
-// The page creation records (lib/page-ownership-records.js) the identity reads take, in memory: each read logged with its
+// The page creation records (host/page-ownership-records.js) the identity reads take, in memory: each read logged with its
 // arguments, answering the scenario's value or throwing its error.
 function pageOwnershipOf(log, { ownership, pending }) {
   const answer = (v) => { if (v instanceof Error) throw v; return v; };

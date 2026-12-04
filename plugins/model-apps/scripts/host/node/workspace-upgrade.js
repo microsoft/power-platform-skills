@@ -50,7 +50,7 @@ const MANIFEST = 'manifest.json';
 const WORKSPACE_UPGRADE_BLOCKED = 'WORKSPACE_UPGRADE_BLOCKED';
 const WORKSPACE_BASELINE_CORRUPT = 'WORKSPACE_BASELINE_CORRUPT';
 const INCOMPATIBLE_WORKSPACE = 'INCOMPATIBLE_WORKSPACE';
-// A page create this build's pages step had not yet proved (lib/page-ownership-records.js RECORD_FILE, the `pending` kind).
+// A page create this build's pages step had not yet proved (host/page-ownership-records.js RECORD_FILE, the `pending` kind).
 const PENDING_PAGE = /^page-ownership\.pending\.[0-9a-f]{64}\.json$/;
 
 // The SDK's storage keys are arrays of path segments: ['manifest.json'], ['.metadata', 'views', '<id>.baseline.json'].

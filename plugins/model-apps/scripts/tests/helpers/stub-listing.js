@@ -3,7 +3,7 @@
 // volume gives them, or reversed) and then names that are not there. A test can then hold a command line to the bounds of a listing of
 // a million names (the command line's own record limits) without writing a million files, to an enumeration order the volume would not
 // give, or to records that appear between two listings (a build writing while the plan reads). Both listings a plan makes are
-// covered: `fs.readdirSync` (the older plan's and the apply's, lib/page-ownership-records.js) and `fs.opendirSync` (the records
+// covered: `fs.readdirSync` (the older plan's and the apply's, host/page-ownership-records.js) and `fs.opendirSync` (the records
 // store's, scripts/host/node/records.js, which reads its names as bytes). A name that is not there reads as a file that went away
 // between the listing and its read, which every route skips.
 //

@@ -5,7 +5,7 @@
 //   'distrust-marker'   create  as markDistrusted: '<name>.tmp' written, then renamed with renameWithRetry. Same bytes there:
 //                               done (a lost reply); other bytes: conflict.
 //                       retire  as clearDistrust: unlink; absent is done.
-//   'page-ownership'    create-if-absent  as saveRecord (lib/page-ownership-records.js): the record read first; absent →
+//   'page-ownership'    create-if-absent  as saveRecord (host/page-ownership-records.js): the record read first; absent →
 //                               writeFileAtomic (fsynced temporary, renamed with renameWithRetry), done; the same bytes there →
 //                               kept; other bytes → conflict (today's saveRecord returns the record there, or throws for a
 //                               creation receipt with another name: the caller decides, from a read).

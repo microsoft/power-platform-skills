@@ -1,5 +1,5 @@
 'use strict'; // @test area=hosts layer=unit kind=transition
-// The page records — page ownership (lib/page-ownership-records.js), the published pages (host/page-publish-records.js) and the
+// The page records — page ownership (host/page-ownership-records.js), the published pages (host/page-publish-records.js) and the
 // deployed baseline (host/deployed-baseline.js) — through today's functions under today's leases and through the Node records
 // adapter (scripts/host/node/records.js) under the port's lease, the adapter's side made of the port's lease, reads and
 // unguarded writes (helpers/records-page-patterns.js). The adapter is not wired; these tests hold it to today's files first.

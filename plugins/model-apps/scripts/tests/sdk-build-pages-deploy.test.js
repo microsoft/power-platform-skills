@@ -2110,7 +2110,7 @@ test('deploy: pages keyed like Windows device names are written as text, with no
 // ── A create the build could not account for is not forgotten: its identity is written down BEFORE it is sent ───────────────────────────────────
 // The build used to learn the identity of a page it created only when the create RETURNED. A create that committed, whose answer was lost and whose page could not be read back either, threw an
 // error that carried the minted id — and nothing local kept it: the next build found the page in the environment's list with no link to its spec entry, and created ANOTHER page for it. The id is
-// now recorded as a PENDING creation (lib/page-ownership-records.js) before the first request, and the next build settles the record: the page is there under the name the create sent — it is
+// now recorded as a PENDING creation (host/page-ownership-records.js) before the first request, and the next build settles the record: the page is there under the name the create sent — it is
 // adopted, a creation receipt is written and the record consumed; it is not there — the create is sent again under the SAME id. These tests run the real pages phase twice over one workspace,
 // through the real backend over the stateful fake of the page tables, and count the pages the service holds.
 const { FakeGenPageServer, INSTANCE: PAGE_SERVICE } = require('./helpers/fake-genpage-server.js');

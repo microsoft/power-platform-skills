@@ -11,7 +11,7 @@
 //              `files` and is still a write. The process's TEMP/TMP/TMPDIR is a folder of the work folder, so that scratch is inside
 //              what the record normalizes and shows.
 //   workspace  the build's workspace beside the spec (`app/.maker-workspace`), as the case leaves it: the page-ownership receipts the
-//              build wrote, none, an empty folder, or receipts the case writes with today's writers (lib/page-ownership-records.js) —
+//              build wrote, none, an empty folder, or receipts the case writes with today's writers (host/page-ownership-records.js) —
 //              a teardown receipt, a pending creation, staging and unrelated names, a malformed or misnamed receipt, a name in another
 //              case, more receipts than a bounded listing takes, a folder that is a link.
 // The plan reads the receipts to decide which generative pages the app's teardown would remove; the record pins that decision through
@@ -324,7 +324,7 @@ async function deleteMembership(def, record, org, { app, work, env }) {
   try {
     const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(scratch), instanceUrl: org.origin, httpClient: createAzHttpClient(org.origin, { getToken: () => TOKEN, request, sleep: async () => {} }) });
     await sdk.initWorkspace();
-    // The apply reads the records in the order the volume lists them (lib/page-ownership-records.js, fs.readdirSync), and that order
+    // The apply reads the records in the order the volume lists them (host/page-ownership-records.js, fs.readdirSync), and that order
     // can decide which key a page is taken under; the preview reads them in name order. So the resolver runs in the order the run's
     // folder listed in and in its reverse, and the preview must match both: a preview that succeeds says what the apply deletes in any
     // order. Only the order and the records that appear later are taken from the run's listing: the names a listing is padded with

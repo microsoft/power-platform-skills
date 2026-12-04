@@ -35,7 +35,7 @@ const ENV = 'https://contoso.crm.dynamics.com';
 // A value the command line never prints and the store never keeps (engine/contract/output-redaction.js): a JSON Web Token.
 const JWT = `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.${'eyJzdWIiOiIxMjM0NTY3ODkwIn0'}.${'S'.repeat(43)}`;
 const codeOf = (fn) => { try { fn(); return 'ok'; } catch (e) { return (e && e.code) || e; } };
-// The store names its environment by the SHA-256 of its lowercased origin (lib/page-ownership-records.js environmentFingerprint).
+// The store names its environment by the SHA-256 of its lowercased origin (host/page-ownership-records.js environmentFingerprint).
 const FINGERPRINT = 'e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15';
 const TOKEN = '11111111-2222-4333-8444-555555555555';
 const ROOT = '22222222-3333-4444-8555-666666666666';
