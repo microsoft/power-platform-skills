@@ -4,7 +4,7 @@
 //
 // The engine's half of the table provisioning: it takes every wait, clock read, jitter draw, stderr line and language read from its
 // caller (the ports a function names in its requirePorts entry check), and reads nothing of the host itself. On Node the library
-// module scripts/lib/entity-provision.js binds the real ones — the timer, the clock, Math.random, the process's stderr and the
+// module scripts/host/entity-provision.js binds the real ones — the timer, the clock, Math.random, the process's stderr and the
 // language reads of dataverse-auth — exactly as this module used them before it took them as ports.
 //
 // makeRunner() owns the emit/counter/BuildHalt machinery so both consumers produce

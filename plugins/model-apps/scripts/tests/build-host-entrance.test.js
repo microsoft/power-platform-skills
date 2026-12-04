@@ -1154,14 +1154,14 @@ function languagesOverRequest(log) {
   const auth = signInOverRequest(log, [])['./lib/dataverse-auth.js'];
   return {
     './lib/dataverse-auth.js': { ...auth, readOrgLanguageCode: async () => 1033, readProvisionedLanguages: async () => { log.push('provisioned languages'); return [1033, 3082]; } },
-    './lib/entity-provision.js': require('../lib/entity-provision.js'),
+    './lib/entity-provision.js': require('../host/entity-provision.js'),
   };
 }
 // The body's readers of the languages, as the body calls them with what it is handed (`provisionedLanguages`): the localized-label check
 // before anything is written (lib/entity-provision.js checkLocalizedLabelLanguages), and a dashboard write that adds a tile, which reads
 // them for its settle (lib/dashboard-reconcile.js tileCaptionLanguages).
 const languageReaders = (spec, tile) => async (o) => {
-  await require('../lib/entity-provision.js').checkLocalizedLabelLanguages(spec, o.provisionedLanguages);
+  await require('../host/entity-provision.js').checkLocalizedLabelLanguages(spec, o.provisionedLanguages);
   if (tile) await o.provisionedLanguages();
   return { ok: true, dryRun: false, created: {} };
 };

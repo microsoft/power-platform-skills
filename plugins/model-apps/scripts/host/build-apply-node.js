@@ -27,7 +27,7 @@ function hostApplyCaptures() {
   const { dataverseRequest, readProvisionedLanguages, readOrgLanguageCode, preflightAuth, dataverseOrigin } = require('../lib/dataverse-auth.js');
   const { createEngineEntry, protectedConfigurationInPlay, appUniqueName } = lazyFunctions(() => require('../lib/sdk-build.js'));
   const { validateAppSpec, normalizeLanguageCode } = lazyFunctions(() => require('./app-spec.js'));
-  const { resolveAuthoringLanguage } = lazyFunctions(() => require('../lib/entity-provision.js'));
+  const { resolveAuthoringLanguage } = lazyFunctions(() => require('./entity-provision.js'));
   const { openJournal } = lazyFunctions(() => require('./build-journal.js'));
   const { readBaseline, baselineForBuild, writeBaseline } = lazyFunctions(() => require('./deployed-baseline.js'));
   const { runChangedOnlyApply, resolveLiveIdentity } = lazyFunctions(() => require('../lib/changed-only-flow.js'));

@@ -4,7 +4,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
-const { makeRunner, requireSuccessfulPush, reportPartialPush, errorCodeChain, BuildHalt, provisionDataModel, provisionSampleData, provisionSolution, buildSeedGroup, relationshipExists } = require(path.join(__dirname, '..', 'lib', 'entity-provision.js'));
+const { makeRunner, requireSuccessfulPush, reportPartialPush, errorCodeChain, BuildHalt, provisionDataModel, provisionSampleData, provisionSolution, buildSeedGroup, relationshipExists } = require(path.join(__dirname, '..', 'host', 'entity-provision.js'));
 
 function mockSdk(existing = {}) {
   const calls = [];
@@ -1307,7 +1307,7 @@ test('requireSuccessfulPush halts on a result that carries an error but neither 
 // Both spellings of the commit flag are read — `saved` first, the older bundle's `success` when `saved` is
 // absent — and pushFailed is the one place that decides it, for the halt and for the app-header reset.
 test('pushFailed reads saved, then the legacy success flag, then a bare error', () => {
-  const { pushFailed } = require(path.join(__dirname, '..', 'lib', 'entity-provision.js'));
+  const { pushFailed } = require(path.join(__dirname, '..', 'host', 'entity-provision.js'));
   assert.strictEqual(pushFailed({ success: false }), true, 'an older bundle reporting a failure with no error object');
   assert.throws(() => requireSuccessfulPush({ type: 'app', id: 'a1', success: false }, 'app a1'), (err) => err.name === 'BuildHalt');
   assert.strictEqual(pushFailed({ saved: true, success: false }), false, '`saved` wins when both are present');

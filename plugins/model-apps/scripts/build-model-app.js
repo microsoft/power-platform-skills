@@ -41,7 +41,7 @@ const { createEngineEntry, openBuildBindingGroups, protectedConfigurationInPlay,
 const { stagePhasesOrResolve, PHASES } = require('../engine/support/stages.js');
 // #455: resolves the authoring LCID over the transport hatch, BEFORE constructing the SDK that
 // bakes it into the App/Form/Dashboard adapters.
-const { isTransientHalt } = require('../engine/build/build-halts.js'); const { resolveAuthoringLanguage, findExistingTable, entityHasLocalizedLabels } = lazyFunctions(() => require('./lib/entity-provision.js'));
+const { isTransientHalt } = require('../engine/build/build-halts.js'); const { resolveAuthoringLanguage, findExistingTable, entityHasLocalizedLabels } = lazyFunctions(() => require('./host/entity-provision.js'));
 const { nodeTransport } = require('./host/node-transport.js');
 const { createPublicationBarrier, describeWithheld } = lazyFunctions(() => require('./lib/publication-barrier.js'));
 const { commandStateAuthorizationKeys } = require('./host/command-state-contract.js');

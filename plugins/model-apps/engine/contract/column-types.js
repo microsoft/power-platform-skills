@@ -9,7 +9,7 @@ const SDK_COLUMN_TYPE = {
 };
 
 // The maximum size, in KB, of a File or Image column whose spec sets no `maxSizeKb`. The build sends no size for one (columnOptions
-// in scripts/lib/entity-provision.js), and the vendored SDK's createColumn then writes its own default, for both types:
+// in scripts/host/entity-provision.js), and the vendored SDK's createColumn then writes its own default, for both types:
 //   { "@odata.type": "Microsoft.Dynamics.CRM.FileAttributeMetadata", …, "MaxSizeInKB": 10240 }
 // Named here because a download leaves out exactly this size (download-model-app.js), so that a column authored without one comes
 // back as it was authored — which is right only while it is what the build really makes; download-file-image-columns-real-bundle.test.js

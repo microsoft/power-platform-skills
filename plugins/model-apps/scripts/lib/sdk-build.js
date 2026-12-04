@@ -19,7 +19,7 @@ const { acquireAppPagesLease } = require('./app-operation-lease.js');
 const { FORM_TYPE_CODE } = require('../../engine/contract/app-spec.js');
 const { PHASES, resolvePhases } = require('../../engine/support/stages.js');
 const { createAttemptState } = require('../../engine/state/attempt-state.js');
-const { settleOwedLengths } = require('./entity-provision.js');
+const { settleOwedLengths } = require('../host/entity-provision.js');
 // Pure App Spec -> canonical SDK intent compiler (new form topology + generic-surface intents).
 const { compileFormIntent, formFieldLogicals } = require('../../engine/features/forms/artifact-intent.js');
 const { dashboardsInSolution, findDashboardsByName, findPinnedDashboard } = require('../../engine/features/dashboards/dashboard-lookup.js');
@@ -81,7 +81,7 @@ const sweepPendingConfiguration = takeAtLoad('sweepPendingConfiguration', sweepA
 const { runSdkBuild } = require('../../engine/build/writer/entry.js');
 // Loaded with the facade already (above); the solution step took it when the writer loaded, so it is taken here (nodeWriterDefaults
 // provisioning): a library export replaced before the writer loads is the one a build calls, as before (build-phase-table.test.js).
-const provisionSolution = takeAtLoad('provisionSolution', require('./entity-provision.js').provisionSolution);
+const provisionSolution = takeAtLoad('provisionSolution', require('../host/entity-provision.js').provisionSolution);
 // Loaded by the entry already (its run loads the part).
 const { loadFailure } = require('../../engine/build/writer/run-form-retirement.js');
 const { nodePorts } = require('../host/node/ports.js');

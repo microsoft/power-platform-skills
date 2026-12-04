@@ -89,7 +89,7 @@ test('a step whose work is one call returns that call\'s own promise', () => {
   // and compares what the step returns with what it returned.
   const { execFileSync } = require('node:child_process');
   const lib = path.join(__dirname, '..', 'lib');
-  const probe = `const ep = require(${JSON.stringify(path.join(lib, 'entity-provision.js'))});
+  const probe = `const ep = require(${JSON.stringify(path.join(lib, '..', 'host', 'entity-provision.js'))});
 const pending = Promise.resolve('provisioned');
 ep.provisionSolution = () => pending;
 const { BUILD_STEPS, nodeWriterDefaults } = require(${JSON.stringify(path.join(lib, 'sdk-build.js'))});

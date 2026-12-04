@@ -33,7 +33,7 @@ function summaryLines(spec, r, counts) {
   const extra = [['kept', 'kept'], ['not-attempted', 'not attempted'], ['protected', 'protected'], ['unresolved', 'unresolved']].filter(([k]) => counts[k]).map(([k, word]) => `, ${counts[k]} ${word}`).join('');
   const lines = [`\n${r.ok ? '✓' : '✗'} teardown ${r.ok ? 'complete' : 'finished with errors'} — ${counts.ok} deleted, ${notFound} not found, ${counts.error} failed${extra} (${counts.ok + counts.skip + counts.error} steps)`];
   // A publisher is never deleted, and no step plans one: the build reuses any publisher with the spec's prefix
-  // (scripts/lib/entity-provision.js provisionSolution), and other solutions may share the one it made, so nothing here can
+  // (scripts/host/entity-provision.js provisionSolution), and other solutions may share the one it made, so nothing here can
   // tell that this app alone uses it. Said once, after the count, so the row a maker finds left behind is expected.
   // The structural profile requires solution.publisherPrefix; the guard only keeps a log line from ever throwing.
   const publisherPrefix = spec.solution && spec.solution.publisherPrefix;

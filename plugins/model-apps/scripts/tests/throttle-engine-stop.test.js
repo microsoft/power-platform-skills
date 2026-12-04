@@ -5,7 +5,7 @@
 // the guard on the runner itself; the column change set it was made for is held in table-columns-in-create.test.js, against the real SDK.
 const test = require('node:test');
 const assert = require('node:assert');
-const { makeRunner, runBestEffort, mapLimit, BuildHalt } = require('../lib/entity-provision.js');
+const { makeRunner, runBestEffort, mapLimit, BuildHalt } = require('../host/entity-provision.js');
 const { makeThrottleBudget, waitDoesNotFit } = require('../../engine/transport/throttle-budget.js');
 const { isTransientHalt } = require('../build-model-app.js');
 

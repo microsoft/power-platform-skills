@@ -26,7 +26,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { makeRunner, provisionDataModel, BuildHalt, ALREADY_EXISTS_CODES } = require('../lib/entity-provision.js');
+const { makeRunner, provisionDataModel, BuildHalt, ALREADY_EXISTS_CODES } = require('../host/entity-provision.js');
 
 const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
 const ORG = 'https://contoso.crm.dynamics.com';

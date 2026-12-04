@@ -607,7 +607,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   the SDK derives its messages' ids. An update's send goes through the SDK's version check again, so a page someone saved during the wait is refused as `VERSION_CONFLICT` and not written over — which is why the backend sends it again one push at a time and the
   HTTP client does not replay the request itself: an update's writes carry `If-Match: *`, and `lib/sdk-http-client.js` re-sends a `$batch` only when it is made of conditional deletes (or, for a 429, of column creates). The wait is the schedule that client gives every throttled
   request (`throttleBackoffMs`: 1 s, 2 s, 4 s, 8 s, 8 s, plus jitter) or the answer's `Retry-After` when that asks for longer, **waited whole** — the client's cap of a minute is for a client that has no budget — inside **one budget of five minutes for the waiting a throttled page write costs a build run**
-  (`engine/transport/throttle-budget.js`): the build makes it and hands it to every page write (`args.throttle`; a resumed create that brings an earlier payload up to date hands the same budget — the one it was given, or the one it made for itself — on to the update it makes, so that update does not start five minutes of its own; the upload script, which is not a build, makes a budget of its own for its run and hands it to its backend, so that its write and its backend's HTTP client draw from it, and announces a long wait on stderr as `WARNING: …`), and the build's own waits before it runs a phase again after a throttle come out of the same budget, so a service that keeps asking for a minute cannot cost one page twenty silent minutes. **The budget bounds all the waiting a run does for a throttle — the HTTP client's waits as well as the backend's and the build's.** The production HTTP client (`lib/sdk-http-client.js`) draws every wait it takes before it sends a throttled request again — a read, a publish, a delete or a column create answered HTTP 429, alone or as every operation of a `$batch` — from the run's budget (`deps.throttle`: the build hands it to the client its SDK is made over and to the page backend, which gives it to the client it makes; the upload script hands its backend one). Such a wait is what the answer's `Retry-After` asks, **whole** — the client's own cap of a minute is for a client with no budget — or its schedule (1, 2, 4, 8 and 8 s) when that is longer, and it is placed on the clock: the requests the build sends at once are throttled together and wake together, so their waits overlap, and the budget is charged for the time the run waited and not for the sum. A wait that does not fit is **not taken**: the throttled answer comes back as it came — the SDK reports the 429 it is, a refusal that started nothing, and not a failure of the transport, which it would treat as an unknown outcome — and the client tells the budget what the service asked (`decline`; the SDK's error holds no headers), which the build's retry loop reads: the build stops with `throttle-budget-exhausted`, saying what the service asked, on the last run as on the first, and does not run the phases again to meet the same answer. The line the client says about a wait it refused (`refusedWait`, on the `warn` seam) is the fact alone — what the service asked, and that the request was not sent again — and gives no advice on what to run: a request the client refuses can follow a write that committed (the upload's publish follows its create, where the same command again would make a second page), so the way on is the caller's to give — the build's halt says a later run continues, and the upload's result names the page that was saved and the command that finishes it (`--page-id <id>` added). **After the budget has refused a wait no step of the engine starts.** The refusal can be swallowed on its way up — a best-effort step reports a failure and goes on, and the column change set's fallback answers a refused request with others — and the run would keep sending requests to a service that asked it to hold back, and could end as a success. So the engine's runner (`makeRunner({ throttle })` in `lib/entity-provision.js`: the build makes one for each run of the phases and hands it the run's budget) stops the phase with the budget's halt at the next step — `run`, and each item of its `mapLimit` (`stopIfRefused` is the same check for code that must decide before it writes, as the column change set does): a best-effort step does not run and reports it as a warning, the next required step stops the build, and the retry loop reports `throttle-budget-exhausted` as it does for any refusal of the budget. The guarantee is at the grain of the engine's steps. A step that is already running finishes; what pays what the run owes is let through (`settling`: the name column's length of a table the run created, which no later run can set — a run that finds the table leaves its name column as it is, so a stop would leave the table at the platform's default for good — and which is therefore paid in the settlement of a halted data-model phase and in the pass that completes one, where the refusal of one table's update does not keep the next table's from being set; the publishes and lengths the retry loop settles after a halt use runners of their own); and a runner given no budget never stops, as before. What is not throttling keeps its own schedule and is not drawn from the budget — a 5xx (a customization lock or a SQL deadlock victim is a 500, a gateway's hiccup a 502, 503 or 504) whatever `Retry-After` it carries, a reset connection, the re-send of a deadlock victim — and so does a client that is given no budget: the pcf plugin's copy of the file has none, and neither has the client of any script but the build and the page upload (`dataverseRequest`'s own two re-sends, after 2 s and 4 s, are not the client's). `sdk-http-client.test.js` and `sdk-build-pages-deploy.test.js` pin it: ten minutes of throttling in all stop the build with the budget's halt, a client with no budget waits as it always did, and a run that waits less than the five minutes succeeds.
+  (`engine/transport/throttle-budget.js`): the build makes it and hands it to every page write (`args.throttle`; a resumed create that brings an earlier payload up to date hands the same budget — the one it was given, or the one it made for itself — on to the update it makes, so that update does not start five minutes of its own; the upload script, which is not a build, makes a budget of its own for its run and hands it to its backend, so that its write and its backend's HTTP client draw from it, and announces a long wait on stderr as `WARNING: …`), and the build's own waits before it runs a phase again after a throttle come out of the same budget, so a service that keeps asking for a minute cannot cost one page twenty silent minutes. **The budget bounds all the waiting a run does for a throttle — the HTTP client's waits as well as the backend's and the build's.** The production HTTP client (`lib/sdk-http-client.js`) draws every wait it takes before it sends a throttled request again — a read, a publish, a delete or a column create answered HTTP 429, alone or as every operation of a `$batch` — from the run's budget (`deps.throttle`: the build hands it to the client its SDK is made over and to the page backend, which gives it to the client it makes; the upload script hands its backend one). Such a wait is what the answer's `Retry-After` asks, **whole** — the client's own cap of a minute is for a client with no budget — or its schedule (1, 2, 4, 8 and 8 s) when that is longer, and it is placed on the clock: the requests the build sends at once are throttled together and wake together, so their waits overlap, and the budget is charged for the time the run waited and not for the sum. A wait that does not fit is **not taken**: the throttled answer comes back as it came — the SDK reports the 429 it is, a refusal that started nothing, and not a failure of the transport, which it would treat as an unknown outcome — and the client tells the budget what the service asked (`decline`; the SDK's error holds no headers), which the build's retry loop reads: the build stops with `throttle-budget-exhausted`, saying what the service asked, on the last run as on the first, and does not run the phases again to meet the same answer. The line the client says about a wait it refused (`refusedWait`, on the `warn` seam) is the fact alone — what the service asked, and that the request was not sent again — and gives no advice on what to run: a request the client refuses can follow a write that committed (the upload's publish follows its create, where the same command again would make a second page), so the way on is the caller's to give — the build's halt says a later run continues, and the upload's result names the page that was saved and the command that finishes it (`--page-id <id>` added). **After the budget has refused a wait no step of the engine starts.** The refusal can be swallowed on its way up — a best-effort step reports a failure and goes on, and the column change set's fallback answers a refused request with others — and the run would keep sending requests to a service that asked it to hold back, and could end as a success. So the engine's runner (`makeRunner({ throttle })` in `host/entity-provision.js`: the build makes one for each run of the phases and hands it the run's budget) stops the phase with the budget's halt at the next step — `run`, and each item of its `mapLimit` (`stopIfRefused` is the same check for code that must decide before it writes, as the column change set does): a best-effort step does not run and reports it as a warning, the next required step stops the build, and the retry loop reports `throttle-budget-exhausted` as it does for any refusal of the budget. The guarantee is at the grain of the engine's steps. A step that is already running finishes; what pays what the run owes is let through (`settling`: the name column's length of a table the run created, which no later run can set — a run that finds the table leaves its name column as it is, so a stop would leave the table at the platform's default for good — and which is therefore paid in the settlement of a halted data-model phase and in the pass that completes one, where the refusal of one table's update does not keep the next table's from being set; the publishes and lengths the retry loop settles after a halt use runners of their own); and a runner given no budget never stops, as before. What is not throttling keeps its own schedule and is not drawn from the budget — a 5xx (a customization lock or a SQL deadlock victim is a 500, a gateway's hiccup a 502, 503 or 504) whatever `Retry-After` it carries, a reset connection, the re-send of a deadlock victim — and so does a client that is given no budget: the pcf plugin's copy of the file has none, and neither has the client of any script but the build and the page upload (`dataverseRequest`'s own two re-sends, after 2 s and 4 s, are not the client's). `sdk-http-client.test.js` and `sdk-build-pages-deploy.test.js` pin it: ten minutes of throttling in all stop the build with the budget's halt, a client with no budget waits as it always did, and a run that waits less than the five minutes succeeds.
   The SDK's error carries no headers, so `watchThrottles` listens to the answers of the page's `$batch` as they pass (a delegating Proxy over the client, as the
   app-component scope and the guards over it are: every other member is read from the client and runs on it, so a client whose methods keep private state, or a frozen one,
   works through it, and nothing is written to the client) — at
@@ -1139,7 +1139,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   solution membership — so a dashboard renamed in the designer is reused, with a warning since a build
   never renames one, instead of a second being created under the stale name.
   **DATA-MODEL Dataverse labels are stamped with the ORGANIZATION's base language, not a hardcoded
-  1033.** `resolveLanguageCode` (`scripts/lib/entity-provision.js`) reads `organization.languagecode`
+  1033.** `resolveLanguageCode` (`scripts/host/entity-provision.js`) reads `organization.languagecode`
   once per build and threads it into every label-emitting SDK call in that phase (tables, columns,
   customer columns, global choices, status reasons, alternate keys, relationships); precedence is
   `--language-code` → App Spec `languageCode` → the org's base language, and when none of them names one the build
@@ -1171,7 +1171,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   caller override** (#455). The SDK
   now takes the authoring LCID as a **construction-time** option (`MakerSdkOptions.languageCode`),
   which is why `main()` resolves the language over the transport hatch (`resolveAuthoringLanguage`,
-  `scripts/lib/entity-provision.js`) **before** calling `makeSdk`, and passes the identical value on
+  `scripts/host/entity-provision.js`) **before** calling `makeSdk`, and passes the identical value on
   as `opts.preResolvedLanguageCode` so the data-model phase cannot resolve a different one. Both SDK
   instances get the same LCID deliberately: `pushArtifact` refuses a push whose stored artifact
   language disagrees with the SDK performing it (`ARTIFACT_LANGUAGE_MISMATCH`, for registrations
@@ -1229,7 +1229,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   been written yet. Offline lint and validation, and the dry run (it creates nothing, so no create
   follows its reads), are unchanged. Lookup labels keep the same discipline: the parent-label read sits
   right before a single-language create, the relationships whose lookup label is localized are created
-  before any other (`relationshipsInCreateOrder`, `lib/entity-provision.js`) so that none follows such a
+  before any other (`relationshipsInCreateOrder`, `host/entity-provision.js`) so that none follows such a
   read whatever order the spec declares them in, and the repair's reads come after every create. Lifting
   the skip needs a live measurement of these reads ahead of a localized create in a two-language environment.
   The vendored SDK now sends `Consistency: Strong` on every metadata read (see "Newer SDK behaviors" below);
@@ -1254,7 +1254,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   label from the environment if `<parent>` is already there" for a declared parent with no `displayName`
   that the build may find already present.
   The build has no general column-label reconcile, so the **rebuild repair** is its own pass
-  (`reconcileLookupLabelsPass`, `lib/entity-provision.js`; opt-in through `reconcileLookupLabels`, which
+  (`reconcileLookupLabelsPass`, `host/entity-provision.js`; opt-in through `reconcileLookupLabels`, which
   only `sdk-build.js` sets, because `provision-entities.js` counts its own steps). It acts only when the
   spec omits the label AND the live label is exactly the old default — for a **column**, the lower-case
   logical name of the parent (what the SDK labels the column with; `isOldLookupColumnLabel`),
@@ -2419,7 +2419,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   different says how (the other state, another value, other columns), and a missing one says when the value the build gives
   it is another label's — a rebuild inserts the reason at that value again, which the platform refuses as already there, so a
   reason renamed in the environment stays renamed — or when a key of another name is over the same columns. The state and
-  value are the build's own (`statusReasonTargets`, `lib/entity-provision.js`), so verify cannot hold a reason to anything the
+  value are the build's own (`statusReasonTargets`, `host/entity-provision.js`), so verify cannot hold a reason to anything the
   build did not write. Each is ONE narrow read on the SDK's client — the Status attribute's cast read (the one the view filter's
   label resolution makes for the column, `optionCastUrl`) and `EntityDefinitions(…)/Keys?$select=LogicalName,SchemaName,KeyAttributes`
   — made only for a table that declares any: a spec that declares neither sends no request for them
@@ -2639,7 +2639,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   The platform can word that answer in the caller's language: measured on an environment whose only language is Spanish, a key
   created again was answered `Ya existe una clave de entidad con el nombre … en la entidad …` (HTTP 400, `0x80060893`), and a
   rebuild that read only English words halted there (the same environment answered the other creates below in English). So each of
-  those creates also recognises the answer by the `error.code` of its body — `ALREADY_EXISTS_CODES` in `lib/entity-provision.js`, read
+  those creates also recognises the answer by the `error.code` of its body — `ALREADY_EXISTS_CODES` in `host/entity-provision.js`, read
   by `serviceCodeOf` (`host/retry-policy.js`) from the SDK's `ConnectionError`: `0x80060893` for a key, `0x80044310` for a status
   reason's value, `0x80047013` (measured, on 13 column types; not on a Customer column) and `0x80060304` for a column, `0x80044363`
   (measured), `0x8009050d` (measured; not in the platform's reference) and `0x8004700b` for a table; for a 1:N `0x80072551`
@@ -2662,7 +2662,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   (and its verification then found it missing), and where it was in another language the build stopped — the language of the
   message, not of the environment: one whose only language is Spanish answered in English. The key step decides that code, whatever
   the language of the answer, from the table's keys, read once more by
-  the table probe's narrow request (`keyOverSameColumns`, `lib/entity-provision.js`): the declared key over those columns (its
+  the table probe's narrow request (`keyOverSameColumns`, `host/entity-provision.js`): the declared key over those columns (its
   schema name in any case) is a skip, as an existing key is; a key of another name stops the build — a refusal, not retried —
   naming that key, the columns and what to do: declare that key's name instead, or delete it in Power Apps if it is a leftover;
   where the spec declares both over those columns, keep one; and where the spec declares that key over OTHER columns — the key
@@ -2719,7 +2719,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   `download-parallel-reads`, `teardown-publish-once`, `table-columns-in-create`, and the check-auth tests),
   and each keeps a one-at-a-time form (`concurrency: 1`, `inlineColumns: false`) that is the oracle its
   output is compared with byte for byte. Every fan-out is
-  `mapLimit` (`lib/entity-provision.js`; its `firstInOrder` option makes the thrown error the
+  `mapLimit` (`host/entity-provision.js`; its `firstInOrder` option makes the thrown error the
   lowest-numbered task's, deterministically), never an unbounded `Promise.all`, and each request still
   retries its own 429s (`lib/sdk-http-client.js`, inside the run's throttle budget when it has one) — so a throttled environment slows the pass down rather
   than being hit by a burst.
@@ -2888,7 +2888,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
     the record keeps the `MetadataId` the create answered (`tableId`) and, when the attempt read the column before its
     step failed, the column's (`columnId`, which the same typed read answers, so it costs nothing), and every way a debt
     is paid — the retry, a phase that halts before it reaches the table, the settle of a build that stops for good —
-    first checks it (`checkOwedTable`, `lib/entity-provision.js`): one read by name,
+    first checks it (`checkOwedTable`, `host/entity-provision.js`): one read by name,
     `EntityDefinitions(LogicalName='…')?$select=MetadataId,PrimaryNameAttribute`, made **only for a debt an earlier
     attempt carried** (the attempt that created the table asks nothing, and a first build, a no-op rebuild and an
     attempt that owes nothing send exactly the requests they always did), which must answer the recorded id and the
@@ -2997,7 +2997,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
     updates the build makes to an existing column carry no format). The primary name column keeps its meaning: an absent or blank
     `primaryAttribute.autoNumberFormat` is a plain text name column, as before. A format with no `{SEQNUM}` token stays the lint's warning.
     Pinned by `column-autonumber-gate.test.js`.
-  - **A column's `required` is `true`, `false` or `"recommended"`.** The build reads exactly those (`REQUIRED`, `lib/entity-provision.js`: `true` →
+  - **A column's `required` is `true`, `false` or `"recommended"`.** The build reads exactly those (`REQUIRED`, `host/entity-provision.js`: `true` →
     `ApplicationRequired`, `"recommended"` → `Recommended`, `false` → `None`) and read every other value as `None`, and a bare own-property test took
     any present key for an explicit one — so `"ApplicationRequired"`, `"true"`, `"required"`, `"Recommended"`, `1` or `null` created a new column not
     required and, on an existing column, wrote `None` where the level differed, demoting a column a maker had made Business Required. So
@@ -3031,7 +3031,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
     came out right (`ok`, or `already N`). When it did not, the key is not sent: its own step fails with
     `BuildHalt` code `alt-key-name-length-not-set` (`recoverable`), whose text names the table, the length and why the
     step failed — not the platform's refusal of the key, which says nothing of the length — and what to do, in the proven / inconclusive
-    words below (`keyRoomAtAskedLength`, `lib/entity-provision.js`): a key proven too large at the length asked is created by no run as the
+    words below (`keyRoomAtAskedLength`, `host/entity-provision.js`): a key proven too large at the length asked is created by no run as the
     spec has it, and of any other key setting the length MAY make room, which the stop does not promise. The warning of the length step that
     failed names each key that waits for it in the same words (`alignPrimaryNameLength`), instead of claiming the key cannot be created
     while the column is that long. The halt is raised around the
@@ -3058,7 +3058,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
     any other column counts one byte, so that what the floor shows is certain: what the platform counts for the other types a key can hold
     was not measured, and one byte changes nothing for a key that fits at the length asked) — and only for such a key does the build read the column, with one typed
     `…/StringAttributeMetadata?$select=MaxLength` GET (no labels: the kind of read the build keeps ahead of its labelled creates), before it asks for
-    the key (`keyMustWaitForShorterNameColumn`, `lib/entity-provision.js`). Where the column reads too long for the key, the key waits for the
+    the key (`keyMustWaitForShorterNameColumn`, `host/entity-provision.js`). Where the column reads too long for the key, the key waits for the
     length step like a key labelled in one language and is made after it, with both labels; where the environment kept the length asked, or the read
     fails, the key is made ahead of the step, where it always was. A key over the name column alone fits even at 850 characters, and one too large at
     the length the spec asks would be refused after the step as well, so neither is read for. **Why only then, and not every key over the name
@@ -6249,7 +6249,7 @@ Four more files watch the SDK boundary at every re-vendor:
 - **SDK codes.** `scripts/tests/sdk-error-codes-real-bundle.test.js` fails when the bundle can report a code that
   `scripts/tests/fixtures/sdk-error-codes.json` does not classify (or no longer reports one it lists). Classify a new code first — a write
   whose outcome is unknown goes to `OUTCOME_UNKNOWN_CODES` (`host/retry-policy.js`), a page refusal raised before any write to
-  `PRE_WRITE_REFUSALS` (`lib/genpage-sdk.js`), a maker step to `operatorRemedy` (`lib/entity-provision.js`) — then add it to the fixture.
+  `PRE_WRITE_REFUSALS` (`lib/genpage-sdk.js`), a maker step to `operatorRemedy` (`host/entity-provision.js`) — then add it to the fixture.
 - **SDK options and publication.** `sdk-options-real-bundle.test.js` fails when an option a script passes is no longer read by the bundle
   or no longer has its effect; `sdk-publication-real-bundle.test.js` pins what the SDK publishes by itself (a page push: nothing; an app
   update: only with `published: true`).
@@ -6307,7 +6307,7 @@ chart and app before editing it); a copy still holding an interrupted build's ed
 fetch and refused at push — or, when the environment's copy has moved since, refused by the fetch
 itself (`LOCAL_EDITS_WOULD_BE_LOST`, measured live on a 2.10.0 workspace). For the push refusal the
 runner names the manual reset every workspace-reset remedy shares
-(`RESET_WORKSPACE` in `lib/entity-provision.js`): stop other builds and teardowns on the workspace
+(`RESET_WORKSPACE` in `host/entity-provision.js`): stop other builds and teardowns on the workspace
 first — the changed-only snapshot holds their leases and a running teardown's registration — then
 delete everything except `last-applied.json` (the navigation baseline), `destructive-approval.json`
 (the approved removals), `web-resource-unconfirmed.*.json` (the durable ids of web resources whose publication
@@ -6413,7 +6413,7 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
   re-sends a create whose answer never arrived, and the platform answers the re-send 412 because the SDK
   mints the `formid`. The SDK then reads that row and adopts it only when it is exactly what was sent (a
   Main form with the same XML, name, table and type). The push comes back `{ saved: false,
-  adoptedExisting: true }` having written nothing, so `pushFailed` (`lib/entity-provision.js`) does not
+  adoptedExisting: true }` having written nothing, so `pushFailed` (`host/entity-provision.js`) does not
   count it as a failure and `reportPartialPush` says it happened. An inexact row, a Quick Create form,
   or an environment that answers a replayed create with 404 halts as before, now with the SDK's reason.
   The header-carrying `sdk` does not get the option: it does no workspace I/O, so it never creates forms.
@@ -6451,7 +6451,7 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
   `/GlobalOptionSetDefinitions` — about 10% more per read — and on no other path, so a read right after a
   metadata write is not served the definition from before it, and a schema write drops the cached
   definitions of the tables it changes. The plugin's HTTP client passes a caller's headers through, so the
-  header reaches the wire. The plugin still carries three waits for the metadata-read lag (`lib/entity-provision.js`),
+  header reaches the wire. The plugin still carries three waits for the metadata-read lag (`host/entity-provision.js`),
   and keeps them, because it is not measured whether `Consistency: Strong` leaves any lag: `readTextColumnLength`
   asks a 404 on the attribute of a table created a moment ago again, twice; `confirmInlineColumns` re-reads the
   attribute collection of a new table, up to three reads in all; and the relationship create, told that its

@@ -14,7 +14,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { makeRunner, provisionDataModel, BuildHalt } = require('../lib/entity-provision.js');
+const { makeRunner, provisionDataModel, BuildHalt } = require('../host/entity-provision.js');
 const { hash } = require('./helpers/read-probe.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
@@ -1136,7 +1136,7 @@ test('a debt an earlier attempt left is still paid by a run in which the budget 
 });
 
 test('a length step the runner stopped before it began is not a length that was set: the debt stays, untried, the key is not asked for, and the settlement of a halted build pays it', async () => {
-  const { settleOwedLengths } = require('../lib/entity-provision.js');
+  const { settleOwedLengths } = require('../host/entity-provision.js');
   const dv = fakeDataverse();
   const spec = keyedTable([NAME_KEY]);
   // The engine's contract is that a runner can stop a step before it calls the step's function — the budget's guard does — and the engine swallows that stop for a best-effort step.
@@ -4053,7 +4053,7 @@ test('a Text column is created at the maxLength the spec writes, so it counts in
 
 test('the floor of a key counts each column as the platform holds it once the build has created it — a single line of text at its MaxLength, a column of any other type at one byte — for every type the build creates, in the change set and one request each', async () => {
   const { keyBytesAtLeast } = require('../host/app-spec.js');
-  const { SDK_COLUMN_TYPE } = require('../lib/entity-provision.js');
+  const { SDK_COLUMN_TYPE } = require('../host/entity-provision.js');
   const columns = [
     ...ORDINARY,
     ...PER_COLUMN,

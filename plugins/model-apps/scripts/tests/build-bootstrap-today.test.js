@@ -9,7 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { appFolder, command, settle, ENV } = require('./helpers/build-command-harness.js');
 const { preflightAuth, readProvisionedLanguages } = require('../lib/dataverse-auth.js');
-const realEntityProvision = require('../lib/entity-provision.js');
+const realEntityProvision = require('../host/entity-provision.js');
 
 const SPEC = {
   schemaVersion: 2,

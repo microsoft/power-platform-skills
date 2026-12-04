@@ -507,7 +507,7 @@ test('a table the real SDK published stays confirmed when a later target of the 
   const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
   const { createTablePublication } = require('../lib/sdk-build.js');
   const { createCommandStatePublicationObserver } = require('../../engine/features/commands/command-state-run.js');
-  const { mapLimit } = require('../lib/entity-provision.js');
+  const { mapLimit } = require('../host/entity-provision.js');
   const requests = [];
   const client = Object.fromEntries(['get', 'post', 'patch', 'put', 'delete'].map((method) => [method, async (url, body) => {
     requests.push({ method, url, body });

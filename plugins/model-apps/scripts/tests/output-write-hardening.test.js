@@ -957,7 +957,7 @@ test('a folder at build-log.jsonl is the journal\'s best-effort case, not a refu
       },
       // Offline: the real language resolution acquires a token for the environment.
       './lib/entity-provision.js': {
-        ...require('../lib/entity-provision.js'),
+        ...require('../host/entity-provision.js'),
         resolveAuthoringLanguage: async () => 1033,
       },
       ...engine.host().modules,

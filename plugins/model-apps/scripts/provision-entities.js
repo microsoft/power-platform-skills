@@ -13,7 +13,7 @@
 // afterwards is not the one a run uses, and each is called bare (scripts/tests/fixtures/write-scripts-captures.json). The engine and the
 // SDK bundle load where they are first used.
 const path = require('node:path');
-const { provisionSolution, provisionDataModel, provisionSampleData, checkLocalizedLabelLanguages } = require('./lib/entity-provision.js');
+const { provisionSolution, provisionDataModel, provisionSampleData, checkLocalizedLabelLanguages } = require('./host/entity-provision.js');
 const { createAzHttpClient } = require('./lib/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');

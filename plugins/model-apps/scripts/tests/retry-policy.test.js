@@ -7,7 +7,7 @@ const assert = require('node:assert');
 const {
   RETRY, TRANSIENT_STATUSES, TRANSIENT_SERVICE_CODES, isTransientStatus, refusal, serviceFailure, retryFrom, retryPolicyFor, judgeFailure, throttleAskOf,
 } = require('../host/retry-policy.js');
-const { BuildHalt } = require('../lib/entity-provision.js');
+const { BuildHalt } = require('../host/entity-provision.js');
 const { isTransientHalt } = require('../build-model-app.js');
 const { SdkError, ConnectionError } = require('../lib/maker-sdk.js');
 

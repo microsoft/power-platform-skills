@@ -24,7 +24,7 @@ const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
 const { withPlanHostMakerSdk } = require('./helpers/plan-host-maker-sdk.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { pushFailed, requireSuccessfulPush, reportPartialPush } = require('../lib/entity-provision.js');
+const { pushFailed, requireSuccessfulPush, reportPartialPush } = require('../host/entity-provision.js');
 const { RETRY, retryPolicyFor } = require('../host/retry-policy.js');
 const { unansweredCreateHalt } = require('../host/push-outcome.js');
 

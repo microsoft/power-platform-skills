@@ -111,6 +111,10 @@
     [
       "scripts/lib/app-spec.js",
       "scripts/host/app-spec.js"
+    ],
+    [
+      "scripts/lib/entity-provision.js",
+      "scripts/host/entity-provision.js"
     ]
   ]
 }

@@ -92,7 +92,7 @@ test('on the engine route the sign-in check\'s identity read is the run\'s only 
   assert.deepStrictEqual(plain.route.languageReads, [], 'no reader needed the provisioned languages');
   // An explicit authoring language (checked by the real resolver before the root exists), a localized label and dashboard tile captions
   // need them: one read for the invocation, never one per reader as the ambient route reads them.
-  const captioned = await mainRun(t, declaredSpec(), { argv: ['--language-code', '1033'], modules: { './lib/entity-provision.js': require('../lib/entity-provision.js') } });
+  const captioned = await mainRun(t, declaredSpec(), { argv: ['--language-code', '1033'], modules: { './lib/entity-provision.js': require('../host/entity-provision.js') } });
   ok(captioned);
   assert.deepStrictEqual(captioned.route.signIn, ['auth', 'WhoAmI']);
   assert.deepStrictEqual(captioned.route.languageReads, ['provisioned'], 'read once');

@@ -32,7 +32,7 @@ const writerTagged = (tag) => function write(chunk, ...rest) {
 };
 const message = { toString() { process.stderr.write = writerTagged('installed-while-formatting'); return 'probe: the identity check was inconclusive'; } };
 auth.preflightAuth = async () => ({ ok: false, inconclusive: true, error: message });
-require('../../lib/entity-provision.js').resolveAuthoringLanguage = async () => 1033;
+require('../../host/entity-provision.js').resolveAuthoringLanguage = async () => 1033;
 require('../../host/deployed-baseline.js').confinedReader = (dir) => { out.confinedReader = path.relative(workDir, dir); throw STOP; };
 
 const entry = require('../../build-model-app.js');

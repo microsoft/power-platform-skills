@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const { validateAppSpec } = require(path.join(__dirname, '..', 'host', 'app-spec.js'));
-const { buildSeedGroup } = require(path.join(__dirname, '..', 'lib', 'entity-provision.js'));
+const { buildSeedGroup } = require(path.join(__dirname, '..', 'host', 'entity-provision.js'));
 
 function base() {
   return {

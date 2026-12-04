@@ -1,5 +1,5 @@
 'use strict'; // @test area=support layer=unit kind=transition
-// engine/support/en-us-number.js against the call it stands for, `n.toLocaleString('en-US')` — the call scripts/lib/entity-provision.js
+// engine/support/en-us-number.js against the call it stands for, `n.toLocaleString('en-US')` — the call scripts/host/entity-provision.js
 // made for the alternate key size message before the module moved into the engine. The table was recorded from that call; the sweep
 // compares with it live, over integers past 2 ** 53, doubles from 1e-12 to 1e308, and decimals that end on a rounding tie. The module
 // runs on bare V8 too, where no locale data exists.

@@ -352,7 +352,7 @@ test('a single foreign 1:N keeps its deployed name and a same-environment rebuil
   assert.strictEqual(lint.ok, true, JSON.stringify(lint.errors));
   assert.ok(warnings.some((w) => /legacy_ProjectTask/.test(w) && /new environment/i.test(w)), JSON.stringify(warnings));
 
-  const { provisionDataModel, makeRunner } = require('../lib/entity-provision.js');
+  const { provisionDataModel, makeRunner } = require('../host/entity-provision.js');
   let created = 0;
   const buildSdk = {
     createTable: async (o) => ({ logicalName: o.schemaName.toLowerCase(), entitySetName: o.schemaName.toLowerCase() + 's', metadataId: 't' }),
