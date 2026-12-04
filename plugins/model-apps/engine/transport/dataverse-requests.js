@@ -31,7 +31,9 @@ const OPTIONS_AT = Object.freeze({ get: 1, delete: 1, post: 2, patch: 2, put: 2,
 function requestClientOf(holder) {
   if (holder === null || (typeof holder !== 'object' && typeof holder !== 'function')) return undefined;
   const port = holder[REQUEST_PORT];
-  return port === undefined ? holder.dataverse : clientOver(port, true);
+  // One client per facade, as the raw client was one object per facade: a reader keyed on the client's identity (a theme run's
+  // proof, app-theme-reads.js) finds what it proved through it again.
+  return port === undefined ? holder.dataverse : port.remember(() => clientOver(port, true));
 }
 
 // A transport that hands each verb the caller's options under the SDK's (its headers over the caller's), in the caller's scope.
@@ -63,6 +65,7 @@ function clientOver(port, withSolution) {
   // (Not a template literal: a static reader of request paths (read-policy-inventory.test.js) would take it for a request path.)
   const relative = (path) => (path.startsWith('/') ? path : '/'.concat(path));
   const kept = () => (withSolution ? port.kept : port.kept.withoutSolution());
+  let plain;
   const client = {
     instanceUrl: port.instanceUrl,
     solutionUniqueName,
@@ -73,7 +76,7 @@ function clientOver(port, withSolution) {
     get supportsAtomicBatch() { return typeof port.httpClient.postRaw === 'function'; },
     get supportsPut() { return typeof port.httpClient.put === 'function'; },
     get supportsBinaryPatch() { return typeof port.httpClient.patchRaw === 'function'; },
-    withoutSolution: () => (withSolution && port.solutionUniqueName ? clientOver(port, false) : client),
+    withoutSolution: () => (withSolution && port.solutionUniqueName ? (plain === undefined ? (plain = clientOver(port, false)) : plain) : client),
     get: (path, options) => send('GET', relative(path), undefined, options),
     getAbsolute: (url, options) => {
       port.sameOrigin(url);

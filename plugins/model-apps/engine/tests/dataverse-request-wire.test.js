@@ -176,4 +176,14 @@ test('a holder without a request port answers its own raw client', () => {
   if (!skip) { const sdk = makeSdk(recordingTransport([])); assert.notEqual(requestClientOf(sdk), sdk.dataverse); assert.equal(typeof requestClientOf(sdk).get, 'function'); }
 });
 
+// A reader that keys what it proved on its client finds it again: one request client per SDK, as there was one raw client.
+test('an SDK answers one request client, and one plain client below it', { skip }, () => {
+  const { requestClientOf } = require('../transport/dataverse-requests.js');
+  const sdk = makeSdk(recordingTransport([]), { solutionUniqueName: 'S' });
+  assert.equal(requestClientOf(sdk), requestClientOf(sdk));
+  assert.equal(requestClientOf(sdk).withoutSolution(), requestClientOf(sdk).withoutSolution());
+  assert.notEqual(requestClientOf(sdk).withoutSolution(), requestClientOf(sdk));
+  assert.notEqual(requestClientOf(makeSdk(recordingTransport([]), { solutionUniqueName: 'S' })), requestClientOf(sdk));
+});
+
 module.exports = { trailsOf, pinned };

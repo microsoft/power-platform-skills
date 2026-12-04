@@ -43,6 +43,7 @@ const REQUEST_PORT = Symbol.for('power-platform-skills.model-apps.dataverse-requ
 function createRequestPort(v2, { instanceUrl, httpClient, solutionUniqueName, readConcurrency, parseUrl, callEntryOf, kept, worded }) {
   let base;
   let solutionView;
+  let remembered;
   const connection = () => {
     if (base === undefined) {
       const entry = callEntryOf ? callEntryOf(httpClient) : undefined;
@@ -62,6 +63,9 @@ function createRequestPort(v2, { instanceUrl, httpClient, solutionUniqueName, re
     sameOrigin: sameOriginCheck(v2, parseUrl, instanceUrl),
     missing: missingVerb(v2),
     view,
+    // The engine's request client of this facade, made once by the seam: one object per facade, as its raw client was, so a
+    // reader that keys what it proved on the client's identity finds it again.
+    remember: (make) => (remembered === undefined ? (remembered = make()) : remembered),
     send: v2.sendRequest,
     withTransport: v2.withTransport,
   });
