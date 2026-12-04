@@ -5,6 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const { readProjectRequirements } = require('./lib/mobile-release');
+const { inspectTamaguiSupport, newAppTailwindProblem } = require('./inspect-tamagui-support');
 
 const REQUIRED_FILES = [
   'package.json',
@@ -239,7 +240,7 @@ function preparationDirectories() {
   return [...directories].sort((a, b) => depth(a) - depth(b) || a.localeCompare(b));
 }
 
-function copySharedFiles(projectRoot, samplesRoot, files = SHARED_FILES) {
+function copySharedFiles(projectRoot, samplesRoot, files = SHARED_FILES, stylingFamily = 'v2') {
   for (const directory of HELPER_DIRECTORIES) {
     fs.mkdirSync(path.join(projectRoot, directory), { recursive: true });
   }
@@ -247,7 +248,9 @@ function copySharedFiles(projectRoot, samplesRoot, files = SHARED_FILES) {
   const copied = [];
   const preserved = [];
   for (const [sampleRelativePath, destinationRelativePath] of files) {
-    const sourcePath = path.join(samplesRoot, sampleRelativePath);
+    const sourcePath = stylingFamily === 'v3' && sampleRelativePath === 'components/index.tsx'
+      ? path.join(samplesRoot, '..', 'v3', 'src', sampleRelativePath)
+      : path.join(samplesRoot, sampleRelativePath);
     const destinationPath = path.join(projectRoot, destinationRelativePath);
     if (!fs.existsSync(sourcePath)) {
       throw new Error(`Shared template helper is missing: ${sourcePath}`);
@@ -729,6 +732,13 @@ function prepareMobileTemplate(options) {
   }
 
   assertFreshTemplate(projectRoot);
+  const styling = inspectTamaguiSupport(projectRoot);
+  if (options.requireTailwind) {
+    const stylingProblem = newAppTailwindProblem(styling);
+    if (stylingProblem) throw new Error(stylingProblem);
+  } else if (!['v2', 'v3'].includes(styling.family) || styling.issues.length) {
+    throw new Error(`Restore the reviewed Tamagui dependencies before preparing UI helpers. ${styling.issues.join(' ')}`);
+  }
   const originalState = capturePreparationState(projectRoot);
   let removedPowerConfig;
   let removedLegacyFiles;
@@ -747,6 +757,7 @@ function prepareMobileTemplate(options) {
       projectRoot,
       samplesRoot,
       options.screensFirst ? [...SHARED_FILES, ...DATA_LAYER_FILES] : SHARED_FILES,
+      styling.family,
     );
     guidanceFiles = copyMissingGuidance(projectRoot, originalState);
     prepareRootLayout(projectRoot);
@@ -794,6 +805,7 @@ function parseArgs(argv) {
     else if (argument === '--slug') options.slug = argv[++index];
     else if (argument === '--samples-root') options.samplesRoot = argv[++index];
     else if (argument === '--screens-first') options.screensFirst = true;
+    else if (argument === '--require-tailwind') options.requireTailwind = true;
     else throw new Error(`Unknown argument: ${argument}`);
   }
   if (!options.workingDir) throw new Error('--working-dir is required');

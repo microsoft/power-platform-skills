@@ -27,7 +27,7 @@ to their phase; this marker never skips those gates.
 
 ## Build orders
 
-Both build orders make the same app to the same quality bar, and in both the user approves the screens, the architecture, and the data model before they are built. They differ in what is built first and when the app first runs.
+Both orders require a Tailwind-enabled template; never ask for a styling preference. The user approves the screens, architecture and data model in either order.
 
 | Build order | Flow | What the user sees |
 |---|---|---|

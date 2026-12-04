@@ -38,7 +38,7 @@ function unpack(archive, destination, run) {
   }
 }
 
-function packageFile(root, relative, directory = false) {
+function packageFile(root, relative, directory = false, optional = false) {
   requireValue(typeof relative === 'string' && relative.length > 0 && !path.isAbsolute(relative)
     && !/[\\:\u0000-\u001f]/.test(relative)
     && relative.split('/').every((part) => part && part !== '.' && part !== '..'),
@@ -47,6 +47,7 @@ function packageFile(root, relative, directory = false) {
   for (const part of relative.split('/')) {
     file = path.join(file, part);
     const stat = fs.lstatSync(file, { throwIfNoEntry: false });
+    if (!stat && optional) return null;
     requireValue(stat && !stat.isSymbolicLink(), 'Package artifacts must exist and must not traverse symbolic links.');
   }
   const stat = fs.lstatSync(file);
@@ -73,6 +74,11 @@ function hashFile(file, algorithm = 'sha256', encoding = 'hex') {
   } finally {
     fs.closeSync(fd);
   }
+}
+
+function optionalFileSha256(root, relative) {
+  const file = packageFile(root, relative, false, true);
+  return file === null ? null : hashFile(file);
 }
 
 function verifyOfflineArtifacts(root, contract) {
@@ -139,4 +145,4 @@ function verifyInstalledOfflineSdk(projectRoot, profile, host, lock, referenceLo
   verifyOfflineArtifacts(root, contract);
 }
 
-module.exports = { unpack, hashFile, readOfflineContract, verifyInstalledOfflineSdk };
+module.exports = { unpack, hashFile, optionalFileSha256, readOfflineContract, verifyInstalledOfflineSdk };

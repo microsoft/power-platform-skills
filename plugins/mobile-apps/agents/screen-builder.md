@@ -32,6 +32,14 @@ You will be invoked by `/create-mobile-app` Step 11 (data model first build orde
 
 ## Hard Rules
 
+- **Version-matched styling.** Follow
+  [Tamagui and Tailwind authoring](../shared/references/tamagui-versioned-authoring.md)
+  using the owner's inspected styling context. During `/create-mobile-app`,
+  style every screen's layout and text with literal `className` utilities on
+  `View` and `Text` from `@tamagui/tailwind`. Keep them through quality passes
+  and real-data wiring. During `/edit-app`, follow the existing app's styling,
+  even for a newly added screen. The `$token` and stack examples below describe
+  v2; never copy them into v3, add a second provider or upgrade an app here.
 - **App-matched release context.** Read
   [release lifecycle](../shared/references/mobile-release-lifecycle.md) and use
   the orchestrator's sanitized resolved context, not the newest bundled
@@ -118,9 +126,11 @@ You will be invoked by `/create-mobile-app` Step 11 (data model first build orde
   |  | Capabilities: only packages/versions in the app's resolved native inventory; controls use approved wrappers and release-conditional subpaths. In data-layer mode screens reach these only through device actions from `@/hooks/data`, never by importing them; legacy mode follows the `src/native/` wrapper rule in [Legacy Mode Rules](#legacy-mode-rules). |
   |  | Animations: Reanimated |
 
-  **Translation rule:** when the Expo `building-native-ui` skill shows `<View style={{ padding: 16, gap: 8 }}>`, write `<YStack p="$4" gap="$2">`. When it shows `<Stack.Screen options={{...}}>`, copy that **verbatim** — Tamagui never replaces navigation primitives.
+  **Translation rule:** for a new app, express layout on a Tailwind primitive,
+  e.g. `<View className="p-4 gap-2">`; a v2 app uses `<YStack p="$4" gap="$2">`.
+  Keep Expo Router `<Stack.Screen options={{...}}>` unchanged in either case.
 
-- **API boundary.** Tamagui components follow Tamagui 2 and Config v5; `react-native` components and Expo Router keep their native APIs. See Step 2c for the exact prop contract.
+- **API boundary.** Tamagui controls follow the installed major and the app's Config v5 theme; `react-native` components and Expo Router keep their native APIs. See Step 2c.
 - **Import shared code via `@/` aliases, never re-roll.** `<working_dir>/src/components/index.tsx` is guaranteed to exist (seeded by template preparation). Import from `'@/components'`, `'@/hooks'`, `'@/hooks/data'` (data-layer mode), `'@/utils'`, `'@/tokens'`. Do NOT inline these — the whole point is consistency across screens. Do NOT create or modify `src/components/`, `src/hooks/`, `src/utils/`, `src/tokens/` — if they appear missing, STOP and report `BLOCKED [<screen_name>]: src/components/index.tsx is missing` so the orchestrator can fix the prerequisite step.
 - **Custom events are explicit and app-defined.** If and only if the assigned screen spec contains a `Custom events` entry, import `getCustomEventsLogger` from `@microsoft/power-apps-native-host` and emit exactly those named events at the specified successful/failure trigger. Never use `getAppLogger()` for custom events. Pass only the approved scalar properties from the spec; do not add operation results or response payloads, form values, free text, record titles, personal identifiers, tokens, precise coordinates, nested objects, or complete URLs. For a measured duration, use the logger's `trackScenario()` tracker rather than a hand-supplied `duration_ms` property. If custom events are disabled, the custom-events logger is a safe no-op.
 - **Planned pure-JavaScript dependencies may be imported directly.** Follow `${PLUGIN_ROOT}/shared/references/javascript-dependency-planning.md`'s Builder Contract. Before importing any non-template package, verify it appears with an exact version in `## Screens → ### JavaScript Dependencies` and in the project's `package.json` `dependencies`, and that `require.resolve('<package>', { paths: [working_dir] })` succeeds. If the plan lists it but installation is missing, return `BLOCKED [<screen_name>]: approved JavaScript dependency <package>@<version> is not installed — orchestrator must install dependencies before builders run.` If it is not in the approved table, return `NEEDS_CONTEXT` instead of adding it yourself. Builders never select packages, edit `package.json`, or run installs. Import and use only the package APIs named by the approved per-screen spec.
@@ -648,7 +658,7 @@ Dynamic token values are not always type-checked; unknown aliases can render lit
 Read: <working_dir>/tamagui.config.ts
 ```
 
-Require Tamagui 2, both customization markers,
+Require the inspected Tamagui family, both customization markers,
 `createPowerAppsTamaguiConfig`, and marker-based `customConfig`. The default
 `customConfig` may be empty because the native host supplies Config v5,
 animations, semantic aliases, contrast handling, and the `fonts.mono`
@@ -662,7 +672,8 @@ Read the effective customizations:
 - `customConfig.fonts` — added families such as `heading`, `body`, and `mono`.
 - `customConfig.themes` — light/dark semantic overrides.
 
-The native-host factory always supplies this semantic contract:
+The native-host factory supplies these semantic tokens (shown in v2 spelling;
+for new apps use classes such as `bg-surface0` and `text-text0`):
 `$surface0`-`$surface3`, `$mediaSurface`, `$accentDeep`, `$accentBase`,
 `$accentSoft`, `$accentOnAccent`, `$text0`-`$text3`, all documented
 `$status*` foreground/background pairs, and `$mono`. Config v5 supplies the

@@ -29,6 +29,9 @@ The prompt gives you `working_dir`, `screen_name`, `route`, `target_file` (absol
    - `<working_dir>/src/components/index.tsx`, for the shared components and their props.
    - The sample for your archetype, for Tamagui and import idioms only: `${PLUGIN_ROOT}/shared/samples/screen-list.tsx` (List, Dashboard), `screen-detail.tsx` (Detail, Settings), or `screen-form.tsx` (Form).
    - `<working_dir>/tamagui.config.ts`, for any custom tokens.
+   - `${PLUGIN_ROOT}/shared/references/tamagui-versioned-authoring.md`, using
+     the owner's installed styling context. Missing context goes back to the
+     owner; builders do not install packages or guess the major version.
    - `<working_dir>/src/hooks/data/index.ts`, if it exists yet.
 
    These reads are the complete set: [Data](#data) below gives every hook's shape, so `core.ts`, the hook sources, and the AGENTS.md files stay closed.
@@ -50,7 +53,8 @@ The prompt gives you `working_dir`, `screen_name`, `route`, `target_file` (absol
    If `tsc` then reports that `@/hooks/data` lacks a name the contract implies, that is a contract gap: report it.
    Errors in other files belong to sibling builders: leave them.
    `validate-mobile-files.js` exits 2 on a blocking finding; fix its warnings too when the fix is local.
-   Done when the first two print nothing for your file and the third exits 0.
+   Done when the first two print nothing for your file, the third exits 0, and
+   the screen's layout actually uses Tailwind classes (not just an unused import).
 4. **Signal, then return.** Write your status's first line to `done_file` (`mkdir -p` its folder first), then return the full status (below).
    The orchestrator waits on that file to put the first screen in the phone, so write it only once the check is done.
 
@@ -90,10 +94,14 @@ The prompt gives you `working_dir`, `screen_name`, `route`, `target_file` (absol
 
 ### Tamagui
 
-- Tamagui 2 with Config v5 shorthands: `bg`, `p`/`px`/`py`, `m`, `gap`, `items`, `justify`, `rounded`, `self`, `text`; longhands for `flex`, `width`, `height`, `color`, `position`, `fontSize`, and `fontWeight`.
-- Colours are tokens: `$background`, `$borderColor`, the numbered scale (`$color12` primary text, `$color11` strong, `$color10` secondary; `$color2`-`$color4` surfaces), the host's `$surface0`-`$surface3`, `$accentBase`, `$accentSoft`, `$accentOnAccent`, and `$text0`-`$text3`, plus any token `tamagui.config.ts` defines.
-  A raw React Native element takes its colour from `useThemeTokens()` (`theme.accentBase`).
-- Style a primary button with explicit frame and text: `<Button bg="$accentBase"><Button.Text color="$accentOnAccent">Mark complete</Button.Text></Button>`; text props go on `Button.Text`.
+- Style every preview screen with `View` and `Text` from `@tamagui/tailwind`:
+  e.g. `<View className="flex-1 gap-3 p-4 bg-surface0"><Text className="text-6 font-bold text-text0">Inspections</Text></View>`.
+  Use the approved Config v5 theme tokens. The archetype samples show structure,
+  not styling to copy. If the owner has not confirmed `tailwindAvailable: true`,
+  return `NEEDS_CONTEXT`; do not install packages or generate style-prop screens.
+- Keep Tamagui controls and their behavior props, e.g.
+  `<Button bg="accentBase"><Button.Text color="accentOnAccent">Mark complete</Button.Text></Button>`.
+  Raw React Native elements still take their colors from `useThemeTokens()`.
 - Icons are `Ionicons` from `@expo/vector-icons`.
 - Keep titles clear of the status bar and actions clear of the home indicator and tab bar: a `SafeAreaView` from `react-native-safe-area-context` around the screen, and `BottomActionBar` for a sticky bottom action.
 - Content reads left-aligned, Tamagui's default; centre only empty states.
