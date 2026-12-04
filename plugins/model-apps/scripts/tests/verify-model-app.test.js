@@ -328,7 +328,7 @@ function loadVerifyCli({ parseResult, verifyResult = { ok: true, checks: [], mis
   const customRequire = (id) => {
     if (id === 'node:fs') return fakeFs;
     if (id === 'node:path') return path;
-    // The throwaway workspaces are made by the plugin's one maker of them (lib/temp-workspace.js), which works on the real file system: the harness stands
+    // The throwaway workspaces are made by the plugin's one maker of them (host/temp-workspace.js), which works on the real file system: the harness stands
     // in for it with the very call the script made before it existed, so what this test pins — each is made under the OS temp folder, by name, and removed — is as it was.
     // Their removal (sdkWorkspace) is the real one, removing through the fake fs.
     if (id === './host/temp-workspace.js') {

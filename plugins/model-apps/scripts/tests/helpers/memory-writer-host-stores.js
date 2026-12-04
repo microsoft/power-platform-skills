@@ -80,7 +80,7 @@ const MEMORY_PID = 'memory';
 // clock and the ids are the composition's (`clock`, by default the state's, and the state's entropy), never the process's; the hash
 // is Node's, as every other module this composition does not own is.
 function memoryManagedBindingsStore(state, records, files, epochHold, clock = state.ports.clock) {
-  // The disk lease (lib/apply-snapshot-store.js acquireLease) makes the folder first, and a refusal names the holder's pid and the
+  // The disk lease (host/apply-snapshot-store.js acquireLease) makes the folder first, and a refusal names the holder's pid and the
   // lock's age: "lease held by pid 4242 (age 17ms)". The memory locks keep neither, so this store keeps them for the locks it takes.
   const holders = new Map();
   const locks = Object.freeze({

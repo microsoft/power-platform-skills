@@ -37,7 +37,7 @@ const nameOf = (id) => {
 };
 const dashed = (h) => `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 const toRun = runFolderNormaliser(spec.root);
-// The plugin's temp folder carries `-<uid>` on POSIX (lib/temp-workspace.js); a path under the run's folder is written with forward
+// The plugin's temp folder carries `-<uid>` on POSIX (host/temp-workspace.js); a path under the run's folder is written with forward
 // slashes, whatever the platform's separator (as it is and JSON-escaped).
 const norm = (text) => withoutUid(slashRunPaths(toRun(String(text)))).replace(/\r\n/g, '\n')
   .replace(GUID, nameOf).replace(/(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])/gi, (hex) => nameOf(dashed(hex)));

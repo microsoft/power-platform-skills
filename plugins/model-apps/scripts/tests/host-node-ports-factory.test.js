@@ -103,7 +103,7 @@ test('one key\'s module loads its adapter and nothing of the factory; the scratc
   assert.deepEqual(port, ['scripts/host/node/ports/scratch.js', 'scripts/host/node/scratch.js']);
 });
 
-// The locks key takes `leaseHelpersNow` under the name the factory takes it: the lease helpers (lib/apply-snapshot-store.js) are
+// The locks key takes `leaseHelpersNow` under the name the factory takes it: the lease helpers (host/apply-snapshot-store.js) are
 // taken in the call that asks for them, at first use otherwise, and never beside a caller's own fs.
 test('the locks key and the factory take the lease helpers in the call only when leaseHelpersNow asks, under one option name', () => {
   const store = 'scripts/host/apply-snapshot-store.js';

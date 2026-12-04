@@ -813,7 +813,7 @@ function treeOf(dir) {
   }
   return out;
 }
-// The throwaway workspaces the bases make (lib/temp-workspace.js: `model-app-<pid>-<random>` in the plugin's own temp folder), by name.
+// The throwaway workspaces the bases make (host/temp-workspace.js: `model-app-<pid>-<random>` in the plugin's own temp folder), by name.
 // Only this process's: the folder is shared, and another test file's process makes `model-app-` throwaways of its own there.
 const throwaways = () => (fs.existsSync(workspaceParent()) ? fs.readdirSync(workspaceParent()).filter((n) => n.startsWith(`model-app-${process.pid}-`)) : []);
 const journalEvents = (tree, folder) => (tree['build-log.jsonl'] ? fs.readFileSync(path.join(folder.workspaceDir, 'build-log.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l).event) : []);

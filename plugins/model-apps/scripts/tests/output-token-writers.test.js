@@ -1,6 +1,6 @@
 'use strict';
 // The files the plugin writes hold no access token the process obtained: the build's journal and status, a download's files, the baseline and the records beside it, and the SDK's workspace. Every writer of text that a service's
-// words can reach goes through lib/output-redaction.js — `writeFileSafe` and `appendFileSafe` (host/safe-fs.js), `writeFileAtomic` (lib/apply-snapshot-store.js) and the workspace storage the SDK factory wraps — and this file holds
+// words can reach goes through lib/output-redaction.js — `writeFileSafe` and `appendFileSafe` (host/safe-fs.js), `writeFileAtomic` (host/apply-snapshot-store.js) and the workspace storage the SDK factory wraps — and this file holds
 // each of them, and LISTS every other write in the plugin with the reason none of them can carry a token, so a new writer fails here until someone has decided which it is.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -53,7 +53,7 @@ test('host/safe-fs.js writes a text with the token taken out of it — replaced,
   assert.deepStrictEqual(fs.readFileSync(path.join(dir, 'bytes.bin')), bytes, 'bytes are written as they are');
 });
 
-test('lib/apply-snapshot-store.js writes the snapshot, the baseline and the records beside them with the token taken out, and JSON that was written is still JSON', () => {
+test('host/apply-snapshot-store.js writes the snapshot, the baseline and the records beside them with the token taken out, and JSON that was written is still JSON', () => {
   const dir = makeTempDir('snapshot-tokens-');
   writeFileAtomic(path.join(dir, 'last-applied.json'), FOLDED_JSON({ app: { uniqueName: 'contoso_app' } }));
   const written = fs.readFileSync(path.join(dir, 'last-applied.json'), 'utf8');
@@ -67,7 +67,7 @@ test('lib/apply-snapshot-store.js writes the snapshot, the baseline and the reco
   // host/node/managed-bindings-store.js the managed binding store's file store (the writer's `stores.managedBindings`), which writes
   // the store's records through the same writer the store module did before its rules moved into the engine.
   const writers = scriptsMatching(/\bwriteFileAtomic\s*\(/);
-  const WRITERS = ['host/node/managed-bindings-store.js', 'host/node/records-install.js', 'host/node/records-unguarded.js', 'host/node/records.js', 'host/node/state-files.js', 'lib/apply-snapshot-store.js', 'host/dashboard-create-journal.js', 'host/dashboard-creation-records.js', 'host/default-view-holds.js', 'host/deployed-baseline.js', 'host/ordinary-view-continuation.js', 'lib/page-ownership-records.js', 'host/page-publish-records.js', 'host/stable-view-refusal.js', 'host/web-resource-records.js'];
+  const WRITERS = ['host/node/managed-bindings-store.js', 'host/node/records-install.js', 'host/node/records-unguarded.js', 'host/node/records.js', 'host/node/state-files.js', 'host/apply-snapshot-store.js', 'host/dashboard-create-journal.js', 'host/dashboard-creation-records.js', 'host/default-view-holds.js', 'host/deployed-baseline.js', 'host/ordinary-view-continuation.js', 'lib/page-ownership-records.js', 'host/page-publish-records.js', 'host/stable-view-refusal.js', 'host/web-resource-records.js'];
   // While the fold moves record families into engine/state (their writes go through the file port), each unit drops writers from
   // this list: relaxed, no NEW writer may appear except a Node adapter of the shared ports; the integrator's strict run holds the
   // exact list and updates it once per merge.
@@ -407,7 +407,7 @@ const WRITES = /\.(?:writeFileSync|writeFile|appendFileSync|appendFile|createWri
 // The writers that clean what they write first, and what makes each one so.
 const GUARDED_WRITERS = {
   'host/safe-fs.js': /redactFileData\(data, opts\)/,
-  'lib/apply-snapshot-store.js': /fs\.writeFileSync\(fd, redactFileData\(text\)\)/,
+  'host/apply-snapshot-store.js': /fs\.writeFileSync\(fd, redactFileData\(text\)\)/,
   // The exclusive create the managed download's fragments file is made with: the caller hands the output guard as `redact` (host/managed-fragments.js
   // and host/node/state-files.js both hand redactFileData, checked for every caller below), and the text is written only through it.
   'lib/exclusive-file.js': /fs\.writeFileSync\(fd, redact\(text\)\)/,
@@ -421,7 +421,7 @@ const GUARDED_WRITERS = {
 const OTHER_WRITERS = {
   'host/solution-settings-node.js': 'the Node ports of solution.settings (scripts/solution-settings.js): its template goes through `files.writeOut` → `writeFileSafe`, handed `leaving(text)` by the operation\'s rules (engine/features/solution/settings-run.js), and both streams through its own `guardOutput`; the copy of the settings and the package it hands pac are data for another program, never altered',
   'host/private-folder.js': 'the copy of the settings file the person gave, made private for pac: their own bytes',
-  'lib/temp-workspace.js': 'the owner record of a temporary folder: a process id, a host and a time',
+  'host/temp-workspace.js': 'the owner record of a temporary folder: a process id, a host and a time',
   'host/node/records-install.js': 'the quarantine archive of an unreadable configuration create receipt, for the records adapter (not wired yet): copied unaltered as host/node/ports/receipts.js copies it; the marker it installs is masked by host/node/records.js onDisk first',
   'host/node/ports/receipts.js': 'the quarantine archive of an unreadable configuration create receipt (engine/features/configuration/configuration-create-state.js): its own bytes, which this plugin wrote through `writeFileAtomic`, copied unaltered so a person can compare them; the receipt and its markers go through `files.writeAtomic`',
   'lib/telemetry/lib/emit-dispatcher.js': 'telemetry events, in a hook process that obtains no token, limited to the approved fields',
@@ -472,7 +472,7 @@ test('every write of file content in the plugin is a guarded writer or one of a 
     assert.doesNotMatch(withoutComments(fs.readFileSync(file, 'utf8')), /redactFileData/, `${label} writes its data as it is`);
   }
   // The page writers' command lines, as well as the hosts they hand their writes to, obtain no token.
-  for (const label of ['capture-fixture.js', 'generate-page-manifest.js', 'genpage-worker-output.js', 'promote-intent-pages.js', 'write-page-plan.js', 'host/page-manifest-node.js', 'host/worker-output-node.js', 'host/intent-promotion-node.js', 'regenerate-verified-icons.js', 'smoke-eval.js', 'host/page-plan-write-node.js', 'lib/temp-workspace.js', 'host/private-folder.js', 'host/bundle-engine.js']) {
+  for (const label of ['capture-fixture.js', 'generate-page-manifest.js', 'genpage-worker-output.js', 'promote-intent-pages.js', 'write-page-plan.js', 'host/page-manifest-node.js', 'host/worker-output-node.js', 'host/intent-promotion-node.js', 'regenerate-verified-icons.js', 'smoke-eval.js', 'host/page-plan-write-node.js', 'host/temp-workspace.js', 'host/private-folder.js', 'host/bundle-engine.js']) {
     assertObtainsNoToken(label);
   }
 });

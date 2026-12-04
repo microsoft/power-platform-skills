@@ -17,7 +17,7 @@
 //
 // What the comparison sets aside (portable below), so that one expected run holds on every platform the suite runs on:
 //   - the name of the folder the temp workspaces are made in, in a sweep's warning (killed-run-workspace): Windows names it
-//     power-platform-skills-model-apps, POSIX adds the user's id (lib/temp-workspace.js workspaceParent), as `<temp-workspaces>`;
+//     power-platform-skills-model-apps, POSIX adds the user's id (host/temp-workspace.js workspaceParent), as `<temp-workspaces>`;
 //   - an empty folder in home or temp (Windows makes AppData/Roaming under a home it is handed; nothing is written in it);
 //   - in the expected runs only, a settled call's `asRecorded` digest: the harness once also wrote each value with its header
 //     names in the casing the fake answered with, to link the older route to the committed recordings; the engine route's

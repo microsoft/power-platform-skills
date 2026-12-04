@@ -1,6 +1,6 @@
 'use strict';
 // helpers/own-temp-folder.js: a test file that requires it works in a temp folder of its own inside the temp folder it was given, so the
-// folder lib/temp-workspace.js keeps the plugin's workspaces in is that file's alone — and the folder is gone when the file ends, unless a
+// folder host/temp-workspace.js keeps the plugin's workspaces in is that file's alone — and the folder is gone when the file ends, unless a
 // test left something in it, which the suite's runner must still see. Its name is short whatever the file is called, so a workspace two levels
 // below it still fits in Windows' path limit under a long temp folder. Each case runs a small test file in a process of its own, as
 // `node --test` does, with a temp folder this test made.
@@ -25,7 +25,7 @@ function ownTempStart(name) {
 const OWN_TEMP_NAME = /^own-[a-z0-9]{1,6}-[0-9a-f]{4}-[A-Za-z0-9]{6}$/;
 
 // A test file that requires the helper first (unless `helper` is false: the plain layout, as before the helper), makes a workspace with the real
-// maker and leaves it to the end of the process, which removes it (lib/temp-workspace.js, THE END OF A RUN) — and, when `OWN_TEMP_LEAVE` is set,
+// maker and leaves it to the end of the process, which removes it (host/temp-workspace.js, THE END OF A RUN) — and, when `OWN_TEMP_LEAVE` is set,
 // leaves a file of its own in the temp folder. What it saw is written to `OWN_TEMP_REPORT`, outside the temp folder.
 function probeSource({ helper, prefix }) {
   return [
@@ -72,7 +72,7 @@ test('a test file that requires it works in a folder of its own inside the temp 
   assert.deepStrictEqual([seen.tmpdir, seen.env.TEMP, seen.env.TMP, seen.env.TMPDIR], [seen.ownTemp, seen.ownTemp, seen.ownTemp, seen.ownTemp], 'os.tmpdir() and the three variables name it');
   assert.strictEqual(seen.parent, workspaceParent({ os: { tmpdir: () => seen.ownTemp } }), 'the plugin\'s workspace folder is the one in it');
   assert.strictEqual(path.dirname(seen.workspace), seen.parent, 'and the workspace was made there');
-  // The end of the process removed the workspace and the plugin's folder (lib/temp-workspace.js), and then this folder: nothing is left.
+  // The end of the process removed the workspace and the plugin's folder (host/temp-workspace.js), and then this folder: nothing is left.
   assert.deepStrictEqual(fs.readdirSync(temp), []);
 });
 
@@ -99,7 +99,7 @@ test('two test files that run at once, given one temp folder, work in two folder
 // workspace named like the longest a script makes, must still get it in its own plugin folder. A folder named with the whole file name did not
 // (measured: the workspace went to the plain temp folder), and on every system its name broke the bound below.
 const LONG_ROOT = 144;
-// The longest prefix a script gives lib/temp-workspace.js: download-model-app.js's (provision-solution.js's is as long).
+// The longest prefix a script gives host/temp-workspace.js: download-model-app.js's (provision-solution.js's is as long).
 const LONGEST_PREFIX = 'model-app-download-';
 const LONGEST_FILE = fs.readdirSync(__dirname)
   .filter((name) => name.endsWith('.test.js'))

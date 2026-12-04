@@ -27,7 +27,7 @@
 //
 // Builds that share a workspace and an environment share this file, and each change replaces it whole. So a change is never made to what a run
 // read earlier — another build may have written its own entry since, and writing the earlier copy back dropped it (A notes `a`, B notes `b`: only
-// `b` was left; A then clears `a`: the file went, `b` with it). A change takes the record's writer lease (lib/record-lease.js), reads the file as it
+// `b` was left; A then clears `a`: the file went, `b` with it). A change takes the record's writer lease (host/record-lease.js), reads the file as it
 // is then, applies its one change to that, and writes it: a note adds or replaces one entry, a clear removes one, and neither touches another
 // build's. Reads take no lease.
 //
@@ -138,7 +138,7 @@ function createWebResourceRecords(ports) {
    * one another build has noted since, the same id included. `note` does not replace an entry another build recorded since this run read the record,
    * under another id: that is said once, and it answers false. None of them throws: a workspace that cannot be written, or a lease another build holds
    * past the bounded wait, is said once on `warn`, and a run without a workspace or an environment (a caller that gives neither; the CLI always gives
-   * both) records nothing — `note` then answers false. `lease` is for tests: the lib/record-lease.js seams.
+   * both) records nothing — `note` then answers false. `lease` is for tests: the host/record-lease.js seams.
    */
   function openUnconfirmedWebResources({ workspaceDir, environment, warn, lease } = {}) {
     const usable = Boolean(workspaceDir) && Boolean(environment);

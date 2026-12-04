@@ -1558,7 +1558,7 @@ async function applyCreate(op, ctx, result, known) {
 
 // ---------------------------------------------------------------------------------------------
 // The default build's new rows (ctx.createUnits): closed singleton creates at stable ids, through a durable receipt
-// (host/configuration-create-writer.js over lib/configuration-create-plan.js and lib/configuration-create-state.js).
+// (host/configuration-create-writer.js over host/configuration-create-plan.js and lib/configuration-create-state.js).
 // The modules are required lazily: the plan module requires this one, and a caller without ctx.createUnits (the
 // standalone helpers, the protected path) never loads them.
 

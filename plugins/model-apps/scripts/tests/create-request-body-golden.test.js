@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=recorded kind=golden
-// The create body a build pins its one create POST to (lib/create-request-body.js), pinned as recorded from the code before its
+// The create body a build pins its one create POST to (host/create-request-body.js), pinned as recorded from the code before its
 // host-free half moved into the engine: for each scripted push, the body the capture keeps — or its refusal, word for word — and
 // every call the capture made of the throwaway SDK, the connection and the opener, in order, on today's route, an opener's
 // entrance and the handed dry create. A changed answer can let a build send a create its pin does not match, or refuse one it

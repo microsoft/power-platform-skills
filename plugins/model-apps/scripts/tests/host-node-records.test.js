@@ -242,7 +242,7 @@ test('OWNER: judge says dead only for a stamp of a shape this host writes; anoth
   assert.equal(judge({ pid, at: 0, host: 'foreign', platform: 'linux' }), 'unknown', 'another machine\'s token, whatever pid it names');
   assert.equal(judge({ ...ownerStamp({ pid }), extra: 1 }), 'unknown', 'a stamp with a field this host never writes');
   assert.equal(judge(ownerStamp({ pid, hostname: () => 'another-host' })), 'unknown', 'a stamp made on another machine');
-  // A lock's token is the stamp with the lock's own `rnd` beside it (host/safe-fs.js, lib/apply-snapshot-store.js): that shape is
+  // A lock's token is the stamp with the lock's own `rnd` beside it (host/safe-fs.js, host/apply-snapshot-store.js): that shape is
   // this host's too, and a lock read back is judged by it.
   assert.equal(judge({ ...ownerStamp({ pid }), rnd: 'k3x9' }), 'dead', 'a lock token: its stamp and rnd, the pid gone');
   assert.equal(judge({ pid, at: 0, rnd: 'k3x9' }), 'dead', 'an older lock token: { pid, at, rnd }, the pid gone');

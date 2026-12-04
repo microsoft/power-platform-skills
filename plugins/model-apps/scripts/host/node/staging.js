@@ -49,7 +49,7 @@ const { withRecordLease } = require('../record-lease.js');
 // installed its pages and before it wrote its spec, and both answered published — the spec and the baseline of the one, the page
 // tree of the other. So the whole publication, from the earlier spec's last check through the fragments file, pages/, the spec
 // and the baseline, holds this lock. It lives in the folder itself, so every path that names the folder (an alias, a link above
-// it) takes the same file. It is the workspace records' lease (lib/record-lease.js): taken over only from a download proven
+// it) takes the same file. It is the workspace records' lease (host/record-lease.js): taken over only from a download proven
 // gone, and waited for about a second; one still held after that (a download paused, or one whose death cannot be proven) refuses
 // this publication before it replaces anything, with the lock named, rather than blocking forever.
 const PUBLISH_LOCK = '.download-publish';
@@ -155,7 +155,7 @@ function heldToWritten(stageFs, file, written) {
  * @param {typeof fs} [options.fs]          for tests: a faulty fs under every check and write
  * @param {Function} [options.writeBaseline] for tests: a baseline write that fails
  * @param {{ attempts?: number, sleep?: Function, owner?: object }} [options.leaseDeps]
- *        for tests: the publication lock's wait and owner seams (lib/record-lease.js withRecordLease `deps`)
+ *        for tests: the publication lock's wait and owner seams (host/record-lease.js withRecordLease `deps`)
  * @param {{ storeCheck: () => void, fragments: () => void }} [options.managed]
  *        the managed download's two last checks, each refusing the publication (step 'checks', subject 'managed-store' or
  *        'managed-fragments') when it throws: the binding store unchanged, and the fragments file written (see publish)

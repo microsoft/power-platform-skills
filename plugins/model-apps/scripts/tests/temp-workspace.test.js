@@ -1,5 +1,5 @@
 'use strict';
-// lib/temp-workspace.js: the one maker of the plugin's throwaway workspace folders, and the sweep of the ones a killed run left. The sweep removes a
+// host/temp-workspace.js: the one maker of the plugin's throwaway workspace folders, and the sweep of the ones a killed run left. The sweep removes a
 // folder — and the page source in it — so the tests spend their words on what it must NOT remove, and on what it does when it is racing live runs.
 // Real processes decide what a kill leaves, and race the sweep; the rest is driven through the module's seams, in folders of the test's own.
 const { test } = require('node:test');
@@ -466,7 +466,7 @@ function listedWorkspaces(deps, count, system) {
     realpathSync: Object.assign((p) => fs.realpathSync(p), { native: (p) => (folderOf(p) ? path.join(realParent, folderOf(p)) : fs.realpathSync.native(p)) }),
     lstatSync: (p, ...rest) => (isRecord(p) ? { isFile: () => true, size: 100 } : fs.lstatSync(p, ...rest)),
     readFileSync: (p, ...rest) => (isRecord(p) ? JSON.stringify(ownerStamp({ pid: Number(/-(\d+)-/.exec(folderOf(p))[1]), platform: system, now: () => 1 })) : fs.readFileSync(p, ...rest)),
-    // A folder is removed by taking its record out of it and then removing the folder (lib/temp-workspace.js removeWorkspace): the folder counts as removed when it is.
+    // A folder is removed by taking its record out of it and then removing the folder (host/temp-workspace.js removeWorkspace): the folder counts as removed when it is.
     renameSync: (from, to) => (isRecord(from) ? undefined : fs.renameSync(from, to)),
     rmdirSync: (p, ...rest) => { if (folderOf(p)) { removed.push(p); return undefined; } return fs.rmdirSync(p, ...rest); },
     rmSync: (p, ...rest) => (folderOf(p) ? undefined : fs.rmSync(p, ...rest)),
@@ -566,7 +566,7 @@ test('no script of the plugin makes a workspace folder by hand: every one goes t
   // regenerate-verified-icons.js runs `npm install` in a scratch folder: a maintainer runs each by hand, and neither is a step of a skill. run-tests.js makes the folder the
   // test suite runs in (its TEMP), which is not a workspace: a sweep a test makes must not take it for one, and the runner removes it itself when the suite ends.
   // The write-safety hook reads the temp folder's path to judge where a write goes; it makes no folder.
-  assert.deepStrictEqual(scriptsMatching(/\btmpdir\s*\(/), ['../hooks/validate-write-safety.js', 'lib/temp-workspace.js', 'regenerate-verified-icons.js', 'run-tests.js', 'smoke-eval.js']);
+  assert.deepStrictEqual(scriptsMatching(/\btmpdir\s*\(/), ['../hooks/validate-write-safety.js', 'host/temp-workspace.js', 'regenerate-verified-icons.js', 'run-tests.js', 'smoke-eval.js']);
   const makers = scriptsMatching(/\bmakeTempWorkspace\(/);
   // The download makes no workspace of its own: its read runs on app.read, whose pages go through the host's staging session.
   for (const script of ['ai-preflight.js', 'provision-entities.js', 'provision-solution.js', 'host/solution-settings-node.js', 'teardown-model-app.js', 'host/verify-node.js',
@@ -1500,7 +1500,7 @@ test('(Windows) a maker waiting to remove the folder it could not make private r
     const a = failingMaker(deps, parent, { onPause: (n) => { if (n === 2) { fs.renameSync(parent, away); fs.mkdirSync(parent); replacement = fs.lstatSync(parent, { bigint: true }); } } });
     assert.strictEqual(path.dirname(anotherRun().makeTempWorkspace('genpage-', a.run)), root);
     assert.deepStrictEqual(a.paused, [20, 20], 'it stopped at the first look after the swap');
-    // `bigint`: on a Windows Dev Drive two folders' ids differ only past a number's precision (lib/temp-workspace.js, lstatExact).
+    // `bigint`: on a Windows Dev Drive two folders' ids differ only past a number's precision (host/temp-workspace.js, lstatExact).
     const now = fs.lstatSync(parent, { bigint: true });
     assert.deepStrictEqual([now.isDirectory(), now.ino, now.birthtimeMs, fs.readdirSync(parent)], [true, replacement.ino, replacement.birthtimeMs, []], 'the replacement is there, untouched');
     assert.deepStrictEqual(fs.readdirSync(away), [holdOfB], 'and the folder it made is where it was moved, as it was');
@@ -1862,7 +1862,7 @@ test('a workspace that is lent keeps the record it was made with, for as long as
   // Nothing changes a record after the folder is made — no step that lends a folder later, no hook that tells the plugin when a program has started — so none of the names such a thing would have is in the plugin.
   assert.deepStrictEqual(mentioning(/\b(?:lendWorkspace|changeRecord|rewriteRecord|stillRunning|onSpawn)\b/), []);
   // The one script that names the record's file is the one that makes it, sweeps it and removes it.
-  assert.deepStrictEqual(mentioning(/\.owner\.json|\bOWNER_FILE\b/), ['lib/temp-workspace.js']);
+  assert.deepStrictEqual(mentioning(/\.owner\.json|\bOWNER_FILE\b/), ['host/temp-workspace.js']);
   // And of what it does with it, only the maker writes it: `mark`, once. Nothing PUTS a record back by writing it into a folder again — a write can be cut off (a full disk, a kill), and a record that is cut
   // off, beside the whole one that a removal moved out of the folder, leaves neither that removal nor the next sweep able to finish it. The one `writeFileSync` in the module writes a file WHOLE — to a name
   // of its own that nothing else reads, then renamed into place — and is called four times: for the record, by the maker and by the strict maker; for the copy of it a strict maker puts beside the folder

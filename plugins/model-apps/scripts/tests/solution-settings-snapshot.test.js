@@ -7,7 +7,7 @@
 //   - the copy is removed however the process ends that JavaScript can see — `process.exit`, an uncaught error, SIGINT, SIGTERM and SIGHUP — and the process then ends as it would have: BY the signal on POSIX, and on
 //     Windows, where a user's Ctrl+C or Ctrl+Break is a console event and not a signal, with the status such an event gives a process that nothing handles (0xC000013A: the run was cancelled, it did not fail).
 // A process that is KILLED (SIGKILL, TerminateProcess) cannot run anything: the copy of such a run stays, in the folder the run made for it — in the plugin's own folder of the temp directory, named for the run's pid, with
-// the owner record a later run's sweep reads (lib/temp-workspace.js) and LENT to pac, which a sweep keeps until the folder is old, whether or not the run is still going. The last test says what the sweep does with it.
+// the owner record a later run's sweep reads (host/temp-workspace.js) and LENT to pac, which a sweep keeps until the folder is old, whether or not the run is still going. The last test says what the sweep does with it.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -67,7 +67,7 @@ async function importingWithTemp(t, temp, request, pac, extra = {}) {
   }
 }
 
-// The work folder is made in one of two places (lib/temp-workspace.js): in the plugin's own folder of the temp folder — which the maker gives an access list of its own, protected, before anything is put in it — or, where
+// The work folder is made in one of two places (host/temp-workspace.js): in the plugin's own folder of the temp folder — which the maker gives an access list of its own, protected, before anything is put in it — or, where
 // that folder cannot be used, in the temp folder itself. What the run guarantees about the copy and its folder is the same in both, so both are run (`workFoldersIn` looks in both for what a run left). The plugin's
 // folder is left to the maker — on POSIX it is made here, before the test sets its hostile umask: made under that mask it would be 0500, which the maker rightly refuses, and the run would go on in the temp folder
 // itself, which is what the other way is for. For the other way the plugin's folder is made unusable: a FILE where the folder would be, which the maker finds is not a folder.
@@ -299,7 +299,7 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
 // --- a run that is KILLED ----------------------------------------------------------------------------------------------------------------------------
 
 // A process that is KILLED (SIGKILL, TerminateProcess, an agent's timeout) runs nothing, so the copy of the settings it was giving pac stays, in the folder the run made for it. That folder is the maker's
-// (lib/temp-workspace.js): in the plugin's own folder, named for the run's pid, with an owner record, and LENT to pac — another process, which a kill of the run does not end on POSIX, and which no record names. So a later
+// (host/temp-workspace.js): in the plugin's own folder, named for the run's pid, with an owner record, and LENT to pac — another process, which a kill of the run does not end on POSIX, and which no record names. So a later
 // run's sweep keeps the folder while it is young, although the run that made it is gone for certain, and removes it, copy and all, once it is old. Here the importer is the real one, with its real folder (inWorkFolder) and a
 // real private copy; the run is killed for real, and the sweep is the maker's own (sweepDeadWorkspaces), over the temp folder the run had.
 test('a run that is KILLED while pac runs leaves its folder, copy and all, recorded and lent — a later run\'s sweep keeps it while it is young and removes it once it is old, and no value stays on disk', async (t) => {

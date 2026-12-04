@@ -10,7 +10,7 @@
 //     visible to the drain (see withStorageSession below): the drain is the SDK's own refusal, asked again a bounded number of
 //     times, and is shown with the real SDK only for calls the session counts;
 //   - the byte budget is a budget on text, never a disk quota (see LIMITS);
-//   - for a long-lived host, lib/temp-workspace.js's process-lifetime registry, its orphan sweep and persistent opens across
+//   - for a long-lived host, host/temp-workspace.js's process-lifetime registry, its orphan sweep and persistent opens across
 //     independently made adapters are qualified. (A temporary folder is made strictly — in the plugin's own temp folder and
 //     recorded, or not at all — and is forgotten by that registry only once it is gone: see ROLE × PURPOSE and RELEASE.)// The Node host as a whole has more gates before it serves the hosting mode (see the top of http.js): physical records and
 // authority — real leases on the volume and the service's own scoped, single-use claim with a fenced sender, not the in-memory
@@ -26,7 +26,7 @@
 //                    only once at a time in one adapter: a second open while the first is live is refused, never a second
 //                    writer of one folder. Its release leaves the folder as it is — it is the caller's durable workspace.
 //   preview, isolated-read, scratch
-//                    each open is a FRESH, temporary folder, under either role: made by lib/temp-workspace.js strictly — in the
+//                    each open is a FRESH, temporary folder, under either role: made by host/temp-workspace.js strictly — in the
 //                    plugin's own folder of the OS temp directory with its owner record written before the folder exists, or
 //                    not at all and the open is refused (never the plain temp folder, which no sweep looks in) — swept by a
 //                    later run when this process is provably gone, removed at the end of this process if nothing removed it
@@ -61,7 +61,7 @@
 // process and the next run's sweep, which know it by its owner record. A folder a session over it was not CONFIRMED disposed on
 // is not one of those leftovers (UNDRAINED, below).
 // An open that fails after it made its folder tries to remove that folder before it rejects (a failure to is a leftover). So does
-// one whose strict make threw leaving things its rollback could not remove (`partial`, lib/temp-workspace.js: exactly what is on
+// one whose strict make threw leaving things its rollback could not remove (`partial`, host/temp-workspace.js: exactly what is on
 // the disk — the folder, its record or the file beside it, a staged copy of either): this adapter made them, so EACH counts
 // against maxTemporary until a later open confirms it gone (removePartialWorkspace, which answers what is still there).
 //
@@ -106,7 +106,7 @@ function disposeSession(made) {
 
 const PROFILES = Object.freeze(['local', 'hosting']);
 const TEMPORARY_PURPOSES = Object.freeze(STORAGE_PURPOSES.filter((purpose) => purpose !== 'apply'));
-// What a temporary folder's name starts with, so a folder left behind says whose it was (lib/temp-workspace.js names it
+// What a temporary folder's name starts with, so a folder left behind says whose it was (host/temp-workspace.js names it
 // `<prefix><pid>-<random>`).
 const TEMPORARY_PREFIX = 'model-app-storage-';
 const DEFAULT_MAX_TEMPORARY = 16;
@@ -279,7 +279,7 @@ function createNodeStorage({ profile = 'local', workspaceDir, maxTemporary = DEF
   if (!isWholeAtLeastOne(maxTemporary)) throw new TypeError('createNodeStorage: maxTemporary is a whole number, 1 or more');
   if (!isWholeAtLeastOne(maxTemporaryBytes)) throw new TypeError('createNodeStorage: maxTemporaryBytes is a whole number, 1 or more');
   // Strict: a temporary folder is made in the plugin's own temp folder, recorded before it exists, or not at all — never the
-  // plain-temp fallback, which no later run's sweep would find (lib/temp-workspace.js, STRICT ALLOCATION).
+  // plain-temp fallback, which no later run's sweep would find (host/temp-workspace.js, STRICT ALLOCATION).
   const makeFolder = deps.makeTempWorkspace || ((prefix) => makeTempWorkspace(prefix, { strict: true }));
   // The SDK's store, loaded on the first open: lib/maker-sdk.js loads the whole bundle, which a port that is never opened should
   // not pay for.
@@ -293,7 +293,7 @@ function createNodeStorage({ profile = 'local', workspaceDir, maxTemporary = DEF
   // open (and a sweep's removals); one inside the plugin's temp folder could be taken by a sweep. Each folder made is checked
   // again after it is made (a link can move a root later).
   if (servesApply) {
-    // The OS temp folder is the plugin's folder's parent (lib/temp-workspace.js joins its name onto it), so it is read from there:
+    // The OS temp folder is the plugin's folder's parent (host/temp-workspace.js joins its name onto it), so it is read from there:
     // every temp root this adapter uses comes from the one maker of workspace folders, which no script bypasses.
     const parent = workspaceParent();
     const tempRoots = [path.dirname(parent), parent];
@@ -405,7 +405,7 @@ function createNodeStorage({ profile = 'local', workspaceDir, maxTemporary = DEF
       // yet: it keeps its slot, and later opens ask its sessions again (UNDRAINED). Its calls through this storage are refused
       // already, but a call the SDK started before may still be at work over the folder.
       // A folder that cannot be removed (Windows can keep a handle open) is retried by the next open, and left for the end of
-      // the process and the next run's sweep (lib/temp-workspace.js), which know it by its owner record.
+      // the process and the next run's sweep (host/temp-workspace.js), which know it by its owner record.
       if (retire) undrained.set(dir, { retire, apply: false });
       else tryRemove(dir);
     });

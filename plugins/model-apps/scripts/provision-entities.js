@@ -30,7 +30,7 @@ async function makeSdk(env, input) {
   const httpClient = createAzHttpClient(env, nodeTransport(env));
   const sdkTempDir = makeTempWorkspace('provision-');
   const provisionTempDir = makeTempWorkspace('provision-');
-  // Both instances are ended before their folders go (lib/temp-workspace.js sdkWorkspace).
+  // Both instances are ended before their folders go (host/temp-workspace.js sdkWorkspace).
   const { holdSdk, cleanup } = sdkWorkspace([sdkTempDir, provisionTempDir]);
   let sdk;
   let provision;

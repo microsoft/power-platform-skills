@@ -1,7 +1,7 @@
 'use strict';
 // The `operations` key of the Node ports: what a data fix (engine/data/fix-runner.js) does to its operation folder beyond reading it —
 // files only the current user can read (host/private-folder.js), the plan's folder made exclusively, the lease on the environment and
-// table (lib/apply-snapshot-store.js, with its default owner stamp: the lock records a pid and a time), an app's build lease
+// table (host/apply-snapshot-store.js, with its default owner stamp: the lock records a pid and a time), an app's build lease
 // (host/app-operation-lease.js) — and the platform, which decides whether the lease scope folds a workspace path's case.
 // scripts/host/node/ports.js does NOT compose this key: private-folder.js reaches child_process (icacls on Windows) and the build lease
 // the process-owner checks, which no other importer of the factory reaches. Each member requires its module and reads it when called,

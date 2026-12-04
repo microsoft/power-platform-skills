@@ -79,7 +79,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
   // The approval record binds the run that SHOWED a list. Two builds can share a workspace, so this run
   // consumes or replaces only a record it found at its start (`seen`) or wrote itself (`owned`), by
   // content fingerprint, and does the check and the change under the workspace lease the apply snapshot
-  // uses (lib/apply-snapshot-store.js). Without that, a build that finished with nothing kept deleted
+  // uses (host/apply-snapshot-store.js). Without that, a build that finished with nothing kept deleted
   // the record another build had just written for its refusal, and that build's approved re-run was
   // bound to nothing. Captured before any discovery, from the same read the gate compares with.
   const approvalAtStart = opts.apply && opts.workspaceDir ? readApprovalRecord(opts.workspaceDir) : { exists: false, fingerprint: null };

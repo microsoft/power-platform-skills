@@ -57,7 +57,7 @@ SCENARIOS.push(
   { title: `${kinds.DASHBOARD_RECORD}: a note of the id it holds already writes nothing`, setup: (root) => plant(root, kinds.DASHBOARD_RECORD, dashboardsOf(['Sales', ID[0]])), pattern: 'dashboard-note', arg: { name: 'Sales', id: ID[0] }, outcome: 'done' },
   { title: `${kinds.UNCONFIRMED_RECORD}: a note of the id it holds already takes a revision of its own`, setup: (root) => plant(root, kinds.UNCONFIRMED_RECORD, unconfirmedOf(['Sales', ID[0], 'fedcba9876543210'])), pattern: 'unconfirmed-note', arg: { name: 'Sales', id: ID[0] }, outcome: 'done' },
 );
-// The protocol the other kinds written whole under their own lease share (lib/record-lease.js + writeFileAtomic, unlink for an
+// The protocol the other kinds written whole under their own lease share (host/record-lease.js + writeFileAtomic, unlink for an
 // emptied record) — lib/managed-bindings.js (through its deps.writeFileAtomic), and the `journal` name the records namespace still
 // holds (engine/ports/records-namespace.js). These drive that protocol, not any module's writer: the records are only bytes here.
 for (const prefix of ['managed-bindings', 'journal']) {

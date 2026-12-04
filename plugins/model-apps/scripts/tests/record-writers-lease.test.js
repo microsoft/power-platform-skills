@@ -5,7 +5,7 @@
 // wrote its own copy: with both runs reading before either wrote, A noting `a` and then B noting `b` answered true twice and left only `b` on disk,
 // and A clearing `a` afterwards deleted the file — `b` with it, the id the next build needed to repair an unconfirmed publication, or to find a
 // dashboard outside its solution. Replacing the file atomically does not prevent that: each write is whole, and the later one still wins. Each
-// change is now made under the record's writer lease (lib/record-lease.js) to the record as it is on disk at that moment.
+// change is now made under the record's writer lease (host/record-lease.js) to the record as it is on disk at that moment.
 //
 // Held here, for each record:
 //   1. the interleavings: both runs read, A notes, B notes, A clears, B clears — every entry stays until its own run clears it, and the file goes
@@ -38,7 +38,7 @@ const SOLUTION = 'ContosoSolution';
 const ID_A = '11111111-aaaa-4aaa-8aaa-111111111111';
 const ID_B = '22222222-bbbb-4bbb-8bbb-222222222222';
 const ID_C = '33333333-cccc-4ccc-8ccc-333333333333';
-// The bound lib/record-lease.js promises: a held lease is tried this many times, this many milliseconds apart, and then given up.
+// The bound host/record-lease.js promises: a held lease is tried this many times, this many milliseconds apart, and then given up.
 const LEASE_ATTEMPTS = 10;
 const LEASE_WAIT_MS = 100;
 

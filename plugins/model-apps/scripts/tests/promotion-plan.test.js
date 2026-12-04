@@ -152,7 +152,7 @@ test('real bundle: an unreadable package is refused before either environment is
 });
 
 test('a missing package, settings or requirements file is refused before any throwaway folder is made, as it always was', async () => {
-  // The throwaway folders are made with fs.mkdtempSync (lib/temp-workspace.js reads it from `fs` at call time): count the ones asked for.
+  // The throwaway folders are made with fs.mkdtempSync (host/temp-workspace.js reads it from `fs` at call time): count the ones asked for.
   const dir = makeTempDir('promotion-plan-');
   const pkg = path.join(dir, 'package.zip');
   fs.writeFileSync(pkg, 'zip');

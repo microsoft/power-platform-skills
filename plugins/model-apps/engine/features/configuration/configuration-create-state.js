@@ -35,8 +35,8 @@
  * `configuration-create-state.*` files while a run holds the lease (a sync client, a restore, a person); keeping such writers out of the
  * build workspace during a run is an operating requirement, described in the configuration recovery guide.
  *
- * FENCING. Every change runs synchronously under the record lease of the state file (lib/record-lease.js; no network I/O inside it),
- * re-reads the file, applies one change, writes it atomically (lib/apply-snapshot-store.js writeFileAtomic) and reads it back. The
+ * FENCING. Every change runs synchronously under the record lease of the state file (host/record-lease.js; no network I/O inside it),
+ * re-reads the file, applies one change, writes it atomically (host/apply-snapshot-store.js writeFileAtomic) and reads it back. The
  * revision is the compare-and-set; the epoch and the unit's attempt fence a handle: only `prepareCreateUnit` mints a handle, in this
  * process, and a handle whose epoch, attempt or unit record (the unit exactly as the handle last saved it) no longer matches the disk
  * (another writer, a cancellation, a failed write) is refused and dead from then on. Every change clears every saved approval offer.
@@ -617,7 +617,7 @@ function createConfigurationCreateState(givenPorts) {
   }
 
   // The names this module and its leases leave beside the state file, which are not evidence of their own:
-  //   configuration-create-state.v1.json.lock            the record lease (lib/record-lease.js)
+  //   configuration-create-state.v1.json.lock            the record lease (host/record-lease.js)
   //   configuration-create-state.v1.json.lock.reclaim    a reclaim claim of that lease (apply-snapshot-store.js acquireLease)
   //   <any state, marker or archive name>.<pid>.<time>.<random>.tmp   a temporary file of an atomic write, or the staged copy of a
   //                                                                  quarantine file (releaseOwnStagedName); the target is authoritative

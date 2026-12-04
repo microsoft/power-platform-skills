@@ -10,7 +10,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const [plugin, workspace] = process.argv.slice(2);
-const lib = (name) => require(path.join(plugin, 'scripts', 'lib', name));
+// A module since moved from scripts/lib to scripts/host is found there.
+const lib = (name) => require(require('./lib-or-host.js').libOrHost(name, path.join(plugin, 'scripts')));
 const ENV = 'https://contoso.crm.dynamics.com';
 const scope = { workspaceDir: workspace, environment: ENV, appUniqueName: 'contoso_guards', solutionUniqueName: 'ContosoGuards' };
 

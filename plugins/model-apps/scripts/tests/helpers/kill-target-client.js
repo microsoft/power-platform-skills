@@ -64,7 +64,7 @@ armWatchdog();
 // and the code then rightly kept what "the dead run" left, failing the test about one time in twenty under load. So the pid is one that no system
 // assigns: Linux never goes above 2^22 (PID_MAX_LIMIT, https://man7.org/linux/man-pages/man5/proc.5.html), macOS above 99999, and Windows hands out
 // small multiples of 4 (it ignores the low two bits, so pid+1 names the same process as pid — never offset a real pid). A random one in
-// [2^30, 2^31) keeps two calls apart and fits the 10 digits a workspace name holds (lib/temp-workspace.js pidOfName).
+// [2^30, 2^31) keeps two calls apart and fits the 10 digits a workspace name holds (host/temp-workspace.js pidOfName).
 // The probes are capped: a pid that answers (or EPERM, "it exists") is skipped, but a machine where none of DEAD_PID_PROBES answers "no such
 // process" is not one this can find a free pid on, and any other error says the probe itself is broken — either ends with an error, never a loop.
 const DEAD_PID_PROBES = 64;

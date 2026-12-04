@@ -617,7 +617,7 @@ async function runCase(def, { root, scripts = SCRIPTS, preloads: extra = [], env
     const server = await serve({ request }, def.answers ? def.answers({ az, bin, store }) : undefined);
   const log = `${work}-spy.json`;
   // The command line gets a temp folder of the case's own. A download sweeps the plugin's folder in its temp folder for the workspaces of runs
-  // that are gone and names each one on stderr (lib/temp-workspace.js): in a temp folder shared with other processes — test files run side by
+  // that are gone and names each one on stderr (host/temp-workspace.js): in a temp folder shared with other processes — test files run side by
   // side, and one may kill a child or have its removal refused by Windows — a case swept and named another process's leftovers, and its stderr
   // depended on what else was running.
   const temp = `${work}-tmp`;

@@ -238,7 +238,7 @@ async function cutThenReopen(kind, cut, { edit = null } = {}) {
   if (edit) edit(dirs(root).sdkDir);
   const before = treeOf(dirs(root).sdkDir);
   fs.writeFileSync(path.join(root, 'job.json'), JSON.stringify({ kind, cut, root }));
-  // The killed child dies holding the build's private temporary workspace (lib/temp-workspace.js), which any later run sweeps from
+  // The killed child dies holding the build's private temporary workspace (host/temp-workspace.js), which any later run sweeps from
   // the plugin's folder of its temp folder and reports on stderr. Its temp folder is the cut's own, so no other test (one running a
   // command at that moment, whose output is its golden) can see what it leaves; the reopens need only the store, copy and rows.
   const temp = path.join(root, 'temp');

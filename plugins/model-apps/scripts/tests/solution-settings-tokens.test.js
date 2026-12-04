@@ -396,7 +396,7 @@ test('the note a process that is ending leaves about a folder that stayed goes t
 
 // --- what stays when the folder pac worked in cannot be removed -------------------------------------------------------------------------------------
 
-// pac writes its template into a folder of the run's own (made by lib/temp-workspace.js: in the plugin's own folder of the temp directory, as `solution-settings-<pid>-<random>`), beside the package the SDK exported when
+// pac writes its template into a folder of the run's own (made by host/temp-workspace.js: in the plugin's own folder of the temp directory, as `solution-settings-<pid>-<random>`), beside the package the SDK exported when
 // the run exported one, and the run removes the folder when it ends.
 // When the folder cannot be removed (a scanner or a sync client holds a file: EBUSY) what stays on disk must hold no value — a template's defaults, and the defaults of the package it was made from, can be values, a token
 // among them — so both files are EMPTIED, and the warning says so. These are real processes with the removal of the work folder held (helpers/fake-held-work-folder-preload.js), run with a temporary folder of their own,

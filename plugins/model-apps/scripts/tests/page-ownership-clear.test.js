@@ -63,7 +63,7 @@ async function runClear(dir, { sdk, spec = SPEC, realEngine = false, store } = {
       ...(!realEngine ? {
         './host/sdk-teardown.js': { runTeardown: async () => ({ ok: true, dryRun: false, deleted: {} }) },
       } : {}),
-      ...(store ? { './lib/apply-snapshot-store.js': store } : {}),
+      ...(store ? { './host/apply-snapshot-store.js': store } : {}),
       './lib/dataverse-auth.js': {
         ...require('../lib/dataverse-auth.js'),
         readJsonArg: () => spec,

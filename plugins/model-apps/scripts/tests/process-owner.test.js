@@ -211,7 +211,7 @@ test('ownerState: a start the machine reports that is not a start (a malformed r
   assert.strictEqual(ownerStamp({ ...LINUX, startOf: () => ({ token: `${BOOT}:5`, state: 'S' }) }).start, `${BOOT}:5`);
 });
 
-// A workspace's record may say it was LENT to another program (lib/temp-workspace.js `makeTempWorkspace(prefix, { lent: true })`). That is the workspace maker's word, read by the workspace maker
+// A workspace's record may say it was LENT to another program (host/temp-workspace.js `makeTempWorkspace(prefix, { lent: true })`). That is the workspace maker's word, read by the workspace maker
 // and as strictly as it likes: this module is about the maker PROCESS, so the verdict on a stamp is the same with it or without it — the maker's death is a fact about the maker, and what it
 // means for a folder that was handed to a program that outlives it is not decided here.
 test('a `lent` in a record is not this module\'s to read: the record is as believable with it as without it, and the verdict on the maker is the same', () => {

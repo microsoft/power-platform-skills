@@ -6,7 +6,7 @@
 //                 opened, the engine route's page-ownership readers), and the engine route's end under the lease (`ending`,
 //                 engine/teardown/apply-end.js leaseSettlement; null for a caller handing its own SDK, whose run ends as it always did);
 //   journal     — the workspace's durable state on this machine: the build lease (host/app-operation-lease.js), the changed-only
-//                 tombstone and its heartbeat (lib/apply-snapshot-store.js), the configuration create evidence
+//                 tombstone and its heartbeat (host/apply-snapshot-store.js), the configuration create evidence
 //                 (host/configuration-create-guard.js), and the folders a lease makes.
 //
 // The caller's `deps` and `opts` are read here once, as the command line's own run read them: nothing of either before the spec is

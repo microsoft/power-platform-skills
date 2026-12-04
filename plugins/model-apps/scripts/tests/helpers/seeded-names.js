@@ -3,7 +3,7 @@
 //
 // The hex of a hidden sibling's name, `.<pid>.<8 hex>.tmp` once masked (host/safe-fs.js, host/node/page-tree-swap.js), is four bytes
 // of the replay's seeded byte stream (replay-determinism.js), so it says where in that stream the run was. That position also counts
-// bytes drawn for things no trace shows, in the plugin's temp folder (lib/temp-workspace.js), which the machine decides:
+// bytes drawn for things no trace shows, in the plugin's temp folder (host/temp-workspace.js), which the machine decides:
 //   - a hold: on Windows a run holds the plugin's temp folder while it judges it, and names the hold with three random bytes
 //     (holdParent), where POSIX makes no hold — off Windows the stream is three bytes behind the Windows recordings;
 //   - an access list: on Windows a run that finds the plugin's temp folder gone makes it again and reads its access list back through a

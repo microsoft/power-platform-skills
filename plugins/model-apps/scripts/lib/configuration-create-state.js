@@ -9,7 +9,7 @@ const {
   configurationCreateHalt, isCanonicalGuid, createConfigurationCreateState,
 } = require('../../engine/features/configuration/configuration-create-state.js');
 
-// The lease helpers are taken HERE, when this module loads, as the module took them before it was split (lib/record-lease.js says why).
+// The lease helpers are taken HERE, when this module loads, as the module took them before it was split (host/record-lease.js says why).
 const node = nodePorts({ leaseHelpersNow: true });
 const state = createConfigurationCreateState({
   files: node.files, locks: node.locks, url: node.url, redact: node.redact, entropy: node.entropy, receipts: receiptsPort(),

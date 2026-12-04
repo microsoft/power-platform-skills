@@ -4,7 +4,7 @@
 // say: that the SDK still throws the codes this script falls back on, in the words it matches; that it still stages, deletes its staging copy and
 // sends ComponentParameters as it did; that a transport failure on the import is not repeated. Below, the script runs in a child process with a fake
 // `pac` alone on PATH (or none), and the run's every byte of output is searched for the secrets it was given.
-// This file checks where lib/temp-workspace.js makes a workspace, so it works in a temp folder of its own (helpers/own-temp-folder.js): in the
+// This file checks where host/temp-workspace.js makes a workspace, so it works in a temp folder of its own (helpers/own-temp-folder.js): in the
 // suite's shared one, other test processes make and remove the plugin's workspace folder. Required first, so every path below is inside it.
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
@@ -160,7 +160,7 @@ test('REAL BUNDLE: a staging copy that cannot be deleted is a warning on the out
 });
 
 // --- the folder a pac fallback works in ----------------------------------------------------------------------------------------------------
-// A template that pac makes is written into a folder of the run's own, which holds the package the SDK exported and pac's template — whose defaults can be values. The folder is made by lib/temp-workspace.js, in the
+// A template that pac makes is written into a folder of the run's own, which holds the package the SDK exported and pac's template — whose defaults can be values. The folder is made by host/temp-workspace.js, in the
 // plugin's own folder of the temp directory (`solution-settings-<pid>-<random>`, with the owner record `.owner.json` a later run's sweep reads) or, where that cannot be used, in the temp directory itself
 // (`solution-settings-<random>`): the tests find a work folder by either name (helpers/solution-settings-work-folder.js). It is removed however the run ends, with the bounded retry a Windows lock needs; a folder that
 // stays is SAID, with its path, on the output of a run that succeeded and beside the failure of one that did not, and its files are EMPTIED first, so that what stays holds no value. The owner record is not one of
@@ -1664,7 +1664,7 @@ test('PROCESS: a settings file that changes while the SDK stages — and the SDK
   assert.strictEqual(run.pacCalls.length, 1);
   assert.strictEqual(JSON.parse(run.outputs['settings.json']).EnvironmentVariables[0].Value, SECRET_NEW, 'the maker\'s edit is on disk, as saved');
   assert.strictEqual(JSON.parse(run.pacCalls[0].snapshots['--settings-file'].text).EnvironmentVariables[0].Value, SECRET_OLD, 'and is not what pac read: pac read the bytes the run read');
-  // A child process of its own: the folder the copy was made in is the maker's (lib/temp-workspace.js) — in the plugin's own folder of the temp folder, named for the pid of that process.
+  // A child process of its own: the folder the copy was made in is the maker's (host/temp-workspace.js) — in the plugin's own folder of the temp folder, named for the pid of that process.
   assert.strictEqual(path.dirname(path.dirname(pacsFile(run))), pluginFolderOf(), 'in the plugin\'s own folder');
   assert.match(path.basename(path.dirname(pacsFile(run))), RECORDED_WORK_FOLDER, 'in a folder of the run\'s own');
   assert.strictEqual(path.basename(pacsFile(run)), 'settings.json');

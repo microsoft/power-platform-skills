@@ -87,7 +87,9 @@ const SCOPE = deepFreeze({
     'native import(): the deny list covers CommonJS require only',
     'file reads, opens for reading, metadata changes (chmod, utimes), the fs calls Node makes inside one public call, and the bytes written through a write stream (its creation is a mark; teardown opens none)',
     'the form a body was handed over in (string or bytes): only its bytes',
-    'code that runs on one platform only (scripts/lib/windows-folder-acl.js, and holdParent, releaseHold, protectNewParent and removeUnprotectedParent of scripts/host/temp-workspace.js: the access list, whoami, icacls, the file a list is saved to, and the hold file of the plugin\'s temporary folder on Windows): a call made under it is not recorded, and its randomness is drawn from a stream of its own; its own tests pin it',
+    // Every recording's header carries this text as it was recorded, so it keeps the paths the two modules had then; a module
+    // since moved to scripts/host/ is named where it is now by PLATFORM_CODE below.
+    'code that runs on one platform only (scripts/lib/windows-folder-acl.js, and holdParent, releaseHold, protectNewParent and removeUnprotectedParent of scripts/lib/temp-workspace.js: the access list, whoami, icacls, the file a list is saved to, and the hold file of the plugin\'s temporary folder on Windows): a call made under it is not recorded, and its randomness is drawn from a stream of its own; its own tests pin it',
     'which of several overlapping async fs calls completed first: see normalized',
     'non-enumerable request options (the request scope a request carries)',
     'the cancel port beyond isCancelled(): the fake port never subscribes to it, as the real adapter would to stop a send in flight',

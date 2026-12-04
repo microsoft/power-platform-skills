@@ -4,7 +4,7 @@
 // SDK itself accepts what the backend sends, the rows it writes are the ones a page is made of, an untouched push writes nothing, an
 // update writes only the rows that changed, a page that does not compile writes nothing, and a lost response on the one atomic
 // change set leaves exactly the two states the backend's settling logic assumes â€” landed, or nothing.
-// This file checks where lib/temp-workspace.js makes a workspace, so it works in a temp folder of its own (helpers/own-temp-folder.js): in the
+// This file checks where host/temp-workspace.js makes a workspace, so it works in a temp folder of its own (helpers/own-temp-folder.js): in the
 // suite's shared one, other test processes make and remove the plugin's workspace folder. Required first, so every path below is inside it.
 require('./helpers/own-temp-folder.js');
 const { test } = require('node:test');
@@ -439,7 +439,7 @@ test('REAL BUNDLE: dispose() removes the throwaway workspace the SDK worked in â
   assert.strictEqual(made.length, 1);
   assert.ok(fs.existsSync(made[0]), 'the workspace exists while the backend works');
   assert.ok(path.basename(made[0]).startsWith('genpage-'));
-  assert.strictEqual(path.dirname(made[0]), workspaceParent(), 'in the plugin\u2019s own folder of the temp directory (lib/temp-workspace.js), never the app folder');
+  assert.strictEqual(path.dirname(made[0]), workspaceParent(), 'in the plugin\u2019s own folder of the temp directory (host/temp-workspace.js), never the app folder');
   genpage.dispose();
   assert.ok(!fs.existsSync(made[0]));
   genpage.dispose();

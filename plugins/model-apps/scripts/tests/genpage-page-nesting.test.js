@@ -3,7 +3,7 @@
 // V8's default stack runs out in TypeScript's recursive parse at roughly a thousand nested elements (fewer on the first compile of a process, whose frames are
 // larger), and the compiler then throws a bare `RangeError: Maximum call stack size exceeded` out of `transpileModule`. These tests drive the REAL SDK bundle and
 // the vendored compiler over the fake of the tables behind a page (helpers/fake-genpage-server.js), so what is proven is what a push does, on whichever runtime runs them.
-// This file checks where lib/temp-workspace.js makes a workspace, so it works in a temp folder of its own (helpers/own-temp-folder.js), required first.
+// This file checks where host/temp-workspace.js makes a workspace, so it works in a temp folder of its own (helpers/own-temp-folder.js), required first.
 require('./helpers/own-temp-folder.js');
 const { test } = require('node:test');
 const assert = require('node:assert');

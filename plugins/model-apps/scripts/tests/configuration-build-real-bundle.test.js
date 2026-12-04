@@ -877,7 +877,7 @@ test('protected configuration through the build command: an App Spec that droppe
 });
 
 // A --changed-only apply over an ELIGIBLE snapshot that says nothing changed: the envelope the production writer leaves after an eligible
-// apply of `spec` (lib/apply-snapshot.js, written by lib/apply-snapshot-store.js), with the live identity that matches it. Without
+// apply of `spec` (lib/apply-snapshot.js, written by host/apply-snapshot-store.js), with the live identity that matches it. Without
 // protected configuration this is the flow's no-op, which sends nothing and calls no engine. `calls.n` counts the flow's identity lookups.
 const liveIdentityOf = (org) => ({ orgId: '11111111-2222-4333-8444-555555555555', envUrl: org.origin, appUniqueName: 'contoso_configprobe', appId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee' });
 function seedEligibleSnapshot(appDir, spec, live) {

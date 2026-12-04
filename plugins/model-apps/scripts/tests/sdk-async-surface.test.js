@@ -798,7 +798,7 @@ function throwawayWorkspaceGuard(src) {
     // `ancestors` is closest first: the first function in it is the one this node is written in (null at the top level).
     const scope = ancestors.find((a) => FUNCTION_NODES.has(a.type)) || null;
     // The directory is made by `fs.mkdtempSync` — what every entry point called before the plugin had one maker of throwaway workspaces — or by a call of
-    // `makeTempWorkspace` (lib/temp-workspace.js), which is what they call now. A CALL: the name is also in the import that brings the function in.
+    // `makeTempWorkspace` (host/temp-workspace.js), which is what they call now. A CALL: the name is also in the import that brings the function in.
     if (node.type === 'Identifier' && node.name === 'mkdtempSync') made.push({ node, scope });
     else if (node.type === 'CallExpression' && calledName(node) === 'makeTempWorkspace') made.push({ node, scope });
     else if (node.type === 'CallExpression' && calledName(node) === 'createMakerSdk') constructions.push({ node, scope });

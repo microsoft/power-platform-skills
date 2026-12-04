@@ -1,5 +1,5 @@
 'use strict';
-// The closed, flat create units of the default configuration path (lib/configuration-create-plan.js): the single-row bodies
+// The closed, flat create units of the default configuration path (host/configuration-create-plan.js): the single-row bodies
 // at stable ids, held to the bundled SDK's own payloads for the same declaration; the public projections a receipt keeps and
 // a read proves; the classification of a planned operation; the baseline of an existing root; and the check of a stored unit.
 const test = require('node:test');

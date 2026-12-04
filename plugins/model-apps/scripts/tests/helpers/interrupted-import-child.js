@@ -35,7 +35,7 @@ ss.runImport({ command: 'import', env: ORG, packagePath, settingsPath }, {
     spawn: (name, args) => {
       const copy = args[args.indexOf('--settings-file') + 1];
       // What the copy held while pac "ran", read here: a child that ends itself right after it speaks has removed the copy by the time the parent looks. The owner record of its folder (the maker's, from
-      // lib/temp-workspace.js) is read the same way, for the parent to say that the folder is the one the maker made for the run.
+      // host/temp-workspace.js) is read the same way, for the parent to say that the folder is the one the maker made for the run.
       const text = fs.readFileSync(copy, 'utf8');
       const record = ownerRecordOf(path.dirname(copy));
       // The message is flushed before the process ends itself, or the parent would never hear where the copy was.

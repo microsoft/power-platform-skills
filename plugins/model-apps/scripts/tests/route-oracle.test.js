@@ -313,7 +313,7 @@ for (const [name, omission] of Object.entries(OMITTED)) {
 // Platform-only code (SCOPE.doesNotSee): a write made inside holdParent of scripts/host/temp-workspace.js is not recorded.
 test('a declared omission passes the check: a write made under platform-only code', { skip }, (t) => {
   const { root, copy, runnerPath } = copyPlugin(t);
-  const file = path.join(copy, 'scripts', 'lib', 'temp-workspace.js');
+  const file = path.join(copy, 'scripts', 'host', 'temp-workspace.js');
   const anchor = 'function holdParent(parent, deps, stamp) {\n';
   const source = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
   assert.equal(source.split(anchor).length, 2);

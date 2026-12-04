@@ -7,7 +7,7 @@
 // solution. Only a lock held around the whole read-then-create stops that; the platform's own uniqueness answers are not a lock.
 //
 // WHAT IS LOCKED, AND BY WHICH FILE. Every lock is a file in the workspace folder, taken through the snapshot lease's protocol
-// (lib/apply-snapshot-store.js acquireLease: an exclusive create picks one holder, a `.reclaim` claim lets exactly one of several reclaimers win,
+// (host/apply-snapshot-store.js acquireLease: an exclusive create picks one holder, a `.reclaim` claim lets exactly one of several reclaimers win,
 // a release removes only a file that still holds its own token) and stamped and judged by lib/process-owner.js: a lock is taken over ONLY from a
 // process that is PROVEN gone, never because it is old — a live build can be paused for as long as a laptop sleeps.
 //
@@ -31,7 +31,7 @@
 // see the hashed file), and no scan of other spellings can cover it: an old build can start under an unseen spelling right after the scan.
 //
 // THE WORKSPACE LEASE AT A BUILD'S START. A teardown's --clear-workspace moves the whole folder aside and deletes it, and it does so holding the
-// workspace's own lease (apply-snapshot.lock, lib/apply-snapshot-store.js clearWorkspace) from its look at the folder's build locks through the
+// workspace's own lease (apply-snapshot.lock, host/apply-snapshot-store.js clearWorkspace) from its look at the folder's build locks through the
 // move. A build of ANOTHER app holds no lock the clear looks for until it has taken its own, so withAppBuildLease takes the workspace lease first,
 // then the build lock, and lets the workspace lease go before the build runs: no build can start while a clear holds the folder, and every build
 // already running holds its lock where the clear's look sees it. Two builds never hold the workspace lease for longer than their takes. The
@@ -294,7 +294,7 @@ function buildLocked(appUnique, lockPath, lease) {
 // The workspace lease's refusals, one code for both (`retry: NEVER`, as above: running the phases again takes the lease no sooner, and the refusal
 // quotes the lease's path, which holds the maker's folder). A clear in progress: the folder this build would start in is about to be moved and
 // deleted, so it is refused at once rather than waited for. Any other holder that has not let go within the bounded wait: the refusal says what
-// holds it, in the lease's own words (lib/apply-snapshot-store.js acquireLease: whose pid, for how long, or a reclaim in progress).
+// holds it, in the lease's own words (host/apply-snapshot-store.js acquireLease: whose pid, for how long, or a reclaim in progress).
 function workspaceClearing(appUnique, lockPath) {
   return new BuildHalt(`a --clear-workspace of this workspace is in progress — refusing to start an apply of '${appUnique}' in a folder that is being removed. Re-run the same command once that teardown has finished; if no teardown of this workspace is running, inspect ${lockPath} and ${lockPath}.reclaim and remove them only if they are abandoned.`, { phase: 'preflight', code: 'workspace-busy', recoverable: true, retry: RETRY.NEVER });
 }
@@ -307,14 +307,14 @@ function workspaceBusy(appUnique, lockPath, lease) {
 const WORKSPACE_TAKE_ATTEMPTS = 10;
 const WORKSPACE_TAKE_PAUSE_MS = 200;
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-// The workspace lease's token draws no random number of its own (lib/apply-snapshot-store.js acquireLease `rnd`). A token's `rnd` tells two
+// The workspace lease's token draws no random number of its own (host/apply-snapshot-store.js acquireLease `rnd`). A token's `rnd` tells two
 // holders apart that share a stamp — a pid and a time — and a build never shares this lease with another holder of its process: it holds it
 // for one synchronous turn (the take, the build lock's take and the release, with nothing awaited between them), and another process's token
 // differs by its pid. Drawing none leaves the random stream the rest of the build draws from where it was, so a seeded replay of a build
 // (scripts/tests/helpers/replay-determinism.js) sends what it sent before the build's start took this lease.
 const WORKSPACE_TAKE_RND = 'workspace-take';
 
-// Whether the workspace lease is held by a --clear-workspace. The clear (lib/apply-snapshot-store.js clearWorkspace) reserves the lease's claim
+// Whether the workspace lease is held by a --clear-workspace. The clear (host/apply-snapshot-store.js clearWorkspace) reserves the lease's claim
 // file with the lease's own token before it moves the folder, and holds both until the move; the lease file and its claim then hold the same bytes:
 //   apply-snapshot.lock          {"pid":1234,...,"token":"9f2c..."}
 //   apply-snapshot.lock.reclaim  {"pid":1234,...,"token":"9f2c..."}
@@ -336,7 +336,7 @@ function clearInProgress(lockPath) {
 //
 // Who holds the lease decides how its holder is judged. Its other holders — the snapshot writers, the approval, the heartbeat, the clear — stamp it
 // with acquireLease's own { pid, at }, which process-owner.js cannot judge, and take one another's over by the store's rule: once that pid is not
-// running (processAlive, lib/apply-snapshot-store.js acquireLease). A build's start judges that stamp by that same rule: otherwise a writer that
+// running (processAlive, host/apply-snapshot-store.js acquireLease). A build's start judges that stamp by that same rule: otherwise a writer that
 // stopped abnormally inside its hold — Ctrl+C during a snapshot write — would refuse every build of the workspace until the maker deleted the file,
 // where the next snapshot write heals it. Every other stamp — a build start's own, another machine's, anything with a field a writer never writes —
 // is taken over only from an owner PROVEN gone, and an unreadable one never (no age rule). A clear's lease is never taken over by either rule: its
@@ -374,7 +374,7 @@ function startUnderWorkspaceLease(dir, takeLock, { owner, now, wait, released })
     try {
       return { workspace, lock: takeLock() };
     } finally {
-      // Owner-checked and silent (lib/apply-snapshot-store.js releaseLease): a lease another writer took over is left as it is.
+      // Owner-checked and silent (host/apply-snapshot-store.js releaseLease): a lease another writer took over is left as it is.
       releaseLease(workspace);
       if (typeof released === 'function') released();
     }
@@ -407,18 +407,18 @@ function buildLeaseInvalid() {
 // Before the build lock, the workspace's own lease is taken, and it is let go as soon as the build lock is held, before `operation` runs (see the
 // header and startUnderWorkspaceLease). LOCK ORDER — who may wait for what. A build's start takes the workspace lease, then its build lock. Other
 // holders take them the other way round: the teardown's --clear-workspace, the approval write (build-model-app.js withApprovalLease), the heartbeat
-// and the tombstone's release (lib/apply-snapshot-store.js) each hold their app's build lock when they take the workspace lease, and some of them
+// and the tombstone's release (host/apply-snapshot-store.js) each hold their app's build lock when they take the workspace lease, and some of them
 // wait for it, a bounded while. That is safe because no take of an app's build lock ever waits (one try, refused at once), so no holder of the
 // workspace lease ever waits for a build lock, and every wait for the workspace lease is bounded: no wait cycle can form, and the order cannot hang
 // — a reversed order meets a refusal, never a hang. The workspace lease is tried WORKSPACE_TAKE_ATTEMPTS times, WORKSPACE_TAKE_PAUSE_MS apart: its
-// other holders (the snapshot writers of lib/apply-snapshot-store.js, the approval of build-model-app.js) hold it for a few file operations, so a build
+// other holders (the snapshot writers of host/apply-snapshot-store.js, the approval of build-model-app.js) hold it for a few file operations, so a build
 // must not fail on meeting one, but a holder that keeps it longer is a teardown or a writer that has stopped, and a build start that waited for it
 // without end would hang where it should say what holds the folder. A clear in progress is refused at the first sight, without a wait. A workspace
 // lease is taken over only from an owner its own kind of stamp proves gone (takeWorkspaceLease) — never on its age: a live writer's lease taken over
 // would let two writers into the folder at once.
 //
 // Two known windows, both harmless. A build's start holds the workspace lease for one turn, and a snapshot write of a build already running (one
-// try, lib/apply-snapshot-store.js casWriteSnapshot, invalidateSnapshot) that falls in that turn is refused as it is by any other brief holder: it
+// try, host/apply-snapshot-store.js casWriteSnapshot, invalidateSnapshot) that falls in that turn is refused as it is by any other brief holder: it
 // fails closed — the next run builds in full, or the fast path stops. And a build that looks while a dead holder's lease is being taken over can be
 // refused in the clear's words (clearInProgress); a re-run cures both.
 async function withAppBuildLease({ workspaceDir, appUniqueName, buildLease, warn, owner, now, sleep }, operation) {

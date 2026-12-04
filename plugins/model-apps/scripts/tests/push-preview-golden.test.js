@@ -24,7 +24,7 @@ const vectorText = (v) => `${[
   ...v.summaries.map((x) => JSON.stringify({ summary: x })),
 ].join('\n')}\n`;
 
-// The Node folder: lib/temp-workspace.js's maker and fs.rmSync, both traced and neither touching the disk. The maker is replaced
+// The Node folder: host/temp-workspace.js's maker and fs.rmSync, both traced and neither touching the disk. The maker is replaced
 // before the module is loaded (it may take it at load), and fs.rmSync is replaced for the case's own folder only.
 function nodeObserver() {
   const observe = { trace: [] };

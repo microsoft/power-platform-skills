@@ -193,7 +193,7 @@ test('windowsFolderIsPrivate: not private when anyone else can change the folder
   assert.deepStrictEqual(fs.readdirSync(tmp), []);
 });
 
-// A folder made in a temp folder that lets others write takes their entries until its maker gives it its own list (makeWindowsFolderPrivate): a caller may ask again about that "no" (lib/temp-workspace.js).
+// A folder made in a temp folder that lets others write takes their entries until its maker gives it its own list (makeWindowsFolderPrivate): a caller may ask again about that "no" (host/temp-workspace.js).
 test('windowsFolderIsPrivate: a "no" about a list that is still only what the folder took from the one above — not protected, every entry inherited — says so (`inherited`); a "no" about a list anyone set does not', (t) => {
   const tmp = scratchTemp(t);
   const verdictFor = (sddl) => windowsFolderIsPrivate('C:\\Temp\\p', { run: fakeWindows({ sddl }).run, saveIn: tmp });

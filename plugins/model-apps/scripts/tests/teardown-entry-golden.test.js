@@ -56,7 +56,7 @@ function files(tree, prefix = '', out = {}) {
 // cut run's child — its pid, and the random suffix of the temporary workspace it left (`teardown-47908-4L0LaW (pid 47908)`) — and
 // a path under the run's folder in the platform's separators (`<run>\temp\…`); those are written as `<pid>`, `<random>` and `/`.
 // The folder the temp workspaces are made in is named by the platform: Windows `power-platform-skills-model-apps`, POSIX adds the
-// user's id (`…-1001`; lib/temp-workspace.js workspaceParent) — this machine's name for it is written as `<temp-workspaces>`.
+// user's id (`…-1001`; host/temp-workspace.js workspaceParent) — this machine's name for it is written as `<temp-workspaces>`.
 const TEMP_PARENT = path.basename(workspaceParent());
 function said(text) {
   return String(text)

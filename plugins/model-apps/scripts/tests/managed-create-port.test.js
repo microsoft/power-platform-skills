@@ -6,7 +6,7 @@
 //
 // The pins are real: the stable creates' `materialised` over the publication barrier, and the push a POST through the plugin's
 // HTTP client over the barrier's transport gate, so a push whose body is not the draft's is refused at the transport. The body a
-// draft's push must carry (lib/create-request-body.js expectedCreateBody) is replaced before the stable creates load, by the
+// draft's push must carry (host/create-request-body.js expectedCreateBody) is replaced before the stable creates load, by the
 // fake workspace's own answer: a draft { id, name } becomes { name, <idField>: id }.
 
 const crb = require('../host/create-request-body.js');

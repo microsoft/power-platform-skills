@@ -2,8 +2,8 @@
 // Who made a lock or a temporary workspace, and whether that process is gone.
 //
 // WHY. A run that is killed outright — SIGKILL, "End task", an agent's timeout, a power cut — cannot clean up after itself, so it leaves what it
-// held: the pages lock a build takes on an app's workspace (host/sdk-build.js), the writer lease of a recovery record in it (lib/record-lease.js), and
-// the throwaway workspaces it made in the temp folder (lib/temp-workspace.js), which hold the page source it read and the environment's address. A later
+// held: the pages lock a build takes on an app's workspace (host/sdk-build.js), the writer lease of a recovery record in it (host/record-lease.js), and
+// the throwaway workspaces it made in the temp folder (host/temp-workspace.js), which hold the page source it read and the environment's address. A later
 // run may take such a thing over ONLY when it can prove that its maker is gone; everything else is left exactly as it was. That proof is made here, once,
 // for all of them. It is deliberately one-sided:
 // every doubt answers "keep" — a lock that stays costs a person one delete, and a lock or a workspace taken from a run that is still going costs it
@@ -26,7 +26,7 @@
 // namespace, and then either no process has the pid (ESRCH), or — on Linux, where the start time is cheap to read — a process has it that is a
 // zombie or started at another time (the pid was handed out again). Everything else is 'alive' (a process runs under the pid and nothing says it is
 // another one) or 'unknown' (not this machine's, not readable, not understood): both mean keep. This is a fact about the MAKER, and only that: a maker that
-// handed what it made to another program (a workspace given to pac — lib/temp-workspace.js `lent`) is not the program, and its death proves nothing about it.
+// handed what it made to another program (a workspace given to pac — host/temp-workspace.js `lent`) is not the program, and its death proves nothing about it.
 //
 // WHAT "IN THIS PID NAMESPACE" NEEDS. On Linux a pid means something only inside the pid namespace it was given in: two containers can share a host
 // name and a volume and have two pid spaces, so a pid that is "not found" here may be running in the other. The proof therefore needs the namespace
@@ -57,7 +57,7 @@ function killCode(pid) {
 
 // Is `pid` a live process? Best-effort, and a boolean for a caller that only needs "may this still be running": true for a process that runs, or that
 // belongs to another user (EPERM); false for anything else — including an answer that says nothing, such as a pid that is not a number. Used by
-// the snapshot lease (lib/apply-snapshot-store.js) exactly as it was before it moved here. pid reuse can FALSELY report a dead holder alive.
+// the snapshot lease (host/apply-snapshot-store.js) exactly as it was before it moved here. pid reuse can FALSELY report a dead holder alive.
 function processAlive(pid) {
   if (!pid || typeof pid !== 'number') return false;
   const code = killCode(pid);
@@ -157,7 +157,7 @@ function ownerStamp(deps = {}) {
 // Is `value` a stamp this module wrote? Anything else — a lock a release of the plugin before this one took ({ pid, at } alone), a file that is not
 // JSON, an object of another shape, a stamp of a later version, a stamp one of whose fields is damaged (a start that is not a start, a namespace
 // that is not one) — is not one, and is never treated as proof of anything. A field the module does not define is not read: the pages lock's token adds a random part, and
-// a workspace's record may say it was lent (lib/temp-workspace.js, which reads that field itself and as strictly).
+// a workspace's record may say it was lent (host/temp-workspace.js, which reads that field itself and as strictly).
 function isOwnerStamp(value) {
   return !!value && typeof value === 'object' && !Array.isArray(value) && value.v === STAMP_VERSION
     && Number.isInteger(value.pid) && value.pid > 0

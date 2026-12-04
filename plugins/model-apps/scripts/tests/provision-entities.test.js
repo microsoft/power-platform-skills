@@ -331,10 +331,10 @@ function provisionHarness({ initThrows = null, constructThrows = null, provision
         seen.removed.push({ dir, opts });
       },
     },
-    // The throwaway workspaces are made by the plugin's one maker of them (lib/temp-workspace.js), which works on the real file system: the harness stands
+    // The throwaway workspaces are made by the plugin's one maker of them (host/temp-workspace.js), which works on the real file system: the harness stands
     // in for it with the very call the script made before it existed, so what this test pins — both are made, and both removed before the result is
     // printed — is as it was. Their removal (sdkWorkspace) is the real one, removing through the stand-in above.
-    './lib/temp-workspace.js': {
+    './host/temp-workspace.js': {
       makeTempWorkspace: (prefix) => requires['node:fs'].mkdtempSync(path.join(os.tmpdir(), prefix)),
       sdkWorkspace: (dirs) => require('../host/temp-workspace.js').sdkWorkspace(dirs, { rmSync: requires['node:fs'].rmSync }),
     },

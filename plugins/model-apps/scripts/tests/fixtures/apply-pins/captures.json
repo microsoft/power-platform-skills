@@ -231,7 +231,7 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#invalidateSnapshot",
+    "host/apply-snapshot-store.js#invalidateSnapshot",
     "guard",
     "module",
     1
@@ -621,19 +621,19 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#acquireLease",
+    "host/apply-snapshot-store.js#acquireLease",
     "import",
     "bare",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#writeFileAtomic",
+    "host/apply-snapshot-store.js#writeFileAtomic",
     "import",
     "bare",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#releaseLease",
+    "host/apply-snapshot-store.js#releaseLease",
     "import",
     "object",
     1
@@ -681,19 +681,19 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#acquireLease",
+    "host/apply-snapshot-store.js#acquireLease",
     "import",
     "bare",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#writeFileAtomic",
+    "host/apply-snapshot-store.js#writeFileAtomic",
     "import",
     "bare",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#releaseLease",
+    "host/apply-snapshot-store.js#releaseLease",
     "import",
     "object",
     1
@@ -735,19 +735,19 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#acquireLease",
+    "host/apply-snapshot-store.js#acquireLease",
     "import",
     "bare",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#writeFileAtomic",
+    "host/apply-snapshot-store.js#writeFileAtomic",
     "import",
     "bare",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#releaseLease",
+    "host/apply-snapshot-store.js#releaseLease",
     "import",
     "object",
     1
@@ -777,19 +777,19 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#acquireLease",
+    "host/apply-snapshot-store.js#acquireLease",
     "import",
     "bare",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#writeFileAtomic",
+    "host/apply-snapshot-store.js#writeFileAtomic",
     "import",
     "bare",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#releaseLease",
+    "host/apply-snapshot-store.js#releaseLease",
     "import",
     "object",
     1
@@ -813,19 +813,19 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#acquireLease",
+    "host/apply-snapshot-store.js#acquireLease",
     "import",
     "bare",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#writeFileAtomic",
+    "host/apply-snapshot-store.js#writeFileAtomic",
     "import",
     "bare",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#releaseLease",
+    "host/apply-snapshot-store.js#releaseLease",
     "import",
     "object",
     1
@@ -855,19 +855,19 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#acquireLease",
+    "host/apply-snapshot-store.js#acquireLease",
     "import",
     "bare",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#writeFileAtomic",
+    "host/apply-snapshot-store.js#writeFileAtomic",
     "import",
     "bare",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#releaseLease",
+    "host/apply-snapshot-store.js#releaseLease",
     "import",
     "object",
     1
@@ -885,13 +885,13 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#acquireLease",
+    "host/apply-snapshot-store.js#acquireLease",
     "import",
     "bare",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#releaseLease",
+    "host/apply-snapshot-store.js#releaseLease",
     "import",
     "object",
     1
@@ -999,13 +999,13 @@
     2
    ],
    [
-    "lib/apply-snapshot-store.js#acquireLease",
+    "host/apply-snapshot-store.js#acquireLease",
     "guard",
     "module",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#releaseLease",
+    "host/apply-snapshot-store.js#releaseLease",
     "guard",
     "module",
     1
@@ -1017,7 +1017,7 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#writeFileAtomic",
+    "host/apply-snapshot-store.js#writeFileAtomic",
     "guard",
     "module",
     1
@@ -1276,7 +1276,7 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#invalidateSnapshot",
+    "host/apply-snapshot-store.js#invalidateSnapshot",
     "guard",
     "module",
     1
@@ -1792,13 +1792,13 @@
     2
    ],
    [
-    "lib/apply-snapshot-store.js#acquireLease",
+    "host/apply-snapshot-store.js#acquireLease",
     "guard",
     "module",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#releaseLease",
+    "host/apply-snapshot-store.js#releaseLease",
     "guard",
     "module",
     1
@@ -1810,7 +1810,7 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#writeFileAtomic",
+    "host/apply-snapshot-store.js#writeFileAtomic",
     "guard",
     "module",
     1
@@ -2099,19 +2099,19 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#readSnapshot",
+    "host/apply-snapshot-store.js#readSnapshot",
     "guard",
     "module",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#readDistrust",
+    "host/apply-snapshot-store.js#readDistrust",
     "guard",
     "module",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#teardownsInFlight",
+    "host/apply-snapshot-store.js#teardownsInFlight",
     "guard",
     "module",
     1
@@ -2147,7 +2147,7 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#writeFileAtomic",
+    "host/apply-snapshot-store.js#writeFileAtomic",
     "guard",
     "module",
     1
@@ -2418,7 +2418,7 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#invalidateSnapshot",
+    "host/apply-snapshot-store.js#invalidateSnapshot",
     "guard",
     "module",
     1
@@ -2796,13 +2796,13 @@
     3
    ],
    [
-    "lib/apply-snapshot-store.js#acquireLease",
+    "host/apply-snapshot-store.js#acquireLease",
     "guard",
     "module",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#releaseLease",
+    "host/apply-snapshot-store.js#releaseLease",
     "guard",
     "module",
     1
@@ -2814,7 +2814,7 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#writeFileAtomic",
+    "host/apply-snapshot-store.js#writeFileAtomic",
     "guard",
     "module",
     1
@@ -3079,7 +3079,7 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#invalidateSnapshot",
+    "host/apply-snapshot-store.js#invalidateSnapshot",
     "guard",
     "module",
     1
@@ -3530,7 +3530,7 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#invalidateSnapshot",
+    "host/apply-snapshot-store.js#invalidateSnapshot",
     "guard",
     "module",
     1
@@ -3710,7 +3710,7 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#acquireLease",
+    "host/apply-snapshot-store.js#acquireLease",
     "import",
     "bare",
     1
@@ -3722,7 +3722,7 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#writeFileAtomic",
+    "host/apply-snapshot-store.js#writeFileAtomic",
     "import",
     "bare",
     1
@@ -3734,13 +3734,13 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#releaseLease",
+    "host/apply-snapshot-store.js#releaseLease",
     "import",
     "object",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#acquireLease",
+    "host/apply-snapshot-store.js#acquireLease",
     "import",
     "bare",
     1
@@ -3752,7 +3752,7 @@
     2
    ],
    [
-    "lib/apply-snapshot-store.js#writeFileAtomic",
+    "host/apply-snapshot-store.js#writeFileAtomic",
     "import",
     "bare",
     1
@@ -3764,7 +3764,7 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#releaseLease",
+    "host/apply-snapshot-store.js#releaseLease",
     "import",
     "object",
     1
@@ -3800,7 +3800,7 @@
     2
    ],
    [
-    "lib/apply-snapshot-store.js#acquireLease",
+    "host/apply-snapshot-store.js#acquireLease",
     "import",
     "bare",
     1
@@ -3812,7 +3812,7 @@
     2
    ],
    [
-    "lib/apply-snapshot-store.js#writeFileAtomic",
+    "host/apply-snapshot-store.js#writeFileAtomic",
     "import",
     "bare",
     1
@@ -3824,13 +3824,13 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#releaseLease",
+    "host/apply-snapshot-store.js#releaseLease",
     "import",
     "object",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#acquireLease",
+    "host/apply-snapshot-store.js#acquireLease",
     "import",
     "bare",
     1
@@ -3842,7 +3842,7 @@
     2
    ],
    [
-    "lib/apply-snapshot-store.js#releaseLease",
+    "host/apply-snapshot-store.js#releaseLease",
     "import",
     "object",
     1
@@ -4125,7 +4125,7 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#invalidateSnapshot",
+    "host/apply-snapshot-store.js#invalidateSnapshot",
     "guard",
     "module",
     1
@@ -4407,7 +4407,7 @@
     17
    ],
    [
-    "lib/apply-snapshot-store.js#writeFileAtomic",
+    "host/apply-snapshot-store.js#writeFileAtomic",
     "guard",
     "module",
     1
@@ -4551,13 +4551,13 @@
     2
    ],
    [
-    "lib/apply-snapshot-store.js#acquireLease",
+    "host/apply-snapshot-store.js#acquireLease",
     "guard",
     "module",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#releaseLease",
+    "host/apply-snapshot-store.js#releaseLease",
     "guard",
     "module",
     1
@@ -4569,7 +4569,7 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#writeFileAtomic",
+    "host/apply-snapshot-store.js#writeFileAtomic",
     "guard",
     "module",
     1

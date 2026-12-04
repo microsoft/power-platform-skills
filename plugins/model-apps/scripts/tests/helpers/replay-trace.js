@@ -70,10 +70,10 @@ const digest = (data) => crypto.createHash('sha256').update(data).digest('hex').
  * it (a GUID has no dots, and its groups are 4, 4, 4 and 12 characters long):
  *   - a field that names it: `"pid": 1234`, `pid=1234` (lock and owner records);
  *   - a temporary sibling `<name>.<pid>.<suffix>.tmp`, all in one path segment (host/safe-fs.js, download-model-app.js,
- *     generate-page-manifest.js, promote-intent-pages.js, lib/apply-snapshot-store.js, lib/configuration-create-state.js,
- *     lib/temp-workspace.js), and `<file>.tmp.<pid>.<n>` (the telemetry region cache);
- *   - a run's own folder `<prefix><pid>-<6 characters>` (lib/temp-workspace.js workspaces and holds), and the `cleared-<pid>-`,
- *     `access-list-<pid>-`, `access-list-probe-<pid>-` and `skills-acl-<pid>-` names (lib/apply-snapshot-store.js, host/private-folder.js,
+ *     generate-page-manifest.js, promote-intent-pages.js, host/apply-snapshot-store.js, lib/configuration-create-state.js,
+ *     host/temp-workspace.js), and `<file>.tmp.<pid>.<n>` (the telemetry region cache);
+ *   - a run's own folder `<prefix><pid>-<6 characters>` (host/temp-workspace.js workspaces and holds), and the `cleared-<pid>-`,
+ *     `access-list-<pid>-`, `access-list-probe-<pid>-` and `skills-acl-<pid>-` names (host/apply-snapshot-store.js, host/private-folder.js,
  *     lib/windows-folder-acl.js).
  */
 function pidSites(pid) {
@@ -312,7 +312,7 @@ function markBeforeSend(events) {
 //   still running behind it — a send, a record written — is work nobody will see the result of. After the run has answered (either way)
 //   only printed lines may follow.
 //   A lease is released when its lock file is removed (`*.lock` in the workspace: the build's, the pages', the apply snapshot's — written
-//   with an exclusive create and removed when the holder lets go; lib/apply-snapshot-store.js and host/app-operation-lease.js). Only the
+//   with an exclusive create and removed when the holder lets go; host/apply-snapshot-store.js and host/app-operation-lease.js). Only the
 //   last release counts: a run takes and lets go of short locks all the time (the apply snapshot's, a dashboard's creation record's),
 //   and work between two of them is legitimate; the build's own lock is held from its first step to its last. After it, only the
 //   removal of other locks may follow.

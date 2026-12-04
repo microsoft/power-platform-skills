@@ -27,7 +27,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-// A temp folder of the drive's own. The scratch folders (lib/temp-workspace.js) share one parent in the temp folder, which another process
+// A temp folder of the drive's own. The scratch folders (host/temp-workspace.js) share one parent in the temp folder, which another process
 // removes when it ends with nothing left in it, and whose dead workspaces any run sweeps: on a shared temp folder whether an operation makes
 // that parent again (on Windows: lib/windows-folder-acl.js) or sweeps another run's leftovers would depend on what else is running, and the
 // list would change with it. os.tmpdir() reads the variables at each call, so setting them here moves every scratch folder of the drive.

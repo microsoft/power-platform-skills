@@ -12,7 +12,7 @@
 //   node kill-target.js pages-run <envUrl>
 //        runs the page backend to the end over the in-memory page service: lists the pages, disposes the backend and says `done <answer>`.
 //   node kill-target.js workspace <prefix>
-//        makes a temporary workspace through the plugin's one maker of them (lib/temp-workspace.js), puts a file in it, says `workspace <folder>`
+//        makes a temporary workspace through the plugin's one maker of them (host/temp-workspace.js), puts a file in it, says `workspace <folder>`
 //        and waits to be killed.
 //   node kill-target.js workspace-exit <prefix>        makes one, removes it as a run does when it is done, and ends: `done`.
 //   node kill-target.js workspace-keep <prefix>        makes one and ends without removing it (a run that failed to): `workspace <folder>`.

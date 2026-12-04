@@ -1,5 +1,5 @@
 'use strict'; // @test area=hosts layer=unit kind=transition
-// A teardown's release of its fence (releaseTombstone in lib/apply-snapshot-store.js) through today's module and through the Node
+// A teardown's release of its fence (releaseTombstone in host/apply-snapshot-store.js) through today's module and through the Node
 // records adapter (scripts/host/node/records.js), when it is NOT the last: today's drops the finishing teardown's id from the
 // snapshot, tombstones it again and rotates its generation, so a build that read the old generation is fenced still; with `keep`
 // (a teardown that failed) it does the same even when no other teardown is left, and the snapshot stays. The adapter is not

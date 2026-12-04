@@ -3,7 +3,7 @@
 // Node route reads them. ONE instance is made here, at load, and every caller of this path shares it: a scope opened by the build
 // is read back by dashboard-reconcile.js (runnerOf, createWiring, the retained draft) through this same instance, so the scopes it
 // keeps live as long as the process, as they did when they were this module's own.
-//   scratch   the isolate's folder: made by lib/temp-workspace.js, removed whole (`fs.rmSync` looked up at the call, recursive
+//   scratch   the isolate's folder: made by host/temp-workspace.js, removed whole (`fs.rmSync` looked up at the call, recursive
 //             and forced, so a folder already gone is not an error)
 //   makerSdk  lib/maker-sdk.js, required only when an isolate is made
 //   flags, reopen, facts  cli-failure.js authorizeFlag, dashboard-create-reopen.js rateLimitedWords and managed-bindings.js

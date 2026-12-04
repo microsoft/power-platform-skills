@@ -350,7 +350,7 @@ const DECLARED = {
       assert.match(record.stderr, /✗ the teardown preview failed: the spec's app unique name[^\n]*so nothing was read\. Nothing was changed\.\n/);
     },
   },
-  // The older plan made an SDK scratch workspace (lib/temp-workspace.js makeTempWorkspace), and the first one a process makes sweeps
+  // The older plan made an SDK scratch workspace (host/temp-workspace.js makeTempWorkspace), and the first one a process makes sweeps
   // the workspaces killed runs left in the plugin's temp folder. The route makes none, so it sweeps none: the next run that makes
   // a workspace does (a build, a download, an apply).
   "a killed run's workspace left in the plugin's temp folder": {

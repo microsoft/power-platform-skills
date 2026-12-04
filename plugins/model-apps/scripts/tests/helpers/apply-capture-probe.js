@@ -15,7 +15,7 @@ const path = require('node:path');
 const OBSERVED = Object.freeze([
   'node:crypto',
   'host/app-operation-lease.js',
-  'lib/apply-snapshot-store.js',
+  'host/apply-snapshot-store.js',
   'host/configuration-create-guard.js',
   'host/deployed-baseline.js',
   'host/content-hash.js',

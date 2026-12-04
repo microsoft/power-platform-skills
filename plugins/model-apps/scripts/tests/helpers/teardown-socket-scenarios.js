@@ -97,7 +97,7 @@ function fixedSetup(setup) {
 
 const RELATIONSHIP_DELETE = `DELETE /RelationshipDefinitions(${ID(31)})`;
 const workspaceOf = (runDir) => path.join(runDir, 'app', '.maker-workspace');
-// lib/temp-workspace.js sweepWarning, for the one workspace killed-run-workspace leaves, as helpers/teardown-socket-run.js
+// host/temp-workspace.js sweepWarning, for the one workspace killed-run-workspace leaves, as helpers/teardown-socket-run.js
 // normalises it. The folder's name is the platform's (POSIX adds the user id), so it is computed here, not written down.
 const SWEPT_PARENT = path.join('<run>', 'temp', path.basename(workspaceParent({ os: { tmpdir: () => '' } })));
 const SWEPT = `⚠ removed 1 temporary workspace left in ${SWEPT_PARENT} by a run that is no longer running — it held page source and the environment's address: teardown-<leftover>-<random> (pid <leftover>)`;
@@ -209,7 +209,7 @@ const scenarios = {
       return base.answer(req, shared);
     },
   },
-  // A run killed after it made its temporary workspace (lib/temp-workspace.js) left it, with its owner record, in the temp folder
+  // A run killed after it made its temporary workspace (host/temp-workspace.js) left it, with its owner record, in the temp folder
   // this run uses: a process that makes one there with the run's own host name and ends at SIGKILL. The first workspace this run
   // makes sweeps it and says so on stderr. The killed process's id is written to the transcript (`leftover`) so the run's
   // normalisation can name it as it names the run's own.

@@ -398,7 +398,7 @@ function loadTeardownCli({
   const customRequire = (id) => {
     if (id === 'node:fs') return fakeFs;
     if (id === 'node:path') return path;
-    // The throwaway workspace is made by the plugin's one maker of them (lib/temp-workspace.js), which works on the real file system: the harness stands
+    // The throwaway workspace is made by the plugin's one maker of them (host/temp-workspace.js), which works on the real file system: the harness stands
     // in for it with the very call the script made before it existed, so what this test pins — where the workspace is, and that it is removed — is as it was.
     // Its removal (sdkWorkspace) is the real one, removing through the fake fs.
     if (id === './host/temp-workspace.js') {

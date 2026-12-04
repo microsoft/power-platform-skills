@@ -192,9 +192,9 @@ test('protected configuration halts with the pending code it read after the tran
 
 test('the create writer re-exports the create bridge\'s functions as the bridge module holds them once the writer has read the plan\'s tables', () => {
   const answers = inChild(`
-    for (const name of ['configuration-create-plan', 'configuration-create-bindings', 'configuration-create-state', 'configuration-transport', 'configuration-create-bridge']) require('./scripts/lib/' + name + '.js');
-    const plan = require('./scripts/lib/configuration-create-plan.js');
-    const bridge = require('./scripts/lib/configuration-create-bridge.js');
+    for (const name of ['configuration-create-plan', 'configuration-create-bindings', 'configuration-create-state', 'configuration-transport', 'configuration-create-bridge']) require(require('node:fs').existsSync('./scripts/lib/' + name + '.js') ? './scripts/lib/' + name + '.js' : './scripts/host/' + name + '.js');
+    const plan = require('./scripts/host/configuration-create-plan.js');
+    const bridge = require('./scripts/host/configuration-create-bridge.js');
     const attach = bridge.attachConfigurationCreateBridge;
     const kinds = plan.CONFIGURATION_CREATE_KIND_TABLE;
     let done = false;

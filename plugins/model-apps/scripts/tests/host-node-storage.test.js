@@ -129,7 +129,7 @@ test('a restart: what one process wrote to apply, a new process reads; what it w
     const scratch = await port.open({ role: 'scratch', purpose: 'scratch' });
     await scratch.storage.writeTextAtomic(['apply', 'kept.json'], 'temporary');
     process.stdout.write(state().folders[0]);
-    // The process ends without releasing the scratch workspace: the end of the process removes it (lib/temp-workspace.js).`);
+    // The process ends without releasing the scratch workspace: the end of the process removes it (host/temp-workspace.js).`);
   assert.ok(tempDir && path.isAbsolute(tempDir));
   assert.ok(!tempDir.startsWith(workspaceDir), 'a temporary workspace is never inside the persistent one');
   assert.equal(fs.existsSync(tempDir), false, 'the temporary workspace went with the process that made it');
@@ -713,7 +713,7 @@ for (const purpose of ['scratch', 'apply']) {
 }
 
 // A strict make whose owner record could not be installed and whose rollback could not remove the folder leaves the folder and
-// the file beside it (lib/temp-workspace.js, STRICT ALLOCATION): this adapter made them, so they count against maxTemporary until
+// the file beside it (host/temp-workspace.js, STRICT ALLOCATION): this adapter made them, so they count against maxTemporary until
 // a later open removes them — two such failures never leave two folders charged to nothing.
 test('a failed open whose rollback left its folder counts it against maxTemporary, and a later open removes it — folder first, the file beside it last', async () => {
   const temp = rootFolder();

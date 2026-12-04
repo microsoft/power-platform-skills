@@ -18,7 +18,7 @@ const path = require('node:path');
 const { environmentFingerprint, workspaceRoot } = require('../../lib/page-ownership-records.js');
 const { writeFileAtomic } = require('../apply-snapshot-store.js');
 const { redactOutput } = require('../../lib/output-redaction.js');
-// The lease is the one lib/record-lease.js made when it loaded (its release helper taken then), not a second one: a lease wrapper an
+// The lease is the one host/record-lease.js made when it loaded (its release helper taken then), not a second one: a lease wrapper an
 // embedder installed on that module's export before this module loaded is the lease every record change runs under.
 const { withRecordLease } = require('../record-lease.js');
 
@@ -52,7 +52,7 @@ const managedBindingsStore = Object.freeze({
   inspect,
   readText: (full) => fs.readFileSync(full, 'utf8'),
   // Called as the store module called it, with the path and the text only: the default rename retry, and the redaction of
-  // token-shaped text the rule's read-back compare relies on (lib/apply-snapshot-store.js).
+  // token-shaped text the rule's read-back compare relies on (host/apply-snapshot-store.js).
   writeAtomic: (full, text) => writeFileAtomic(full, text),
   withLease: (...args) => withRecordLease(...args),
   epochHold: () => require('../managed-epoch-hold.js'),

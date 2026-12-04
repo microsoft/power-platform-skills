@@ -697,7 +697,7 @@ function createGenpageBackend(host) {
           const create = deps.createSdk || (async (options) => {
             const { createMakerSdk, createNodeWorkspaceStorage, SdkError } = modules.makerSdk();
             const { createAzHttpClient } = modules.httpClient();
-            // The folder is made through the plugin's one maker of them (lib/temp-workspace.js): it goes in the plugin's own temp folder with a record of whose it is,
+            // The folder is made through the plugin's one maker of them (host/temp-workspace.js): it goes in the plugin's own temp folder with a record of whose it is,
             // so a run that is killed — and cannot remove it, here, in dispose() — has it removed by the next run (the folder holds the source of every page this run reads).
             const dir = makeTempWorkspace('genpage-', { mkdtempSync: deps.mkdtempSync });
             // The SDK reaches the disk only through its storage, so closing this one (dispose) is closing the workspace: a read or an

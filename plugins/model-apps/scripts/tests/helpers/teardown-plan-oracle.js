@@ -172,7 +172,7 @@ add('unauthorized', {
 // A spec the structural validation refuses: nothing is sent.
 add('invalid-spec', { workspace: (built, ws) => { copyBuilt(built, ws); }, spec: (spec) => { delete spec.solution; return spec; } });
 
-// What a scratch name holds that differs from run to run, and only that (lib/temp-workspace.js names them): the hold file of the
+// What a scratch name holds that differs from run to run, and only that (host/temp-workspace.js names them): the hold file of the
 // plugin's temporary folder (.hold-<machine>-<pid>-<6 hex>), the folder-permission probe (power-platform-skills-acl-<pid>-<hex>.txt),
 // the scratch prefix (	eardown-<pid>-), and an atomic write's staging name (<file>.<pid or time>.<base 36>.tmp). The rest of a
 // line is kept as it is, so a write to any other name, or anywhere else, is in the record.
@@ -366,7 +366,7 @@ const recordText = (record) => `${JSON.stringify(record, null, 2)}\n`;
 // request with its raw headers, and its sockets. It is the same on every platform and is compared exactly everywhere. The FILE
 // EFFECTS are the files the work folder holds afterwards and every mutation the process attempted. They were recorded on Windows,
 // where the plugin's temporary folder gets an access list (a probe file) and is held while it is judged (a hold file); elsewhere
-// that folder is `-<uid>`-suffixed and made with neither (lib/temp-workspace.js), so the same run attempts other writes there.
+// that folder is `-<uid>`-suffixed and made with neither (host/temp-workspace.js), so the same run attempts other writes there.
 // They are compared exactly on Windows only. On every platform they are held to what they prove: the work folder outside its
 // temporary folder is exactly as the case left it; nothing the run made is left in the temporary folder; every attempted write is in the
 // temporary folder; and the plan makes its scratch with `mkdtemp` in the plugin's folder there, and every scratch folder mkdtemp

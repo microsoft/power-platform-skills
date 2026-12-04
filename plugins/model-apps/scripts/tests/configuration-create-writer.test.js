@@ -1,6 +1,6 @@
 'use strict';
 // The default build's writer for new configuration rows (host/configuration-create-writer.js): one flat POST per new row at
-// the id lib/configuration-create-plan.js compiled, sent once through the build's raw client with a header set the writer
+// the id host/configuration-create-plan.js compiled, sent once through the build's raw client with a header set the writer
 // decides alone, a durable receipt (lib/configuration-create-state.js) sealed before each send, an exact-row GET proof after
 // it, and one header-free publication action for a new published rule. Every request here reaches a fake org through the
 // real createAzHttpClient (lib/sdk-http-client.js), so a retry the transport would make is visible as a second request.

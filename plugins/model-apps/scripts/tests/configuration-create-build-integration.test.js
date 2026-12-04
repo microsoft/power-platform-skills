@@ -331,7 +331,7 @@ test('the SDK\'s refusing client refuses solution membership of a configuration 
   assert.deepEqual(org.requests.slice(since).filter((q) => q.method !== 'GET'), [], 'and nothing of it reached the org');
 });
 
-// Every applied-state snapshot the build left under the app folder (lib/apply-snapshot-store.js SNAPSHOT_FILE), parsed.
+// Every applied-state snapshot the build left under the app folder (host/apply-snapshot-store.js SNAPSHOT_FILE), parsed.
 function snapshotsIn(dir) {
   const out = [];
   const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (e.name === 'apply-snapshot.json') out.push(p); } };

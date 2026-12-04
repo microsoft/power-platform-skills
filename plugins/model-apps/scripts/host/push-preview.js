@@ -1,7 +1,7 @@
 'use strict';
 // The read-only push preview (`build-model-app.js --preview-push`): engine/build/push-preview.js, whose header says what it previews,
 // over what, and why in a throwaway folder. This is its Node binding:
-//   scratch       the `scratch` key of the Node ports (scripts/host/node/ports/scratch.js): a folder from lib/temp-workspace.js (the
+//   scratch       the `scratch` key of the Node ports (scripts/host/node/ports/scratch.js): a folder from host/temp-workspace.js (the
 //                 plugin's own folder of the OS temp directory, with a record of whose it is), removed with fs.rmSync — both read at
 //                 call time, so a test that replaces either sees its replacement called
 //   loadMakerSdk  lib/maker-sdk.js, required only when a preview is prepared without the `deps.makerSdk` test seam: the bundle is large

@@ -7,7 +7,7 @@
 // on Linux — ns and start; no other field), judged by its rule (another machine, platform or pid namespace: unknown; gone: dead); and an
 // older token of { pid, at } and nothing else, judged by the single-machine pid rule (probeProcess: a pid that cannot be
 // checked is unknown). Either may carry the string `rnd` every lock token adds beside its stamp (host/safe-fs.js,
-// lib/apply-snapshot-store.js: `{ ...stamp, rnd }`), so a lock read back is judged as it was written. Anything else — another machine's token in the older shape, a stamp with a field this host never
+// host/apply-snapshot-store.js: `{ ...stamp, rnd }`), so a lock read back is judged as it was written. Anything else — another machine's token in the older shape, a stamp with a field this host never
 // writes, a later version — is unknown: a pid this machine does not run proves nothing about a process it did not stamp.
 
 const { ownerExpired, RECORD_NAMESPACE } = require('../../../engine/ports/records.js');

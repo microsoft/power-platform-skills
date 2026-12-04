@@ -18,7 +18,7 @@
 //             none is allowed.
 // ONE normalisation, the same for every run, in NAMED fields only, and nothing else is changed:
 //   - in stdout, stderr and the files (names and contents) of workspace, temp and home: the run's own folder (each run has its
-//     own) is `<run>`, and the name of a temp workspace (lib/temp-workspace.js, `teardown-17468-AbC123`) is `<pid>-<random>`
+//     own) is `<run>`, and the name of a temp workspace (host/temp-workspace.js, `teardown-17468-AbC123`) is `<pid>-<random>`
 //     (its six characters chosen by the platform, not by the process's seeded streams); and a workspace a scenario's killed process
 //     left (its pid written to the transcript as `leftover`), named in a sweep's warning as `teardown-<pid>-<random> (pid <pid>)`,
 //     is `<leftover>-<random>` and `(pid <leftover>)`: each run's child makes its own, so its pid is each run's own;

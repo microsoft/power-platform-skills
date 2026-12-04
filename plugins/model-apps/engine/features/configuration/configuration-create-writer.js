@@ -1,7 +1,7 @@
 'use strict';
 // The default build's writer for NEW configuration rows (#807): environment variable definitions and values, connection
 // references, Custom APIs with their request parameters and response properties, and duplicate-detection rules with their
-// conditions. Every new row is ONE flat POST at the stable id lib/configuration-create-plan.js compiled for it, sent once:
+// conditions. Every new row is ONE flat POST at the stable id host/configuration-create-plan.js compiled for it, sent once:
 //
 //   prepare the unit (lib/configuration-create-state.js prepareCreateUnit: a durable receipt BEFORE anything is sent)
 //   for each new row, in the compiled order (a root before its children):
@@ -22,7 +22,7 @@
 // Requests go through the build's own authenticated HttpClient (lib/sdk-http-client.js createAzHttpClient), not the SDK's
 // solution-scoped client: that client adds MSCRM.SolutionUniqueName to every write, and a value row or the publication
 // action must never carry it. build-model-app.js makeSdk attaches that client to the build's SDK through
-// lib/configuration-create-bridge.js.
+// host/configuration-create-bridge.js.
 //
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/create-entity-web-api
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/publishduplicaterule

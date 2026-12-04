@@ -80,7 +80,7 @@ const isIconDelete = (req) => req.method === 'DELETE' && /\/webresourceset\(/.te
 const isTableDelete = (req) => req.method === 'DELETE' && /\/EntityDefinitions\(/.test(req.url);
 const isSolutionDelete = (req) => req.method === 'DELETE' && /\/solutions\(/.test(req.url);
 
-// The temp folders the SDK's throwaway workspaces are made in (lib/temp-workspace.js), as names: a run must leave none of its own.
+// The temp folders the SDK's throwaway workspaces are made in (host/temp-workspace.js), as names: a run must leave none of its own.
 function tempLeftovers() {
   const parent = realTempWorkspace.workspaceParent();
   return fs.existsSync(parent) ? fs.readdirSync(parent).filter((name) => name.startsWith('teardown-')).sort() : [];
@@ -238,7 +238,7 @@ describe('teardown apply over one socket', () => {
 
 
 // ---- The run's lifecycle --------------------------------------------------------------------------------------------------------
-// The SDK's throwaway folder whose removal fails (lib/temp-workspace.js sdkWorkspace, given an rmSync that throws), the folders it
+// The SDK's throwaway folder whose removal fails (host/temp-workspace.js sdkWorkspace, given an rmSync that throws), the folders it
 // kept noted so the test removes them itself.
 const PLANTED_RM = 'planted: the folder is busy';
 function busyFolders() {
@@ -251,7 +251,7 @@ function busyFolders() {
 async function withBusyFolders(options = {}) {
   const busy = busyFolders();
   try {
-    return await teardownOn({ ...options, requires: { ...(options.requires || {}), './lib/temp-workspace.js': busy.module } });
+    return await teardownOn({ ...options, requires: { ...(options.requires || {}), './host/temp-workspace.js': busy.module } });
   } finally {
     busy.remove();
   }
@@ -611,7 +611,7 @@ describe('the engine route keeps the run\'s first failure, and ends the run insi
     const module = { ...realTempWorkspace, sdkWorkspace: (dirs) => { kept.push(...[].concat(dirs)); return realTempWorkspace.sdkWorkspace(dirs, { rmSync: () => { throw undefined; } }); } }; // eslint-disable-line no-throw-literal
     let run;
     try {
-      run = await teardownOn({ requires: { './lib/temp-workspace.js': module } });
+      run = await teardownOn({ requires: { './host/temp-workspace.js': module } });
     } finally {
       for (const dir of kept) fs.rmSync(dir, { recursive: true, force: true });
     }
@@ -632,7 +632,7 @@ describe('the engine route keeps the run\'s first failure, and ends the run insi
       const busy = busyFolders();
       let run;
       try {
-        run = await teardownOn({ cancel: sticky.signal, around: sticky.around, requires: { './lib/maker-sdk.js': startingWith(thrown), './lib/temp-workspace.js': busy.module } });
+        run = await teardownOn({ cancel: sticky.signal, around: sticky.around, requires: { './lib/maker-sdk.js': startingWith(thrown), './host/temp-workspace.js': busy.module } });
       } finally {
         busy.remove();
       }
@@ -658,7 +658,7 @@ describe('the engine route keeps the run\'s first failure, and ends the run insi
   test('a tombstone that could not be written and an end that fails: both failures kept, the end inside the lease, and no tombstone said to stay', async () => {
     const sticky = stickyCancel();
     const store = { ...snapStore, tombstoneSnapshot: () => { throw new Error('planted: the tombstone could not be written'); } };
-    const engine = await teardownOn({ cancel: sticky.signal, around: sticky.around, requires: { './lib/apply-snapshot-store.js': store } });
+    const engine = await teardownOn({ cancel: sticky.signal, around: sticky.around, requires: { './host/apply-snapshot-store.js': store } });
     assert.deepEqual(writesOf(engine), []);
     // The tombstone's failure is the run's, printed alone as the failure handler prints one; the end's failure before it; no
     // tombstone is said to stay.
@@ -769,7 +769,7 @@ describe('the engine route\'s end is awaited under the lease while a request is 
       `${JSON.stringify({ ok: false, errors: [PENDING, `the teardown's requests did not all end cleanly (${CUT})`], code: 'configuration-create-pending', retry: 'never', nextStep: 'Run configuration-recovery.js inspect.' })}\n`,
       `\n✗ ${PENDING} Nothing was deleted.\n\n✗ the teardown's requests did not all end cleanly (${CUT})\n\n✗ teardown finished with errors — 0 deleted, 0 not found, 0 failed (0 steps)\n▸ the publisher with prefix 'contoso' is kept: teardown never deletes a publisher, which other solutions may share — delete it in Power Apps (Solutions → Publishers) once nothing uses it\nOperation completed with 2 error(s); see stdout JSON\n`,
     ]],
-    ['the tombstone cannot be written', { './lib/apply-snapshot-store.js': { ...snapStore, tombstoneSnapshot: () => { throw new Error('planted: the tombstone could not be written'); } } }, [
+    ['the tombstone cannot be written', { './host/apply-snapshot-store.js': { ...snapStore, tombstoneSnapshot: () => { throw new Error('planted: the tombstone could not be written'); } } }, [
       '', `⚠ the teardown's end also failed (drain): ${CUT}\nplanted: the tombstone could not be written\n`,
     ]],
   ]) {
@@ -805,7 +805,7 @@ describe('a run that threw, and whose end failed twice', () => {
     const run = await teardownOn({
       cancel: sticky.signal,
       around: sticky.around,
-      requires: { './lib/apply-snapshot-store.js': store, './lib/maker-sdk.js': detached.module },
+      requires: { './host/apply-snapshot-store.js': store, './lib/maker-sdk.js': detached.module },
       answer: async (req, ask) => { reached.open(); await hold.opened; return ask(); },
     });
     hold.open();

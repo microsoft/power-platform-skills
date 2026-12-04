@@ -1,7 +1,7 @@
 'use strict';
 // Who can change a folder on Windows — read from its access list, because Node cannot say — and the making of a folder that only this user can.
 //
-// WHY. lib/temp-workspace.js keeps the plugin's throwaway workspaces in one folder of its own in the temp folder, and the first run to find that folder already there uses it and
+// WHY. host/temp-workspace.js keeps the plugin's throwaway workspaces in one folder of its own in the temp folder, and the first run to find that folder already there uses it and
 // sweeps it. On POSIX the folder is trusted when `lstat` says it is a folder this user owns that nobody else can write to (uid and mode). Windows gives `fs.stat` no owner and no
 // permissions (`uid` is 0, the mode is made from the read-only attribute), so the same check there would trust any folder anybody made: in a temp folder that is shared (a server, a build
 // agent, `TEMP=C:\Temp`) another user could make the folder first, and put a workspace of the next run, and what the next sweep removes, in a place that is theirs. And what is made INSIDE
@@ -33,11 +33,11 @@
 // ONE-SIDED, like everything that decides whether the plugin may remove something: what cannot be read, run or understood is NOT private. A caller that is told no uses the ordinary
 // temp folder, as it did before it had a folder of its own, so a "no" costs a courtesy to the next run and never fails one. One "no" is marked `unreadable`: icacls ran and could not save
 // the list — the folder is being removed by another process (Windows marks it for deletion and it goes when the last handle on it closes; until then it cannot be opened), which says
-// nothing about who may change it. A caller that can wait for the folder to go asks again (lib/temp-workspace.js); one that cannot takes it as the "no" it is.
+// nothing about who may change it. A caller that can wait for the folder to go asks again (host/temp-workspace.js); one that cannot takes it as the "no" it is.
 //
 // WHAT THIS DOES NOT SEE. Rights to READ are not looked at: what is read is a workspace a run made there, and a folder others can only read is one they could read in the temp folder
 // before this module. Nor does it say anything about the folder that holds the folder it judges: others who can rename or delete entries in a temp folder could replace the plugin's folder, as
-// they could have replaced any workspace made loose in it. What it judges is the folder at the moment it is asked about, and lib/temp-workspace.js remembers which folder that was (its place and
+// they could have replaced any workspace made loose in it. What it judges is the folder at the moment it is asked about, and host/temp-workspace.js remembers which folder that was (its place and
 // file id) and asks again if another is there when it is used.
 const crypto = require('node:crypto');
 const fs = require('node:fs');

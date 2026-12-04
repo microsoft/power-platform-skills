@@ -1,7 +1,7 @@
 'use strict';
 // How the tests of solution-settings.js find, recognise and read the folder a pac fallback works in.
 //
-// The script makes that folder with lib/temp-workspace.js (`makeTempWorkspace('solution-settings-', { lent: true })`), so that the folder of a run that is KILLED — which runs nothing — can be found and
+// The script makes that folder with host/temp-workspace.js (`makeTempWorkspace('solution-settings-', { lent: true })`), so that the folder of a run that is KILLED — which runs nothing — can be found and
 // removed by a later run's sweep: it is `<temp>/power-platform-skills-model-apps/solution-settings-<pid>-<six characters>` and holds an owner record, `.owner.json`. Where the plugin's own folder cannot be
 // used the maker falls back to the temp folder itself, as the script always did — `<temp>/solution-settings-<six characters>`, with no record, and never swept. What the script guarantees about the
 // folder (it is its owner's alone, emptied when it stays, said, and removed however the run ends) does not depend on which of the two it was made in, so a test that finds a work folder by its name accepts
@@ -48,7 +48,7 @@ function filesUnder(dir) {
   }).sort();
 }
 
-// What is in a work folder but for the owner record: the files this script and pac wrote. The record (lib/temp-workspace.js) is the plugin's own — the pid and the host of the process that made the folder,
+// What is in a work folder but for the owner record: the files this script and pac wrote. The record (host/temp-workspace.js) is the plugin's own — the pid and the host of the process that made the folder,
 // when, and that the folder was lent to pac — and holds nothing that the run read or pac wrote, so it is neither a file the script empties nor one that a test of what stayed is about. A test that reads
 // every file of the folder for a value reads it with the rest (`assertNoneOnDisk` of solution-settings-tokens.test.js does).
 const entriesOf = (folder) => fs.readdirSync(folder).filter((name) => name !== OWNER_FILE).sort();
@@ -83,7 +83,7 @@ function assertMadeByTheMaker(folder, { temp = os.tmpdir(), pid, record = ownerR
  * reports is the one that fails last, so two different codes show which one it was. A `null` code lets that way through: the run goes on there.
  *
  * Not EACCES for the plugin's folder: on Windows that code (like EPERM and EBUSY) is a refusal of the kind a folder that is being removed gives for a moment, so the plugin's folder is asked again six times
- * over three quarters of a second, and then not at all by the rest of the process — which would move every later run of the test file to the temp folder itself (lib/temp-workspace.js
+ * over three quarters of a second, and then not at all by the rest of the process — which would move every later run of the test file to the temp folder itself (host/temp-workspace.js
  * `windowsRefusesForAMoment`, `refusing`). A disk that is full there (ENOSPC) is a plain no.
  * @param {import('node:test').TestContext} t - the test the refusal lasts for
  */

@@ -71,7 +71,7 @@ function engineDeps({ outDir, emitResults, stderr, answer, app = SITEMAP_APP, ar
 }
 
 // Every throwaway workspace this process holds: one loose in the temp folder under the download's prefix, or one in the plugin's own
-// temp folder (lib/temp-workspace.js). Each name carries the pid of the process that made it, so a test file running beside this one
+// temp folder (host/temp-workspace.js). Each name carries the pid of the process that made it, so a test file running beside this one
 // in another process cannot move the count.
 function workspacesNow() {
   const root = os.tmpdir();

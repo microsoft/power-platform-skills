@@ -15,7 +15,8 @@ crypto.randomUUID = () => `00000000-0000-4000-8000-${String(++ids).padStart(12, 
 let seed = 1;
 Math.random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
-const lib = (name) => require(path.join(plugin, 'scripts', 'lib', name));
+// A module since moved from scripts/lib to scripts/host is found there.
+const lib = (name) => require(require('./lib-or-host.js').libOrHost(name, path.join(plugin, 'scripts')));
 const mb = lib('managed-bindings.js');
 const { environmentFingerprint } = lib('page-ownership-records.js');
 

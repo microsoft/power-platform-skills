@@ -375,7 +375,7 @@ test('a pre lease and an attempt lease carry neither a theme run selector nor a 
   }
 });
 
-// The throwaway folders verify's isolated reader makes, in the order they are made: lib/temp-workspace.js names each
+// The throwaway folders verify's isolated reader makes, in the order they are made: host/temp-workspace.js names each
 // `<prefix><pid>-<random>` in the plugin's own temp folder, e.g. `verify-theme-4242-AbC123`. Only the verify's are kept, never the
 // bases' or a harness's. `kindOf` is the prefix a folder was made with.
 function throwawaysMade(t) {

@@ -568,7 +568,7 @@ test('create set pairs: the witnesses fail when the explicit side answers the PA
 });
 // ==== the create run: one stable create's pin scope (createRun) ====
 
-// The body a draft's push must carry is the SDK's serialisation of the draft (lib/create-request-body.js
+// The body a draft's push must carry is the SDK's serialisation of the draft (host/create-request-body.js
 // expectedCreateBody): replaced here, before host/creates-stable-build.js is loaded (it takes the function when it loads), by
 // the scenario's fake SDK's own answer, which both sides then read — the ambient hook through the module, the explicit
 // one through the host's `prepare` below.

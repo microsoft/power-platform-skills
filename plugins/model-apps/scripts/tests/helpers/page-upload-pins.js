@@ -153,7 +153,7 @@ async function runCase(c, scratch) {
   const interrupted = c.sigintAtWrite && (run.signal === 'SIGINT' || (process.platform === 'win32' && run.status === 1));
   const parsed = (() => { try { return JSON.parse(steady(norm(run.stdout))); } catch { return norm(run.stdout); } })();
   // What the run left in the plugin's temp folder, found by its name on either platform: `power-platform-skills-model-apps-<uid>` on POSIX
-  // (helpers/run-folder.js). The count is the same on every platform: lib/temp-workspace.js removes a run's workspaces at its `exit` event,
+  // (helpers/run-folder.js). The count is the same on every platform: host/temp-workspace.js removes a run's workspaces at its `exit` event,
   // and the interrupt has no listener, so its default action ends the process with no `exit` event on POSIX (a SIGINT) and on Windows (the
   // process is terminated, status 1) alike — each workspace the run made is left, for a later run's sweep.
   const left = workspacesLeftIn(tmp);

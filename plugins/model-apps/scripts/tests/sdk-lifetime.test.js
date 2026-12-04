@@ -40,7 +40,7 @@ test('disposeSdk ends an instance once, leaves a double without dispose alone, a
   assert.strictEqual(disposeSdk({ dispose: () => { throw Object.assign(new Error('in use'), { code: 'SESSION_IN_USE' }); } }), false);
 });
 
-// The entries' own folders (lib/temp-workspace.js sdkWorkspace): what an entry holds is ended before the folder goes, and the removal either
+// The entries' own folders (host/temp-workspace.js sdkWorkspace): what an entry holds is ended before the folder goes, and the removal either
 // fails as the remove call it replaced did, or — a quiet cleanup, for one that must not hide the run's own failure — never throws.
 test('sdkWorkspace ends every held instance once, before its folders go, and removes the folders strictly or quietly', () => {
   const { sdkWorkspace } = require('../host/temp-workspace.js');

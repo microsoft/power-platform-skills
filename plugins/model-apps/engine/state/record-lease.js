@@ -10,7 +10,7 @@
 //
 // THE LEASE. A change takes the record's own lock, reads the record from disk as it is NOW, applies its one change to that, writes it, and lets
 // the lock go — so each change starts from every change made before it. The lock is the workspace's lease protocol
-// (lib/apply-snapshot-store.js acquireLease: an exclusive create picks one holder, a claim file makes exactly one of several reclaimers win, a
+// (host/apply-snapshot-store.js acquireLease: an exclusive create picks one holder, a claim file makes exactly one of several reclaimers win, a
 // release removes only a lock that still holds its own token) on a file of the record's own, `<record file>.lock`, stamped and judged as the
 // pages lock is (host/sdk-build.js acquireAppPagesLease, lib/process-owner.js): it is taken over only from a build PROVEN gone — never by age,
 // since a live build can be paused for as long as a laptop sleeps.

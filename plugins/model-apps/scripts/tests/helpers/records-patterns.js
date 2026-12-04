@@ -30,13 +30,13 @@ const RELEASE_WAIT_MS = 200;
 const bytes = (value) => new Uint8Array(Buffer.from(value, 'utf8'));
 const text = (value) => Buffer.from(value).toString('utf8');
 
-// casWriteSnapshot's refusals of a generation that is not the expected one (lib/apply-snapshot-store.js), word for word.
+// casWriteSnapshot's refusals of a generation that is not the expected one (host/apply-snapshot-store.js), word for word.
 const CONFLICTS = [
   'expected no prior snapshot but one exists (concurrent create)',
   'expected snapshot vanished (concurrent delete/teardown)',
   'generation CAS failed (concurrent snapshot write)',
 ];
-// acquireLease's refusals that are contention (lib/apply-snapshot-store.js), each by its exact form, e.g.
+// acquireLease's refusals that are contention (host/apply-snapshot-store.js), each by its exact form, e.g.
 //   lease held by pid 4242 (age 120ms)    lease held by pid null (age 1.5676ms)   (a fresh lock with no token yet; an mtime age)
 //   lease held by pid 4242 (age 900000ms) — held for 15 min; if no build or teardown of this workspace is running, delete …
 // Its other refusals — 'lease create failed: <error>', 'stale lease reclaim failed: <error>' — are I/O, never busy.

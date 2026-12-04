@@ -35,7 +35,7 @@
 //             printed; `applied` names the entries of the file that was read, which is the file pac imported. The copy holds the filled values, so it is its OWNER'S ALONE before a byte is written and that is
 //             read back, or pac is not run (PAC_SETTINGS_COPY_FAILED): on Windows an access list with the current user as its one entry whatever the temp folder grants others, on POSIX the modes 0700 and
 //             0600 (host/private-folder.js). It is removed however the run ends — success, failure, `process.exit`, an uncaught error, Ctrl+C or a terminated terminal (host/node/exit-cleanup.js). A process that is
-//             KILLED runs nothing, so a copy such a run made stays, in its folder in the plugin's own temp folder (lib/temp-workspace.js), which a later run's sweep removes once the run is gone and the folder is old.
+//             KILLED runs nothing, so a copy such a run made stays, in its folder in the plugin's own temp folder (host/temp-workspace.js), which a later run's sweep removes once the run is gone and the folder is old.
 // Any other failure is reported with the SDK's own code and is never answered by pac.
 //
 // ExportSolution, StageSolution and ImportSolution are sent EXACTLY ONCE (solutionHttpClient): they are long-running, a gateway can answer 502, 504 or 401

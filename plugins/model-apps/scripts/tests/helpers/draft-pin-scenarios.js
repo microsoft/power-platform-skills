@@ -7,7 +7,7 @@
 //   send POST <collection> <body>
 // Scenarios take the module's factories, so one set of scenarios can be run over two versions of it.
 //
-// The body a draft's push must carry is the SDK's serialisation of the draft (lib/create-request-body.js expectedCreateBody),
+// The body a draft's push must carry is the SDK's serialisation of the draft (host/create-request-body.js expectedCreateBody),
 // which creates-stable-build.js takes when it loads: it is replaced HERE, before any version of that module is loaded, by the
 // fake workspace's own answer (a draft { id, name } becomes { name, savedqueryid: id }).
 

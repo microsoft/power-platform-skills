@@ -2,7 +2,7 @@
 // lib/throwaway-sdk.js: the bundled SDK over a throwaway workspace folder, removed whichever way the run ends. apps.js, list-tables.js and
 // list-languages.js each wrote this out before it was one module; these tests make every thing that can go wrong go wrong, and look for the folder.
 // The scripts' own tests drive the helper too (with the SDK and the client stubbed), and the real-bundle tests drive it with the real ones.
-// This file checks where lib/temp-workspace.js makes a workspace, so it works in a temp folder of its own (helpers/own-temp-folder.js): in the
+// This file checks where host/temp-workspace.js makes a workspace, so it works in a temp folder of its own (helpers/own-temp-folder.js): in the
 // suite's shared one, other test processes make and remove the plugin's workspace folder. Required first, so every path below is inside it.
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
@@ -60,7 +60,7 @@ test('make() builds SDKs over ONE folder in the plugin\u2019s own folder of the 
   });
   assert.strictEqual(folders.length, 1);
   assert.strictEqual(seen.exists, true, 'the folder exists while the run is going');
-  assert.strictEqual(path.dirname(folders[0]), workspaceParent(), 'the folder is in the plugin\u2019s own folder of the temp directory (lib/temp-workspace.js), where a killed run\u2019s is found and removed by the next');
+  assert.strictEqual(path.dirname(folders[0]), workspaceParent(), 'the folder is in the plugin\u2019s own folder of the temp directory (host/temp-workspace.js), where a killed run\u2019s is found and removed by the next');
   assert.strictEqual(path.dirname(workspaceParent()), os.tmpdir());
   assert.ok(path.basename(folders[0]).startsWith('probe-'), 'the prefix says whose folder it was');
   assert.deepStrictEqual(made.map((cfg) => cfg.workspaceStorage.dir), [folders[0], folders[0]], 'one folder for both');

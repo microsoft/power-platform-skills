@@ -29,7 +29,7 @@
 //   - what Node itself prints when an error ends the process (an uncaught exception, an unhandled rejection): it never passes through `process.stderr.write`, so a handler prints it, cleaned, when nothing else handles the error
 //     (guardFatalErrors).
 //   - the files the plugin writes: `writeFileSafe` and `appendFileSafe` (host/safe-fs.js: the build's journal and status file, a download's spec and pages, a page's file and its deployed copy, the plan, the settings template),
-//     `writeFileAtomic` (lib/apply-snapshot-store.js: the apply snapshot, the baseline `last-applied.json`, the page ownership and publish records) and the SDK's workspace storage — every file the bundle writes goes through its
+//     `writeFileAtomic` (host/apply-snapshot-store.js: the apply snapshot, the baseline `last-applied.json`, the page ownership and publish records) and the SDK's workspace storage — every file the bundle writes goes through its
 //     `writeTextAtomic` (lib/maker-sdk.js has engine/transport/sdk-session.js wrap it with engine/transport/stored-text-scrub.js and redactOutput, which is guardWorkspaceStorage). The three writers clean what they are given as the file gets it (redactFileData): a text as a text; BYTES — every view of an ArrayBuffer: a
 //     Buffer, any typed array, a DataView — and a string given with a `hex`, `base64` or `base64url` encoding as the bytes written, a hit masked with as many `*` in a copy. Each call is read on its own: an append is
 //     not read together with the file it extends. tests/output-token-writers.test.js lists every other write in the plugin and says why none of them can carry a token.
@@ -156,7 +156,7 @@ function redactOutput(text) {
 const UNCHECKED_FILE_DATA = 'output-redaction: the data given to a file writer could not be checked for an access token, so it was not written';
 
 /**
- * `data` as a file writer of the plugin writes it (host/safe-fs.js `writeFileSafe` and `appendFileSafe`, lib/apply-snapshot-store.js `writeFileAtomic`), with every token this process has obtained taken out — whatever
+ * `data` as a file writer of the plugin writes it (host/safe-fs.js `writeFileSafe` and `appendFileSafe`, host/apply-snapshot-store.js `writeFileAtomic`), with every token this process has obtained taken out — whatever
  * `fs.writeFileSync` and `fs.appendFileSync` take, read as what they write:
  *   - a text, as redactOutput reads it (a whole text: a needle's start at its end and its end at its start go too);
  *   - BYTES — any view of an ArrayBuffer: a Buffer, a Uint8Array, a Uint16Array or any typed array, a DataView, from this realm or another (`util.types.isArrayBufferView`) — read byte for byte, only the bytes the view

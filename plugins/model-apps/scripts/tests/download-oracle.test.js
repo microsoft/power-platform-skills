@@ -40,7 +40,7 @@ for (const name of Object.keys(CASES)) {
   });
 }
 
-// A download sweeps the plugin's temp folder for the workspaces of runs that are gone and names each one on stderr (lib/temp-workspace.js).
+// A download sweeps the plugin's temp folder for the workspaces of runs that are gone and names each one on stderr (host/temp-workspace.js).
 // Test files run side by side, and a child that another file killed (or whose own removal Windows refused) leaves its workspace behind: in a
 // temp folder shared with the cases, the next case to start swept it, named it, and no longer matched its golden. So each case's command
 // line is given a temp folder of its own, and a killed run's workspace where this process's workspaces go is not seen by it.

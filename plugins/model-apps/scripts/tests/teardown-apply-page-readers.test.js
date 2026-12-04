@@ -192,7 +192,7 @@ function workspaceDelta(dir, before, after) {
   }
   return out;
 }
-// The temp folders the SDK's throwaway workspaces are made in (lib/temp-workspace.js), as names: a run must leave none of its own.
+// The temp folders the SDK's throwaway workspaces are made in (host/temp-workspace.js), as names: a run must leave none of its own.
 function tempLeftovers() {
   const parent = realTempWorkspace.workspaceParent();
   return fs.existsSync(parent) ? fs.readdirSync(parent).filter((name) => name.startsWith('teardown-')).sort() : [];
