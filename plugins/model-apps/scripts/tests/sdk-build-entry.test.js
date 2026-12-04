@@ -468,7 +468,7 @@ test('a help, a dry run and an apply load every module they loaded before, in th
   // after the engine modules; and the two feature modules the family modules now load in their own order (view assignment before
   // the charts and tiles, the app diff after them). Every other module, and the binding's own place, keep theirs.
   const SPLIT_WITH_THE_VERIFY_PASS = new Set(['scripts/lib/app-spec.js', 'engine/contract/app-spec-host.js', 'scripts/lib/plugin-version.js',
-    'scripts/lib/pageref-resolver.js', 'engine/features/views/assignment.js', 'engine/features/app/op-diff.js']);
+    'scripts/host/pageref-resolver.js', 'engine/features/views/assignment.js', 'engine/features/app/op-diff.js']);
   // Exempt too, by name, since the verify command's reader rules moved out of it (engine/verify/verify-reader.js, required by the command
   // after its Node modules): the engine modules the command required at its top for those rules now load where the command requires the
   // reader, after the command's Node modules rather than before them; the app's roles, which the command still requires itself, now

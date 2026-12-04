@@ -23,8 +23,8 @@ const { committedPages } = require('./helpers/page-corpus.js');
 const live = require('./helpers/live-shaped-pages.js');
 const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
 
-const ROOTS = ['scripts/lib/prepare-genpage.js', 'scripts/lib/page-structure.js', 'engine/features/pages/griffel-styles.js', 'scripts/lib/pageref-resolver.js',
-  'scripts/lib/page-scroll.js', 'engine/support/page-nesting.js', 'engine/support/sha256.js', 'engine/pages/typescript-script.js'];
+const ROOTS = ['scripts/lib/prepare-genpage.js', 'scripts/host/page-structure.js', 'engine/features/pages/griffel-styles.js', 'scripts/host/pageref-resolver.js',
+  'scripts/host/page-scroll.js', 'engine/support/page-nesting.js', 'engine/support/sha256.js', 'engine/pages/typescript-script.js'];
 // Two modules on the path kept OUT of the realm: the vendored compiler's loader, which is Node-only, and engine/support/hash.js — no longer
 // Node-only, but the realm hands its hash in as a port (engine/support/sha256.js), so a path that reached the module instead of the port would be
 // a page check that ignores its port. A path that reaches either fails in the realm and is recorded, so the byte-equal answers below are not an
@@ -43,10 +43,10 @@ function checkPage(req, ts, hash, inputJson) {
     }
   };
   const { prepareGenpage } = req('scripts/lib/prepare-genpage.js');
-  const { pageStructure } = req('scripts/lib/page-structure.js');
+  const { pageStructure } = req('scripts/host/page-structure.js');
   const { griffelStyleProblems } = req('engine/features/pages/griffel-styles.js');
-  const nav = req('scripts/lib/pageref-resolver.js');
-  const { pageScrollProblems } = req('scripts/lib/page-scroll.js');
+  const nav = req('scripts/host/pageref-resolver.js');
+  const { pageScrollProblems } = req('scripts/host/page-scroll.js');
   const deps = { typescript: ts };
   if (hash) deps.hash = hash;
   const prepared = { source: input.source, name: input.name, config: { dataSources: ['account'] }, navigation: { targetKeys: ['next'] } };

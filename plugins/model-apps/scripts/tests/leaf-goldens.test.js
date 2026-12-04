@@ -93,10 +93,10 @@ if (process.argv.includes('--write')) {
   // The modules purified where they stand, loaded in a vm context with nothing of Node in it: a require of a Node built-in, or of a
   // file not handed in, is refused there and recorded.
   test('bare V8: hash and the culture table answer the goldens with nothing of Node', () => {
-    const roots = ['engine/support/hash.js', 'scripts/lib/lcid-cultures.js'];
+    const roots = ['engine/support/hash.js', 'scripts/host/lcid-cultures.js'];
     const realm = createBareRealm({ texts: moduleTexts(roots) });
     same('hash', realm.run(`(${V.hashVectors})`)(realm.require('engine/support/hash.js')));
-    same('cultures', realm.run(`(${V.cultureVectors})`)(realm.require('scripts/lib/lcid-cultures.js')));
+    same('cultures', realm.run(`(${V.cultureVectors})`)(realm.require('scripts/host/lcid-cultures.js')));
     assert.deepStrictEqual([...realm.refused], [], 'requires the realm refused (a reach for Node)');
     assert.deepStrictEqual(realm.injected, []);
   });

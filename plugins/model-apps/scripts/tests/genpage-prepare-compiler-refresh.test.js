@@ -9,7 +9,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { main, parseCommand, VERBS } = require('../genpage.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
-const { COMPILER_REFRESH_MARKER } = require('../lib/compiler-refresh.js');
+const { COMPILER_REFRESH_MARKER } = require('../host/compiler-refresh.js');
 const { sha256 } = require('../../engine/support/hash.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

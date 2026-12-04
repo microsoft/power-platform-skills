@@ -1,0 +1,36 @@
+{
+  "moves": [
+    [
+      "scripts/lib/teardown-arguments.js",
+      "scripts/host/teardown-arguments.js"
+    ],
+    [
+      "scripts/lib/lcid-cultures.js",
+      "scripts/host/lcid-cultures.js"
+    ],
+    [
+      "scripts/lib/page-scroll.js",
+      "scripts/host/page-scroll.js"
+    ],
+    [
+      "scripts/lib/genpage-plan-semantics.js",
+      "scripts/host/genpage-plan-semantics.js"
+    ],
+    [
+      "scripts/lib/compiler-refresh.js",
+      "scripts/host/compiler-refresh.js"
+    ],
+    [
+      "scripts/lib/command-state-contract.js",
+      "scripts/host/command-state-contract.js"
+    ],
+    [
+      "scripts/lib/page-structure.js",
+      "scripts/host/page-structure.js"
+    ],
+    [
+      "scripts/lib/pageref-resolver.js",
+      "scripts/host/pageref-resolver.js"
+    ]
+  ]
+}

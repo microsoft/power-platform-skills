@@ -33,7 +33,7 @@ const auth = require('../lib/dataverse-auth.js');
 // The SDK and its store are made through the host's one factory (node/maker-ports.js), never constructed here.
 const makerPorts = require('./node/maker-ports.js').nodeMakerPorts(() => require('../lib/maker-sdk.js'));
 const { probeWorkspaceBindingNote } = require('../lib/workspace-binding.js');
-const { usesCommandStates } = require('../lib/command-state-contract.js');
+const { usesCommandStates } = require('./command-state-contract.js');
 
 // The host's rules — the read-only send policy, the unsigned tokens port, the refusing create port and the settle of a construction with
 // no root — are the engine's (engine/build/plan-host-rules.js); this file keeps the socket, the clock, the token read and the SDKs.

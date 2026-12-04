@@ -594,7 +594,7 @@ test('a table proven by the batch stays confirmed when another table\'s retry th
 
 test('a reconcile\'s own table publication that throws is said by its checked facts with commandStates, and is the SDK\'s error unchanged', async () => {
   const { createTablePublication } = require('../lib/sdk-build.js');
-  const { checkedDisplay } = require('../lib/command-state-contract.js');
+  const { checkedDisplay } = require('../host/command-state-contract.js');
   for (const observer of [{ observeSdk: () => {} }, null]) {
     const boom = sdkThrown();
     const pub = createTablePublication({ observer, provision: { publishArtifact: async () => { throw boom; } }, runner: { mapLimit: async () => [] }, warn: () => {} });

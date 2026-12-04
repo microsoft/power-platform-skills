@@ -30,7 +30,7 @@ const hostPageViews = require('./lib/host-page-views.js');
 const navigationViews = hostPageViews.navigationViews();
 // The structural gate (empty, truncated, prose, elided) is shared with genpage-worker-output.js, so a page one gate refuses the other
 // refuses too. See lib/page-structure.js for each check and why.
-const { pageStructureProblems: structuralProblems } = require('./lib/page-structure.js');
+const { pageStructureProblems: structuralProblems } = require('./host/page-structure.js');
 
 // What the promotion's host works with, taken now, when this script is loaded, as the promotion always took them: the `fs` and `path`
 // modules (their methods are looked up at each call) and those page readers.

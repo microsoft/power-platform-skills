@@ -19,7 +19,7 @@
 // not exist yet. A page that names tables without supplied types is prepared with a warning that its use of them was not checked here (the write reads them).
 // The compiled output is not produced: the SDK compiles with its own options at write time, so a compiled hash from here would be a second definition of it.
 const { genpageError, contentFieldsOf, contentFingerprint, isPlainJson } = require('../../engine/features/pages/content.js');
-const { pageStructure } = require('./page-structure.js');
+const { pageStructure } = require('../host/page-structure.js');
 const { PAGE_NESTING_TOO_DEEP, PAGE_NESTING_MESSAGE, isStackOverflow } = require('../../engine/support/page-nesting.js');
 const { resolveTypescriptProvider } = require('../../engine/features/pages/typescript-provider.js');
 const { stableStringify } = require('../../engine/contract/phase-diff.js');

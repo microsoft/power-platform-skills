@@ -44,7 +44,7 @@ const { stagePhasesOrResolve, PHASES } = require('../engine/support/stages.js');
 const { isTransientHalt } = require('../engine/build/build-halts.js'); const { resolveAuthoringLanguage, findExistingTable, entityHasLocalizedLabels } = lazyFunctions(() => require('./lib/entity-provision.js'));
 const { nodeTransport } = require('./host/node-transport.js');
 const { createPublicationBarrier, describeWithheld } = lazyFunctions(() => require('./lib/publication-barrier.js'));
-const { commandStateAuthorizationKeys } = require('./lib/command-state-contract.js');
+const { commandStateAuthorizationKeys } = require('./host/command-state-contract.js');
 const { workspaceBindingError, probeWorkspaceBindingError } = require('./lib/workspace-binding.js');
 const { parseArgs, validateFlags, readAliasedFlag, readJsonArg, emitResult, dataverseRequest, readProvisionedLanguages, readOrgLanguageCode, preflightAuth, dataverseOrigin } = require('./lib/dataverse-auth.js');
 const { openJournal } = lazyFunctions(() => require('./lib/build-journal.js'));

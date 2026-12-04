@@ -35,7 +35,7 @@ const MARKDOWN_FENCE = new RegExp(`^${WS}*(\`\`\`|~~~)`, 'm');
 // A page whose parse ran out of stack space (`tooDeep`) is a valid page nested too deeply for the parser, and the lexer's view of it, which stands, is the wrong one: its
 // guess made a complete page look cut off. It is refused for that, with the code the compile's refusal has (page-nesting.js), and not for the symptoms of the guess.
 // `pageViews`: the page readers to ask (engine/ports/page-views.js), refused by name before anything is read when absent; the Node host hands this process's set
-// (scripts/lib/page-structure.js). `ts`: the compiler that settles a guess — a caller's (prepare-genpage.js, which hands the SDK the same one), or the set's own when none is
+// (scripts/host/page-structure.js). `ts`: the compiler that settles a guess — a caller's (prepare-genpage.js, which hands the SDK the same one), or the set's own when none is
 // given (the host's: the vendored compiler, loaded lazily). A page is read the same way by either: the views are the parse's, whichever compiler of the same version made it.
 function pageStructure(code, options) {
   requirePageViews('page-structure pageStructure', options);

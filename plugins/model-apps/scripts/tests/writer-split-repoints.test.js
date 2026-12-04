@@ -14,7 +14,7 @@ const PLUGIN = path.join(__dirname, '..', '..');
 // engine half (plugin-relative) → its Node binding at the old library path.
 const SPLITS = {
   'engine/features/tables/entity-provision.js': 'scripts/lib/entity-provision.js',
-  'engine/contract/command-state-contract.js': 'scripts/lib/command-state-contract.js',
+  'engine/contract/command-state-contract.js': 'scripts/host/command-state-contract.js',
   'engine/contract/form-layout-reconcile.js': 'scripts/lib/form-layout-reconcile.js',
 };
 // The parts are looked up in both writer folders, since a part moves from the library to the engine when its gates are in.

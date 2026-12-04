@@ -6,7 +6,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 
-const semantics = require('../lib/genpage-plan-semantics.js');
+const semantics = require('../host/genpage-plan-semantics.js');
 
 const A1 = [
   '- Decision: Use opportunity.customerid directly referencing the selected account; exclude opportunities whose customer is one of that account\'s contacts.',

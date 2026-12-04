@@ -58,7 +58,7 @@ function nodeHands() {
     assertPlainFileTarget: bare(safe, 'assertPlainFileTarget'),
     removeFileSafe: bare(safe, 'removeFileSafe'),
     sameFile: bare(safe, 'sameFile'),
-    prepareCompilerRefresh: bare(() => require('../lib/compiler-refresh.js'), 'prepareCompilerRefresh'),
+    prepareCompilerRefresh: bare(() => require('./compiler-refresh.js'), 'prepareCompilerRefresh'),
     stderr: (text) => process.stderr.write(text),
   };
 }

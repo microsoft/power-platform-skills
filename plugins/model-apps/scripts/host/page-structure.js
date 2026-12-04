@@ -5,7 +5,7 @@
 // `ts`, a caller's compiler, settles a guess in place of the vendored one, as it always did.
 const engine = require('../../engine/features/pages/page-structure.js');
 // The readers this process holds, fixed when this module is loaded (lib/host-page-views.js).
-const hostPageViews = require('./host-page-views.js').structureViews();
+const hostPageViews = require('../lib/host-page-views.js').structureViews();
 
 function pageStructure(code, { ts = null } = {}) {
   return engine.pageStructure(code, { pageViews: hostPageViews, ts });

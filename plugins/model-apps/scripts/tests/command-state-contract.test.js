@@ -4,7 +4,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const C = require('../lib/command-state-contract.js');
+const C = require('../host/command-state-contract.js');
 const { validateAppSpec } = require('../lib/app-spec.js');
 
 const ROW = '11111111-1111-4111-8111-111111111111';

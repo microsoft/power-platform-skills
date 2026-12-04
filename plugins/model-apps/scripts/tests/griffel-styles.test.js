@@ -1509,7 +1509,7 @@ test('check-griffel-styles CLI: a failure inside the scroll check is a note and 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'griffel-scroll-throw-'));
   try {
     const preload = path.join(dir, 'break-scroll.js');
-    fs.writeFileSync(preload, `require(${JSON.stringify(path.join(__dirname, '..', 'lib', 'page-scroll.js'))}).pageScrollProblems = () => { throw new Error('boom'); };\n`);
+    fs.writeFileSync(preload, `require(${JSON.stringify(path.join(__dirname, '..', 'host', 'page-scroll.js'))}).pageScrollProblems = () => { throw new Error('boom'); };\n`);
     withPage(unscrolledPage(), (file) => {
       const res = spawnSync(process.execPath, ['-r', preload, SCRIPT, '--file', file], { encoding: 'utf8' });
       assert.equal(res.status, 0, res.stdout);

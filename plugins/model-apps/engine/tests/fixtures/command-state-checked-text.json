@@ -1,5 +1,5 @@
 {
- "note": "Answers of serviceAnswerText, withCheckedDisplay and checkedDisplay over engine/tests/helpers/command-state-text-cases.js, captured from scripts/lib/command-state-contract.js before its checked words moved to the engine. serviceAnswer[i] indexes answers.",
+ "note": "Answers of serviceAnswerText, withCheckedDisplay and checkedDisplay over engine/tests/helpers/command-state-text-cases.js, captured from scripts/host/command-state-contract.js before its checked words moved to the engine. serviceAnswer[i] indexes answers.",
  "answers": [
   {
    "text": "no usable answer; check the connection and run it again"

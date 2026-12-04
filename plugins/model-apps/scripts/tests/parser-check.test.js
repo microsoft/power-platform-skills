@@ -18,8 +18,8 @@ const { execFileSync } = require('node:child_process');
 const { blankLiterals, blankNonCodePreservingTemplateExpressions, commentRanges, endsMidStatement, findElisionMarker, hasDefaultExport, hasUnbalancedBrackets } = require('../../engine/features/pages/source-literals.js');
 const { typescriptViews, guessedPageViews, setParserCheck } = require('../lib/typescript-views.js');
 const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
-const { resolvePageRefs, strayPageRefs, navigationFrontier, navReferencedKeys } = require('../lib/pageref-resolver.js');
-const { pageStructureProblems } = require('../lib/page-structure.js');
+const { resolvePageRefs, strayPageRefs, navigationFrontier, navReferencedKeys } = require('../host/pageref-resolver.js');
+const { pageStructureProblems } = require('../host/page-structure.js');
 const { validPages, heldOpenLinePages, NAVIGATION_CALL } = require('./helpers/valid-pages.js');
 const { loadBabelOracle } = require('./helpers/typescript-oracle.js');
 

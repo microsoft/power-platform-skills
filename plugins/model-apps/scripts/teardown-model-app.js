@@ -31,7 +31,7 @@ const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { withAppBuildLease } = require('./lib/app-operation-lease.js');
 const { assertTeardownClear } = lazyFunctions(() => require('./lib/configuration-create-guard.js'));
 const { applyOnEngine } = require('./host/teardown-apply-end.js');
-const { TEARDOWN_FLAGS, teardownArguments } = require('./lib/teardown-arguments.js');
+const { TEARDOWN_FLAGS, teardownArguments } = require('./host/teardown-arguments.js');
 // The teardown itself is the engine's app.teardown (engine/operations/app-teardown.js), run over this machine's ports
 // (host/teardown-app-run.js) made of this entry's own modules; its printed lines are engine/teardown/lines.js, whose step printer this
 // entry still exports.

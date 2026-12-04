@@ -21,7 +21,7 @@ const fs = require('node:fs');
 // two divergent copies of a tokenizer is exactly how a false-green assertion creeps back in. Evals
 // never ship, so reaching into the plugin directory here is in-repo only.
 const { blankLiterals, blankNonCodePreservingTemplateExpressions, commentRanges, findElisionMarker } = require('../../../../plugins/model-apps/engine/features/pages/source-literals.js');
-const { pageStructureProblems } = require('../../../../plugins/model-apps/scripts/lib/page-structure.js');
+const { pageStructureProblems } = require('../../../../plugins/model-apps/scripts/host/page-structure.js');
 const { navigationProblems } = require('./navigation-contract.js');
 const { workerProblems } = require('./worker-contract.js');
 const { gradeCustomApi } = require('./custom-api-contract.js');

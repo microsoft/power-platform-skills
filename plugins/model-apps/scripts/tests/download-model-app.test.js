@@ -1116,7 +1116,7 @@ const { validateAppSpec } = require('../lib/app-spec.js');
 // `existing: true` because ownership is unprovable, so it must never trigger that rewrite.
 const { enrichesDefaultViews } = require('../lib/sdk-build.js');
 const { appUniqueName } = require('../lib/sdk-build.js');
-const { resolvePageRefs, reverseResolveNavIds } = require('../lib/pageref-resolver.js');
+const { resolvePageRefs, reverseResolveNavIds } = require('../host/pageref-resolver.js');
 const { OBJECT_DIVISION_PAGE, LONG_KEY, lookBehindPage } = require('./helpers/misread-page.js');
 // What a guess costs a page where the TypeScript parser does not settle it (lib/typescript-views.js): these tests read the page with the lexer alone.
 // parser-check.test.js holds what the parser settles.

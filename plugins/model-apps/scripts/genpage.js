@@ -156,7 +156,7 @@ const { assertSafeOutputDir, assertPlainFileTarget, writeFileSafe, removeFileSaf
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { withStandalonePagesLease } = require('./lib/standalone-page-lease.js');
 const { openStandaloneAppWriteFence } = require('./lib/managed-standalone-fence.js');
-const { prepareCompilerRefresh } = require('./lib/compiler-refresh.js');
+const { prepareCompilerRefresh } = require('./host/compiler-refresh.js');
 
 // How long the backend's cleanup is waited for before the process ends: a storage call that never settles must not keep the script alive.
 const DISPOSE_WAIT_MS = 10000;

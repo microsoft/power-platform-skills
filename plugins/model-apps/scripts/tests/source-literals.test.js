@@ -10,8 +10,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
 const { blankLiterals, ofTakesOperand, blankNonCodePreservingTemplateExpressions, commentRanges, endsMidStatement, findElisionMarker, hasDefaultExport, hasUnbalancedBrackets, scanTemplateExpressionEnd, expressionPosition, opensTypeParameters, elementFailsAt, elementChildren, isTrivia, isSingleLineTrivia, trimTrivia, TRIVIA_CLASS, WS, AMBIGUITY_KINDS, ANGLE_AFTER, ANGLE_AFTER_LINE_BREAK, NO_MEMBER_BEFORE, RESERVED_WORDS, TYPE_PARAMETER_MODIFIERS, MEMBER_NAME_OPERATORS } = require('../../engine/features/pages/source-literals.js');
-const { navReferencedKeys, strayPageRefs, resolvePageRefs } = require('../lib/pageref-resolver.js');
-const { pageStructureProblems } = require('../lib/page-structure.js');
+const { navReferencedKeys, strayPageRefs, resolvePageRefs } = require('../host/pageref-resolver.js');
+const { pageStructureProblems } = require('../host/page-structure.js');
 // These tests hold the lexer to its own rules — what it reads for certain, what it reports as a guess, and what a guess costs a page — so they read pages with
 // the lexer alone. Where the lexer guesses, the gates ask the TypeScript parser (typescript-views.js), which parser-check.test.js tests.
 require('../lib/typescript-views.js').setParserCheck(false);
@@ -1749,7 +1749,7 @@ test('ECMAScript line terminators end // comments without hiding executable navi
 });
 
 test('page structure accepts default exports after every ECMAScript line terminator', () => {
-  const { pageStructureProblems } = require('../lib/page-structure.js');
+  const { pageStructureProblems } = require('../host/page-structure.js');
   for (const term of ['\r', '\n', '\r\n', '\u2028', '\u2029']) {
     const code = `// header${term}export default function Page() { return null; }\n`;
     assert.deepStrictEqual(pageStructureProblems(code), [], JSON.stringify(term));
@@ -1773,7 +1773,7 @@ test('string and regex literal line-terminator rules follow ECMAScript', () => {
 const STRING_CONTINUATION_TERMINATORS = ['\n', '\r', '\r\n', '\u2028', '\u2029'];
 
 test('a backslash continues a string across CRLF as it does across LF, CR, LS and PS', () => {
-  const { pageStructureProblems } = require('../lib/page-structure.js');
+  const { pageStructureProblems } = require('../host/page-structure.js');
   for (const quote of ['"', "'"]) {
     for (const term of STRING_CONTINUATION_TERMINATORS) {
       const code = `const text=${quote}a\\${term}b${quote}; export default function Page(){return <p>{text}</p>;}`;
@@ -1808,7 +1808,7 @@ test('a backslash continues a string across CRLF as it does across LF, CR, LS an
 // The control for the test above: a string that really is unterminated is still refused, whatever precedes the
 // break — a continuation does not make a following raw line break legal, and an escaped backslash is not one.
 test('a string that is still unterminated after a CRLF continuation is refused', () => {
-  const { pageStructureProblems } = require('../lib/page-structure.js');
+  const { pageStructureProblems } = require('../host/page-structure.js');
   const page = ' export default function Page(){return <p>{text}</p>;}';
   const refused = {
     'raw LF after a CRLF continuation': `const text="a\\\r\nb\n";${page}`,

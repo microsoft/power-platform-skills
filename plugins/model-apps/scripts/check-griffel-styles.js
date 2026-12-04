@@ -41,7 +41,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { griffelStyleProblems } = require('../engine/features/pages/griffel-styles.js');
-const { pageScrollProblems } = require('./lib/page-scroll.js');
+const { pageScrollProblems } = require('./host/page-scroll.js');
 
 // `existing`: the page was not generated in this run (a downloaded page an edit touches, a maker's hand edit), so a missing scroll context
 // is the maker's to decide on: it is reported in `notes` and does not change `ok` or the exit code. Griffel problems are judged the same in

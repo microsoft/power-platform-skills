@@ -16,7 +16,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
 
-const { analyzePageScroll, pageScrollProblems, REMEDY_KEYS } = require('../lib/page-scroll.js');
+const { analyzePageScroll, pageScrollProblems, REMEDY_KEYS } = require('../host/page-scroll.js');
 const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
 const { griffelStyleProblems } = require('../../engine/features/pages/griffel-styles.js');
 
