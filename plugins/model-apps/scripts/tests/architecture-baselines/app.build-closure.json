@@ -4,7 +4,6 @@
   "executed": [
     "scripts/build-model-app.js",
     "scripts/host/build-create-drivers.js",
-    "scripts/host/build-lease-ports.js",
     "scripts/host/build-protected-hookup.js",
     "scripts/host/build-root-bases.js",
     "scripts/host/build-root-leases.js",
@@ -25,7 +24,6 @@
     "scripts/lib/app-operation-lease.js",
     "scripts/lib/app-source-path.js",
     "scripts/lib/app-spec.js",
-    "scripts/lib/app-theme-reads.js",
     "scripts/lib/apply-snapshot-store.js",
     "scripts/lib/build-journal.js",
     "scripts/lib/cli-failure.js",
@@ -70,14 +68,11 @@
     "scripts/verify-model-app.js"
   ],
   "constants": [
-    "scripts/host/build-root-leases.js",
     "scripts/host/build-root.js",
-    "scripts/host/engine-build-deps.js",
     "scripts/host/node-command-run.js",
     "scripts/host/node-transport.js",
     "scripts/host/node/http-headers.js",
     "scripts/host/node/http.js",
-    "scripts/lib/app-theme-reads.js",
     "scripts/lib/configuration-create-bindings.js",
     "scripts/lib/dashboard-create-journal.js",
     "scripts/lib/dashboard-creation-records.js",

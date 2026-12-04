@@ -33,6 +33,7 @@
       "scripts/verify-model-app.js createMakerSdk": 1
     },
     "bodyEntry": {
+      "engine/operations/app-build.js buildModelApp(": 1,
       "scripts/build-model-app.js runSdkBuild": 3,
       "scripts/build-model-app.js buildModelApp(": 1,
       "scripts/lib/changed-only-flow.js buildModelApp(": 3

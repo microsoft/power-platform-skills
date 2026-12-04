@@ -10,8 +10,5 @@
     "scripts/lib/creates-passthrough.js",
     "scripts/lib/publication-barrier.js"
   ],
-  "constants": [
-    "scripts/host/engine-build-deps.js",
-    "scripts/lib/retry-policy.js"
-  ]
+  "constants": []
 }
