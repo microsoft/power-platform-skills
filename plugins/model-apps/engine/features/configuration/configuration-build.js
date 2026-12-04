@@ -24,6 +24,7 @@
 //                configuration creates loads none of them
 //   parseUrl(produce)   the URL produce() names, made as `new URL` makes it (the global read before its argument)
 const { takePorts, portsOnUse, HELD } = require('../../support/required-ports.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 const HOST = Object.freeze({ artifacts: HELD, BuildHalt: HELD, RETRY: HELD });
 const ON_USE = Object.freeze({ createWriter: null, createState: null, createPlan: null, bodyCreates: null, createRecovery: null, parseUrl: null });
@@ -89,7 +90,7 @@ function createUnitsFor({ spec, sdk, provision, opts = {}, appUniqueName }, leas
   const workspaceDir = bridge.workspaceDir || (typeof opts.workspaceDir === 'string' && opts.workspaceDir ? opts.workspaceDir : null);
   if (!workspaceDir) return { available: false, reason: 'the build has no durable app workspace for the create receipt' };
   const reader = bridge.reader || provision || sdk;
-  const dataverse = reader && reader.dataverse;
+  const dataverse = reader && requestClientOf(reader);
   if (!dataverse || typeof dataverse.get !== 'function') return { available: false, reason: 'the build has no reader for the verification reads' };
   // The receipt's context: the environment origin, the solution, the app and the authoring language. The language is what
   // the build authors labels in (build-model-app.js runBuildCommand authoringLanguageCode), handed over with the bridge;
@@ -115,7 +116,7 @@ function createUnitsFor({ spec, sdk, provision, opts = {}, appUniqueName }, leas
 // the child, so its write is retried. The receipt's workspace and language come from opts (workspaceDir, preResolvedLanguageCode).
 const leaseCreateBridge = (sdk, scope) => Object.freeze({
   httpClient: Object.freeze({ post: (url, body, options) => scope.write((child) => child.dataverse.post(url, body, options)) }),
-  apiUrl: (path) => sdk.dataverse.apiUrl(path),
+  apiUrl: (path) => requestClientOf(sdk).apiUrl(path),
 });
 
 // The App Spec's configuration roots as the receipt guard matches them (lib/configuration-create-recovery.js
@@ -194,7 +195,7 @@ function createConfigurationRuntime(parts = {}, view = undefined, scope) {
   // A view of literal null is the engine body on a plain lease: no protected source at all, never the build's options' hookup.
   const hookup = selected ? (protectedOptIn ? selected : null) : view !== null && protectedOptIn && opts.protectedConfiguration && typeof opts.protectedConfiguration.port === 'function' ? opts.protectedConfiguration : null;
   // `sdk` is the workspace the build reads protected rows into: the preflight refuses to read over a local copy with edits.
-  const protectedArgs = () => ({ spec, dataverse: sdk.dataverse, solution: spec.solution && spec.solution.uniqueName, bindings: opts.configurationBindings, sdk });
+  const protectedArgs = () => ({ spec, dataverse: requestClientOf(sdk), solution: spec.solution && spec.solution.uniqueName, bindings: opts.configurationBindings, sdk });
   const protectedPort = hookup ? (selected ? selected.port : hookup.port(protectedArgs())) : null;
   // The hookup's read-only advice for a stopped duplicate rule whose first publication is not confirmed (#808), captured
   // once with the port: a reader installed on the hookup later is not consulted.
