@@ -40,7 +40,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { inspectTamaguiSupport } = require('./inspect-tamagui-support');
+const { inspectTamaguiSupport, newAppTailwindProblem } = require('./inspect-tamagui-support');
 
 const PLUGIN_ROOT = path.resolve(__dirname, '..');
 const TEMPLATE_ROOT = path.join(PLUGIN_ROOT, 'template');
@@ -266,24 +266,24 @@ ${screens}
   return `${LAYOUT_MARKER}\n${out}`;
 }
 
-function placeholder(screen, support) {
-  const token = name => support.family === 'v3' ? name : `$${name}`;
+function placeholder(screen) {
   return `${PLACEHOLDER_MARKER}
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Spinner, Text, YStack } from 'tamagui';
+import { Text, View } from '@tamagui/tailwind';
+import { Spinner } from 'tamagui';
 
 export default function ${pascalCase(screen.name)}Placeholder() {
   return (
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
-      <YStack flex={1} items="center" justify="center" gap="${token('3')}" px="${token('6')}" bg="${token('surface0')}">
+      <View className="flex-1 items-center justify-center gap-3 px-6 bg-surface0">
         <Spinner size="large" />
-        <Text fontSize="${token('7')}" fontWeight="700" color="${token('text0')}" text="center">
+        <Text className="text-7 font-bold text-text0 text-center">
           {${JSON.stringify(screen.name)}}
         </Text>
-        <Text fontSize="${token('4')}" color="${token('text2')}" text="center">
+        <Text className="text-4 text-text2 text-center">
           Building this screen. It replaces this message as soon as it is ready.
         </Text>
-      </YStack>
+      </View>
     </SafeAreaView>
   );
 }
@@ -330,10 +330,8 @@ function scaffoldPreviewScreens({ workingDir, graph }) {
   }
   const unbuildable = navigationProblem(root, navigation);
   if (unbuildable) throw new Blocked(unbuildable);
-  const styling = inspectTamaguiSupport(root);
-  if (!['v2', 'v3'].includes(styling.family) || styling.issues.length) {
-    throw new Blocked(`Cannot scaffold version-matched Tamagui screens. Restore the reviewed dependencies first. ${styling.issues.join(' ')}`);
-  }
+  const stylingProblem = newAppTailwindProblem(inspectTamaguiSupport(root));
+  if (stylingProblem) throw new Blocked(stylingProblem);
 
   const folders = folderTree(screens);
   const written = [];
@@ -388,7 +386,7 @@ function scaffoldPreviewScreens({ workingDir, graph }) {
       kept.push(screen.file);
       continue;
     }
-    writeIfChanged(root, screen.file, placeholder(screen, styling), written);
+    writeIfChanged(root, screen.file, placeholder(screen), written);
     placeholders.push(screen.file);
   }
 

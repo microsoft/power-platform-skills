@@ -189,7 +189,7 @@ req() { node -e "process.stdout.write(String(require('./.tmp/requirements.json')
 NAME=$(req appName); SLUG=$(req slug); ENV_ID=$(req environmentId)
 
 # 3.2 Prepare the template
-node "${PLUGIN_ROOT}/scripts/prepare-mobile-template.js" --working-dir . --display-name "$NAME" --slug "$SLUG" --screens-first > .tmp/prepare.json || exit 34
+node "${PLUGIN_ROOT}/scripts/prepare-mobile-template.js" --working-dir . --display-name "$NAME" --slug "$SLUG" --screens-first --require-tailwind > .tmp/prepare.json || exit 34
 
 # 3.3 Initialize
 $PA app init -t MobileApp --display-name "$NAME" --environment-id "$ENV_ID" --non-interactive || exit 35
@@ -350,9 +350,8 @@ Rerunning it after a graph change rewrites only its own files: a finished screen
 
 **Telemetry checkpoint: `build_and_validate_screens`**
 
-One `preview-screen-builder` per planned screen, all at once, with the entry screen first.
-It reads only what one screen needs and builds a correct screen rather than a polished one; Phase B's Step 9.3 brings every screen to `screen-builder`'s full checklist once the design system exists.
-While they build, you write the data layer (6.2); the phone goes live as soon as the entry screen and the data layer are both ready (6.3).
+Build one screen per `preview-screen-builder`, entry first, while writing the data layer (6.2).
+The phone goes live when the entry screen and data layer are ready (6.3). Phase B's Step 9.3 applies the full design checklist.
 
 #### 6.1 — Spawn the builders
 
@@ -372,6 +371,7 @@ Prompt:
   target_file: <working_dir>/<file from screens.json>
   screens_file: <working_dir>/.tmp/screens.json
   done_file: <working_dir>/.tmp/built/<screen name, kebab-case>.done
+  styling_context: <inspected Tamagui version and tailwindAvailable: true>
   plugin_root: ${PLUGIN_ROOT}
 
   Build this screen per preview-screen-builder.md. Return per AGENTS.md rule #12.

@@ -232,8 +232,8 @@ Do not add preparation rewrites for `scheme`, `package`, `bundleIdentifier`, `sr
 27. **Styling is app-version-matched** — Use
     `scripts/inspect-tamagui-support.js` and
     `shared/references/tamagui-versioned-authoring.md` for UI generation and
-    migration. Existing v2 apps retain v2 syntax; installed aligned v3 apps may
-    use flat values and the optional Tailwind frontend. The Host owns config,
+    migration. New apps use the installed Tamagui v3 Tailwind frontend in both
+    build orders; existing apps retain their styling. The Host owns config,
     platform animation drivers and coordinated source migration. Do not
     duplicate providers, infer native counters from Tamagui versions, or add
     the beta native registry. Preview placeholders and seeded helpers must

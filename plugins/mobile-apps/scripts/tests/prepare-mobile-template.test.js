@@ -122,18 +122,33 @@ test('preparation selects v3 helpers without replacing existing app-owned compon
   const projectRoot = copyTemplate();
   const pkgPath = path.join(projectRoot, 'package.json');
   const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
-  for (const name of ['tamagui', '@tamagui/core', '@tamagui/config']) {
+  for (const name of ['tamagui', '@tamagui/core', '@tamagui/config', '@tamagui/tailwind']) {
     pkg.dependencies[name] = '3.3.3';
-    fs.writeFileSync(path.join(projectRoot, 'node_modules', name, 'package.json'), JSON.stringify({ name, version: '3.3.3' }));
+    const directory = path.join(projectRoot, 'node_modules', name);
+    fs.mkdirSync(directory, { recursive: true });
+    fs.writeFileSync(path.join(directory, 'package.json'), JSON.stringify({ name, version: '3.3.3' }));
   }
   fs.writeFileSync(pkgPath, JSON.stringify(pkg));
-  prepareMobileTemplate({ workingDir: projectRoot, ...guidanceOptions });
+  prepareMobileTemplate({ workingDir: projectRoot, ...guidanceOptions, requireTailwind: true });
   const components = path.join(projectRoot, 'src/components/index.tsx');
   assert.match(fs.readFileSync(components, 'utf8'), /Tamagui v3 shared UI components/);
   assert.doesNotMatch(fs.readFileSync(components, 'utf8'), /['"]\$(?:status|color|surface|text)\w+['"]/);
   fs.writeFileSync(components, 'export const CustomerComponent = () => null;\n');
-  prepareMobileTemplate({ workingDir: projectRoot, ...guidanceOptions });
+  prepareMobileTemplate({ workingDir: projectRoot, ...guidanceOptions, requireTailwind: true });
   assert.strictEqual(fs.readFileSync(components, 'utf8'), 'export const CustomerComponent = () => null;\n');
+});
+
+test('both new-app build orders reject a starter without Tailwind before changing files', () => {
+  const projectRoot = copyTemplate();
+  const before = fileSnapshot(projectRoot);
+  const preview = spawnSync(process.execPath, [
+    path.join(pluginRoot, 'scripts/prepare-mobile-template.js'), '--working-dir', projectRoot,
+    '--display-name', guidanceOptions.displayName, '--slug', guidanceOptions.slug, '--screens-first', '--require-tailwind',
+  ], { encoding: 'utf8' });
+  assert.equal(preview.status, 1, preview.stderr);
+  assert.match(preview.stderr, /new app.*@tamagui\/tailwind/i);
+  assert.throws(() => prepareMobileTemplate({ workingDir: projectRoot, ...guidanceOptions, requireTailwind: true }), /new app.*@tamagui\/tailwind/i);
+  assertSnapshotsEqual(before, fileSnapshot(projectRoot));
 });
 
 test('preparation CLI copies POSIX-relative guidance beneath a native root with spaces', () => {

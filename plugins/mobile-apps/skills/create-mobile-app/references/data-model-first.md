@@ -908,6 +908,7 @@ const result = prepareMobileTemplate({
   workingDir: <JSON_STRING_OF_WORKING_DIR>,
   displayName: <JSON_STRING_OF_DISPLAY_NAME>,
   slug: <JSON_STRING_OF_SLUG>,
+  requireTailwind: true,
 });
 process.stdout.write(`${JSON.stringify(result)}\n`);
 NODE
@@ -1649,6 +1650,9 @@ If the directory is empty (no data sources added yet), still write the section w
 
 This step analyzes the per-screen specs and generates **shared code that multiple screens will use** plus **typed skeleton files** for each screen. Builders then fill in the JSX rather than starting from zero. This cuts builder output by ~50% and eliminates import-path guessing errors.
 
+Style new app-specific components and screens with `className` on Tamagui
+Tailwind primitives.
+
 ---
 
 #### 10.8a — Analyze plan for cross-screen patterns
@@ -1685,6 +1689,9 @@ If no cross-screen patterns are found (e.g. only 2 screens total with no overlap
 
 #### 10.8b — Generate screen skeletons
 
+The UI imports below are for new apps. When `/edit-app` reuses a skeleton,
+match the existing app's styling instead; do not introduce a Tailwind dependency.
+
 For each screen in the plan's Screen Map that will be built by a screen-builder, write a **typed skeleton** file at its `target_file` path. The skeleton contains:
 
 1. All imports (components, hooks, utils, services, types) pre-resolved
@@ -1697,7 +1704,8 @@ For each screen in the plan's Screen Map that will be built by a screen-builder,
 import React from 'react';
 import { FlatList, RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
-import { YStack, XStack, Text, Input, Spinner } from 'tamagui';
+import { Text, View } from '@tamagui/tailwind';
+import { Input, Spinner } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingState, ErrorState, EmptyState, ScreenHeader } from '@/components';
@@ -1736,7 +1744,8 @@ export default function <ScreenName>() {
 import React from 'react';
 import { FlatList } from 'react-native';
 import { useRouter } from 'expo-router';
-import { YStack, XStack, Text, Input } from 'tamagui';
+import { Text, View } from '@tamagui/tailwind';
+import { Input } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingState, ErrorState, EmptyState, ScreenHeader } from '@/components';
@@ -1768,7 +1777,8 @@ Do NOT use the bounded skeleton for a screen whose spec says `Pagination: cursor
 import React from 'react';
 import { ScrollView } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { YStack, XStack, Text, Button } from 'tamagui';
+import { Text, View } from '@tamagui/tailwind';
+import { Button } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingState, ErrorState, BottomActionBar, InfoRow } from '@/components';
@@ -1797,7 +1807,8 @@ export default function <ScreenName>() {
 import React, { useState } from 'react';
 import { Alert, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { YStack, Text, Button, Input } from 'tamagui';
+import { Text, View } from '@tamagui/tailwind';
+import { Button, Input } from 'tamagui';
 import { ModalHeader, FormField, RowPick } from '@/components';
 import { <Service> } from '@/generated/services/<Service>';
 
@@ -1821,7 +1832,8 @@ export default function <ScreenName>() {
 import React from 'react';
 import { Alert } from 'react-native';
 import { useRouter } from 'expo-router';
-import { YStack, XStack, Text, Button } from 'tamagui';
+import { Text, View } from '@tamagui/tailwind';
+import { Button } from 'tamagui';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@microsoft/power-apps-native-host';
 
@@ -1916,6 +1928,7 @@ Each prompt:
   target_file: <working_dir>/<File from Screen Map>
   plan_path: <working_dir>/native-app-plan.md
   skeleton_exists: true
+  styling_context: <inspected Tamagui version and tailwindAvailable: true>
 
   Follow screen-builder.md. Build from the user's compact per-screen spec, shared conventions, and design direction — inherited defaults are intentional, and samples are API/import references only, not layouts to copy. A typed skeleton already exists at your target_file with all imports and hook calls pre-resolved from the Generated Services table + per-screen `**Data**` field — fill in the JSX, do not discard imports. The skeleton file IS the import source of truth; the plan no longer documents per-screen imports separately. Return per AGENTS.md rule #10: literal first line is `DONE` / `DONE_WITH_CONCERNS:` / `NEEDS_CONTEXT:` / `BLOCKED:`, then a blank line, then the one-line summary.
 ```

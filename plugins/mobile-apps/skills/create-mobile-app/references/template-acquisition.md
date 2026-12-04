@@ -9,6 +9,8 @@ Both build orders start from its result; neither acquires, installs, or re-resol
 The former local diagnostic artifact mode is retired. Only a finalized published
 template package may scaffold a new app; missing publication is a blocker, not
 permission to reconstruct a template or copy a bundled snapshot.
+Choose a release whose starter ships Tamagui v3 and `@tamagui/tailwind`. If none
+is published, stop before acquisition; do not install the frontend separately.
 
 For confirmed new-app intent with a proposed new directory, first bind its
 existing parent without creating the target. From the selected existing parent,

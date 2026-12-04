@@ -5,7 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const { readProjectRequirements } = require('./lib/mobile-release');
-const { inspectTamaguiSupport } = require('./inspect-tamagui-support');
+const { inspectTamaguiSupport, newAppTailwindProblem } = require('./inspect-tamagui-support');
 
 const REQUIRED_FILES = [
   'package.json',
@@ -733,7 +733,10 @@ function prepareMobileTemplate(options) {
 
   assertFreshTemplate(projectRoot);
   const styling = inspectTamaguiSupport(projectRoot);
-  if (!['v2', 'v3'].includes(styling.family) || styling.issues.length) {
+  if (options.requireTailwind) {
+    const stylingProblem = newAppTailwindProblem(styling);
+    if (stylingProblem) throw new Error(stylingProblem);
+  } else if (!['v2', 'v3'].includes(styling.family) || styling.issues.length) {
     throw new Error(`Restore the reviewed Tamagui dependencies before preparing UI helpers. ${styling.issues.join(' ')}`);
   }
   const originalState = capturePreparationState(projectRoot);
@@ -802,6 +805,7 @@ function parseArgs(argv) {
     else if (argument === '--slug') options.slug = argv[++index];
     else if (argument === '--samples-root') options.samplesRoot = argv[++index];
     else if (argument === '--screens-first') options.screensFirst = true;
+    else if (argument === '--require-tailwind') options.requireTailwind = true;
     else throw new Error(`Unknown argument: ${argument}`);
   }
   if (!options.workingDir) throw new Error('--working-dir is required');

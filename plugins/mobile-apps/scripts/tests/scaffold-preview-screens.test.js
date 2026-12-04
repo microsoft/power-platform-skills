@@ -18,14 +18,14 @@ const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
 const SCRIPT = path.join(PLUGIN_ROOT, 'scripts', 'scaffold-preview-screens.js');
 const TEMPLATE_APP = path.join(PLUGIN_ROOT, 'template', 'app');
 
-function freshApp() {
+function freshApp(dependencies = { tamagui: '3.3.3', '@tamagui/core': '3.3.3', '@tamagui/tailwind': '3.3.3' }) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'scaffold-preview-'));
   fs.cpSync(TEMPLATE_APP, path.join(root, 'app'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ dependencies: { tamagui: '2.4.5', '@tamagui/core': '2.4.5' } }));
-  for (const name of ['tamagui', '@tamagui/core']) {
+  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ dependencies }));
+  for (const [name, version] of Object.entries(dependencies)) {
     const directory = path.join(root, 'node_modules', name);
     fs.mkdirSync(directory, { recursive: true });
-    fs.writeFileSync(path.join(directory, 'package.json'), JSON.stringify({ name, version: '2.4.5' }));
+    fs.writeFileSync(path.join(directory, 'package.json'), JSON.stringify({ name, version }));
   }
   return root;
 }
@@ -45,18 +45,31 @@ const INSPECTIONS = {
   ],
 };
 
-test('new v3 apps get flat-value placeholders while v2 apps retain their syntax', t => {
-  for (const version of ['2.4.5', '3.3.3']) {
-    const root = freshApp();
+test('every generated preview screen styles its layout and text with Tamagui Tailwind', t => {
+  const root = freshApp();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const result = scaffoldPreviewScreens({ workingDir: root, graph: INSPECTIONS });
+  assert.ok(result.placeholders.includes('app/(app)/home.tsx'));
+  for (const file of result.placeholders) {
+    const source = read(root, file);
+    assert.match(source, /import \{ Text, View \} from '@tamagui\/tailwind'/);
+    assert.match(source, /<View className="[^"]*\bbg-surface0\b/);
+    assert.match(source, /<Text className="[^"]*\btext-text0\b/);
+  }
+});
+
+test('new preview screens are not written for a starter without aligned Tailwind', t => {
+  for (const dependencies of [
+    { tamagui: '2.4.5', '@tamagui/core': '2.4.5' },
+    { tamagui: '3.3.3', '@tamagui/core': '3.3.3' },
+    { tamagui: '3.3.3', '@tamagui/core': '3.3.3', '@tamagui/tailwind': '3.3.2' },
+  ]) {
+    const root = freshApp(dependencies);
     t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-    fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ dependencies: { tamagui: version, '@tamagui/core': version } }));
-    for (const name of ['tamagui', '@tamagui/core']) {
-      fs.writeFileSync(path.join(root, 'node_modules', name, 'package.json'), JSON.stringify({ name, version }));
-    }
-    scaffoldPreviewScreens({ workingDir: root, graph: INSPECTIONS });
-    const content = read(root, 'app/(app)/home.tsx');
-    assert.ok(content.includes(version.startsWith('3') ? 'bg="surface0"' : 'bg="$surface0"'));
-    if (version.startsWith('3')) assert.doesNotMatch(content, /="\$/);
+    const original = read(root, 'app/(app)/home.tsx');
+    assert.throws(() => scaffoldPreviewScreens({ workingDir: root, graph: INSPECTIONS }), /new app.*@tamagui\/tailwind/i);
+    assert.equal(read(root, 'app/(app)/home.tsx'), original);
+    assert.ok(!fs.existsSync(path.join(root, 'app/(app)/inspections')));
   }
 });
 

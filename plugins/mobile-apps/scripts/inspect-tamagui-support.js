@@ -72,6 +72,14 @@ function inspectTamaguiSupport(projectRoot) {
   };
 }
 
+function newAppTailwindProblem(support) {
+  if (support.tailwindAvailable && support.installed.tamagui) return null;
+  return [
+    'New app screens require a published template with matching Tamagui v3 and @tamagui/tailwind. Select a Tailwind-enabled template and install from its shipped lockfile.',
+    ...support.issues,
+  ].join(' ');
+}
+
 function main(argv) {
   if (argv.length !== 2 || argv[0] !== '--project-root' || !argv[1]) {
     throw new Error('Usage: node inspect-tamagui-support.js --project-root <app-directory>');
@@ -90,4 +98,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { inspectTamaguiSupport, main };
+module.exports = { inspectTamaguiSupport, newAppTailwindProblem, main };

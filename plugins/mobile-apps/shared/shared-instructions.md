@@ -64,8 +64,8 @@ their own operation-specific gates.
 For UI creation, editing, prototypes, design-system integration and upgrade
 repair, follow [Tamagui and Tailwind authoring](references/tamagui-versioned-authoring.md).
 The owner inspects installed styling support once after dependency preparation
-and passes the result to builders. Retain v2 syntax in existing v2 apps; only
-use v3/Tailwind APIs supported by the installed, reviewed app dependency set.
+and passes the result to builders. New-app screens use Tamagui Tailwind in both
+build orders. For edits, preserve the app's styling, including v2 syntax in v2 apps.
 Do not force a dependency migration merely to follow a newer sample.
 
 ## Data-source invocation scope

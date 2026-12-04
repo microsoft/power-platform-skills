@@ -22,10 +22,15 @@ support. Keep existing native compatibility and operation-approval boundaries.
 | --- | --- |
 | `family: v2` | Retain v2 style props, `$token` references and the app's existing APIs. Do not generate Tailwind components or silently upgrade it. |
 | `family: v3` | Use bare token names and flat conditional values. Existing v2 samples are structural examples, not copy-ready v3 source. |
-| `tailwindAvailable: true` | `@tamagui/tailwind` components can coexist with v3 style-prop components under the same Host provider. |
+| `tailwindAvailable: true` | For **new apps**, style every generated screen and app-specific component with `className` on `View` and `Text` from `@tamagui/tailwind`. Reuse shared components and Tamagui controls such as `Button`, `Input` and `Sheet` under the same Host provider. For **existing apps**, follow the app's established styling. |
 | Missing/incompatible installation | Report the concrete issue to the owner. Never install packages from a screen builder or guess the framework version. |
 
 Unrelated web-only stacks are not migrated to Tamagui by this workflow.
+
+New-app creation requires the Tailwind result above; a v2 starter or a v3
+starter without the frontend is not a style-prop fallback. Select a compatible
+published template instead. This does not gate editing, previewing or upgrading
+an existing app.
 
 ## V3 with the existing design
 

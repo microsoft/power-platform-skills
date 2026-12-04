@@ -379,6 +379,7 @@ Prompt:
   plan_path: <working_dir>/native-app-plan.md
   data_mode: preview
   spec_source: built
+  styling_context: <inspected Tamagui version and tailwindAvailable: true; preserve the screen's utility classes>
   plugin_root: ${PLUGIN_ROOT}
 
   Follow screen-builder.md's Quality pass; ${PLUGIN_ROOT} in it means plugin_root. Return per
