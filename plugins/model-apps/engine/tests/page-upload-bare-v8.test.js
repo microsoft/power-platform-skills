@@ -6,62 +6,17 @@
 // the run leaves nothing behind in the realm. The upload's rule called as the command line calls it (engine/features/pages/page-upload.js
 // prepareUpload, then runUpload) makes the same calls as the operation, which adds only the lease around the second phase. What the
 // command line sends for the same runs is pinned by scripts/tests/page-upload-pins.test.js and genpage-upload-write-faults.test.js.
+// That the proof catches a Node global planted on either operation's path is shown in page-upload-bare-v8-mutants-<group>.test.js
+// (helpers/page-upload-realm-cases.js MUTANT_GROUPS), each plant bundling a copy of the engine; this file holds the guard that every
+// group is run.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const { sameInRealmAsOnNode } = require('./helpers/write-realm.js');
-const { registeredEngine } = require('./helpers/registered-engine.js');
-const { PAGE_UPLOAD_PORTS } = require('../contract/page-upload-ports.js');
-const { PAGE_COMMAND_PORTS } = require('../contract/page-command-ports.js');
 const { prepareUpload, runUpload } = require('../features/pages/page-upload.js');
 const memory = require('./helpers/page-upload-memory.js');
+const { uploadCase, commandCase, names, mutantSplitGuard } = require('./helpers/page-upload-realm-cases.js');
 
-// The realm's ports carry JSON texts, so the source is handed as its text: the rule's sourceText takes text or bytes alike.
-const asText = (port, name) => (port === 'files' && name === 'readBytes' ? () => memory.SOURCE : null);
-const answering = (answers, over = {}) => (port, name, args) => {
-  const own = (over[port] || {})[name] || asText(port, name) || answers[port][name];
-  return own(...args);
-};
-// The ports' spec for the realm proof: every member the operation pins; the environment's answer promises; the lease runs its callback.
-const specOf = (calls) => ({
-  methods: calls,
-  async: calls.environment.filter((m) => m !== 'underLease').map((m) => `environment.${m}`),
-  callbacks: { 'environment.underLease': { arg: 1, sdk: [] } },
-});
-
-const uploadCase = (input, over) => ({
-  op: 'page.upload',
-  input: { env: memory.ENV, codeFile: memory.SOURCE_FILE, ...input },
-  ...specOf(PAGE_UPLOAD_PORTS.operation),
-  answer: answering(memory.UPLOAD_ANSWERS, over),
-});
-const COMMAND_CALLS = {
-  environment: [...new Set(Object.values(PAGE_COMMAND_PORTS).flatMap((p) => p.environment || [])), 'underLease'],
-  files: [...new Set(Object.values(PAGE_COMMAND_PORTS).flatMap((p) => p.files || []))],
-};
-const commandCase = (verb, args, over) => ({ op: 'page.command', input: { verb, args }, ...specOf(COMMAND_CALLS), answer: answering(memory.COMMAND_ANSWERS, over) });
-const names = (calls) => calls.map(([port, name]) => `${port}.${name}`);
-
-// A Node global reached anywhere on the path — the operation, the rule it runs, the checks before the deploy — must fail the realm proof.
-const MUTANTS = [
-  ['operations/page-upload.js', 'async run({ input, ports, failure, CODES }) {', () => uploadCase({})],
-  ['features/pages/page-upload.js', 'async function runUpload(prepared, ports) {', () => uploadCase({})],
-  ['features/pages/page-upload-checks.js', 'function finishUpload(flags, { files, turnId }, kind) {', () => uploadCase({})],
-  ['operations/page-command.js', 'async run({ input, ports, failure, CODES }) {', () => commandCase('list', {})],
-  ['features/pages/page-commands.js', 'function commandArgsProblems(verb, args) {', () => commandCase('list', {})],
-  ['features/pages/page-commands.js', 'function runPageCommand(verb, args, ports) {', () => commandCase('list', {})],
-];
-
-test('the realm proof catches page.upload and page.command when the operation, its rule or its checks reach a Node global (process.env)', async () => {
-  for (const [file, at, input] of MUTANTS) {
-    const text = fs.readFileSync(path.join(__dirname, '..', ...file.split('/')), 'utf8');
-    const mutant = text.replace(at, `${at} void process.env.PATH;`);
-    assert.notEqual(mutant, text, `the mutant was planted in ${file}`);
-    const planted = registeredEngine({ plant: { [file]: mutant } });
-    await assert.rejects(sameInRealmAsOnNode({ ...input(), planted }), (e) => /global 'process'/.test(e.message), `a Node global in ${file} (${at}) fails the proof`);
-  }
-});
+mutantSplitGuard();
 
 test('page.upload creates, places and adds the page in the realm as on Node, in the same order, under the app\'s lease', async () => {
   const { answer, calls } = await sameInRealmAsOnNode(uploadCase({ appId: memory.APP, addToSitemap: true, solution: 'ContosoCore' }));
