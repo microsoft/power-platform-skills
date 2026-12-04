@@ -363,7 +363,7 @@ function rawTexts(records) {
 // receipt such a build leaves when it stops between recording the unit and sending its first request; read against that build's org.
 const UNSENT_API = 'contoso_Unsent';
 async function unsentState(tmpRoot, secrets = null) {
-  const A = require('../../lib/configuration-artifacts.js');
+  const A = require('../../host/configuration-artifacts.js');
   const P = require('../../host/configuration-create-plan.js');
   const S = require('../../lib/configuration-create-state.js');
   const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');

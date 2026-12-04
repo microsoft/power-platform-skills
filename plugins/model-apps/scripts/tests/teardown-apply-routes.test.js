@@ -860,7 +860,7 @@ describe('the lease\'s take-over warning is said inside the engine route\'s held
 // ---- Named cases ---------------------------------------------------------------------------------------------------------------
 const P = require('../host/configuration-create-plan.js');
 const S = require('../lib/configuration-create-state.js');
-const A = require('../lib/configuration-artifacts.js');
+const A = require('../host/configuration-artifacts.js');
 const realLease = require('../host/app-operation-lease.js');
 // A real prepared configuration create unit in the workspace (lib/configuration-create-state.js), as a build that stopped mid-create
 // leaves it: a connection reference of SPEC's solution and app.

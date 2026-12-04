@@ -158,7 +158,7 @@ const nodeWriterDefaults = Object.freeze({
   // and takes no data from that module (op-closure.test.js).
   configuration: Object.freeze({
     assertCreatesClear: bare(assertConfigurationCreatesClear),
-    protectedConfigurationFor: (...args) => require('../lib/managed-create-context.js').protectedConfigurationFor(...args, () => { const notFoundCode = require('./configuration-create-bindings.js').NOT_FOUND_CODE; const { createProtectedConfiguration } = require('./configuration-protected.js'); return { notFoundCode, createProtectedConfiguration }; }),
+    protectedConfigurationFor: (...args) => require('./managed-create-context.js').protectedConfigurationFor(...args, () => { const notFoundCode = require('./configuration-create-bindings.js').NOT_FOUND_CODE; const { createProtectedConfiguration } = require('./configuration-protected.js'); return { notFoundCode, createProtectedConfiguration }; }),
     createConfigurationRuntime: bare(createConfigurationRuntime),
     sweepPendingConfiguration: bare(sweepPendingConfiguration),
     carriedConfiguration: (...args) => { const { carriedConfiguration } = require('./configuration-build.js'); return carriedConfiguration(...args); },

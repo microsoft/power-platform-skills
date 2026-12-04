@@ -451,7 +451,7 @@ function loadTeardownCli({
         },
       };
     }
-    if (id === './lib/configuration-artifacts.js') return require('../lib/configuration-artifacts.js');
+    if (id === './host/configuration-artifacts.js') return require('../host/configuration-artifacts.js');
     if (id === './host/teardown-apply-end.js') return require('../host/teardown-apply-end.js');
     if (id === '../engine/teardown/lines.js') return require('../../engine/teardown/lines.js');
     if (id === './host/teardown-app-run.js') return require('../host/teardown-app-run.js');

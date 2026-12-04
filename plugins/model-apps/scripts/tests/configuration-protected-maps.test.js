@@ -19,7 +19,7 @@ drivers.selectLeasePort = (_hookup, args) => { heard.push(args.bindings); return
 const { createProtectedHookup } = require('../host/build-protected-hookup.js');
 const { engineInput } = require('../../engine/build/host-select.js');
 const { engineBuildParts } = require('../host/engine-build-parts.js');
-const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
+const { readDeploymentBindings } = require('../host/configuration-artifacts.js');
 const { openManagedContext } = require('../lib/managed-bindings.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { evidencedBuildRoot } = require('./helpers/write-root-probe.js');

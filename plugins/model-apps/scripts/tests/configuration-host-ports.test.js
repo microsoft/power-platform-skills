@@ -60,7 +60,7 @@ async function harnessOver(C) {
 }
 
 test('planning takes only the copy memory and the pass-through creates; applying without the write members is refused, nothing sent', async () => {
-  const lib = require('../lib/configuration-artifacts.js');
+  const lib = require('../host/configuration-artifacts.js');
   const spec = V.spec();
   const ref = await harnessOver(lib);
   const expected = await lib.planConfiguration(spec, { sdk: ref.h.sdk, creates: ref.h.creates });
@@ -93,7 +93,7 @@ test('a host without the write transport alone is refused that member at apply, 
 test('applying takes the write members and not the copy memory, which only planning and observing read', async () => {
   const C = createConfigurationArtifacts(untouchable(['copyMemory'], without(['copyMemory'])));
   for (const name of ['applyConfiguration', 'applyEnvironmentVariables', 'applyConnectionReferences', 'applyCustomApis', 'applyDuplicateRules', 'applySolutionVersion']) {
-    assert.deepEqual(await C[name]({ operations: [], unknown: [] }, {}), await require('../lib/configuration-artifacts.js')[name]({ operations: [], unknown: [] }, {}), name);
+    assert.deepEqual(await C[name]({ operations: [], unknown: [] }, {}), await require('../host/configuration-artifacts.js')[name]({ operations: [], unknown: [] }, {}), name);
   }
   const { h } = await harnessOver(C);
   const before = h.org.requests.length;
@@ -102,7 +102,7 @@ test('applying takes the write members and not the copy memory, which only plann
 });
 
 test('observing takes the copy memory and the inventory refusals, and no write member', async () => {
-  const lib = require('../lib/configuration-artifacts.js');
+  const lib = require('../host/configuration-artifacts.js');
   const C = createConfigurationArtifacts(untouchable(['createPlan', 'createState', 'writeTransport', 'bodyCreates', 'passthroughCreates'], without(['createPlan', 'createState', 'writeTransport', 'bodyCreates', 'passthroughCreates'])));
   const ref = await harnessOver(lib);
   const { h, norm } = await harnessOver(C);
@@ -118,10 +118,10 @@ test('observing takes the copy memory and the inventory refusals, and no write m
 function bindingsHost() {
   const { apiPath, headerValue } = require('../lib/workflow-effect-context.js');
   const { sentProjection } = require('../lib/managed-create-transport.js');
-  const { CODES, acceptSaved } = require('../lib/managed-create-context.js');
-  const { createIntentCatalog } = require('../lib/creates-port.js');
+  const { CODES, acceptSaved } = require('../host/managed-create-context.js');
+  const { createIntentCatalog } = require('../host/creates-port.js');
   return {
-    artifacts: require('../lib/configuration-artifacts.js'),
+    artifacts: require('../host/configuration-artifacts.js'),
     apiPath: (...args) => apiPath(...args),
     headerValue: (...args) => headerValue(...args),
     sentProjection: (...args) => sentProjection(...args),
@@ -172,7 +172,7 @@ test('the create bindings hand the URL parser the arguments the module always pa
   assert.deepEqual(await B.readAllPages(dataverse, '/customapis'), { complete: true, rows: [1, 2] });
   assert.deepEqual(counts, [1]);
   counts.length = 0;
-  const A = require('../lib/configuration-artifacts.js');
+  const A = require('../host/configuration-artifacts.js');
   const s = V.spec();
   const rule = s.duplicateDetectionRules[0];
   const p = B.planOf(s, { kind: 'duplicateRule', key: rule.key, bindings: A.readDeploymentBindings({}, s), solution: s.solution.uniqueName, componentTypes: { duplicaterule: 4414, duplicaterulecondition: 4416 } });
@@ -184,7 +184,7 @@ test('the create bindings hand the URL parser the arguments the module always pa
 
 test('the create plan takes its members when made', () => {
   const lib = require('../host/configuration-create-plan.js');
-  const host = { artifacts: require('../lib/configuration-artifacts.js'), bindings: require('../host/configuration-create-bindings.js'), createIntentCatalog: () => ({}) };
+  const host = { artifacts: require('../host/configuration-artifacts.js'), bindings: require('../host/configuration-create-bindings.js'), createIntentCatalog: () => ({}) };
   for (const name of Object.keys(host)) {
     const partial = { ...host };
     delete partial[name];

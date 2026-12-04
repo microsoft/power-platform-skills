@@ -13,7 +13,7 @@
 // loaded before): the engine modules the rules read are required here first, where the build first loaded them.
 require('../../engine/context/run-scope-gates.js');
 require('../../engine/managed/create-pin-scope.js');
-const { createCompositePortForSpec, markPreSend } = require('../lib/creates-port.js');
+const { createCompositePortForSpec, markPreSend } = require('./creates-port.js');
 require('../../engine/contract/creates-identity.js');
 require('../../engine/managed/creates-local.js');
 const { expectedCreateBody } = require('./create-request-body.js');

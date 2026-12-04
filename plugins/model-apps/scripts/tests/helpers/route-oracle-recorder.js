@@ -938,7 +938,7 @@ function installChild(configFile) {
   // async context (`reach-in`), so the comparison can hold the window and what it owned to today's — no reach is made for it.
   // Only where the scenario's reach witness scopes that member (scenarios.js managed-value-retry): elsewhere today's run shows no
   // window either, so an engine one would be a difference of the witness, not of the route.
-  const scopesContextRun = Boolean(config.reach && (config.reach.modules || []).some((m) => m.file === 'scripts/lib/managed-create-context.js'
+  const scopesContextRun = Boolean(config.reach && (config.reach.modules || []).some((m) => m.file === 'scripts/host/managed-create-context.js'
     && (m.exports || []).some((x) => x.name === 'createManagedCreateContext' && (x.returns || []).includes('run'))));
   const checkedRuns = config.nodeBridge && evidence && scopesContextRun ? new AsyncLocalStorage() : null;
   const reachEmit = checkedRuns ? (line) => {

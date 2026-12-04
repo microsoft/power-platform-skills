@@ -315,6 +315,18 @@
     [
       "scripts/lib/windows-folder-acl.js",
       "scripts/host/windows-folder-acl.js"
+    ],
+    [
+      "scripts/lib/configuration-artifacts.js",
+      "scripts/host/configuration-artifacts.js"
+    ],
+    [
+      "scripts/lib/creates-port.js",
+      "scripts/host/creates-port.js"
+    ],
+    [
+      "scripts/lib/managed-create-context.js",
+      "scripts/host/managed-create-context.js"
     ]
   ]
 }

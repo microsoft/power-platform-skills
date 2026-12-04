@@ -7,7 +7,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const C = require('../lib/configuration-artifacts.js');
+const C = require('../host/configuration-artifacts.js');
 
 const SP = '/providers/Microsoft.PowerApps/apis/shared_sharepointonline';
 const VAULT_REF = '/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg1/providers/Microsoft.KeyVault/vaults/contosovault/secrets/apikey';

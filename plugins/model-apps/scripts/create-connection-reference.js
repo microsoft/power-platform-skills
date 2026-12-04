@@ -51,7 +51,7 @@ const { nodeTransport } = require('./host/node-transport.js');
 const { standaloneClient } = require('./host/standalone-read.js');
 const {
   validateConfiguration, readDeploymentBindings, planConfiguration, applyConfiguration, configurationAuthorizationKeys, configurationContext,
-} = require('./lib/configuration-artifacts.js');
+} = require('./host/configuration-artifacts.js');
 const { configurationSendOnce } = require('./lib/configuration-transport.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 

@@ -57,13 +57,13 @@ const MODULES = {
   },
   'configuration-build': {
     make: createConfigurationBuild,
-    made: () => ({ artifacts: require('../lib/configuration-artifacts.js'), BuildHalt: require('../host/entity-provision.js').BuildHalt, RETRY: require('../host/retry-policy.js').RETRY }),
+    made: () => ({ artifacts: require('../host/configuration-artifacts.js'), BuildHalt: require('../host/entity-provision.js').BuildHalt, RETRY: require('../host/retry-policy.js').RETRY }),
     onUse: ['createWriter', 'createState', 'createPlan', 'bodyCreates', 'createRecovery', 'parseUrl'],
   },
   'configuration-protected': {
     make: createConfigurationProtected,
     made: () => ({
-      bindings: require('../host/configuration-create-bindings.js'), entrance: require('../host/configuration-value-entrance.js'), artifacts: require('../lib/configuration-artifacts.js'),
+      bindings: require('../host/configuration-create-bindings.js'), entrance: require('../host/configuration-value-entrance.js'), artifacts: require('../host/configuration-artifacts.js'),
       defaultApprovalToken: fn(), attemptProvenUnsent: fn(), withConfigurationWriteView: fn(),
       setThroughPort: fn(), portSetRefusal: fn(), sealOperationSeam: fn(), leaseBindingsOf: fn(), sealLeasePorts: fn(), portValuePair: fn(), portCheckedAnswer: fn(),
       // A value, read once when the module is made: refused last, with the rest, when absent.

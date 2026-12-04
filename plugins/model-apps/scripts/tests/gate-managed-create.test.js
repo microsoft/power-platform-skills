@@ -21,8 +21,8 @@ const { notStartedAnswer, dataverseErrorCode } = require('../lib/managed-feature
 const { apiPath } = require('../lib/workflow-effect-context.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const CB = require('../host/configuration-create-bindings.js');
-const CA = require('../lib/configuration-artifacts.js');
-const { createManagedCreateContext } = require('../lib/managed-create-context.js');
+const CA = require('../host/configuration-artifacts.js');
+const { createManagedCreateContext } = require('../host/managed-create-context.js');
 const B = require('./helpers/managed-batch.js');
 const HP = require('../../engine/tests/helpers/hand-off-points.js');
 const {

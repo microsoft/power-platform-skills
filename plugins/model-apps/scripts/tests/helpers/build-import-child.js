@@ -19,7 +19,7 @@ const constructors = {
   'scripts/host/configuration-create-writer.js': ['createDefaultConfigurationWriter'],
   'scripts/host/configuration-protected.js': ['createProtectedConfiguration'],
   'scripts/host/creates-stable-build.js': ['createStableCreates'],
-  'scripts/lib/managed-create-context.js': ['createManagedCreateContext'],
+  'scripts/host/managed-create-context.js': ['createManagedCreateContext'],
   'scripts/host/workflow-drive.js': ['createWorkflowDriver'],
   'scripts/host/command-state-run.js': ['createCommandStatePublicationObserver'],
   'scripts/lib/maker-sdk.js': ['createMakerSdk', 'createNodeWorkspaceStorage'],

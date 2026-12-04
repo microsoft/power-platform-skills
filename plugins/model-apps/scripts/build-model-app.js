@@ -69,7 +69,7 @@ const { createPassthroughCreates } = require('./lib/creates-passthrough.js');
 // The configuration kinds (lib/configuration-artifacts.js): the --authorize tokens they claim, the --deployment-settings bindings, the
 // send-once scope of their writes (lib/configuration-transport.js), and the connection inventory a reference's binding is proven
 // against, read as list-connections.js reads it (the SDK first, pac when the SDK's route is refused).
-const { configurationAuthorizationKeys, readDeploymentBindings } = require('./lib/configuration-artifacts.js');
+const { configurationAuthorizationKeys, readDeploymentBindings } = require('./host/configuration-artifacts.js');
 const { readConnections } = lazyFunctions(() => require('./list-connections.js'));
 const { createAuthorizationKeys } = require('../engine/build/apply-authorize.js');
 const { createApplyRules, outcomeRules: { assertSnapshotInvalidated, completionFor, haltDisplay } } = require('../engine/build/apply-rules.js');

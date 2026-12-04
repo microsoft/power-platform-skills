@@ -516,13 +516,13 @@ test('a create the lease\'s gate refuses unsent is reported refused with its cau
     assert.equal(h.store.readGroup('environmentVariable', 'contoso_plain').pending, null, `${what}: no attempt begun`);
   }
   // Only a refused create's checked cause is printed: an unknown line's cause, or one not shaped as a code, is not.
-  const { configurationHaltMessage } = require('../lib/configuration-artifacts.js');
+  const { configurationHaltMessage } = require('../host/configuration-artifacts.js');
   for (const item of [{ code: 'create-outcome-unknown', cause: 'continuation-refused' }, { code: 'CREATE_REFUSED', cause: 'the service said: no' }]) {
     assert.equal(configurationHaltMessage([{ kind: 'environmentVariable', key: 'contoso_Plain', ...item }]), `1 configuration item not completed: environmentVariable contoso_Plain (${item.code})`);
   }
 });
 test('a halt line reads an item\'s cause only on a CREATE_REFUSED line, and any other line reads its item exactly as before a cause existed', () => {
-  const { configurationHaltMessage } = require('../lib/configuration-artifacts.js');
+  const { configurationHaltMessage } = require('../host/configuration-artifacts.js');
   const reads = (item) => {
     const got = [];
     configurationHaltMessage([new Proxy({ kind: 'environmentVariable', key: 'contoso_Plain', ...item }, { get: (o, k) => { got.push(String(k)); return o[k]; } })]);

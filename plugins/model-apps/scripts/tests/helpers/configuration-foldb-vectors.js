@@ -21,7 +21,7 @@ const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../../lib/maker-sdk.js');
 const { configurationSendOnce } = require('../../lib/configuration-transport.js');
 const { createDeferredManagedCreateGate } = require('../../lib/managed-create-transport.js');
-const { createManagedCreateContext } = require('../../lib/managed-create-context.js');
+const { createManagedCreateContext } = require('../../host/managed-create-context.js');
 const { openManagedBindings } = require('../../lib/managed-bindings.js');
 const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
 

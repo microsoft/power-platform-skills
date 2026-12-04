@@ -12,9 +12,9 @@ const managed = require('../lib/managed-create-transport.js');
 const { scopeOf, transferRequestScope } = require('../../engine/context/request-scope.js');
 const contractFile = require.resolve('../lib/managed-feature-contract.js');
 const workflowFile = require.resolve('../host/workflow-drive.js');
-const contextFile = require.resolve('../lib/managed-create-context.js');
+const contextFile = require.resolve('../host/managed-create-context.js');
 const writerFile = require.resolve('../host/configuration-create-writer.js');
-const artifactsFile = require.resolve('../lib/configuration-artifacts.js');
+const artifactsFile = require.resolve('../host/configuration-artifacts.js');
 
 test('configuration write scope over a view forwards the exact synchronous answer or throw in the send turn; the ambient enter refuses before its send', () => {
   const answer = { sent: true };
@@ -40,7 +40,7 @@ test('the compiled configuration writer keeps its load-time write scope without 
   const { compileConfigurationCreateUnit } = require('../host/configuration-create-plan.js');
   const { createStateContext, sealCreateRow } = require('../lib/configuration-create-state.js');
   const state = require('../lib/configuration-create-state.js');
-  const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
+  const { readDeploymentBindings } = require('../host/configuration-artifacts.js');
   const origin = 'https://contoso.crm.dynamics.com';
   const solution = 'ContosoSetup';
   const spec = { environmentVariables: [{ schemaName: 'contoso_Seed', type: 'string' }] };

@@ -287,7 +287,7 @@ const scenarios = {
     cwd: '<run>/app',
     reach: {
       ...org.REACH_WITNESS,
-      modules: [...org.REACH_WITNESS.modules, { file: 'scripts/lib/managed-create-context.js', exports: [{ name: 'createManagedCreateContext', returns: ['run'], traceFactory: true }] }],
+      modules: [...org.REACH_WITNESS.modules, { file: 'scripts/host/managed-create-context.js', exports: [{ name: 'createManagedCreateContext', returns: ['run'], traceFactory: true }] }],
     },
     setup: org.setupSpec(protectedSpec(), { files: SETTINGS, prior: { cut: { op: /^POST \/environmentvariablevalues/, unapplied: true, answer: VALUE_REFUSAL }, fails: true, argv: PROTECTED }, envOptions: CONFIGURATION }),
     answer: org.answerWith(CONFIGURATION),

@@ -7,7 +7,7 @@
 // and puts the original descriptor back.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const A = require('../lib/configuration-artifacts.js');
+const A = require('../host/configuration-artifacts.js');
 const B = require('../host/configuration-create-bindings.js');
 
 const SOL = 'ContosoSol';

@@ -109,7 +109,7 @@ test('the engine host is made once with a frozen EngineInput: the entry pair\'s 
 // entries copied as the input is made, so nothing the command still holds (its options, their Sets and Maps, the parse's error list) is
 // reachable from the engine, and a later change to any of them is not seen.
 test('the engine input carries the configuration carrier, a snapshot of the validated tokens and bindings, and nothing else new', async () => {
-  const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
+  const { readDeploymentBindings } = require('../host/configuration-artifacts.js');
   const got = [];
   const fixture = Object.freeze({ make: async (input) => { got.push(input); throw Object.assign(new Error('fixture stop'), { code: 'fixture-stop' }); } });
   const folder = folderFor(SPEC);

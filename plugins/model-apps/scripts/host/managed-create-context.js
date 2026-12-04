@@ -7,9 +7,9 @@
 // The protected configuration hookup stays here: it makes its context through THIS module's export, looked up when it is called.
 // The exports are written out by name (an ES-module importer finds each one by name), so the shape a caller of this path reads is
 // the one it always was.
-const { readOnlyCapture } = require('./managed-bindings.js');
-const { withManagedCreateSetView } = require('./managed-create-transport.js');
-const { sealCheckedRun } = require('./managed-checked-run.js');
+const { readOnlyCapture } = require('../lib/managed-bindings.js');
+const { withManagedCreateSetView } = require('../lib/managed-create-transport.js');
+const { sealCheckedRun } = require('../lib/managed-checked-run.js');
 const { CODES, classifyRecovery, acceptSaved, buildRowPlan, expectedOf, defaultApprovalToken, createManagedCreateContextKit } = require('../../engine/managed/managed-create-context.js');
 
 // Each is handed as an arrow over the function this module loaded: the kit's port set calls a port with the host object as its

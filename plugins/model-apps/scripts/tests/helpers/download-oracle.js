@@ -497,7 +497,7 @@ const CONFIGURATION_SETTINGS = {
   ConnectionReferences: [{ LogicalName: 'contoso_sp', ConnectionId: 'contoso-connection-1', ConnectorId: SP }],
 };
 function configurationBuild(spec) {
-  const { readDeploymentBindings } = require('../../lib/configuration-artifacts.js');
+  const { readDeploymentBindings } = require('../../host/configuration-artifacts.js');
   const configurationBindings = readDeploymentBindings(CONFIGURATION_SETTINGS, spec);
   assert.deepEqual(configurationBindings.errors, [], 'the settings bind the spec');
   return { configurationBindings, connections: [{ connectionId: 'contoso-connection-1', connectorId: SP, displayName: 'SharePoint' }] };
@@ -514,7 +514,7 @@ const WORKFLOW_GATE = () => ({ workflowGate: true });
 // from the command line's own managed read before it moved onto the engine's app.read.
 const DECLARED_API = { uniqueName: 'contoso_Ping', binding: 'global', requestParameters: [{ uniqueName: 'In', type: 'string' }], responseProperties: [{ uniqueName: 'Out', type: 'string' }] };
 function customApiBuild(spec) {
-  const { readDeploymentBindings } = require('../../lib/configuration-artifacts.js');
+  const { readDeploymentBindings } = require('../../host/configuration-artifacts.js');
   const configurationBindings = readDeploymentBindings({}, spec);
   assert.deepEqual(configurationBindings.errors, [], 'no settings bind the spec');
   return { configurationBindings };

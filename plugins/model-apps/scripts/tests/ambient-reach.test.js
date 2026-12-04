@@ -183,7 +183,7 @@ async function driveCommandLine(census, dir) {
   const { createConfigOrg } = require('./helpers/fake-config-org.js');
   const { main: downloadMain } = require('../download-model-app.js');
   const { PREFIX } = require('../lib/managed-bindings.js');
-  const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
+  const { readDeploymentBindings } = require('../host/configuration-artifacts.js');
   const realAuth = require('../lib/dataverse-auth.js');
   const realHttp = require('../lib/sdk-http-client.js');
   const realPlan = require('../host/app-teardown-plan.js');

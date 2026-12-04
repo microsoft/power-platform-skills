@@ -699,7 +699,7 @@ test('only the protected configuration step requires the seam\'s and the checked
     }
   };
   for (const dir of ['scripts', 'engine', 'hooks']) if (fs.existsSync(path.join(root, dir))) walk(path.join(root, dir));
-  const sealer = 'scripts/lib/managed-create-context.js';
+  const sealer = 'scripts/host/managed-create-context.js';
   const seam = 'scripts/host/configuration-protected-sets.js';
   // The seam's rules name the checked run in their prose only: they require nothing of it, and are handed the answer check.
   const rules = 'engine/features/configuration/configuration-protected-sets.js';

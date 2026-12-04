@@ -17,8 +17,8 @@
 // The exports are written out by name, so the shape a caller of this path reads is the one it always was.
 const B = require('./configuration-create-bindings.js');
 const E = require('./configuration-value-entrance.js');
-const A = require('../lib/configuration-artifacts.js');
-const { defaultApprovalToken } = require('../lib/managed-create-context.js');
+const A = require('./configuration-artifacts.js');
+const { defaultApprovalToken } = require('./managed-create-context.js');
 const { attemptProvenUnsent } = require('../lib/managed-bindings.js');
 const { withConfigurationWriteView } = require('../lib/configuration-transport.js');
 const pendingCode = require('../lib/managed-bindings.js').CODES.pending;

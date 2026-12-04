@@ -14,7 +14,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { writeThroughChild } = require('./helpers/configuration-write-view.js');
 const { watchViews } = require('./helpers/sdk-views.js');
-const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
+const { readDeploymentBindings } = require('../host/configuration-artifacts.js');
 const { createConfigurationRuntime } = require('../host/configuration-build.js');
 const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
 const { makeTempDir, childConfigDir } = require('./helpers/temp-dirs.js');
@@ -153,7 +153,7 @@ test('today: a configuration create loads no build-root host module, no engine g
   const script = `
     const H = require(${JSON.stringify(require.resolve('./helpers/protected-config-harness.js'))});
     const { createConfigurationRuntime } = require(${JSON.stringify(require.resolve('../host/configuration-build.js'))});
-    const { readDeploymentBindings } = require(${JSON.stringify(require.resolve('../lib/configuration-artifacts.js'))});
+    const { readDeploymentBindings } = require(${JSON.stringify(require.resolve('../host/configuration-artifacts.js'))});
     (async () => {
       const spec = H.configSpec(${JSON.stringify(ALL_KINDS)});
       const h = await H.configHarness();

@@ -1116,7 +1116,7 @@ test('configuration expectations pass on their fixture, fail when the spec drift
 
   // The runner grades the spec alone, so the per-environment half of the fixture is checked here: its
   // deployment-settings file binds every declared reference and gives every secret its value, with no error.
-  const { readDeploymentBindings } = require('../../../../plugins/model-apps/scripts/lib/configuration-artifacts.js');
+  const { readDeploymentBindings } = require('../../../../plugins/model-apps/scripts/host/configuration-artifacts.js');
   const settings = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'fixtures', '18-configuration-items', 'deployment-settings.json'), 'utf8'));
   const bindings = readDeploymentBindings(settings, fixtureSpec);
   assert.deepStrictEqual(bindings.errors, []);

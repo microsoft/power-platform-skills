@@ -6,7 +6,7 @@
 const assert = require('node:assert/strict');
 const { apiPath } = require('../../lib/workflow-effect-context.js');
 const { createDeferredManagedCreateGate, sentProjection } = require('../../lib/managed-create-transport.js');
-const { createManagedCreateContext } = require('../../lib/managed-create-context.js');
+const { createManagedCreateContext } = require('../../host/managed-create-context.js');
 const { carriedBy } = require('./sdk-views.js');
 const { ENV, SOL, H, API, REQ, API_KEY, REQ_KEY, URL_API, URL_MEMBER, open, apiBody, apiClassifier } = require('./managed-rows.js');
 

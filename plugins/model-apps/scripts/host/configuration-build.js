@@ -11,7 +11,7 @@
 //   parseUrl       new URL(produce()), the global read before its argument is produced, as the module read it
 // This module never requires sdk-build.js (that would be a cycle: sdk-build requires this).
 // The exports are written out by name, so the shape a caller of this path reads is the one it always was.
-const C = require('../lib/configuration-artifacts.js');
+const C = require('./configuration-artifacts.js');
 const { BuildHalt } = require('./entity-provision.js');
 const { RETRY } = require('./retry-policy.js');
 const { createConfigurationBuild } = require('../../engine/features/configuration/configuration-build.js');

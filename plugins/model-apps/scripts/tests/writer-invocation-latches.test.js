@@ -86,7 +86,7 @@ test('the ambient entry is one invocation per pair of entries: its attempts shar
 // The factory is counted, not run: what a hookup does is the managed create context's own tests' business.
 test('one protected configuration hookup per invocation: its retry reuses it, another invocation (engine pairs side by side) makes its own', async (t) => {
   const made = [];
-  t.mock.method(require('../lib/managed-create-context.js'), 'protectedConfigurationFor', (gate, store) => { const hookup = { gate, store }; made.push(hookup); return hookup; });
+  t.mock.method(require('../host/managed-create-context.js'), 'protectedConfigurationFor', (gate, store) => { const hookup = { gate, store }; made.push(hookup); return hookup; });
   const store = Object.freeze({ snapshot: () => ({ envelope: { workflowEffects: [] }, units: () => [] }) });
   const binds = [];
   const gate = Object.freeze({ bind: (s) => binds.push(s) });

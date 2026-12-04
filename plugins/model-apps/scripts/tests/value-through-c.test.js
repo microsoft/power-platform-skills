@@ -22,7 +22,7 @@ T.withConfigurationWrite = function withConfigurationWrite(...args) {
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
+const { readDeploymentBindings } = require('../host/configuration-artifacts.js');
 const { createTerminalAuthority } = require('../../engine/gates/build-ports.js');
 const B = require('../host/configuration-create-bindings.js');
 const E = require('../host/configuration-value-entrance.js');

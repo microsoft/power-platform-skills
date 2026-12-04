@@ -23,7 +23,7 @@ const { retryPolicyFor, RETRY } = require('../host/retry-policy.js');
 const { BuildHalt } = require('../../engine/transport/halt.js');
 const { isTransientHalt } = require('../build-model-app.js');
 const { makeRunner } = require('../host/entity-provision.js');
-const { classifyFailure } = require('../lib/configuration-artifacts.js');
+const { classifyFailure } = require('../host/configuration-artifacts.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { evidencedBuildRoot, serve } = require('./helpers/write-root-probe.js');
 

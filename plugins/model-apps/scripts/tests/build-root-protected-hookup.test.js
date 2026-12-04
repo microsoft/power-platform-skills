@@ -74,7 +74,7 @@ test('today\'s route makes its protected hookup in one place, and only the engin
   // The root's own modules name the hookup maker only as the terminal part's member, which reaches no route (above).
   const root = ['scripts/host/build-root.js', 'scripts/host/build-protected-hookup.js', 'engine/build/apply-root.js', 'engine/build/apply-protected-hookup.js'];
   for (const [file] of calls) {
-    assert.ok(['engine/build/writer/run-feature-state.js', 'scripts/lib/managed-create-context.js', 'scripts/host/engine-build-parts.js', ...root].includes(file), `${file} asks for a protected hookup`);
+    assert.ok(['engine/build/writer/run-feature-state.js', 'scripts/host/managed-create-context.js', 'scripts/host/engine-build-parts.js', ...root].includes(file), `${file} asks for a protected hookup`);
   }
 });
 
@@ -292,7 +292,7 @@ test('the root binds a protected build\'s accepted store to its run at the latch
 });
 test('a lease\'s port is handed the deployment bindings as the two lookups the configuration code reads: each list of entries rebuilt into a Map, none kept as none, and a malformed list refused not-composed with no port made', () => {
   const { engineInput } = require('../../engine/build/host-select.js');
-  const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
+  const { readDeploymentBindings } = require('../host/configuration-artifacts.js');
   const carrierOf = (configurationBindings) => engineInput({
     env: ENV, spec: {}, workspaceDir: makeTempDir('root-hookup-bindings-'), authoringLanguageCode: 1033, throttle: null, seal: () => {}, bootstrap: {},
     opts: { apply: true, configurationBindings }, gates: { workflow: () => false, managed: () => true },

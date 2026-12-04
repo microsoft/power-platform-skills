@@ -21,7 +21,7 @@ const RECORD = process.env.CONFIGURATION_FOLD_PINS_RECORD === '1';
 const { libOrHost } = require('./helpers/lib-or-host.js');
 const OLD_PATHS = ['configuration-artifacts', 'configuration-create-plan', 'configuration-create-bindings', 'configuration-protected-sets',
   'configuration-body-creates', 'configuration-create-bridge'];
-const C = require('../lib/configuration-artifacts.js');
+const C = require('../host/configuration-artifacts.js');
 const answers = {};
 let tmpRoot = null;
 let restoreTimers = null;

@@ -11,7 +11,7 @@ const { createConfigOrg } = require('./helpers/fake-config-org.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
 const { configurationSendOnce } = require('../lib/configuration-transport.js');
-const A = require('../lib/configuration-artifacts.js');
+const A = require('../host/configuration-artifacts.js');
 const B = require('../host/configuration-create-bindings.js');
 const P = require('../host/configuration-create-plan.js');
 
@@ -220,7 +220,7 @@ test('ids are the stable create identity: the same in another process, independe
   const mine = ROOTS.map(([kind, key]) => P.deriveConfigurationCreateIds(s, { kind, key, bindings: A.readDeploymentBindings(deploy(), s), solution: SOL }));
   const lib = path.join(__dirname, '..', 'lib');
   const script = [
-    `const A = require(${JSON.stringify(path.join(lib, 'configuration-artifacts.js'))});`,
+    `const A = require(${JSON.stringify(path.join(lib, '..', 'host', 'configuration-artifacts.js'))});`,
     `const P = require(${JSON.stringify(path.join(lib, '..', 'host', 'configuration-create-plan.js'))});`,
     'const [s, dep, roots, sol] = JSON.parse(process.argv[1]);',
     'process.stdout.write(JSON.stringify(roots.map(([kind, key]) => P.deriveConfigurationCreateIds(s, { kind, key, bindings: A.readDeploymentBindings(dep, s), solution: sol }))));',

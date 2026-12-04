@@ -15,7 +15,7 @@ const { createStableCreatePort, readFromOrg } = require('./helpers/stable-create
 const { configurationSendOnce, withConfigurationWrite, withConfigurationWriteView, configurationWriteFacets, inConfigurationWrite } = require('../lib/configuration-transport.js');
 const { createConfigurationRuntime } = require('../host/configuration-build.js');
 const { attachConfigurationCreateBridge } = require('../host/configuration-create-writer.js');
-const C = require('../lib/configuration-artifacts.js');
+const C = require('../host/configuration-artifacts.js');
 
 const SP = '/providers/Microsoft.PowerApps/apis/shared_sharepointonline';
 const SQL = '/providers/Microsoft.PowerApps/apis/shared_sql';

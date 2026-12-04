@@ -14,7 +14,7 @@ const configuration = require('../lib/configuration-transport.js');
 const { scopeOf } = require('../../engine/context/request-scope.js');
 const { writeThroughChild } = require('./helpers/configuration-write-view.js');
 const membership = require('../../engine/managed/membership.js');
-const artifacts = require('../lib/configuration-artifacts.js');
+const artifacts = require('../host/configuration-artifacts.js');
 
 const SOLUTION = 'ContosoSetup';
 

@@ -18,7 +18,7 @@ const MCT = require('../lib/managed-create-transport.js');
 
 // Today's executor is trapped before the context module is loaded (it keeps the function it was loaded with): every call
 // of it is counted, so an engine run that reached it is seen.
-assert.equal(require.cache[require.resolve('../lib/managed-create-context.js')], undefined, 'the context module is loaded after the trap');
+assert.equal(require.cache[require.resolve('../host/managed-create-context.js')], undefined, 'the context module is loaded after the trap');
 let todayCalls = 0;
 for (const name of ['runWithManagedCreateSet', 'withManagedCreateSetView']) {
   const realSet = MCT[name];
@@ -27,7 +27,7 @@ for (const name of ['runWithManagedCreateSet', 'withManagedCreateSetView']) {
     return realSet.apply(this, args);
   };
 }
-const { createManagedCreateContext } = require('../lib/managed-create-context.js');
+const { createManagedCreateContext } = require('../host/managed-create-context.js');
 const { checkedRunOf } = require('../lib/managed-checked-run.js');
 
 const dirs = [];

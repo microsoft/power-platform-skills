@@ -12,7 +12,7 @@ const { createManagedCreateTransport } = require('../../engine/managed/managed-c
 const { createManagedCreateContextKit } = require('../../engine/managed/managed-create-context.js');
 const { createStableBuild } = require('../../engine/managed/creates-stable-build.js');
 const { COMPANION, createStableViewRefusal } = require('../../engine/managed/stable-view-refusal.js');
-const { createCompositePortForSpec } = require('../lib/creates-port.js');
+const { createCompositePortForSpec } = require('../host/creates-port.js');
 const { stableViewIdentityFor } = require('../host/creates-stable-build.js');
 
 const API9 = 'https://contoso.crm.dynamics.com/api/data/v9.0';

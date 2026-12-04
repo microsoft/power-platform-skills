@@ -17,7 +17,7 @@ const P = require('./configuration-protected.js');
 const { omission } = require('./managed-restore-report.js');
 const { compareVersions, isPluginVersion } = require('./app-spec.js');
 const { namedByPages } = require('./configuration-build.js');
-const { connectionInventory } = require('../lib/configuration-artifacts.js');
+const { connectionInventory } = require('./configuration-artifacts.js');
 const { pagesStatingBindings } = require('../../engine/features/pages/page-binding-targets.js');
 const { createDeclaredConfigurationIo } = require('../../engine/managed/declared-configuration-io.js');
 

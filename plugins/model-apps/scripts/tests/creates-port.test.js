@@ -6,7 +6,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { createCreatesPort, createCreatesPortForSpec, primaryDispatchEvidence } = require('../lib/creates-port.js');
+const { createCreatesPort, createCreatesPortForSpec, primaryDispatchEvidence } = require('../host/creates-port.js');
 const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
 const { intentFor, capabilityFor, allocates, kindAliasOf, DESCRIPTORS } = require('../../engine/contract/creates-capabilities.js');
 const { stableCreateIdV1 } = require('../../engine/contract/creates-identity.js');
@@ -570,7 +570,7 @@ function hookupBlockRunner(t, events, ctl = {}) {
   const facade = fs.readFileSync(path.join(SCRIPTS, 'host', 'sdk-build.js'), 'utf8').replace(/\r\n/g, '\n');
   const supplier = /\n {4}protectedConfigurationFor: (\(\.\.\.args\) => [^\n]*),\n/.exec(facade);
   assert.ok(supplier, 'the facade\'s hookup forwarder is found (control)');
-  const context = require('../lib/managed-create-context.js');
+  const context = require('../host/managed-create-context.js');
   const own = Object.getOwnPropertyDescriptor(context, 'createManagedCreateContext');
   t.after(() => Object.defineProperty(context, 'createManagedCreateContext', own));
   const makeContext = () => { events.push('context'); return {}; };
@@ -720,7 +720,7 @@ test('a stable port refuses an unknown kind before anything runs; known unprotec
 });
 test('a create stop is a refusal only with the port\u2019s pre-send certificate: the same code from a step after the send is an unknown outcome', async () => {
   const { createThroughPort } = require('../../engine/contract/declared-reconcile.js');
-  const { markPreSend } = require('../lib/creates-port.js');
+  const { markPreSend } = require('../host/creates-port.js');
   const portThrowing = (err) => ({ creates: { run: async () => { throw err; } } });
   const request = { kind: 'view', key: 'contoso_order|active' };
   const execute = async () => { throw new Error('execute is not reached'); };

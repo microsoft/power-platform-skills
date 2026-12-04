@@ -51,9 +51,9 @@ const RELEASED = {
   'scripts/host/managed-create-batch.js': ['MAX_BATCH_PARTS', 'ROLES', 'batchConfig', 'constituentFault', 'parseCustomApiChangeset', 'readChangesetAnswer'],
   'scripts/lib/managed-create-transport.js': ['MISMATCH', 'answerOf', 'composeWriteGates', 'createDeferredManagedCreateGate', 'inManagedCreateSet', 'managedCreateSetFacets',
     'runWithManagedCreateSet', 'sentProjection', 'withManagedCreateSetView'],
-  'scripts/lib/managed-create-context.js': ['CODES', 'acceptSaved', 'buildRowPlan', 'classifyRecovery', 'createManagedCreateContext', 'defaultApprovalToken', 'expectedOf',
+  'scripts/host/managed-create-context.js': ['CODES', 'acceptSaved', 'buildRowPlan', 'classifyRecovery', 'createManagedCreateContext', 'defaultApprovalToken', 'expectedOf',
     'protectedConfigurationFor'],
-  'scripts/lib/creates-port.js': ['ALREADY_EXISTS', 'createCompositeCreatesPort', 'createCompositePortForSpec', 'createCreatesPort', 'createCreatesPortForSpec', 'createIntentCatalog',
+  'scripts/host/creates-port.js': ['ALREADY_EXISTS', 'createCompositeCreatesPort', 'createCompositePortForSpec', 'createCreatesPort', 'createCreatesPortForSpec', 'createIntentCatalog',
     'interpretCompositePush', 'interpretPushResult', 'markPreSend', 'primaryDispatchEvidence'],
   'scripts/host/stable-view-refusal.js': ['acceptRefusal', 'fileOf', 'heldPlan', 'heldRefusal', 'heldStop', 'keptDraft', 'keptRefusedDraft', 'pendingAdvice', 'placeOf', 'readAt',
     'refusedStop', 'resumeReader', 'retireRefusal', 'underLease', 'unproved'],
@@ -91,7 +91,7 @@ const RELEASED = {
   // Released, Node saw only the first 25 of these here (the export list turns to an inline function after them); the binding now writes all
   // of them out, so an importer finds those and the rest. Released, Node saw only familyAnswer of the body creates and nothing of the
   // create bridge (each spread its table's functions in); both bindings now write them out.
-  'scripts/lib/configuration-artifacts.js': [
+  'scripts/host/configuration-artifacts.js': [
     'CHILD_MEMBERSHIP_TABLES', 'CLASSIC_MEMBERSHIP_TYPES', 'CONFIGURATION_CREATE_KINDS', 'CONFIGURATION_MIN_VERSION', 'MAX_PUBLISHED_RULES_PER_TABLE',
     'MEMBERSHIP_TABLES', 'applyConfiguration', 'applyConnectionReferences', 'applyCustomApis', 'applyDuplicateRules', 'applyEnvironmentVariables',
     'applySolutionVersion', 'authorizeFlags', 'buildArtifact', 'canonicalConfigurationJson', 'classifyFailure', 'configurationAcceptsPort',
@@ -166,7 +166,7 @@ const ORDER = {
   'scripts/lib/publication-permits.js': ['permitRecord', 'permitFor', 'permitFacets'],
   'scripts/host/verify-spec.js': ['verifySpec', 'hasElement', 'subareaHasDashboard', 'subareaDashboardHasLauncher', 'liveNavEntries', 'subareaHasGenPage', 'appShellReferencesPage',
     'layoutColumnNames', 'parseFetchXml', 'notesHostInspector'],
-  'scripts/lib/configuration-artifacts.js': [
+  'scripts/host/configuration-artifacts.js': [
     'CONFIGURATION_CREATE_KINDS', 'configurationAcceptsPort', 'configurationStableCreates', 'configurationCreateIntents', 'configurationCreates',
     'configurationTeardownNotes', 'CONFIGURATION_MIN_VERSION', 'MAX_PUBLISHED_RULES_PER_TABLE', 'usesConfiguration', 'validateConfiguration', 'readDeploymentBindings',
     'planConfiguration', 'planEnvironmentVariables', 'planConnectionReferences', 'planCustomApis', 'planDuplicateRules', 'planSolutionVersion', 'applyConfiguration',
@@ -314,7 +314,7 @@ const SHAPES = {
     notesHostInspector: '3/new/notesHostInspector', parseFetchXml: '1/new/parseFetchXml', subareaDashboardHasLauncher: '2/new/subareaDashboardHasLauncher',
     subareaHasDashboard: '2/new/subareaHasDashboard', subareaHasGenPage: '2/new/subareaHasGenPage', verifySpec: '2/call/verifySpec',
   },
-  'scripts/lib/configuration-artifacts.js': {
+  'scripts/host/configuration-artifacts.js': {
     CHILD_MEMBERSHIP_TABLES: 'object', CLASSIC_MEMBERSHIP_TYPES: 'object', CONFIGURATION_CREATE_KINDS: 'object', CONFIGURATION_MIN_VERSION: 'string',
     MAX_PUBLISHED_RULES_PER_TABLE: 'number', MEMBERSHIP_TABLES: 'object', applyConfiguration: '2/call/applyConfiguration',
     applyConnectionReferences: '2/call/applyConfiguration', applyCustomApis: '2/call/applyConfiguration', applyDuplicateRules: '2/call/applyConfiguration',
@@ -385,7 +385,7 @@ const ASYNC = {
   'scripts/lib/publication-barrier.js': [],
   'scripts/lib/publication-permits.js': [],
   'scripts/host/verify-spec.js': ['verifySpec'],
-  'scripts/lib/configuration-artifacts.js': [
+  'scripts/host/configuration-artifacts.js': [
     'applyConfiguration', 'applyConnectionReferences', 'applyCustomApis', 'applyDuplicateRules', 'applyEnvironmentVariables', 'applySolutionVersion',
     'configurationBlocking', 'observeConfiguration', 'planConfiguration', 'planConnectionReferences', 'planCustomApis', 'planDuplicateRules', 'planEnvironmentVariables',
     'planSolutionVersion', 'readConfigurationForDownload', 'runConfigurationStep', 'verifyConfiguration', 'verifySolutionVersion'

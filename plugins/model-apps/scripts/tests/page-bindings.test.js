@@ -1341,7 +1341,7 @@ const configurationRouted = (() => {
   };
 })();
 
-const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
+const { readDeploymentBindings } = require('../host/configuration-artifacts.js');
 
 const declareReferences = (spec) => {
   spec.minimumPluginVersion = '2.21.0';

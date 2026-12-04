@@ -447,7 +447,7 @@ test('a build with no configuration, and a protected build, keep no create recei
 });
 
 test('a declaration the compiler refuses stops the build before any request is sent or any receipt is saved', async () => {
-  const A = require('../lib/configuration-artifacts.js');
+  const A = require('../host/configuration-artifacts.js');
   const original = A.buildArtifact;
   A.buildArtifact = (...args) => { const a = original(...args); return args[0] && args[0].kind === 'customApi' ? { ...a, hint: 'h' } : a; };
   let out;

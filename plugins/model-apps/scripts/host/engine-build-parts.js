@@ -19,7 +19,7 @@ const { readLocalCreateState: localCreateState } = require('../../engine/managed
 const { intentSha256 } = require('../../engine/contract/declared-reconcile.js');
 const { EDIT_CODES } = require('../../engine/gates/edit-writer.js');
 // Called through the modules at each call, not destructured, so a test watching either export sees each call and what it was handed.
-const managedCreateContext = require('../lib/managed-create-context.js');
+const managedCreateContext = require('./managed-create-context.js');
 const configurationProtected = require('./configuration-protected.js');
 const { classifierFor, acceptValueResult } = require('./configuration-value-entrance.js');
 // Called through the module at each call, not destructured, so a test watching the throwaway opener sees each one.

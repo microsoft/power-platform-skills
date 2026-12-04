@@ -3,7 +3,7 @@
 // pass-through maker (createPassthroughCreates) from the host that makes the ports; this file hands it the Node one
 // (lib/creates-passthrough.js, over Node's entropy when the caller names no id source), taken here at load as before, and makes the
 // one set of ports every caller in this process shares. What the ports do, and why, is said there.
-const { createPassthroughCreates } = require('./creates-passthrough.js');
+const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
 const rules = require('../../engine/managed/creates-port.js');
 
 const {

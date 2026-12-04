@@ -19,7 +19,7 @@ const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, appUniqueName, publishesOf } = require('./helpers/lifecycle-harness.js');
 const { main } = require('../download-model-app.js');
 const { PREFIX } = require('../lib/managed-bindings.js');
-const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
+const { readDeploymentBindings } = require('../host/configuration-artifacts.js');
 const { validateAppSpec } = require('../host/app-spec.js');
 
 const roots = [];
