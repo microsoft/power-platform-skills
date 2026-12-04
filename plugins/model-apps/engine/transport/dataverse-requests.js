@@ -12,7 +12,8 @@
 //
 // What the SDK's request call does not carry is carried here:
 //   - a request scope (engine/context/request-scope.js) rides on the caller's options object, which the SDK copies: a request whose
-//     options carry one, or carry an option other than `headers`, is sent through a transport view (the port's `carry`) that hands the transport the
+//     options carry one, carry an option other than `headers`, or carry no `headers` (`{}`: the raw client handed the transport that
+//     object where the request call hands it none), is sent through a transport view (the port's `carry`) that hands the transport the
 //     caller's options with the SDK's headers over them, in the caller's scope — what the raw client handed it;
 //   - a path written without its leading '/' is given one, as the raw client's URL builder gave it;
 //   - a request the request call refuses before sending it (its own rules for a path, a header or a body are stricter than the
@@ -41,8 +42,22 @@ function requestClientOf(holder) {
   return port === undefined ? holder.dataverse : port.remember(() => clientOver(port, true));
 }
 
+/**
+ * The request client of `holder` when it holds its OWN request port as a data property (every facade and view the compat factory
+ * makes), else undefined. For a reader that takes what it is handed as own data only — a read-only session's facade, a port set
+ * read once (read/lookup-metadata.js) — and falls back to the holder's own raw client itself: no getter and no inherited value is
+ * read here. A read-only session binds its reader's `get`, `getAbsolute` and `apiUrl` from it: `get` sends a GET whichever way it
+ * goes (the request call, or the raw client's `get` for a request that call refuses), `getAbsolute` is the raw client's own.
+ */
+function ownRequestClientOf(holder) {
+  if (holder === null || (typeof holder !== 'object' && typeof holder !== 'function')) return undefined;
+  const descriptor = Object.getOwnPropertyDescriptor(holder, REQUEST_PORT);
+  const port = descriptor && 'value' in descriptor ? descriptor.value : undefined;
+  return port === null || typeof port !== 'object' ? undefined : port.remember(() => clientOver(port, true));
+}
+
 const ownsOptions = (options) => options !== null && typeof options === 'object'
-  && (scopeOf(options) !== null || Object.keys(options).some((key) => key !== 'headers'));
+  && (scopeOf(options) !== null || options.headers === undefined || Object.keys(options).some((key) => key !== 'headers'));
 
 function clientOver(port, withSolution) {
   const solutionUniqueName = withSolution ? port.solutionUniqueName : undefined;
@@ -54,7 +69,13 @@ function clientOver(port, withSolution) {
     if (body !== undefined) request.body = body;
     if (headers !== undefined) request.headers = headers;
     const view = port.view(withSolution);
-    return port.send(ownsOptions(options) ? port.withTransport(view, (transport) => port.carry(transport, options)) : view, request, withSolution, verb, args);
+    const answer = port.send(ownsOptions(options) ? port.withTransport(view, (transport) => port.carry(transport, options)) : view, request, withSolution, verb, args);
+    // The raw client answered a promise of the engine's own realm (its members were async functions here). The request call answers
+    // the SDK's promise, which is a promise of another realm when the SDK's core is loaded in its own (a strict host): adopted into
+    // one of this realm, as the raw client's `await` did, so a reader that waits only on its own realm's promises (a read-only
+    // session, transport/read-only-session.js) still waits on it. A promise of this realm is answered as it is (`Promise.resolve`
+    // hands it back unchanged), so a host with one realm sees the same promise, in the same turns.
+    return answer !== null && typeof answer === 'object' && typeof answer.then === 'function' ? Promise.resolve(answer) : answer;
   };
   // (Not a template literal: a static reader of request paths (read-policy-inventory.test.js) would take it for a request path.)
   // A path that is not a string is handed on as it is: the request call refuses it before sending, and the raw client sends it.
@@ -85,4 +106,4 @@ function clientOver(port, withSolution) {
   return Object.freeze(client);
 }
 
-module.exports = { requestClientOf };
+module.exports = { requestClientOf, ownRequestClientOf };

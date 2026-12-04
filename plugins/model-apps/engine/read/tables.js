@@ -2,6 +2,7 @@
 // The app download's tables: each table the app holds, read through the SDK (its metadata, option sets, media columns and
 // descriptions) and turned into the spec's table entry (entityFromMetadata). What a table holds that the spec cannot state is
 // reported by the caller, never dropped silently.
+const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { descriptionFromDataverse, withDescription } = require('../features/app/hydrate-spec.js');
 const { isLocalizedLabelMap, derivedPluralName, ambiguousChoiceAliases } = require('../contract/app-spec.js');
 const { mapLimit } = require('../support/map-limit.js');
@@ -329,7 +330,7 @@ async function readEntityAuxMetadata(sdk, logical, concurrency) {
   const tasks = [
     async () => {
       try {
-        const res = await sdk.dataverse.get(`${entityPath}?$select=LogicalName,Description,DisplayName,DisplayCollectionName,IconVectorName&$expand=Keys($select=SchemaName,DisplayName,KeyAttributes,IsManaged)`);
+        const res = await requestClientOf(sdk).get(`${entityPath}?$select=LogicalName,Description,DisplayName,DisplayCollectionName,IconVectorName&$expand=Keys($select=SchemaName,DisplayName,KeyAttributes,IsManaged)`);
         if (res && res.status >= 200 && res.status < 300 && res.body) {
           return { kind: 'entityLabels', body: res.body };
         }
@@ -340,7 +341,7 @@ async function readEntityAuxMetadata(sdk, logical, concurrency) {
     },
     async () => {
       try {
-        const res = await sdk.dataverse.get(`${entityPath}/Attributes?$select=LogicalName,Description,DisplayName,IsLogical,AttributeOf,AttributeTypeName`);
+        const res = await requestClientOf(sdk).get(`${entityPath}/Attributes?$select=LogicalName,Description,DisplayName,IsLogical,AttributeOf,AttributeTypeName`);
         if (!res || res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res && res.status}`);
         if (!res.body || !Array.isArray(res.body.value)) throw new Error('the response carried no value[] array');
         return { kind: 'attributeLabels', rows: res.body.value };
@@ -350,7 +351,7 @@ async function readEntityAuxMetadata(sdk, logical, concurrency) {
     },
     async () => {
       try {
-        const res = await sdk.dataverse.get(`${entityPath}/Attributes/Microsoft.Dynamics.CRM.MoneyAttributeMetadata?$select=LogicalName,IsBaseCurrency,MinValue,MaxValue,Precision,PrecisionSource`);
+        const res = await requestClientOf(sdk).get(`${entityPath}/Attributes/Microsoft.Dynamics.CRM.MoneyAttributeMetadata?$select=LogicalName,IsBaseCurrency,MinValue,MaxValue,Precision,PrecisionSource`);
         if (res && res.status >= 200 && res.status < 300 && res.body && Array.isArray(res.body.value)) {
           return {
             kind: 'moneyFlags',
@@ -393,8 +394,8 @@ async function readEntityWithDescriptions(sdk, logical, { concurrency } = {}) {
   // so handing it a metadata path produces a nested nonsense URL and a 404:
   //   .../EntityDefinitions(LogicalName='EntityDefinitions(LogicalName=''contoso_workitem'')')?$select=EntitySetName
   // Combined with the best-effort catch below, that failed silently for EVERY table — the download
-  // reported success and dropped every table and column description. `sdk.dataverse` is the raw
-  // client and takes an API-relative path verbatim.
+  // reported success and dropped every table and column description. The request client
+  // (`requestClientOf(sdk)`) takes an API-relative path verbatim, as the raw client does.
   //
   // NOTE `dataverse.get` RESOLVES with `{ status, headers, body }` on a non-2xx rather than throwing
   // (a 404 returns status 404), so the status MUST be checked explicitly. A try/catch alone would
@@ -512,7 +513,7 @@ async function readEntityWithDescriptions(sdk, logical, { concurrency } = {}) {
     const row = columnOptions.rows.get(attributeLogicalName(a));
     return row ? { ...a, ...row } : a;
   });
-  const statuses = await readStatusOptions(sdk.dataverse, logical);
+  const statuses = await readStatusOptions(requestClientOf(sdk), logical);
   if (statuses.options) meta.statusOptions = statuses.options;
   meta.schemaReadFailures = [
     ...columnOptions.failures,

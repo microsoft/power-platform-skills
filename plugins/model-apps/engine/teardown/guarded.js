@@ -2,6 +2,7 @@
 // The handlers a teardown uses on an SDK whose remote deletes are GUARDED (engine/compat/push-result.js guardedDeletesOf), in place of
 // their kinds' own (host/sdk-teardown.js KIND_HANDLERS, teardownHandlers). The runner calls each only through its run guard, as it calls
 // every handler. Made with host/sdk-teardown.js's own "not found" test, handed in, so this module requires nothing of it.
+const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { FOREIGN_BAR_REASON } = require('../features/commands/bar-scope.js');
 const { FORM_GUID_RE } = require('../contract/app-spec.js');
 const { errMsg } = require('../support/err-msg.js');
@@ -60,8 +61,8 @@ function guardedHandlers({ isNotFound, isLastMainFormRefusal }) {
   // that answers a complete, empty list. A row in the answer, any refusal, a malformed page, or an id that is no GUID (never put in a
   // filter) proves nothing: false, and the row stays unresolved. A read that throws is false too (delete-outcomes.js proves()).
   const savedLayerAbsent = (set, idField) => async (sdk, item) => {
-    if (!FORM_GUID_RE.test(String(item.id)) || !sdk || !sdk.dataverse) return false;
-    const rows = await collectionRows(sdk.dataverse, `/${set}/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=${idField}&$filter=${idField} eq ${item.id}`, `the saved layer of ${set}(${item.id})`);
+    if (!FORM_GUID_RE.test(String(item.id)) || !sdk || !requestClientOf(sdk)) return false;
+    const rows = await collectionRows(requestClientOf(sdk), `/${set}/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=${idField}&$filter=${idField} eq ${item.id}`, `the saved layer of ${set}(${item.id})`);
     return Array.isArray(rows) && rows.length === 0;
   };
   const forms = savedLayerAbsent('systemforms', 'formid');

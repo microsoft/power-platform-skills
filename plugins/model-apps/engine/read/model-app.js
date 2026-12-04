@@ -4,6 +4,7 @@
 // answers the spec, the pages and the warnings in the order they arose. It writes no file, prints nothing and reads no process
 // state: the host (scripts/download-model-app.js, the command line's download) hands it the earlier spec's readers, the page
 // parser, the page sink and the URL services, and does the host's work itself (the output folder, the page staging, the files).
+const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { hydrateSpec, readParseUrl } = require('../features/app/hydrate-spec.js');
 const { createPageViews } = require('../features/pages/typescript-views.js');
 const { fetchSitemap, sitemapGenPages, appNavigationMatchesSitemap } = require('../features/app/sitemap-pages.js');
@@ -25,7 +26,6 @@ const { isThenable } = require('../support/thenable.js');
 const { readAppPages } = require('./app-pages.js');
 const { readDashboards } = require('./dashboards.js');
 const { readRelationships, relationshipsSkippedWarning } = require('./relationships.js');
-
 // The download without its host: every remote read (the app, its sitemap, pages, tables, solution, icons, dashboards, relationships,
 // membership) and all the assembly, answering the download's result plus `warnings`, each WARNING or NOTE line in the order it arose.
 // It writes no file, prints nothing and reads no process state; what it needs of the host it is handed, and calls when it needs it:
@@ -528,7 +528,7 @@ async function assembleModelApp(sdk, { genpage, outDir = '.', appId, appUnique, 
   const spec = await hydrateSpec(read, { parseUrl });
   if (appTables.length) spec.app.tables = appTables;
   const mainFormMembership = componentInventory.layer.ok
-    ? await downloadAppMainForms(sdk.dataverse, componentInventory.layer.appModuleIdUnique, sitemapEntityTables(spec), {
+    ? await downloadAppMainForms(requestClientOf(sdk), componentInventory.layer.appModuleIdUnique, sitemapEntityTables(spec), {
       components: componentInventory.components.get(60),
       componentError: componentInventory.componentProblems.get(60),
     })

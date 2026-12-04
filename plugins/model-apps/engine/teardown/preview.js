@@ -17,6 +17,7 @@
 //   4. the lines are made (previewLines) and each is handed to `emit` as it is made.
 // The answer is the command line's: { ok, dryRun: true, plan: [label…], errors?: [{ step, message }] }.
 
+const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { errMsg } = require('../support/err-msg.js');
 const { planTeardown } = require('./plan.js');
 const { createRunGuard, planFor } = require('./run-guard.js');
@@ -103,7 +104,7 @@ async function previewTeardown(spec, { sdk, readers, handlers = {}, emit = () =>
       pageResolutions.set(step, failedStep(error));
     }
   }
-  const formBlockers = await dryRunFormBlockers(plan, pageResolutions, (ids) => guard.effect('read', () => pageDeletionReferences(sdk.dataverse, ids)));
+  const formBlockers = await dryRunFormBlockers(plan, pageResolutions, (ids) => guard.effect('read', () => pageDeletionReferences(requestClientOf(sdk), ids)));
   const { labels, errors } = previewLines(plan, pageResolutions, formBlockers, emit);
   return { ok: errors.length === 0, dryRun: true, plan: labels, ...(errors.length ? { errors } : {}) };
 }

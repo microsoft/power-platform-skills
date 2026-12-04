@@ -241,6 +241,14 @@ const EXTRAS = [
   ['delete, options with an unknown key', (c) => c.delete('/accounts(1)', { a: 1, headers: { 'If-Match': '*' } })],
   ['patch, headers with lower-case names', (c) => c.patch('/accounts(1)', { a: 1 }, { headers: { 'if-match': '*', prefer: 'return=representation' } })],
   ['a write whose transport throws in the caller\'s turn', (c) => c.post('/accounts', { a: 1 }), { transport: throwingPost }],
+  // An options object without headers: the raw client handed it to the transport as it was (`{}`), where the SDK's request call
+  // hands the transport no options at all. A read-only session's reader hands its own copy of the caller's options this way.
+  ['get, an empty options object', (c) => c.get('/accounts', {})],
+  ['get metadata, an empty options object', (c) => c.get('/EntityDefinitions', {})],
+  ['post, an empty options object', (c) => c.post('/accounts', { a: 1 }, {})],
+  ['post, an empty options object, solution-less', (c) => c.withoutSolution().post('/accounts', { a: 1 }, {})],
+  ['patch, headers undefined, solution-less', (c) => c.withoutSolution().patch('/accounts(1)', { a: 1 }, { headers: undefined })],
+  ['delete, an empty options object, solution-less, gated', (c) => c.withoutSolution().delete('/accounts(1)', {}), { gated: true }],
 ];
 
 // The URL builder, on what a caller could hand it.
@@ -311,6 +319,79 @@ test('an empty solution name: withoutSolution answers a client without a name, a
   assert.deepEqual(facts(requestClientOf(sdk).withoutSolution()), facts(raw(sdk).withoutSolution()));
   assert.deepEqual(facts(requestClientOf(sdk)), facts(raw(sdk)));
   assert.notEqual(requestClientOf(sdk).withoutSolution(), requestClientOf(sdk));
+});
+
+// A READ-ONLY SESSION'S READER (transport/read-only-session.js readOnlyFacade): the narrowed client a read-only run is handed —
+// `get`, `getAbsolute`, `apiUrl` and `chain()` — bound from the SDK it is made over and, with logical calls, from each call's own
+// view. Its rows were recorded from the code before the reader moved to the SDK's request call, as the rows above were: what the
+// transport saw, the doors and logical calls each read was opened and ended in, the answer the reader handed back, and each refusal.
+const PAGE_TWO = `${ORG}/api/data/v9.0/accounts?$select=name&$skiptoken=%3Ccookie%20page%3D%222%22%2F%3E`;
+// A transport that answers a first page with a link to a second, and the second with none.
+const pagingTransport = (trail) => {
+  const t = recordingTransport(trail);
+  return { ...t, get: (url, options) => t.get(url, options).then(() => ({ status: 200, headers: { 'content-type': 'application/json' }, body: url.includes('skiptoken') ? { value: [{ name: 'b' }] } : { value: [{ name: 'a' }], '@odata.nextLink': PAGE_TWO } })) };
+};
+const READER_ROWS = [
+  ['get, plain', (r) => r.get('/accounts?$select=name&$filter=name%20eq%20%27a%27')],
+  ['get, metadata', (r) => r.get("/EntityDefinitions(LogicalName='account')/Attributes?$select=LogicalName")],
+  ['get with Prefer', (r) => r.get('/RelationshipDefinitions?$select=SchemaName', { headers: { Prefer: 'odata.include-annotations="*"' } })],
+  ['get, page size', (r) => r.get('/savedqueries?$select=name', { headers: { Prefer: 'odata.maxpagesize=50' } })],
+  ['get, scoped', (r) => r.get('/workflows?$select=name', withRequestScope({}, { [FACET]: 'read' }))],
+  ['get, a "#" in the path', (r) => r.get(`${LOOKUP}#east.js%27`)],
+  ['get, the caller\'s Consistency', (r) => r.get('/accounts', { headers: { Consistency: 'Eventual' } })],
+  ['getAbsolute, next page', (r) => r.getAbsolute(PAGE_TWO)],
+  ['getAbsolute, an explicit default port', (r) => r.getAbsolute(`${ORG}:443${NEXT}`)],
+  ['getAbsolute, another origin (refused)', (r) => r.getAbsolute(`https://fabrikam.example.org${NEXT}`)],
+  ['getAbsolute, malformed (refused)', (r) => r.getAbsolute('not a url')],
+  ['apiUrl', (r) => r.apiUrl('accounts')],
+  ['a write is no member', (r) => typeof r.post],
+  ['chain: two pages', async (r) => { const c = r.chain(); const one = await c.get('/accounts?$select=name'); const two = await c.getAbsolute(one.body['@odata.nextLink']); return [one, two, c.apiUrl('/accounts')]; }, { transport: pagingTransport }],
+  ['two pages, not chained', async (r) => { const one = await r.get('/accounts?$select=name'); return [one, await r.getAbsolute(one.body['@odata.nextLink'])]; }, { transport: pagingTransport }],
+];
+const readerError = (code, message) => Object.assign(new Error(message), { code });
+
+// One reader row on a fresh SDK: without logical calls (`calls` null: every read through the SDK itself), or with them (each read
+// opened as a logical call whose SDK is a view of its own, as the session root's are), on a gated SDK or not.
+async function readerRowOf(call, { transport = recordingTransport, calls = false, gated = false } = {}) {
+  const { readOnlyFacade } = require('../transport/read-only-session.js');
+  const trail = [];
+  const events = [];
+  const entry = {
+    open(verb) {
+      events.push(`open ${verb}`);
+      return { send: (fn) => { events.push('send'); return fn(); }, close: () => events.push('close') };
+    },
+  };
+  const sdk = makeSdk(transport(trail), { solutionUniqueName: 'ContosoCore', ...(gated ? { callEntryOf: () => entry } : {}) });
+  const viewOf = () => sdk.withTransport((t) => ({ ...t, get: (...a) => { events.push('view get'); return t.get(...a); } }));
+  let n = 0;
+  const logical = calls ? { open: () => { const id = n += 1; events.push(`call ${id}`); return { sdk: viewOf(), end: (verdict) => events.push(`end ${id} ${verdict}`) }; } } : null;
+  const { facade, settled } = readOnlyFacade(calls ? viewOf() : sdk, { makeError: readerError, calls: logical });
+  let thrown = null;
+  let answer;
+  try { answer = call(facade.dataverse); } catch (e) { thrown = e; }
+  let value = null;
+  const error = thrown || await Promise.resolve(answer).then((v) => { value = v; return null; }, (e) => e);
+  await settled();
+  await sdk.dispose();
+  return { trail, events, answer: value === undefined ? null : JSON.parse(JSON.stringify(value)), error: errorOf(error), synchronous: thrown !== null };
+}
+
+async function readerTrails() {
+  const out = {};
+  for (const [mode, options] of [['plain', {}], ['logical calls', { calls: true }], ['logical calls, gated', { calls: true, gated: true }]]) {
+    out[mode] = {};
+    for (const [name, call, extra] of READER_ROWS) out[mode][name] = await readerRowOf(call, { ...options, ...extra });
+  }
+  return out;
+}
+
+const READER_FIXTURE = path.join(__dirname, 'fixtures', 'dataverse-request-wire-read-only.json');
+
+test('a read-only session\'s reader reaches the transport as pinned', { skip }, async () => {
+  const got = await readerTrails();
+  if (process.env.MODEL_APPS_RECORD_WIRE_PIN === '1') fs.writeFileSync(READER_FIXTURE, `${JSON.stringify(got, null, 1)}\n`);
+  assert.deepEqual(got, JSON.parse(fs.readFileSync(READER_FIXTURE, 'utf8')));
 });
 
 module.exports = { trailsOf, pinned };
