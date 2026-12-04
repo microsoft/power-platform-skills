@@ -71,16 +71,9 @@ const { verifyReaderHost, nodeVerifyEnvironment } = require('./host/verify-node.
 const { verifyDeployment: runVerification, inspectComponents: inspectWith } = require('../engine/verify/verify-run.js');
 const { VERIFY_USAGE, VERIFY_FLAGS, renderVerification } = require('../engine/verify/verify-console.js');
 // What the reader takes from this command's own bindings, as they are: the translation export (taken as this entry loads) and the declared
-// artifacts' readers (each lazy group loaded at its first call). The reader calls each bare, as this file called them. The modules a check
-// needs only when it runs — the configuration kinds (and their protected identity), the URL parser of the command-state read, the ambient
-// theme read — are loaded through this command's own require, at that check, as they always were.
-const readerHost = verifyReaderHost({
-  readTranslationLabels, readLiveForm, readLiveDashboard, readLiveRule, readLiveBpf,
-  loadConfigurationArtifacts: () => require('./lib/configuration-artifacts.js'),
-  loadConfigurationProtected: () => require('./lib/configuration-protected.js'),
-  loadContractHost: () => require('./lib/contract-host.js'),
-  loadAppThemeReads: () => require('./lib/app-theme-reads.js'),
-});
+// artifacts' readers (each lazy group loaded at its first call). The reader calls each bare, as this file called them. A module a check needs only when it runs (configuration kinds and their protected identity, the command-state URL parser, the ambient theme read) is loaded through this command's own require, at that check, as it always was.
+const readerHost = verifyReaderHost({ readTranslationLabels, readLiveForm, readLiveDashboard, readLiveRule, readLiveBpf, loadConfigurationArtifacts: () => require('./lib/configuration-artifacts.js'),
+  loadConfigurationProtected: () => require('./lib/configuration-protected.js'), loadContractHost: () => require('./lib/contract-host.js'), loadAppThemeReads: () => require('./lib/app-theme-reads.js') });
 
 // The environment port of the engine's app.verify (engine/contract/app-verify-ports.js) over what this command took from its modules, as it took
 // them: its path module, the HTTP client and transport, the throwaway SDK workspaces (an SDK never on the app folder's own `.maker-workspace`: host/verify-node.js
@@ -122,8 +115,7 @@ async function main() {
   const argv = process.argv.slice(2);
   const { positional, flags } = parseArgs(argv);
   const USAGE = VERIFY_USAGE;
-  // Reject an unknown or value-less flag before any network work (engine/verify/verify-console.js VERIFY_FLAGS says why). The validator is
-  // handed fresh arrays of its own, as it always was, never the engine's frozen table.
+  // Reject an unknown or value-less flag before any network work (engine/verify/verify-console.js VERIFY_FLAGS says why). The validator is handed fresh arrays of its own, as it always was, never the engine's frozen table.
   const flagError = validateFlags(argv, { known: [...VERIFY_FLAGS.known], needValue: [...VERIFY_FLAGS.needValue] });
   if (flagError) {
     makeWritesBlocking(process.stdout, process.stderr);
@@ -181,12 +173,10 @@ async function main() {
     // An implementation's own error is thrown again, to reach main().catch as it did before; a refusal by the engine as an Error naming its code.
     rethrow(envelope);
   }
-  const { report: r, components } = envelope.result;
   // The lines and the result JSON are engine/verify/verify-console.js's (renderVerification). The run's last writes: these lines, then the
-  // result and the exit, with no turn of the event loop between them — made blocking (lib/output-redaction.js). Each line is written as it
-  // is made: the stream and its `write` are looked up first, then the line is formatted and written, then the next.
+  // result and the exit, with no turn of the event loop between them — made blocking (lib/output-redaction.js). Each line is written as it is made: the stream and its `write` are looked up first, then the line is formatted and written, then the next.
   makeWritesBlocking(process.stdout, process.stderr);
-  const { ok, result } = renderVerification({ report: r, components, warnings }, (line) => process.stderr.write(line()));
+  const { ok, result } = renderVerification({ report: envelope.result.report, components: envelope.result.components, warnings }, (line) => process.stderr.write(line()));
   emitResult(ok, result, RESULT_AS_ASCII);
 }
 
