@@ -11,7 +11,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { makeGenpageSdk, pageFolderFiles, contentFingerprint } = require('../lib/genpage-sdk.js');
+const { makeGenpageSdk, pageFolderFiles, contentFingerprint } = require('../host/genpage-sdk.js');
 const { workspaceParent } = require('../lib/temp-workspace.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE: accountTable } = require('./helpers/fake-genpage-server.js');
 const { sha256 } = require('../../engine/support/hash.js');
@@ -414,7 +414,7 @@ test('REAL BUNDLE: a page made the way the maker lays it out is read as one — 
 // A caller turns the bytes of its file into text once (sourceText) and checks, hashes and sends that text. The backend used to normalize it again, so a
 // file that started with two byte order marks was sent with neither, and what the build recorded as deployed was not what the SDK stored.
 test('REAL BUNDLE: text that starts with a byte order mark is stored with it — create and update — because the one normalization already ran on the bytes', async () => {
-  const { sourceText } = require('../lib/genpage-sdk.js');
+  const { sourceText } = require('../host/genpage-sdk.js');
   const server = makeServer();
   await withBackend(server, async (genpage) => {
     const canonical = sourceText(Buffer.from(`\uFEFF\uFEFF${SOURCE}`, 'utf8'));

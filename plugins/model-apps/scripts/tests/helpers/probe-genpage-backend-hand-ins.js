@@ -12,7 +12,7 @@
 //               DIRECTLY through what the engine took of its ports (takePorts), with the replacement answering nothing: so a function
 //               no operation below reaches is still probed for the receiver the engine calls it with.
 //   accesses    Each member of a module the backend loads when an operation needs it (the maker SDK, the HTTP client, the CLI failure
-//               words, the app components) is turned into an accessor that records each read made from scripts/lib/genpage-sdk.js —
+//               words, the app components) is turned into an accessor that records each read made from scripts/host/genpage-sdk.js —
 //               the base read them there, in a destructuring at the operation; the binding reads them there for the engine — in order,
 //               per operation. A function read is answered by a strict replacement that records its receiver too.
 //
@@ -20,7 +20,7 @@
 //               (`bind`, `call`, `apply`, `name`, `length`) is read: the base only called them, so a host that reads one fails where the
 //               base ran.
 //
-// Only reads made from scripts/lib/genpage-sdk.js (or, once the logic moved, engine/features/app/genpage-backend.js) are recorded: a member the maker SDK itself reads of the HTTP client is not the
+// Only reads made from scripts/host/genpage-sdk.js (or, once the logic moved, engine/features/app/genpage-backend.js) are recorded: a member the maker SDK itself reads of the HTTP client is not the
 // backend's, and those modules may change for reasons of their own.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -60,7 +60,7 @@ const MOVES = require('./fold-switch.js').readMoves();
 const libFile = (spec) => { const file = path.resolve(LIB, spec); const rel = path.relative(ROOT, file).split(path.sep).join('/'); return fs.existsSync(file) || !MOVES.has(rel) ? file : path.join(ROOT, ...MOVES.get(rel).split('/')); };
 const resolveRow = (row) => (row.module.startsWith('node:') ? row.module : libFile(row.module));
 for (const row of TABLE.rows) {
-  if (row.from !== 'scripts/lib/genpage-sdk.js' || row.moment !== 'load' || row.receiver !== 'bare') continue;
+  if (row.from !== 'scripts/host/genpage-sdk.js' || row.moment !== 'load' || row.receiver !== 'bare') continue;
   const holder = require(resolveRow(row));
   const original = holder[row.name];
   if (typeof original !== 'function' || isClass(original)) continue;

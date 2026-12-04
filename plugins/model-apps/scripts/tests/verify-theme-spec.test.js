@@ -32,7 +32,7 @@ const { runEntry, TOKEN } = require('./helpers/reach-cli.js');
 const { seededNames, named } = require('./helpers/reach-ids.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
-const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
+const { makeGenpageSdk } = require('../host/genpage-sdk.js');
 const { verifySpec } = require('../host/verify-spec.js');
 const { readerFor, isolatedReaderFor } = require('../verify-model-app.js');
 

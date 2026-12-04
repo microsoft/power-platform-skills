@@ -18,14 +18,14 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
-const { makeAppComponentScope } = require('./app-component-scope.js');
-const { makeTempWorkspace } = require('./temp-workspace.js');
-const { withCause } = require('../host/retry-policy.js');
-const { mergeBindings } = require('../host/page-bindings.js');
+const { makeAppComponentScope } = require('../lib/app-component-scope.js');
+const { makeTempWorkspace } = require('../lib/temp-workspace.js');
+const { withCause } = require('./retry-policy.js');
+const { mergeBindings } = require('./page-bindings.js');
 // A caller-held page turn id: the complete request it is bound to (lib/page-turn-intent.js) and the caller's store of those bindings (lib/page-turn-store.js).
-const { normalizeTurnId, normalizeTurnRequest, hashEffectiveInputs, makeTurnRecord, validateTurnRecord, turnDifference } = require('./page-turn-intent.js');
-const { makeTurnBindingStore } = require('./page-turn-store.js');
-const { retiredCompilerRecord } = require('./genpage-compiler-identity.js');
+const { normalizeTurnId, normalizeTurnRequest, hashEffectiveInputs, makeTurnRecord, validateTurnRecord, turnDifference } = require('../lib/page-turn-intent.js');
+const { makeTurnBindingStore } = require('../lib/page-turn-store.js');
+const { retiredCompilerRecord } = require('../lib/genpage-compiler-identity.js');
 const { GUID_RE, enumerateGenPages, readServerPage, presentServerPage, readGenPage } = require('../../engine/read/genpage-view.js');
 const { createGenpageBackend } = require('../../engine/features/app/genpage-backend.js');
 const { genpageError, sourceText, dataSourcesOf, contentFingerprint } = require('../../engine/features/pages/content.js');
@@ -57,9 +57,9 @@ const backend = createGenpageBackend({
     retiredCompilerRecord: bare(retiredCompilerRecord), isDeepStrictEqual: bare(isDeepStrictEqual),
   },
   pageView: { enumerateGenPages: bare(enumerateGenPages), readServerPage: bare(readServerPage), presentServerPage: bare(presentServerPage), readGenPage: bare(readGenPage) },
-  compiler: { vendoredCompiler: () => require('./genpage-compiler-identity.js').vendoredCompiler(readVendorJson) },
+  compiler: { vendoredCompiler: () => require('../lib/genpage-compiler-identity.js').vendoredCompiler(readVendorJson) },
   modules: {
-    makerSdk: () => require('./maker-sdk.js'),
+    makerSdk: () => require('../lib/maker-sdk.js'),
     // These two answer an object of accessors, each reading its member of the module when the engine reads it: the engine destructures
     // what an operation needs where the base destructured the module (`const { collectionRows } = …`), so the module is loaded, and its
     // members read, at the same statement, the same ones in the same order — a member the operation does not use is never read. The
@@ -67,7 +67,7 @@ const backend = createGenpageBackend({
     // it, even if the module's exports are replaced meanwhile, and the next operation resolves the then-current one afresh. Each module is
     // held under a name of its own in this file: the leaf-alias ratchet follows it and counts a moved module's uses member by member.
     httpClient: () => {
-      const httpClientExports = require('./sdk-http-client.js');
+      const httpClientExports = require('../lib/sdk-http-client.js');
       return {
         get retryAfterMs() { return httpClientExports.retryAfterMs; },
         get batchRetryAfterMs() { return httpClientExports.batchRetryAfterMs; },
@@ -80,9 +80,9 @@ const backend = createGenpageBackend({
         get RETRY_AFTER_CAP_MS() { return httpClientExports.RETRY_AFTER_CAP_MS; },
       };
     },
-    cliFailure: () => require('./cli-failure.js'),
+    cliFailure: () => require('../lib/cli-failure.js'),
     appComponents: () => {
-      const appComponentsExports = require('../host/app-components.js');
+      const appComponentsExports = require('./app-components.js');
       return {
         get currentAppLayer() { return appComponentsExports.currentAppLayer; },
         get appComponentRows() { return appComponentsExports.appComponentRows; },

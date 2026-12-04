@@ -10,7 +10,7 @@ const assert = require('node:assert');
 const { typescriptProviderOptions, TYPESCRIPT_PROVIDER_INVALID } = require('../../engine/features/pages/typescript-provider.js');
 const { pageStructure } = require('../host/page-structure.js');
 const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
-const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
+const { makeGenpageSdk } = require('../host/genpage-sdk.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE } = require('./helpers/fake-genpage-server.js');
 
 const ts = loadVendoredTypeScript();

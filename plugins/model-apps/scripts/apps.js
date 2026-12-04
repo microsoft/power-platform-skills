@@ -166,7 +166,7 @@ const { lazyFunctions } = require('../engine/support/lazy-functions.js');
 // process, at the moment the script took it with the title decoder (one lazy group, read when the first page title was decoded): before
 // a derived name's random suffix is drawn — the create's port takes it there, a named page or not (scripts/host/app-create-node.js).
 let pageBackendFactory = null;
-const takePageBackend = () => pageBackendFactory || (pageBackendFactory = require('./lib/genpage-sdk.js').makeGenpageSdk);
+const takePageBackend = () => pageBackendFactory || (pageBackendFactory = require('./host/genpage-sdk.js').makeGenpageSdk);
 const { createNodeEngine } = lazyFunctions(() => require('./host/engine-node-core.js'));
 const { failure, uniqueNameOf } = lazyFunctions(() => require('../engine/features/app/app-create.js'));
 

@@ -25,7 +25,7 @@
 
 const path = require('node:path');
 const { parseArgs, validateFlags, emitResult } = require('./lib/dataverse-auth.js');
-const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { makeGenpageSdk } = lazyFunctions(() => require('./lib/genpage-sdk.js'));
+const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { makeGenpageSdk } = lazyFunctions(() => require('./host/genpage-sdk.js'));
 const { nodeTransport } = require('./host/node-transport.js');
 const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
 const { writeFileSafe } = require('./lib/safe-fs.js');

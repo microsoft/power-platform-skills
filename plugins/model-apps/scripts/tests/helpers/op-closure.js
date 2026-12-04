@@ -462,7 +462,7 @@ const OPS_PROFILE = {
   factories: {
     'scripts/lib/maker-sdk.js': ['createMakerSdk', 'createNodeWorkspaceStorage'],
     'scripts/lib/sdk-http-client.js': ['createAzHttpClient'],
-    'scripts/lib/genpage-sdk.js': ['makeGenpageSdk'],
+    'scripts/host/genpage-sdk.js': ['makeGenpageSdk'],
     'scripts/host/node-transport.js': ['nodeTransport'],
   },
   entries: [

@@ -11,7 +11,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { pageFolderFiles } = require('../lib/genpage-sdk.js');
+const { pageFolderFiles } = require('../host/genpage-sdk.js');
 const { pageHash } = require('../host/genpage-base.js');
 
 const PLUGIN = path.join(__dirname, '..', '..');

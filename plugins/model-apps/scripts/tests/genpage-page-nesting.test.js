@@ -7,7 +7,7 @@
 require('./helpers/own-temp-folder.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { makeGenpageSdk, writeOutcome, PRE_WRITE_REFUSALS } = require('../lib/genpage-sdk.js');
+const { makeGenpageSdk, writeOutcome, PRE_WRITE_REFUSALS } = require('../host/genpage-sdk.js');
 const { guardPageNesting, isStackOverflow, PAGE_NESTING_TOO_DEEP, PAGE_NESTING_MESSAGE } = require('../../engine/support/page-nesting.js');
 const { SdkError, createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
 const { pageStructure, pageStructureProblems } = require('../host/page-structure.js');

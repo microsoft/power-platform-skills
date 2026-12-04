@@ -12,7 +12,7 @@ const { fallbackUnlessCancelled } = require('../../engine/gates/build-ports.js')
 // Called through the module at each call, not destructured: a reference taken at load would keep whatever `makeGenpageSdk` was when
 // this file was first required, so a test that replaces it on the module (tests/build-command-order.test.js) would see its calls only
 // if it happened to load this file, and every later test would keep the first test's replacement.
-const genpage = require('../lib/genpage-sdk.js');
+const genpage = require('./genpage-sdk.js');
 const { isolatedReaderFor } = require('../verify-model-app.js');
 const { postPlannedVariableValue, DELETE_CODE, NOT_FOUND_CODE, readDefaultConfigurationRow: defaultRowRead } = require('../lib/configuration-create-bindings.js');
 const { readLocalCreateState: localCreateState } = require('../../engine/managed/creates-local.js');

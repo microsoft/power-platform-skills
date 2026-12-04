@@ -535,7 +535,7 @@ test('a reach marker that names the wrong producer or witness fails', { skip }, 
   assert.throws(() => reach.reachId('C.configuration-create-writer.flat-rule-and-condition'), /is not <family>/);
   // A changed page is the backend's update, not a second create; the build's own page list is not the verify's existence read.
   assert.throws(() => proveMarker({ ...marker('page.backend.create'), scenario: 'build/page-changed' }), /0 witnessed sends/);
-  // While folding, a split module's halves read alike in a recording ('<split:scripts/lib/genpage-sdk.js>'): the scope's function
+  // While folding, a split module's halves read alike in a recording ('<split:scripts/host/genpage-sdk.js>'): the scope's function
   // still tells the create from the update, and the producer's own source line tells the half that holds it from the other.
   const pageCreate = marker('page.backend.create');
   assert.throws(() => proveMarker({ ...pageCreate, witness: { scope: { ...pageCreate.witness.scope, at: 'engine/features/app/genpage-backend.js#makeGenpageSdk.update' } } }), /0 witnessed sends/);

@@ -13,7 +13,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { generatedRuntimeTypes } = require('./helpers/generated-runtime-types.js');
 const { VERBS } = require('../genpage.js');
-const { pageFolderFiles } = require('../lib/genpage-sdk.js');
+const { pageFolderFiles } = require('../host/genpage-sdk.js');
 const { buildManifest } = require('../../engine/features/pages/manifest.js');
 
 const PLUGIN = path.join(__dirname, '..', '..');

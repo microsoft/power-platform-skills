@@ -84,7 +84,7 @@ const fileOf = (frame) => frame.split('#')[0];
 // split recorded in fold-moves/U03.json), so both spellings of the origin are the same file. The function must still be the same. The
 // integrator's strict run (MODEL_APPS_FOLD_STRICT=1) compares exactly, against recordings made after the cut.
 // A marker names a module where it lives now; the recording, read through the fold, names it as foldProvenance does (a recorded move
-// renamed, a recorded split's source or product as '<split:source>', e.g. scripts/lib/genpage-sdk.js, whose pure half went to
+// renamed, a recorded split's source or product as '<split:source>', e.g. scripts/host/genpage-sdk.js, whose pure half went to
 // engine/features/app/genpage-sdk.js). So the marker's path is folded the same way before it is compared; the function after '#'
 // is still compared exactly, and the producer's own source line still pins the file the marker names (exchangeOf).
 const fold = require('./fold-switch.js');

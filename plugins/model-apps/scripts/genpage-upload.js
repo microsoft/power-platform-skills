@@ -78,7 +78,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { parseArgs, validateFlags, emitResult } = require('./lib/dataverse-auth.js');
-const { makeGenpageSdk, readTurnRecord } = require('./lib/genpage-sdk.js');
+const { makeGenpageSdk, readTurnRecord } = require('./host/genpage-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { appTurnStore } = require('./lib/page-turn-store.js');
 const { withStandalonePagesLease } = require('./host/standalone-page-lease.js');

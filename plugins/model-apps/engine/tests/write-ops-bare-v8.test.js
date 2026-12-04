@@ -249,7 +249,7 @@ for (const [pin, app, lookups] of [['fake/settings', undefined, Array(7).fill('s
     await judge(['read manifest.json', 'read manifest.json', 'write manifest.json']);
   });
 }
-// page.sharedCheck: the scan of every app's navigation is the page backend's (scripts/lib/genpage-sdk.js sharedWith), which is not
+// page.sharedCheck: the scan of every app's navigation is the page backend's (scripts/host/genpage-sdk.js sharedWith), which is not
 // in the engine yet, so no HTTP of it can be set beside the command line's here — and the command line's pins reach no scan (the
 // page backend takes its token through its own client, which no fake answers). The proof is at the port: in the bare realm, over an
 // in-memory scan, the operation makes the same port calls and answers the same envelope as on Node for the same input, under both

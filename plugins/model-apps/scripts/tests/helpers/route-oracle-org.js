@@ -591,7 +591,7 @@ const REACH_WITNESS = Object.freeze({
 // factory. Apart from REACH_WITNESS, so the recordings that opt into that one record exactly as before.
 const PAGE_WITNESS = Object.freeze({
   ...REACH_WITNESS,
-  modules: [...REACH_WITNESS.modules, { file: 'scripts/lib/genpage-sdk.js', exports: [{ name: 'makeGenpageSdk', returns: ['create', 'update', 'read', 'enumerateEnv'] }] }],
+  modules: [...REACH_WITNESS.modules, { file: 'scripts/host/genpage-sdk.js', exports: [{ name: 'makeGenpageSdk', returns: ['create', 'update', 'read', 'enumerateEnv'] }] }],
   sdk: [...REACH_WITNESS.sdk, 'publishArtifact', 'fetchArtifact'],
 });
 

@@ -59,7 +59,7 @@ const { readLiveBpf } = lazyFunctions(() => require('./host/declared-bpf-io.js')
 const { appUniqueName } = require('../engine/contract/app-unique-name.js');
 const { enginePluginVersion, ownVersionWords } = lazyFunctions(() => require('./host/app-spec.js'));
 const { createNodeVerifyEngine, ownVerifyCheck, rethrow } = require('./host/engine-node-core.js'); const { heldRequest } = require('./host/engine-node-core.js'); /* this command's check, handed to the host once as this entry is first evaluated; the host calls that binding, never the export (ownVerifyCheck) */ const ownCheck = ownVerifyCheck(module, verifyDeployment);
-const { makeGenpageSdk } = lazyFunctions(() => require('./lib/genpage-sdk.js'));
+const { makeGenpageSdk } = lazyFunctions(() => require('./host/genpage-sdk.js'));
 const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
 const { assertSafeOutputDir } = require('./lib/safe-fs.js');
 // The app's id and the ids of the roles associated with it live in engine/features/app/app-roles.js: the design document reads the same relationship. Still exported from here.

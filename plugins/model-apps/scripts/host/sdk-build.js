@@ -67,7 +67,7 @@ const { createCallInputs } = require('../../engine/build/writer/call-inputs.js')
 // The entry and its run took the receipt guard (the entry) and the runtime and its sweep (the run) when they loaded, so these are taken
 // here, as the writer loads, for the same reason (nodeWriterDefaults configuration).
 const { reconcileDeclaredForm } = require('../lib/form-layout-reconcile.js');
-require('../lib/genpage-sdk.js');
+require('./genpage-sdk.js');
 // Taken where the writer's retained paths take them too (build-writer/taken-at-load.js): the first to load decides for the process.
 const { takeAtLoad } = require('./build-writer/taken-at-load.js');
 const assertConfigurationCreatesClear = takeAtLoad('assertConfigurationCreatesClear', require('../lib/configuration-create-guard.js').assertConfigurationCreatesClear);
@@ -121,7 +121,7 @@ const bare = (fn) => fn.bind(undefined);
 const nodeWriterDefaults = Object.freeze({
   publicationBarrier: createPublicationBarrier,
   commandStateObserver: createCommandStatePublicationObserver,
-  genpageSdk: (...args) => require('../lib/genpage-sdk.js').makeGenpageSdk(...args),
+  genpageSdk: (...args) => require('./genpage-sdk.js').makeGenpageSdk(...args),
   themeRun: (...args) => require('../lib/app-theme-reads.js').ambientThemeRunFor(...args),
   // Every forwarder hands on every argument it is given, as many as it was given, and calls the export as the part's own call of it
   // did: a bare function (`this` undefined) where the part destructured it, a method of its module where the part called it there.

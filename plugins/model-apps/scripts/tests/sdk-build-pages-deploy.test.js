@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { runSdkBuild: runBuild, appUniqueName } = require('../host/sdk-build.js');
-const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
+const { makeGenpageSdk } = require('../host/genpage-sdk.js');
 const { FakeSdk, connectionError, sdkError } = require('./helpers/fake-genpage-sdk.js');
 // The page backend double these tests hand the build is named `genpageCli` throughout — what it stood in for until pages went through the SDK
 // (lib/genpage-sdk.js) — and the build takes it as `genpage`.
@@ -1521,7 +1521,7 @@ test('deploy: an UPDATE that answers with a different page id halts the build �
 test('deploy: the backend the pages phase makes for itself is disposed when the phase ends, finishing or halting — and a lent one is left to its owner', async (t) => {
   const made = [];
   const genpageModule = {
-    ...require('../lib/genpage-sdk.js'),
+    ...require('../host/genpage-sdk.js'),
     makeGenpageSdk: (url) => {
       assert.strictEqual(url, 'https://x');
       const backend = { ...mockGenpageCli(), disposed: 0, dispose() { this.disposed += 1; } };
@@ -1531,7 +1531,7 @@ test('deploy: the backend the pages phase makes for itself is disposed when the 
   };
   // The build makes its backend with the composition's maker, which looks lib/genpage-sdk.js makeGenpageSdk up each time it makes one
   // (sdk-build.js nodeWriterDefaults.genpageSdk), so the stand-in is put on that module for this test.
-  t.mock.method(require('../lib/genpage-sdk.js'), 'makeGenpageSdk', genpageModule.makeGenpageSdk);
+  t.mock.method(require('../host/genpage-sdk.js'), 'makeGenpageSdk', genpageModule.makeGenpageSdk);
   const engine = { runSdkBuild: runBuild };
   for (const [what, options] of [['finishes', {}], ['halts', { malformed: true }]]) {
     const { appDir, spec } = makeTwoPageApp(options);
@@ -1557,12 +1557,12 @@ test('deploy: a workspace the build\'s own page backend could not remove is a wa
   const words = `the page workspace could not be removed, so page source may be left on disk: ${left[0]} — delete the folder by hand`;
   let leftOver = left;
   const genpageModule = {
-    ...require('../lib/genpage-sdk.js'),
+    ...require('../host/genpage-sdk.js'),
     makeGenpageSdk: () => ({ ...mockGenpageCli(), dispose: async () => ({ left: leftOver }) }),
   };
   // The build makes its backend with the composition's maker, which looks lib/genpage-sdk.js makeGenpageSdk up each time it makes one
   // (sdk-build.js nodeWriterDefaults.genpageSdk), so the stand-in is put on that module for this test.
-  t.mock.method(require('../lib/genpage-sdk.js'), 'makeGenpageSdk', genpageModule.makeGenpageSdk);
+  t.mock.method(require('../host/genpage-sdk.js'), 'makeGenpageSdk', genpageModule.makeGenpageSdk);
   const engine = { runSdkBuild: runBuild };
   for (const [what, options] of [['finishes', {}], ['halts', { malformed: true }]]) {
     const { appDir, spec } = makeTwoPageApp(options);
@@ -2993,7 +2993,7 @@ test('deploy: a record that cannot be saved is ONE warning — the pages are sti
 // hash of that content, and the record an earlier build made of a page it published was made when the build stated no lists: it is the hash of the content WITHOUT them. The page has not changed, and the first
 // rebuild after a download used to meet a hash it did not know and publish every such page again — one PublishXml of several seconds each. It must not: the page is neither written nor published, and its record is
 // renewed, so the build after it asks nothing more of the published copy. What stays as it was: a page the spec CHANGES is written and published, and so is one whose published copy does not hold the lists.
-const { contentFingerprint } = require('../lib/genpage-sdk.js');
+const { contentFingerprint } = require('../host/genpage-sdk.js');
 const HELD_WEATHER = { logicalName: 'contoso_msnweather', connectorId: '/providers/Microsoft.PowerApps/apis/shared_msnweather', dataset: '', operations: ['CurrentWeather'] };
 const HELD_APPROVE = { name: 'contoso_ApproveOrder', isFunction: false, boundEntityLogicalName: 'contoso_item', displayName: 'Approve order', parameterKinds: { Comment: 'String' } };
 const STATED_LISTS = { connectorBindings: [HELD_WEATHER], actionBindings: [HELD_APPROVE] };

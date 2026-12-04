@@ -11,7 +11,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
+const { makeGenpageSdk } = require('../host/genpage-sdk.js');
 const { CASES, runAll } = require('./helpers/genpage-body-cases.js');
 
 const FIXTURE = path.join(__dirname, 'fixtures', 'genpage-backend-bodies.json');

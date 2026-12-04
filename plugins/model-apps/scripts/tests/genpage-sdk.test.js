@@ -9,7 +9,7 @@ const assert = require('node:assert');
 const {
   makeGenpageSdk, sourceText, dataSourcesOf, unescapePacName, suppliedButBlank, promptTranscript, configJson, pageFolderFiles,
   genPagesOfSiteMap, writeOutcome, PRE_WRITE_REFUSALS, contentFingerprint,
-} = require('../lib/genpage-sdk.js');
+} = require('../host/genpage-sdk.js');
 const { FakeSdk, sdkError, connectionError } = require('./helpers/fake-genpage-sdk.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
@@ -578,7 +578,7 @@ test('update: after a throttle the next send is judged as any first send is — 
 // The SDK reports a refused request as a typed error that carries the status and the body of the answer, and not its headers — so the `Retry-After` of a throttle is lost on the way up. The backend listens to the answers of
 // the one request that writes a page (`postRaw`, the `$batch`) as they pass, and keeps the longest wait a refused one asked for; the client is otherwise left as it is.
 test('watchThrottles: the wait a refused $batch asks for is heard — in the answer\'s headers or in a refused part\'s own — and the answer is passed on as it came', async () => {
-  const { watchThrottles } = require('../lib/genpage-sdk.js');
+  const { watchThrottles } = require('../host/genpage-sdk.js');
   const NOW = Date.parse('2026-09-30T10:00:00Z');
   const multipart = (...operations) => ['--batchresponse_1', 'Content-Type: multipart/mixed; boundary=changesetresponse_1', '', ...operations.flatMap((operation) => ['--changesetresponse_1', 'Content-Type: application/http', '', operation, '']), '--changesetresponse_1--', '--batchresponse_1--', ''].join('\r\n');
   const cases = [
@@ -629,7 +629,7 @@ test('watchThrottles: the wait a refused $batch asks for is heard — in the ans
 // the parts with the parser the HTTP client reads the same envelopes with, and says what a COMPLETE answer proves: every part one refusal — a 400, 403 or 404, which no send can change, or a 429, which a later send can. An answer
 // that is cut off, mixes statuses, or reports a collision (409, 412) or an internal error (500) proves nothing about the change set, and is not heard: those stay unknown outcomes, read for before anything is sent again.
 test('watchThrottles: a COMPLETE refusal inside an HTTP 200 — every part a 400, 403, 404 or 429 — is heard with its status and its own Retry-After; a mixed, a cut-off or any other answer is not', async () => {
-  const { watchThrottles } = require('../lib/genpage-sdk.js');
+  const { watchThrottles } = require('../host/genpage-sdk.js');
   const URL = 'https://contoso.crm.dynamics.com/api/data/v9.0/$batch';
   const NOW = Date.parse('2026-09-30T10:00:00Z');
   const multipart = (...operations) => ['--batchresponse_1', 'Content-Type: multipart/mixed; boundary=changesetresponse_1', '', ...operations.flatMap((operation) => ['--changesetresponse_1', 'Content-Type: application/http', '', operation, '']), '--changesetresponse_1--', '--batchresponse_1--', ''].join('\r\n');
@@ -698,7 +698,7 @@ class PrivateStateClient {
   patchRaw(...args) { return this.#http.patchRaw(...args); }
 }
 function composedTransport(client, record = () => {}, refused) {
-  const { watchThrottles } = require('../lib/genpage-sdk.js');
+  const { watchThrottles } = require('../host/genpage-sdk.js');
   const { makeAppComponentScope } = require('../lib/app-component-scope.js');
   const { withVendoredCompiler } = require('../lib/maker-sdk.js');
   const guarded = withVendoredCompiler((options) => options)({ httpClient: makeAppComponentScope().wrap(watchThrottles(client, record, () => Date.parse('2026-09-30T10:00:00Z'), refused)) });

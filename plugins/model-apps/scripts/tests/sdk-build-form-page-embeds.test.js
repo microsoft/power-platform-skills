@@ -322,7 +322,7 @@ test('verify: a sitemap page a form also embeds needs both its navigation entry 
 // The build makes its own page backend when none is handed to it: the caller's provider reaches it as `typescript`, in the form given.
 test('build: the caller\'s TypeScript provider reaches the page backend the build makes, as `typescript`', async () => {
   const sdkBuildPath = require.resolve('../host/sdk-build.js');
-  const backendPath = require.resolve('../lib/genpage-sdk.js');
+  const backendPath = require.resolve('../host/genpage-sdk.js');
   const realExports = require(backendPath);
   const seen = [];
   const stop = Object.assign(new Error('stop after the backend is made'), { code: 'test-stop' });

@@ -11,7 +11,7 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
+const { makeGenpageSdk } = require('../host/genpage-sdk.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
 const { createPublicationBarrier, createWithholdAllBarrier } = require('../lib/publication-barrier.js');
 const { READER_CODES } = require('../../engine/build/apply-lease-ports.js');

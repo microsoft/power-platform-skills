@@ -619,7 +619,7 @@ test('the generated icon recovers by id inside the build retry loop without crea
 // resource of the app's fake. The page's identity is the manifest, the page list, and the workspace's creation receipts: what a run after an unconfirmed
 // manifest write does is proven here — it binds the page it created by its receipt, creates no second page, and writes the manifest again by id where its
 // published copy is not what the run wants, or keeps that copy where it is.
-const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
+const { makeGenpageSdk } = require('../host/genpage-sdk.js');
 const { FakeGenPageServer, ACCOUNT_TABLE } = require('./helpers/fake-genpage-server.js');
 const PAGE_CODE = "import * as React from 'react';\nexport default function Overview() { return <div>Overview</div>; }\n";
 const MANIFEST = 'contoso_publishreview_pagemanifest';

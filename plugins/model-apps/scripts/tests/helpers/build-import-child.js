@@ -24,7 +24,7 @@ const constructors = {
   'scripts/host/command-state-run.js': ['createCommandStatePublicationObserver'],
   'scripts/lib/maker-sdk.js': ['createMakerSdk', 'createNodeWorkspaceStorage'],
   'scripts/vendor/cds-maker-sdk.cjs': ['createMakerSdk', 'createNodeWorkspaceStorage'],
-  'scripts/lib/genpage-sdk.js': ['makeGenpageSdk'],
+  'scripts/host/genpage-sdk.js': ['makeGenpageSdk'],
   'scripts/lib/sdk-http-client.js': ['createAzHttpClient'],
   'scripts/host/node-transport.js': ['nodeTransport'],
   'engine/transport/throttle-budget.js': ['makeThrottleBudget'],

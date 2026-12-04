@@ -63,7 +63,7 @@ const { envTruthy } = require('./lib/interaction-mode.js');
 // standalone verifier runs). The sibling CLI is safe to require (it has a `require.main` guard).
 const { verifySpec } = lazyFunctions(() => require('./host/verify-spec.js'));
 const { readerFor } = require('./verify-model-app.js');
-const { makeGenpageSdk } = lazyFunctions(() => require('./lib/genpage-sdk.js'));
+const { makeGenpageSdk } = lazyFunctions(() => require('./host/genpage-sdk.js'));
 const { engineBuildDeps } = require('./host/engine-build-deps.js');
 const { createPassthroughCreates } = require('./lib/creates-passthrough.js');
 // The configuration kinds (lib/configuration-artifacts.js): the --authorize tokens they claim, the --deployment-settings bindings, the

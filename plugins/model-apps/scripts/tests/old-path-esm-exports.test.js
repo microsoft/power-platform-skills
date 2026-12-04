@@ -61,7 +61,7 @@ const RELEASED = {
   'scripts/lib/connection-inventory-refusals.js': ['inventoryRefusal', 'isInventoryRefusal'],
   'scripts/host/publication-pin-screen.js': ['answerTo', 'bodyText', 'headerValue', 'isBatchPath', 'isReadMethod', 'pathnameOf', 'pinPathOf', 'screenPinnedBatch', 'screenPinnedWrite'],
   'scripts/host/withhold-all-batch.js': ['MAX_BATCH_PARTS', 'MAX_BATCH_TEXT', 'MAX_XML_ELEMENTS', 'screenWithheldAll'],
-  'scripts/lib/genpage-sdk.js': ['GUID_RE', 'PRE_WRITE_REFUSALS', 'configJson', 'contentFingerprint', 'dataSourcesOf', 'describeDivergence', 'draftOf', 'entityTablesOfSiteMap',
+  'scripts/host/genpage-sdk.js': ['GUID_RE', 'PRE_WRITE_REFUSALS', 'configJson', 'contentFingerprint', 'dataSourcesOf', 'describeDivergence', 'draftOf', 'entityTablesOfSiteMap',
     'genPagesOfSiteMap', 'genpageError', 'holdsWhatWasSent', 'makeGenpageSdk', 'makeTurnBindingStore', 'missingTableOf', 'normalizeTurnId', 'pageFolderFiles', 'promptTranscript',
     'readTurnRecord', 'sourceText', 'suppliedButBlank', 'unescapePacName', 'watchThrottles', 'writeOutcome'],
   'scripts/lib/app-component-scope.js': ['makeAppComponentScope'],
@@ -272,7 +272,7 @@ const SHAPES = {
   'scripts/host/build-writer/run.js': { runSdkBuildPhases: '8/call/runSdkBuildPhases' },
   'scripts/host/build-writer/steps.js': { BUILD_STEPS: 'object', driveBuildSteps: '3/call/driveBuildSteps' },
   'scripts/lib/build-writer/run-feature-state.js': { setupFeatureState: '1/new/setupFeatureState' },
-  'scripts/lib/genpage-sdk.js': {
+  'scripts/host/genpage-sdk.js': {
     GUID_RE: 'object', PRE_WRITE_REFUSALS: 'object', configJson: '1/new/configJson', contentFingerprint: '1/new/contentFingerprint', dataSourcesOf: '1/new/dataSourcesOf',
     describeDivergence: '2/new/describeDivergence', draftOf: '1/new/draftOf', entityTablesOfSiteMap: '1/new/entityTablesOfSiteMap', genPagesOfSiteMap: '1/new/genPagesOfSiteMap',
     genpageError: '1/new/genpageError', holdsWhatWasSent: '2/new/holdsWhatWasSent', makeGenpageSdk: '1/new/makeGenpageSdk', makeTurnBindingStore: '1/call/makeTurnBindingStore',
@@ -376,7 +376,7 @@ const ASYNC = {
   'scripts/host/build-writer/run.js': ['runSdkBuildPhases'],
   'scripts/host/build-writer/steps.js': ['driveBuildSteps'],
   'scripts/lib/build-writer/run-feature-state.js': [],
-  'scripts/lib/genpage-sdk.js': ['readTurnRecord'],
+  'scripts/host/genpage-sdk.js': ['readTurnRecord'],
   'scripts/lib/app-component-scope.js': [],
   'scripts/lib/configuration-transport.js': [],
   'scripts/lib/app-theme-reads.js': ['assertThemeIdentityConstraint', 'readThemeSettingIdentity'],

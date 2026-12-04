@@ -1047,7 +1047,7 @@ test('on the engine route page work needs the lease\'s page backend: an existing
   const { fresh } = require('./helpers/build-reach.js');
   const { inOwnFolder } = require('./helpers/own-app-folder.js');
   let ambient = 0;
-  t.mock.method(require('../lib/genpage-sdk.js'), 'makeGenpageSdk', () => { ambient += 1; throw new Error('a page backend was made over the environment'); });
+  t.mock.method(require('../host/genpage-sdk.js'), 'makeGenpageSdk', () => { ambient += 1; throw new Error('a page backend was made over the environment'); });
   const refusal = (e) => e.code === BUILD_ENTRY_CODES.REFUSED && /page backend/.test(e.message);
   let disposals = 0;
   const backend = Object.freeze({ enumerateEnv: async () => ({ ok: true, pages: [] }), dispose: async () => { disposals += 1; return {}; } });

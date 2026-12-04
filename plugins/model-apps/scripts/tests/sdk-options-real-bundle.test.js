@@ -224,7 +224,7 @@ test('SDK options: fetchArtifact, enrichDefaultViews, queryRecords and findTable
 // it, and its four file downloads are held at a gate that opens when all four are in flight at once — or after a second, so an SDK that
 // sends them one by one is measured (as one in flight at a time) instead of hanging.
 test('SDK option effects: the page backend\'s readConcurrency overlaps a page\'s file downloads (four in flight at once)', async () => {
-  const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
+  const { makeGenpageSdk } = require('../host/genpage-sdk.js');
   const org = createLifecycleOrg();
   await seedForeignWork(org);
   const FILE_DOWNLOAD = /\/uxagentprojectfiles\([^)]*\)\/filecontent/;

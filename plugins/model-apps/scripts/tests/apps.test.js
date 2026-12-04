@@ -158,7 +158,7 @@ async function run(argv, w = world(), hooks = {}, deps = {}) {
     // in order with the rest. `disposals` counts how often it was disposed, and `backends` how often one was made, with the options it was made with.
     './lib/genpage-sdk.js': {
       // A pure function of a stored name, not part of the backend: the real one.
-      unescapePacName: require('../lib/genpage-sdk.js').unescapePacName,
+      unescapePacName: require('../host/genpage-sdk.js').unescapePacName,
       makeGenpageSdk: (env, backendDeps) => {
         backends.push({ env, deps: backendDeps });
         return {

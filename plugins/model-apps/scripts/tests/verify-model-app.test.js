@@ -371,7 +371,7 @@ function loadVerifyCli({ parseResult, verifyResult = { ok: true, checks: [], mis
     if (id === '../engine/contract/odata.js') {
       return { odataLit: (value) => String(value).replace(/'/g, "''") };
     }
-    if (id === './lib/genpage-sdk.js') {
+    if (id === './host/genpage-sdk.js') {
       // The page backend the CLI makes: what it was made for and what it was given are recorded, so a test can tell that it works in a workspace of its
       // own (it is lent no SDK) through the run's own HTTP client, and that it is disposed before the result is printed.
       return {

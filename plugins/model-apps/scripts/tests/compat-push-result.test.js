@@ -21,7 +21,7 @@ const { createPushResultAdapter, answersTypedOutcomes, BY_VALUE_CODES } = requir
 const { retryPolicyFor, RETRY } = require('../host/retry-policy.js');
 const { pushFailed, requireSuccessfulPush } = require('../host/push-outcome.js');
 const { partialEnrichment } = require('../../engine/features/views/default-view-enrichment.js');
-const { writeOutcome } = require('../lib/genpage-sdk.js');
+const { writeOutcome } = require('../host/genpage-sdk.js');
 
 const A = createPushResultAdapter(V2, { typed: true });
 const ID = '00000000-0000-0000-0000-0000000000aa';

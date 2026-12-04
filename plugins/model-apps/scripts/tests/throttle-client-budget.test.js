@@ -10,7 +10,7 @@ const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
 const { withPlanHostMakerSdk } = require('./helpers/plan-host-maker-sdk.js');
 const { FakeGenPageServer, INSTANCE } = require('./helpers/fake-genpage-server.js');
-const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
+const { makeGenpageSdk } = require('../host/genpage-sdk.js');
 const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
 
 const scriptsDir = path.join(__dirname, '..');

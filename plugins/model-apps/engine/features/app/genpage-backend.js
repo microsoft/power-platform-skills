@@ -38,7 +38,7 @@
 // only when every send it made is accounted for (see `open` in create and the loop in update).
 // This file is the backend's logic with nothing of the host in it: no Node built-in, no Buffer, timer, clock or random source of its
 // own, and no state shared by two backends. What it reaches outside itself is handed in once, by the host that makes it
-// (scripts/lib/genpage-sdk.js on Node), and taken with takePorts when the backend is made:
+// (scripts/host/genpage-sdk.js on Node), and taken with takePorts when the backend is made:
 //   library   the Node bindings it took when it loaded: the app component limit, the throwaway workspace folder, the page turn intent
 //             and its compiler identity, the binding lists' merge, `withCause`, and isDeepStrictEqual
 //   pageView  the server reads of a page (engine/read/genpage-view.js, which a feature module may not require)

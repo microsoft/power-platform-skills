@@ -438,7 +438,7 @@ test('a help, a dry run and an apply load every module they loaded before, in th
   const MOVED_WITH_THE_PAGES_PART = new Set(['writer/pages.js', 'engine/support/left-on-disk.js', 'engine/features/app/form-page-embeds.js',
     'engine/contract/phase-diff.js', 'engine/features/pages/solution.js']);
   const HANDED_SETTLEMENT_BINDINGS = new Set(['scripts/lib/form-layout-reconcile.js', 'engine/managed/bound-runner.js', 'writer/dashboards.js']);
-  const MOVED_WITH_THE_TAIL = new Set(['writer/entry.js', 'writer/command-states.js', 'writer/run.js', 'scripts/lib/genpage-sdk.js',
+  const MOVED_WITH_THE_TAIL = new Set(['writer/entry.js', 'writer/command-states.js', 'writer/run.js', 'scripts/host/genpage-sdk.js',
     'engine/transport/workspace-storage-guard.js', 'scripts/lib/app-component-scope.js', 'scripts/host/page-bindings.js',
     'engine/support/page-nesting.js', 'engine/features/pages/typed-push.js', 'engine/features/forms/page-reference-guard.js',
     'engine/managed/systemform-inventory.js', 'scripts/lib/page-turn-intent.js', 'engine/features/pages/page-turn-intent.js',
@@ -497,7 +497,7 @@ test('a help, a dry run and an apply load every module they loaded before, in th
     }
     assert.ok(at('writer/command-states.js') > 0, `${what}: the writer was loaded (control)`);
     assert.equal(at('scripts/lib/connection-inventory-refusals.js'), -1, `${what}: the refusal brand was not loaded`);
-    assert.ok(at('scripts/lib/genpage-sdk.js') > 0 && at('scripts/lib/genpage-sdk.js') < at('scripts/lib/publication-barrier.js'), `${what}: the page backend's module before the barrier`);
+    assert.ok(at('scripts/host/genpage-sdk.js') > 0 && at('scripts/host/genpage-sdk.js') < at('scripts/lib/publication-barrier.js'), `${what}: the page backend's module before the barrier`);
     assert.ok(at('scripts/lib/publication-barrier.js') < at('scripts/host/command-state-run.js'), `${what}: the barrier before the command states`);
     // The theme's reads are the policy (engine/features/app/app-theme-reads.js) or its Node binding (lib/app-theme-reads.js): the engine
     // route's lease ports take the policy's runs from the policy itself, so its apply loads the policy and not, through them, the binding.

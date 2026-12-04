@@ -40,7 +40,7 @@ const bare = (load, name) => (...args) => {
   const fn = load()[name];
   return fn(...args);
 };
-const sdk = () => require('../lib/genpage-sdk.js');
+const sdk = () => require('./genpage-sdk.js');
 const safe = () => require('../lib/safe-fs.js');
 function nodeHands() {
   return {

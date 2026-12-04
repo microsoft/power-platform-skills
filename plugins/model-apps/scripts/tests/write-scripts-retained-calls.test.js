@@ -174,7 +174,7 @@ test('provision-entities.js provisionEntities: the provisioning core is the one 
 // reaches the factory the run was going to use too late: the create reads the pages' views through the original and makes a draft app.
 // The page with no name of its own (its title is its id) is taken the same way.
 test('createApp: the page backend factory is the one lib/genpage-sdk.js exported before the unique name\'s suffix was drawn, a named page or not', async () => {
-  const genpage = require('../lib/genpage-sdk.js');
+  const genpage = require('../host/genpage-sdk.js');
   const original = genpage.makeGenpageSdk;
   const seen = {};
   for (const [label, name] of [['named', 'Overview'], ['no name', '']]) {

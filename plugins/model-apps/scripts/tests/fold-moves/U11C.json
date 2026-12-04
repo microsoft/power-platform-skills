@@ -139,6 +139,10 @@
     [
       "scripts/lib/web-resource-records.js",
       "scripts/host/web-resource-records.js"
+    ],
+    [
+      "scripts/lib/genpage-sdk.js",
+      "scripts/host/genpage-sdk.js"
     ]
   ]
 }

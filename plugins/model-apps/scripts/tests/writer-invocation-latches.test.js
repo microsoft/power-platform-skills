@@ -241,7 +241,7 @@ test('an attempt\'s default barrier is made by the maker its composition hands, 
 // lib/genpage-sdk.js makeGenpageSdk, looked up when called, with the part's arguments and its answer as they are.
 test('the composition hands a genpage SDK maker that forwards to lib/genpage-sdk.js makeGenpageSdk at each call', (t) => {
   assert.ok(Object.hasOwn(WRITER_DEFAULTS, 'genpageSdk'));
-  const genpage = require('../lib/genpage-sdk.js');
+  const genpage = require('../host/genpage-sdk.js');
   const made = Object.freeze({ made: true });
   const seen = [];
   t.mock.method(genpage, 'makeGenpageSdk', (...args) => { seen.push(args); return made; });

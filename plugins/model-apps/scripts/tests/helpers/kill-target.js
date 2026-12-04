@@ -92,7 +92,7 @@ async function main() {
       say(`refused ${error && error.code}`);
     }
   } else if (mode === 'pages') {
-    const { makeGenpageSdk } = require('../../lib/genpage-sdk.js');
+    const { makeGenpageSdk } = require('../../host/genpage-sdk.js');
     const never = () => new Promise(() => {});
     const genpage = makeGenpageSdk(args[0], { httpClient: { get: never, post: never, patch: never, delete: never } });
     genpage.enumerateEnv();
@@ -109,7 +109,7 @@ async function main() {
       if (folder && fs.existsSync(path.join(folder, 'manifest.json'))) { clearInterval(poll); clearTimeout(giveUp); say(`workspace ${folder}`); wait(); }
     }, 50);
   } else if (mode === 'pages-run') {
-    const { makeGenpageSdk } = require('../../lib/genpage-sdk.js');
+    const { makeGenpageSdk } = require('../../host/genpage-sdk.js');
     const { FakeGenPageServer } = require('./fake-genpage-server.js');
     const genpage = makeGenpageSdk(args[0], { httpClient: new FakeGenPageServer().http() });
     const listed = await genpage.enumerateEnv();

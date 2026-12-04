@@ -1,5 +1,5 @@
 'use strict';
-// What compiles a page is part of what a page turn binds (scripts/lib/genpage-sdk.js turnCompilerOf): the same source compiled by another compiler is another write.
+// What compiles a page is part of what a page turn binds (scripts/host/genpage-sdk.js turnCompilerOf): the same source compiled by another compiler is another write.
 // The vendored compiler is the SDK the plugin runs on (scripts/lib/sdk-bundle.js: the v2 core and its Node adapters, which load the compiler) and the TypeScript
 // compiler, named by the hashes their committed provenance records (scripts/vendor/PROVENANCE.v2.json, vendor/typescript/PROVENANCE.json), read once per
 // process (the caller hands the reader, so this module does no I/O of its own). Read, never written in here, and never a literal: a rebuilt

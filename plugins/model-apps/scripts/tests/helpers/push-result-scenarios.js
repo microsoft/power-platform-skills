@@ -169,7 +169,7 @@ async function publishedThenMoved(bundle) {
 const PAGE_SOURCE = "import * as React from 'react';\nexport default function Page() { return <div>Hello</div>; }\n";
 function pageBackend(bundle) {
   const { FakeGenPageServer, ACCOUNT_TABLE } = require('./fake-genpage-server.js');
-  const { makeGenpageSdk } = require('../../lib/genpage-sdk.js');
+  const { makeGenpageSdk } = require('../../host/genpage-sdk.js');
   const server = new FakeGenPageServer();
   server.serveTable(ACCOUNT_TABLE);
   let fault = null;

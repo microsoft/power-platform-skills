@@ -31,7 +31,7 @@ function hostApplyCaptures() {
   const { openJournal } = lazyFunctions(() => require('./build-journal.js'));
   const { readBaseline, baselineForBuild, writeBaseline } = lazyFunctions(() => require('./deployed-baseline.js'));
   const { runChangedOnlyApply, resolveLiveIdentity } = lazyFunctions(() => require('./changed-only-flow.js'));
-  const { makeGenpageSdk } = lazyFunctions(() => require('../lib/genpage-sdk.js'));
+  const { makeGenpageSdk } = lazyFunctions(() => require('./genpage-sdk.js'));
   const { verifySpec } = lazyFunctions(() => require('./verify-spec.js'));
   const { probeWorkspaceBindingError } = require('./workspace-binding.js');
   const { engineBuildDeps } = require('./engine-build-deps.js');

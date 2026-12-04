@@ -73,7 +73,7 @@ const { createLifecycleHarness, seedForeignWork, kitchenSinkSpec } = require('./
 const { lifecycleSteps, editedSpec } = require('./lifecycle-trail-format.js');
 const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../../lib/maker-sdk.js');
-const { makeGenpageSdk } = require('../../lib/genpage-sdk.js');
+const { makeGenpageSdk } = require('../../host/genpage-sdk.js');
 const { buildModelApp, runBuildCommand } = require('./build-host-for-test.js');
 const { verifySpec } = require('../../host/verify-spec.js');
 // The App Spec binding and the version module it loads (plugin-version.js), loaded here outside every operation as verify-spec.js
