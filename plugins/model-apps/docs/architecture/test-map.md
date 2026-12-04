@@ -11,15 +11,15 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-658 stamped files; 488 older files carry no stamp yet.
+666 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 3 | 0 | 35 |
-| build | 124 | 38 | 8 | 19 | 23 | 212 |
+| build | 127 | 41 | 8 | 19 | 23 | 218 |
 | cli | 11 | 16 | 6 | 6 | 0 | 39 |
 | download | 19 | 8 | 0 | 3 | 3 | 33 |
-| engine-core | 64 | 10 | 4 | 1 | 7 | 86 |
+| engine-core | 66 | 10 | 4 | 1 | 7 | 88 |
 | features | 28 | 5 | 0 | 7 | 2 | 42 |
 | gates | 20 | 3 | 1 | 5 | 9 | 38 |
 | genpage | 19 | 3 | 0 | 5 | 0 | 27 |
@@ -107,6 +107,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/configuration-host-ports.test.js`
     - `scripts/tests/configuration-node-primitives.test.js`
     - `scripts/tests/configuration-recover-admission.test.js`
+    - `scripts/tests/configuration-recover-bare-v8-redaction.test.js`
+    - `scripts/tests/configuration-recover-bare-v8-sample.test.js`
+    - `scripts/tests/configuration-recover-bare-v8-switches.test.js`
     - `scripts/tests/configuration-recover-bare-v8.test.js`
     - `scripts/tests/create-draft-pins.test.js`
     - `scripts/tests/create-rate-limit-answer.test.js`
@@ -161,7 +164,10 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/configuration-foldb-pins.test.js`
     - `scripts/tests/configuration-foldb-recovery-defer-500.test.js`
     - `scripts/tests/configuration-foldb-recovery.test.js`
+    - `scripts/tests/configuration-recover-dispatch-redaction.test.js`
+    - `scripts/tests/configuration-recover-dispatch-switches.test.js`
     - `scripts/tests/configuration-recover-dispatch.test.js`
+    - `scripts/tests/configuration-recovery-pins-redaction.test.js`
     - `scripts/tests/configuration-recovery-pins.test.js`
     - `scripts/tests/configuration-registry-goldens.test.js`
     - `scripts/tests/entity-provision-golden.test.js`
@@ -404,6 +410,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/environment-port-conformance.test.js`
     - `engine/tests/managed-contract-ports.test.js`
     - `engine/tests/page-operation-input.test.js`
+    - `engine/tests/page-upload-bare-v8-mutants-command.test.js`
+    - `engine/tests/page-upload-bare-v8-mutants-upload.test.js`
     - `engine/tests/page-upload-bare-v8.test.js`
     - `engine/tests/page-write-ops-bare-v8.test.js`
     - `engine/tests/plan-options.test.js`
