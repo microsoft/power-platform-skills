@@ -309,10 +309,13 @@ function createEngineWithProfile(ports, profile, options) {
     // The operation's own option schema is part of the input's shape (pure: it reads only the snapshot), so it is checked with the
     // generic shape, before the operation cell: a misshapen request is INVALID_INPUT whatever the profile has for the operation.
     // op.admit answers a list of findings { code, path, problem } (worded generically here), or one refusal in the operation's own
-    // words { message, findings: [{ code, path }] } — spec.render's, which its command line has always printed as they are.
+    // words { message, findings: [{ code, path }], details? } — spec.render's, which its command line has always printed as they are;
+    // `details` is what that command line printed for it (configuration.recover's printed object and stderr line).
     if (typeof op.admit === 'function') {
       const admitted = op.admit(input);
-      if (!Array.isArray(admitted)) return { refusal: refuse(op, engineError(CODES.INVALID_INPUT, admitted.message, { safe: { findings: admitted.findings } })) };
+      if (!Array.isArray(admitted)) {
+        return { refusal: refuse(op, engineError(CODES.INVALID_INPUT, admitted.message, { safe: { findings: admitted.findings }, ...(admitted.details ? { details: admitted.details } : {}) })) };
+      }
       if (admitted.length) {
         const problems = admitted.map((f) => f.problem);
         return { refusal: refuse(op, invalid(op, `invalid input for '${op.id}': ${problems.join('; ')}`, problems, admitted.map(({ code, path }) => ({ code, path })))) };

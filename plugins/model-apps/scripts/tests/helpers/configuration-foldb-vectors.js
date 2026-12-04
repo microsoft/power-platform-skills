@@ -4,7 +4,7 @@
 // -create-guard.js and declared-configuration-io.js) driven end to end against the REAL maker-SDK bundle, the strict in-memory org
 // (helpers/fake-config-org.js), the real send-once gate and a real binding store, as a build under `configurationIdentity:
 // "stable-v1"` makes them: each kind created, unchanged, updated, refused and adopted; a fault at each write in turn (an answer lost
-// after the org committed it, 401, 412, 429, 500) and the next build after it; the read-only recovery command after a fault at each
+// after the org committed it, 401, 412, 429, 500, a reset connection) and the next build after it; the read-only recovery command after a fault at each
 // write of the default create writer; the receipt guards over each workspace those leave; and the restore of a download from the
 // binding store a protected build wrote. configuration-foldb-pins.test.js, configuration-foldb-faults*.test.js and
 // configuration-foldb-recovery*.test.js compare these records with the ones taken from the code before it moved into the engine;
@@ -73,6 +73,11 @@ async function protectedHarness({ makeTemp, norm, fault = null, orgOptions = {},
         if (state.fault.kind === 'lost') {
           await org.request(req);
           return answer(503, { error: { code: '0x80040216', message: 'Service unavailable' } });
+        }
+        // `reset`: the org committed the request and the connection was reset before its answer came back (no status at all).
+        if (state.fault.kind === 'reset') {
+          await org.request(req);
+          throw Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' });
         }
         const f = V.FAULTS[state.fault.kind] || REFUSED[state.fault.kind];
         return answer(f.statusCode, f.body, f.headers);

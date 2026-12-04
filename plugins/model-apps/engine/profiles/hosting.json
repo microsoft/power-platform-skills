@@ -41,7 +41,8 @@
     "entities.provision": "off",
     "app.create": "off",
     "page.upload": "off",
-    "page.command": "off"
+    "page.command": "off",
+    "configuration.recover": "off"
   },
   "features": {
     "schemaVersion": "on",
@@ -128,6 +129,7 @@
     "page.upload": "its environment port is the page backend's SDK workspace on the local disk, and its files port the maker's source files, base markers and turn records, which no host binds; offering page uploads to a hosted author is its own reviewed change",
     "page.command": "its environment port is the page backend's SDK workspace on the local disk, and its files port the maker's disk, which no host binds; offering page commands to a hosted author is its own reviewed change",
     "app.build.changedOnly": "the changed-only fast path compares against a snapshot in the app workspace, which a sandboxed engine does not have",
+    "configuration.recover": "its environment port is the maker's app workspace, create receipt and build lease on the local disk and an az token, which no host binds; offering the recovery of a configuration create to a hosted author is its own reviewed change",
     "solutionRequired": "the solution is the boundary of what a hosted engine owns and may later delete, so every request names one",
     "existingTableUnchanged": "an existing table belongs to someone else: a hosted engine may add to it, never restyle it",
     "inlineContent": "a sandboxed engine has no disk to read a file from, so web resource content comes inline",

@@ -41,7 +41,8 @@
     "entities.provision": "on",
     "app.create": "on",
     "page.upload": "on",
-    "page.command": "on"
+    "page.command": "on",
+    "configuration.recover": "on"
   },
   "features": {
     "schemaVersion": "on",

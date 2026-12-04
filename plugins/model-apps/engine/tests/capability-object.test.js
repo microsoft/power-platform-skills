@@ -67,6 +67,7 @@ const INPUTS = {
   'app.create': [{ env: ENV, name: 'Task Tracker', solution: 'ContosoCore', pageIds: [PAGE] }],
   'page.upload': [{ env: ENV, codeFile: 'page.tsx', appId: APP, addToSitemap: true }],
   'page.command': [{ verb: 'list', args: {} }, { verb: 'download', args: { pageIds: [PAGE], outputDirectory: 'pages' } }],
+  'configuration.recover': [{ command: 'inspect', appDir: 'app' }],
 };
 
 // What a run needs, as capability-object members: its ports (and the delegates), and its services by the member that carries each.

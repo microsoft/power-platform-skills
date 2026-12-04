@@ -43,7 +43,7 @@ const withRule = (rule, value) => { const p = clone(PROFILES.hosting); p.rules[r
 // below), nor the solution settings template and import, whose ports are pac, an az token and the local file system. Those are the
 // only refusals, and they are the profile's. The general Web API request is on: a host that supplies its capabilities runs it
 // (pinned below).
-const OFF = Object.freeze({ hosting: Object.freeze(['app.read', 'app.teardown.plan', 'app.teardown', 'page.baseCheck', 'spec.writeDoc', 'data.fix', 'data.plan', 'data.add', 'solution.settings', 'dataverseOperation.list', 'connectionReference.create', 'entities.provision', 'app.create', 'page.upload', 'page.command']) });
+const OFF = Object.freeze({ hosting: Object.freeze(['app.read', 'app.teardown.plan', 'app.teardown', 'page.baseCheck', 'spec.writeDoc', 'data.fix', 'data.plan', 'data.add', 'solution.settings', 'dataverseOperation.list', 'connectionReference.create', 'entities.provision', 'app.create', 'page.upload', 'page.command', 'configuration.recover']) });
 
 // The general Web API request is on under hosting for a host that hands the `environment` member — its bound origin, `origin()`, and
 // its one-attempt Web API transport, `request(request, { tokens })` — and the `url` service. There is no `http` or `dataverse`
@@ -647,6 +647,16 @@ test('hosting does not offer the create of a connection reference: its hosting c
   assert.deepEqual(codes(decide('hosting', 'connectionReference.create', spec())), ['NOT_ENABLED_IN_PROFILE']);
   assert.equal(PROFILES.local.operations['connectionReference.create'], 'on');
   assert.equal(findOperation('connectionReference.create').mutates, true);
+});
+
+// Configuration recovery runs over the maker's app workspace, its create receipt and build lease on the local disk and an az token, which
+// no host binds, so its hosting cell is off and a hosted request is refused by name. It changes the workspace's receipt.
+test('hosting does not offer configuration recovery: its hosting cell is off, and it changes the workspace', () => {
+  assert.equal(PROFILES.hosting.operations['configuration.recover'], 'off');
+  assert.equal(typeof PROFILES.hosting.reasons['configuration.recover'], 'string');
+  assert.deepEqual(codes(decide('hosting', 'configuration.recover', spec())), ['NOT_ENABLED_IN_PROFILE']);
+  assert.equal(PROFILES.local.operations['configuration.recover'], 'on');
+  assert.equal(findOperation('configuration.recover').mutates, true);
 });
 
 // Provisioning tables runs over an az token and two maker SDK workspaces on the local disk, which no host binds, so its hosting cell is
