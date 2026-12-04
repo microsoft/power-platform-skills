@@ -50,7 +50,9 @@ async function checkCollisions(spec, provision) {
 // findArtifact/fetchArtifact + getArtifact). No writes. `provision` is the header-less SDK client.
 // Returns the `discovered` shape classifyOps consumes.
 async function discoverOpDiffState(spec, provision) {
-  const { compileFormIntent, resolveExistingFormId, isDeclaredForm, findExistingTable, entityHasLocalizedLabels } = take('compileFormIntent', 'resolveExistingFormId', 'isDeclaredForm', 'findExistingTable', 'entityHasLocalizedLabels');
+  // appUniqueName is taken here too, though only checkCollisions calls it: a missing member of the six is named with the others, before
+  // any is read. Taking a binding does not call it, so the entry's lazy group still loads at the same call as before.
+  const { compileFormIntent, resolveExistingFormId, isDeclaredForm, findExistingTable, entityHasLocalizedLabels } = take('appUniqueName', 'compileFormIntent', 'resolveExistingFormId', 'isDeclaredForm', 'findExistingTable', 'entityHasLocalizedLabels');
   const collision = await checkCollisions(spec, provision);
   // Explicit-layout forms only. compileFormIntent needs no notesClassId here — that id only affects the
   // non-field notes cell, never the field-logical set formRemovals compares (artifact-intent.js).

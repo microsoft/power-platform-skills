@@ -135,6 +135,10 @@ test('each rule takes its host members before its first effect: a missing one is
   const { appUniqueName, ...noName } = memoryHost(log);
   await assert.rejects(() => there.discovery.createOpDiffDiscovery(noName).checkCollisions({ app: { name: 'Desk' } }, provision), (e) => e.code === 'PORT_MISSING');
   assert.deepEqual(log, []);
+  // The op-diff discovery takes all six members it calls at its start, so two missing ones are named together.
+  const { compileFormIntent: _c, ...noNameNorForm } = noName;
+  await assert.rejects(() => there.discovery.createOpDiffDiscovery(noNameNorForm).discoverOpDiffState({ app: { name: 'Desk' } }, provision), (e) => e.code === 'PORT_MISSING' && [...e.ports].sort().join() === 'appUniqueName,compileFormIntent');
+  assert.deepEqual(log, []);
   const { dashboardKey: _d, ...noDashboard } = AUTHORIZE_HOST;
   assert.throws(() => there.authorize.createAuthorizationKeys(noDashboard)(['--authorize', 'x'], {}), (e) => e.code === 'PORT_MISSING');
 });

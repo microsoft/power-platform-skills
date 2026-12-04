@@ -31,11 +31,6 @@ const SWEEPS = ['entity~lost', 'entity~lost~rerun', 'entity~500', 'entity~500~re
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'engine-app-build-'));
 test.after(() => fs.rmSync(root, { recursive: true, force: true }));
 
-const servedBeside = (events) => {
-  const at = path.join(path.dirname(events), SIDECAR);
-  return fs.existsSync(at) ? JSON.parse(fs.readFileSync(at, 'utf8')) : null;
-};
-
 // Every run starts at once: each is its own child process.
 const replays = Object.fromEntries(REPLAYS.map((name) => [name, (async () => {
   const expected = fold.foldRecording(fs.readFileSync(path.join(RECORDINGS, `${name}.jsonl`), 'utf8').replace(/\r\n/g, '\n'));
@@ -63,8 +58,9 @@ for (const name of SWEEPS) {
 
 // The runs above went through the engine (not the command's own call of the apply): the preload's sidecar names one app.build each.
 test('each run sent its apply through the engine once', async () => {
-  const dirs = fs.readdirSync(root);
   await Promise.all([...Object.values(replays), ...Object.values(sweeps)]);
+  // Listed once every run has ended: a run still starting may not have made its folder yet.
+  const dirs = fs.readdirSync(root);
   const served = [];
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
