@@ -1,6 +1,7 @@
 'use strict'; // @test area=build layer=entry kind=pin
 // The apply half's pins (record-apply-pins.js), the parts quick enough to run on every change: the dispatcher's answers for the build,
-// the retained export's reads of its caller's deps object, and the engine's base64 decode against Node's lenient one. The sweep and the
+// the retained export's reads of its caller's deps object, the build entry's rules and its --authorize refusals, and the engine's base64
+// decode against Node's lenient one. The sweep and the
 // capture table take minutes; `node scripts/tests/record-apply-pins.js --check` runs them.
 
 const test = require('node:test');
@@ -75,6 +76,33 @@ test('an apply selects its stderr writer, path.resolve and envelope maker before
       },
       changedOnly: 'full',
     });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the build entry\'s rules answer as pinned: the --authorize grammar, the outcome classifier, the preflight reads, the export shapes', () => {
+  const r = spawnSync(process.execPath, [path.join(__dirname, 'helpers', 'apply-rule-probe.js'), path.join(FIXTURES, 'rule-cases.json')], { cwd: PLUGIN, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env });
+  assert.equal(r.status, 0, r.stderr);
+  const got = JSON.parse(r.stdout.trim());
+  const pinned = read('rules.json');
+  for (const key of Object.keys(pinned)) assert.deepEqual(got[key], pinned[key], key);
+  assert.deepEqual(Object.keys(got), Object.keys(pinned));
+});
+
+test('the command line refuses each malformed --authorize key as pinned, before it reads an identity', () => {
+  const pinned = read('authorize.json');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apply-pins-test-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'app-spec.json'), JSON.stringify({
+      schemaVersion: 2, solution: { uniqueName: 'Desk', publisherPrefix: 'new' }, app: { name: 'Desk' },
+      entities: [{ schemaName: 'new_ticket', displayName: 'Ticket', primaryAttribute: { schemaName: 'new_name', displayName: 'Name' }, columns: [{ schemaName: 'new_salary', type: 'money', displayName: 'Salary' }] }],
+      views: [{ entity: 'new_ticket', name: 'Open', reconcile: 'declared', columns: ['new_name'] }],
+    }));
+    for (const [name, want] of Object.entries(pinned)) {
+      const r = spawnSync(process.execPath, [path.join(PLUGIN, 'scripts', 'build-model-app.js'), '--env', 'https://contoso.crm.dynamics.com', '--spec', '@app-spec.json', ...want.args], { cwd: dir, encoding: 'utf8', timeout: 60000, env });
+      assert.deepEqual({ status: r.status, signal: r.signal, ...streams(r, dir) }, { status: want.status, signal: want.signal, stdout: want.stdout, stderr: want.stderr }, name);
+    }
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

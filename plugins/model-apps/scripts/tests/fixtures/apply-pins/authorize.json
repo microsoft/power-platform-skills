@@ -1,0 +1,102 @@
+{
+ "no-value": {
+  "args": [
+   "--authorize"
+  ],
+  "status": 1,
+  "signal": null,
+  "stdout": "",
+  "stderr": "✗ --authorize requires a value\nUsage: node scripts/build-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--sample-data] [--publish] [--verify] [--changed-only] [--no-live-plan] [--preview-push] [--stage <data|ui|app|publish>] [--only|--skip <phases>] [--from|--to <phase>] [--language-code|--languageCode <lcid>] [--non-interactive] [--allow-destructive] [--authorize <key>]... [--deployment-settings <file>] [--workspace <dir>] [--acknowledge-quarantined-configuration <id>[,<id>...]]\n"
+ },
+ "unknown-form": {
+  "args": [
+   "--authorize",
+   "nonsense"
+  ],
+  "status": 1,
+  "signal": null,
+  "stdout": "",
+  "stderr": "✗ --authorize: 'nonsense' is not dateTimeBehavior:<table>.<column>, isSecured:<table>.<column> or tableFlags:<table> (nor adopt:view:<table>/<name>, overwrite:view:<table>/<name>, the same for chart:, adopt:form:<table>/<form type>/<name>, overwrite:form:<table>/<form type>/<name>, adopt:dashboard:<key>, overwrite:dashboard:<key>, overwrite:dashboard:<key>/<tile>, adopt:rule:<table>/<name>, adopt:bpf:<table>/<name>, overwrite:quickfind:<table>, adopt:webresource:<name>, overwrite:webresource:<name>, publication-risk:table:<table>/<dispatch> or publication-risk:dashboard:<dashboard id>/<dispatch>)\nUsage: node scripts/build-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--sample-data] [--publish] [--verify] [--changed-only] [--no-live-plan] [--preview-push] [--stage <data|ui|app|publish>] [--only|--skip <phases>] [--from|--to <phase>] [--language-code|--languageCode <lcid>] [--non-interactive] [--allow-destructive] [--authorize <key>]... [--deployment-settings <file>] [--workspace <dir>] [--acknowledge-quarantined-configuration <id>[,<id>...]]\n"
+ },
+ "undeclared-column": {
+  "args": [
+   "--authorize",
+   "isSecured:new_ticket.new_salary"
+  ],
+  "status": 1,
+  "signal": null,
+  "stdout": "",
+  "stderr": "✗ --authorize: 'isSecured:new_ticket.new_salary' consents to a change the spec does not declare (it would need isSecured: false on column new_ticket.new_salary)\nUsage: node scripts/build-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--sample-data] [--publish] [--verify] [--changed-only] [--no-live-plan] [--preview-push] [--stage <data|ui|app|publish>] [--only|--skip <phases>] [--from|--to <phase>] [--language-code|--languageCode <lcid>] [--non-interactive] [--allow-destructive] [--authorize <key>]... [--deployment-settings <file>] [--workspace <dir>] [--acknowledge-quarantined-configuration <id>[,<id>...]]\n"
+ },
+ "undeclared-table": {
+  "args": [
+   "--authorize=tableFlags:new_other"
+  ],
+  "status": 1,
+  "signal": null,
+  "stdout": "",
+  "stderr": "✗ --authorize: 'tableFlags:new_other' consents to a change the spec does not declare (it would need duplicateDetectionEnabled: false on table new_other)\nUsage: node scripts/build-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--sample-data] [--publish] [--verify] [--changed-only] [--no-live-plan] [--preview-push] [--stage <data|ui|app|publish>] [--only|--skip <phases>] [--from|--to <phase>] [--language-code|--languageCode <lcid>] [--non-interactive] [--allow-destructive] [--authorize <key>]... [--deployment-settings <file>] [--workspace <dir>] [--acknowledge-quarantined-configuration <id>[,<id>...]]\n"
+ },
+ "unknown-view": {
+  "args": [
+   "--authorize",
+   "adopt:view:new_ticket/Missing"
+  ],
+  "status": 1,
+  "signal": null,
+  "stdout": "",
+  "stderr": "✗ --authorize: 'adopt:view:new_ticket/Missing' approves an artifact the spec does not declare (it would need a view with reconcile: \"declared\" with the id new_ticket/Missing)\nUsage: node scripts/build-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--sample-data] [--publish] [--verify] [--changed-only] [--no-live-plan] [--preview-push] [--stage <data|ui|app|publish>] [--only|--skip <phases>] [--from|--to <phase>] [--language-code|--languageCode <lcid>] [--non-interactive] [--allow-destructive] [--authorize <key>]... [--deployment-settings <file>] [--workspace <dir>] [--acknowledge-quarantined-configuration <id>[,<id>...]]\n"
+ },
+ "configuration-unknown": {
+  "args": [
+   "--authorize",
+   "overwrite:customApi:CONTOSO_CALC"
+  ],
+  "status": 1,
+  "signal": null,
+  "stdout": "",
+  "stderr": "✗ --authorize: 'overwrite:customApi:CONTOSO_CALC' names a configuration item the spec does not declare\nUsage: node scripts/build-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--sample-data] [--publish] [--verify] [--changed-only] [--no-live-plan] [--preview-push] [--stage <data|ui|app|publish>] [--only|--skip <phases>] [--from|--to <phase>] [--language-code|--languageCode <lcid>] [--non-interactive] [--allow-destructive] [--authorize <key>]... [--deployment-settings <file>] [--workspace <dir>] [--acknowledge-quarantined-configuration <id>[,<id>...]]\n"
+ },
+ "configuration-field": {
+  "args": [
+   "--authorize",
+   "connectionReference:contoso_sp:connectionId"
+  ],
+  "status": 1,
+  "signal": null,
+  "stdout": "",
+  "stderr": "✗ --authorize: 'connectionReference:contoso_sp:connectionId' names a configuration item the spec does not declare\nUsage: node scripts/build-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--sample-data] [--publish] [--verify] [--changed-only] [--no-live-plan] [--preview-push] [--stage <data|ui|app|publish>] [--only|--skip <phases>] [--from|--to <phase>] [--language-code|--languageCode <lcid>] [--non-interactive] [--allow-destructive] [--authorize <key>]... [--deployment-settings <file>] [--workspace <dir>] [--acknowledge-quarantined-configuration <id>[,<id>...]]\n"
+ },
+ "retire-invalid": {
+  "args": [
+   "--authorize",
+   "retire:customApi:x"
+  ],
+  "status": 1,
+  "signal": null,
+  "stdout": "",
+  "stderr": "✗ --authorize: 'retire:customApi:x' is not retire:<kind>:<key>@<attempt token>, as the managed-settlement-pending stop prints it\nUsage: node scripts/build-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--sample-data] [--publish] [--verify] [--changed-only] [--no-live-plan] [--preview-push] [--stage <data|ui|app|publish>] [--only|--skip <phases>] [--from|--to <phase>] [--language-code|--languageCode <lcid>] [--non-interactive] [--allow-destructive] [--authorize <key>]... [--deployment-settings <file>] [--workspace <dir>] [--acknowledge-quarantined-configuration <id>[,<id>...]]\n"
+ },
+ "one-good-one-bad": {
+  "args": [
+   "--authorize",
+   "adopt:view:new_ticket/Open",
+   "--authorize",
+   "overwrite:chart:new_ticket/Open"
+  ],
+  "status": 1,
+  "signal": null,
+  "stdout": "",
+  "stderr": "✗ --authorize: 'overwrite:chart:new_ticket/Open' approves an artifact the spec does not declare (it would need a chart with reconcile: \"declared\" with the id new_ticket/Open)\nUsage: node scripts/build-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--sample-data] [--publish] [--verify] [--changed-only] [--no-live-plan] [--preview-push] [--stage <data|ui|app|publish>] [--only|--skip <phases>] [--from|--to <phase>] [--language-code|--languageCode <lcid>] [--non-interactive] [--allow-destructive] [--authorize <key>]... [--deployment-settings <file>] [--workspace <dir>] [--acknowledge-quarantined-configuration <id>[,<id>...]]\n"
+ },
+ "command-state": {
+  "args": [
+   "--authorize",
+   "overwrite:command-state:new_ticket/x"
+  ],
+  "status": 1,
+  "signal": null,
+  "stdout": "",
+  "stderr": "✗ --authorize: 'overwrite:command-state:new_ticket/x' is not overwrite:command-state:<table>/<bar>/<row id>/<64 hex> or publish:command-state-table:<table>/<64 hex>, exactly as the build prints it\nUsage: node scripts/build-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--sample-data] [--publish] [--verify] [--changed-only] [--no-live-plan] [--preview-push] [--stage <data|ui|app|publish>] [--only|--skip <phases>] [--from|--to <phase>] [--language-code|--languageCode <lcid>] [--non-interactive] [--allow-destructive] [--authorize <key>]... [--deployment-settings <file>] [--workspace <dir>] [--acknowledge-quarantined-configuration <id>[,<id>...]]\n"
+ }
+}
