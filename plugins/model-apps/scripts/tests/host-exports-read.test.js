@@ -25,6 +25,20 @@ const HOST_DIR = path.join(PLUGIN_ROOT, 'scripts', 'host');
 // Generated bundles and installed packages are not readers of the host's modules.
 const SKIPPED_DIRS = new Set(['node_modules', 'vendor', '.git']);
 
+// Modules that moved here from scripts/lib keeping the export statement their old path had: an engine module's names spread with the
+// Node pieces bound in, or the object an engine factory returns. That statement is the shape their importers were promised (and what
+// Node's CommonJS name detection offers an `import` of them), so it is kept as it was rather than written out key by key. Each must still be one this check
+// cannot read, so the list cannot go stale.
+const BINDING_SHAPED = new Set([
+  'scripts/host/app-components.js',
+  'scripts/host/app-spec.js',
+  'scripts/host/content-hash.js',
+  'scripts/host/page-bindings.js',
+  'scripts/host/retry-policy.js',
+  'scripts/host/sdk-first.js',
+  'scripts/host/workspace-configuration-memory.js',
+]);
+
 function sourcesUnder(dir, out = []) {
   if (!fs.existsSync(dir)) return out;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -94,7 +108,9 @@ test('every name a scripts/host module exports is read by another file of the pl
   const unreadable = [];
   for (const file of modules) {
     const names = exportedNames(fs.readFileSync(file, 'utf8'));
-    if (names === null) { unreadable.push(path.relative(PLUGIN_ROOT, file).split(path.sep).join('/')); continue; }
+    const relative = path.relative(PLUGIN_ROOT, file).split(path.sep).join('/');
+    if (BINDING_SHAPED.has(relative)) { assert.equal(names, null, `${relative} now ends with one readable module.exports object: take it off BINDING_SHAPED`); continue; }
+    if (names === null) { unreadable.push(relative); continue; }
     for (const name of names) {
       if (!exported.has(name)) exported.set(name, new Map());
       exported.get(name).set(file, false);
