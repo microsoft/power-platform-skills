@@ -66,6 +66,9 @@ const CASES = [
   ['withoutSolution post', (c) => c.withoutSolution().post('/environmentvariablevalues?$select=environmentvariablevalueid', { value: 'x' }, { headers: { Prefer: 'return=representation' } })],
   ['scoped post', (c) => c.post('/workflows', { name: 'w' }, withRequestScope({ headers: { Prefer: 'return=representation' } }, { [FACET]: 'outer' }))],
   ['scoped get', (c) => c.get('/workflows?$select=name', withRequestScope({}, { [FACET]: 'read' }))],
+  ['get with a transport option', (c) => c.get('/accounts', { resendSafeReads: true, headers: { Prefer: 'odata.maxpagesize=50' } })],
+  ['scoped metadata get', (c) => c.get("/EntityDefinitions(LogicalName='account')/Attributes", withRequestScope({}, { [FACET]: 'meta' }))],
+  ['scoped withoutSolution patch', (c) => c.withoutSolution().patch('/workflows(1)', { statecode: 1 }, withRequestScope({ headers: { 'If-Match': '*' } }, { [FACET]: 'state' }))],
   ['three in one turn', (c) => Promise.all([c.get('/a1'), c.post('/a2', { n: 2 }), c.get("/EntityDefinitions?$filter=LogicalName eq 'b'")])],
 ];
 
@@ -158,6 +161,19 @@ test('every call kind of the raw client reaches the transport as pinned', { skip
   const got = await trailsOf(raw);
   if (process.env.MODEL_APPS_RECORD_WIRE_PIN === '1') fs.writeFileSync(FIXTURE, `${JSON.stringify(got, null, 1)}\n`);
   assert.deepEqual(got, pinned());
+});
+
+test('the SDK\'s request call, through the engine\'s request seam, sends every call kind as the raw client did', { skip }, async () => {
+  const { requestClientOf } = require('../transport/dataverse-requests.js');
+  assert.deepEqual(await trailsOf(requestClientOf), pinned());
+});
+
+test('a holder without a request port answers its own raw client', () => {
+  const { requestClientOf } = require('../transport/dataverse-requests.js');
+  const dataverse = { get: () => {} };
+  assert.equal(requestClientOf({ dataverse }), dataverse);
+  assert.equal(requestClientOf(undefined), undefined);
+  if (!skip) { const sdk = makeSdk(recordingTransport([])); assert.notEqual(requestClientOf(sdk), sdk.dataverse); assert.equal(typeof requestClientOf(sdk).get, 'function'); }
 });
 
 module.exports = { trailsOf, pinned };

@@ -251,6 +251,58 @@
     "facet": "read"
    }
   ],
+  "get with a transport option": [
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts",
+    "optionKeys": [
+     "resendSafeReads",
+     "headers"
+    ],
+    "headers": [
+     [
+      "Prefer",
+      "odata.maxpagesize=50"
+     ]
+    ],
+    "body": null,
+    "facet": null
+   }
+  ],
+  "scoped metadata get": [
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "Consistency",
+      "Strong"
+     ]
+    ],
+    "body": null,
+    "facet": "meta"
+   }
+  ],
+  "scoped withoutSolution patch": [
+   {
+    "verb": "patch",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/workflows(1)",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "If-Match",
+      "*"
+     ]
+    ],
+    "body": "ba73d4f90c09a857",
+    "facet": "state"
+   }
+  ],
   "three in one turn": [
    {
     "verb": "get",
@@ -508,6 +560,58 @@
     "headers": null,
     "body": null,
     "facet": "read"
+   }
+  ],
+  "get with a transport option": [
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts",
+    "optionKeys": [
+     "resendSafeReads",
+     "headers"
+    ],
+    "headers": [
+     [
+      "Prefer",
+      "odata.maxpagesize=50"
+     ]
+    ],
+    "body": null,
+    "facet": null
+   }
+  ],
+  "scoped metadata get": [
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "Consistency",
+      "Strong"
+     ]
+    ],
+    "body": null,
+    "facet": "meta"
+   }
+  ],
+  "scoped withoutSolution patch": [
+   {
+    "verb": "patch",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/workflows(1)",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "If-Match",
+      "*"
+     ]
+    ],
+    "body": "ba73d4f90c09a857",
+    "facet": "state"
    }
   ],
   "three in one turn": [
@@ -794,6 +898,58 @@
     "headers": null,
     "body": null,
     "facet": "read"
+   }
+  ],
+  "get with a transport option": [
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts",
+    "optionKeys": [
+     "resendSafeReads",
+     "headers"
+    ],
+    "headers": [
+     [
+      "Prefer",
+      "odata.maxpagesize=50"
+     ]
+    ],
+    "body": null,
+    "facet": null
+   }
+  ],
+  "scoped metadata get": [
+   {
+    "verb": "get",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='account')/Attributes",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "Consistency",
+      "Strong"
+     ]
+    ],
+    "body": null,
+    "facet": "meta"
+   }
+  ],
+  "scoped withoutSolution patch": [
+   {
+    "verb": "patch",
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/workflows(1)",
+    "optionKeys": [
+     "headers"
+    ],
+    "headers": [
+     [
+      "If-Match",
+      "*"
+     ]
+    ],
+    "body": "ba73d4f90c09a857",
+    "facet": "state"
    }
   ],
   "three in one turn": [
