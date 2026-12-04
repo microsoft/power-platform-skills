@@ -30,7 +30,7 @@ const FILES = {
   'plugins/model-apps/docs/notes.md': 'See scripts/lib/a.js (lib/a.js), [a](../scripts/lib/a.js), plugins/model-apps/scripts/lib/a.js and plugins/pcf/scripts/lib/a.js; not telemetry/lib/a.js.\n',
   'evals/model-apps/eval.js': "const a = require('../../plugins/model-apps/scripts/lib/a.js');\n",
   'evals/model-apps/engine/recordings/route-oracle/build/r.jsonl': '{"by":[["scripts/lib/a.js","f"]]}\n',
-  'plugins/model-apps/scripts/tests/architecture-baselines/x.json': '{"scripts/lib/a.js":1}\n',
+  'plugins/model-apps/scripts/tests/architecture-baselines/x.json': '{\n  "scripts/lib/a.js": 1\n}\n',
 };
 
 function tree(files = FILES) {
@@ -146,6 +146,7 @@ test('--repoint rewrites what still names another unit\'s moved module, and a pc
   const ran = [];
   mover.integrate(L, { run: (args) => ran.push(args[0]) });
   assert.equal(read(root, 'evals/model-apps/engine/recordings/route-oracle/build/r.jsonl'), '{"by":[["engine/state/a.js","f"]]}\n', 'integration writes the moves into the recordings');
+  assert.equal(read(root, 'plugins/model-apps/scripts/tests/architecture-baselines/x.json'), '{\n  "engine/state/a.js": 1\n}\n', 'integration re-keys the baselines through the moves');
   assert.deepEqual(ran, [], 'the generators are not in the fixture, so none is run');
 
   const refused = mover.moveBatch(L, [['scripts/lib/c.js', 'engine/support/c.js']], { unit: 'U99', git: false });
@@ -156,6 +157,107 @@ test('--repoint rewrites what still names another unit\'s moved module, and a pc
   assert.match(read(root, 'scripts/validate-plugin-copies.js'), /\['engine\/support\/c\.js', 'engine\/support\/c\.js'\]/);
   assert.equal(read(root, 'plugins/pcf/engine/support/c.js'), read(root, 'plugins/model-apps/engine/support/c.js'));
   assert.ok(!fs.existsSync(path.join(root, 'plugins', 'pcf', 'scripts', 'lib', 'c.js')));
+});
+
+// --- integration re-keys the ratchet baselines through the recorded moves -------------------------------------------------
+
+const BASE = 'plugins/model-apps/scripts/tests/architecture-baselines/';
+const REKEY_MOVES = { 'plugins/model-apps/scripts/tests/fold-moves/U42.json': JSON.stringify({ moves: [['scripts/lib/a.js', 'scripts/host/a.js'], ['scripts/lib/b.js', 'engine/x/b.js']] }) };
+const json = (lines) => `${lines.join('\n')}\n`;
+
+test('integration re-keys a moved baseline entry (a key, a list item) to its new path, keeps every value, re-sorts as the file had it, and a second run is a no-op', () => {
+  const presence = json([
+    '{',
+    '  "notes": {',
+    '    "scripts/lib/a.js": "kept as written: scripts/lib/a.js",',
+    '    "scripts/lib/z.js": "z"',
+    '  },',
+    '  "groups": {',
+    '    "uses": {',
+    '      "scripts/lib/a.js <- scripts/lib/c.js :: f": 1,',
+    '      "scripts/lib/b.js": 4,',
+    '      "scripts/lib/c.js": 2',
+    '    },',
+    '    "same": {',
+    '      "scripts/host/a.js": 1,',
+    '      "scripts/lib/a.js": 1',
+    '    }',
+    '  },',
+    '  "order": {',
+    '    "z": 1,',
+    '    "scripts/lib/a.js": 2,',
+    '    "b": 3',
+    '  }',
+    '}',
+  ]);
+  const closure = json(['{', '  "executed": [', '    "scripts/host/x.js",', '    "scripts/lib/a.js",', '    "scripts/lib/c.js"', '  ],', '  "constants": [', '    "scripts/host/a.js",', '    "scripts/lib/a.js"', '  ]', '}']).replace(/\n/g, '\r\n');
+  // A file with nothing to rename is never rewritten, even one not written as --lower writes it.
+  const untouched = '{"scripts/lib/c.js":1}\n';
+  const { root, L } = tree({ ...REKEY_MOVES, [`${BASE}presence.json`]: presence, [`${BASE}closure.json`]: closure, [`${BASE}untouched.json`]: untouched });
+
+  const report = mover.rekeyBaselines(L);
+  assert.match(report.join('\n'), /re-keyed \d+ entries of scripts\/tests\/architecture-baselines\/presence\.json/);
+  // Byte for byte: the renamed keys, the sorted "notes" and "uses" re-sorted ("engine/x/b.js" now first), the unsorted top level and
+  // "order" kept in place, the note's text and every number as written, an equal duplicate collapsed into one.
+  assert.equal(read(root, `${BASE}presence.json`), json([
+    '{',
+    '  "notes": {',
+    '    "scripts/host/a.js": "kept as written: scripts/lib/a.js",',
+    '    "scripts/lib/z.js": "z"',
+    '  },',
+    '  "groups": {',
+    '    "uses": {',
+    '      "engine/x/b.js": 4,',
+    '      "scripts/host/a.js <- scripts/lib/c.js :: f": 1,',
+    '      "scripts/lib/c.js": 2',
+    '    },',
+    '    "same": {',
+    '      "scripts/host/a.js": 1',
+    '    }',
+    '  },',
+    '  "order": {',
+    '    "z": 1,',
+    '    "scripts/host/a.js": 2,',
+    '    "b": 3',
+    '  }',
+    '}',
+  ]));
+  // A sorted list stays sorted, an item renamed onto one already listed is kept once, and the file keeps its CRLF line endings.
+  assert.equal(read(root, `${BASE}closure.json`), json(['{', '  "executed": [', '    "scripts/host/a.js",', '    "scripts/host/x.js",', '    "scripts/lib/c.js"', '  ],', '  "constants": [', '    "scripts/host/a.js"', '  ]', '}']).replace(/\n/g, '\r\n'));
+  assert.equal(read(root, `${BASE}untouched.json`), untouched);
+
+  const once = snapshot(root);
+  assert.deepEqual(mover.rekeyBaselines(L), [], 'nothing is left to rename');
+  assert.deepEqual(snapshot(root), once, 'a second run writes nothing');
+});
+
+test('re-keying refuses a moved key whose new key is already there with a different value, and a file not written as --lower writes it; nothing is written', () => {
+  const fine = json(['{', '  "scripts/lib/b.js": 1', '}']);
+  const clash = json(['{', '  "groups": {', '    "g": {', '      "scripts/host/a.js": 1,', '      "scripts/lib/a.js": 2', '    }', '  }', '}']);
+  const { root, L } = tree({ ...REKEY_MOVES, [`${BASE}a-fine.json`]: fine, [`${BASE}b-clash.json`]: clash });
+  const before = snapshot(root);
+  assert.throws(() => mover.rekeyBaselines(L), /b-clash\.json › groups › g › scripts\/lib\/a\.js -> scripts\/host\/a\.js refused: scripts\/host\/a\.js is already there with a different value/);
+  assert.throws(() => mover.integrate(L, { run: () => assert.fail('nothing runs after a refusal') }), /refused/);
+  assert.deepEqual(snapshot(root), before, 'the file planned before the clash is not written either');
+
+  const loose = tree({ ...REKEY_MOVES, [`${BASE}loose.json`]: '{"scripts/lib/a.js":1}\n' });
+  assert.throws(() => mover.rekeyBaselines(loose.L), /loose\.json refused: the file is not written as its --lower writes it/);
+  assert.equal(read(loose.root, `${BASE}loose.json`), '{"scripts/lib/a.js":1}\n');
+});
+
+test('the history records of old commits are never rewritten by a move (--repoint reads the same list); another fixture is', () => {
+  const records = {
+    'plugins/model-apps/scripts/tests/fixtures/verify-entry-captures.json': '{ "s": ["read scripts/lib/a.js#a load"] }\n',
+    'plugins/model-apps/scripts/tests/fixtures/output-redaction-fe40289db.js.txt': '// see scripts/lib/a.js\n',
+    'plugins/model-apps/scripts/tests/fixtures/writer-library-calls.json': '{ "m": "scripts/lib/a.js" }\n',
+  };
+  const control = 'plugins/model-apps/scripts/tests/fixtures/other.json';
+  const { root, L } = tree({ ...FILES, ...records, [control]: '{ "m": "scripts/lib/a.js" }\n' });
+  const moved = mover.moveBatch(L, [['scripts/lib/a.js', 'engine/support/a.js']], { unit: 'U99', git: false });
+  assert.equal(moved.ok, true, moved.report.join('\n'));
+  for (const [rel, text] of Object.entries(records)) assert.equal(read(root, rel), text, rel);
+  assert.equal(read(root, control), '{ "m": "engine/support/a.js" }\n', 'a fixture not on the list follows the move, so the list is what keeps the records');
+  for (const rel of Object.keys(records)) assert.ok(mover.NEVER.includes(rel.replace('plugins/model-apps/', '')), rel);
 });
 
 test('the route oracle\'s fold compare mode renames only a moved module\'s path in provenance, and keeps the symbol and every frame', () => {
