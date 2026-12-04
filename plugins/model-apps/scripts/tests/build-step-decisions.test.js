@@ -10,7 +10,7 @@ const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 
 const APP = '11111111-0000-4000-8000-000000000001';

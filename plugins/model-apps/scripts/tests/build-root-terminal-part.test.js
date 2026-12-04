@@ -42,7 +42,7 @@ probe.serve = async (answer) => {
   return Object.assign(server, { close: () => { entry.closed = true; return close(); } });
 };
 const { witness, RESULTS, failure, reachable, noDryCreate, noRootReads, noManagedRun, TERMINAL } = require('./helpers/build-root-witness.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { createTerminalOpener } = require('../../engine/build/apply-lease-ports.js');
 const { evidencedRoot } = probe;
 

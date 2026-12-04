@@ -669,7 +669,7 @@ test('gate dispatch pairs: matrix rows — a two-publish $batch first, a permit 
 // gateRequest (the ambient route) and one through publishScreen().screen, must hand the transport the same request
 // (trimmed alike) or answer the same local answer, and record the same withheld scopes.
 test('barrier differential: publishScreen screens exactly what gateRequest screens, with the same answers and withheld records', async () => {
-  const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+  const { createPublicationBarrier } = require('../host/publication-barrier.js');
   const json = (o) => JSON.stringify(o);
   const post = (path, body) => ({ method: 'POST', url: `${S.API}/${path}`, headers: { 'content-type': 'application/json' }, body });
   const corpus = [
@@ -755,7 +755,7 @@ test('barrier differential: every trim the real barrier makes is read as a cut t
   const fs = require('node:fs');
   const path = require('node:path');
   const T = require('../../engine/gates/publish-trim.js');
-  const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+  const { createPublicationBarrier } = require('../host/publication-barrier.js');
   const json = (o) => JSON.stringify(o);
   const xml = (tables, dashboards = [], { pad = '', upper = false, tail = '<nodes/>' } = {}) => {
     const e = tables.map((t) => `<entity>${pad}${upper ? t.toUpperCase() : t}${pad}</entity>`).join(pad);
@@ -860,7 +860,7 @@ test('barrier differential: the gate reads a publish and its targets as the barr
   const fs = require('node:fs');
   const path = require('node:path');
   const P = require('../../engine/gates/publish-request.js');
-  const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+  const { createPublicationBarrier } = require('../host/publication-barrier.js');
   const port = createPublicationBarrier().publishScreen();
   const API = 'https://contoso.crm.dynamics.com/api/data/v9.2';
   const px = (x) => JSON.stringify({ ParameterXml: x });

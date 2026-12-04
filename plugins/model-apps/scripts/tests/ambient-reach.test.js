@@ -319,7 +319,7 @@ async function driveStaleCreate(census, dir) {
 // pinned stable view (creates-stable-build.js pins its draft) and a PublishXml refused by the service protection limits.
 async function driveRetriedWrites(census) {
   const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-  const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+  const { createPublicationBarrier } = require('../host/publication-barrier.js');
   const ENV = 'https://contoso.crm.dynamics.com';
   const VIEW = 'a1d1e2a3-8ac8-5f10-8300-6ddd477124af';
   const entitiesOf = (body) => [...JSON.parse(body).ParameterXml.matchAll(/<entity>(\w+)<\/entity>/g)].map((m) => m[1]);

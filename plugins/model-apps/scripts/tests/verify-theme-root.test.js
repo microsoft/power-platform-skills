@@ -28,7 +28,7 @@ const { inlineVerifyReader } = require('../build-model-app.js');
 const { witness, noDryCreate, noRootReads } = require('./helpers/build-root-witness.js');
 const { makers: PRODUCTION_MAKERS } = require('../../engine/build/lease-makers.js');
 const { engineBuildDeps } = require('../host/engine-build-deps.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { ensureAppThemeMembership } = require('../../engine/features/app/app-theme.js');
 
 const APP = 'contoso_kitchensink';

@@ -36,7 +36,7 @@ const rows = {
   'scripts/host/managed-feature-contract.js': [],
   'scripts/host/managed-scope-publisher.js': [],
   'scripts/host/form-layout-reconcile.js': [],
-  'scripts/lib/publication-barrier.js': [],
+  'scripts/host/publication-barrier.js': [],
   'scripts/host/app-theme-reads.js': [],
   'scripts/host/genpage-sdk.js': [],
   'scripts/host/command-state-run.js': [],

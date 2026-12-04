@@ -31,7 +31,7 @@ const nodeBytes = {
 };
 
 test('the publication barrier decides every request of the matrix as the golden holds (Node, library module)', async () => {
-  const matrix = await barrierMatrix(require('../lib/publication-barrier.js'), nodeBytes);
+  const matrix = await barrierMatrix(require('../host/publication-barrier.js'), nodeBytes);
   if (process.env.UPDATE_GOLDENS === '1') fs.writeFileSync(GOLDEN, text(matrix));
   assert.equal(Object.keys(matrix.rows).length, 3300);
   assert.equal(text(matrix), readGolden());

@@ -28,7 +28,7 @@ const Module = require('node:module');
 const { spawn } = require('node:child_process');
 const P = require('../../engine/gates/publish-request.js');
 const T = require('../../engine/gates/publish-trim.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { recordingsDir, recordingsSkip } = require('./helpers/recordings-dir.js');
 
 const TARGETS_BASE = path.join(__dirname, 'fixtures', 'publish-targets.base.js');

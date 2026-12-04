@@ -453,7 +453,7 @@ test('a failure met while ending that its primary error cannot carry is reported
 async function realRootHost(log, readers) {
   const { createBuildHostForTest } = require('../../engine/tests/helpers/build-host-for-test.js');
   const { makeBuildBases } = require('../host/build-root-bases.js');
-  const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+  const { createPublicationBarrier } = require('../host/publication-barrier.js');
   const { evidencedBuildRoot, serve } = require('./helpers/write-root-probe.js');
   const { DEFAULTS, TERMINAL, noDryCreate, noRootReads } = require('./helpers/build-root-witness.js');
   const table = (path) => /EntityDefinitions\(LogicalName='(\w+)'\)/.exec(path);
@@ -522,7 +522,7 @@ test('on the engine route, a final halt reports what the run withheld from publi
     assert.ok(handed.length > 0 && handed.every((b) => b === root.publicationBarrier && typeof b.withheld === 'function'), 'every attempt is handed the root\'s own barrier');
     const withheld = root.withheld();
     assert.deepStrictEqual(withheld.map((w) => [w.table, w.blockedBy]), [['contoso_order', ['the order form']]], 'the root ends with what the body withheld');
-    const { describeWithheld } = require('../lib/publication-barrier.js');
+    const { describeWithheld } = require('../host/publication-barrier.js');
     for (const w of withheld) assert.ok(run.cli.stderrText().includes(describeWithheld(w)), `the final halt reports it: ${run.cli.stderrText()}`);
   } finally { await server.close(); }
 });

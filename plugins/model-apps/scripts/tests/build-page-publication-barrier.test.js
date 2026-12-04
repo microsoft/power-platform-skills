@@ -15,7 +15,7 @@ const FAKE_TOKEN = 'fake-page-token-0123456789abcdef';
 
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { makeOrg } = require('./helpers/route-oracle-org.js');
-const barriers = require('../lib/publication-barrier.js');
+const barriers = require('../host/publication-barrier.js');
 const { makeGenpageSdk } = require('../host/genpage-sdk.js');
 
 const PAGE_SOURCE = "import * as React from 'react';\nexport default function OverviewPage() { return <div>Overview</div>; }\n";

@@ -3630,7 +3630,7 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
 
 Every result is settled the same way (`createFeatureSettlement`, `engine/contract/declared-reconcile.js`): a refusal or
 an unknown outcome blocks the tables it saved or may have saved on the run-wide publication barrier
-(`lib/publication-barrier.js`), is reported with its remedy, and the run ends with one halt (non-zero)
+(`host/publication-barrier.js`), is reported with its remedy, and the run ends with one halt (non-zero)
 after the last phase. A blocked table is published by no later request in the run; the other tables
 still are. New views and charts are created through the creation port (`opts.creates`, by default
 `host/creates-passthrough.js`). A declared view, chart or Quick Find view is planned over the SDK's

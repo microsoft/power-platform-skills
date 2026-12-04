@@ -13,7 +13,7 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { ORIGIN } = require('./helpers/command-state-org.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { openManagedContext } = require('../host/managed-bindings.js');
 const { createManagedTablePublisher } = require('../host/managed-scope-publisher.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');

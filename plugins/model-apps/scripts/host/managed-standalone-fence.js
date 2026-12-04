@@ -5,7 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const { PREFIX, CODES, openManagedContext, isStoreEnvironment } = require('./managed-bindings.js');
-const { createPublicationBarrier, createWithholdAllBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier, createWithholdAllBarrier } = require('./publication-barrier.js');
 const { applyWorkspaceOf } = require('./app-operation-lease.js');
 const { makeStandaloneFence, APP_WRITE_WITHHELD } = require('../../engine/managed/managed-standalone-fence.js');
 

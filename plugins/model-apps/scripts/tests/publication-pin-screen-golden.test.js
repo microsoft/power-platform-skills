@@ -117,7 +117,7 @@ test('the barrier refuses unsent and typed every publish whose address its host 
   }
   assert.equal(checked, ODD_ANSWERS.length * 3 * 3 * 8);
   // The stock route, for contrast: the real binding classifies an absolute address of each action and answers it locally, unsent.
-  const stock = require('../lib/publication-barrier.js');
+  const stock = require('../host/publication-barrier.js');
   for (const setup of Object.keys(SETUPS)) {
     for (const action of ACTIONS) {
       for (const [form, at] of ADDRESS_FORMS.filter(([f]) => f.startsWith('absolute') || f.startsWith('upper-case'))) {

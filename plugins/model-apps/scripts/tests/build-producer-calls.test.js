@@ -298,7 +298,7 @@ test('configuration artifacts look up four write scopes at call time without giv
 });
 
 test('a publication permit over a view does not join its dispatch mark, but a synchronous mark throw prevents the send; with no view it refuses before the publish', async () => {
-  const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+  const { createPublicationBarrier } = require('../host/publication-barrier.js');
   const { withRequestScope } = require('../../engine/context/request-scope.js');
   const barrier = createPublicationBarrier();
   const events = [];

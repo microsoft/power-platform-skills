@@ -425,7 +425,7 @@ test('today a halt reported from a pending write halts the journal, keeps approv
 test('today an early auth refusal opens no gates, SDK or journal and the next invocation in that workspace can build', async (t) => {
   let calls = 0;
   const f = fixture(t, { authVerdict: () => ++calls === 1 ? { ok: false, error: 'sign in first' } : { ok: true } });
-  watch(t, require('../lib/publication-barrier.js'), 'createPublicationBarrier', () => f.trace.push('barrier'));
+  watch(t, require('../host/publication-barrier.js'), 'createPublicationBarrier', () => f.trace.push('barrier'));
   // No `createAttemptSendObserver` watch: the engine route never makes that observer (its send windows are opened by its dispatch
   // facets, host/dispatch-facets.js), so a watch on it could not show it was live in the positive control below.
   const first = await f.run(['--verify']);

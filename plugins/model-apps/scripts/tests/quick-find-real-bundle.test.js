@@ -162,7 +162,7 @@ test('search on an untracked table needs changeTrackingEnabled:true stated; trac
 // it — still makes its saved list live: the scope is the Quick Find view itself, which the build's view
 // publisher publishes at once without the publish phase, or owes to that phase with it.
 const { buildPublishPaths } = require('./helpers/feature-ports.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { enrichesDefaultViews } = require('../host/sdk-build.js');
 const tablePublishes = (srv, table) => srv.writes.filter((w) => /PublishXml/.test(w.url) && JSON.stringify(w.body).includes(`<entity>${table}</entity>`)).length;
 

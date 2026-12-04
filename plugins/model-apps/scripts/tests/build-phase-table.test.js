@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { BUILD_STEPS, driveBuildSteps } = require('../host/sdk-build.js');
 const { PHASES } = require('../../engine/support/stages.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { mapLimit } = require('../../engine/support/map-limit.js');
 
 test('the step table names each step, its phase and its function, in the order the build runs them', () => {

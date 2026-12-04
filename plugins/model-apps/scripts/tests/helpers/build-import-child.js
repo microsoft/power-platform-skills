@@ -8,7 +8,7 @@ const timerPromises = require('node:timers/promises');
 const asyncHooks = require('node:async_hooks');
 
 const constructors = {
-  'scripts/lib/publication-barrier.js': ['createPublicationBarrier'],
+  'scripts/host/publication-barrier.js': ['createPublicationBarrier'],
   'scripts/lib/deferred-workflow-gate.js': ['createDeferredWorkflowGate'],
   'scripts/host/workflow-effect-context.js': ['createWorkflowEffectGate', 'createRunWorkflowEffectGate'],
   'scripts/host/managed-create-transport.js': ['createDeferredManagedCreateGate', 'composeWriteGates'],

@@ -1,6 +1,6 @@
 'use strict';
 
-// The publication barrier's pure keys and local answers (scripts/lib/publication-barrier.js), in a module of their own so
+// The publication barrier's pure keys and local answers (scripts/host/publication-barrier.js), in a module of their own so
 // the barrier stays within its size budget, and in the engine because they need no Node. Nothing here holds state: the
 // ambient barrier and the explicit route's port (publishScreen) answer with these, so both routes name a scope and refuse
 // a publish with one text — and read a cut publish's emptiness alike (withoutEmptyElements, with the gate's trim).

@@ -8,7 +8,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createPublicationBarrier } = require('../../scripts/lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../../scripts/host/publication-barrier.js');
 const S = require('./helpers/scope-fixtures.js');
 const { REALMS, refusal, refusalNow, deferred, WATCHED, API_ID, worldWith, err, ticks, pinKit } = require('./helpers/gate-run-world.js');
 

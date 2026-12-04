@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 // The helper replaces the create body's serialisation before creates-stable-build.js is loaded.
 const { SCENARIOS, V1 } = require('./helpers/draft-pin-scenarios.js');
 const { createStableCreates } = require('../host/creates-stable-build.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 
 const M = { createStableCreates, createPublicationBarrier };
 const send = (name, id = V1) => `send POST savedqueries {"name":"${name}","savedqueryid":"${id}"}`;

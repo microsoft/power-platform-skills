@@ -39,11 +39,11 @@
 //     scripts/tests/gate-managed-create.test.js, below the root;
 //   - a create run's draft prepare: engine/tests/gate-create-run.test.js (its hand-off rows:
 //     scripts/tests/gate-managed-create.test.js), below the root;
-//   - the permit's dispatch journal (onDispatch) is answered synchronously at the send by contract (scripts/lib/publication-barrier.js).
+//   - the permit's dispatch journal (onDispatch) is answered synchronously at the send by contract (scripts/host/publication-barrier.js).
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createPublicationBarrier } = require('../../scripts/lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../../scripts/host/publication-barrier.js');
 const S = require('./helpers/scope-fixtures.js');
 const D = require('./helpers/dispatch-fixtures.js');
 const {

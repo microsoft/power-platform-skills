@@ -17,7 +17,7 @@ drivers.selectLeasePort = (...args) => (onSelect && onSelect(...args)) || realSe
 const { createTerminalAuthority, TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const { createProtectedHookup } = require('../host/build-protected-hookup.js');
 const { engineBuildParts } = require('../host/engine-build-parts.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { openManagedContext } = require('../host/managed-bindings.js');
 const { checkedRunOf } = require('../lib/managed-checked-run.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');

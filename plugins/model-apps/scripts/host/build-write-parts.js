@@ -40,7 +40,7 @@ const auth = require('../lib/dataverse-auth.js');
 const { createPowerAppsServiceClient, TOKEN_UNAVAILABLE } = require('./power-apps-service-client.js');
 // Called through the module at each call, not destructured, for the same reason as `auth` above: a watched barrier factory sees each
 // root's barrier, whichever test first loaded this file.
-const publicationBarrier = require('../lib/publication-barrier.js');
+const publicationBarrier = require('./publication-barrier.js');
 const { onProcessEnd } = require('./node/exit-cleanup.js');
 const MFC = require('./managed-feature-contract.js');
 const MCT = require('./managed-create-transport.js');

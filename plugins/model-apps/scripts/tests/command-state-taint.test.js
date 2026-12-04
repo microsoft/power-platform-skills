@@ -32,7 +32,7 @@ const { createCommandStateOrg, commandRow, json, ORIGIN, SELECT_ALL } = require(
 const { T, MD, ROW, specFor, harness, buildWithJournal } = require('./helpers/command-state-build-harness.js');
 const { createCommandStateTransport } = require('./helpers/command-state-node-transport.js');
 const { verifyCommandStates } = require('../../engine/features/commands/command-state-read.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { openManagedContext } = require('../host/managed-bindings.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 

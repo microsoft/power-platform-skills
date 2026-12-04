@@ -578,7 +578,7 @@ assert.equal(require.cache[CSB_PATH], undefined, 'creates-stable-build.js is loa
 require(CRB_PATH).expectedCreateBody = (sdk, family, id, artifact) => sdk.expected(family, id, artifact);
 const { createStableCreates } = require(CSB_PATH);
 const { readLocalCreateState } = require('../../engine/managed/creates-local.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { intentSha256 } = require('../../engine/contract/declared-reconcile.js');
 
 // The protected families, as host/creates-stable-build.js FAMILY names their collection and id field.

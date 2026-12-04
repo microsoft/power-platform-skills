@@ -14,7 +14,7 @@ const { engineEntryOver, tokenFor, ENVIRONMENT } = require('./helpers/engine-ent
 const { spec: oracleSpec, makeOrg } = require('./helpers/route-oracle-org.js');
 const { appFolder } = require('./helpers/build-command-harness.js');
 const { openBuildBindingGroups } = require('../host/sdk-build.js');
-const { createPublicationBarrier, describeWithheld } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier, describeWithheld } = require('../host/publication-barrier.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const SPEC = { schemaVersion: 2, solution: { uniqueName: 'contoso', publisherPrefix: 'contoso' }, app: { name: 'Host Probe' }, entities: [] };

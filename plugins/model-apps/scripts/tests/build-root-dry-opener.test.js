@@ -14,7 +14,7 @@ const throwaway = require('../host/throwaway-sdk.js');
 
 const ORIGINAL = throwaway.withThrowawaySdk;
 const makerSdk = require('../host/maker-sdk.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { LEASE_CODES, TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');

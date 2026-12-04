@@ -15,7 +15,7 @@ const contract = require('../host/managed-feature-contract.js');
 const runs = [];
 const runManagedFeature = contract.runManagedFeature;
 contract.runManagedFeature = (args) => { runs.push(args); return runManagedFeature(args); };
-const barrierModule = require('../lib/publication-barrier.js');
+const barrierModule = require('../host/publication-barrier.js');
 const createPublicationBarrier = barrierModule.createPublicationBarrier;
 let onBarrier = null;
 barrierModule.createPublicationBarrier = (...a) => { const b = createPublicationBarrier(...a); return onBarrier ? onBarrier(b) : b; };

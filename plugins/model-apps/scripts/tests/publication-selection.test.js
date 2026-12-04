@@ -15,7 +15,7 @@ const openScope = workspaceModule.withDashboardWorkspaceScope;
 workspaceModule.withDashboardWorkspaceScope = (options, fn) => openScope(options, (scope) => { scopesOpened.push(scope); return fn(scope); });
 const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const { withDashboardWorkspaceScope } = require('../host/dashboard-recovery-workspace.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { inLeasePublication } = require('./helpers/lease-publication-host.js');
 const D = require('./helpers/gate-pairs-dispatch.js');
 const { ORIGIN, createManagedWire, sdkOver } = require('./helpers/managed-wire.js');

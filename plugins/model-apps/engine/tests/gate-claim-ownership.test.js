@@ -22,7 +22,7 @@ const { dataverseOrigin } = require('../contract/dataverse-origin.js');
 const { makeTempDir } = require('../../scripts/tests/helpers/temp-dirs.js');
 const S = require('./helpers/scope-fixtures.js');
 const D = require('./helpers/dispatch-fixtures.js');
-const { createPublicationBarrier } = require('../../scripts/lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../../scripts/host/publication-barrier.js');
 // What a gate run's composition hands the compat SDK to tell it the clients are the run's (engine/gates/session-root.js).
 const { callEntryOf } = require('../context/scope-lineage.js');
 

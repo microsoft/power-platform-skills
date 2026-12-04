@@ -244,7 +244,7 @@ test('a recorded publish settled over a solution-bound SDK: the same requests as
   const [id] = dashboardId(env.org);
   assert.deepEqual([recorded(env).state, recorded(env).pub, recorded(env).mem], ['created', 'may-have-been-applied', 'done']);
   const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-  const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+  const { createPublicationBarrier } = require('../host/publication-barrier.js');
   const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
   const wire = [];
   const transport = async (req) => {

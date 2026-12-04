@@ -66,7 +66,7 @@ tls.connect = function redirected(...args) {
 const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
 const { nodeTransport, processSocket } = require('../../host/node-transport.js');
 const { openTeardownApply } = require('../../host/teardown-apply.js');
-const { createPublicationBarrier } = require('../../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../../host/publication-barrier.js');
 const { teardownPageReaders } = require('../../host/teardown-records.js');
 
 // Every socket a client opens in this process, whichever module opens it (net.connect / tls.connect build a net.Socket and

@@ -13,7 +13,7 @@ const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const { savedDashboardDigest } = require('../../engine/features/forms/dashboard-create-projection.js');
 const { openDashboardJournal } = require('../host/dashboard-create-journal.js');
 const { openPlainDashboardPublication, consumeOrdinaryClaim } = require('../host/dashboard-plain-publication.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 
 const ID = '11111111-1111-4111-8111-111111111111';
 const NAME = 'Ops';

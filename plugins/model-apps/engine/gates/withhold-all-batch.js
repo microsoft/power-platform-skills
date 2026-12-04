@@ -1,5 +1,5 @@
 'use strict';
-// How a withhold-all publication barrier (scripts/lib/publication-barrier.js `createWithholdAllBarrier`) reads a publish before it
+// How a withhold-all publication barrier (scripts/host/publication-barrier.js `createWithholdAllBarrier`) reads a publish before it
 // lets it go: ONE bounded reading, of a lone PublishXml and of each part of a `$batch` alike. It answers with what the publish
 // names only when it is a publish this reads WHOLE; anything else is answered unread, and the barrier refuses it unsent with
 // the kind's existing 409. Never a guess: a spelling a regular expression would miss (`<entity >name</entity>`, a CDATA name)

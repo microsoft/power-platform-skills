@@ -32,7 +32,7 @@ const { withAppBuildLease } = require('../host/app-operation-lease.js');
 const snapStore = require('../host/apply-snapshot-store.js');
 const { getAuthToken } = require('../lib/dataverse-auth.js');
 const { teardownBarrier, openTeardownApply } = require('../host/teardown-apply.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 
 // This file's own temp folder, so the SDK throwaway folders counted as a run's leftovers (tempLeftovers) are this file's alone: test
 // files run in parallel processes, and another's teardown makes and removes folders of the same name in a shared one.

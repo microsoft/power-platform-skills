@@ -19,7 +19,7 @@ const { canonicalJson } = require('../../engine/contract/declared-reconcile.js')
 const { noteToken } = require('../lib/output-redaction.js');
 const { withRecordLease } = require('../host/record-lease.js');
 const { environmentFingerprint } = require('../lib/page-ownership-records.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const APP = 'contoso_app';

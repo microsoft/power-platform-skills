@@ -479,7 +479,7 @@ test('a teardown\'s client still words a refusal of its closed scope as a lost a
   const { createTeardownRoot } = require('../../engine/gates/write-root.js');
   const { evidencedEngineHttp } = require('../host/node-transport.js');
   const { transportOver } = require('./helpers/write-root-probe.js');
-  const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+  const { createPublicationBarrier } = require('../host/publication-barrier.js');
   const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
   const server = await serve(() => ({ status: 200, body: { value: [] } }));
   const { port, evidence } = evidencedEngineHttp(server.origin, { identity: () => null, read: () => ({ token: null }) });

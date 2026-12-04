@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const { vetoFinalPushes } = require('../../engine/managed/final-outcome-veto.js');
 const { finalOutcomesOf, noteFinalOutcome } = require('../../engine/support/push-facts.js');
 const { markGuardedDeletes } = require('../../engine/compat/push-result.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 
 const FORM = '00000000-0000-4000-8000-000000000001';
 const DASH = '00000000-0000-4000-8000-000000000002';

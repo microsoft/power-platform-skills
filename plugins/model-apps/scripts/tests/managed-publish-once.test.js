@@ -21,7 +21,7 @@ const { recordingsSkip } = require('./helpers/recordings-dir.js');
 const { witnessOf } = require('./helpers/route-witness.js');
 const { runSdkBuild } = require('../host/sdk-build.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { openManagedContext } = require('../host/managed-bindings.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
@@ -95,7 +95,7 @@ scenario.answer = function throttleFirstViewCreate(req, shared) {
 // (as a managed attempt that is not yet proved does), so the protocol itself withholds it, and so does every check of the app after it.
 // With `extra`, every request before the app also asks for contoso_extra, a routed table no step asked for: a newly requested table.
 const CONTRACT = path.join(__dirname, '..', 'host', 'managed-feature-contract.js');
-const BARRIER = path.join(__dirname, '..', 'lib', 'publication-barrier.js');
+const BARRIER = path.join(__dirname, '..', 'host', 'publication-barrier.js');
 const HOOK = (log, { withholds = '() => false', holds = '() => false', extra = false } = {}) => `'use strict';
 const fs = require('fs');
 const contract = require(${JSON.stringify(CONTRACT)});
@@ -540,7 +540,7 @@ for (const [routeName, route] of ROUTES) {
 // dashboard is withheld as before, with nothing held. Over the real store and barrier, without a send: coverage answers before one.
 test('coverage holds a table for each pending attempt under its own token, names each in the app\u2019s halt, and holds nothing for a pending dashboard', async () => {
   const { publishManagedScope } = require('../host/managed-feature-contract.js');
-  const { describeWithheldApp, describeWithheld } = require('../lib/publication-barrier.js');
+  const { describeWithheldApp, describeWithheld } = require('../host/publication-barrier.js');
   const barrier = createPublicationBarrier();
   const dir = makeTempDir('once-pending-');
   const { store } = openManagedContext({ workspaceDir: dir, environment: 'https://contoso.crm.dynamics.com', appUniqueName: 'contoso_Support', solutionUniqueName: 'ContosoSD', barrier });

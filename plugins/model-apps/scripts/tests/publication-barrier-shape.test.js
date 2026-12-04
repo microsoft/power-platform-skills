@@ -5,7 +5,7 @@
 // count a gate keeps of its changes moves only when its state does.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createPublicationBarrier, createWithholdAllBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier, createWithholdAllBarrier } = require('../host/publication-barrier.js');
 
 // [name, length] of each method, recorded from the module before any gate could be bound to it. The port publishScreen() answers
 // has three members more since: `watch`, through which a bound gate counts the barrier's

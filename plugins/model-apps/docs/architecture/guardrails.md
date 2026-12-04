@@ -1110,7 +1110,7 @@ The dashboard create receipt and the publish permit have an explicit form
 `build-model-app.js --apply` (the write root `scripts/host/build-root.js` makes from the parts of
 `scripts/host/build-write-parts.js`, which carry the dispatch kit) and `teardown-model-app.js --apply`
 (`scripts/host/teardown-apply.js`) both write through `engine/gates/write-root.js`, whose gate run engages the
-facets. The in-process barrier (`scripts/lib/publication-barrier.js` and the attempt send observer) stays beside it
+facets. The in-process barrier (`scripts/host/publication-barrier.js` and the attempt send observer) stays beside it
 for what does not apply: a plan, a preview, and the scripts that make no write root. A build's apply has no other path:
 it runs on the engine host alone (`engine/build/host-select.js`).
 

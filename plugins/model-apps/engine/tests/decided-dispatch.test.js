@@ -11,7 +11,7 @@ const assert = require('node:assert/strict');
 const { createMemoryHost } = require('./helpers/memory-host.js');
 const { createRunTransport } = require('../transport/run-transport.js');
 const { createGateRun } = require('../gates/gate-run.js');
-const { createPublicationBarrier } = require('../../scripts/lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../../scripts/host/publication-barrier.js');
 const D = require('./helpers/dispatch-fixtures.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';

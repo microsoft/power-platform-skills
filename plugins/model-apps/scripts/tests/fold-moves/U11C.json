@@ -391,6 +391,10 @@
     [
       "scripts/lib/configuration-transport.js",
       "scripts/host/configuration-transport.js"
+    ],
+    [
+      "scripts/lib/publication-barrier.js",
+      "scripts/host/publication-barrier.js"
     ]
   ]
 }

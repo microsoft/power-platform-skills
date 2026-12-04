@@ -126,7 +126,7 @@ test('the scan answers as the fixpoint for every recorded ParameterXml, as sent 
 });
 
 test('the barrier and the gate\'s trim read a cut publish\'s emptiness with the scan, at the deepest the budget allows', () => {
-  const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+  const { createPublicationBarrier } = require('../host/publication-barrier.js');
   const { applyTrim } = require('../../engine/gates/publish-trim.js');
   const S = require('./helpers/request-scope-scenarios.js');
   const levels = Math.floor((P.PUBLISH_TEXT_BUDGET - JSON.stringify({ ParameterXml: doc('<entities><entity>account</entity></entities><y>z</y>') }).length) / 7);

@@ -73,7 +73,7 @@ function hostCaptures() {
   const { assertConfigurationCreatesClear, acknowledgeQuarantines } = require('./configuration-create-guard.js');
   const { createPassthroughCreates } = require('./creates-passthrough.js');
   const { createEngineEntry } = lazyFunctions(() => require('./sdk-build.js'));
-  const { createPublicationBarrier } = lazyFunctions(() => require('../lib/publication-barrier.js'));
+  const { createPublicationBarrier } = lazyFunctions(() => require('./publication-barrier.js'));
   const { annotateContentHashes } = lazyFunctions(() => require('./content-hash.js'));
   const { baselinePath, confinedReader } = lazyFunctions(() => require('./deployed-baseline.js'));
   const { readConnections } = lazyFunctions(() => require('../list-connections.js'));

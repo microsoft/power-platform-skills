@@ -2,7 +2,7 @@
 // The composition root of a teardown's apply: ONE role (the Dataverse client), over the teardown write root's fixed construction
 // path (write-root.js `createTeardownRoot`: its own empty workflow effect store, the command line's throttle waits, the
 // Dataverse credential only), and the publication barrier the host made for this run — the persisted holds' barrier, or the
-// barrier that withholds every publication when the holds could not be read (scripts/lib/publication-barrier.js
+// barrier that withholds every publication when the holds could not be read (scripts/host/publication-barrier.js
 // `createWithholdAllBarrier`).
 //
 //   own(fn)   once per root. Connects the one role privately, takes the run's view-stamped client of it, and calls

@@ -605,7 +605,7 @@ test('transient auto-retry: an attempt that noted a final push outcome is never 
   // A sibling's write whose outcome is final (engine/managed/final-outcome-veto.js notes it on the invocation's barrier) vetoes the run:
   // running the attempt again would send that write again, whichever error the limiter reported.
   const { noteFinalOutcome } = require('../../engine/support/push-facts.js');
-  const publicationBarrier = require('../lib/publication-barrier.js').createPublicationBarrier();
+  const publicationBarrier = require('../host/publication-barrier.js').createPublicationBarrier();
   const { sdk } = mockSdk();
   const sent = [];
   const push = sdk.pushArtifact;

@@ -491,14 +491,14 @@ test('a help, a dry run and an apply load every module they loaded before, in th
       // A help prints its usage before the entry requires the writer, the barrier or the engine (each where a build uses it), so it
       // loads none of them; entry-help-lazy.test.js guards the same for every entry.
       assert.deepEqual(names.filter((name) => name.startsWith('writer/')), [], 'help: no writer module was loaded');
-      assert.equal(at('scripts/lib/publication-barrier.js'), -1, 'help: the barrier was not loaded');
+      assert.equal(at('scripts/host/publication-barrier.js'), -1, 'help: the barrier was not loaded');
       assert.equal(at('scripts/host/connection-inventory-refusals.js'), -1, 'help: the refusal brand was not loaded');
       continue;
     }
     assert.ok(at('writer/command-states.js') > 0, `${what}: the writer was loaded (control)`);
     assert.equal(at('scripts/host/connection-inventory-refusals.js'), -1, `${what}: the refusal brand was not loaded`);
-    assert.ok(at('scripts/host/genpage-sdk.js') > 0 && at('scripts/host/genpage-sdk.js') < at('scripts/lib/publication-barrier.js'), `${what}: the page backend's module before the barrier`);
-    assert.ok(at('scripts/lib/publication-barrier.js') < at('scripts/host/command-state-run.js'), `${what}: the barrier before the command states`);
+    assert.ok(at('scripts/host/genpage-sdk.js') > 0 && at('scripts/host/genpage-sdk.js') < at('scripts/host/publication-barrier.js'), `${what}: the page backend's module before the barrier`);
+    assert.ok(at('scripts/host/publication-barrier.js') < at('scripts/host/command-state-run.js'), `${what}: the barrier before the command states`);
     // The theme's reads are the policy (engine/features/app/app-theme-reads.js) or its Node binding (host/app-theme-reads.js): the engine
     // route's lease ports take the policy's runs from the policy itself, so its apply loads the policy and not, through them, the binding.
     const themeReads = Math.max(at('scripts/host/app-theme-reads.js'), at('engine/features/app/app-theme-reads.js'));

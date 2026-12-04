@@ -1375,7 +1375,7 @@ test('the publish phase\u2019s managed table publish, with an app to publish, is
 // fake org is the SDK's own client, with no barrier between them, so each request is seen as the build composed it.
 
 test('a held table is left out of the tables published before the app, and of the publish phase\u2019s request: the other tables are still published together, nothing is cut when sent, and the build says what it did not publish', async () => {
-  const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+  const { createPublicationBarrier } = require('../host/publication-barrier.js');
   // Lookup gets a chart: it is published before the app for that alone, and the app holds no form of it, so the app is written.
   const spec = makeSpec({ charts: [...makeSpec().charts, { entity: 'contoso_lookup', name: 'Lookups By Name', chartType: 'Pie', groupBy: 'contoso_name', measure: 'count' }] });
   const free = scenario();

@@ -1,6 +1,6 @@
 'use strict';
 
-// The publication barrier's record of its own changes (scripts/lib/publication-barrier.js).
+// The publication barrier's record of its own changes (scripts/host/publication-barrier.js).
 //
 // A bound explicit gate asks the barrier to `watch` it, and then keeps the count of the barrier's changes in a number of
 // its own: when it compares that count, no barrier code runs and nothing can re-enter. A change is counted inside the

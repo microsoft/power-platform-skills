@@ -71,7 +71,7 @@ require('./genpage-sdk.js');
 // Taken where the writer's retained paths take them too (build-writer/taken-at-load.js): the first to load decides for the process.
 const { takeAtLoad } = require('./build-writer/taken-at-load.js');
 const assertConfigurationCreatesClear = takeAtLoad('assertConfigurationCreatesClear', require('./configuration-create-guard.js').assertConfigurationCreatesClear);
-require('../lib/publication-barrier.js');
+require('./publication-barrier.js');
 require('./command-state-run.js');
 require('./ai-app-settings.js');
 // Its members by name (protected-operation-seam.test.js: a requirer that keeps the whole module could reach its entry unnamed).
@@ -105,7 +105,7 @@ const managedBindingsStore = managedBindingsPort();
 // Both modules are loaded already (above), in the order the build always loaded them. The genpage SDK maker and the
 // ambient theme run look host/genpage-sdk.js makeGenpageSdk and host/app-theme-reads.js ambientThemeRunFor up when they are called (each
 // module loaded then, as the pages and theme parts loaded them before), so a test that stubs one reaches it.
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('./publication-barrier.js');
 const { createCommandStatePublicationObserver } = require('./command-state-run.js');
 // The managed settlements (WRITER_DEFAULTS managedContract … stableCreates) are the library bindings' own, each made once per process
 // over the one managed feature contract (host/managed-feature-contract.js) and the one workflow effect context. Each is taken when the

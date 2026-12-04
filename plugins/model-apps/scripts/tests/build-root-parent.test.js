@@ -30,7 +30,7 @@ const { createTerminalOpener } = require('../../engine/build/apply-lease-ports.j
 const { protectedLeasePort } = require('../host/configuration-protected-sets.js');
 const { engineBuildParts } = require('../host/engine-build-parts.js');
 const { makeBuildBases } = require('../host/build-root-bases.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { witness, TERMINAL, failure } = require('./helpers/build-root-witness.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

@@ -13,7 +13,7 @@ const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
 const { dataverseOrigin } = require('../contract/dataverse-origin.js');
 const S = require('./helpers/scope-fixtures.js');
 const { D_KIT, publishOf } = require('./helpers/dispatch-fixtures.js');
-const { createPublicationBarrier } = require('../../scripts/lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../../scripts/host/publication-barrier.js');
 
 const ENTRIES = {
   run: 'gates/gate-run.js',

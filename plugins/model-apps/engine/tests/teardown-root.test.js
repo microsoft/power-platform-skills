@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const { createMemoryHost } = require('./helpers/memory-host.js');
 const { offerBinding } = require('./helpers/offer-binding.js');
 const { createTeardownRoot, TEARDOWN_ROOT_CODES } = require('../gates/teardown-root.js');
-const { createPublicationBarrier, createWithholdAllBarrier } = require('../../scripts/lib/publication-barrier.js');
+const { createPublicationBarrier, createWithholdAllBarrier } = require('../../scripts/host/publication-barrier.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const TOKEN = 'teardown-root-token-0123456789abcdef';

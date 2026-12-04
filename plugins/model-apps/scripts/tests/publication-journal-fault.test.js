@@ -12,7 +12,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { publishManagedScope, confirmUncertainPublication } = require('../host/managed-feature-contract.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { SCENARIOS, TOKEN, GROUP, OWN_FAILURE } = require('./helpers/publication-journal-fault-scenarios.js');
 
 const M = { publishManagedScope, confirmUncertainPublication, createPublicationBarrier };

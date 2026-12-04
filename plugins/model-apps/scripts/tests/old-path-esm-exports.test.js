@@ -76,7 +76,7 @@ const RELEASED = {
     'isStoreEnvironment', 'managedManifestView', 'openManagedBindings', 'openManagedContext', 'parseEnvelope', 'publicationRemedy', 'publicationRiskApproval', 'readManagedManifest',
     'readOnlyCapture', 'resumableCreate', 'rootCreateAcknowledged', 'storeFileName'],
   'scripts/host/record-lease.js': ['LEASE_ATTEMPTS', 'LEASE_WAIT_MS', 'withRecordLease'],
-  'scripts/lib/publication-barrier.js': ['createPublicationBarrier', 'createWithholdAllBarrier', 'describeWithheld', 'describeWithheldApp'],
+  'scripts/host/publication-barrier.js': ['createPublicationBarrier', 'createWithholdAllBarrier', 'describeWithheld', 'describeWithheldApp'],
   'scripts/host/managed-fragments.js': ['FRAGMENTS_FORMAT', 'FRAGMENTS_KIND', 'fragmentsText', 'settleFragments', 'stubPersona', 'stubWebResource'],
   'scripts/host/declared-form-io.js': ['committedUnits', 'readLiveForm', 'readManagedFormFile', 'readVerifyManifest', 'restoreManagedForms'],
   'scripts/host/declared-view-io.js': ['restoreManagedViews', 'viewDeclarationFromLive'],
@@ -159,7 +159,7 @@ const ORDER = {
   'scripts/host/app-theme-reads.js': ['guardAppThemeReads', 'markThemeReadGuarded', 'isThemeReadGuarded', 'assertThemeReadGuard', 'withThemeReadScope', 'themeReadFacets',
     'themeReadView', 'ambientThemeReads', 'ambientThemeRunFor', 'themeRunsOver', 'THEME_BASES', 'isReadIncomplete', 'assertThemeIdentityConstraint',
     'readThemeSettingIdentity', 'READ_INCOMPLETE', 'IDENTITY_UNPROVEN', 'MAX_PAGES', 'THEME_SETTING', 'HEADER_SETTING', 'KEY_ATTRIBUTES'],
-  'scripts/lib/publication-barrier.js': ['createPublicationBarrier', 'createWithholdAllBarrier', 'describeWithheld', 'describeWithheldApp'],
+  'scripts/host/publication-barrier.js': ['createPublicationBarrier', 'createWithholdAllBarrier', 'describeWithheld', 'describeWithheldApp'],
   'scripts/host/verify-spec.js': ['verifySpec', 'hasElement', 'subareaHasDashboard', 'subareaDashboardHasLauncher', 'liveNavEntries', 'subareaHasGenPage', 'appShellReferencesPage',
     'layoutColumnNames', 'parseFetchXml', 'notesHostInspector'],
   'scripts/host/configuration-artifacts.js': [
@@ -299,7 +299,7 @@ const SHAPES = {
     resumableCreate: '3/new/resumableCreate', rootCreateAcknowledged: '1/new/rootCreateAcknowledged', storeFileName: '3/new/storeFileName',
   },
   'scripts/host/record-lease.js': { LEASE_ATTEMPTS: 'number', LEASE_WAIT_MS: 'number', withRecordLease: '3/new/withRecordLease' },
-  'scripts/lib/publication-barrier.js': {
+  'scripts/host/publication-barrier.js': {
     createPublicationBarrier: '0/call/createPublicationBarrier', createWithholdAllBarrier: '1/call/createWithholdAllBarrier',
     describeWithheld: '1/new/describeWithheld', describeWithheldApp: '1/new/describeWithheldApp',
   },
@@ -375,7 +375,7 @@ const ASYNC = {
   'scripts/host/app-theme-reads.js': ['assertThemeIdentityConstraint', 'readThemeSettingIdentity'],
   'scripts/host/managed-bindings.js': [],
   'scripts/host/record-lease.js': [],
-  'scripts/lib/publication-barrier.js': [],
+  'scripts/host/publication-barrier.js': [],
   'scripts/host/verify-spec.js': ['verifySpec'],
   'scripts/host/configuration-artifacts.js': [
     'applyConfiguration', 'applyConnectionReferences', 'applyCustomApis', 'applyDuplicateRules', 'applyEnvironmentVariables', 'applySolutionVersion',

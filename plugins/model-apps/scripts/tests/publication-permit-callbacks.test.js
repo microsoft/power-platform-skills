@@ -6,7 +6,7 @@
 // cases to the corrected behaviour, every other one to exactly what the barrier did before the callback order changed.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { withRequestScope } = require('../../engine/context/request-scope.js');
 const { SCENARIOS } = require('./helpers/permit-callback-scenarios.js');
 

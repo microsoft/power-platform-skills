@@ -216,7 +216,7 @@ test('a composition that hands no page backend or theme maker still builds what 
 // applies command states (a full published build, pages and all), which this lease-less fixture cannot run: the Node makers are held
 // to the library's own functions here, and the observer's own use to the command states' tests.
 test('an attempt\'s default barrier is made by the maker its composition hands, once per attempt, and only when the options hand none', async () => {
-  const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+  const { createPublicationBarrier } = require('../host/publication-barrier.js');
   const { createCommandStatePublicationObserver } = require('../host/command-state-run.js');
   assert.deepEqual([sdkBuild.nodeWriterDefaults.publicationBarrier, sdkBuild.nodeWriterDefaults.commandStateObserver], [createPublicationBarrier, createCommandStatePublicationObserver]);
   assert.ok(Object.isFrozen(sdkBuild.nodeWriterDefaults));

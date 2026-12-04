@@ -9,7 +9,7 @@
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { makeBuildBases } = require('../host/build-root-bases.js');
 const { witness, reads, noDryCreate, noRootReads } = require('./helpers/build-root-witness.js');
 

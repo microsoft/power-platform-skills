@@ -7,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { createBuildHost } = require('../host/build-root.js');
 const { createBuildHostForTest } = require('../../engine/tests/helpers/build-host-for-test.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { witness, noDryCreate, noRootReads } = require('./helpers/build-root-witness.js');
 
 // Parts whose every member counts its calls, so a refusal can be shown to have reached none of them: no lease minted, no reader

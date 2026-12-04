@@ -7,7 +7,7 @@
 // The run's publication barriers are counted from their one factory. The body (host/sdk-build.js) and the write parts
 // (host/build-write-parts.js) take `createPublicationBarrier` when they are loaded, so the count is installed here, before anything
 // that loads them; each test file runs in its own process, so no other file sees it.
-const barrierModule = require('../lib/publication-barrier.js');
+const barrierModule = require('../host/publication-barrier.js');
 const barriersMade = [];
 const createBarrier = barrierModule.createPublicationBarrier;
 barrierModule.createPublicationBarrier = (...args) => {
