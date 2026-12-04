@@ -15,6 +15,7 @@
 //   ambientThemeRunFor(sdk)                                      the theme reads of a run that names none (opts.themeRunFor wins)
 //   setTimer(fn, delayOf) / clearTimer(timer)                   the clock that bounds endPageReads (`delayOf()` answers the delay)
 
+const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { readRelationshipsOf, findRelationshipHolder } = require('../features/tables/relationship-metadata.js');
 const { odataLit } = require('../contract/odata.js');
 const { mapLimit } = require('../support/map-limit.js');
@@ -62,9 +63,9 @@ function createVerifyReader(sdk, appUnique, opts, host) {
   opts = opts || {};
   const { readTranslationLabels, readLiveForm, readLiveDashboard, readLiveRule, readLiveBpf } = taken;
   // The command rows are read with the run's raw client (opts.commandStateClient) at the SDK's own api root, as list-command-states.js reads them.
-  const commandStateRoot = sdk && sdk.dataverse && typeof sdk.dataverse.apiUrl === 'function' ? (path) => sdk.dataverse.apiUrl(path) : null;
+  const commandStateRoot = sdk && requestClientOf(sdk) && typeof requestClientOf(sdk).apiUrl === 'function' ? (path) => requestClientOf(sdk).apiUrl(path) : null;
   sdk = singleFlightFirstReads(sdk);
-  const orgBase = orgLanguageOnce((path) => sdk.dataverse.get(path));
+  const orgBase = orgLanguageOnce((path) => requestClientOf(sdk).get(path));
   // The page backend (lib/genpage-sdk.js): the environment's pages and one page's source. It reads by page id, so no app id is needed.
   const genpage = opts.genpage;
   const workspaceDir = opts.workspaceDir;
@@ -81,7 +82,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
   // is interpolated into the function's `User` alias, so only a canonical GUID is accepted.
   let callerIdP;
   const callerId = () => (callerIdP || (callerIdP = (async () => {
-    const who = await sdk.dataverse.get('/WhoAmI');
+    const who = await requestClientOf(sdk).get('/WhoAmI');
     const id = who && who.status >= 200 && who.status < 300 && who.body ? String(who.body.UserId || '').replace(/[{}]/g, '').toLowerCase() : '';
     if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id)) throw new Error(`WhoAmI returned no user id (HTTP ${who && who.status})`);
     return id;
@@ -138,13 +139,13 @@ function createVerifyReader(sdk, appUnique, opts, host) {
     // the value the build wrote (engine/features/tables/filter-labels.js). Raw client like the relationship reads below, for
     // the reason that module gives. It never throws: a read that fails answers { state: 'error' }, which verify
     // reports as a label it could not resolve.
-    choiceAttributes: (logical, o) => readChoiceAttributes(sdk.dataverse, logical, o || {}),
+    choiceAttributes: (logical, o) => readChoiceAttributes(requestClientOf(sdk), logical, o || {}),
     queryRecords: (set, o) => sdk.queryRecords(set, o),
     // entityRelationships(childLogical): detailed rows for the relationship check. ManyToOne is
     // the 1:N seen from the child; ManyToMany is read from entity1. A failed read throws so
     // verify-spec's catch turns it into an empty list — fail closed, same as before.
     entityRelationships: async (childLogical) => {
-      const client = sdk.dataverse;
+      const client = requestClientOf(sdk);
       if (!client || typeof client.get !== 'function') throw new Error('relationship metadata client is not available');
       const logical = String(childLogical).toLowerCase();
       const manyToOne = await readRelationshipsOf(client, logical, 'ManyToOne');
@@ -155,7 +156,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
     },
     // Used when the typed collection on one side cannot see the holder (a 1:N is not in the
     // parent's ManyToMany list). The SchemaName key is case-sensitive; the helper falls back.
-    relationshipHolder: async (schemaName, candidates) => findRelationshipHolder(sdk.dataverse, schemaName, { candidates }),
+    relationshipHolder: async (schemaName, candidates) => findRelationshipHolder(requestClientOf(sdk), schemaName, { candidates }),
     // commandBar(entity): truthy when a command bar (appaction set) exists for the entity — the identity
     // the build/teardown use (resolveArtifact('command', { entity })). Best-effort — a resolve failure
     // reads as absent (fail-closed for a read-only check).
@@ -180,8 +181,8 @@ function createVerifyReader(sdk, appUnique, opts, host) {
     // statusReasons(entity) / alternateKeys(entity): the table's status reasons, with their states, and its alternate keys, with their
     // columns — one narrow read each, made only for a table that declares any (engine/features/tables/status-reasons-keys.js). They never throw: a read that
     // fails answers { state: 'error', why }, which verify reports on the checks it was for.
-    statusReasons: (logical) => readStatusReasons(sdk.dataverse, logical),
-    alternateKeys: (logical) => readAlternateKeys(sdk.dataverse, logical),
+    statusReasons: (logical) => readStatusReasons(requestClientOf(sdk), logical),
+    alternateKeys: (logical) => readAlternateKeys(requestClientOf(sdk), logical),
     // Declared date behaviours, table flags and field security (lib/verify-spec.js asks only for what a spec declares). Each read
     // answers what it could not read as unknown rather than throwing.
     dateBehaviors: (logical) => readExistingDateBehaviors(sdk, logical),
@@ -266,7 +267,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
     // (lib/translation-labels.js) — what a tab's or a section's caption is compared with in a language the form's own read does not carry. Answers
     // { ok: true, languages, lookup } or { ok: false, reason } and never throws. verifySpec asks for it at most once a pass, and only when a caption needs it; it is not cached
     // here, because the reader is reused across verifies and the export is the published layer, which a later verify must see change. A caller that hands its own export client (opts.translationExportClient: the build's engine route) is asked alone, even when it has none.
-    translationLabels: (solutionUniqueName) => readTranslationLabels(Object.prototype.hasOwnProperty.call(opts, 'translationExportClient') ? opts.translationExportClient : sdk.dataverse, solutionUniqueName),
+    translationLabels: (solutionUniqueName) => readTranslationLabels(Object.prototype.hasOwnProperty.call(opts, 'translationExportClient') ? opts.translationExportClient : requestClientOf(sdk), solutionUniqueName),
     // servedMainForms(entity): the Main forms the platform serves the user running verify for a table,
     // first to last — the order a user without a remembered form opens them in (AB#6736948). The public
     // RetrieveFilteredForms function is the platform's own answer to "which forms may this user open,
@@ -279,7 +280,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
     servedMainForms: async (entity) => {
       const logical = String(entity).toLowerCase();
       const userId = await callerId();
-      const res = await sdk.dataverse.get(`/systemforms/Microsoft.Dynamics.CRM.RetrieveFilteredForms(EntityLogicalName=@e,FormType=@t,User=@u)?@e='${odataLit(logical)}'&@t=2&@u={'@odata.id':'systemusers(${userId})'}`);
+      const res = await requestClientOf(sdk).get(`/systemforms/Microsoft.Dynamics.CRM.RetrieveFilteredForms(EntityLogicalName=@e,FormType=@t,User=@u)?@e='${odataLit(logical)}'&@t=2&@u={'@odata.id':'systemusers(${userId})'}`);
       // `dataverse.get` RESOLVES on a non-2xx, so the status is checked explicitly.
       if (!res || res.status < 200 || res.status >= 300) throw new Error(`RetrieveFilteredForms returned HTTP ${res && res.status}`);
       const bare = (id) => String(id || '').replace(/[{}]/g, '').toLowerCase();
@@ -346,7 +347,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
     dashboardComponents: async (dashboardId) => {
       const publishedDashboard = async () => {
         const [row] = (await sdk.queryRecords('systemform', { select: ['formid', 'formxml'], filter: `formid eq ${dashboardId}`, top: 1 })) || [];
-        const draft = await sdk.dataverse.get(`/systemforms(${dashboardId})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formxml`);
+        const draft = await requestClientOf(sdk).get(`/systemforms(${dashboardId})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formxml`);
         // `dataverse.get` RESOLVES on a non-2xx, so the status is checked explicitly.
         if (!draft || draft.status < 200 || draft.status >= 300) throw new Error(`the draft of dashboard ${dashboardId} could not be read (HTTP ${draft && draft.status})`);
         const draftXml = draft.body && draft.body.formxml;
