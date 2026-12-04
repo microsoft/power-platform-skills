@@ -1,6 +1,6 @@
 'use strict';
 // A rename that Windows refuses for a moment (EPERM, EACCES or EBUSY while a scanner, an indexer or a second
-// process holds the file) must not stop a build (lib/rename-retry.js). These tests hold the helper to its contract
+// process holds the file) must not stop a build (host/rename-retry.js). These tests hold the helper to its contract
 // and the callers that atomically replace a workspace file to their own messages and codes on a lock that stays.
 const test = require('node:test');
 const assert = require('node:assert/strict');

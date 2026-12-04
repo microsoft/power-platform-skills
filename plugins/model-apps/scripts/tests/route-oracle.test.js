@@ -476,7 +476,7 @@ test('recording twice gives the same bytes', { skip }, (t) => {
   }
 });
 
-// A Linux owner stamp (lib/process-owner.js ownerStamp) adds the pid namespace and the process's start, both different from run to run;
+// A Linux owner stamp (host/process-owner.js ownerStamp) adds the pid namespace and the process's start, both different from run to run;
 // the recording of a lock left in the run folder, and of one written as it runs, is the one a run on any other system makes.
 test('a lock stamped on Linux records the text, bytes and hash of the same lock stamped elsewhere', (t) => {
   const recordOf = (stamp) => {

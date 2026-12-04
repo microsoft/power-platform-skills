@@ -70,7 +70,7 @@ function said(text) {
 //   - an empty folder in home: Windows makes AppData/Roaming under a home it is handed, and nothing is written in it (temp is kept as it
 //     is: the empty folders of a workspace a cut run left there are that run's own);
 //   - the temp workspaces' folder name (above), in a file's path;
-//   - a process stamp's `"platform"` (lib/process-owner.js ownerStamp: a lease lock, a temp workspace's owner file), which runOn keeps
+//   - a process stamp's `"platform"` (host/process-owner.js ownerStamp: a lease lock, a temp workspace's owner file), which runOn keeps
 //     and which is process.platform — its pid, and Linux's `ns`/`start`, runOn already sets aside.
 function pruned(tree) {
   if (!tree) return tree;

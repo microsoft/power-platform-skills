@@ -318,7 +318,7 @@ for (const [where, E] of REALMS) {
 
   // ---- a real configuration producer, through a set opened explicitly ----
 
-  // The environment variable value the protected create driver posts after its definition (lib/configuration-create-bindings.js
+  // The environment variable value the protected create driver posts after its definition (host/configuration-create-bindings.js
   // postPlannedVariableValue), driven unchanged against the set's view through the adapter a producer is handed: bound to
   // the set's child view it is the set's sealed, acknowledged row; bound to the root (a producer that captured its parent)
   // it leaves as any write, unsealed — the facet is the view the producer is given, so the witness keeps both.

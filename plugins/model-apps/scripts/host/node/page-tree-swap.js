@@ -95,7 +95,7 @@ function assertNoPlantedPageLinks(pagesRoot, fsImpl = fs) {
 // before the next attempt's own check.
 //
 // Windows: a folder rename is refused (EPERM, EACCES, EBUSY) while a scanner or the search indexer holds a file in it. Step 5 and the
-// move back use renameWithRetry (lib/rename-retry.js), which repeats the same rename for a few seconds: the folder moved is one this run
+// move back use renameWithRetry (host/rename-retry.js), which repeats the same rename for a few seconds: the folder moved is one this run
 // made or moved into its own swap folder, under a name nobody else knows, each attempt is checked as above before it is made, and the
 // target is the name pages/ this run has just vacated, so a repeat means what the first attempt meant (if a folder took that name
 // meanwhile, every attempt is refused and the move back or the error that names both folders follows). Step 4 is ONE attempt: it moves

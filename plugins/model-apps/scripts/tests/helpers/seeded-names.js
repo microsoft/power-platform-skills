@@ -7,7 +7,7 @@
 //   - a hold: on Windows a run holds the plugin's temp folder while it judges it, and names the hold with three random bytes
 //     (holdParent), where POSIX makes no hold — off Windows the stream is three bytes behind the Windows recordings;
 //   - an access list: on Windows a run that finds the plugin's temp folder gone makes it again and reads its access list back through a
-//     file named with six random bytes (lib/windows-folder-acl.js readDacl). The folder is shared by every process of the user, and a
+//     file named with six random bytes (host/windows-folder-acl.js readDacl). The folder is shared by every process of the user, and a
 //     process that ends with nothing in it removes it (prune) — so on a runner where test files run side by side, another file's end
 //     between two replays makes the next one draw six bytes more than the recording (seen on a Windows runner; a process removing the
 //     empty folder in a loop moves every replay's names locally), and a folder that cannot be made at all moves them back.

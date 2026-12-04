@@ -37,7 +37,7 @@ const fenced = (teardowns) => (root) => {
 };
 const TWO_LIVE = fenced([['teardown-1', process.pid], ['teardown-2', process.pid]]);
 
-// The generations a release mints come from crypto.randomUUID (newGeneration, lib/apply-snapshot.js), read at each call; both sides
+// The generations a release mints come from crypto.randomUUID (newGeneration, host/apply-snapshot.js), read at each call; both sides
 // start the run from the same sequence, so a rotated generation is the same value on both.
 const realUUID = crypto.randomUUID;
 let minted = 0;

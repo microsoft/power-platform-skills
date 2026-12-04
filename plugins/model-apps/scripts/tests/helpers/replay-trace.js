@@ -51,7 +51,7 @@ const GUID = /\{?([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0
 const TIMESTAMP = /\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z?/g;
 const EPOCH_MS = /\b1[6-9]\d{11}\b/g;
 const HASH = /\b[0-9a-f]{64}\b/g;
-// An owner record — a lock's token, a workspace's record (lib/process-owner.js ownerStamp, as JSON.stringify writes it, with any
+// An owner record — a lock's token, a workspace's record (host/process-owner.js ownerStamp, as JSON.stringify writes it, with any
 // field its writer adds after it: a lock's `rnd`, a workspace's `lent`) — names the machine that wrote it, e.g.
 //   {"v":1,"pid":4242,"at":1700000000000,"host":"build-box","platform":"win32","rnd":"k3j2h1"}
 //   {"v":1,"pid":4242,"at":1700000000000,"host":"ci-7","platform":"linux","ns":"pid:[4026531836]","start":"<boot id>:4711","rnd":"k3j2h1"}
@@ -74,7 +74,7 @@ const digest = (data) => crypto.createHash('sha256').update(data).digest('hex').
  *     host/temp-workspace.js), and `<file>.tmp.<pid>.<n>` (the telemetry region cache);
  *   - a run's own folder `<prefix><pid>-<6 characters>` (host/temp-workspace.js workspaces and holds), and the `cleared-<pid>-`,
  *     `access-list-<pid>-`, `access-list-probe-<pid>-` and `skills-acl-<pid>-` names (host/apply-snapshot-store.js, host/private-folder.js,
- *     lib/windows-folder-acl.js).
+ *     host/windows-folder-acl.js).
  */
 function pidSites(pid) {
   const id = String(pid);

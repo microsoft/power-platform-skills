@@ -15,7 +15,7 @@
  * @param {object} [deps] - { creates, fence } (see configurationContext); omitted, the helper's default create port: the plain
  *   pass-through (lib/creates-passthrough.js)
  * @param {object} entry - what the entry captured: makeClient (env) => the command's own client; ensureOk the established refusal line
- *   (lib/dataverse-auth.js); withThrowawaySdk (lib/throwaway-sdk.js); readDeploymentBindings, configurationContext, planConfiguration
+ *   (lib/dataverse-auth.js); withThrowawaySdk (host/throwaway-sdk.js); readDeploymentBindings, configurationContext, planConfiguration
  *   and applyConfiguration (lib/configuration-artifacts.js)
  * @returns {object} the environment port
  */

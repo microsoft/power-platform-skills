@@ -1,5 +1,5 @@
 'use strict';
-// lib/throwaway-sdk.js: the bundled SDK over a throwaway workspace folder, removed whichever way the run ends. apps.js, list-tables.js and
+// host/throwaway-sdk.js: the bundled SDK over a throwaway workspace folder, removed whichever way the run ends. apps.js, list-tables.js and
 // list-languages.js each wrote this out before it was one module; these tests make every thing that can go wrong go wrong, and look for the folder.
 // The scripts' own tests drive the helper too (with the SDK and the client stubbed), and the real-bundle tests drive it with the real ones.
 // This file checks where host/temp-workspace.js makes a workspace, so it works in a temp folder of its own (helpers/own-temp-folder.js): in the
@@ -123,7 +123,7 @@ test('apps.js, list-tables.js and list-languages.js make their SDK through the h
   // The binding takes its folder from the scratch key (ports/scratch.js), so the one place that writes the folder lifecycle out is that
   // key's adapter, not the binding itself.
   assert.ok(ownFolders.includes('host/node/scratch.js'), 'the one place that does is the scratch adapter');
-  assert.ok(!ownFolders.includes('lib/throwaway-sdk.js'), 'the binding takes the scratch port and makes no folder itself');
+  assert.ok(!ownFolders.includes('host/throwaway-sdk.js'), 'the binding takes the scratch port and makes no folder itself');
 });
 
 test('with nothing replaced it makes the real SDK through lib/maker-sdk.js and the az-token client for the origin: an origin that is not Dataverse\u2019s is refused, and the folder is gone', async () => {

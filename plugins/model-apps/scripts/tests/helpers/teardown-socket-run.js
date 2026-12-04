@@ -79,7 +79,7 @@ function normalised(run, pid, seen, leftovers = []) {
   const local = (text) => left.reduce((t, [name, said]) => t.replace(name, '<leftover>-<random>').replace(said, '(pid <leftover>)'),
     forms.reduce((t, form) => t.split(form).join('<run>'), text).replace(tempName, '<pid>-<random>'));
   const field = new RegExp(`("pid":\\s*)${pid}(?![0-9])`, 'g');
-  // A Linux owner stamp (lib/process-owner.js ownerStamp) also carries the process's pid namespace and its boot id and start ticks
+  // A Linux owner stamp (host/process-owner.js ownerStamp) also carries the process's pid namespace and its boot id and start ticks
   // after `platform` — `"platform":"linux","ns":"pid:[4026531836]","start":"<boot id>:25548"` — which are each run's own child's,
   // as its pid is. They are dropped, with their comma, so a stamp reads as it does on every other system.
   const owner = (text) => text.replace(field, '$1<pid>')

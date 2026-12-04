@@ -1,7 +1,7 @@
 'use strict';
 // One write of today's record keeping, made two ways on a workspace folder: through today's module (`legacy`) and through the Node
 // records adapter (`adapter`, scripts/host/node/records.js), with the decision today's module makes inside it taken by the caller
-// from the same pure helpers (lib/apply-snapshot.js). For the parity tests (scripts/tests/host-node-records-parity.test.js) and the
+// from the same pure helpers (host/apply-snapshot.js). For the parity tests (scripts/tests/host-node-records-parity.test.js) and the
 // process that is killed in the middle of one (helpers/records-child.js). Each answers one outcome word, the same for both sides
 // when they did the same thing: 'done', 'busy', 'conflict', 'gone', 'left', or 'uncertain'. A word is given only for the result
 // it names — today's refusals by their exact reasons — and anything else is `failed: <what was answered>`, so a write that

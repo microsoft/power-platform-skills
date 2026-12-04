@@ -115,7 +115,7 @@ function removeWhenTestEnds(t, dir) {
 
 // A folder of the test's own, removed when the test ends, to be the temp folder of what it starts: TMPDIR on POSIX, TEMP and TMP on Windows.
 // Everything such a process makes in "the temp folder" is then here, whatever the plugin calls its own folder in it.
-// On Windows a folder of the plugin's own that already exists is judged by its access list (lib/windows-folder-acl.js), and a folder made in this one takes the list this one has: so that what
+// On Windows a folder of the plugin's own that already exists is judged by its access list (host/windows-folder-acl.js), and a folder made in this one takes the list this one has: so that what
 // the tests show about runs and sweeps is about the plugin and not about the machine's temp folder (a server's `TEMP=C:\Temp` that others can write to is a folder the plugin rightly refuses),
 // this one's list is replaced by a single entry, this user's.
 function privateTempRoot(t) {

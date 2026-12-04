@@ -10,7 +10,7 @@
 //   * The folders are made together in one folder of the plugin's own — `<temp>/power-platform-skills-model-apps` (with `-<uid>` after it where the temp
 //     folder is shared between users) — never loose in the temp folder. A developer's temp folder can hold hundreds of thousands of entries, and
 //     looking for the plugin's leftovers there would mean reading all of them; in its own folder the plugin reads only its own.
-//   * Each folder holds an owner record, `.owner.json` (lib/process-owner.js): the process that made it, on which machine.
+//   * Each folder holds an owner record, `.owner.json` (host/process-owner.js): the process that made it, on which machine.
 //   * The first workspace a process makes sweeps that folder first (sweepDeadWorkspaces): a workspace whose owner is PROVABLY gone is removed, and
 //     the run says so on stderr. Everything else is left exactly as it is — a workspace of a run that may still be going, one with no readable record
 //     (made by an earlier release, or damaged), one from another machine, anything that is not a folder.
@@ -25,13 +25,13 @@
 // Folders made by an earlier release are loose in the temp folder with no record, and stay where they are.
 //
 // WHO IS TRUSTED TO HAVE MADE THE FOLDER. On POSIX the plugin's folder must be a plain folder this user owns and nobody else can write to (uid and mode). Windows gives Node
-// no owner and no permissions, so an access list stands in (lib/windows-folder-acl.js): a folder this process MAKES is given an explicit, protected one before anything is put in it — only this
+// no owner and no permissions, so an access list stands in (host/windows-folder-acl.js): a folder this process MAKES is given an explicit, protected one before anything is put in it — only this
 // user, the system and the administrators, full control, inherited by every workspace and record made inside — and read back, and a folder that cannot be made so is removed (once other runs' holds have left it: removeUnprotectedParent) and not used;
 // an EXISTING folder is used only if it is this user's (or the administrators') and NO entry of its list, an inherit-only one too, lets anyone else add to it, write to it, delete it
 // or take it over. The answer is asked once per folder and process (but a "no" about a folder another run made moments ago, and has not yet given its own list, is asked again: checkParent). A folder that Windows is still removing — the last handle on it has not closed — refuses a new
 // entry and cannot be read for a moment: the attempt is made again after short pauses, and one that is still refusing after the last is not used (WAITS_MS).
 //
-// A RUN HOLDS THE FOLDER WHILE IT JUDGES IT (Windows). Asking whether a folder that is there is private starts three programs (lib/windows-folder-acl.js) and takes about a second — more on a busy machine —
+// A RUN HOLDS THE FOLDER WHILE IT JUDGES IT (Windows). Asking whether a folder that is there is private starts three programs (host/windows-folder-acl.js) and takes about a second — more on a busy machine —
 // and the answer is about the folder that was asked about (its file id). Every run that ends with nothing left in the plugin's folder removes it (THE END OF A RUN, below), so while one run was being told about the
 // folder, another that ended took it away and a third made it again: the answer was about a folder that was no longer there, the run asked again about the new one, and that was replaced in its turn. With several
 // runs starting and ending at once — an agent runs scripts side by side, a test suite runs dozens — the answers kept coming too late, and a run that had asked MAKE_ATTEMPTS times made its workspace in the plain
@@ -42,7 +42,7 @@
 // removal can wait on a scanner and a run killed in that wait must leave a workspace that a sweep can take; a hold that cannot be made leaves the run as it was without one (a full
 // disk, a folder that takes no file), and one a run was killed while holding is removed by a later sweep once that run's pid is gone, so that the folder can go when it is empty. A pid means something only on
 // the machine that gave it out, and a temp folder can be shared between machines (a network share, a profile that roams), so a hold names its machine — eight hex digits of a hash of the host name, the host
-// an owner record names (lib/process-owner.js) — and a sweep takes only a hold of its own machine: one of another machine stays, and so does every hold when a sweep cannot read its own host name. On POSIX the question is one
+// an owner record names (host/process-owner.js) — and a sweep takes only a hold of its own machine: one of another machine stays, and so does every hold when a sweep cannot read its own host name. On POSIX the question is one
 // lstat, answered before anything could change: nothing is held, and a sweep there takes nothing for a hold (a file of that shape is an entry like any other, as it always was).
 //
 // A WORKSPACE LENT TO ANOTHER PROGRAM (`makeTempWorkspace(prefix, { lent: true })`). A path inside a workspace is sometimes given to a program of another make — pac, writing its settings file into the
@@ -168,7 +168,7 @@ const NOT_PRIVATE = 'ENOTPRIVATE';
 // this workspace — but it is not refused for the life of the process either, as a folder that is not private by anyone's choice is.
 const NOT_YET_PRIVATE = 'ENOTYETPRIVATE';
 // How long after it was made a folder whose access list is still all it took from the one above may be one that its maker has not yet given a list of its own: the maker's icacls is given 10 s
-// (lib/windows-folder-acl.js), and a maker whose icacls did not answer in that time removes the folder. Measured: about 200 ms on average, and up to about a second on a busy machine.
+// (host/windows-folder-acl.js), and a maker whose icacls did not answer in that time removes the folder. Measured: about 200 ms on average, and up to about a second on a busy machine.
 const PROTECT_WINDOW_MS = 15000;
 // How long a maker whose folder could not be made private waits for other runs' holds to leave it before it leaves it (removeUnprotectedParent), and how often it looks. A hold is kept for one judgement
 // (three programs: about a second, a few on a busy machine) and let go before every pause, so ten seconds covers several judgements back to back by several runs; a look is an lstat, an rmdir and a listing,
@@ -188,14 +188,14 @@ function workspaceParent(deps = {}) {
 
 // The plugin's folder is trusted only when it is a plain folder — not a link someone put there to point the plugin's removals elsewhere — and, where
 // the system has owners, ours alone: nobody else can add or rename an entry in it. On Windows, which has none to compare, its access list says who can change it and who owns it
-// (lib/windows-folder-acl.js). Throws when it is not.
+// (host/windows-folder-acl.js). Throws when it is not.
 //
 // That is read once per folder and process, whatever the answer (the cache below): a run that makes a workspace for each of forty dashboards would otherwise start three programs
 // forty times. The key names the folder itself — its place, device, file id and creation time — so a folder that is removed and made again by someone else is judged again.
 // The one "no" that is not remembered is one that may be about to change: a folder that another run made moments ago takes the access list of the temp folder it is in until that run's icacls
 // gives it one of its own (ensureParent), and where the temp folder lets others write — `TEMP` on a data drive gives Authenticated Users "modify" — a run that judges it in between is told
 // "not private" about a folder that is private a moment later, with the same identity. Remembered, that "no" sent every later workspace of the run to the plain temp folder, unrecorded, for the
-// rest of its life (measured: about one run in sixty, eight at a time, each making six). So a "no" about a list that is still only inherited (`inherited`, lib/windows-folder-acl.js), about a
+// rest of its life (measured: about one run in sixty, eight at a time, each making six). So a "no" about a list that is still only inherited (`inherited`, host/windows-folder-acl.js), about a
 // folder made within PROTECT_WINDOW_MS, is not remembered: it is asked again after a pause (makeTempWorkspace). A "no" about a list somebody set, or about an older folder, is final, as before.
 // `created`: this call made the folder, gave it an access list of its own and read it back (ensureParent): it is not asked about again.
 // `deps.folderPrivacy` is a test seam for the Windows reader.
@@ -257,7 +257,7 @@ function ensureParent(parent, deps, stamp) {
   }
   // `mode` means nothing on Windows: a folder made there takes the access list of the temp folder it is in — in one that is shared (`TEMP=C:\Temp`) that can be a grant to everyone, and every
   // workspace and every owner record the sweep will believe is then made inside it and inherits that grant. So before anything is put in it the folder is given an access list of its own — only
-  // this user, the system and the administrators, protected from the folder above — and the list is read back (lib/windows-folder-acl.js).
+  // this user, the system and the administrators, protected from the folder above — and the list is read back (host/windows-folder-acl.js).
   if (created && uidOf(deps) === null) protectNewParent(parent, deps);
   const hold = holdParent(parent, deps, stamp);
   try {
@@ -273,7 +273,7 @@ function ensureParent(parent, deps, stamp) {
 // file, a host name that cannot be read (the machine is part of the hold's name) — which leaves the run exactly as it was before holds. It is made only in a plain folder: a link is not followed (checkParent,
 // which runs next, refuses the folder), and it is opened with `wx`, which makes a NEW file — nothing is ever written into it — so that what is removed later is this run's own. ENOENT is thrown — the folder
 // went before the hold was in it — and the attempt is made again at once, as for any ENOENT; so is a refusal of the moment from the look at the folder (a folder Windows is removing cannot be opened), which
-// is asked again after a pause. `stamp` is the run's owner stamp (lib/process-owner.js): its host and its pid name the hold.
+// is asked again after a pause. `stamp` is the run's owner stamp (host/process-owner.js): its host and its pid name the hold.
 function holdParent(parent, deps, stamp) {
   const machine = machineOf(stamp.host);
   if (uidOf(deps) !== null || machine === null) return null;
@@ -373,7 +373,7 @@ function writeWhole(file, text, deps, made = null) {
     if (made) made.push({ path: temp, kind: 'file' });
     try { fsx.writeFileSync(temp, text, { flag: 'wx', mode: 0o600 }); } catch (e) { if (made && e && e.code === 'EEXIST') made.pop(); throw e; }
     if (made) made.push({ path: file, kind: 'file' });
-    // The same short waits as every other refusal in this module (WAITS_MS, through `deps.pause`, and only where there are no owners: windowsRefusesForAMoment), not the longer, process-bounded retry of lib/rename-retry.js: this write is
+    // The same short waits as every other refusal in this module (WAITS_MS, through `deps.pause`, and only where there are no owners: windowsRefusesForAMoment), not the longer, process-bounded retry of host/rename-retry.js: this write is
     // a courtesy that never fails a run, and a sweep or a make must not stall on it. A rename repeated here is safe: the temporary copy is this call's own (`wx`, a name with the pid and a random part) and `file` is
     // whole before and after. On Windows a scanner that has just seen the new file can hold it for a moment, and the rename is refused (EPERM, EACCES or EBUSY): the same short waits as for the folder.
     for (let attempt = 0; ; attempt += 1) {
@@ -496,7 +496,7 @@ function removeWorkspace(dir, deps) {
   }
   const file = path.join(dir, OWNER_FILE);
   const aside = path.join(path.dirname(dir), `${path.basename(dir)}${REMOVING_SUFFIX}`);
-  // Not retried (lib/rename-retry.js): this moves the owner record aside as the first step of removing a folder, from a sweep that is bounded in time (see "A SWEEP IS BOUNDED, AND FAIR") — a refusal means this
+  // Not retried (host/rename-retry.js): this moves the owner record aside as the first step of removing a folder, from a sweep that is bounded in time (see "A SWEEP IS BOUNDED, AND FAIR") — a refusal means this
   // folder is not removed now, which the sweep already treats as "try again on a later sweep", and waiting on each held folder would spend the sweep's whole budget on one.
   try {
     fsx.renameSync(file, aside);

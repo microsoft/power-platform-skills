@@ -88,7 +88,7 @@ const CODES = Object.freeze({
   outcomeStale: 'managed-effect-outcome-stale',
 });
 
-// The configuration families (lib/configuration-create-bindings.js): one group per declared environment variable,
+// The configuration families (host/configuration-create-bindings.js): one group per declared environment variable,
 // connection reference, Custom API or duplicate-detection rule, holding its root and its own child rows. They exist only
 // in a version-2 store and keep the row protocol (validateRowProtocol) on their attempts.
 const ROW_FAMILIES = Object.freeze(['environmentVariable', 'connectionReference', 'customApi', 'duplicateRule']);

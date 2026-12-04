@@ -141,7 +141,7 @@ const clientOf = (client, which) => {
   return client;
 };
 // The dry create's workspace and recipe (engine/build/dry-opener.js says what the root keeps): for each call, one throwaway SDK in a
-// fresh workspace (lib/throwaway-sdk.js, as the isolated reader's), made with what the root predicted, and the one recipe
+// fresh workspace (host/throwaway-sdk.js, as the isolated reader's), made with what the root predicted, and the one recipe
 // (create-request-body.js `captureCreateBody`) over the lease's GET-only read. The SDK's client is filled with the recipe's own
 // capturing client when the recipe asks for its SDK: no other client reaches the workspace. Nothing is sent when it is made.
 function dryCreateOver(get, env) {

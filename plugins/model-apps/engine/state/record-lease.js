@@ -12,7 +12,7 @@
 // the lock go — so each change starts from every change made before it. The lock is the workspace's lease protocol
 // (host/apply-snapshot-store.js acquireLease: an exclusive create picks one holder, a claim file makes exactly one of several reclaimers win, a
 // release removes only a lock that still holds its own token) on a file of the record's own, `<record file>.lock`, stamped and judged as the
-// pages lock is (host/sdk-build.js acquireAppPagesLease, lib/process-owner.js): it is taken over only from a build PROVEN gone — never by age,
+// pages lock is (host/sdk-build.js acquireAppPagesLease, host/process-owner.js): it is taken over only from a build PROVEN gone — never by age,
 // since a live build can be paused for as long as a laptop sleeps.
 //
 // THE WAIT. A change reads and writes one small file, so a lock is held for milliseconds, and one that another build holds is waited for — but
@@ -35,7 +35,7 @@ function createRecordLease(ports) {
    * Runs `change()` while holding the lease of the record file named `file` in the workspace folder `root` (one that exists and that
    * page-ownership-records.js workspaceRoot has checked). Answers { ok: true, value } with what `change` answered, or { ok: false, reason } when
    * the lease was not taken — `reason` names the lock, for a warning. What `change` throws is thrown, after the lease is released.
-   * `deps`, for tests: `attempts`, `sleep(ms)`, and `owner` (the lib/process-owner.js seams).
+   * `deps`, for tests: `attempts`, `sleep(ms)`, and `owner` (the host/process-owner.js seams).
    */
   function withRecordLease(root, file, change, deps = {}) {
     const attempts = deps.attempts != null ? deps.attempts : LEASE_ATTEMPTS;

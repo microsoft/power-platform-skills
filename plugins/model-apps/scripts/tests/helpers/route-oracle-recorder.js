@@ -89,7 +89,7 @@ const SCOPE = deepFreeze({
     'the form a body was handed over in (string or bytes): only its bytes',
     // Every recording's header carries this text as it was recorded, so it keeps the paths the two modules had then; a module
     // since moved to scripts/host/ is named where it is now by PLATFORM_CODE below.
-    'code that runs on one platform only (scripts/host/windows-folder-acl.js, and holdParent, releaseHold, protectNewParent and removeUnprotectedParent of scripts/lib/temp-workspace.js: the access list, whoami, icacls, the file a list is saved to, and the hold file of the plugin\'s temporary folder on Windows): a call made under it is not recorded, and its randomness is drawn from a stream of its own; its own tests pin it',
+    'code that runs on one platform only (scripts/lib/windows-folder-acl.js, and holdParent, releaseHold, protectNewParent and removeUnprotectedParent of scripts/lib/temp-workspace.js: the access list, whoami, icacls, the file a list is saved to, and the hold file of the plugin\'s temporary folder on Windows): a call made under it is not recorded, and its randomness is drawn from a stream of its own; its own tests pin it',
     'which of several overlapping async fs calls completed first: see normalized',
     'non-enumerable request options (the request scope a request carries)',
     'the cancel port beyond isCancelled(): the fake port never subscribes to it, as the real adapter would to stop a send in flight',
@@ -1644,7 +1644,7 @@ function spawnChild(args, { cwd, env, dirs }) {
 // process (helpers/detached-children.js waitForPids).
 const waitForSpawned = (pids) => require('./detached-children.js').waitForPids(pids);
 
-// A lock a killed run left, as an input of the next (lib/process-owner.js stamps it), e.g.
+// A lock a killed run left, as an input of the next (host/process-owner.js stamps it), e.g.
 //   {"v":1,"pid":1073741824,"at":1735689600000,"host":"oracle-host","platform":"win32","rnd":"tvfby7bag2"}
 // (on Linux also "ns" and "start"). Its holder is GONE_PID on the recording's fixed host; what names the machine — the platform,
 // the Linux pid namespace — cannot be carried from the machine that recorded it to one that replays it (a lock of another
@@ -1818,7 +1818,7 @@ function normalizerOf(run) {
     const hit = under(s, temps) || under(s, roots);
     return hit ? hit[0] + pids(hit[1]) : pids(s);
   };
-  // A Linux owner stamp (lib/process-owner.js ownerStamp) carries two fields no other system writes, after `platform`:
+  // A Linux owner stamp (host/process-owner.js ownerStamp) carries two fields no other system writes, after `platform`:
   //   {"v":1,"pid":4242,"at":…,"host":"oracle-host","platform":"linux","ns":"pid:[4026531836]","start":"<boot id>:9822","rnd":"x"}
   // the pid namespace and the process's boot id and start ticks, which differ from run to run. They are dropped, with their comma,
   // so a run on Linux records the text (and so the bytes and hash) a run elsewhere does. Only those exact value shapes are dropped,

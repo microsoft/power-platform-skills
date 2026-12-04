@@ -192,7 +192,7 @@ function platformOn(connections) {
   };
 }
 // Every process the run starts (pac is one), counted where Node starts them. Windows' own whoami and icacls are let through: they set
-// a private folder's access list (lib/windows-folder-acl.js) and reach nothing but this machine.
+// a private folder's access list (host/windows-folder-acl.js) and reach nothing but this machine.
 function processesStarted(t) {
   const started = [];
   const cp = require('node:child_process');

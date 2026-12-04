@@ -113,7 +113,7 @@ registerManagedBindingsConformance('node writer ports', async () => {
     plantFile: (full, text) => fs.writeFileSync(full, text),
     plantDir: (full) => fs.mkdirSync(full, { recursive: true }),
     list: (dir) => fs.readdirSync(dir).sort(),
-    // The atomic write's rename (lib/rename-retry.js, fs looked up at the call) fails once, as a full disk or a held file makes it.
+    // The atomic write's rename (host/rename-retry.js, fs looked up at the call) fails once, as a full disk or a held file makes it.
     failNextWrite: () => {
       const rename = fs.renameSync;
       fs.renameSync = () => {

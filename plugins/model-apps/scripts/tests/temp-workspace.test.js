@@ -18,7 +18,7 @@ const { systemTool, sddlNamesOf } = require('./helpers/windows-system-tools.js')
 const POSIX = process.platform !== 'win32';
 const onlyPosix = { skip: !POSIX && 'POSIX modes, owners and links' };
 
-// A temp folder of the test's own, and the `os` that names it, so that nothing the plugin makes is outside it. On Windows an existing plugin's folder is judged by its access list (lib/windows-folder-acl.js), which
+// A temp folder of the test's own, and the `os` that names it, so that nothing the plugin makes is outside it. On Windows an existing plugin's folder is judged by its access list (host/windows-folder-acl.js), which
 // in a folder made in the machine's own temp folder is whatever that machine gives it, and a folder the plugin makes is given a list of its own: the tests of what the maker and the sweep do with a folder of their
 // own are not about that machine, so the reader and the maker of that list are stood in for (`folderPrivacy` and `folderProtect`, seams that POSIX ignores) — `realReader` takes the stand-ins away, for the
 // few tests that are about the Windows tools.
@@ -577,11 +577,11 @@ test('no script of the plugin makes a workspace folder by hand: every one goes t
   // maker above) is the only code that makes it: a binding that named the maker itself again, or made a folder another way, would be a
   // second way to make a workspace.
   const viaScratchPort = scriptsMatching(/require\(\s*['"](?:\.\.\/host|\.)\/node\/ports\/scratch\.js['"]\s*\)/);
-  for (const script of ['host/sdk-first.js', 'lib/throwaway-sdk.js']) {
+  for (const script of ['host/sdk-first.js', 'host/throwaway-sdk.js']) {
     assert.ok(viaScratchPort.includes(script), `${script} takes its workspace from the scratch port`);
     assert.ok(!makers.includes(script), `${script} does not name the maker beside the scratch port`);
   }
-  assert.deepStrictEqual(scriptsMatching(/\bmkdtemp(Sync)?\s*\(/).filter((name) => name.startsWith('host/sdk-first') || name.startsWith('lib/throwaway-sdk')), []);
+  assert.deepStrictEqual(scriptsMatching(/\bmkdtemp(Sync)?\s*\(/).filter((name) => name.startsWith('host/sdk-first') || name.startsWith('host/throwaway-sdk')), []);
 });
 
 test('REAL KILL: the workspace a killed run left is removed by a sweep — with the page source in it — and the workspace of a run that is going is not', async (t) => {
@@ -923,7 +923,7 @@ test('(Windows) a plugin\'s folder that is being removed refuses a new entry for
   assert.deepStrictEqual(askedC, [c.root], 'the folder that refused is not asked again by this process');
 });
 
-// A folder that is being removed cannot be opened, so its access list cannot be got either — icacls runs and says so (lib/windows-folder-acl.js `unreadable`). That says nothing about who may change
+// A folder that is being removed cannot be opened, so its access list cannot be got either — icacls runs and says so (host/windows-folder-acl.js `unreadable`). That says nothing about who may change
 // the folder: it is not remembered as a verdict, and the run asks again after a wait, finding the folder gone (and making it) or readable.
 test('(Windows) an access list that cannot be got for a moment is no verdict: it is not remembered, and the run asks again after a short wait — and a folder that is replaced while it is being judged is judged again', (t) => {
   const unreadable = { ok: false, unreadable: true, reason: 'its access list could not be saved (icacls /save)' };
@@ -1977,7 +1977,7 @@ test('a record of a run that is going is never opened by a sweep that looks for 
   const looked = opened.filter(ours);
   if (process.platform === 'linux') {
     // On Linux a pid that runs is looked into too: the record's start time can show the pid was handed out again
-    // (lib/process-owner.js). That needs the record and nothing else — and on Linux a file another process has open
+    // (host/process-owner.js). That needs the record and nothing else — and on Linux a file another process has open
     // can be removed, so reading it costs that run nothing. Windows and macOS never open it (the branch below).
     const records = new Set([path.join(left.dir, '.owner.json'), left.sidecar]);
     assert.deepStrictEqual(looked.filter((file) => !records.has(file)), [], 'nothing but the record was looked at — the folder was not listed or opened');

@@ -38,8 +38,8 @@ async function run({ spec = extensionSpec(), argv = ['--env', ENV], sdk, clientE
           throw exit;
         },
       },
-      // The throwaway-workspace lifecycle is the real one (lib/throwaway-sdk.js); only the SDK and the client it makes are stubs.
-      './lib/throwaway-sdk.js': {
+      // The throwaway-workspace lifecycle is the real one (host/throwaway-sdk.js); only the SDK and the client it makes are stubs.
+      './host/throwaway-sdk.js': {
         withThrowawaySdk: (options, runWith) => withThrowawaySdk({
           ...options,
           deps: {

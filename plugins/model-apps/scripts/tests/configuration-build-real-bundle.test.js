@@ -877,7 +877,7 @@ test('protected configuration through the build command: an App Spec that droppe
 });
 
 // A --changed-only apply over an ELIGIBLE snapshot that says nothing changed: the envelope the production writer leaves after an eligible
-// apply of `spec` (lib/apply-snapshot.js, written by host/apply-snapshot-store.js), with the live identity that matches it. Without
+// apply of `spec` (host/apply-snapshot.js, written by host/apply-snapshot-store.js), with the live identity that matches it. Without
 // protected configuration this is the flow's no-op, which sends nothing and calls no engine. `calls.n` counts the flow's identity lookups.
 const liveIdentityOf = (org) => ({ orgId: '11111111-2222-4333-8444-555555555555', envUrl: org.origin, appUniqueName: 'contoso_configprobe', appId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee' });
 function seedEligibleSnapshot(appDir, spec, live) {
@@ -990,7 +990,7 @@ test('protected configuration through the build command: no phase selection, cha
 test('a build without the opt-in and without stored configuration rows never engages the protected hookup, and creates its rows flat at derived ids', async () => {
   const spec = makeSpec();
   delete spec.connectionReferences;
-  // The default create path shares the strict row reader of lib/configuration-create-bindings.js (and, through it, the managed
+  // The default create path shares the strict row reader of host/configuration-create-bindings.js (and, through it, the managed
   // create helpers it is written with), so only the protected hookup itself is judged here.
   const hookup = (requested) => requested.filter((id) => /(^|[\\/])configuration-protected(\.js)?$/.test(id));
   const { result: out, requested } = await protectedModulesLoadedBy(() => runCommand(spec));

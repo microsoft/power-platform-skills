@@ -2922,7 +2922,7 @@ test('writePageTree, the staged readback and their helpers make no raw fs read, 
   // The shared helpers act only through the fs they are given: safe-fs.js makes no call of node's own fs at all.
   const safeFs = read(path.join('host', 'safe-fs.js'));
   assert.deepStrictEqual(safeFs.match(/(?<![\w.])fs\.\w+/g) || [], [], 'safe-fs.js');
-  assert.deepStrictEqual(body(read(path.join('lib', 'rename-retry.js')), 'renameWithRetry').match(raw('fs')) || [], [], 'rename-retry.js renameWithRetry');
+  assert.deepStrictEqual(body(read(path.join('host', 'rename-retry.js')), 'renameWithRetry').match(raw('fs')) || [], [], 'rename-retry.js renameWithRetry');
 });
 
 test('writePageTree refuses a link planted in pages/ before it makes anything: same refusal, no swap folder, the link and its target untouched', () => {

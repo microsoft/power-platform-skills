@@ -1,6 +1,6 @@
 'use strict';
 // whoami and icacls as the tests start them: by absolute path, from System32 beside cmd.exe — the place
-// lib/windows-folder-acl.js puts first on PATH for the same two programs. Never by name alone: a Windows
+// host/windows-folder-acl.js puts first on PATH for the same two programs. Never by name alone: a Windows
 // machine with Git's tools on PATH (the GitHub-hosted runners are one) finds Git's GNU `whoami` first, which
 // rejects `/user`:
 //   whoami: extra operand '/user'
@@ -22,7 +22,7 @@ function sddlNamesOf(sid) {
   if (/^S-1-5-21-\d+-\d+-\d+-501$/.test(sid)) names.push('LG');
   return names;
 }
-// BUILTIN\Administrators: the owner of what an ELEVATED process makes (a CI runner's processes are), which lib/windows-folder-acl.js
+// BUILTIN\Administrators: the owner of what an ELEVATED process makes (a CI runner's processes are), which host/windows-folder-acl.js
 // accepts as an owner beside the user.
 const ADMINISTRATORS_SID = 'S-1-5-32-544';
 

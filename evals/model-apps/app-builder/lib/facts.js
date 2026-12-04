@@ -40,7 +40,7 @@ const hydrateSpec = (read) => hydrateWith(read, nodeReadServices());
 const { unescapePacName } = pluginHost('genpage-sdk.js');
 const { classifyChanges } = pluginEngine('build/changed-only/classify.js');
 const { annotateContentHashes, pageSourceFileErrors } = pluginHost('content-hash.js');
-const { makeEnvelope, markEligible, parseEnvelope, serializeEnvelope, isFastPathEligible } = pluginLib('apply-snapshot.js');
+const { makeEnvelope, markEligible, parseEnvelope, serializeEnvelope, isFastPathEligible } = pluginHost('apply-snapshot.js');
 
 // Retain the legacy optional resolver path for older plugin checkouts. The current verifier also
 // requires this module, so its absence is already a required-plugin load error on current versions.

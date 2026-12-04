@@ -2,7 +2,7 @@
 // The Node host of the engine's data fix (engine/operations/data-fix.js): the command line's `data-fix.js plan|apply|resume|revert`
 // runs the operation through the engine, over the ports made here.
 //
-//   environment — withSession(work): the command line's throwaway SDK workspace (lib/throwaway-sdk.js) over the caller's HttpClient for
+//   environment — withSession(work): the command line's throwaway SDK workspace (host/throwaway-sdk.js) over the caller's HttpClient for
 //                 the environment, made when the operation asks for it and removed after; `work` gets the origin, that client and a
 //                 Maker SDK factory over any client (the runner hands the SDK a read-only view of it to plan);
 //   files       — the `files` key of the Node ports (node:fs and node:path);

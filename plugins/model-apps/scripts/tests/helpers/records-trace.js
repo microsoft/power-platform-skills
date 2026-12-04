@@ -52,7 +52,7 @@ function normalName(name, ids = new Map()) {
 //   {"v":1,"pid":4242,"at":1700000000000,"host":"build-box","platform":"win32","rnd":"k3j2h1"}      a lock's token
 //   {"id":"4242.1700000000000.k3j2h1","reason":"changed","pid":4242,"at":"2026-01-01T00:00:00.000Z"}  a marker
 // The bytes are compared as they are, with only the VALUE TEXT of those fields replaced (by `"<field>"`): a member at the top
-// level of the object, when its value has the type its writer gives it (lib/process-owner.js ownerStamp, the `rnd` a lock adds,
+// level of the object, when its value has the type its writer gives it (host/process-owner.js ownerStamp, the `rnd` a lock adds,
 // host/apply-snapshot-store.js markDistrusted). Nothing is parsed and written again, so whitespace, the order of the keys, a key
 // given twice and every other value — `v`, `platform`, a marker's `reason` and anything nested in it, a field of the wrong type —
 // stay as the writer wrote them. Every other file, and a lock that is not a JSON object, is compared by its bytes.

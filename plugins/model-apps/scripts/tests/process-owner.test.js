@@ -1,5 +1,5 @@
 'use strict';
-// lib/process-owner.js: who made a lock or a workspace, and whether that process is gone. The verdict is one-sided on purpose — every doubt is "keep" — so
+// host/process-owner.js: who made a lock or a workspace, and whether that process is gone. The verdict is one-sided on purpose — every doubt is "keep" — so
 // these tests spend most of their words on what must NOT be called gone. Real processes decide what a kill leaves; the rest is the table of what each
 // answer of the machine means (the Linux reads are fed the text the kernel gives, since the suite also runs where there is no /proc).
 const { test } = require('node:test');

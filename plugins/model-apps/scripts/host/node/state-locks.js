@@ -2,7 +2,7 @@
 // The Node lock port the workspace-state modules take (engine/state/*.js and the feature halves): today's lock files, taken and judged exactly as before
 // the modules were split — the workspace lease protocol of host/apply-snapshot-store.js (acquireLease / releaseLease: an exclusive
 // create picks one holder, a claim file makes one of several reclaimers win, a release removes only a lock that still holds its own
-// token) with the holder stamped and judged by lib/process-owner.js, which needs the process table and so stays on the Node side.
+// token) with the holder stamped and judged by host/process-owner.js, which needs the process table and so stays on the Node side.
 //
 // Locking and its Windows behaviour (a lock being deleted while another process has it open refuses a create with EPERM) must not
 // change, so each member is the call the module made, moved here unchanged.

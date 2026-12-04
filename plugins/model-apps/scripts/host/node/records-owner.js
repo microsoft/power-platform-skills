@@ -3,7 +3,7 @@
 // the verdict on another's, the expiry rule and today's distrust-marker names.
 //
 // judge reads a plain-data copy of the stamp (an accessor, a cycle or a stamp that throws is unknown, never a throw) and decodes
-// only the two shapes this host writes, EXACTLY: a stamp of lib/process-owner.js (v, pid, at, host, platform, and — only when this host runs
+// only the two shapes this host writes, EXACTLY: a stamp of host/process-owner.js (v, pid, at, host, platform, and — only when this host runs
 // on Linux — ns and start; no other field), judged by its rule (another machine, platform or pid namespace: unknown; gone: dead); and an
 // older token of { pid, at } and nothing else, judged by the single-machine pid rule (probeProcess: a pid that cannot be
 // checked is unknown). Either may carry the string `rnd` every lock token adds beside its stamp (host/safe-fs.js,
@@ -15,7 +15,7 @@ const { plainDataCopy } = require('../../../engine/ports/shape.js');
 const { ownerStamp, isOwnerStamp, ownerState, probeProcess } = require('../process-owner.js');
 
 const DISTRUST_ROW = RECORD_NAMESPACE.find((row) => row.kind === 'distrust-marker');
-// lib/process-owner.js ownerStamp adds `ns` and `start` only on Linux, so only there are they fields of a shape this host writes.
+// host/process-owner.js ownerStamp adds `ns` and `start` only on Linux, so only there are they fields of a shape this host writes.
 const STAMP_FIELDS = new Set(['v', 'pid', 'at', 'host', 'platform', ...(process.platform === 'linux' ? ['ns', 'start'] : [])]);
 
 function judge(stamp) {

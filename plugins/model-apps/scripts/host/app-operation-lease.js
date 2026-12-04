@@ -8,7 +8,7 @@
 //
 // WHAT IS LOCKED, AND BY WHICH FILE. Every lock is a file in the workspace folder, taken through the snapshot lease's protocol
 // (host/apply-snapshot-store.js acquireLease: an exclusive create picks one holder, a `.reclaim` claim lets exactly one of several reclaimers win,
-// a release removes only a file that still holds its own token) and stamped and judged by lib/process-owner.js: a lock is taken over ONLY from a
+// a release removes only a file that still holds its own token) and stamped and judged by host/process-owner.js: a lock is taken over ONLY from a
 // process that is PROVEN gone, never because it is old — a live build can be paused for as long as a laptop sleeps.
 //
 //   app-build.<sha256 of the lower-cased app unique name>.lock    one whole apply of the app (withAppBuildLease)
@@ -219,7 +219,7 @@ function pagesLocked(appUnique, blocking, lease) {
 //
 // A build killed outright (SIGKILL, "End task", an agent's timeout, a power cut) cannot release its locks, and used to leave every later build
 // stopped on them until a person deleted the file. A later build now takes such a lock over itself when the process that took it is PROVABLY gone
-// (lib/process-owner.js), and every doubt keeps it: a pid that still runs, a lock made on another machine, platform or pid namespace, one with no
+// (host/process-owner.js), and every doubt keeps it: a pid that still runs, a lock made on another machine, platform or pid namespace, one with no
 // readable record — none is ever taken by age. The take-over is said through `deps.warn` — once for each build the locks belonged to (one build's
 // two files are one owner), and also when the second file then refuses and the first is let go again: the take-over did happen. A `warn` that throws
 // while it says so rolls the acquire back like a refusal and its error is thrown; one that throws while the files are let go is not let out

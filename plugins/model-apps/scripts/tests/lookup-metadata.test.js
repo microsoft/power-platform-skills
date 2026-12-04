@@ -241,7 +241,7 @@ test('a 404 of the SDK\'s own read of a table names the table missing; every oth
     (err) => err.message === `nosuch: the environment has no table with this logical name — ${missing.message}`);
 });
 
-// --- the command line, through main(), with the SDK stubbed (lib/throwaway-sdk.js's own lifecycle) ---------------------------------
+// --- the command line, through main(), with the SDK stubbed (host/throwaway-sdk.js's own lifecycle) ---------------------------------
 
 async function run(argv, sdk = fakeSdk()) {
   const events = [];
@@ -256,7 +256,7 @@ async function run(argv, sdk = fakeSdk()) {
         throw exit;
       },
     },
-    './lib/throwaway-sdk.js': {
+    './host/throwaway-sdk.js': {
       withThrowawaySdk: (options, runWith) => withThrowawaySdk({
         ...options,
         deps: {

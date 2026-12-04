@@ -46,7 +46,7 @@ const isPublished = (app) => (app.published === undefined ? app.componentstate =
 // says what the rollback left; `hooks.makeSdk(cfg, index)` runs as each SDK is made, and may throw; `hooks.read(path)` runs before each read of
 // the SDK's Dataverse client and may throw, which is how a read fails; `hooks.describe(id)` and `hooks.defaultViews(tables)` do the same for the page backend's two reads (the tables a page reads, and
 // the default public view of each table) and `hooks.disposeBackend()` runs as it is disposed. `deps` replaces what the throwaway-SDK helper builds the SDK from
-// (`makerSdk`). The helper itself — the folder, its removal, one client for every instance — is the real one (lib/throwaway-sdk.js); only the SDK and
+// (`makerSdk`). The helper itself — the folder, its removal, one client for every instance — is the real one (host/throwaway-sdk.js); only the SDK and
 // the client it makes are stubs. The stubbed emitResult ends the run the way the real one does (process.exit).
 async function run(argv, w = world(), hooks = {}, deps = {}) {
   const events = [];
@@ -198,7 +198,7 @@ async function run(argv, w = world(), hooks = {}, deps = {}) {
         throw exit;
       },
     },
-    './lib/throwaway-sdk.js': {
+    './host/throwaway-sdk.js': {
       withThrowawaySdk: (options, runWith) => withThrowawaySdk({
         ...options,
         deps: {

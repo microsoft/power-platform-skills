@@ -5,7 +5,7 @@
 // Why a separate, isolated preparation. The bundled SDK's `previewPush(type, id)` answers for an artifact that is in
 // ITS workspace with the local edits that would be pushed. The build's own workspace holds the maker's real sync state,
 // so previewing there would either preview edits nobody asked about (its dirty list is shared) or leave edits behind
-// that a later push would send. So this module makes a throwaway workspace (lib/throwaway-sdk.js), fetches each named
+// that a later push would send. So this module makes a throwaway workspace (host/throwaway-sdk.js), fetches each named
 // artifact FRESH into it, applies the prepared typed edits locally (`updateElement`/`addElement`/`removeElement`/
 // `moveElement`, or `createArtifact` for one the build would create; `liveEdits` computes them over the fetched copy,
 // for a change that depends on what is live), and previews exactly that set. Nothing is

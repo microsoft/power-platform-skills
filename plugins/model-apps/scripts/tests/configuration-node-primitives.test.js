@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
-// The create bindings' old path (lib/configuration-create-bindings.js) reaches two Node globals, the URL constructor and
+// The create bindings' old path (host/configuration-create-bindings.js) reaches two Node globals, the URL constructor and
 // structuredClone, exactly as the module always did: each global is read at its call, BEFORE the argument handed to it is
 // evaluated, and the URL constructor gets the arguments the module always passed it — a next-page link alone (no base, not
 // even an undefined one), a request's query against the one fixed base. A global replaced by the process (a preload, a

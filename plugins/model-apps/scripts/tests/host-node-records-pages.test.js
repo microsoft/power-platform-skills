@@ -95,7 +95,7 @@ test('DIFFERENCE a teardown record of that page under another name: today keeps 
 });
 
 // A rename a sharing lock refuses once (a scanner holding the target, as Windows answers EPERM): today's page-publish writer
-// waits and renames again (writeFileAtomic through lib/rename-retry.js, on Windows only), today's baseline writer renames once
+// waits and renames again (writeFileAtomic through host/rename-retry.js, on Windows only), today's baseline writer renames once
 // ({ retryLock: false }). The adapter's rows say the same (`rename: 'retry'` / `'once'`); each side's renames of the target are
 // counted, so a row that stopped retrying, or started to, differs from today. Each side's RAW answer is held (today's return or
 // thrown code, the port's outcome with its version) and the target's bytes: the bytes the writer was given, or none.

@@ -10,7 +10,7 @@
 // The lease is an OPTIMIZATION that reduces contention around the read-modify-write. It MAY reclaim a
 // stale holder, and so may the pages lock of sdk-build.js (acquireAppPagesLease), which is taken through
 // acquireLease too, on a file of its own and by a stricter rule for "stale" (`deps.isStale`): duplicate
-// CREATE isn't CAS-guarded, so that lock is taken only from a holder PROVEN gone (lib/process-owner.js),
+// CREATE isn't CAS-guarded, so that lock is taken only from a holder PROVEN gone (host/process-owner.js),
 // never by age and never on a doubt. Reclaiming is only as safe as the lease is exclusive in
 // practice, because every write here — the CAS write included — compares and then writes as two steps
 // under it: a holder paused past LEASE_STALE_MS between them can still overwrite. So reclaim is limited
@@ -23,13 +23,13 @@ const path = require('node:path');
 const {
   parseEnvelope, serializeEnvelope, makeEnvelope, markIneligible, tombstone, generationMatches, newGeneration, bumpGeneration,
 } = require('./apply-snapshot.js');
-// The one liveness check, shared with the pages lock and the temporary workspaces (lib/process-owner.js); re-exported below as it always was.
+// The one liveness check, shared with the pages lock and the temporary workspaces (host/process-owner.js); re-exported below as it always was.
 const { processAlive } = require('./process-owner.js');
 // The one writer of the snapshot, the baseline (`last-applied.json`) and the page ownership and publish records is `writeFileAtomic`, and the text it writes has the access tokens the process obtained taken out first
 // (lib/output-redaction.js: a text cleaned as a text, bytes masked as the bytes the file gets). The leases, claims and markers this module writes hold process ids, times and random ids, and a reason built from a file
 // system's own words.
 const { redactFileData } = require('../lib/output-redaction.js');
-// The one rename that outlasts a brief Windows file lock (lib/rename-retry.js).
+// The one rename that outlasts a brief Windows file lock (host/rename-retry.js).
 const { renameWithRetry } = require('./rename-retry.js');
 
 const SNAPSHOT_FILE = 'apply-snapshot.json';
@@ -67,7 +67,7 @@ function snapshotAbsent(workspaceDir) {
 // writeSync may write only part of it (see createExclusive), and a short write fsynced and renamed into
 // place is exactly the partial file this exists to prevent. A write that fails at any step removes its
 // temp and leaves the target as it was. The sitemap baseline (deployed-baseline.js) is written through it too.
-// `opts.retryLock === false` makes the rename a single attempt, exactly as before lib/rename-retry.js (see below).
+// `opts.retryLock === false` makes the rename a single attempt, exactly as before host/rename-retry.js (see below).
 function writeFileAtomic(target, text, opts) {
   const tmp = `${target}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`;
   try {
@@ -87,7 +87,7 @@ function writeFileAtomic(target, text, opts) {
     // happens if it lands just before the first attempt). It is NOT safe for a target that an unleased writer can also
     // write, because an older write that was refused could then land after a newer one: such a target passes
     // `{ retryLock: false }` and renames once (the deployed baseline, which the download writes without the build lease).
-    // The wait is bounded per call and per process: see lib/rename-retry.js.
+    // The wait is bounded per call and per process: see host/rename-retry.js.
     if (opts && opts.retryLock === false) fs.renameSync(tmp, target);
     else renameWithRetry(fs, tmp, target);
   } catch (e) {
@@ -135,7 +135,7 @@ function createExclusive(file, text) {
 // `deps` also lets another lock use this one protocol — the pages lock (sdk-build.js acquireAppPagesLease) is one — with
 // everything that makes it safe (the exclusive create, the claim file, the read-back) kept in one place:
 //   file     the lock's file name in the workspace, instead of `apply-snapshot.lock`
-//   stamp    what the token holds, instead of { pid, at }: the owner record of lib/process-owner.js, which says who may
+//   stamp    what the token holds, instead of { pid, at }: the owner record of host/process-owner.js, which says who may
 //            be proven gone later (the token always gets a `rnd` of its own besides)
 //   rnd      that `rnd`, instead of a draw of Math.random: for a holder that cannot share the lock with another holder of
 //            its own process, and must not move the random stream (host/app-operation-lease.js, the workspace lease at a build's start)
@@ -565,7 +565,7 @@ function markDistrusted(workspaceDir, { reason } = {}) {
     fs.writeFileSync(tmp, JSON.stringify({ id, reason: reason || null, pid: process.pid, at: new Date().toISOString() }));
     // Why repeating the rename is safe here: `tmp` is this call's own file (its name holds this marker's unique id), a
     // refused rename moves nothing, and a marker is only ever created under a name nobody else uses, so a repeat cannot
-    // replace another writer's file. The wait is bounded per call and per process: see lib/rename-retry.js.
+    // replace another writer's file. The wait is bounded per call and per process: see host/rename-retry.js.
     renameWithRetry(fs, tmp, target);
     return { ok: true };
   } catch (e) {
@@ -700,7 +700,7 @@ function clearWorkspace(target, deps = {}) {
     reserved = true;
     if (typeof deps.beforeRename === 'function') deps.beforeRename();
     const candidate = `${target}.cleared-${process.pid}-${Math.random().toString(36).slice(2, 10)}`;
-    // One attempt, on purpose (lib/rename-retry.js is not used here): the preflight and the lease were taken for the
+    // One attempt, on purpose (host/rename-retry.js is not used here): the preflight and the lease were taken for the
     // folder as it is NOW, and waiting would let a program that is not part of the lease (an editor, a sync client)
     // swap another folder in under the same path, which would then be moved and deleted on this approval. A refusal
     // is reported as it is, and the caller keeps the folder.
