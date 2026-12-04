@@ -324,7 +324,7 @@ function managedRestore({ env, file, outDir, connections, write }) {
         publisher,
         // The environment's connections, read as a build reads them (list-connections.js readConnections), and only when a page names a
         // connection reference whose row holds a connection: such a reference is restored only when they prove it bound to its
-        // connector (lib/declared-configuration-io.js acceptReference). A failed read proves nothing, so the reference is left out
+        // connector (host/declared-configuration-io.js acceptReference). A failed read proves nothing, so the reference is left out
         // (page-unready); it never stops the download. It is the build's own read (list-connections.js: its own SDK, else pac), not
         // the run's session's, so it is kept as the command line made it; no recorded download reads it. Handed the process end:
         // Ctrl+C stops its token reads.

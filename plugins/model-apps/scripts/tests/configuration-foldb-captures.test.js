@@ -54,7 +54,8 @@ function probe(moment) {
     const crypto = require('node:crypto');
     const Module = require('node:module');
     const LIBRARY = ${JSON.stringify(LIBRARY)};
-    const file = (name) => path.join(process.cwd(), ...name.split('/')) + '.js';
+    // The names are the modules' recorded (old) paths; a module since moved from scripts/lib to scripts/host is found there.
+    const file = (name) => { const at = path.join(process.cwd(), ...name.split('/')) + '.js'; return fs.existsSync(at) ? at : at.replace(path.join('scripts', 'lib') + path.sep, path.join('scripts', 'host') + path.sep); };
     const files = new Map(LIBRARY.map((name) => [file(name), name]));
     let open = false;
     const reads = new Set();

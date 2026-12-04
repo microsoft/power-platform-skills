@@ -5,7 +5,7 @@
 // against the one record-entry-load-order.js recorded from an earlier checkout, and by that recorder.
 //
 // Each module is named by its path from the plugin root, with `/`; a writer part is named `writer/<file>` wherever it is loaded from
-// (lib/build-writer before it moved to the engine, engine/build/writer after), so a part's move does not by itself read as a change of
+// (lib/build-writer before it moved to the engine, engine/build/writer after; the retained Node parts now in host/build-writer), so a part's move does not by itself read as a change of
 // order — where it is loaded, relative to the rest, still does.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -16,7 +16,7 @@ const COMMAND = path.join(PLUGIN, 'scripts', 'build-model-app.js');
 const CHILD = path.join(__dirname, 'ordinary-view-process.js');
 const PRELOAD = path.join(__dirname, 'loaded-modules-preload.js').split(path.sep).join('/');
 
-const nameOf = (file) => path.relative(PLUGIN, file).split(path.sep).join('/').replace(/^(scripts\/lib\/build-writer|engine\/build\/writer)\//, 'writer/');
+const nameOf = (file) => path.relative(PLUGIN, file).split(path.sep).join('/').replace(/^(scripts\/lib\/build-writer|scripts\/host\/build-writer|engine\/build\/writer)\//, 'writer/');
 
 // The line the build command's process appended (a process it spawned appends one of its own): the last that loaded the command — for an
 // apply, the process the harness runs it in (helpers/ordinary-view-processes.js inProcess).

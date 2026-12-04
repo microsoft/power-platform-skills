@@ -99,7 +99,7 @@ async function readSavedQueryLayers(family, client, group) {
 /**
  * readSavedQueryLayers with the rows it hashed: { saved, published, savedSha256, publishedSha256 }, each row holding the compared
  * fields and the description; `published` is null for a row that was never published. The managed download's chart restore
- * (lib/declared-chart-io.js) checks the published chart's XML with the verifier through it, so the XML it checks is the very
+ * (host/declared-chart-io.js) checks the published chart's XML with the verifier through it, so the XML it checks is the very
  * row whose hash it compared.
  */
 async function readSavedQueryLayerRows(family, client, group) {

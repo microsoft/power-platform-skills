@@ -32,11 +32,11 @@
 // when a rebuild provably leaves that role exactly as it is (lib/persona-restore.js; `managedBpfs.personas`).
 // A declared view (views[].reconcile "declared") a stable build (createIdentity "stable-v1") created, settled and still proves is
 // written into views[] as a declaration inverted from the row, pinned to its id, only when it compiles back to the row exactly and
-// the build's planner answers noChange for it (lib/declared-view-io.js; `managedViews`), and is then no longer named as left out;
+// the build's planner answers noChange for it (host/declared-view-io.js; `managedViews`), and is then no longer named as left out;
 // any other is named in `managedViews.omitted` and stays in the not-round-tripped report.
 // A declared chart a stable build created is restored the same way into charts[], without an id (a chart declaration has none: the
 // store's key selects the row), only when verify's content checks pass on its published row and the planner answers noChange
-// (lib/declared-chart-io.js; `managedCharts`); any other is named in `managedCharts.omitted`.
+// (host/declared-chart-io.js; `managedCharts`); any other is named in `managedCharts.omitted`.
 // A declared form or flow that is proved but left out only for what the download cannot bring (the script library a form handler
 // calls, the persona a flow's securityRoles name) is written ready to paste, with what it still needs, to
 // a NEW file `<out>/.maker-workspace/managed-fragments-<UTC time>-<random>.json` (`managedFragments.file` in the result;

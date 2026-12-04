@@ -1816,7 +1816,7 @@ function protectedVerifyPort({ spec, manifest, dataverse, solution, bindings }) 
 }
 
 /**
- * The explicit managed download's proof that ONE declaration it rebuilt from the service (lib/declared-configuration-io.js) is the
+ * The explicit managed download's proof that ONE declaration it rebuilt from the service (host/declared-configuration-io.js) is the
  * item its committed binding holds, unchanged, so a rebuild of the downloaded spec sends nothing for it. Read-only, over the same
  * exact location and judgment the build's preflight uses (locateItem, judgeBoundShape), with no deployment settings (the download
  * writes none, and a rebuild without them is the no-settings rebuild):

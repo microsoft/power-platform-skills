@@ -82,6 +82,9 @@ const MODULES = {
 };
 const madeOver = (name) => MODULES[name].make(untouchable(MODULES[name].onUse, MODULES[name].made()));
 
+// Each module's old path; one since moved from scripts/lib to scripts/host is read there.
+const oldPath = (name) => { try { return require.resolve(`../lib/${name}.js`); } catch { return require.resolve(`../host/${name}.js`); } };
+
 test('each module takes the members it held from loading when it is made, and is refused, by name, without one', () => {
   for (const [name, { make, made, alongside = [] }] of Object.entries(MODULES)) {
     const host = made();
@@ -93,7 +96,7 @@ test('each module takes the members it held from loading when it is made, and is
     }
     const instance = madeOver(name);
     assert.ok(Object.isFrozen(instance), `${name} answers a frozen surface`);
-    assert.deepEqual(Object.keys(require(`../lib/${name}.js`)).filter((key) => !alongside.includes(key)), Object.keys(instance), `${name}: the old path exports it name for name`);
+    assert.deepEqual(Object.keys(require(oldPath(name))).filter((key) => !alongside.includes(key)), Object.keys(instance), `${name}: the old path exports it name for name`);
   }
 });
 

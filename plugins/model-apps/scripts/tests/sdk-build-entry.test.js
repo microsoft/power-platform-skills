@@ -400,7 +400,7 @@ test('the connection inventory\'s refusal brand tells an error it marked from a 
 // (fixtures/entry-load-order.json, recorded from that checkout by record-entry-load-order.js), counting every module both load. Two are
 // exempt, by name: the pages part and the first module it requires. The part loaded the page backend's module (lib/genpage-sdk.js)
 // itself while it was a library module; the engine's part loads no Node module, so the command loads that module just before the part
-// (lib/build-writer/steps.js), and the part, with its first require, now comes after the backend's module rather than before it. Every
+// (host/build-writer/steps.js), and the part, with its first require, now comes after the backend's module rather than before it. Every
 // other module keeps its place: the publication barrier before the command states and the backend's module before both, the refusal
 // brand never loaded (no refusal is marked or told here), the theme's reads by an apply only. The reference was re-recorded when the
 // entries and the engine's operations started loading what they need at the point of use: a help now loads no writer, barrier or

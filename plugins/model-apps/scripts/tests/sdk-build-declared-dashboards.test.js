@@ -5,7 +5,7 @@
 // (host/sdk-build.js runSdkBuild) and the real vendored SDK over a fake Dataverse wire that models a dashboard's saved and published
 // layers (helpers/managed-wire.js), with the CLI's transport shape: the publication barrier with the send observer inside it.
 // The round trip is covered too: the CLI's approval parsing (authorizationKeys), verify's managed-dashboard check through
-// lib/declared-dashboard-io.js, and the managed download that restores a certified dashboard's original declaration.
+// host/declared-dashboard-io.js, and the managed download that restores a certified dashboard's original declaration.
 // The build path is behind engine/contract/declared-features.js (on in this release); each test sets it explicitly and restores it.
 
 const test = require('node:test');

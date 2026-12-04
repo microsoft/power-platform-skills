@@ -111,7 +111,10 @@ const bpfIo = require('../host/declared-bpf-io.js');
 const fragments = require('../lib/managed-fragments.js');
 const personaRestore = require('../lib/persona-restore.js');
 formIo.readManagedFormFile = realReader;
-for (const name of OLD_PATHS) shapes[name] = shapes[name] || shapeOf(require(path.join(LIB, `${name}.js`)));
+// The shapes are recorded under each module's old name; a module since moved from scripts/lib to scripts/host is read there.
+const HOST = path.join(__dirname, '..', 'host');
+const at = (name) => (fs.existsSync(path.join(LIB, `${name}.js`)) ? path.join(LIB, `${name}.js`) : path.join(HOST, `${name}.js`));
+for (const name of OLD_PATHS) shapes[name] = shapes[name] || shapeOf(require(at(name)));
 
 test('the old paths export the same names, kinds, lengths and property shapes', () => {
   pin('shapes', shapes);

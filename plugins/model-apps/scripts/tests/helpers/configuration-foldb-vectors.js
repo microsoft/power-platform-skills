@@ -30,8 +30,12 @@ const APP = 'contoso_configured';
 // What the deployment settings bind under the protected route: none of it may reach a record, an error or a file.
 const SECRETS = ['v1.contoso.com', 'v2.contoso.com', 'conn-1', 'conn-2'];
 
-// The library modules are read through their old paths at each use, so a capture probe that replaces an export sees each read.
-const lib = (name) => require(`../../lib/${name}.js`);
+// The library modules are read through their old paths at each use, so a capture probe that replaces an export sees each read. A
+// module since moved from scripts/lib to scripts/host is read at its new path.
+const lib = (name) => {
+  const old = path.join(__dirname, '..', '..', 'lib', `${name}.js`);
+  return require(fs.existsSync(old) ? old : path.join(__dirname, '..', '..', 'host', `${name}.js`));
+};
 
 // The App Spec of a protected build: every protected kind, each with a field the deployment settings bind.
 const protectedSpec = (over = {}) => ({
@@ -374,7 +378,7 @@ async function recoveryCase(env, kind, at, resolution) {
   return { h, record, dirs: h.dirs, faulted: h.state.faulted && env.norm.text(h.state.faulted), writes: h.state.writes };
 }
 
-// A protected build, then the download's restore of its configuration from the binding store it wrote (lib/declared-configuration-io.js),
+// A protected build, then the download's restore of its configuration from the binding store it wrote (host/declared-configuration-io.js),
 // over a fresh SDK; once as built, once after a row changed outside the plugin, once with the store of another environment.
 async function restoreCase(env) {
   const h = await protectedHarness(env);

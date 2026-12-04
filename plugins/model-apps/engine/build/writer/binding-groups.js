@@ -7,7 +7,7 @@
 // Both are taken once: the parser and the store itself by createBindingGroupOpeners, which refuses a host that hands neither
 // (PORT_MISSING) before any opener runs; the store's members (each read once) and the rules over them at the first opener that reads the
 // store, which refuses a store that lacks a member (PORT_MISSING) before it reads anything, outside its own failure handling. Asking only
-// whether a store would be opened (opensStore) loads, reads and makes nothing, so a store a build never opens is never asked for its members. lib/build-writer/binding-groups.js is the Node binding.
+// whether a store would be opened (opensStore) loads, reads and makes nothing, so a store a build never opens is never asked for its members. host/build-writer/binding-groups.js is the Node binding.
 
 const { RETRY } = require('../../transport/retry-policy.js');
 const { ROW_FAMILIES } = require('../../managed/binding-facts.js');

@@ -61,8 +61,8 @@ test('each retained writer path takes, when it loads, the library functions it t
   const expected = {
     '': all,
     './scripts/host/sdk-build.js': [],
-    './scripts/lib/build-writer/steps.js': all.filter((name) => name !== 'provisionSolution'),
-    './scripts/lib/build-writer/run.js': ['assertConfigurationCreatesClear'],
+    './scripts/host/build-writer/steps.js': all.filter((name) => name !== 'provisionSolution'),
+    './scripts/host/build-writer/run.js': ['assertConfigurationCreatesClear'],
   };
   for (const [preload, called] of Object.entries(expected)) {
     const out = probe(preload, makeTempDir('writer-old-path-captures'));

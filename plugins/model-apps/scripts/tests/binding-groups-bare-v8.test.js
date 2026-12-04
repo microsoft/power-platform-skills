@@ -1,7 +1,7 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
 // The binding-group openers the engine now holds (engine/build/writer/binding-groups.js) in a bare V8 context
 // (engine/tests/helpers/bare-vm.js: no Node built-in, no require outside engine/), making the store's rules
-// (engine/managed/managed-bindings.js) there over the in-memory binding file store (`stores.managedBindings`, helpers/memory-writer-ports.js), answer what their Node binding (lib/build-writer/binding-groups.js) answers
+// (engine/managed/managed-bindings.js) there over the in-memory binding file store (`stores.managedBindings`, helpers/memory-writer-ports.js), answer what their Node binding (host/build-writer/binding-groups.js) answers
 // over a store on disk holding the same envelope: no store, a pending attempt (a hold on the barrier), an attempt the store cannot vouch
 // for (a quarantine), a file that is not a store (the unreadable halt, and "in play" fail-closed), and a caller that names no workspace
 // and hands no lease port (PORT_MISSING). Results cross realms, so they are compared as JSON text.
