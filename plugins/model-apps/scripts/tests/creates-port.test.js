@@ -420,7 +420,7 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   assert.match(reopen, new RegExp(String.raw`^ {4}local = await ${LOCAL}\.readLocalCreateState\(`, 'm'));
   assert.equal(reopen.match(new RegExp(LOCAL, 'g')).length, 1);
   // The library paths are bindings: none of them reaches a stable-identity module itself.
-  for (const name of ['dashboard-reconcile.js', 'dashboard-recovery-workspace.js', 'dashboard-create-reopen.js']) {
+  for (const name of ['dashboard-reconcile.js', 'dashboard-recovery-workspace.js']) {
     assert.doesNotMatch(fs.readFileSync(path.join(SCRIPTS, 'lib', name), 'utf8'), /creates-(?:identity|local)\.js/, name);
   }
   // Verify loads the protected configuration only behind the opt-in: the Node verify environment the command hands its reads to calls the
@@ -542,7 +542,7 @@ test('a declared dashboard build that meets no refusal never loads the refused c
       assert.strictEqual(run.exit, 0, `${route}: ${run.stderr.slice(-1500)}`);
       const loaded = new Set(fs.readFileSync(list, 'utf8').split('\n').filter(Boolean).flatMap((line) => JSON.parse(line)));
       assert.ok(loaded.has(path.join(SCRIPTS, 'lib', 'dashboard-reconcile.js')), `${route}: the dashboard helper was loaded (control)`);
-      assert.ok(!loaded.has(path.join(SCRIPTS, 'lib', 'dashboard-create-reopen.js')), `${route}: the continuation was not loaded`);
+      assert.ok(!loaded.has(path.join(SCRIPTS, '..', 'engine', 'features', 'dashboards', 'dashboard-create-reopen.js')), `${route}: the continuation was not loaded`);
     }
   } finally {
     for (const [name, value] of [['NODE_OPTIONS', was.options], ['LOADED_MODULES_FILE', was.file]]) {

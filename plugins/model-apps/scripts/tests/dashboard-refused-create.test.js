@@ -10,7 +10,7 @@ const assert = require('node:assert');
 const L = require('./helpers/dashboard-lost-create.js');
 const { appFolder } = require('./helpers/build-command-harness.js');
 const { makeOrg } = require('./helpers/route-oracle-org.js');
-const { provenRefusedCreate } = require('../lib/dashboard-create-reopen.js');
+const { provenRefusedCreate } = require('../../engine/features/dashboards/dashboard-create-reopen.js');
 
 const refusal = (code, after) => ({ statusCode: 429, headers: { 'content-type': 'application/json', 'retry-after': after },
   body: JSON.stringify({ error: { code, message: 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.' } }) });

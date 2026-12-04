@@ -15,7 +15,7 @@ const { openUnconfirmedWebResources, readUnconfirmedWebResources } = require('..
 const { sha256 } = require('../../engine/support/hash.js');
 const {
   webResourceReads, readWebResourceDependents, planWebResourceUpdate, applyWebResourceUpdate, settleWebResourceReceipt,
-} = require('../lib/web-resource-reconcile.js');
+} = require('../../engine/features/web-resources/web-resource-reconcile.js');
 
 const API = 'https://contoso.crm.dynamics.com/api/data/v9.0';
 const WID = '88888888-0000-4000-8000-000000000001';

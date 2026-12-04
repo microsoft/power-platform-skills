@@ -16,7 +16,7 @@ const { commandStateAuthorizationKeys } = require('../host/command-state-contrac
 const { configurationAuthorizationKeys } = require('../lib/configuration-artifacts.js');
 const { isDeclaredForm, formLayoutKey } = require('../lib/form-layout-reconcile.js');
 const { isDeclaredDashboard, dashboardKey } = require('../lib/dashboard-reconcile.js');
-const { isDeclaredWebResource } = require('../lib/web-resource-reconcile.js');
+const { isDeclaredWebResource } = require('../../engine/features/web-resources/web-resource-reconcile.js');
 const { publicationRiskApproval } = require('../lib/managed-bindings.js');
 const CASES = require('./fixtures/apply-pins/rule-cases.json');
 

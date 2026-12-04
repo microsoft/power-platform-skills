@@ -7223,7 +7223,7 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
   carries, or a timeout, made final by `lib/push-outcome.js` `unansweredCreateHalt`), and the whole-build retry never sends it again
   under a new id. A 429 at the create's own POST (the collection with only its id column asked back) of an ordinary form or view,
   a declared view or a declared form is worded by `engine/transport/answer-evidence.js` `rateLimitedCreate` (a declared dashboard
-  is worded by `lib/dashboard-create-reopen.js` `rateLimitedWords`, below): "Dataverse rate-limited this create (HTTP 429). No attempt created the row." only when every send of it was a service-protection
+  is worded by `features/dashboards/dashboard-create-reopen.js` `rateLimitedWords`, below): "Dataverse rate-limited this create (HTTP 429). No attempt created the row." only when every send of it was a service-protection
   refusal, otherwise "That answer does not confirm whether the row at <id> was created". A declared dashboard's create refused by
   the service protection limits at its own receipted POST is noted not started on that attempt's window; when the store proves the
   whole attempt unsent, the next unchanged build sends the same create again at the same id and body with no approval, and

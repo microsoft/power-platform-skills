@@ -49,7 +49,7 @@ async function run({ webResources = declared(), exists = false, live = 'var a = 
   const seq = [];
   const calls = { creates: [], updates: [], adds: [] };
   const L = (x) => ledger.push(x);
-  // The raw reads the helper makes (lib/web-resource-reconcile.js webResourceReads, readWebResourceDependents):
+  // The raw reads the helper makes (engine/features/web-resources/web-resource-reconcile.js webResourceReads, readWebResourceDependents):
   //   GET /webresourceset?$select=webresourceid,name,webresourcetype&$filter=name eq '<name>'               the row of that name
   //   GET /webresourceset(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=...              the saved row of an id
   //   GET /RetrieveDependentComponents(ObjectId=@p1,ComponentType=@p2)?@p1=<id>&@p2=61               its platform-reported dependents

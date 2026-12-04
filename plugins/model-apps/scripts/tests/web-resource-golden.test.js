@@ -1,7 +1,7 @@
 'use strict'; // @test area=build layer=unit kind=golden
 // The declared web-resource reconcile and the content comparison CREATE and UPDATE web resources in a user's environment and
 // decide "changed / unchanged" by comparing bytes, so what they decide and send is pinned here. The scenarios
-// (helpers/web-resource-vectors.js) were run on lib/web-resource-reconcile.js and lib/web-resource-content.js as they were before
+// (helpers/web-resource-vectors.js) were run on engine/features/web-resources/web-resource-reconcile.js and lib/web-resource-content.js as they were before
 // their logic moved into the engine, and fixtures/web-resource-golden.json is what they answered: every plan, every result, every
 // GET path, every createWebResource / updateWebResource call with its whole body, and every receipt noted or cleared.
 //
@@ -50,7 +50,7 @@ async function nodeAnswers() {
   };
   try {
     const content = require('../lib/web-resource-content.js');
-    const answers = await createWebResourceVectors({ reconcile: require('../lib/web-resource-reconcile.js'), content, appDir });
+    const answers = await createWebResourceVectors({ reconcile: require('../../engine/features/web-resources/web-resource-reconcile.js'), content, appDir });
     return asText(answers, appDir);
   } finally {
     fs.readFileSync = readFileSync;
@@ -65,7 +65,7 @@ async function nodeAnswers() {
 // The budget is relative, not a number of MiB: what the same content costs varies with the V8 version (the released modules
 // planned the text in 30 MiB on Node 26 and 44 MiB on Node 20 and 22), so a fixed budget measured on one Node aborts on another.
 // REFERENCE is the released modules' steps for these scenarios, in Buffer, exactly as lib/web-resource-content.js and
-// lib/web-resource-reconcile.js took them before the fold (the same reads, Buffer.from of the spec and of the published text, the
+// engine/features/web-resources/web-resource-reconcile.js took them before the fold (the same reads, Buffer.from of the spec and of the published text, the
 // hash of each one's base64 text through engine/support/hash.js, Buffer#equals). Its smallest heap is found under this Node (in
 // steps of 2 MiB), and the modules must complete within it plus HEADROOM: allocation noise is a step or two, a whole extra copy
 // is at least 16 MiB. Copies held as byte arrays live outside this heap; the count test above pins those.
@@ -110,7 +110,7 @@ async function plan(options, readPublished) {
 `;
 const CHILD = INPUTS + String.raw`
 const content = require(path.join(lib, 'web-resource-content.js'));
-const reconcile = require(path.join(lib, 'web-resource-reconcile.js'));
+const reconcile = require(path.join(lib, '..', '..', 'engine', 'features', 'web-resources', 'web-resource-reconcile.js'));
 (async () => {
   const wr = text ? { name: 'contoso_/big.js', type: 'js', reconcile: 'declared', contentPath: 'big.js' } : { name: 'contoso_/big.png', type: 'png', reconcile: 'declared', contentBase64: heapString(path.join(dir, 'bin.b64')) };
   const published = heapString(path.join(dir, text ? 'text.b64' : 'bin.b64'));
@@ -278,7 +278,7 @@ if (process.argv.includes('--write')) {
     const { pathToFileURL } = require('node:url');
     const named = async (file) => Object.keys(await import(pathToFileURL(path.join(LIB, file)).href)).filter((k) => k !== 'default' && k !== 'module.exports').sort();
     assert.deepStrictEqual(await named('web-resource-content.js'), ['webResourceContentState', 'webResourceOpts']);
-    assert.deepStrictEqual(await named('web-resource-reconcile.js'), [
+    assert.deepStrictEqual(await named(path.join('..', '..', 'engine', 'features', 'web-resources', 'web-resource-reconcile.js')), [
       'KIND', 'WEB_RESOURCE_COMPONENT_TYPE', 'applyWebResourceUpdate', 'isDeclaredWebResource', 'planWebResourceUpdate', 'readWebResourceDependents', 'settleWebResourceReceipt', 'webResourceReads',
     ]);
   });

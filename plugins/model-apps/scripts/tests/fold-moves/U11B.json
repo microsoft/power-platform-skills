@@ -31,6 +31,14 @@
     [
       "scripts/lib/pageref-resolver.js",
       "scripts/host/pageref-resolver.js"
+    ],
+    [
+      "scripts/lib/dashboard-create-reopen.js",
+      "engine/features/dashboards/dashboard-create-reopen.js"
+    ],
+    [
+      "scripts/lib/web-resource-reconcile.js",
+      "engine/features/web-resources/web-resource-reconcile.js"
     ]
   ]
 }

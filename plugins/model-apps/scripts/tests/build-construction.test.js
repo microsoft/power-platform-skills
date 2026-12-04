@@ -28,7 +28,7 @@ const rows = {
   'scripts/lib/managed-create-context.js': [],
   'scripts/lib/managed-create-transport.js': [],
   'scripts/lib/creates-stable-build.js': [],
-  'scripts/lib/web-resource-reconcile.js': [],
+  'engine/features/web-resources/web-resource-reconcile.js': [],
   'engine/features/web-resources/web-resource-reconcile.js': [],
   'scripts/lib/create-request-body.js': [],
   'scripts/lib/dashboard-reconcile.js': [],
