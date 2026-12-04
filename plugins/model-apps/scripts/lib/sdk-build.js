@@ -15,16 +15,16 @@
 // lease's exclusive create-and-reclaim and reclaimed only from a build that is provably gone; and the build lease an apply holds outside it
 // (lib/app-operation-lease.js).
 const { acquireAppPagesLease } = require('./app-operation-lease.js');
-// From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
+// From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { FORM_TYPE_CODE } = require('../../engine/contract/app-spec.js');
 const { PHASES, resolvePhases } = require('../../engine/support/stages.js');
 const { createAttemptState } = require('../../engine/state/attempt-state.js');
-const { settleOwedLengths } = require('./entity-provision.js');
+const { settleOwedLengths } = require('../host/entity-provision.js');
 // Pure App Spec -> canonical SDK intent compiler (new form topology + generic-surface intents).
 const { compileFormIntent, formFieldLogicals } = require('../../engine/features/forms/artifact-intent.js');
 const { dashboardsInSolution, findDashboardsByName, findPinnedDashboard } = require('../../engine/features/dashboards/dashboard-lookup.js');
 const { commandsByEntity } = require('../../engine/features/commands/commands-by-entity.js');
-const { webResourceOpts, webResourceContentState } = require('./web-resource-content.js');
+const { webResourceOpts, webResourceContentState } = require('../host/web-resource-content.js');
 const { viewDef } = require('../../engine/features/views/view-def.js');
 const { defaultViewColumns, enrichesDefaultViews, partialEnrichment } = require('../../engine/features/views/default-view-enrichment.js');
 const { resolveExistingFormId, normalizeFormId } = require('../../engine/features/forms/form-lookup.js');
@@ -72,7 +72,7 @@ require('./genpage-sdk.js');
 const { takeAtLoad } = require('./build-writer/taken-at-load.js');
 const assertConfigurationCreatesClear = takeAtLoad('assertConfigurationCreatesClear', require('./configuration-create-guard.js').assertConfigurationCreatesClear);
 require('./publication-barrier.js');
-require('./command-state-run.js');
+require('../host/command-state-run.js');
 require('./ai-app-settings.js');
 // Its members by name (protected-operation-seam.test.js: a requirer that keeps the whole module could reach its entry unnamed).
 const { createConfigurationRuntime: runtimeAtLoad, sweepPendingConfiguration: sweepAtLoad } = require('./configuration-build.js');
@@ -81,7 +81,7 @@ const sweepPendingConfiguration = takeAtLoad('sweepPendingConfiguration', sweepA
 const { runSdkBuild } = require('../../engine/build/writer/entry.js');
 // Loaded with the facade already (above); the solution step took it when the writer loaded, so it is taken here (nodeWriterDefaults
 // provisioning): a library export replaced before the writer loads is the one a build calls, as before (build-phase-table.test.js).
-const provisionSolution = takeAtLoad('provisionSolution', require('./entity-provision.js').provisionSolution);
+const provisionSolution = takeAtLoad('provisionSolution', require('../host/entity-provision.js').provisionSolution);
 // Loaded by the entry already (its run loads the part).
 const { loadFailure } = require('../../engine/build/writer/run-form-retirement.js');
 const { nodePorts } = require('../host/node/ports.js');
@@ -96,7 +96,7 @@ const dashboardCreationRecords = require('./dashboard-creation-records.js');
 // Loaded with the facade already (the pages part and the binding-group openers load them), so handed by identity: what the page readers
 // guess, and the binding store of record's file store (scripts/host/node/ports/managedBindings.js), with the old path of its rules
 // (lib/managed-bindings.js) loaded where it always was.
-const typescriptViews = require('./typescript-views.js');
+const typescriptViews = require('../host/typescript-views.js');
 require('./managed-bindings.js');
 const { managedBindingsPort } = require('../host/node/ports/managedBindings.js');
 const managedBindingsStore = managedBindingsPort();
@@ -106,7 +106,7 @@ const managedBindingsStore = managedBindingsPort();
 // ambient theme run look lib/genpage-sdk.js makeGenpageSdk and lib/app-theme-reads.js ambientThemeRunFor up when they are called (each
 // module loaded then, as the pages and theme parts loaded them before), so a test that stubs one reaches it.
 const { createPublicationBarrier } = require('./publication-barrier.js');
-const { createCommandStatePublicationObserver } = require('./command-state-run.js');
+const { createCommandStatePublicationObserver } = require('../host/command-state-run.js');
 // The managed settlements (WRITER_DEFAULTS managedContract … stableCreates) are the library bindings' own, each made once per process
 // over the one managed feature contract (lib/managed-feature-contract.js) and the one workflow effect context. Each is taken when the
 // old part took it. One the part required where it used it is a forwarder that looks its module's export up when it is called, so naming
@@ -208,7 +208,7 @@ function nodeWriterPorts() {
     files: Object.freeze({ join: files.join, resolve: files.resolve, readBytes: files.readBytes, appSource: files.appSource, readText: files.readText }),
     diagnostics: Object.freeze({ line: reportToStderr }),
     // The table provisioning's waits for a table just made (engine/features/tables/entity-provision.js provisionDataModel): what the
-    // library binding (lib/entity-provision.js) hands it — Date.now, a plain setTimeout and Math.random — each looked up when called,
+    // library binding (host/entity-provision.js) hands it — Date.now, a plain setTimeout and Math.random — each looked up when called,
     // since the build's replay and frozen-clock helpers patch exactly these three after this module loads. Not `clock` and `entropy`:
     // the clock's sleep needs a cancel and re-arms until its own now() passes, which a frozen Date.now never lets happen, and taking the
     // jitter from `entropy` would draw from the crypto stream and shift every id and nonce after it.
@@ -223,7 +223,7 @@ function nodeWriterPorts() {
       acquirePages: appOperationLease.acquireAppPagesLease,
       isBuildActive: appOperationLease.isBuildLeaseActive,
     }),
-    // `parser: true`: lib/typescript-views.js loads the vendored compiler from the plugin's files (engine/ports/page-views.js).
+    // `parser: true`: host/typescript-views.js loads the vendored compiler from the plugin's files (engine/ports/page-views.js).
     pageViews: Object.freeze({ guessedPageViews: typescriptViews.guessedPageViews, parser: true }),
     makerSdk: Object.freeze({ load: () => require('./maker-sdk.js') }),
     scratch: Object.freeze({

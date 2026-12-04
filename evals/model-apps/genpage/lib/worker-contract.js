@@ -1,6 +1,6 @@
 'use strict';
 
-const { pageStructureProblems } = require('../../../../plugins/model-apps/scripts/lib/page-structure.js');
+const { pageStructureProblems } = require('../../../../plugins/model-apps/scripts/host/page-structure.js');
 const { workflowCalls, isUpload, resultObject } = require('./workflow-evidence.js');
 const { artifactText, commandInfo, fileName } = require('./evidence-utils.js');
 

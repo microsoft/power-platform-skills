@@ -39,7 +39,7 @@ const { ORG, sharedEngine, PLUGIN_VERSION } = require('./app-read-replay.js');
 const { sdkRealm, settleThenJudge } = require('../../../engine/tests/helpers/strict-sdk-realms.js');
 const { createSdkAdapter } = require('../../../engine/tests/helpers/sdk-marshalling-adapter.js');
 const { createNodeRecordReader } = require('../../host/node/records-reader.js');
-const { migrateAppSpec } = require('../../lib/app-spec.js');
+const { migrateAppSpec } = require('../../host/app-spec.js');
 
 const OP = 'app.teardown.plan';
 

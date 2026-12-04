@@ -10,7 +10,7 @@ const vm = require('node:vm');
 const { teardownModelApp: engineTeardownModelApp, cliEmit } = require(path.join(__dirname, '..', 'teardown-model-app.js'));
 const teardownModelApp = (spec, opts, deps) => engineTeardownModelApp(spec, { env: 'https://contoso.crm.dynamics.com', ...opts }, deps);
 const { validateFlagsFromParsed } = require('./helpers/fake-auth.js');
-const { validateAppSpec } = require(path.join(__dirname, '..', 'lib', 'app-spec.js'));
+const { validateAppSpec } = require(path.join(__dirname, '..', 'host', 'app-spec.js'));
 
 const desk = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'samples', 'app-spec.support-desk.json'), 'utf8'));
 
@@ -410,9 +410,9 @@ function loadTeardownCli({
     if (id === 'node:os') return { tmpdir: () => 'D:\\Projects\\power-platform-skills-sdk\\.test-workspace' };
     // The real module: the script makes this sandbox's stand-in streams blocking before a last write, and a stand-in has no handle to change.
     if (id === './lib/output-redaction.js') return require('../lib/output-redaction.js');
-    if (id === './lib/app-spec.js') {
+    if (id === './host/app-spec.js') {
       return {
-        ...require('../lib/app-spec.js'),
+        ...require('../host/app-spec.js'),
         validateAppSpec: () => validation,
         migrateAppSpec: (spec) => {
           events.push({ type: 'migrateAppSpec', spec });
@@ -459,9 +459,9 @@ function loadTeardownCli({
     if (id === './host/teardown-records.js') return require('../host/teardown-records.js');
     if (id === './lib/dashboard-create-journal.js') return require('../lib/dashboard-create-journal.js');
     if (id === './lib/ordinary-view-continuation.js') return require('../lib/ordinary-view-continuation.js');
-    if (id === './lib/teardown-arguments.js') return require('../lib/teardown-arguments.js');
+    if (id === './host/teardown-arguments.js') return require('../host/teardown-arguments.js');
     if (id === '../engine/features/tables/field-security.js') return require('../../engine/features/tables/field-security.js');
-    if (id === './lib/sdk-teardown.js') {
+    if (id === './host/sdk-teardown.js') {
       return {
         runTeardown: async (spec, opts, deps) => {
           events.push({ type: 'runTeardown', spec, opts });

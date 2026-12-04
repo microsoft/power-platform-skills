@@ -1,6 +1,6 @@
 'use strict';
 // The command-state contract: what a spec declares and how the build normalizes and diffs it, the platform's answers (row versions,
-// the reasons a row is no candidate, the checked wording of a service answer) and the approval keys. scripts/lib/command-state-contract.js
+// the reasons a row is no candidate, the checked wording of a service answer) and the approval keys. scripts/host/command-state-contract.js
 // binds it for the library, with the approval keys (./command-state-approvals.js) beside it.
 // app-spec.js requires this module, so its exports are read when a command state is checked, not while the two load.
 const appSpec = () => require('./app-spec.js');

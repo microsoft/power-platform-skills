@@ -1,5 +1,5 @@
 'use strict';
-// The default-view resets' deferred publish (scripts/lib/sdk-teardown.js KIND_HANDLERS.resetDefaultViews and runTeardown), apart from the runner
+// The default-view resets' deferred publish (scripts/host/sdk-teardown.js KIND_HANDLERS.resetDefaultViews and runTeardown), apart from the runner
 // so the runner keeps to its size: each reset records the publish it owes on the run's context, and settleDeferredResetPublishes pays
 // those debts once, before the first relationship delete. The runner calls the settle only through its run guard
 // (engine/teardown/run-guard.js): after the teardown stopped at a survivor, nothing is published and warnStoppedResetPublishes says what

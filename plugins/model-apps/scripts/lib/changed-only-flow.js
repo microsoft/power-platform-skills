@@ -8,7 +8,7 @@
 // name, in the order they had, so the shape a caller of this path reads is the one it always was.
 // Required in the order the module required them before its rules moved, so a command loads every module where it always did
 // (sdk-build-entry.test.js): the engine modules required bare here are the rules' own, loaded first only for their place.
-const { annotateContentHashes } = require('./content-hash.js');
+const { annotateContentHashes } = require('../host/content-hash.js');
 require('../../engine/build/changed-only/classify.js');
 const snap = require('./apply-snapshot.js');
 const store = require('./apply-snapshot-store.js');

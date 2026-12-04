@@ -36,10 +36,10 @@ const RECORD = process.env.CONFIGURATION_FOLDB_CAPTURES_RECORD === '1';
 // The modules whose exports the protected configuration write modules use, and those modules' own old paths (plugin-relative).
 const LIBRARY = [
   'scripts/lib/configuration-create-bindings', 'scripts/lib/configuration-artifacts', 'scripts/lib/managed-create-context', 'scripts/lib/managed-bindings',
-  'scripts/lib/configuration-transport', 'scripts/lib/workspace-configuration-memory', 'scripts/lib/configuration-protected-sets',
-  'scripts/lib/configuration-create-plan', 'scripts/lib/configuration-create-state', 'scripts/lib/configuration-create-bridge', 'scripts/lib/entity-provision',
-  'scripts/lib/retry-policy', 'scripts/lib/configuration-body-creates', 'scripts/lib/configuration-create-recovery', 'scripts/lib/page-bindings',
-  'scripts/lib/declared-form-io', 'scripts/lib/managed-restore-report', 'scripts/lib/app-spec',
+  'scripts/lib/configuration-transport', 'scripts/host/workspace-configuration-memory', 'scripts/lib/configuration-protected-sets',
+  'scripts/lib/configuration-create-plan', 'scripts/lib/configuration-create-state', 'scripts/lib/configuration-create-bridge', 'scripts/host/entity-provision',
+  'scripts/host/retry-policy', 'scripts/lib/configuration-body-creates', 'scripts/lib/configuration-create-recovery', 'scripts/host/page-bindings',
+  'scripts/lib/declared-form-io', 'scripts/lib/managed-restore-report', 'scripts/host/app-spec',
   'engine/contract/declared-reconcile', 'engine/support/unsynced-edits', 'engine/managed/system-solutions', 'engine/contract/app-unique-name',
   'engine/features/pages/page-binding-targets',
   'scripts/lib/configuration-protected', 'scripts/lib/configuration-value-entrance', 'scripts/lib/configuration-build', 'scripts/lib/configuration-create-writer',
@@ -150,7 +150,7 @@ function inChild(body) {
 test('the receipt guard reads the page bindings table its old path exports at each call: a table replaced after loading decides the next call', () => {
   const answers = inChild(`
     const G = require('./scripts/lib/configuration-create-guard.js');
-    const pageBindings = require('./scripts/lib/page-bindings.js');
+    const pageBindings = require('./scripts/host/page-bindings.js');
     const spec = { pages: [{ key: 'calc', source: { kind: 'tsx', codeFile: 'pages/Calc.tsx' }, actionBindings: [{ name: 'contoso_Calc' }] }] };
     const before = G.createDeclarationsOf(spec);
     const original = pageBindings.PAGE_BINDINGS;

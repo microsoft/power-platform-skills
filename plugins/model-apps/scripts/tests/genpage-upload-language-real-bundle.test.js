@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
-const { readMarker } = require('../lib/genpage-base.js');
+const { readMarker } = require('../host/genpage-base.js');
 const uploadMain = require('../genpage-upload.js').main;
 const verbsMain = require('../genpage.js').main;
 // Both commands take the app's pages lease in a folder's .maker-workspace: this file's own folder, never the one the tests run in.

@@ -439,7 +439,7 @@ test('a help, a dry run and an apply load every module they loaded before, in th
     'engine/contract/phase-diff.js', 'engine/features/pages/solution.js']);
   const HANDED_SETTLEMENT_BINDINGS = new Set(['scripts/lib/form-layout-reconcile.js', 'engine/managed/bound-runner.js', 'writer/dashboards.js']);
   const MOVED_WITH_THE_TAIL = new Set(['writer/entry.js', 'writer/command-states.js', 'writer/run.js', 'scripts/lib/genpage-sdk.js',
-    'engine/transport/workspace-storage-guard.js', 'scripts/lib/app-component-scope.js', 'scripts/lib/page-bindings.js',
+    'engine/transport/workspace-storage-guard.js', 'scripts/lib/app-component-scope.js', 'scripts/host/page-bindings.js',
     'engine/support/page-nesting.js', 'engine/features/pages/typed-push.js', 'engine/features/forms/page-reference-guard.js',
     'engine/managed/systemform-inventory.js', 'scripts/lib/page-turn-intent.js', 'engine/features/pages/page-turn-intent.js',
     'scripts/lib/page-turn-store.js', 'engine/features/pages/page-turn-store.js', 'engine/read/genpage-view.js',
@@ -467,8 +467,8 @@ test('a help, a dry run and an apply load every module they loaded before, in th
   // module it loads first), which now come where their next requirer loads them; the page-reference binding, which the binding takes
   // after the engine modules; and the two feature modules the family modules now load in their own order (view assignment before
   // the charts and tiles, the app diff after them). Every other module, and the binding's own place, keep theirs.
-  const SPLIT_WITH_THE_VERIFY_PASS = new Set(['scripts/lib/app-spec.js', 'engine/contract/app-spec-host.js', 'scripts/lib/plugin-version.js',
-    'scripts/lib/pageref-resolver.js', 'engine/features/views/assignment.js', 'engine/features/app/op-diff.js']);
+  const SPLIT_WITH_THE_VERIFY_PASS = new Set(['scripts/host/app-spec.js', 'engine/contract/app-spec-host.js', 'scripts/lib/plugin-version.js',
+    'scripts/host/pageref-resolver.js', 'engine/features/views/assignment.js', 'engine/features/app/op-diff.js']);
   // Exempt too, by name, since the verify command's reader rules moved out of it (engine/verify/verify-reader.js, required by the command
   // after its Node modules): the engine modules the command required at its top for those rules now load where the command requires the
   // reader, after the command's Node modules rather than before them; the app's roles, which the command still requires itself, now
@@ -498,7 +498,7 @@ test('a help, a dry run and an apply load every module they loaded before, in th
     assert.ok(at('writer/command-states.js') > 0, `${what}: the writer was loaded (control)`);
     assert.equal(at('scripts/lib/connection-inventory-refusals.js'), -1, `${what}: the refusal brand was not loaded`);
     assert.ok(at('scripts/lib/genpage-sdk.js') > 0 && at('scripts/lib/genpage-sdk.js') < at('scripts/lib/publication-barrier.js'), `${what}: the page backend's module before the barrier`);
-    assert.ok(at('scripts/lib/publication-barrier.js') < at('scripts/lib/command-state-run.js'), `${what}: the barrier before the command states`);
+    assert.ok(at('scripts/lib/publication-barrier.js') < at('scripts/host/command-state-run.js'), `${what}: the barrier before the command states`);
     // The theme's reads are the policy (engine/features/app/app-theme-reads.js) or its Node binding (lib/app-theme-reads.js): the engine
     // route's lease ports take the policy's runs from the policy itself, so its apply loads the policy and not, through them, the binding.
     const themeReads = Math.max(at('scripts/lib/app-theme-reads.js'), at('engine/features/app/app-theme-reads.js'));

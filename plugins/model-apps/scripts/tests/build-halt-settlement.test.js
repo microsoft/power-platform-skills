@@ -16,7 +16,7 @@ const { makeOrg, spec: orgSpec } = require('./helpers/route-oracle-org.js');
 const realSdkBuild = require('../lib/sdk-build.js');
 const realEngineDeps = require('../host/engine-build-deps.js');
 const { entriesOver } = require('../../engine/build/entry-pair.js');
-const { makeRunner, provisionDataModel } = require('../lib/entity-provision.js');
+const { makeRunner, provisionDataModel } = require('../host/entity-provision.js');
 
 const TRANSIENT = 'CustomizationLockException: try again later';
 const TABLE = 'contoso_project';

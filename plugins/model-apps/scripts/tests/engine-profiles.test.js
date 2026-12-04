@@ -87,7 +87,7 @@ test('every section the validators accept has a cell in both profiles, and these
 test('a declared view, chart or web resource is a feature use, decided by the predicate the build itself uses', () => {
   const { isDeclaredView } = require('../../engine/contract/view-reconcile.js');
   const { isDeclaredChart } = require('../../engine/contract/chart-reconcile.js');
-  const { isDeclaredWebResource } = require('../lib/web-resource-reconcile.js');
+  const { isDeclaredWebResource } = require('../../engine/features/web-resources/web-resource-reconcile.js');
   const facets = [['views', isDeclaredView], ['charts', isDeclaredChart], ['webResources', isDeclaredWebResource]];
   const used = (spec) => featuresUsedBy(spec).map((f) => f.key);
   const entries = [{ reconcile: 'declared', name: 'a' }, { reconcile: 'created', name: 'b' }, { name: 'c' }, null, 'declared', 0, [], { reconcile: 'Declared' }];

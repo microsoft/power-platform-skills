@@ -1,5 +1,5 @@
 'use strict';
-// The build's retry policy, held halt by halt (lib/retry-policy.js, build-model-app.js isTransientHalt).
+// The build's retry policy, held halt by halt (host/retry-policy.js, build-model-app.js isTransientHalt).
 //
 // The build runs itself again — every earlier phase, up to three more times — when a halt reads as a transient service error. It used to decide that by matching
 // the halt's TEXT, and a halt's text quotes what the maker named: a view called "SQL Timeout Reader", a workspace folder, a persona. A deterministic refusal then
@@ -30,10 +30,10 @@ const {
   runSdkBuild: runSdkBuildInPlace, haltOnUnpublishedAppHeader, acquireAppPagesLease, refuseUnpushedAppCopy, assertAuthorizedSitemapRewrite, reconciledPublishHalt,
 } = require('../lib/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
-const { BuildHalt, makeRunner, requireSuccessfulPush, findExistingTable, resolveLanguageCode, checkLocalizedLabelLanguages } = require('../lib/entity-provision.js');
+const { BuildHalt, makeRunner, requireSuccessfulPush, findExistingTable, resolveLanguageCode, checkLocalizedLabelLanguages } = require('../host/entity-provision.js');
 const { buildModelApp, isTransientHalt } = require('./helpers/build-host-for-test.js');
 const { SdkError, ConnectionError, createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
-const { serviceFailure } = require('../lib/retry-policy.js');
+const { serviceFailure } = require('../host/retry-policy.js');
 const { acquireLease } = require('../lib/apply-snapshot-store.js');
 const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
 
@@ -53,7 +53,7 @@ const POLICY = {
   'language-not-provisioned': { kinds: ['never'] },
   'localized-label-language-not-provisioned': { kinds: ['never'] },
   'already-exists': { kinds: ['never'] },
-  // An ordinary form or view create answered 408/425/429/502/503/504 or ended by a timeout once it could have left (lib/push-outcome.js unansweredCreateHalt): it may have landed, and a run
+  // An ordinary form or view create answered 408/425/429/502/503/504 or ended by a timeout once it could have left (host/push-outcome.js unansweredCreateHalt): it may have landed, and a run
   // again drafts it under a new id, so it is final whatever the answer would say. The SDK raises the same code for a create whose answer it sees was lost.
   'ARTIFACT_CREATE_OUTCOME_UNKNOWN': { kinds: ['never'] },
   // A rerun that found the record of a view create an earlier run stopped, and cannot prove it may send that create again at its id (lib/ordinary-view-continuation.js):
@@ -167,7 +167,7 @@ const NOT_HALTS = [
   { file: '../engine/build/apply-body.js', what: 'the journal record of a halt, written after the retry decision' },
   { file: '../engine/build/plan-body.js', what: 'the same journal record, in the plan body the build entry hands a plan to' },
 ];
-// The files whose errors are all made by lib/retry-policy.js (see the scan): the engine and the table provisioning, and every module
+// The files whose errors are all made by host/retry-policy.js (see the scan): the engine and the table provisioning, and every module
 // whose body was moved out of either unchanged (the readers, projections, scheduler and leaves the build and verify share). The engine is
 // the facade lib/sdk-build.js and EVERY part it was cut into, listed from both of the writer's folders — lib/build-writer/ and the parts
 // moved from it into engine/build/writer/ (helpers/fresh-writer.js WRITER_DIRS) — so a part a later cut adds, or a move carries into the
@@ -229,7 +229,7 @@ test('the build\'s engine makes no bare `new Error(`: every failure it raises sa
   // The scan reads the parts in both of the writer's folders: one moved into the engine is still read, not dropped from the list.
   for (const dir of ['lib/build-writer/', '../engine/build/writer/']) assert.ok(WRITER_PARTS.some((f) => f.startsWith(dir)), `no writer part read from ${dir}`);
   const bare = scanBareErrors(SCRIPTS, ENGINE_FILES).map((b) => `${b.file}:${b.line}`);
-  assert.deepStrictEqual(bare, [], 'use refusal(message) for a deterministic refusal and serviceFailure(message, …) for a failure of the service (lib/retry-policy.js)');
+  assert.deepStrictEqual(bare, [], 'use refusal(message) for a deterministic refusal and serviceFailure(message, …) for a failure of the service (host/retry-policy.js)');
 });
 
 // The scan is what keeps a halt added later from inheriting a reading of its own text, so what it can and cannot see is pinned on sources written for the purpose: the shapes a halt is written in, and the prose that is not one.
@@ -299,7 +299,7 @@ const ECHOED_UNIQUE_KEY = " Sql error: Violation of UNIQUE KEY constraint 'ndx_n
 // What `enrichDefaultViews` raises when the publish of the views it saved fails: an SdkError of its own code, the publish error's message inside it, and no cause.
 const wrappedPublish = (answer, table = 'contoso_order') => new SdkError('ENRICH_DEFAULT_VIEWS_PUBLISH_FAILED', `enrichDefaultViews: 2 view(s) on '${table}' were saved but the publish FAILED, so none of them is live (${answer}). Re-publish the entity to make them visible; the saves themselves are unaffected.`);
 const unconfirmedResource = (cause) => Object.assign(new Error(`Web resource '${LABEL}' has unconfirmed published content`, cause ? { cause } : undefined), { code: 'WEB_RESOURCE_UNVERIFIED' });
-// What the build's engine words around an answer it read with a request of its own (lib/entity-provision.js statusError: a column's length, which table answers to a name, the update of a
+// What the build's engine words around an answer it read with a request of its own (host/entity-provision.js statusError: a column's length, which table answers to a name, the update of a
 // column by its ids): the answer's OData `error` rides on the failure (`answered`), and the rule reads its code as it reads the code the SDK's ConnectionError keeps.
 const engineAnswer = (status, message, code) => serviceFailure(`the update of the column was refused (HTTP ${status}: ${message})`, { status, words: `HTTP ${status}: ${message}`, answered: { ...(code ? { code } : {}), message } });
 const REFUSALS = [
@@ -311,7 +311,7 @@ const REFUSALS = [
   ['an SDK error that wraps a publish the service refused (a 403), on a table called like a timeout', () => wrappedPublish(`HTTP 403 from ${ENV}/api/data/v9.2/PublishXml: permission denied`, 'contoso_sql_timeout')],
   // A logical name has no space, but it can be a word of the rule: `CustomizationLockException` is one word, and `contoso_customizationlockexception` is a valid name.
   ['an SDK error that wraps a publish the service refused (a 403), on a table whose logical name holds a word of the retry rule', () => wrappedPublish(`HTTP 403 from ${ENV}/api/data/v9.2/PublishXml: permission denied`, 'contoso_customizationlockexception')],
-  // A status that says no is final: the words of its answer are the maker's as much as the service's (lib/retry-policy.js, rule 5), so a lock or a timeout that only the WORDS name, on a status that is not transient, is not run again.
+  // A status that says no is final: the words of its answer are the maker's as much as the service's (host/retry-policy.js, rule 5), so a lock or a timeout that only the WORDS name, on a status that is not transient, is not run again.
   ['a lock named only by its words, on a 409', () => connectionError(409, 'CustomizationLockException: another solution install is running')],
   ['SQL timeout named only by its words, under the code every SQL failure shares', () => new ConnectionError(`${ENV}/api/data/v9.2/roles`, 500, 'SQL timeout expired.', { error: { code: '0x80044150', message: 'SQL timeout expired.' } })],
   // A SQL deadlock victim is the generic SQL error code AND the platform's signature in the service's own answer: neither alone is, and a url that quotes the signature is the maker's.
@@ -426,8 +426,8 @@ const ROWS = {
     return buildHalt(bpfSpec(LABEL), bpfDouble({ queryRecords: async (entity) => { if (entity === 'workflow') { asked += 1; return asked === 1 ? [] : [{ workflowid: ROLE, name: 'Another flow', primaryentity: 'contoso_other' }]; } return entity === 'businessunit' ? [{ businessunitid: BU }] : []; } }), ['business-process-flows']);
   },
   'already-exists': () => haltOf(() => requireSuccessfulPush({ saved: false, error: Object.assign(new Error('permanent refusal'), { code: 'ARTIFACT_ALREADY_EXISTS' }) }, `view ${LABEL}`)),
-  'ARTIFACT_CREATE_OUTCOME_UNKNOWN': () => haltOf(async () => { throw require('../lib/push-outcome.js').unansweredCreateHalt(new ConnectionError(`${ENV}/api/data/v9.0/savedqueries?$select=savedqueryid`, 503, 'Service Unavailable', 'Service Unavailable'), { type: 'view', id: ROLE, name: LABEL }); }),
-  'view-continuation-refused': () => haltOf(async () => { throw require('../lib/push-outcome.js').viewContinuationRefused(LABEL, ROLE, 'its record of that create cannot be read'); }),
+  'ARTIFACT_CREATE_OUTCOME_UNKNOWN': () => haltOf(async () => { throw require('../host/push-outcome.js').unansweredCreateHalt(new ConnectionError(`${ENV}/api/data/v9.0/savedqueries?$select=savedqueryid`, 503, 'Service Unavailable', 'Service Unavailable'), { type: 'view', id: ROLE, name: LABEL }); }),
+  'view-continuation-refused': () => haltOf(async () => { throw require('../host/push-outcome.js').viewContinuationRefused(LABEL, ROLE, 'its record of that create cannot be read'); }),
   'version-conflict': () => haltOf(() => requireSuccessfulPush({ saved: false, error: Object.assign(new Error('permanent refusal'), { code: 'VERSION_CONFLICT' }) }, `view ${LABEL}`)),
   'app-header-unpublished': () => haltOf(() => haltOnUnpublishedAppHeader({ fetchArtifact: async () => ({}) }, APP, { saved: false, error: Object.assign(new Error('publish first'), { code: 'APP_DRAFT_HEADER_NOT_WRITABLE' }) }, LABEL)),
   'app-copy-unpushed-edits': () => haltOf(() => refuseUnpushedAppCopy({ listArtifacts: async () => [{ id: APP, isDirty: true }] }, APP, LABEL)),
@@ -520,7 +520,7 @@ test('halt policy: the runner\'s halt follows the failure it wraps — typed ref
     assert.strictEqual(isTransientHalt(halt), false, what);
     assert.ok(halt instanceof BuildHalt);
   }
-  const refused = await wrap(require('../lib/retry-policy.js').refusal(`could not find "${LABEL}"`));
+  const refused = await wrap(require('../host/retry-policy.js').refusal(`could not find "${LABEL}"`));
   assert.strictEqual(isTransientHalt(refused), false, 'an error the engine itself marks as a refusal');
   for (const [what, failureOf] of GENUINE) assert.strictEqual(isTransientHalt(await wrap(failureOf())), true, what);
   assert.strictEqual(isTransientHalt(await wrap(new Error('Microsoft.Crm.ObjectModel.CustomizationLockException: try again later'))), true, 'the service\'s words, in an error with no status');

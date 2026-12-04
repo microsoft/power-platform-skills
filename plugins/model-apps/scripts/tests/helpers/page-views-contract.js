@@ -1,6 +1,6 @@
 'use strict';
 // The contract of the `pageViews` port (engine/ports/page-views.js), as cases each implementation must pass: the Node host's set
-// (scripts/lib/typescript-views.js) and the in-memory one (helpers/memory-page-views.js), by tests/page-views-port.test.js. A case
+// (scripts/host/typescript-views.js) and the in-memory one (helpers/memory-page-views.js), by tests/page-views-port.test.js. A case
 // is handed `views()`, which answers a fresh port of the implementation under test. Every case brings its own parser where it needs
 // one to be absent (`loadParser`) or to be a particular one (`ts`), so it holds whatever loader the set was made with.
 

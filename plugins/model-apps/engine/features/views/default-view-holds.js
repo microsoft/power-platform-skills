@@ -7,7 +7,7 @@
 // the same environment reads it back:
 //   - a build loads it into its barrier before its first phase (lib/sdk-build.js createCallInputs), so the table is neither enriched
 //     nor published, in this attempt or any later one;
-//   - a teardown stops, not ok, before its first step (lib/sdk-teardown.js runTeardown), cause `write-unrecorded`
+//   - a teardown stops, not ok, before its first step (host/sdk-teardown.js runTeardown), cause `write-unrecorded`
 //     (engine/teardown/delete-outcomes.js), so nothing is reset, published or deleted.
 // The hold is released by hand, as a page create answered final is (page-ownership-records.js recordPageVerdict): once the view was
 // fetched with overwrite and reviewed, its entry is removed from the file. Nothing here removes one.

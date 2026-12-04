@@ -8,7 +8,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const placement = require('../../engine/contract/form-subgrid-placement.js');
-const { validateAppSpec, formLayoutNames, subgridPlacementProblems, subgridRelationshipName } = require('../lib/app-spec.js');
+const { validateAppSpec, formLayoutNames, subgridPlacementProblems, subgridRelationshipName } = require('../host/app-spec.js');
 const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
 const { compileFormIntent } = require('../../engine/features/forms/artifact-intent.js');
 const { verifySpec } = require('../lib/verify-spec.js');

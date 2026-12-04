@@ -36,7 +36,7 @@
 // access checks again, so once the obstruction is gone (the file unlocked, or removed by the maker) the run goes on. Only a
 // proven-clean (or absent) pair is remembered, for this wrapper.
 // A clean copy left on disk is not read, so it changes no decision (an unchanged rebuild makes the same requests as before),
-// but it still holds what it held: the host names the folders holding such files (lib/workspace-configuration-memory.js
+// but it still holds what it held: the host names the folders holding such files (host/workspace-configuration-memory.js
 // legacyCopyFolders, which lists a file-backed storage's folders) and lib/maker-sdk.js warns once per workspace folder per process
 // (legacyCopyWarning) so the maker can remove them (skills/app-builder/SKILL.md says how).
 //
@@ -44,7 +44,7 @@
 // with none, as a new run of the build always did for its throwaway configuration workspace.
 //
 // This module is the pure part: the wrapper, the pair check and the warning's wording. Listing a file-backed storage's folders
-// reads the disk, so that stays with the Node host (lib/workspace-configuration-memory.js), which re-exports everything here.
+// reads the disk, so that stays with the Node host (host/workspace-configuration-memory.js), which re-exports everything here.
 
 // The SDK's folder of each sensitive kind (vendor/cds-maker-sdk.cjs, WorkspaceManager's kind → folder map).
 const SENSITIVE_FOLDERS = Object.freeze(['environment-variables', 'connection-references']);

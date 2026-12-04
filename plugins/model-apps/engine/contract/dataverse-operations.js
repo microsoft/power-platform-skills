@@ -19,7 +19,7 @@
 //   { "name": "WhoAmI", "isFunction": true, "displayName": "Current Dataverse identity", "parameterKinds": {} }
 // A descriptor carries more (`bindingType`, `parameters`, `response`, `outputPrivacy`, `invocation`, `requiresExplicitSelection`), and a page
 // list that holds a key outside the documented binding properties is left out of an App Spec WHOLE, with its unrelated Custom API entries
-// (lib/page-bindings.js, statableBindings). So a descriptor is never spread onto the wire, and the wire entry is built from the catalogue's own
+// (host/page-bindings.js, statableBindings). So a descriptor is never spread onto the wire, and the wire entry is built from the catalogue's own
 // values, never from the object a caller handed in.
 //
 // Recognition is not gated by the "dataverse-operations" feature flag: a download or a rebuild classifies a carried binding by name whatever the

@@ -20,7 +20,7 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, appUniqueName } = require('./helpers/lifecycle-harness.js');
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 
 const fr = (text) => ({ 1036: text });
 const BILINGUAL = { baseLanguage: 1033, provisionedLanguages: [1033, 1036] };

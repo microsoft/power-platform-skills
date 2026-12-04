@@ -38,7 +38,8 @@ function probe(moment) {
     const crypto = require('node:crypto');
     const Module = require('node:module');
     const LIBRARY = ${JSON.stringify(LIBRARY)};
-    const lib = (name) => path.join(process.cwd(), 'scripts', 'lib', name + '.js');
+    const HOST = new Set(['workspace-configuration-memory']);
+    const lib = (name) => path.join(process.cwd(), 'scripts', HOST.has(name) ? 'host' : 'lib', name + '.js');
     const files = new Map(LIBRARY.map((name) => [lib(name), name]));
     let open = false;
     const reads = new Set();

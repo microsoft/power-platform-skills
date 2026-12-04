@@ -15,8 +15,8 @@ const { openManagedBindings } = require('../../lib/managed-bindings.js');
 const { createWorkflowEffectGate } = require('../../lib/workflow-effect-context.js');
 const { createPublicationBarrier } = require('../../lib/publication-barrier.js');
 const { createIntentCatalog } = require('../../../engine/contract/creates-catalog.js');
-const { BuildHalt } = require('../../lib/entity-provision.js');
-const { RETRY } = require('../../lib/retry-policy.js');
+const { BuildHalt } = require('../../host/entity-provision.js');
+const { RETRY } = require('../../host/retry-policy.js');
 const { settleDeclaredRule } = require('../../lib/rule-settlement.js');
 const { settleDeclaredBpf } = require('../../lib/bpf-settlement.js');
 

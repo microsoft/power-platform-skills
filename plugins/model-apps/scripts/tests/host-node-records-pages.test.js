@@ -1,6 +1,6 @@
 'use strict'; // @test area=hosts layer=unit kind=transition
 // The page records — page ownership (lib/page-ownership-records.js), the published pages (lib/page-publish-records.js) and the
-// deployed baseline (lib/deployed-baseline.js) — through today's functions under today's leases and through the Node records
+// deployed baseline (host/deployed-baseline.js) — through today's functions under today's leases and through the Node records
 // adapter (scripts/host/node/records.js) under the port's lease, the adapter's side made of the port's lease, reads and
 // unguarded writes (helpers/records-page-patterns.js). The adapter is not wired; these tests hold it to today's files first.
 //   PARITY      twin folders, one change each way: the same steps in the same order, the same locks (the app's pages locks, the
@@ -30,7 +30,7 @@ const { LEASE_FILE } = store;
 const { ownerStamp } = require('../lib/process-owner.js');
 const { readPageOwnership, readPendingCreations } = require('../lib/page-ownership-records.js');
 const { readPublishedPages } = require('../lib/page-publish-records.js');
-const { readBaseline } = require('../lib/deployed-baseline.js');
+const { readBaseline } = require('../host/deployed-baseline.js');
 const { createNodeRecords } = require('../host/node/records.js');
 const { createNodeClock } = require('../host/node/clock.js');
 

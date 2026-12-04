@@ -785,7 +785,7 @@ function createAttemptSendObserver(env) {
      * `$batch`, whose JSON body names `rootId` in `formid` and whose canonical hash is `bodySha256`. For that request:
      *   1. before it leaves, the receipt's dispatch is recorded (store.noteDashboardCreateDispatch), then it is counted on
      *      every window as any mutation is; a refusal of either sends nothing and answers a local final 409
-     *      (`dashboard-create-receipt-refused`, read as final by lib/retry-policy.js, so the client does not send again);
+     *      (`dashboard-create-receipt-refused`, read as final by host/retry-policy.js, so the client does not send again);
      *   2. a success — 200, 201 or 204, a complete answer, any body a JSON object with no error, any `formid` or
      *      `OData-EntityId` naming the root — is acknowledged (store.noteDashboardCreateAnswer) BEFORE the answer is
      *      handed back. A refusal of that write still hands back the real answer, unchanged: a replaced answer would

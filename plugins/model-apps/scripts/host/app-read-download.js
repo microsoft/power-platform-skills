@@ -55,9 +55,9 @@ const { createNodeSources } = require('./node/sources.js');
 const { createNodeStaging } = require('./node/staging.js');
 const { commandSignIn } = require('./node/engine-node-tokens.js');
 const { dataverseOrigin } = require('../lib/dataverse-auth.js');
-const { writeBaseline } = require('../lib/deployed-baseline.js');
+const { writeBaseline } = require('./deployed-baseline.js');
 const { makeWritesBlocking } = require('../lib/output-redaction.js');
-const { enginePluginVersion, ownVersionWords, validateAppSpec } = require('../lib/app-spec.js');
+const { enginePluginVersion, ownVersionWords, validateAppSpec } = require('./app-spec.js');
 const { restoreManagedForms } = require('../lib/declared-form-io.js');
 const { restoreManagedDashboards } = require('../lib/declared-dashboard-io.js');
 const { restoreManagedRules } = require('../lib/declared-rule-io.js');
@@ -78,7 +78,7 @@ const NODE_UTF8 = require('./node/ports/utf8.js').utf8Port();
 
 const SPEC = 'app-spec.json';
 const PROVENANCE = path.join(__dirname, '..', 'vendor', 'typescript', 'PROVENANCE.json');
-// A parser with nothing in it: the page views (lib/typescript-views.js) cannot be built from it, so the lexer's reading stands.
+// A parser with nothing in it: the page views (host/typescript-views.js) cannot be built from it, so the lexer's reading stands.
 const LEXER_ALONE = Object.freeze({});
 
 // The largest earlier spec the command line read whole: its readFileSync with 'utf8' refuses a file whose byte length is AT or
@@ -441,7 +441,7 @@ async function runOnce({ env, outDir, prior, selection, input, http, reading, on
   // This plugin's version as the download validated the spec with it before the read moved onto the engine: as the contract compares
   // it ('9oops' as 9), and an unknown one (unreadable, empty) as one that meets no floor the download writes, its refusal then worded
   // with the version as it stands (SPEC_INVALID below). The engine takes no value that is not a version, and without one it would
-  // refuse the whole read before anything was read (lib/app-spec.js enginePluginVersion).
+  // refuse the whole read before anything was read (host/app-spec.js enginePluginVersion).
   const engine = createNodeEngine({ profile: 'local', capabilities: [], env: process.env, pluginVersion: enginePluginVersion() });
   const envelope = await engine.run({ op: 'app.read', input: { app: input.app, ...input.options } }, { invocation, onWarning });
   return { envelope, failure: staging.failure(), treeDue, managed };

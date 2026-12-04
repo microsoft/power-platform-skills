@@ -153,7 +153,7 @@ test('the engine route of provision-entities.js --apply loads little more than t
       'scripts/provision-entities.js',
       'scripts/host/entities-provision-node.js',
       'scripts/host/node-transport.js',
-      'scripts/lib/entity-provision.js',
+      'scripts/host/entity-provision.js',
       'scripts/lib/maker-sdk.js',
       'scripts/lib/temp-workspace.js',
       'engine/features/tables/entities-provision.js',

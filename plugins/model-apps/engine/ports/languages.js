@@ -1,7 +1,7 @@
 'use strict';
 // The `languages` port: the two reads of an environment's languages that a run needs BEFORE the maker SDK exists. The SDK takes its
 // authoring language as a construction-time option, so the reads that find that language cannot go through the SDK
-// (lib/entity-provision.js resolveAuthoringLanguage):
+// (host/entity-provision.js resolveAuthoringLanguage):
 //   orgLanguageCode(envUrl, failed?) → Promise<LCID | null>: the organization's base language
 //     (`GET organizations?$select=languagecode&$top=1`, engine/features/tables/org-language.js orgLanguageCode);
 //   provisionedLanguages(envUrl) → Promise<LCID[] | null>: every language the organization has provisioned

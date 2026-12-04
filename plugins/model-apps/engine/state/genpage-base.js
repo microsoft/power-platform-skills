@@ -27,7 +27,7 @@ const UNFINISHED = new Set(['publish', 'place']);
 const { sha256Of } = require('./hashing.js');
 
 // The marker's reads and writes go through a `files` port (path math, the checked reads and the plugin's safe write and remove), and
-// its stamp through a `clock`; each such function takes them as its last argument. scripts/lib/genpage-base.js binds them to Node's,
+// its stamp through a `clock`; each such function takes them as its last argument. scripts/host/genpage-base.js binds them to Node's,
 // so every caller keeps the API it had. Its text is scrubbed through the host's `redact.text` before the store sees it. The hashing and the
 // comparisons do no I/O; they take the host's `hash` from the same optional last argument (hashing.js), or hash with the engine's own.
 

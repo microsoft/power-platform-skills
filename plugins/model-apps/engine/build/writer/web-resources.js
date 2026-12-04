@@ -14,7 +14,7 @@ const { requestClientOf } = require('../../transport/dataverse-requests.js'); //
 async function webResourcesPhase(callInputs, attemptState) {
   const { spec, opts, provision } = callInputs;
   // The spec's contentPath is confined and read through the captured files port (appSource, then readText as fs.readFileSync(file,
-  // 'utf8') answers it), the two calls the library binding (lib/web-resource-content.js) makes over the same Node helpers.
+  // 'utf8') answers it), the two calls the library binding (host/web-resource-content.js) makes over the same Node helpers.
   const { webResourceOpts, webResourceContentState } = createWebResourceContent({ files: callInputs.ports.files });
   const { sol, runner, result, featureCtx, unconfirmedWebResources, settleManagedResult } = attemptState;
 

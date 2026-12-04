@@ -1,5 +1,5 @@
 'use strict'; // @test area=teardown layer=root kind=behaviour
-// The teardown apply (lib/sdk-teardown.js runTeardown) handed the engine's checked page-ownership readers (`opts.pageReaders`,
+// The teardown apply (host/sdk-teardown.js runTeardown) handed the engine's checked page-ownership readers (`opts.pageReaders`,
 // engine/teardown/page-readers.js over the host composition scripts/host/teardown-records.js), against the preview
 // (engine/teardown/preview.js) handed the same readers:
 //   - on identical state, the pages the preview says it would delete are the pages the apply deletes, in order, and the preview's
@@ -17,7 +17,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { runTeardown, KIND_HANDLERS } = require('../lib/sdk-teardown.js');
+const { runTeardown, KIND_HANDLERS } = require('../host/sdk-teardown.js');
 const { teardownModelApp } = require('../teardown-model-app.js');
 const { previewTeardown } = require('../../engine/teardown/preview.js');
 const { checkedRecords, pageNamesOf, createPageReaders } = require('../../engine/teardown/page-readers.js');
@@ -579,7 +579,7 @@ test('only the engine apply passes pageReaders', () => {
   // Inside the runner, each use is pinned: the one read of the caller's option, handed to the resolution and the three completion
   // scans — a second caller in the runner (a wrapper handing runTeardown readers of its own) adds a line here, or a call below.
   // The runner's page step is its pure half (engine/teardown/apply.js); the run around it (engine/teardown/run.js) and its Node binding
-  // (lib/sdk-teardown.js) name neither.
+  // (host/sdk-teardown.js) name neither.
   assert.deepEqual(found.get('engine/teardown/apply.js'), [
     'resolve(sdk, target, pageReaders) {',
     'return resolvePageCandidates(sdk, target, pageReaders || {',
@@ -591,7 +591,7 @@ test('only the engine apply passes pageReaders', () => {
     'pageResolutions.set(step, { error: pageReaders ? presentFailure(error) : error });',
     ...Array(3).fill('let pending = pageTeardownRecords(guard, pageReaders, opts, step);'),
   ]);
-  const runner = ['scripts/lib/sdk-teardown.js', 'engine/teardown/run.js', 'engine/teardown/apply.js'].map((file) => fs.readFileSync(path.join(root, file), 'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
+  const runner = ['scripts/host/sdk-teardown.js', 'engine/teardown/run.js', 'engine/teardown/apply.js'].map((file) => fs.readFileSync(path.join(root, file), 'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
   assert.deepEqual(runner.split(/\r?\n/).filter((line) => /\brunTeardown\b/.test(line)).map((line) => line.trim()), [
     'const { runTeardown, teardownHandlers } = createTeardownRun({',
     'module.exports = { planTeardown, runTeardown, deleteStep, odataStr, KIND_HANDLERS, teardownHandlers };',

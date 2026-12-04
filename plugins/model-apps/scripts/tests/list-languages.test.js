@@ -227,7 +227,7 @@ const read = (...parts) => fs.readFileSync(path.join(PLUGIN, ...parts), 'utf8');
 const squash = (text) => text.replace(/^[ \t]*>[ \t]?/gm, '').replace(/\s+/g, ' ');
 
 test('the planner\u2019s example output is the shape — and the exact ASCII text — the script prints, field for field', () => {
-  const { describeEnvironmentLanguages } = require('../lib/lcid-cultures.js');
+  const { describeEnvironmentLanguages } = require('../host/lcid-cultures.js');
   const block = /```json\r?\n(\{"ok":true[^\r\n]*\})\r?\n```/.exec(read('agents', 'genpage-planner.md'));
   assert.ok(block, 'the planner shows the script\u2019s JSON line');
   assert.match(block[1], /^[\x00-\x7e]*$/, 'the script prints pure ASCII, so the example does');

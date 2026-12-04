@@ -337,7 +337,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
   // on an engine body through its lease's view alone (none on a plain lease), never the options' hookup.
   if (configurationRun) await configurationRun.preflight();
   else configuration.sweepPendingConfiguration(spec, cv === undefined ? run.configurationOpts : { warn: opts.warn, protectedConfiguration: cv });
-  // commandStates (lib/command-state-run.js), before the first write too: every declared row read and judged and every approval present, or
+  // commandStates (host/command-state-run.js), before the first write too: every declared row read and judged and every approval present, or
   // the build stops having written nothing. Only a full apply with --publish gets here with a run (commandStateModeOf, above).
   const commandStateRun = commandStateModeOfRun.mode === 'apply'
     ? createCommandStateRun({ spec, transport: commandStateTransportFor(opts, provision, run.ports), origin: opts.env, approvals: opts.commandStateApprovals, publish: true, observer: owed.commandStateObserver }, { url: run.ports.url })

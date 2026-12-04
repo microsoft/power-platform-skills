@@ -6,7 +6,7 @@
 // again, and marks its failure for the SDK as a lost create answer; the SDK then stops the push with
 // ARTIFACT_CREATE_OUTCOME_UNKNOWN, keeping the draft and naming the id, and reads nothing: an unpublished form's read cannot
 // prove the row is the one sent (an intervening unpublished edit can hide behind the same token). The build never runs that
-// stop again by itself (lib/retry-policy.js); the maker checks the id, and pins it (`forms[].formId`) when it is theirs.
+// stop again by itself (host/retry-policy.js); the maker checks the id, and pins it (`forms[].formId`) when it is theirs.
 //
 // A later DELIBERATE push of the kept draft sends the create once more at the same id, and then the SDK's existing rules
 // answer: the row absent → created; a genuine 412 "already exists" → with `createRecovery: 'adoptExact'` the row is read and,
@@ -24,9 +24,9 @@ const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
 const { withPlanHostMakerSdk } = require('./helpers/plan-host-maker-sdk.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { pushFailed, requireSuccessfulPush, reportPartialPush } = require('../lib/entity-provision.js');
-const { RETRY, retryPolicyFor } = require('../lib/retry-policy.js');
-const { unansweredCreateHalt } = require('../lib/push-outcome.js');
+const { pushFailed, requireSuccessfulPush, reportPartialPush } = require('../host/entity-provision.js');
+const { RETRY, retryPolicyFor } = require('../host/retry-policy.js');
+const { unansweredCreateHalt } = require('../host/push-outcome.js');
 
 const scriptsDir = path.join(__dirname, '..');
 const BUNDLE = path.join(scriptsDir, 'lib', 'sdk-bundle.js');
@@ -126,7 +126,7 @@ test('the build asks for the recovery on the SDK that creates forms, and on no o
 
 // --- a lost answer: one create, a typed stop, the id kept -------------------------------------------------------------
 
-// The build's own advice for a form whose create may stand (lib/push-outcome.js unansweredCreateHalt), whichever SDK worded the stop:
+// The build's own advice for a form whose create may stand (host/push-outcome.js unansweredCreateHalt), whichever SDK worded the stop:
 // the id it sent, that nothing was sent again, and the spec field that binds to that row — once.
 const PIN_ADVICE = 'If it is your form, set `forms[].formId` to this ID and run the build again.';
 const advisesPin = (message, id) => message.includes(`The form may exist at ${id}; no second create was sent.`) && message.split(PIN_ADVICE).length === 2;

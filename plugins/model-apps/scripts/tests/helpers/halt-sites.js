@@ -3,7 +3,7 @@
 //
 // WHY it exists. The build runs itself again (build-model-app.js, isTransientHalt) when a halt looks transient, and a halt that reads as one only
 // because of a maker's label ("SQL Timeout Reader") makes it run every earlier phase again, up to three times. The cure is that every halt DECLARES
-// its policy where it is raised (lib/retry-policy.js), and tests/halt-retry-policy.test.js holds each declaration against a table. A table can only
+// its policy where it is raised (host/retry-policy.js), and tests/halt-retry-policy.test.js holds each declaration against a table. A table can only
 // protect the halts it lists, so this scan finds them all, in the source, and the test fails for one the table does not know — which is how a halt
 // added on another branch, with no policy, fails when the branches meet instead of silently reading its own text.
 //
@@ -15,8 +15,8 @@
 //      (`...(cond ? { retry: … } : { retry: … })`) whose every branch declares one.
 //   2. A halt-shaped object literal that is NOT an argument of that constructor — an object with `phase:`, `code:` and `recoverable:` keys, which is how
 //      a halt built by another route (`Object.assign(new Error(m), { phase, code, recoverable })`, a subclass, a helper) would carry them.
-//   3. `new Error(` in the build's two engine files (lib/sdk-build.js, lib/entity-provision.js): every failure the engine raises is made by
-//      `refusal(…)` or `serviceFailure(…)` of lib/retry-policy.js, which say what a run again may do, so a bare `new Error(` there decides nothing.
+//   3. `new Error(` in the build's two engine files (lib/sdk-build.js, host/entity-provision.js): every failure the engine raises is made by
+//      `refusal(…)` or `serviceFailure(…)` of host/retry-policy.js, which say what a run again may do, so a bare `new Error(` there decides nothing.
 // The scan reads CODE only: comments, string literals, template text and regular expressions are blanked first (same length, newlines kept), so a halt
 // mentioned in prose or in a message is not a site.
 const fs = require('node:fs');

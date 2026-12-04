@@ -1,5 +1,5 @@
 'use strict';
-// One step of a main form's teardown, shared by the kind's own handler (scripts/lib/sdk-teardown.js KIND_HANDLERS) and the handler of an SDK
+// One step of a main form's teardown, shared by the kind's own handler (scripts/host/sdk-teardown.js KIND_HANDLERS) and the handler of an SDK
 // whose deletes are guarded (engine/teardown/guarded.js): both call it only from their tables, through the run guard.
 const { odataLit } = require('../contract/odata.js');
 

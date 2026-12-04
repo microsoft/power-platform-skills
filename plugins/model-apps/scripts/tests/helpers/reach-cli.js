@@ -48,7 +48,7 @@ async function runEntry(script, { argv, request, requires = {}, env = {}, auth: 
     },
   });
   const onReject = entryGuard(script, cli, auth);
-  // Only the entry and lib/dataverse-auth.js get a sandboxed process; every other module (lib/entity-provision.js, say) writes to
+  // Only the entry and lib/dataverse-auth.js get a sandboxed process; every other module (host/entity-provision.js, say) writes to
   // this process's own stderr. Those writes are part of what the command line prints, so they are collected while main() and its
   // failure handler run (the node:test runner reports over its own channel, not this stream) and returned as `processStderr`.
   let processStderr = '';

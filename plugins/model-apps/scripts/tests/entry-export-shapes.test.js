@@ -27,7 +27,7 @@ test('an entry keeps the page-reader switch its process had when the entry loade
     const script = `delete process.env.MODEL_APPS_LEXER_ALONE;
       require(${JSON.stringify(path.join(scripts, entry))});
       process.env.MODEL_APPS_LEXER_ALONE = '1';
-      process.stdout.write(String(require(${JSON.stringify(path.join(scripts, 'lib', 'typescript-views.js'))}).parserCheckEnabled()));`;
+      process.stdout.write(String(require(${JSON.stringify(path.join(scripts, 'host', 'typescript-views.js'))}).parserCheckEnabled()));`;
     const r = spawnSync(process.execPath, ['-e', script], { encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '', POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' } });
     assert.equal(r.status, 0, r.stderr);
     assert.equal(r.stdout, 'true', `${entry}: the parser check follows a value set after the entry loaded`);

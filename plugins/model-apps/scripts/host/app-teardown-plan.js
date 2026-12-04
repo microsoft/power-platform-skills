@@ -34,7 +34,7 @@ const { nodeEngineHttp } = require('./node-transport.js');
 const { SOCKET_READING, vendoredSdk, commandTokens, hostPorts, localInvocation } = require('./node-command-run.js');
 const { teardownRecords } = require('./teardown-records.js');
 const { dataverseOrigin } = require('../lib/dataverse-auth.js');
-const { usablePluginVersion, comparablePluginVersion, validateAppSpec, migrateAppSpec } = require('../lib/app-spec.js');
+const { usablePluginVersion, comparablePluginVersion, validateAppSpec, migrateAppSpec } = require('./app-spec.js');
 const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
 const { admitSelection, MAX_UNIQUE_NAME } = require('../../engine/read/app-selection.js');
 

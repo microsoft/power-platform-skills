@@ -317,7 +317,7 @@ function createRootLeases(parts) {
     const post = made.kind === 'post';
     const exportClient = post && roles.translationExport ? made.fence(view['translation-export']) : undefined;
     // The export goes where today's route sends it: the action's path under the provision SDK's own API root (v9.0), the root
-    // lib/translation-labels.js reaches through that SDK's `dataverse.post`, so the two routes cannot drift to different versions.
+    // host/translation-labels.js reaches through that SDK's `dataverse.post`, so the two routes cannot drift to different versions.
     // `apiUrl` only composes the url and sends nothing. It is asked here, while the lease is made, of the view's SDK: the lease's
     // fenced one refuses until the lease is ready, and the export itself never goes through either.
     const exportUrl = exportClient && requestClientOf(view[SDKS].provisionSdk).apiUrl('/solutions/Microsoft.Dynamics.CRM.ExportTranslation');

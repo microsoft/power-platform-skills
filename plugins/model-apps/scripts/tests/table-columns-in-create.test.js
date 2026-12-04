@@ -14,7 +14,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { makeRunner, provisionDataModel, BuildHalt } = require('../lib/entity-provision.js');
+const { makeRunner, provisionDataModel, BuildHalt } = require('../host/entity-provision.js');
 const { hash } = require('./helpers/read-probe.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
@@ -1136,7 +1136,7 @@ test('a debt an earlier attempt left is still paid by a run in which the budget 
 });
 
 test('a length step the runner stopped before it began is not a length that was set: the debt stays, untried, the key is not asked for, and the settlement of a halted build pays it', async () => {
-  const { settleOwedLengths } = require('../lib/entity-provision.js');
+  const { settleOwedLengths } = require('../host/entity-provision.js');
   const dv = fakeDataverse();
   const spec = keyedTable([NAME_KEY]);
   // The engine's contract is that a runner can stop a step before it calls the step's function — the budget's guard does — and the engine swallows that stop for a best-effort step.
@@ -2799,7 +2799,7 @@ test('a key that could not wait for the length fails the way the length step fai
   }
 });
 
-// The stop is a halt raised around the failure of the length step (retry: retryPolicyFor(…), lib/retry-policy.js), so the build's retry judges that failure and never the halt's own
+// The stop is a halt raised around the failure of the length step (retry: retryPolicyFor(…), host/retry-policy.js), so the build's retry judges that failure and never the halt's own
 // words: they name the key, and a key's schema name can hold a word the retry once looked for in a message.
 test('a key that could not wait for the length is judged by the failure of the length step, never by its own words: a key named like a lock, over a length the platform refused, is not run again', async () => {
   const { isTransientHalt } = require('../build-model-app.js');
@@ -3030,7 +3030,7 @@ test('a length step that fails on its own stops the build at the key that waited
 
 // The engine's own requests — the read of the column's length, the read of which table answers to a name and the update that pays a carried length (readTextColumn,
 // readTableIdentity, updateTextColumnLengthById: the last two address the table and the column by their ids) — fail as the engine's error around the answer (statusError),
-// and the answer's OData `error.code` rides on it to the build's retry (lib/retry-policy.js), as it rides on the SDK's ConnectionError for the first attempt's update
+// and the answer's OData `error.code` rides on it to the build's retry (host/retry-policy.js), as it rides on the SDK's ConnectionError for the first attempt's update
 // (the SDK's own updateColumn). A condition the service names by its code is run again whatever the status; any other status is final, whatever the answer's words say.
 // Here the first attempt's update is refused with a 503 — the key that waited for it stops that attempt, and the retry is handed the debt — and the retry's update, the
 // engine's own request, gets the answer under test.
@@ -3337,7 +3337,7 @@ test('the plan lists a key that waits for the name column length after the lengt
 });
 
 test('keyWaitsForNameLength is the half of the rule the spec decides: the name column in the key, a length asked of it, and a label that is the request a plain string makes', () => {
-  const { keyWaitsForNameLength, keyNeedsNameLength } = require('../lib/app-spec.js');
+  const { keyWaitsForNameLength, keyNeedsNameLength } = require('../host/app-spec.js');
   const entity = (primaryAttribute) => ({ schemaName: 'new_a', primaryAttribute });
   const asked = { schemaName: 'new_Name', maxLength: 120 };
   const key = (columns, extra = {}) => ({ schemaName: 'new_k', columns, ...extra });
@@ -4052,8 +4052,8 @@ test('a Text column is created at the maxLength the spec writes, so it counts in
 });
 
 test('the floor of a key counts each column as the platform holds it once the build has created it — a single line of text at its MaxLength, a column of any other type at one byte — for every type the build creates, in the change set and one request each', async () => {
-  const { keyBytesAtLeast } = require('../lib/app-spec.js');
-  const { SDK_COLUMN_TYPE } = require('../lib/entity-provision.js');
+  const { keyBytesAtLeast } = require('../host/app-spec.js');
+  const { SDK_COLUMN_TYPE } = require('../host/entity-provision.js');
   const columns = [
     ...ORDINARY,
     ...PER_COLUMN,

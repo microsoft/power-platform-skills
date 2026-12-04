@@ -1,5 +1,5 @@
 'use strict';
-// The lag of a table the build has just created (lib/entity-provision.js, "The lag of a table this attempt just created").
+// The lag of a table the build has just created (host/entity-provision.js, "The lag of a table this attempt just created").
 //
 // Right after a table is created, a create of one of its columns — in the change set, or on its own — or the insert of one of its status reasons is
 // intermittently refused with HTTP 400 and a generic code (`0x80040216` "An unexpected error occurred.", `0x80090457` "Component of type Entity …
@@ -18,8 +18,8 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
-const { makeRunner, provisionDataModel, provisionSolution, BuildHalt } = require('../lib/entity-provision.js');
-const { serviceCodeOf, retryPolicyFor } = require('../lib/retry-policy.js');
+const { makeRunner, provisionDataModel, provisionSolution, BuildHalt } = require('../host/entity-provision.js');
+const { serviceCodeOf, retryPolicyFor } = require('../host/retry-policy.js');
 const { isTransientHalt, buildModelApp } = require('./helpers/build-host-for-test.js');
 const { appFolder, command, settle } = require('./helpers/build-command-harness.js');
 

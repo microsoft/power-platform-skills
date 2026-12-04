@@ -17,7 +17,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 const { appDef } = require('../lib/sdk-build.js');
 const { navigationVerdict } = require('../../engine/contract/app-navigation.js');
 

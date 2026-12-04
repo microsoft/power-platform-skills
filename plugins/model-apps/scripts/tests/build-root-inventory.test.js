@@ -29,7 +29,7 @@ const { FAKE_TOKEN } = require('./helpers/route-oracle-recorder.js');
 const { connectionRow } = require('./helpers/fake-power-platform.js');
 const { secureBuildRoot, ORG, fakeCli, alive } = require('./helpers/secure-build-root.js');
 const maker = require('../lib/maker-sdk.js');
-const { sdkFirst, connectivity } = require('../lib/sdk-first.js');
+const { sdkFirst, connectivity } = require('../host/sdk-first.js');
 const { listConnectionsWithPac } = require('../list-connections.js');
 const { createNodeCancel } = require('../host/node/cancel.js');
 const { D_KIT } = require('./helpers/gate-pairs-dispatch.js');
@@ -97,7 +97,7 @@ function inventoryPart({ held = false, pacFails = null } = {}) {
 // over whatever Azure CLI is on PATH. `cancel` is the invocation's cancel port; `extra` more write parts, `reshape` as the witness takes it.
 async function inventoryRoot(t, { spec = specWith([REFERENCE]), compat = true, connections, hold = () => null, platform = { connections: [rowOf(CONNECTION)] }, handed = (ref) => ref, rootToken: answerToken = () => Promise.resolve(FAKE_TOKEN), cancel, extra = {}, reshape } = {}) {
   // The root's Power Apps reads pass its own abort signal (host/build-write-parts.js) and are answered with the oracle's fake; a read
-  // with none — the ambient preflight's shape (lib/sdk-first.js) — goes on to whatever answered before (watchTokens' trap, say).
+  // with none — the ambient preflight's shape (host/sdk-first.js) — goes on to whatever answered before (watchTokens' trap, say).
   // Restored only while it is still the module's: watchTokens' own `after` runs first and puts the real helper back, which must stay.
   if (answerToken) {
     const original = auth.getPowerAppsTokenAsync;
@@ -677,7 +677,7 @@ test('a check kept past its read is refused as a cancellation and starts no Azur
 
 // --- When the organisation's discovery fails for good (host/engine-build-parts.js connectionsPart) --------------------------------
 //
-// Today's route reads the Power Apps credential before the SDK is made (lib/sdk-first.js preflight) and asks pac when there is none.
+// Today's route reads the Power Apps credential before the SDK is made (host/sdk-first.js preflight) and asks pac when there is none.
 // The engine route reads it at its first compat GET, after the SDK has found the organisation; when that discovery answers 5xx for
 // its whole retry window, the part asks the root's check once, and only then: no credential is today's token refusal, so pac reads
 // the connections; a credential leaves the SDK's own failure as it was; a cancelled or failed check starts nothing.

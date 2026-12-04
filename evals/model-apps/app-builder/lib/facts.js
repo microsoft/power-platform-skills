@@ -11,8 +11,10 @@ function pluginLib(name) { return require(path.join(__dirname, '..', '..', '..',
 function pluginLib2(name) { return require(path.join(__dirname, '..', '..', '..', '..', 'plugins', 'model-apps', 'scripts', name)); }
 // Same, for a module of the plugin's engine folder, given by its path inside that folder.
 function pluginEngine(rel) { return require(path.join(__dirname, '..', '..', '..', '..', 'plugins', 'model-apps', 'engine', ...rel.split('/'))); }
+// Same, for a Node host module (scripts/host), which hands an engine module this process's pieces.
+function pluginHost(name) { return require(path.join(__dirname, '..', '..', '..', '..', 'plugins', 'model-apps', 'scripts', 'host', name)); }
 
-const { migrateAppSpec, validateAppSpec, lookupColumnsFor, normalizePageSource, SDK_ROLE_MARKER, FORM_TYPE_CODE, formLayoutNames, subgridRelationshipName, choiceValueMap } = pluginLib('app-spec.js');
+const { migrateAppSpec, validateAppSpec, lookupColumnsFor, normalizePageSource, SDK_ROLE_MARKER, FORM_TYPE_CODE, formLayoutNames, subgridRelationshipName, choiceValueMap } = pluginHost('app-spec.js');
 const { lintAppSpec } = pluginEngine('contract/spec-lint.js');
 const { isDeclaredView, compileViewIntent } = pluginEngine('managed/view-reconcile.js');
 const { planFor, PHASES, appDef, viewDef, chartDef, compileFormIntent, formFieldLogicals, defaultViewColumns, enrichesDefaultViews, subgridLabel, personaRoleSpecFor, businessRuleDef, bpfDef, dashboardTileOpts, dashboardComponent } = pluginLib('sdk-build.js');
@@ -27,7 +29,7 @@ const { formOrderSpecOf, isMainForm, plannedMainFormSequence } = pluginEngine('c
 // Round-trip (edit/download) + teardown oracles: both plugin primitives are PURE — planTeardown does
 // no I/O, and hydrateSpec takes an injected `read`, so we can grade the compared hydration subset
 // and the reverse-of-build teardown plan offline. This does not execute a rebuild. See EVAL_GUIDE.md.
-const { planTeardown } = pluginLib('sdk-teardown.js');
+const { planTeardown } = pluginHost('sdk-teardown.js');
 const { hydrateSpec: hydrateWith } = pluginEngine('features/app/hydrate-spec.js');
 // entityFromMetadata is the PURE metadata->spec projection the downloader uses for a table's
 // `columns[]`. Grading it here (rather than only in the plugin's unit tests) puts the download
@@ -37,13 +39,13 @@ const { entityFromMetadata, parseDownloadedPages, assignPageKeys, nodeReadServic
 const hydrateSpec = (read) => hydrateWith(read, nodeReadServices());
 const { unescapePacName } = pluginLib('genpage-sdk.js');
 const { classifyChanges } = pluginEngine('build/changed-only/classify.js');
-const { annotateContentHashes, pageSourceFileErrors } = pluginLib('content-hash.js');
+const { annotateContentHashes, pageSourceFileErrors } = pluginHost('content-hash.js');
 const { makeEnvelope, markEligible, parseEnvelope, serializeEnvelope, isFastPathEligible } = pluginLib('apply-snapshot.js');
 
 // Retain the legacy optional resolver path for older plugin checkouts. The current verifier also
 // requires this module, so its absence is already a required-plugin load error on current versions.
 let pagerefResolver = null;
-try { pagerefResolver = pluginLib('pageref-resolver.js'); } catch { pagerefResolver = null; }
+try { pagerefResolver = pluginHost('pageref-resolver.js'); } catch { pagerefResolver = null; }
 
 const lc = (s) => String(s || '').toLowerCase();
 

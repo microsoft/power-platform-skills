@@ -7,7 +7,7 @@ for a contract changed on one side only, and for a release that breaks an input 
 
 The diff touches any of, under `plugins/model-apps/`:
 
-- `scripts/lib/app-spec.js`, `spec-lint.js`, `spec-shape.js`, `provision-input.js`, `*-contract.js`;
+- `scripts/host/app-spec.js`, `spec-lint.js`, `spec-shape.js`, `provision-input.js`, `*-contract.js`;
 - `references/app-spec-schema*.md`, `references/plan-schema.md`;
 - the flags or the JSON result of a `scripts/*.js` entry script;
 - `.plugin/plugin.json`, `.claude-plugin/plugin.json`, `CHANGELOG.md`, `feature-flags.json`;

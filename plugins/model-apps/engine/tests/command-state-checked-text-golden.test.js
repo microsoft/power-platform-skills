@@ -1,7 +1,7 @@
 'use strict'; // @test area=features layer=recorded kind=golden
 // The words a build with commandStates says of a service answer (serviceAnswerText) and of an error it marked (withCheckedDisplay,
 // checkedDisplay) must not change by a byte: every case of helpers/command-state-text-cases.js gives the answer recorded in
-// fixtures/command-state-checked-text.json, which was captured from scripts/lib/command-state-contract.js before anything moved.
+// fixtures/command-state-checked-text.json, which was captured from scripts/host/command-state-contract.js before anything moved.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -26,14 +26,14 @@ test('the recording covers every problem, a refusal of no facts and every error 
   assert.ok(recorded.display.some((d) => d.markBySharedKey === null && d.name === 'frozen'), 'a frozen error keeps its own words');
 });
 
-test('scripts/lib/command-state-contract.js gives every case the recorded answer', () => {
-  assertRecorded(runCommandStateTextCases(require('../../scripts/lib/command-state-contract.js')), 'scripts/lib');
+test('scripts/host/command-state-contract.js gives every case the recorded answer', () => {
+  assertRecorded(runCommandStateTextCases(require('../../scripts/host/command-state-contract.js')), 'scripts/lib');
 });
 
 test('engine/contract/command-state-contract.js gives every case the recorded answer, and the library re-exports its very functions', () => {
   const engine = require('../contract/command-state-contract.js');
   assertRecorded(runCommandStateTextCases(engine), 'engine/contract');
-  const lib = require('../../scripts/lib/command-state-contract.js');
+  const lib = require('../../scripts/host/command-state-contract.js');
   for (const name of ['serviceAnswerText', 'withCheckedDisplay', 'checkedDisplay', 'SERVICE_PROBLEMS', 'SERVICE_FIELDS', 'ROW_SELECT']) {
     assert.equal(lib[name], engine[name], `scripts/lib re-exports the engine's ${name}`);
   }

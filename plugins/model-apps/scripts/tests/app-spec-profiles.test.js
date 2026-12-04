@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
-const { validateAppSpec, normalizePageSource } = require(path.join(__dirname, '..', 'lib', 'app-spec.js'));
+const { validateAppSpec, normalizePageSource } = require(path.join(__dirname, '..', 'host', 'app-spec.js'));
 
 // Minimal valid spec (solution + app + one entity) we can attach pages to.
 function base() {

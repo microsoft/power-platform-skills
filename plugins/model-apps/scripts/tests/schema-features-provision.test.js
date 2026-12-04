@@ -4,7 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { makeRunner, provisionDataModel, localizedLabelLcidsInSpec } = require('../lib/entity-provision.js');
+const { makeRunner, provisionDataModel, localizedLabelLcidsInSpec } = require('../host/entity-provision.js');
 
 function mockSdk({ existing = {}, columns = [], dataverseGet } = {}) {
   const calls = [];

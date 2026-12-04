@@ -58,7 +58,7 @@ const filledPlain = () => template({
   ConnectionReferences: [{ LogicalName: 'new_Dataverse', ConnectionId: CONNECTION_ID, ConnectorId: '/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps' }],
 });
 
-// A stand-in for lib/sdk-first.js's sdkFirst that applies the rule with the plan's OWN refusal: the SDK's answer, or a refusal → pac, or the failure.
+// A stand-in for host/sdk-first.js's sdkFirst that applies the rule with the plan's OWN refusal: the SDK's answer, or a refusal → pac, or the failure.
 const stubSdkFirst = (sdk, record = []) => async (env, plan) => {
   record.push({ env, plan });
   try {
@@ -3344,7 +3344,7 @@ async function runCli(argv, { readCleanupWarnings = () => undefined } = {}) {
       },
     },
     './lib/maker-sdk.js': { readCleanupWarnings },
-    './lib/sdk-first.js': { sdkFirst: async () => { throw new Error('unexpected SDK read'); } },
+    './host/sdk-first.js': { sdkFirst: async () => { throw new Error('unexpected SDK read'); } },
   };
   const cli = loadCli(SCRIPT, { requires, argv });
   let exitCode = 0;

@@ -29,7 +29,7 @@ const EXPORT = /ExportTranslation/;
 // names no role, so it is noted where the root reaches the two SDK bases: each lease scope's `sdk` and `provisionSdk` are views the
 // root derives with `withTransport` (build-root-leases.js derive), and every request either view sends passes the transport the
 // wrapper is handed. `noting` hands each verb on as it is (looked up at call time) and notes it first, the way
-// lib/entity-provision.js countingWrites does: a plain object over the transport, so the SDK's own guard can wrap it.
+// host/entity-provision.js countingWrites does: a plain object over the transport, so the SDK's own guard can wrap it.
 const VERBS = ['get', 'post', 'patch', 'delete', 'put', 'postRaw', 'patchRaw'];
 const noting = (who, into) => (transport) => {
   const view = Object.create(transport);
@@ -120,7 +120,7 @@ const ARCHIVE = exportZip(workbookXml({ languages: [1033, 3082], captions: [{ en
 const verdictOf = (labels) => (labels.ok ? { ok: true, languages: labels.languages, tab: labels.lookup('contoso_project', TAB) } : { ok: false, reason: labels.reason });
 const TODAYS_VERDICT = Object.freeze({ ok: true, languages: [1033, 3082], tab: { found: true, ambiguous: false, texts: new Map([[1033, 'Summary'], [3082, 'Resumen']]) } });
 
-// The one export request as today's route sends it: the action under the SDK's API root, v9.0 (lib/translation-labels.js posts the
+// The one export request as today's route sends it: the action under the SDK's API root, v9.0 (host/translation-labels.js posts the
 // action's path through the SDK's Dataverse client, which puts it under that root), with these headers and this body, to the caller's
 // origin. Header names are compared lower-cased and without host, connection and content-length: Node's http client adds those as it
 // writes the request, after today's transport here has seen it and before the loopback server sees the engine route's.

@@ -49,7 +49,7 @@ const { assertSafeOutputDir, assertPlainFileTarget } = require('./safe-fs.js');
 const { acquireLease, releaseLease, leasePath } = require('./apply-snapshot-store.js');
 const { ownerStamp, ownerState, describeOwner, processAlive } = require('./process-owner.js');
 const { BuildHalt } = require('../../engine/transport/halt.js');
-const { RETRY } = require('./retry-policy.js');
+const { RETRY } = require('../host/retry-policy.js');
 
 // The one lower-casing the page-publish record uses for an app's name (page-publish-records.js: `String(name || '').toLowerCase()`), nothing more
 // — no trimming, no Unicode normalization — so the lock and the record agree on which spellings are one app. Hashed so that any name, whatever its

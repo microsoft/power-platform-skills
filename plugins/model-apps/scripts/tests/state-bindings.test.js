@@ -13,6 +13,9 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createMemoryStatePorts } = require('./helpers/memory-state-ports.js');
 
 const LIB = path.join(__dirname, '..', 'lib');
+// The bindings whose composing moved to the Node host modules (scripts/host/<name>.js) keep the same exports there.
+const HOST_NAMES = new Set(['build-journal', 'deployed-baseline', 'genpage-base', 'workspace-binding']);
+const bindingFile = (name) => path.join(HOST_NAMES.has(name) ? path.join(__dirname, '..', 'host') : LIB, `${name}.js`);
 const TURN = '6f1c2a4e-9b3d-47a1-b85c-0e2f7d914a63';
 const BINDINGS = [
   'apply-snapshot', 'build-journal', 'dashboard-creation-records', 'default-view-holds', 'deployed-baseline', 'genpage-base',
@@ -26,7 +29,7 @@ const BINDINGS = [
 test('every binding gives an ESM import each name its require gives', async () => {
   const missing = [];
   for (const name of BINDINGS) {
-    const file = path.join(LIB, `${name}.js`);
+    const file = bindingFile(name);
     const namespace = await import(pathToFileURL(file).href);
     for (const key of Object.keys(require(file))) if (!(key in namespace)) missing.push(`${name}.${key}`);
   }
@@ -45,7 +48,7 @@ test('a caller\'s fs given as null fails as it did before the split, and makes n
 });
 
 test('a caller\'s fs is used for the whole journal — its folder check, its appends and its status — never the real disk for one step', () => {
-  const { openJournal } = require('../lib/build-journal.js');
+  const { openJournal } = require('../host/build-journal.js');
   const dir = path.join(makeTempDir('state-one-fs-'), 'journal');
   const calls = new Set();
   const counting = new Proxy(fs, {

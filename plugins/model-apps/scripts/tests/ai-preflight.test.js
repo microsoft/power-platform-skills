@@ -405,7 +405,7 @@ test('sameSettingValue reads a Boolean spelling as the feature\u2019s own On/Off
 });
 
 test('an invalid ai.appFeatures value names that setting\u2019s own platform default', () => {
-  const { validateAppSpec } = require('../lib/app-spec.js');
+  const { validateAppSpec } = require('../host/app-spec.js');
   const base = { solution: { uniqueName: 'S', publisherPrefix: 'new' }, app: { name: 'A' }, entities: [] };
   const errs = (features) => validateAppSpec({ ...base, ai: { appFeatures: features } }).errors || [];
   assert.ok(errs({ nlSearch: 'on' }).some((e) => /ai\.appFeatures\.nlSearch: .*or 0 to leave it to the platform default/.test(e)));

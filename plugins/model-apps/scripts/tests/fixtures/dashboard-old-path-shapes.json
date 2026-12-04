@@ -256,7 +256,7 @@
       true
     ]
   },
-  "scripts/lib/dashboard-create-reopen.js": {
+  "engine/features/dashboards/dashboard-create-reopen.js": {
     "provenRefusedCreate": [
       "function",
       4,

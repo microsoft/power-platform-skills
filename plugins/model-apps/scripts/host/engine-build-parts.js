@@ -5,7 +5,7 @@
 // imports it from here, in one place, when it is switched on. `engineBuildParts` lists every part this module makes, so a part
 // added later is one more entry there.
 
-const { sdkFirst, connectivity, connectivityRouteRefusal } = require('../lib/sdk-first.js');
+const { sdkFirst, connectivity, connectivityRouteRefusal } = require('./sdk-first.js');
 const { TOKEN_UNAVAILABLE } = require('../lib/power-apps-service-client.js');
 const { connectionRowFromSdk, listConnectionsWithPac } = require('../list-connections.js');
 const { fallbackUnlessCancelled } = require('../../engine/gates/build-ports.js');

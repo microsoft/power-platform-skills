@@ -1,5 +1,5 @@
 'use strict';
-// Preloaded (NODE_OPTIONS --require) into a build's own process: once lib/dashboard-create-reopen.js has loaded, its reopenedDraft
+// Preloaded (NODE_OPTIONS --require) into a build's own process: once engine/features/dashboards/dashboard-create-reopen.js has loaded, its reopenedDraft
 // export is replaced by a getter whose function notes each call in the file DASHBOARD_REOPEN_PROBE names and then does what the
 // export did. Before the dashboard modules moved, lib/dashboard-reconcile.js looked reopenedDraft up on that module at each call, so
 // a replacement made after load is the one a build calls; the note proves the library path still looks it up there.
@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('node:module');
 
-const target = path.join(__dirname, '..', '..', 'lib', 'dashboard-create-reopen.js');
+const target = path.join(__dirname, '..', '..', '..', 'engine', 'features', 'dashboards', 'dashboard-create-reopen.js');
 const notes = process.env.DASHBOARD_REOPEN_PROBE;
 const load = Module._load;
 let done = false;

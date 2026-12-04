@@ -281,7 +281,7 @@ test('REAL BUNDLE: a template folder whose files cannot be emptied either says s
 
 // --- what the SDK could not clean up survives the pac fallback ---------------------------------------------------------------------------------
 // The SDK stages a package to read it and deletes the staging copy; a copy it cannot delete is a WARNING it carries on the error it raises, with the upload id, so the maker can delete it. When the SDK then refuses
-// (a staging reply it cannot read) and pac does the work, that error is thrown away — and with it the warning. It is carried across the fallback (lib/sdk-first.js) and reaches the output of the run, whether pac
+// (a staging reply it cannot read) and pac does the work, that error is thrown away — and with it the warning. It is carried across the fallback (host/sdk-first.js) and reaches the output of the run, whether pac
 // succeeded or failed; a pac run that succeeded is still a success.
 const STAGING_UPLOAD = '33333333-3333-4333-8333-333333333333';
 // A variable the reply lists twice: the SDK will not guess which definition is meant, and refuses (SOLUTION_STAGING_UNREADABLE).

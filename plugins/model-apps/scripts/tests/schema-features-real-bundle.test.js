@@ -8,7 +8,7 @@ const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
 
-const { makeRunner, provisionDataModel } = require('../lib/entity-provision.js');
+const { makeRunner, provisionDataModel } = require('../host/entity-provision.js');
 
 const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
 const ORIGIN = 'https://contoso.crm.dynamics.com';

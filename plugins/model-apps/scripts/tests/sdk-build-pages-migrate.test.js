@@ -8,7 +8,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { migrateAppSpec } = require('../lib/app-spec.js');
+const { migrateAppSpec } = require('../host/app-spec.js');
 const { runSdkBuild } = require('../lib/sdk-build.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 

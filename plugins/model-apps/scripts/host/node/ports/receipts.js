@@ -2,7 +2,7 @@
 // The `receipts` key of the Node ports: the file operations of the configuration create receipt's quarantine protocol that the
 // `files` key does not offer (engine/features/configuration/configuration-create-state.js says why each is needed). Not composed in
 // ports.js, though it reaches nothing ports.js does not: a set's keys are enumerable getters, so every caller that spreads a set
-// (lib/build-journal.js, lib/deployed-baseline.js) would make this port, loading lib/apply-snapshot-store.js at the spread, and a set
+// (host/build-journal.js, host/deployed-baseline.js) would make this port, loading lib/apply-snapshot-store.js at the spread, and a set
 // made beside a caller's own `fs` would hand a port that does not read through it. The two bindings that hand it —
 // lib/configuration-create-state.js and lib/configuration-create-recovery.js — require this module.
 //

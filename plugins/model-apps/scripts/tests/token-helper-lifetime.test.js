@@ -1,7 +1,7 @@
 'use strict'; // @test area=build layer=root kind=transition
 // The Azure CLI token helper (lib/dataverse-auth.js getAuthTokenAsync / getPowerAppsTokenAsync) lives and dies with the call that started
 // it, on both routes of a build: the engine route reads the Power Apps token at its first compat GET (host/build-write-parts.js), the
-// older apply route in the connectivity preflight before an SDK is made (lib/sdk-first.js powerAppsPreflight).
+// older apply route in the connectivity preflight before an SDK is made (host/sdk-first.js powerAppsPreflight).
 //
 // What `az` is matters here. On Windows it is a batch shim (az.cmd) run by cmd.exe, which runs python; on POSIX a shell script whose
 // interpreter can be a child of its own. A timeout or a cancel that ends only the process Node started leaves the program doing the work
@@ -21,7 +21,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const auth = require('../lib/dataverse-auth.js');
 const outputRedaction = require('../lib/output-redaction.js');
-const { sdkFirst, connectivity, powerAppsPreflight } = require('../lib/sdk-first.js');
+const { sdkFirst, connectivity, powerAppsPreflight } = require('../host/sdk-first.js');
 const { createBuildWriteRoot } = require('../../engine/gates/write-root.js');
 const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
 const { writeRootOver } = require('../host/build-write-parts.js');

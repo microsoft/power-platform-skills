@@ -1,11 +1,11 @@
 'use strict';
-// lib/sdk-first.js — the rule connections, connector metadata and deployment settings share: read through the SDK; ask pac only where the SDK
+// host/sdk-first.js — the rule connections, connector metadata and deployment settings share: read through the SDK; ask pac only where the SDK
 // REFUSES (a typed code that says its route does not serve this); throw everything else with the SDK's own code. Driven here with a stand-in SDK
 // module so each branch can be forced; tests/connectivity-real-bundle.test.js drives the real bundle through the same function.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
-const { sdkFirst, connectivity, connectivityRefusal, connectivityCloudOf, connectivityRouteRefusal, connectivityPreflight, powerAppsPreflight, CONNECTIVITY_REFUSALS } = require('../lib/sdk-first.js');
+const { sdkFirst, connectivity, connectivityRefusal, connectivityCloudOf, connectivityRouteRefusal, connectivityPreflight, powerAppsPreflight, CONNECTIVITY_REFUSALS } = require('../host/sdk-first.js');
 const { SdkError, ConnectionError, InvalidArgumentError, withCleanupWarnings, readCleanupWarnings } = require('../lib/maker-sdk.js');
 const { PowerAppsClientError, TOKEN_UNAVAILABLE, URL_REFUSED } = require('../lib/power-apps-service-client.js');
 

@@ -9,7 +9,7 @@
 //     provisionDataModel({ runner, spec, apply, languageCode, localizedLabelsChecked }) — tables, columns, choices, keys and
 //       relationships; answers the data model ({ entities, columns, relationships }) the result is assembled from;
 //     provisionSampleData({ runner, spec, dataModel }) — the sample rows; answers { records }.
-//   The host's methods are the shared provisioning core (scripts/lib/entity-provision.js) over its two maker SDK clients.
+//   The host's methods are the shared provisioning core (scripts/host/entity-provision.js) over its two maker SDK clients.
 const ENTITIES_PROVISION_PORTS = Object.freeze({
   environment: Object.freeze(['emit', 'checkLocalizedLabelLanguages', 'provisionSolution', 'provisionDataModel', 'provisionSampleData']),
 });

@@ -13,7 +13,7 @@ const {
   main,
 } = require('../download-model-app.js');
 const { makeDownloadSdk } = require('./helpers/handed-sdk-download.js');
-const { writeBaseline } = require('../lib/deployed-baseline.js');
+const { writeBaseline } = require('../host/deployed-baseline.js');
 const { createSitemapOrg, sitemapXml, json, DASH, APP_UNIQUE: SITEMAP_APP } = require('./helpers/app-sitemap-org.js');
 
 const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');

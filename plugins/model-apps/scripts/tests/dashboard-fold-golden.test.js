@@ -144,7 +144,6 @@ test('the library dashboard bindings hand on the engine modules\' stateless memb
     'dashboard-plain-publication.js': ['recoverRecordedDashboard', 'readSavedSystemForm', 'classifyCreateAnswer'],
     'dashboard-reconcile.js': ['KIND', 'OWNED_PARAMS', 'PROOF_SCHEMA', 'TILE_KIND', 'canonicalDeclaration', 'committedDeclaration', 'committedProjectionInput', 'dashboardKey',
       'isDeclaredDashboard', 'layoutOf', 'liveTile', 'preservationMatches', 'projectDashboard', 'seedInPlace', 'validateDeclaredDashboard'],
-    'dashboard-create-reopen.js': ['provenRefusedCreate', 'rateLimitedWords', 'reopenedDraft'],
   };
   for (const [file, names] of Object.entries(pairs)) {
     const lib = require(path.join(__dirname, '..', 'lib', file));

@@ -405,7 +405,7 @@ for (const [label, kind, key, gone, binding, other] of [
   test(`defer is refused while a page still calls the root through ${label}, and a build guard refuses the page after deferral`, async () => {
     const app = appWithUnit(spec(), kind, key);
     const calling = { ...gone, ...pageWith(binding) };
-    assert.equal(require('../lib/app-spec.js').validateAppSpec(calling).ok, true);
+    assert.equal(require('../host/app-spec.js').validateAppSpec(calling).ok, true);
     fs.writeFileSync(path.join(app.appDir, 'app-spec.json'), JSON.stringify(calling));
     const prepareArgv = ['prepare', '--app-dir', app.appDir, '--env', ENV, '--unit', app.unitId, '--resolution', 'defer'];
     const refused = await run(prepareArgv, { httpClient: noClient });

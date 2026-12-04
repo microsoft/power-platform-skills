@@ -2,7 +2,7 @@
 // The build's retry policy: when a failure is worth running the whole build again for.
 //
 // This is the policy with nothing of Node in it: the one reader that parses a URL (publishLockRefusalOf) takes the engine's `url` port
-// (engine/ports/url.js) as its second argument. scripts/lib/retry-policy.js is its Node binding and hands it Node's parser, so every caller keeps the one-argument function it had.
+// (engine/ports/url.js) as its second argument. scripts/host/retry-policy.js is its Node binding and hands it Node's parser, so every caller keeps the one-argument function it had.
 //
 // buildModelApp (build-model-app.js) runs every phase again — up to three more times, after a back-off — when a halt looks transient. The build is idempotent, so that is
 // safe, but it is not free, and it blames the service in the log. So it must be decided from what the SERVICE said, never from what the maker named: a halt's message quotes
@@ -119,7 +119,7 @@ const MAX_CHAIN = 8;
 //                                a form or view create whose answer was lost (its cause the transport's reset): the row may exist at the
 //                                id the create sent, so a rerun must compare that id first — a whole-build retry would mint a new one. The build
 //                                raises the same code itself for an ordinary create answered 502/503/504 or ended by a timeout or a reset
-//                                that the SDK cannot see as lost (lib/push-outcome.js unansweredCreateHalt; unansweredCreateOf below)
+//                                that the SDK cannot see as lost (host/push-outcome.js unansweredCreateHalt; unansweredCreateOf below)
 //   PUSH_SAVED_NOT_RECORDED      a push the service SAVED whose workspace record could not be written: the write committed, so a run again
 //                                would send it a second time over a stale baseline; fetch the artifact again instead
 //   WORKSPACE_MANIFEST_NOT_RECORDED
@@ -136,7 +136,7 @@ const OUTCOME_UNKNOWN_CODES = Object.freeze(new Set(['UPSERT_OUTCOME_UNKNOWN', '
 
 // An error the plugin words around a failure of the service: `status` is the HTTP status the service answered, `words` its own words about it (the only text the decision reads of this
 // error), `cause` the failure itself. What the message quotes of the maker's is the plugin's, and does not decide.
-// `answered` is the OData `error` of the answer itself, for a failure of a request the plugin sent and read on its own (lib/entity-provision.js statusError): the answer
+// `answered` is the OData `error` of the answer itself, for a failure of a request the plugin sent and read on its own (host/entity-provision.js statusError): the answer
 //   { "error": { "code": "0x80044151", "message": "SQL timeout expired." } }
 // is recorded as its `code` and its `message` — the only two members the rule ever reads (answeredErrorOf, isDeadlockVictimAnswer), each kept only when it is a string — so the code decides here exactly as it
 // does for the same answer reaching the build as the SDK's ConnectionError, which keeps the body as its cause. An `answered` that is not an object (a string, a list) records nothing, and a code that is only
@@ -559,10 +559,10 @@ module.exports = {
   CUSTOMIZATION_LOCK_CODES, publishLockRefusalOf, lockRefusalText, withPublishAnswer,
   // The code of the build's stop before a default view whose copy names no table, and the error it stops with (the SDK's enrichDefaultViews, answered by sdk-build.js defaultViewStop).
   DEFAULT_VIEW_NO_TABLE_CODE, unsentDefaultView,
-  // Also the reader of an answer's code for lib/entity-provision.js, which recognises an "already exists" refusal by it (isAlreadyExists).
+  // Also the reader of an answer's code for host/entity-provision.js, which recognises an "already exists" refusal by it (isAlreadyExists).
   serviceCodeOf,
   // The readers of an SDK ConnectionError that transport/unanswered-create.js judges a create sent once by.
   isObject, isConnectionError, isTransportBlip, typedCode, answerOf,
-  // And of its whole OData error ({ code, message }), for the teardown of a business process flow, which reads the message of the one answer it re-sends (lib/sdk-teardown.js).
+  // And of its whole OData error ({ code, message }), for the teardown of a business process flow, which reads the message of the one answer it re-sends (host/sdk-teardown.js).
   answeredErrorOf,
 };

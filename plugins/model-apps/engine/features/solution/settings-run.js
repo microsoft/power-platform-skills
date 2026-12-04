@@ -109,7 +109,7 @@ async function runTemplate(request, ports) {
       ...(await writeTemplate(request, `${JSON.stringify(settings, null, 2)}\n`, settings, warnings && warnings.length ? { warnings } : {}, deps)),
     };
   }
-  // The SDK's cleanup warnings of the attempt it refused (carried across the fallback: lib/sdk-first.js) come first, then the note of the folder pac worked in, should it have stayed.
+  // The SDK's cleanup warnings of the attempt it refused (carried across the fallback: host/sdk-first.js) come first, then the note of the folder pac worked in, should it have stayed.
   const warnings = [...(outcome.warnings || []), ...(outcome.value.warnings || [])];
   return { source: 'pac', ...(await writeTemplate(request, outcome.value.text, outcome.value.settings, warnings.length ? { warnings } : undefined, deps)), fallback: outcome.fallback };
 }
@@ -344,7 +344,7 @@ async function runImport(asked, ports) {
         ...resendReport(sends),
       };
     }
-    // pac did the work, and the SDK's refused attempt may have left something behind it (a staged copy it could not delete): its cleanup warnings were carried across the fallback (lib/sdk-first.js) and
+    // pac did the work, and the SDK's refused attempt may have left something behind it (a staged copy it could not delete): its cleanup warnings were carried across the fallback (host/sdk-first.js) and
     // are cleaned here, ONCE, like the ones of an SDK run — they are another party's text. After them comes the note of the folder pac's copy of the settings was in, should it have stayed: the plugin's
     // own sentence, a path and a code, which no sanitizer looks at. A pac run that succeeded stays a success.
     const warnings = [

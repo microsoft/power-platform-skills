@@ -6,7 +6,7 @@ const path = require('node:path');
 const { ASSERTIONS } = require('../lib/assertions-layer-2.js');
 const { PHASE_EXPECTATIONS } = require('../lib/assertions-layer-1.js');
 const { loadFixtures } = require('../lib/fixture-loader.js');
-const { setParserCheck } = require('../../../../plugins/model-apps/scripts/lib/typescript-views.js');
+const { setParserCheck } = require('../../../../plugins/model-apps/scripts/host/typescript-views.js');
 
 // What a guess of the page lexer costs a fixture where the TypeScript parser does not settle it (typescript-views.js in the plugin): the tests that pin it read
 // the page with the lexer alone. With the parser asked, as the build asks it, the same pages are read as TypeScript parses them (the tests after each).

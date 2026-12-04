@@ -11,7 +11,7 @@
 //                               creation receipt with another name: the caller decides, from a read).
 //                       retire  as completePendingCreations / completePageDeletions: unlink; absent is done.
 //   'page-published'    replace  as writePublishedPages (lib/page-publish-records.js): writeFileAtomic, no read first.
-//   'deployed-baseline' replace  as writeBaseline (lib/deployed-baseline.js): writeFileAtomic { retryLock: false } — one
+//   'deployed-baseline' replace  as writeBaseline (host/deployed-baseline.js): writeFileAtomic { retryLock: false } — one
 //                               rename, never retried; best-effort, as today.
 // Each commits at its rename (a retirement at its unlink); a rename that fails answers `uncertain`, any earlier failure rejects.
 // The bytes are written masked (./records.js onDisk); a create-if-absent whose input that masking would change is refused as

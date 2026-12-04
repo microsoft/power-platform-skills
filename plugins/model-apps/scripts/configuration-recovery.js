@@ -32,7 +32,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { parseArgs, validateFlags, readJsonArg, emitResult, dataverseOrigin } = require('./lib/dataverse-auth.js');
-const { migrateAppSpec } = require('./lib/app-spec.js');
+const { migrateAppSpec } = require('./host/app-spec.js');
 const { appUniqueName } = require('../engine/contract/app-unique-name.js');
 const { withAppBuildLease, buildLockName } = require('./lib/app-operation-lease.js');
 const { readOnlyHttpClient } = require('../engine/support/readonly-operations.js');
@@ -43,7 +43,7 @@ const P = require('./lib/configuration-create-plan.js');
 const S = require('./lib/configuration-create-state.js');
 const R = require('./lib/configuration-create-recovery.js');
 const { createDeclarationsOf } = require('./lib/configuration-create-guard.js');
-const { legacyConfigurationArtifacts, checkLegacyConfigurationPair, isLegacyCopyRefusal } = require('./lib/workspace-configuration-memory.js');
+const { legacyConfigurationArtifacts, checkLegacyConfigurationPair, isLegacyCopyRefusal } = require('./host/workspace-configuration-memory.js');
 const { hasUnsyncedEdits } = require('../engine/support/unsynced-edits.js');
 const { disposeSdk } = require('../engine/transport/sdk-lifetime.js');
 const { FLAG_RULES, UsageError } = require('../engine/features/configuration/configuration-recovery-arguments.js');

@@ -19,7 +19,7 @@ const P = require('../lib/configuration-create-plan.js');
 const S = require('../lib/configuration-create-state.js');
 const { runSdkBuild } = require('../lib/sdk-build.js');
 const flow = require('../lib/changed-only-flow.js');
-const { RETRY } = require('../lib/retry-policy.js');
+const { RETRY } = require('../host/retry-policy.js');
 
 const SOL = 'contoso';
 const SP = '/providers/Microsoft.PowerApps/apis/shared_sharepointonline';

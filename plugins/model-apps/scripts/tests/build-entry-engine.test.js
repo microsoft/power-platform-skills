@@ -36,7 +36,7 @@ const { describeWithheld } = barrierModule;
 const { appFolder } = require('./helpers/build-command-harness.js');
 const { engineHostOver } = require('./helpers/engine-host-fixture.js');
 const { workspaceParent } = require('../lib/temp-workspace.js');
-const realJournal = require('../lib/build-journal.js');
+const realJournal = require('../host/build-journal.js');
 const entry = require('./helpers/engine-entry-route.js');
 const { engineEntryOver, tokenFor, ENVIRONMENT, POWER_APPS, PUBLISH, RESUME_ARGV, mainRun, todayRun, ok, bindingStore, ruleSpec, workflowsOn, PROJECT, plainDashboardSpec, dashboardCreates, dashboardJournal } = entry;
 const { CONNECTION, SHAREPOINT, INVENTORY, inventorySpec, platformOn, processesStarted } = entry;
@@ -92,7 +92,7 @@ test('on the engine route the sign-in check\'s identity read is the run\'s only 
   assert.deepStrictEqual(plain.route.languageReads, [], 'no reader needed the provisioned languages');
   // An explicit authoring language (checked by the real resolver before the root exists), a localized label and dashboard tile captions
   // need them: one read for the invocation, never one per reader as the ambient route reads them.
-  const captioned = await mainRun(t, declaredSpec(), { argv: ['--language-code', '1033'], modules: { './lib/entity-provision.js': require('../lib/entity-provision.js') } });
+  const captioned = await mainRun(t, declaredSpec(), { argv: ['--language-code', '1033'], modules: { './host/entity-provision.js': require('../host/entity-provision.js') } });
   ok(captioned);
   assert.deepStrictEqual(captioned.route.signIn, ['auth', 'WhoAmI']);
   assert.deepStrictEqual(captioned.route.languageReads, ['provisioned'], 'read once');
@@ -818,7 +818,7 @@ function treeOf(dir) {
 const throwaways = () => (fs.existsSync(workspaceParent()) ? fs.readdirSync(workspaceParent()).filter((n) => n.startsWith(`model-app-${process.pid}-`)) : []);
 const journalEvents = (tree, folder) => (tree['build-log.jsonl'] ? fs.readFileSync(path.join(folder.workspaceDir, 'build-log.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l).event) : []);
 // One run from main() on the engine route over the real engine host, whose bases are heard: at each of the host's steps ('parts', 'root',
-// 'bases', 'bases made', 'bases released') and immediately before and after the journal's run-start (lib/build-journal.js openJournal,
+// 'bases', 'bases made', 'bases released') and immediately before and after the journal's run-start (host/build-journal.js openJournal,
 // the command's own, made to throw when `journalFails`), the app's workspace files and the throwaways made since the run began are taken.
 async function cutRun(t, spec, { folder, argv = RESUME_ARGV, orgOf = org.makeOrg(), answer = null, journalFails = false }) {
   const route = engineEntryOver(t, { org: orgOf, answer });
@@ -836,7 +836,7 @@ async function cutRun(t, spec, { folder, argv = RESUME_ARGV, orgOf = org.makeOrg
     cut('after run-start');
     return opened;
   } };
-  const started = route.main(spec, { argv, folder, modules: { './host/engine-build-host.js': mine.exports, './lib/build-journal.js': journal } });
+  const started = route.main(spec, { argv, folder, modules: { './host/engine-build-host.js': mine.exports, './host/build-journal.js': journal } });
   const settled = await started.result;
   return { route, ...started, settled, cuts, at: (name) => cuts.find((c) => c.at === name), log: mine.log, order: cuts.map((c) => c.at), left: throwaways().filter((n) => !already.includes(n)) };
 }

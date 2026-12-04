@@ -18,8 +18,8 @@ const { liveNavEntries } = require('../../engine/features/app/sitemap-pages.js')
 const { hasElement, subareaHasDashboard, subareaDashboardHasLauncher, subareaHasGenPage, appShellReferencesPage } = require('../../engine/verify/app-shell.js');
 const { layoutColumnNames, parseFetchXml } = require('../../engine/verify/view-xml.js');
 const { notesHostInspector } = require('../../engine/verify/form-topology.js');
-const { webResourceContentState } = require('./web-resource-content.js');
-const { extractNavTargets, strayPageRefs } = require('./pageref-resolver.js');
+const { webResourceContentState } = require('../host/web-resource-content.js');
+const { extractNavTargets, strayPageRefs } = require('../host/pageref-resolver.js');
 const { proveAppOverride } = require('./ai-app-settings.js');
 
 const { verifySpec } = createVerifySpec({

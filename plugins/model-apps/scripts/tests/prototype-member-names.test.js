@@ -21,8 +21,8 @@ const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { indexArtifacts } = require('../../engine/build/changed-only/snapshot-index.js');
 const flow = require('../lib/changed-only-flow.js');
 const snap = require('../lib/apply-snapshot.js');
-const { buildSeedGroup, statusReasonTargets } = require('../lib/entity-provision.js');
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { buildSeedGroup, statusReasonTargets } = require('../host/entity-provision.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 const { validateProvisionInput } = require('../../engine/features/tables/provision-input.js');
 const { parameterKindsFromRows, toCustomApiEntry } = require('../list-custom-apis.js');
 

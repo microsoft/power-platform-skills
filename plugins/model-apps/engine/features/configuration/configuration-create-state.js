@@ -69,7 +69,7 @@
  *   assertConfigurationCreateWorkspaceClearable(workspaceDir, { kindTable? })   throws workspace-in-use
  *
  * THE HALT. `configurationCreateHalt(code, { unitId, rootId, rootKind, reason, nextStep, transition, dispatched })` answers an Error
- * whose `code` is one of the 19 codes, with `retry: 'never'` and `transient: false` (lib/retry-policy.js: a run again cannot change
+ * whose `code` is one of the 19 codes, with `retry: 'never'` and `transient: false` (host/retry-policy.js: a run again cannot change
  * it), and only safe fields: canonical GUID unit/root ids, a known kind tag, and bounded text. `reason` and `nextStep` must be
  * code-controlled sentences; never pass a server body, a raw error message or any private input.
  */

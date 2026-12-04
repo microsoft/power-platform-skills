@@ -14,8 +14,8 @@ const path = require('node:path');
 const { generatedRuntimeTypes } = require('./helpers/generated-runtime-types.js');
 const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
 const { griffelStyleProblems } = require('../../engine/features/pages/griffel-styles.js');
-const { extractNavTargets, navMalformedRefs, strayPageRefs } = require('../lib/pageref-resolver.js');
-const { pageStructureProblems } = require('../lib/page-structure.js');
+const { extractNavTargets, navMalformedRefs, strayPageRefs } = require('../host/pageref-resolver.js');
+const { pageStructureProblems } = require('../host/page-structure.js');
 
 // rules.md is read with its line ends normalized: a Windows checkout gives it CRLF (git's core.autocrlf), and the snippets are found by LF patterns — the section's
 // end, the code fences — and joined into a page line by line.

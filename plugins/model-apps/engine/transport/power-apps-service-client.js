@@ -12,7 +12,7 @@
 //   GET https://<region>.api.powerapps.com/providers/Microsoft.PowerApps/connections?api-version=2016-11-01&$filter=environment eq '<id>'
 //   GET https://<region>.api.powerapps.com/providers/Microsoft.PowerApps/apis/<connector>?api-version=2016-11-01&$filter=...
 // The first two hosts are fixed: the classic route names one from the org's cloud. In practice only the first is reached: the SDK's router reads a Public org through
-// this route and a Test org through the Power Platform API, which the plugin gives no client (lib/sdk-first.js, "No Power Platform API client"), so it refuses a Test
+// this route and a Test org through the Power Platform API, which the plugin gives no client (host/sdk-first.js, "No Power Platform API client"), so it refuses a Test
 // org before any request (`CONNECTIVITY_NOT_CONFIGURED`) and the rest of the clouds likewise (`CONNECTIVITY_CLOUD_UNSUPPORTED`). The Test host stays in the list because the
 // list is the hosts the SDK's classic route can name, not the clouds this plugin sends to it: a host the SDK may name is one the client must not refuse by surprise.
 // The runtime host is the one the environment's own BAP row names

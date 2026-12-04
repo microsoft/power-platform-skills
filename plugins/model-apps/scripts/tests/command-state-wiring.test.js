@@ -10,7 +10,7 @@ const { classifyChanges } = require('../../engine/build/changed-only/classify.js
 const { verifySpec } = require('../lib/verify-spec.js');
 const { renderAppSpecDoc } = require('../../engine/features/app/spec-doc.js');
 const { buildModelApp, authorizationKeys } = require('./helpers/build-host-for-test.js');
-const { commandStateApprovalKey, commandTablePublishApprovalKey } = require('../lib/command-state-contract.js');
+const { commandStateApprovalKey, commandTablePublishApprovalKey } = require('../host/command-state-contract.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
 const ROW = '11111111-1111-4111-8111-111111111111';

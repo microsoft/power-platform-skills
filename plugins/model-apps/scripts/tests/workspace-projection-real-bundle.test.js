@@ -19,7 +19,7 @@ const assert = require('node:assert');
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
-const { makeRunner, BuildHalt } = require('../lib/entity-provision.js');
+const { makeRunner, BuildHalt } = require('../host/entity-provision.js');
 
 const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
 const APP_ID = '11111111-1111-1111-1111-111111111111';

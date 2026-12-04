@@ -199,7 +199,7 @@ function setupPublishAndApp(run) {
     const targets = logicals.map((logical) => owed.tables.get(logical)).filter(Boolean);
     reconciledTables.clear();
     if (!targets.length) return;
-    // commandStates (lib/command-state-run.js): a table this SDK publication proved published, by a request that named it, is a publication
+    // commandStates (host/command-state-run.js): a table this SDK publication proved published, by a request that named it, is a publication
     // of the table after its command-row writes (the commands phase sends them all before any app write, and a later write would undo the
     // confirmation: noteRowWrite), so createTablePublication tells the observer — the refused envelope that sent the table here recorded only
     // `failed`, and the table is not named again before the app (namedBeforeApp). A table it reports refused, or answered with a no-request
@@ -293,7 +293,7 @@ function setupPublishAndApp(run) {
         const verdict = owed.barrier.checkAppWrite({ added, held: appHolds.unread ? undefined : [...(appHolds.tables || []), ...appAdded], existingApp: !!existingAppId, addedDashboards: Object.values(result.created.dashboards || {}).filter(Boolean) });
         if (!verdict.ok) throw new BuildHalt(pubRecovery ? pubRecovery.app(verdict) : describeWithheldApp(verdict), { phase: 'app-shell', code: 'publication-withheld', recoverable: true, retry: RETRY.NEVER, cause: pubRecovery ? pubRecovery.cause() : undefined }); } };
       await checkApp();
-      // commandStates (lib/command-state-run.js): the observer only records what this path answers; it sends nothing and never throws.
+      // commandStates (host/command-state-run.js): the observer only records what this path answers; it sends nothing and never throws.
       const commandStateObserver = owed.commandStateObserver;
       // The managed publisher's share of this envelope. It publishes one routed table at a time and throws on the first it cannot, so the tables it published before that
       // halt reach the observer through `onHalt` (managed-scope-publisher.js flush, via createTablePublication): a table it confirmed is reported confirmed and the failing one `failed`, never `halted-before-send`.
@@ -332,7 +332,7 @@ function setupPublishAndApp(run) {
       await publishReconciledTables();
       const unprotected = tables.filter((logical) => !reconciled.has(logical));
       if (unprotected.length && typeof opts.warn === 'function') {
-        // A build with commandStates says the refusal by its checked facts only (lib/command-state-contract.js serviceAnswerText): the
+        // A build with commandStates says the refusal by its checked facts only (host/command-state-contract.js serviceAnswerText): the
         // platform's text can carry a row version or anything else, and this feature lets none of it into what the build prints.
         // Without commandStates the warning quotes the reason as it always did.
         const reason = commandStateObserver ? serviceAnswerText({ problem: 'publish-refused', ...(outcome.facts || {}) }) : outcome.reason;

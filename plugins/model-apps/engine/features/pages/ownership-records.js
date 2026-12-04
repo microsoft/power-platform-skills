@@ -234,7 +234,7 @@ function unambiguous(mine, pageNames, torn) {
       // only when ONE of the files listed here remains, and the preview shows what it decides. Only the listed files: another record in the
       // folder may be the only proof of another page, and setting it aside lets that page outlive the teardown unnamed. Choosing by the
       // spec's name, a record's age or its place would decide the page by the very order this refuses; the preview runs the apply's own
-      // check instead (page-preview.js resolvePageCandidates, shared with scripts/lib/sdk-teardown.js): a page is deleted only when the
+      // check instead (page-preview.js resolvePageCandidates, shared with scripts/host/sdk-teardown.js): a page is deleted only when the
       // app's navigation names it, or when the record for its key corroborates its CURRENT name in the environment. That is what the preview
       // shows now, not a promise: a changed spec, workspace, environment or page name changes it, so the maker applies only after a preview
       // that succeeded and lists the page "would delete", and stops on one that failed or does not name the page. A page no listed file

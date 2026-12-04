@@ -11,8 +11,8 @@
 //                            requires this module while it is still loading, and the plan module and configuration-artifacts.js
 //                            sit on that same require graph, so a top-level require here could see a half-made module
 // The exports are written out by name, so the shape a caller of this path reads is the one it always was.
-const { BuildHalt } = require('./entity-provision.js');
-const { RETRY } = require('./retry-policy.js');
+const { BuildHalt } = require('../host/entity-provision.js');
+const { RETRY } = require('../host/retry-policy.js');
 const { filesPort } = require('../host/node/ports/files.js');
 const { createConfigurationCreateGuard } = require('../../engine/features/configuration/configuration-create-guard.js');
 
@@ -31,7 +31,7 @@ const {
   // The table this path's page-bindings.js exports, read off it at each call as the module read it (a caller that replaces that
   // export decides the next call), not the engine contract's own.
   pageBindings: () => {
-    const { PAGE_BINDINGS } = require('./page-bindings.js');
+    const { PAGE_BINDINGS } = require('../host/page-bindings.js');
     return { PAGE_BINDINGS };
   },
 });

@@ -36,21 +36,21 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { sha256 } = require('../engine/support/hash.js');
-require('./lib/lexer-alone.js'); /* MODEL_APPS_LEXER_ALONE is sampled as this entry loads, as when it loaded the page readers */ const { lazyFunctions, lazyExport } = require('../engine/support/lazy-functions.js'); const { validateAppSpec, migrateAppSpec, normalizePageSource, normalizeLanguageCode } = lazyFunctions(() => require('./lib/app-spec.js'));
+require('./lib/lexer-alone.js'); /* MODEL_APPS_LEXER_ALONE is sampled as this entry loads, as when it loaded the page readers */ const { lazyFunctions, lazyExport } = require('../engine/support/lazy-functions.js'); const { validateAppSpec, migrateAppSpec, normalizePageSource, normalizeLanguageCode } = lazyFunctions(() => require('./host/app-spec.js'));
 const { createEngineEntry, openBuildBindingGroups, protectedConfigurationInPlay, appUniqueName, compileFormIntent, resolveExistingFormId, normalizeFormId, settleOwedPublishes, collectOwedPublishes, settleOwedLengths } = lazyFunctions(() => require('./lib/sdk-build.js'));
 const { stagePhasesOrResolve, PHASES } = require('../engine/support/stages.js');
 // #455: resolves the authoring LCID over the transport hatch, BEFORE constructing the SDK that
 // bakes it into the App/Form/Dashboard adapters.
-const { isTransientHalt } = require('../engine/build/build-halts.js'); const { resolveAuthoringLanguage, findExistingTable, entityHasLocalizedLabels } = lazyFunctions(() => require('./lib/entity-provision.js'));
+const { isTransientHalt } = require('../engine/build/build-halts.js'); const { resolveAuthoringLanguage, findExistingTable, entityHasLocalizedLabels } = lazyFunctions(() => require('./host/entity-provision.js'));
 const { nodeTransport } = require('./host/node-transport.js');
 const { createPublicationBarrier, describeWithheld } = lazyFunctions(() => require('./lib/publication-barrier.js'));
-const { commandStateAuthorizationKeys } = require('./lib/command-state-contract.js');
-const { workspaceBindingError, probeWorkspaceBindingError } = require('./lib/workspace-binding.js');
+const { commandStateAuthorizationKeys } = require('./host/command-state-contract.js');
+const { workspaceBindingError, probeWorkspaceBindingError } = require('./host/workspace-binding.js');
 const { parseArgs, validateFlags, readAliasedFlag, readJsonArg, emitResult, dataverseRequest, readProvisionedLanguages, readOrgLanguageCode, preflightAuth, dataverseOrigin } = require('./lib/dataverse-auth.js');
-const { openJournal } = lazyFunctions(() => require('./lib/build-journal.js'));
+const { openJournal } = lazyFunctions(() => require('./host/build-journal.js'));
 const { assertSafeOutputDir, writeFileSafe, assertBuildWorkspace } = require('./lib/safe-fs.js');
-const { annotateContentHashes, appSourceFileErrors } = lazyFunctions(() => require('./lib/content-hash.js'));
-const { baselinePath, confinedReader, writeBaseline, readBaseline, baselineForBuild } = lazyFunctions(() => require('./lib/deployed-baseline.js'));
+const { annotateContentHashes, appSourceFileErrors } = lazyFunctions(() => require('./host/content-hash.js'));
+const { baselinePath, confinedReader, writeBaseline, readBaseline, baselineForBuild } = lazyFunctions(() => require('./host/deployed-baseline.js'));
 const { runChangedOnlyApply, resolveLiveIdentity } = lazyFunctions(() => require('./lib/changed-only-flow.js')); const protectedConfigurationFull = () => require('./lib/changed-only-flow.js').PROTECTED_CONFIGURATION_FULL;
 const applySnapshotStore = require('./lib/apply-snapshot-store.js');
 // Unattended-mode detection lives in one module so /app-builder and /genpage cannot drift apart
@@ -76,7 +76,7 @@ const { createApplyRules, outcomeRules: { assertSnapshotInvalidated, completionF
 const { createOpDiffDiscovery } = require('../engine/build/apply-discovery.js');
 const { isDeclaredForm, formLayoutKey } = lazyFunctions(() => require('./lib/form-layout-reconcile.js'));
 const { isDeclaredDashboard, dashboardKey } = lazyFunctions(() => require('./lib/dashboard-reconcile.js'));
-const { isDeclaredWebResource } = require('./lib/web-resource-reconcile.js');
+const { isDeclaredWebResource } = require('../engine/features/web-resources/web-resource-reconcile.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 // The lease one apply of an app holds for the whole of its work in the workspace (lib/app-operation-lease.js). The binding-group openers are handed the one writer port they read (engine/ports/writer.js leases.workspaceOf), the lease binding's own function, rather than the whole Node writer ports (lib/sdk-build.js nodeWriterPorts): a sample-data run (data.plan, data.add) opens the binding store and never ran the build facade (op-closure.test.js). On these two lines so that no line after them moves.
 const { withAppBuildLease, applyWorkspaceOf } = require('./lib/app-operation-lease.js'); const OPENER_PORTS = Object.freeze({ leases: Object.freeze({ workspaceOf: applyWorkspaceOf }) });
@@ -94,7 +94,7 @@ const { readVerifyManifest } = lazyFunctions(() => require('./lib/declared-form-
 const { emitSkillCompleted, createStepTally } = lazyFunctions(() => require('./lib/telemetry/skill-completed.js'));
 const { createNodeEngine, rethrow } = require('./host/engine-node-core.js');
 const { buildHostOf } = require('../engine/build/host-select.js');
-const { isTranslationExport } = lazyFunctions(() => require('./lib/translation-labels.js'));
+const { isTranslationExport } = lazyFunctions(() => require('./host/translation-labels.js'));
 const { configurationSendOnce } = require('./lib/configuration-transport.js');
 // The destructive-approval record's rules (engine/build/apply-approvals.js); its file I/O is below (readApprovalRecord, writeApprovalRecord).
 const { normalizeApprovalRecord } = lazyFunctions(() => require('../engine/build/apply-approvals.js').createApplyApprovals({ normalizeFormId: (...args) => normalizeFormId(...args) }));
@@ -107,7 +107,7 @@ const buildSendOnce = (method, url, scope) => isTranslationExport(method, url) |
 // literal path.
 const PLAN_MODULES = Object.freeze({
   './lib/maker-sdk.js': () => require('./lib/maker-sdk.js'),
-  './lib/workspace-configuration-memory.js': () => require('./lib/workspace-configuration-memory.js'),
+  './host/workspace-configuration-memory.js': () => require('./host/workspace-configuration-memory.js'),
 });
 const entryRequire = planModuleLoader(PLAN_MODULES);
 // #807: the check of the configuration copies an earlier plugin version left in the workspace (host/build-plan-ports.js
@@ -448,7 +448,7 @@ let completionRun = null;
 function planThroughEngine({ env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined }, opts) {
   const files = {
     ...planPortsOver(entryCaptures, (text) => process.stderr.write(text), () => require('./host/build-plan-host.js').planBuildHost),
-    // The source check through this entry's own binding (lib/content-hash.js, the lazy group the diff's hashing shares).
+    // The source check through this entry's own binding (host/content-hash.js, the lazy group the diff's hashing shares).
     appSourceFileErrors: (s, appDir) => appSourceFileErrors(s, appDir),
   };
   return createNodeEngine({ env: process.env, files })

@@ -111,7 +111,7 @@ async function classifyRun({ flags, base, turnId }) {
   const resumesCreate = !!(turnRecord && /create$/.test(turnRecord.operation));
   const updating = !!flags['page-id'] && !resumesCreate;
   // An upload that CREATED a page and did not finish it — the publish failed, or the placement it was asked for did — leaves a base marker that says so
-  // (lib/genpage-base.js `unfinished`). Naming that page again with --page-id COMPLETES it: it is published and, with --add-to-sitemap, placed, without the proof an
+  // (host/genpage-base.js `unfinished`). Naming that page again with --page-id COMPLETES it: it is published and, with --add-to-sitemap, placed, without the proof an
   // ordinary update makes that the page is in the app's navigation — an unfinished page is not in it yet, so that proof could never be made. The marker is for one
   // page, so this is for that page alone; for any other the rules below apply as they always did.
   // Under a turn, a run that resumes the create its record names completes THAT page whether or not --page-id is given: the same command run again as it was is the
@@ -119,7 +119,7 @@ async function classifyRun({ flags, base, turnId }) {
   // as for --page-id — the record grants nothing on its own (no ownership, no overwrite), and without a marker for that page nothing is being completed.
   const resumedPageId = resumesCreate && !flags['page-id'] ? turnRecord.pageId : undefined;
   // A marker that is missing, malformed or for another page is "not completing" here too, and the placement then asks the app itself (`provingPlacement`, in deploy) —
-  // no marker is ever read as proof that a placement is finished. A marker store that THROWS (a host's own store; lib/genpage-base.js answers null for every failure)
+  // no marker is ever read as proof that a placement is finished. A marker store that THROWS (a host's own store; host/genpage-base.js answers null for every failure)
   // refuses a resumed create before anything is sent: this run could not record what it leaves unfinished either, so it is the turn's state that is unavailable, with
   // the same code and remedy as a turn store that cannot be read.
   try {
@@ -199,7 +199,7 @@ function beginUpload(flags, ports) {
       return refuse(turnStateRefusal(e, turnId));
     }
   }
-  // The base-marker store is fixed here, where the command line has always chosen it (a test's own store, or lib/genpage-base.js); its
+  // The base-marker store is fixed here, where the command line has always chosen it (a test's own store, or host/genpage-base.js); its
   // members are the `files` port's (engine/contract/page-upload-ports.js), so classifyRun's `base` is that port.
   files.openMarker();
   return { files, turnId };

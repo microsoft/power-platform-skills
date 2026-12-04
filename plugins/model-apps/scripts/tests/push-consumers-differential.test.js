@@ -3,7 +3,7 @@
 //
 // compat-push-result-differential.test.js proves what the push-result adapter (engine/compat/push-result.js) answers for each
 // scripted service answer and local fault on the vendored bundle. This file runs the code that READS those answers over the same scenarios
-// (helpers/push-result-scenarios.js): the build's halt for a failed push (lib/push-outcome.js), the create port's reading of a
+// (helpers/push-result-scenarios.js): the build's halt for a failed push (host/push-outcome.js), the create port's reading of a
 // push (lib/creates-port.js), the declared reconcile's checked push (engine/contract/declared-reconcile.js pushChecked), the page
 // backend (lib/genpage-sdk.js), and the publish the build and the teardown owe for a deferred default-view enrichment.
 //
@@ -14,13 +14,13 @@
 const assert = require('node:assert/strict');
 const H = require('./helpers/push-result-bundles.js');
 const S = require('./helpers/push-result-scenarios.js');
-const { RETRY, retryPolicyFor } = require('../lib/retry-policy.js');
-const { requireSuccessfulPush, reportPartialPush } = require('../lib/push-outcome.js');
+const { RETRY, retryPolicyFor } = require('../host/retry-policy.js');
+const { requireSuccessfulPush, reportPartialPush } = require('../host/push-outcome.js');
 const { interpretPushResult, interpretCompositePush } = require('../lib/creates-port.js');
 const { pushChecked, createThroughPort } = require('../../engine/contract/declared-reconcile.js');
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
-const { runTeardown } = require('../lib/sdk-teardown.js');
+const { runTeardown } = require('../host/sdk-teardown.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 const test = require('node:test');
@@ -28,7 +28,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { mapLimit } = require('../../engine/support/map-limit.js');
-const { makeRunner } = require('../lib/entity-provision.js');
+const { makeRunner } = require('../host/entity-provision.js');
 const { pushFactsOf, writeReceiptWords } = require('../../engine/support/push-facts.js');
 const { markGuardedDeletes: markTypedOutcomes, typedOutcomesOf } = require('../../engine/compat/push-result.js');
 const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
@@ -54,7 +54,7 @@ function buildHalt(row, what) {
   }
 }
 
-// --- the build's halt for a failed push (lib/push-outcome.js) ------------------------------------------------------------------
+// --- the build's halt for a failed push (host/push-outcome.js) ------------------------------------------------------------------
 
 S.both('push-outcome: a later-row conflict halts as a version conflict on both; the newer SDK\u2019s halt also says what the push committed', async (bundle) => {
   const { outcome } = await S.pushRuleUpdate(bundle, { patches: [H.dataverseError(412, '0x80060882', 'Version mismatch.')] });
@@ -501,7 +501,7 @@ closed('a form create of unknown outcome holds its table\u2019s publish, in the 
     const push = mock.pushArtifact;
     mock.pushArtifact = async (type, id, ...rest) => { if (type === 'form') throw pushedAs(id); return push.call(mock, type, id, ...rest); };
   } });
-  // The form create's own stop (lib/push-outcome.js unansweredCreateHalt reads the SDK's error beneath the adapter's), never sent again.
+  // The form create's own stop (host/push-outcome.js unansweredCreateHalt reads the SDK's error beneath the adapter's), never sent again.
   assert.deepEqual([out.halt.code, out.halt.retry], ['ARTIFACT_CREATE_OUTCOME_UNKNOWN', RETRY.NEVER]);
   assert.deepEqual(out.halt.owedPublishes.map((t) => t[1]).filter((id) => /cnt_project/.test(id)), [], 'the halt owes no publish of the form\u2019s table');
   assert.deepEqual(barrier.withheld().map((w) => w.table), ['cnt_project']);

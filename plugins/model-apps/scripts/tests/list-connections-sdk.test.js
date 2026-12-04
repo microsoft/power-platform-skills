@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
 const realAuth = require('../lib/dataverse-auth.js');
-const { connectivity, connectivityRefusal } = require('../lib/sdk-first.js');
+const { connectivity, connectivityRefusal } = require('../host/sdk-first.js');
 
 const scriptPath = path.join(__dirname, '..', 'list-connections.js');
 const { connectionRowFromSdk, parsePacConnectionList, pacFailureMessage } = require(scriptPath);
@@ -44,7 +44,7 @@ async function drive({ argv = [ENV], sdkFirst, refs = { status: 200, data: { val
           return Promise.resolve(spawn(...args));
         },
       },
-      './lib/sdk-first.js': {
+      './host/sdk-first.js': {
         connectivity,
         sdkFirst: async (env, plan) => { asked.push({ env, plan }); return sdkFirst(env, plan); },
       },
@@ -209,7 +209,7 @@ test('a PAC listing carries its source and the SDK\'s reason, beside the same ro
   assert.deepEqual(Object.keys(run.emitted[0].payload), ['ok', 'connections', 'connectionReferences', 'connectionsSource', 'connectionsFallback']);
 });
 
-// PAC is asked only because the SDK refused (lib/sdk-first.js hands `fromPac` the refusal). A listing PAC gave says so; so must a listing PAC failed to give — a failure of pac read alone sends a maker to repair a
+// PAC is asked only because the SDK refused (host/sdk-first.js hands `fromPac` the refusal). A listing PAC gave says so; so must a listing PAC failed to give — a failure of pac read alone sends a maker to repair a
 // pac they never chose to depend on, for a route (a Test-cloud org, a token the service refused) that is the real reason.
 test('a failure of the pac listing carries the SDK\'s reason for asking pac — however pac failed — and the references are not read; a failure that is not pac\'s carries none', async () => {
   const refusal = { code: 'CONNECTIVITY_CLOUD_UNSUPPORTED', message: 'this environment is not in a cloud the SDK serves' };

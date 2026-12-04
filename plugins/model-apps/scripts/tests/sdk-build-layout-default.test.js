@@ -5,7 +5,7 @@ const assert = require('node:assert');
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 const { fitsGrid } = require('../../engine/contract/form-occupancy.js');
 
 const clone = (v) => JSON.parse(JSON.stringify(v));

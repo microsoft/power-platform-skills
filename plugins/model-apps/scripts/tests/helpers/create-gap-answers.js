@@ -20,7 +20,7 @@ const HOMES = {
   passthrough: 'scripts/lib/creates-passthrough.js',
   unanswered: 'engine/transport/unanswered-create.js',
   evidence: 'engine/transport/answer-evidence.js',
-  pushOutcome: 'scripts/lib/push-outcome.js',
+  pushOutcome: 'scripts/host/push-outcome.js',
 };
 const homesOf = (home) => [home, ...[...fold.readMoves()].filter(([, to]) => to === home).map(([before]) => before)];
 function modulesUnder(root) {

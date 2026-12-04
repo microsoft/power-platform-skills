@@ -11,7 +11,7 @@ const {
   relationshipSchemaName,
   manyToManySchemaName,
   validateAppSpec,
-} = require(path.join(__dirname, '..', 'lib', 'app-spec.js'));
+} = require(path.join(__dirname, '..', 'host', 'app-spec.js'));
 const { validateProvisionInput } = require(path.join(__dirname, '..', '..', 'engine', 'features', 'tables', 'provision-input.js'));
 
 const oneToMany = (referenced, referencing, lookup, schemaName) => ({

@@ -18,8 +18,8 @@ require('../vendor/cds-maker-sdk.v2.node.cjs');
 const V2 = require('../vendor/cds-maker-sdk.v2.core.cjs');
 const { WorkspaceManifestNotRecordedError: _typedOnly, ...LEGACY } = V2;
 const { createPushResultAdapter, answersTypedOutcomes, BY_VALUE_CODES } = require('../../engine/compat/push-result.js');
-const { retryPolicyFor, RETRY } = require('../lib/retry-policy.js');
-const { pushFailed, requireSuccessfulPush } = require('../lib/push-outcome.js');
+const { retryPolicyFor, RETRY } = require('../host/retry-policy.js');
+const { pushFailed, requireSuccessfulPush } = require('../host/push-outcome.js');
 const { partialEnrichment } = require('../../engine/features/views/default-view-enrichment.js');
 const { writeOutcome } = require('../lib/genpage-sdk.js');
 
@@ -101,7 +101,7 @@ const CASES = [
 function settle(fn, result) {
   try { return { row: fn(result) }; } catch (error) { return { error }; }
 }
-// What the build does with a row (lib/push-outcome.js): goes on, or halts with a retry decision.
+// What the build does with a row (host/push-outcome.js): goes on, or halts with a retry decision.
 function buildDecision(row) {
   try {
     requireSuccessfulPush(row, `view ${row.id}`, () => {});

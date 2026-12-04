@@ -2,7 +2,7 @@
 // The build's field security steps: the profile labels, the check before sample data is written into secured columns,
 // and the profile create and assignment steps. Moved from lib/sdk-build.js unchanged.
 
-// From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
+// From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { sampleRecordsFor } = require('../../contract/app-spec.js');
 // The build's retry policy (retry-policy.js): every halt below is raised with what a run again may do — RETRY.NEVER, or a policy decided from the failure it wraps — and every failure the engine
 // raises itself is made by refusal() (deterministic) or serviceFailure() (the plugin's words around a failure of the service), because the build's retry reads a failure's STRUCTURE and the

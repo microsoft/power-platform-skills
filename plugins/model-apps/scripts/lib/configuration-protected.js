@@ -47,7 +47,7 @@ const {
   portValuePair: (...args) => portValuePair(...args),
   portCheckedAnswer: (...args) => portCheckedAnswer(...args),
   ...waitPort(),
-  copyMemory: () => require('./workspace-configuration-memory.js'),
+  copyMemory: () => require('../host/workspace-configuration-memory.js'),
 });
 
 module.exports = {

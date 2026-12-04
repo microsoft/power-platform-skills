@@ -576,12 +576,12 @@ test('no script of the plugin makes a workspace folder by hand: every one goes t
   // The two SDK bindings make their folder through the `scratch` key of the Node ports, whose adapter (host/node/scratch.js, held to the
   // maker above) is the only code that makes it: a binding that named the maker itself again, or made a folder another way, would be a
   // second way to make a workspace.
-  const viaScratchPort = scriptsMatching(/require\(\s*['"]\.\.\/host\/node\/ports\/scratch\.js['"]\s*\)/);
-  for (const script of ['lib/sdk-first.js', 'lib/throwaway-sdk.js']) {
+  const viaScratchPort = scriptsMatching(/require\(\s*['"](?:\.\.\/host|\.)\/node\/ports\/scratch\.js['"]\s*\)/);
+  for (const script of ['host/sdk-first.js', 'lib/throwaway-sdk.js']) {
     assert.ok(viaScratchPort.includes(script), `${script} takes its workspace from the scratch port`);
     assert.ok(!makers.includes(script), `${script} does not name the maker beside the scratch port`);
   }
-  assert.deepStrictEqual(scriptsMatching(/\bmkdtemp(Sync)?\s*\(/).filter((name) => name.startsWith('lib/sdk-first') || name.startsWith('lib/throwaway-sdk')), []);
+  assert.deepStrictEqual(scriptsMatching(/\bmkdtemp(Sync)?\s*\(/).filter((name) => name.startsWith('host/sdk-first') || name.startsWith('lib/throwaway-sdk')), []);
 });
 
 test('REAL KILL: the workspace a killed run left is removed by a sweep — with the page source in it — and the workspace of a run that is going is not', async (t) => {

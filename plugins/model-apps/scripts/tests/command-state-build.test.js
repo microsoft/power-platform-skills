@@ -125,7 +125,7 @@ test('a write whose answer is lost or throttled is sent exactly once and reporte
     const { error } = await h.build(spec, { ...APPLY, commandStateApprovals: approvals });
     assert.strictEqual(h.patches().length, 1, `${what}: sent once`);
     assert.strictEqual(error && error.code, 'command-state-write-unknown', what);
-    assert.strictEqual(error.retry && error.retry.kind !== undefined ? error.retry.kind : error.retry, require('../lib/retry-policy.js').RETRY.NEVER, `${what}: never retried`);
+    assert.strictEqual(error.retry && error.retry.kind !== undefined ? error.retry.kind : error.retry, require('../host/retry-policy.js').RETRY.NEVER, `${what}: never retried`);
     // A write with no answer says why by its system code alone, never by the error's own text.
     if (what === 'cut') {
       assert.match(error.message, /\[no usable answer \(ECONNRESET\); check the connection and run it again\]/, error.message);
@@ -314,7 +314,7 @@ test('the final proof reads every declared row: two rows changed after the publi
     const { approvals } = await h.approve(spec);
     const { error } = await h.build(spec, { ...APPLY, commandStateApprovals: approvals });
     assert.strictEqual(error && error.code, code, `${what}: ${error && error.message}`);
-    assert.strictEqual(error.retry, require('../lib/retry-policy.js').RETRY.NEVER, what);
+    assert.strictEqual(error.retry, require('../host/retry-policy.js').RETRY.NEVER, what);
     assert.deepStrictEqual(finalReads(error), [[ROW, [reads[0]]], [ROW2, [reads[1]]]], `${what}: every row was read once at the end`);
     assert.strictEqual(h.patches().length, 2, `${what}: nothing more was written`);
     assert.deepStrictEqual(error.commandStates.rows.map((r) => r.outcome), ['acknowledged', 'acknowledged'], what);

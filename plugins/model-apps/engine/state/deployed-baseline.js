@@ -26,8 +26,8 @@ const { ownValue } = require('../support/own-keys.js');
 
 // The baseline's reads and its one atomic write go through a `files` port (path math, the app folder's confined source read, the
 // atomic write), the text it writes is scrubbed through the host's `redact.text` first, and a page source's hash is the host's
-// `contentHashes` (annotateContentHashes, recordedContentSha: lib/content-hash.js on Node, which reads and hashes the sources through
-// Node today and is not yet split); scripts/lib/deployed-baseline.js binds them to Node's, so every caller keeps the API it had. What
+// `contentHashes` (annotateContentHashes, recordedContentSha: host/content-hash.js on Node, which reads and hashes the sources through
+// Node today and is not yet split); scripts/host/deployed-baseline.js binds them to Node's, so every caller keeps the API it had. What
 // does no I/O — deployedIdsFor and the stamps — is plain.
 
 const FILE = 'last-applied.json';

@@ -55,7 +55,10 @@ function strict(label, original) {
 }
 
 // The capture table's load-time bare functions of the binding, replaced on their modules before it loads.
-const resolveRow = (row) => (row.module.startsWith('node:') ? row.module : path.resolve(LIB, row.module));
+// A module the table names beside the binding that a recorded move took elsewhere (helpers/fold-switch.js readMoves) is loaded where it is now.
+const MOVES = require('./fold-switch.js').readMoves();
+const libFile = (spec) => { const file = path.resolve(LIB, spec); const rel = path.relative(ROOT, file).split(path.sep).join('/'); return fs.existsSync(file) || !MOVES.has(rel) ? file : path.join(ROOT, ...MOVES.get(rel).split('/')); };
+const resolveRow = (row) => (row.module.startsWith('node:') ? row.module : libFile(row.module));
 for (const row of TABLE.rows) {
   if (row.from !== 'scripts/lib/genpage-sdk.js' || row.moment !== 'load' || row.receiver !== 'bare') continue;
   const holder = require(resolveRow(row));
@@ -81,7 +84,7 @@ const fromBinding = () => {
 };
 const stubs = {};
 for (const file of HANDED) {
-  const exportsOf = require(path.join(LIB, file));
+  const exportsOf = require(libFile(file));
   for (const name of Object.keys(exportsOf)) {
     const original = exportsOf[name];
     const replacement = typeof original === 'function' && !isClass(original) ? strict(`./${file} ${name}`, original) : original;

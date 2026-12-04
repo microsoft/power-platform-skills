@@ -4,7 +4,7 @@
 // barrier over the request port.
 //
 // Why it exists: through teardown's command line the gate never decides. runTeardown asks the barrier whether a table's reset
-// may be published (lib/sdk-teardown.js `ctx.barrier.allow`) before it builds the publish, and the barrier is filled once,
+// may be published (host/sdk-teardown.js `ctx.barrier.allow`) before it builds the publish, and the barrier is filled once,
 // from the workspace's managed debt, before the client exists (teardown-model-app.js main → openStandaloneManagedFence). So
 // a publish that reaches the gate names only tables the barrier has already allowed, and the gate passes it as it came —
 // removing the gate changes nothing a command-line scenario can show. This driver opens the barrier exactly as the entry does
@@ -17,7 +17,7 @@ const path = require('node:path');
 
 const PLUGIN = path.resolve(__dirname, '..', '..', '..', '..', '..');
 const { parseArgs, readJsonArg } = require(path.join(PLUGIN, 'scripts', 'lib', 'dataverse-auth.js'));
-const { migrateAppSpec } = require(path.join(PLUGIN, 'scripts', 'lib', 'app-spec.js'));
+const { migrateAppSpec } = require(path.join(PLUGIN, 'scripts', 'host', 'app-spec.js'));
 const { nodeTransport } = require(path.join(PLUGIN, 'scripts', 'host', 'node-transport.js'));
 const { openStandaloneManagedFence } = require(path.join(PLUGIN, 'scripts', 'lib', 'managed-standalone-fence.js'));
 

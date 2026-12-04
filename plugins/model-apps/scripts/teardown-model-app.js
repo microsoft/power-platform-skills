@@ -18,8 +18,8 @@
 //   closing summary says so in one line.
 const fs = require('node:fs');
 const path = require('node:path');
-const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { validateAppSpec, migrateAppSpec, usablePluginVersion, comparablePluginVersion } = lazyFunctions(() => require('./lib/app-spec.js'));
-const { runTeardown } = lazyFunctions(() => require('./lib/sdk-teardown.js'));
+const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { validateAppSpec, migrateAppSpec, usablePluginVersion, comparablePluginVersion } = lazyFunctions(() => require('./host/app-spec.js'));
+const { runTeardown } = lazyFunctions(() => require('./host/sdk-teardown.js'));
 const { checkWorkspaceClearable } = require('./lib/workspace-paths.js');
 const { processSocket } = require('./host/node-transport.js');
 const { openStandaloneManagedFence, rereadManagedFence } = lazyFunctions(() => require('./lib/managed-standalone-fence.js'));
@@ -31,7 +31,7 @@ const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { withAppBuildLease } = require('./lib/app-operation-lease.js');
 const { assertTeardownClear } = lazyFunctions(() => require('./lib/configuration-create-guard.js'));
 const { applyOnEngine } = require('./host/teardown-apply-end.js');
-const { TEARDOWN_FLAGS, teardownArguments } = require('./lib/teardown-arguments.js');
+const { TEARDOWN_FLAGS, teardownArguments } = require('./host/teardown-arguments.js');
 // The teardown itself is the engine's app.teardown (engine/operations/app-teardown.js), run over this machine's ports
 // (host/teardown-app-run.js) made of this entry's own modules; its printed lines are engine/teardown/lines.js, whose step printer this
 // entry still exports.

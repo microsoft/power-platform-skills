@@ -7,7 +7,7 @@
 //                                    (querytype 0, statecode 0) and EVERY chart of it — the app has them or not
 //   every DashBoard sub-area         the dashboard
 //   the artifact's own `components`  its forms, views, charts and dashboards
-// Nothing in the artifact turns the derivation off. `components.mainFormsByTable` (applyAppMainForms, lib/app-components.js) narrows the Main forms and only them: the views and
+// Nothing in the artifact turns the derivation off. `components.mainFormsByTable` (applyAppMainForms, host/app-components.js) narrows the Main forms and only them: the views and
 // the charts always come. AddAppComponents only ADDS, so for an app that offers all of that the post is a no-op, and for one whose maker took a Main form, a view or a chart out
 // of it in the designer the push puts it back — and the publish that follows makes it live. A page edit used to end that way, with no warning:
 //   placing a page (`add-to-app`, an upload's `--add-to-sitemap`), taking one out (`remove-from-app`), and the pin of the default view of a page's tables that the build

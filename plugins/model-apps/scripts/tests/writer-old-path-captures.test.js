@@ -18,10 +18,10 @@ const ROOT = path.resolve(__dirname, '..', '..');
 
 // [module, export, the build that calls it]: the guard every apply, the runtime a spec with a solution version, its sweep one without.
 const CAPTURED = [
-  ['configuration-create-guard', 'assertConfigurationCreatesClear'],
-  ['configuration-build', 'createConfigurationRuntime'],
-  ['configuration-build', 'sweepPendingConfiguration'],
-  ['entity-provision', 'provisionSolution'],
+  ['lib/configuration-create-guard', 'assertConfigurationCreatesClear'],
+  ['lib/configuration-build', 'createConfigurationRuntime'],
+  ['lib/configuration-build', 'sweepPendingConfiguration'],
+  ['host/entity-provision', 'provisionSolution'],
 ];
 
 function probe(preload, workspace) {
@@ -30,7 +30,7 @@ function probe(preload, workspace) {
     if (preload) require(preload);
     const called = [];
     for (const [file, name] of ${JSON.stringify(CAPTURED)}) {
-      const binding = require('./scripts/lib/' + file + '.js');
+      const binding = require('./scripts/' + file + '.js');
       const real = binding[name];
       binding[name] = function replaced(...args) { called.push(name); return real.apply(this, args); };
     }

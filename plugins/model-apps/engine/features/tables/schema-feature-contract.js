@@ -8,7 +8,7 @@
 //   entities[].searchEnabled / changeTrackingEnabled / duplicateDetectionEnabled   table flags
 //   fieldSecurityProfiles[]                                     see engine/features/tables/field-security.js
 //
-// This module deliberately requires nothing from lib/app-spec.js: app-spec.js is the validator that will call into it, so a require
+// This module deliberately requires nothing from host/app-spec.js: app-spec.js is the validator that will call into it, so a require
 // in the other direction would be a cycle. The two small helpers it needs from there (a version compare, the label alias rule) are
 // restated below with the same behaviour and a pointer to the original.
 //
@@ -35,7 +35,7 @@ function choiceOptionsForSdk(options) {
   return normalizeChoiceOptions(options).map(({ value, label }) => ({ value, label }));
 }
 
-// Same rule as labelAliases in lib/app-spec.js: a plain label is itself; a localized label is each of its non-blank strings.
+// Same rule as labelAliases in host/app-spec.js: a plain label is itself; a localized label is each of its non-blank strings.
 function labelAliasesOf(label) {
   if (typeof label === 'string') return label.trim() ? [label] : [];
   if (!isPlainObject(label)) return [];
@@ -313,7 +313,7 @@ function downloadedTableFlags(flags) {
 // The plugin version a downloaded spec asks for when it carries any 2.21.0 field (usesSchemaFeatures): a build older than that ignores
 // or refuses them, so a valued option set would be renumbered and a secured column made open. It never lowers a floor the spec, or the
 // spec on disk it replaces (`priorFloor`), already asks for, and a spec that uses none of the fields is left as it was. The version
-// shape is checked here rather than through lib/app-spec.js, which requires this module.
+// shape is checked here rather than through host/app-spec.js, which requires this module.
 function setSchemaFeaturesFloor(spec, priorFloor) {
   if (!isPlainObject(spec) || !usesSchemaFeatures(spec)) return spec;
   const isVersion = (v) => typeof v === 'string' && /^\d+\.\d+\.\d+(?:[-+].*)?$/.test(v.trim());

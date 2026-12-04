@@ -141,7 +141,7 @@ test('a request admission refuses loads no implementation', () => {
 // bind), another operation's implementation or a Node port the run never takes. Loading them is what made a ~20 MiB import run out
 // of heap after the import was sent (solution-settings-footprint.test.js measures the cost).
 const SETTINGS_NEVER_LOADS = Object.freeze([
-  'scripts/lib/app-spec.js', 'engine/contract/app-spec.js', 'engine/contract/app-spec-host.js', 'engine/native-views.js',
+  'scripts/host/app-spec.js', 'engine/contract/app-spec.js', 'engine/contract/app-spec-host.js', 'engine/native-views.js',
   'engine/read/prior-snapshot.js', 'engine/read/prior-spec.js', 'engine/read/staging-publish.js', 'engine/managed/app-components.js',
   'engine/gates/session-root.js', 'engine/ports/records.js', 'engine/ports/storage.js', 'engine/ports/staging.js', 'engine/ports/sources.js',
   // The reconcile contracts a spec's feature detection asks (contract/spec-features.js loads them at its first look at a spec).

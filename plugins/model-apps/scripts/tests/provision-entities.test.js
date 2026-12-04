@@ -127,7 +127,7 @@ test('dry-run plan includes non-trivial provision steps and skips non-actions', 
 
 test('dry-run plan lists the relationships in the order the apply creates them — a lookup labelled in several languages first', async () => {
   // The plan used to follow the declared order while the apply creates a lookup with a language-map label before
-  // the others (lib/entity-provision.js relationshipsInCreateOrder), so the two disagreed whenever a spec — which
+  // the others (host/entity-provision.js relationshipsInCreateOrder), so the two disagreed whenever a spec — which
   // this entry point accepts as well — gave one of them an LCID map.
   const bilingual = {
     solution: { uniqueName: 'Default', publisherPrefix: 'cr' },

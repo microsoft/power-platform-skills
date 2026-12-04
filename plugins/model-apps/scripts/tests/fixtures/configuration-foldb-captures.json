@@ -12,9 +12,12 @@
       "global.URL new args 1",
       "global.URL new args 2",
       "global.setTimeout on none args 2",
-      "scripts/lib/app-spec.compareVersions on none args 2",
-      "scripts/lib/app-spec.isPluginVersion on none args 1",
-      "scripts/lib/app-spec.migrateAppSpec on none args 1",
+      "scripts/host/app-spec.compareVersions on none args 2",
+      "scripts/host/app-spec.isPluginVersion on none args 1",
+      "scripts/host/app-spec.migrateAppSpec on none args 1",
+      "scripts/host/entity-provision.BuildHalt new args 2",
+      "scripts/host/workspace-configuration-memory.legacyConfigurationArtifacts on none args 1",
+      "scripts/host/workspace-configuration-memory.legacyCopyFolders on none args 1",
       "scripts/lib/configuration-artifacts.applyConfiguration on module args 2",
       "scripts/lib/configuration-artifacts.authorizeFlags on module args 1",
       "scripts/lib/configuration-artifacts.buildArtifact on module args 5",
@@ -110,7 +113,6 @@
       "scripts/lib/configuration-value-entrance.classifierFor on module args 1",
       "scripts/lib/declared-configuration-io.restoreManagedConfiguration on none args 1",
       "scripts/lib/declared-form-io.readManagedFormFile on none args 2",
-      "scripts/lib/entity-provision.BuildHalt new args 2",
       "scripts/lib/managed-bindings.discoverManagedStore on none args 1",
       "scripts/lib/managed-bindings.isStoreEnvironment on none args 1",
       "scripts/lib/managed-bindings.openManagedBindings on none args 1",
@@ -119,9 +121,7 @@
       "scripts/lib/managed-create-context.acceptSaved on none args 1",
       "scripts/lib/managed-create-context.createManagedCreateContext on none args 1",
       "scripts/lib/managed-create-context.defaultApprovalToken on none args 3",
-      "scripts/lib/managed-restore-report.omission on none args 1",
-      "scripts/lib/workspace-configuration-memory.legacyConfigurationArtifacts on none args 1",
-      "scripts/lib/workspace-configuration-memory.legacyCopyFolders on none args 1"
+      "scripts/lib/managed-restore-report.omission on none args 1"
     ],
     "locked": [],
     "outcomes": {
@@ -146,6 +146,7 @@
       "engine/contract/declared-reconcile.normalizeGuid",
       "engine/managed/system-solutions.isRestrictedSolution",
       "engine/support/unsynced-edits.hasUnsyncedEdits",
+      "scripts/host/workspace-configuration-memory.isLegacyCopyRefusal",
       "scripts/lib/configuration-artifacts.CHILD_MEMBERSHIP_TABLES",
       "scripts/lib/configuration-artifacts.CLASSIC_MEMBERSHIP_TYPES",
       "scripts/lib/configuration-artifacts.MEMBERSHIP_TABLES",
@@ -236,8 +237,7 @@
       "scripts/lib/configuration-value-entrance.acceptValueResult",
       "scripts/lib/configuration-value-entrance.classifierFor",
       "scripts/lib/declared-configuration-io.restoreManagedConfiguration",
-      "scripts/lib/managed-bindings.checkDeclaration",
-      "scripts/lib/workspace-configuration-memory.isLegacyCopyRefusal"
+      "scripts/lib/managed-bindings.checkDeclaration"
     ],
     "calls": [
       "engine/managed/system-solutions.isRestrictedSolution on none args 1",

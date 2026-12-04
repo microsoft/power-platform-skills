@@ -40,9 +40,9 @@ const UNCLASSIFIED = 'Not yet classified';
 // contain, so the row fails the drift test when the code moves on.
 const STATE = [
   { where: '`<app folder>/.maker-workspace/`', what: 'the SDK workspace of one app (its `manifest.json` proves it is one)', module: 'scripts/lib/workspace-paths.js', literal: '.maker-workspace' },
-  { where: '`.maker-workspace/last-applied.json`', what: 'the spec last applied or downloaded, stamped with its environment and app', module: 'scripts/lib/deployed-baseline.js', literal: 'last-applied.json' },
+  { where: '`.maker-workspace/last-applied.json`', what: 'the spec last applied or downloaded, stamped with its environment and app', module: 'scripts/host/deployed-baseline.js', literal: 'last-applied.json' },
   { where: '`.maker-workspace/apply-snapshot.json`', what: 'the identity-bound snapshot a `--changed-only` apply is gated on, written under `apply-snapshot.lock`', module: 'scripts/lib/apply-snapshot-store.js', literal: 'apply-snapshot.json' },
-  { where: '`<dir>/build-status.json`', what: 'a best-effort snapshot of the running build, overwritten each step', module: 'scripts/lib/build-journal.js', literal: 'build-status.json' },
+  { where: '`<dir>/build-status.json`', what: 'a best-effort snapshot of the running build, overwritten each step', module: 'scripts/host/build-journal.js', literal: 'build-status.json' },
   { where: '`<workspace>/default-view-holds.json`', what: 'per environment, the default views that may hold a write the workspace did not record (newer SDK bundle only); their table is neither enriched nor published, and a teardown stops, until the maker fetches each view with overwrite, reviews it, and removes its entry by hand', module: 'scripts/lib/default-view-holds.js', literal: 'default-view-holds.json' },
   { where: 'lease files in the workspace folder', what: 'keep two builds of one app from writing at the same time', module: 'scripts/lib/app-operation-lease.js', literal: 'lease' },
   { where: '`~/.power-platform-skills/`', what: 'per-user telemetry choice, region cache and local diagnostic mirror', module: 'scripts/lib/telemetry/region/region-cache.js', literal: '.power-platform-skills' },

@@ -109,7 +109,7 @@ const REASONS = {
  * The scroll-context problems of one page.
  * @param {string} source - the page's TSX
  * @param {{ ts?: object, loadTypeScript?: () => object }} [options] - `ts`: a TypeScript compiler to use; else `loadTypeScript`, the host's
- *   port that loads its compiler (the Node host's is the vendored one, scripts/lib/page-scroll.js) — called only for a page with a default export
+ *   port that loads its compiler (the Node host's is the vendored one, scripts/host/page-scroll.js) — called only for a page with a default export
  * @returns {object[]} each `{ code, line, column, element, reason?, fix, message }` — code `no-scroll-context`, `scroll-context-unproven`
  *   (with `reason`) or `scroll-context-padding`; `fix` is `{ kind: 'class', hook, slot }`, `{ kind: 'style' }` or `{ kind: 'wrap', line,
  *   column }`. Empty when the page provides a scroll context or is not

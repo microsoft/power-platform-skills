@@ -1,5 +1,5 @@
 'use strict';
-// The pure App Spec contract half of scripts/lib/app-source-path.js, which re-exports these names.
+// The pure App Spec contract half of scripts/host/app-source-path.js, which re-exports these names.
 
 // `path.posix.normalize`, written out so the contract needs no `node:path`. It follows Node's algorithm (lib/path.js, normalize and
 // normalizeString): `.` and empty segments go; `..` removes the segment before it, or — when there is none, or it is itself `..` —

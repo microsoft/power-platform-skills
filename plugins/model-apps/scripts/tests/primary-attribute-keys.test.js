@@ -11,7 +11,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 const { validateProvisionInput } = require('../../engine/features/tables/provision-input.js');
 const { lintSpec } = require('../lint-app-spec.js');
 const { buildModelApp } = require('./helpers/build-host-for-test.js');

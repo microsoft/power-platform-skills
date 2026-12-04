@@ -40,7 +40,7 @@ const { createLifecycleHarness, kitchenSinkSpec, appUniqueName } = require('./li
 const { createMemoryHost } = require('../../../engine/tests/helpers/memory-host.js');
 const { ORG, sdkRealm, engineRealm, settleThenJudge } = require('../../../engine/tests/helpers/strict-sdk-realms.js');
 const { createSdkAdapter } = require('../../../engine/tests/helpers/sdk-marshalling-adapter.js');
-const { loadVendoredParser } = require('../../lib/typescript-views.js');
+const { loadVendoredParser } = require('../../host/typescript-views.js');
 const PLUGIN_VERSION = require('../../../.plugin/plugin.json').version;
 // The command line's download of the built app, recorded: its requests in order, each with its answer, and the files it wrote.
 async function recordDownload({ root, spec = kitchenSinkSpec(), guessedPage = true, orgOptions = {}, seed = null, expectOk = true, rewrite = null, download = {} }) {

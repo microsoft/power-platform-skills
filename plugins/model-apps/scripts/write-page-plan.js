@@ -31,7 +31,7 @@ const path = require('node:path');
 const { parseArgs, validateFlags, readJsonArg, emitResult } = require('./lib/dataverse-auth.js');
 // Taken now, when this script is loaded, as the command always took them: the spec migration and the page-file rule are the ones the
 // libraries exported at start-up, whatever replaces them later.
-const { migrateAppSpec } = require('./lib/app-spec.js');
+const { migrateAppSpec } = require('./host/app-spec.js');
 const { pageFileProblems } = require('./lib/page-file-targets.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 

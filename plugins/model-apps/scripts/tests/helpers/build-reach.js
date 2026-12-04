@@ -89,8 +89,8 @@ const fileOf = (frame) => frame.split('#')[0];
 // is still compared exactly, and the producer's own source line still pins the file the marker names (exchangeOf).
 const fold = require('./fold-switch.js');
 // The same holds for a split recorded in scripts/tests/fold-moves/*.json: a binding left at its path and the port-taking part moved
-// into engine/ (e.g. lib/translation-labels.js and engine/verify/translation-labels.js, U09b2.json) both read as
-// '<split:scripts/lib/translation-labels.js>', so a marker that names the part matches the folded frame.
+// into engine/ (e.g. host/translation-labels.js and engine/verify/translation-labels.js, U09b2.json) both read as
+// '<split:scripts/host/translation-labels.js>', so a marker that names the part matches the folded frame.
 const foldedSplitOf = (file) => {
   const now = fold.readMoves().get(file) || file;
   const splits = fold.readSplits();

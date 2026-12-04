@@ -1146,7 +1146,7 @@ test('stable-identity expectations pass on their fixture, a download prompt must
   assert.strictEqual(grade((s) => { delete s.createIdentity; }, download), 'pass');
 
   // The fixture spec also passes the plugin's own validation and lint with no createIdentity finding.
-  const { validateAppSpec } = require('../../../../plugins/model-apps/scripts/lib/app-spec.js');
+  const { validateAppSpec } = require('../../../../plugins/model-apps/scripts/host/app-spec.js');
   const { lintAppSpec } = require('../../../../plugins/model-apps/engine/contract/spec-lint.js');
   assert.deepStrictEqual(validateAppSpec(fixture.spec).errors || [], []);
   const lint = lintAppSpec(fixture.spec);

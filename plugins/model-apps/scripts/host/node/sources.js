@@ -3,7 +3,7 @@
 // machine, captured up front in the files form.
 //
 // ONE PRODUCTION PATH USES IT: the download command line (../app-read-download.js) reads the earlier app-spec.json of its output folder through
-// it, once, before sign-in. A build does not: it still resolves its sources with lib/app-source-path.js (resolveAppSource checks a path and the
+// it, once, before sign-in. A build does not: it still resolves its sources with host/app-source-path.js (resolveAppSource checks a path and the
 // caller then re-opens it), which this adapter is meant to take over from once the gates in "What is not shown" below are closed.
 //
 //   const { port, description } = createNodeSources({ root: '/abs/app-folder', profile: 'local' });

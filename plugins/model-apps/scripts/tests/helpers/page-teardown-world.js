@@ -1,5 +1,5 @@
 'use strict';
-// A stand-in environment for a teardown of an app with generative pages, preview or apply (lib/sdk-teardown.js runTeardown,
+// A stand-in environment for a teardown of an app with generative pages, preview or apply (host/sdk-teardown.js runTeardown,
 // engine/teardown/preview.js previewTeardown): the app, its page manifest (a web resource), the pages in their saved layer, the
 // app's navigation, an icon web resource and the solution. Every call the run makes is noted in `calls` (`<method>:<what>`), and
 // handed to `mark` as it is made, so a test can place each send in the run's microtask schedule. Deletes change the state, so a

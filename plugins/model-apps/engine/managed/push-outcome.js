@@ -6,7 +6,7 @@
 //
 // The readers of a lost create (unansweredCreateHalt, lostViewAnswer, viewCreatesIn) parse URLs, which the engine does not do itself:
 // they are made by createPushOutcomeReaders over the host's `url` port (engine/ports/url.js). Its Node binding,
-// scripts/lib/push-outcome.js, makes them over Node's WHATWG URL (scripts/host/node/url.js), the parse `new URL` gave them before.
+// scripts/host/push-outcome.js, makes them over Node's WHATWG URL (scripts/host/node/url.js), the parse `new URL` gave them before.
 
 const { RETRY, retryPolicyFor } = require('../transport/retry-policy.js');
 const { unansweredCreateOf } = require('../transport/unanswered-create.js');

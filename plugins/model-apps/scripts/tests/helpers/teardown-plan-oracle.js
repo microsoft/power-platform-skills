@@ -293,7 +293,7 @@ async function runCase(def, options) {
 
 // ---- what the preview says it would delete, against what the apply would ------------------------------------------------------------
 // A preview that may refuse but must never under-report: when the run's plan SUCCEEDED, the pages it marks "(would delete)" are
-// exactly the pages the apply's own candidate resolver selects (lib/sdk-teardown.js KIND_HANDLERS.genpage.resolve, which the apply
+// exactly the pages the apply's own candidate resolver selects (host/sdk-teardown.js KIND_HANDLERS.genpage.resolve, which the apply
 // freezes its page step's deletions by) over the same environment, spec and workspace — run here in-process, read-only: any request
 // other than a GET is refused before the fake sees it, so it can delete nothing. The fake is asked directly: a case's `answers` change
 // only how the environment answers (throttles, resets, refusals, the account), never what it holds — what it holds beyond the fake is
@@ -307,10 +307,10 @@ async function deleteMembership(def, record, org, { app, work, env }) {
   if (record.exit !== 0 || !answer || answer.ok !== true || !Array.isArray(answer.plan)) return null;
   const deletes = new RegExp(`^${PAGES_STEP}: ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}) .* \\(would delete\\)$`);
   const preview = answer.plan.map((label) => deletes.exec(label)).filter(Boolean).map((m) => m[1].toLowerCase()).sort();
-  const { planTeardown, KIND_HANDLERS } = require('../../lib/sdk-teardown.js');
+  const { planTeardown, KIND_HANDLERS } = require('../../host/sdk-teardown.js');
   const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
   const { createMakerSdk, createNodeWorkspaceStorage } = require('../../lib/maker-sdk.js');
-  const { migrateAppSpec } = require('../../lib/app-spec.js');
+  const { migrateAppSpec } = require('../../host/app-spec.js');
   const spec = migrateAppSpec(JSON.parse(fs.readFileSync(path.join(app, 'app-spec.json'), 'utf8')));
   const at = (def.extra || []).indexOf('--workspace');
   const workspaceDir = at >= 0 ? path.resolve(work, def.extra[at + 1]) : path.join(app, '.maker-workspace');

@@ -74,7 +74,7 @@ function planRequest(input, { argv, flags, specPath, workspaceDir, UsageError })
     if (given === null || typeof given !== 'object' || Array.isArray(given)) throw new UsageError(`'options' must be an object, got ${kindOf(given)}`);
   }
   const { options: fileOptions, ...file } = input;
-  if (specPath) file.spec = require('../lib/app-spec.js').migrateAppSpec(file.spec);
+  if (specPath) file.spec = require('./app-spec.js').migrateAppSpec(file.spec);
   const languageFlag = readAliasedFlag(flags, 'language-code', 'languageCode');
   const authorizes = argv.some((a) => a === '--authorize' || (typeof a === 'string' && a.startsWith('--authorize=')));
   const phased = PHASE_FLAGS.some((k) => flags[k] !== undefined);

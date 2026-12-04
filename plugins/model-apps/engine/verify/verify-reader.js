@@ -8,7 +8,7 @@
 // `host`, taken whole when the reader is made (engine/support/required-ports.js takePorts) — before the reader reads its arguments or
 // reads anything — so a host that leaves a member out is refused by name (PORT_MISSING) with nothing read, and each member is read once per
 // reader, not again at each use:
-//   readTranslationLabels(dataverse, solutionUniqueName)       the solution's translation export (lib/translation-labels.js)
+//   readTranslationLabels(dataverse, solutionUniqueName)       the solution's translation export (host/translation-labels.js)
 //   readLiveForm / readLiveDashboard / readLiveRule / readLiveBpf (sdk, id)   one declared artifact's live definition
 //   configurationCheck(sdk)                                      the reader's `configuration` member, over this reader's SDK
 //   parseUrlFacts()                                              the URL parser the command-state transport parses with
@@ -263,7 +263,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
       return (row && row.formxml) || null;
     },
     // translationLabels(solutionUniqueName): the captions of the solution's forms in EVERY provisioned language, from ONE translation export of the solution
-    // (lib/translation-labels.js) — what a tab's or a section's caption is compared with in a language the form's own read does not carry. Answers
+    // (host/translation-labels.js) — what a tab's or a section's caption is compared with in a language the form's own read does not carry. Answers
     // { ok: true, languages, lookup } or { ok: false, reason } and never throws. verifySpec asks for it at most once a pass, and only when a caption needs it; it is not cached
     // here, because the reader is reused across verifies and the export is the published layer, which a later verify must see change. A caller that hands its own export client (opts.translationExportClient: the build's engine route) is asked alone, even when it has none.
     translationLabels: (solutionUniqueName) => readTranslationLabels(Object.prototype.hasOwnProperty.call(opts, 'translationExportClient') ? opts.translationExportClient : sdk.dataverse, solutionUniqueName),

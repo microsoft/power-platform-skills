@@ -693,7 +693,7 @@ function tokenRange(tokens, from, to) {
 // escapes and other compilers without, so they end it at different quotes; grammar only TypeScript's parser takes), told from the parse itself by
 // guessedPageViews, which the structure gate (page-structure.js) asks too. Every exported reader below takes the same `options` and hands them here: `pageViews`, the
 // page readers to ask (typescript-views.js createPageViews), which are the caller's — where the parser comes from, and what is kept of its parses, is the host's
-// (scripts/lib/pageref-resolver.js) or the read's; `ts` or `loadParser`, the compiler to settle a guess with (a host's own where it has no file system).
+// (scripts/host/pageref-resolver.js) or the read's; `ts` or `loadParser`, the compiler to settle a guess with (a host's own where it has no file system).
 function lexNavigation(src, options) {
   const { keep, frontier, views } = options.pageViews.guessedPageViews(src, options);
   if (views !== null) return { mask: views.keep, tokens: pageRefTokens(src, null), frontier: null };

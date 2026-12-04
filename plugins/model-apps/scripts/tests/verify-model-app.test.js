@@ -870,7 +870,7 @@ test('verify CLI still verifies an older colliding spec and names the holder', a
 });
 
 // --- an app deployed from a spec an earlier release accepted can still be verified ----------------------------------------------------
-// Two rules keep a BUILD from misreading a column's declaration (lib/app-spec.js): an AutoNumber column needs a format, and `required` is true, false or
+// Two rules keep a BUILD from misreading a column's declaration (host/app-spec.js): an AutoNumber column needs a format, and `required` is true, false or
 // "recommended". Verification creates and updates nothing and only reads whether each column exists, so the spec of an app an earlier release built — an
 // AutoNumber column made as plain text, a `required: "true"` made not required — must still reach the deployment. The CLI passes columnValues: 'warn', as it
 // passes relationshipCollisions: 'warn': the findings are warnings that name the column and the fix, and the verdict is the deployment's.
@@ -1206,7 +1206,7 @@ test('verify-model-app as a process prints the warnings in the JSON of a refused
 
 // A manifest whose version is readable but no version ('not-a-version'). The engine takes no such version (createEngine refuses it), so
 // while verify handed the engine the version as it stood, every verification stopped at the engine's construction — even of a spec that
-// declares no minimum and never reads the version. The command now hands it lib/app-spec.js enginePluginVersion ('0' here) and puts a
+// declares no minimum and never reads the version. The command now hands it host/app-spec.js enginePluginVersion ('0' here) and puts a
 // floor refusal back in the manifest's own words (ownVersionWords), as the download does: a spec without a floor is verified, and one
 // with a floor is refused naming 'not-a-version'.
 test('verify-model-app with a manifest version that is not a version verifies a spec without a floor and refuses a floor in its words', () => {

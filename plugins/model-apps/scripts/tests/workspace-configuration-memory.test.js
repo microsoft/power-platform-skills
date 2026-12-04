@@ -1,6 +1,6 @@
 'use strict';
 // No environment-variable value, default, value schema, secret reference or connection id at rest in any SDK workspace (#846, #847):
-// the SDK's copies of those two kinds live in memory (lib/workspace-configuration-memory.js, applied to every SDK lib/maker-sdk.js
+// the SDK's copies of those two kinds live in memory (host/workspace-configuration-memory.js, applied to every SDK lib/maker-sdk.js
 // makes). Proved at the storage boundary with synthetic canaries — every value the build is given is a unique marker — by scanning
 // every workspace file the build command made: at the moment each configuration request is sent, after a successful build with its
 // own --verify (which reads every item back into the app folder's durable workspace), after a refused create, after a halt, after
@@ -15,7 +15,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { runCommand } = require('./helpers/configuration-command.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
-const { keepSensitiveConfigurationInMemory } = require('../lib/workspace-configuration-memory.js');
+const { keepSensitiveConfigurationInMemory } = require('../host/workspace-configuration-memory.js');
 const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
 // The SDK as an earlier plugin version made it: the bundle with no overlay, so its copies land on disk (as 2.26's verify left them).
 const bundle = require('../lib/sdk-bundle.js');

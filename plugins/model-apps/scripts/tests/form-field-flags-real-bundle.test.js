@@ -17,7 +17,7 @@ const ai = require('../../engine/features/forms/artifact-intent.js');
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 const { guid, createHarness, seedForm, verifyForms } = require('./helpers/form-store-harness.js');
 
 const TEXT_CLASS = '{4273EDBD-AC1D-40D3-9FB2-095C621B552D}';

@@ -29,7 +29,7 @@
 //
 // WHERE THE PARSER COMES FROM, AND WHAT IS KEPT. This module has no compiler and no state of its own: createPageViews makes the readers (parseViews,
 // typescriptViews, guessedPageViews) over one set of caches, and is handed the compiler, or a loader for it, by its caller. The Node host keeps one such set
-// for its process, with the vendored compiler as the default loader and the lexer-alone switch the tests use (scripts/lib/typescript-views.js); the download's
+// for its process, with the vendored compiler as the default loader and the lexer-alone switch the tests use (scripts/host/typescript-views.js); the download's
 // read makes its own per read, and is handed its loader (download-model-app.js readModelApp `parser`).
 const { blankNonCodePreservingTemplateExpressions, isLineTerminator } = require('./source-literals.js');
 const { isStackOverflow } = require('../../support/page-nesting.js');

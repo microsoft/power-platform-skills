@@ -21,7 +21,7 @@
 // return fewer than the form stores (live: a form built with Spanish captions in an English-language organization, the Spanish captions stored, reads
 // back with every label in English). When no label of the form's FormXML is in the language a label is compared in, that label is not missing — the read
 // cannot show it — so it is read from a TRANSLATION EXPORT of the app's solution instead: one `ExportTranslation` request (readerFor's translationLabels,
-// lib/translation-labels.js), made only when such a caption is there to check and shared by the whole run, which carries every provisioned language — the
+// host/translation-labels.js), made only when such a caption is there to check and shared by the whole run, which carries every provisioned language — the
 // published layer — keyed by the id of each tab and section. A caption it shows right passes and one it shows different, or not at all, is a mismatch.
 // What it cannot settle (the export fails or cannot be read, or has no row for the element) is listed under `unverified` as before, with the reason, the
 // languages the read does carry and what to do (check it in Power Apps with that language, or, for a label written as a string, verify in a language the
@@ -49,15 +49,15 @@ const { parseArgs, validateFlags, readLanguageCodeFlag, readJsonArg, emitResult,
 const { createAzHttpClient } = require('./lib/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { standaloneClient } = require('./host/standalone-read.js');
-const { readTranslationLabels, isTranslationExport } = require('./lib/translation-labels.js');
+const { readTranslationLabels, isTranslationExport } = require('./host/translation-labels.js');
 require('./lib/lexer-alone.js'); /* MODEL_APPS_LEXER_ALONE is sampled as this entry loads, as when it loaded the page readers */ const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { verifySpec } = lazyFunctions(() => require('./lib/verify-spec.js'));
-const { readBaseline } = lazyFunctions(() => require('./lib/deployed-baseline.js'));
+const { readBaseline } = lazyFunctions(() => require('./host/deployed-baseline.js'));
 const { readVerifyManifest, readLiveForm } = lazyFunctions(() => require('./lib/declared-form-io.js'));
 const { readLiveDashboard } = lazyFunctions(() => require('./lib/declared-dashboard-io.js'));
 const { readLiveRule } = lazyFunctions(() => require('./lib/declared-rule-io.js'));
 const { readLiveBpf } = lazyFunctions(() => require('./lib/declared-bpf-io.js'));
 const { appUniqueName } = require('../engine/contract/app-unique-name.js');
-const { enginePluginVersion, ownVersionWords } = lazyFunctions(() => require('./lib/app-spec.js'));
+const { enginePluginVersion, ownVersionWords } = lazyFunctions(() => require('./host/app-spec.js'));
 const { createNodeVerifyEngine, ownVerifyCheck, rethrow } = require('./host/engine-node-core.js'); const { heldRequest } = require('./host/engine-node-core.js'); /* this command's check, handed to the host once as this entry is first evaluated; the host calls that binding, never the export (ownVerifyCheck) */ const ownCheck = ownVerifyCheck(module, verifyDeployment);
 const { makeGenpageSdk } = lazyFunctions(() => require('./lib/genpage-sdk.js'));
 const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
@@ -158,7 +158,7 @@ async function main() {
     ...(flags['inspect-components'] === true ? { inspectComponents: true } : {}),
   } });
   // The engine judges a spec's `minimumPluginVersion` against the version it is handed: this plugin's own as the engine compares it, '0' when
-  // the manifest cannot be read (lib/app-spec.js enginePluginVersion), and a refusal made with that stand-in is put back in this plugin's own
+  // the manifest cannot be read (host/app-spec.js enginePluginVersion), and a refusal made with that stand-in is put back in this plugin's own
   // words (ownVersionWords) — so the command answers a spec as it did when it judged the spec itself.
   // The request is held in a holder the host opens at the call (host/engine-node-core.js heldRequest): no frame here holds the spec beside the engine's copy.
   const envelope = await createNodeVerifyEngine({ env: process.env, pluginVersion: enginePluginVersion(), environment: verifyEnvironment }, ownCheck)

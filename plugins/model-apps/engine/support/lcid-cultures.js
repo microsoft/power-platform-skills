@@ -2,7 +2,7 @@
 // Which culture an environment language is, and which way it is written — the host's half of the SDK's
 // `getEnvironmentLanguages()`. Pure: no host API is read here. A language's English NAME is the one thing the table cannot hold, so
 // it comes from a `names` port the caller hands in (`{ of(code) -> string|undefined }`, the shape of an Intl.DisplayNames); without
-// one there is no name (null), and the code and direction never depend on it. scripts/lib/lcid-cultures.js is the Node binding: it
+// one there is no name (null), and the code and direction never depend on it. scripts/host/lcid-cultures.js is the Node binding: it
 // hands Node's Intl names when a caller hands none, as the library always did.
 //
 // The SDK answers LCIDs only ("culture names, display names and text direction are NOT SDK output"): `pac`

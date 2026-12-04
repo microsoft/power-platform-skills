@@ -12,7 +12,7 @@
 // The variable is sampled by lexer-alone.js, once per process, when it first loads.
 const { createPageViews, readAnotherWay } = require('../../engine/features/pages/typescript-views.js');
 
-let parserCheck = !require('./lexer-alone.js').LEXER_ALONE;
+let parserCheck = !require('../lib/lexer-alone.js').LEXER_ALONE;
 function setParserCheck(enabled) {
   parserCheck = Boolean(enabled);
 }
@@ -20,7 +20,7 @@ function parserCheckEnabled() {
   return parserCheck;
 }
 
-const loadVendoredParser = () => require('./typescript-compiler.js').loadVendoredTypeScript();
+const loadVendoredParser = () => require('../lib/typescript-compiler.js').loadVendoredTypeScript();
 
 const { typescriptViews, parseViews, guessedPageViews } = createPageViews({ defaultLoader: loadVendoredParser, parserCheck: parserCheckEnabled });
 

@@ -23,7 +23,7 @@
 //   addEntityPrivilegesToRole(...) -> role held prvReadnew_probeflow217190 afterwards (was false)
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { validateAppSpec, bpfUniqueName, BPF_ROLE_ACCESS, SDK_ROLE_MARKER } = require('../lib/app-spec.js');
+const { validateAppSpec, bpfUniqueName, BPF_ROLE_ACCESS, SDK_ROLE_MARKER } = require('../host/app-spec.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { planFor, runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
@@ -136,7 +136,7 @@ test('the table existence probe is a NARROW metadata read, not findTables', asyn
   //
   // This test pins the MECHANISM (which read is issued), because the consequence is only observable
   // against an org with two languages provisioned.
-  const { provisionDataModel } = require('../lib/entity-provision.js');
+  const { provisionDataModel } = require('../host/entity-provision.js');
   const gets = [];
   const runner = {
     run: async (p, l, fn, o = {}) => { try { return await fn(); } catch (e) { if (o.skipIf && o.skipIf(e)) return undefined; throw e; } },
@@ -170,7 +170,7 @@ test('the table existence probe is a NARROW metadata read, not findTables', asyn
 });
 
 test('a 404 from the narrow probe means "absent", and a 200 means "reuse"', async () => {
-  const { provisionDataModel } = require('../lib/entity-provision.js');
+  const { provisionDataModel } = require('../host/entity-provision.js');
   const runner = {
     run: async (p, l, fn, o = {}) => { try { return await fn(); } catch (e) { if (o.skipIf && o.skipIf(e)) return undefined; throw e; } },
     skip: () => {},
@@ -207,7 +207,7 @@ test('a 404 from the narrow probe means "absent", and a 200 means "reuse"', asyn
 
 test('an INCONCLUSIVE probe falls back to findTables rather than assuming absent', async () => {
   // Assuming "absent" on a 500 would turn a transient read failure into a duplicate-create attempt.
-  const { provisionDataModel } = require('../lib/entity-provision.js');
+  const { provisionDataModel } = require('../host/entity-provision.js');
   const runner = {
     run: async (p, l, fn, o = {}) => { try { return await fn(); } catch (e) { if (o.skipIf && o.skipIf(e)) return undefined; throw e; } },
     skip: () => {},
@@ -247,7 +247,7 @@ test('the COLUMN existence probe is a narrow read too — the reuse path was mis
   //     createColumn only          kept both languages 4/4
   //     findColumns + createColumn kept both languages 0/4
   // After the fix, the plugin's reuse path measured 4/4 against the same org.
-  const { provisionDataModel } = require('../lib/entity-provision.js');
+  const { provisionDataModel } = require('../host/entity-provision.js');
   const gets = [];
   const runner = {
     run: async (p, l, fn, o = {}) => { try { return await fn(); } catch (e) { if (o.skipIf && o.skipIf(e)) return undefined; throw e; } },
@@ -299,7 +299,7 @@ test('an unreadable column list does NOT fall back to findColumns — that would
   // exists to avoid, and this branch is the one where `createColumn` is guaranteed to run next, so
   // falling back would silently restore the defect on the very path it targets. Instead: warn, treat
   // every column as new, and let the create's already-exists handling de-duplicate.
-  const { provisionDataModel } = require('../lib/entity-provision.js');
+  const { provisionDataModel } = require('../host/entity-provision.js');
   let findColumnsCalled = 0;
   const createdColumns = [];
   const warnings = [];
@@ -344,7 +344,7 @@ test('a raw read that THROWS is handled too — the client throws only on a pers
   // resolves `{status}` for 404s and even persistent 5xx, and throws only when the transport itself
   // never produced a response; letting that propagate would abort a build over a blip that the
   // documented fallbacks are designed to survive.
-  const { provisionDataModel } = require('../lib/entity-provision.js');
+  const { provisionDataModel } = require('../host/entity-provision.js');
   const createdColumns = [];
   const warnings = [];
   let findTablesCalled = 0;
@@ -536,7 +536,7 @@ test('#513 verify FAILS when the flow does not exist, instead of probing a deriv
   // Scoped to the DERIVED backing-table name. The persona role-privileges check legitimately reads
   // privileges for the spec's own entities, so asserting "nothing was asked" would fail for an
   // unrelated reason and prove nothing about this fix.
-  const derived = require('../lib/app-spec.js').bpfUniqueName(FLOW.name);
+  const derived = require('../host/app-spec.js').bpfUniqueName(FLOW.name);
   assert.ok(!asked.includes(derived),
     `it must not read privileges on '${derived}' — a name it could not confirm belongs to the flow; asked=${JSON.stringify(asked)}`);
 });

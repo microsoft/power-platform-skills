@@ -22,7 +22,7 @@ async function main() {
   Object.assign(require(path.join(lib, 'maker-sdk.js')), world.maker);
   const answers = await V.dashboardAnswers({
     recovery: require(path.join(lib, 'dashboard-recovery-workspace.js')),
-    reopen: require(path.join(lib, 'dashboard-create-reopen.js')),
+    reopen: require(path.join(lib, '..', '..', 'engine', 'features', 'dashboards', 'dashboard-create-reopen.js')),
     plain: require(path.join(lib, 'dashboard-plain-publication.js')),
     reconcile: require(path.join(lib, 'dashboard-reconcile.js')),
   }, world);

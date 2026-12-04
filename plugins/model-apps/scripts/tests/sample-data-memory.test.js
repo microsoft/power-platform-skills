@@ -100,3 +100,24 @@ describe(`sample data through the engine, ${ROWS} rows, needs no more heap than 
     assert.deepEqual(out, { answer: { tables: [{ table: 'contoso_project', rows: ROWS }] }, sends: 1 });
   });
 });
+
+// The host hands the engine the spec without its rows through the one shared helper (engine/support/spec-without-sample-rows.js), the
+// one the teardown and preview commands use. A spec's members reach the operation as they are, in the same order; an own "__proto__"
+// member (JSON.parse makes one) stays a member, so the run plans as for the spec without it instead of refusing the request.
+test('the sample-data host strips the rows with the shared helper, and plans alike', async () => {
+  const host = require('../host/sample-data-run.js');
+  const { withoutSampleRows } = require('../../engine/support/spec-without-sample-rows.js');
+  assert.equal(host.withoutSampleRows, withoutSampleRows);
+  const text = JSON.stringify({
+    solution: { uniqueName: 'ContosoSolution', publisherPrefix: 'contoso' },
+    app: { name: 'Contoso' },
+    entities: [{ schemaName: 'contoso_project', displayName: 'Project', pluralName: 'Projects', primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' }, columns: [] }],
+    relationships: [],
+    sampleData: { contoso_project: [{ contoso_note: 'P0' }, { contoso_note: 'P1' }] },
+  });
+  const expected = { steps: [{ phase: 'sample-data', label: '2 sample record(s) -> contoso_project' }] };
+  assert.deepEqual(await host.planSampleDataOnEngine(JSON.parse(text)), expected);
+  assert.deepEqual(await host.planSampleDataOnEngine(JSON.parse(text), { dataModelInRun: true }), expected);
+  const withProto = JSON.parse(text.replace('"app":', '"__proto__":{"entities":[]},"app":'));
+  assert.deepEqual(await host.planSampleDataOnEngine(withProto), expected);
+});

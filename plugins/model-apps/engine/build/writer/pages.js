@@ -2,7 +2,7 @@
 // The pages phase. Moved from lib/sdk-build.js unchanged.
 
 const { leftOnDiskWarning } = require('../../support/left-on-disk.js');
-// From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
+// From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { formIdentityKey, statedPageBindings } = require('../../contract/app-spec.js');
 const { pagesStatingBindings } = require('../../features/pages/page-binding-targets.js');
 const { requireSuccessfulPush, reportPartialPush } = require('../../features/tables/entity-provision.js');
@@ -19,7 +19,7 @@ const { manifestResourceName, reconcilePageIds } = require('../../features/pages
 const { fetchSitemap, navigationProof } = require('../../features/app/sitemap-pages.js');
 // Structural nav oracle — used in the §9 PAGEREF_ scan/parity/resolve pipeline. `extractNavTargets`
 // classifies every generative navigateTo pageId at a REAL call site (never a decoy string / comment GUID). The engine's oracle: the resolve is
-// handed the page readers from the writer's `pageViews` port, the set lib/pageref-resolver.js injected before (lib/typescript-views.js on Node).
+// handed the page readers from the writer's `pageViews` port, the set host/pageref-resolver.js injected before (host/typescript-views.js on Node).
 const { resolvePageRefs, describePageRefLocations, pageRefAdvice } = require('../../features/pages/pageref-resolver.js');
 const { isRestrictedSolution } = require('../../managed/system-solutions.js');
 const { noteAppPublishLock } = require('../../features/app/app-publication-policy.js');
@@ -419,7 +419,7 @@ async function pagesPhase(callInputs, attemptState) {
             // too, but the page's own are kept when the spec has none (the SDK writes only what differs; pac stored whatever `--model` it was
             // sent, so a re-upload without one used to wipe a deployed page's model id to ""). A downloaded spec carries the model (pages[].model).
             // The connector and Custom API bindings go the same way, and only when the page states them: one it leaves out is the deployed page's own, and a list it states — `[]` too — replaces it. They are the spec's, which
-            // states each entry by the properties it can carry (lib/page-bindings.js), so the update reads them against the page's own entries (`specBindings`): a page that already holds what the spec states is not
+            // states each entry by the properties it can carry (host/page-bindings.js), so the update reads them against the page's own entries (`specBindings`): a page that already holds what the spec states is not
             // written, and an entry that is changed keeps what the spec could not state of it.
             // `caller: 'build'` words the advice for an UPDATE that may have landed: the build keeps no base marker, and reads every page again when it runs.
             const fields = { name: p.name, source: deployedBytes, prompt: p.prompt, agentMessage: p.agentMessage, dataSources: p.dataSources || [], model: p.model, ...statedPageBindings(p) };

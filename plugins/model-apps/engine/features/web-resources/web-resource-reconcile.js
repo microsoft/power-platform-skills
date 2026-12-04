@@ -421,7 +421,7 @@ function unconfirmedOutcome(result, ctx, plan, id) {
  *   - the read-back answered 200 but "carried no content" (`{ content: null }`): no cause;
  *   - the read-back answered 200 with other bytes: no cause.
  * The last two are reached only after the SDK's own publish answered success, so no cause is the positive evidence that the
- * publication completed (lib/retry-policy.js reads the same distinction). A refused publish proves nothing about the saved
+ * publication completed (host/retry-policy.js reads the same distinction). A refused publish proves nothing about the saved
  * layer — the SDK documents a 204 content PATCH whose write was lost when the publish after it was refused under the lock —
  * so it is never confirmed here, however the published layer reads: an unchanged published copy that happens to equal the
  * spec would hide an older saved layer a later publish exposes. Anything that carries a cause, or is not that code, is false.

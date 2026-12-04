@@ -1,14 +1,14 @@
 'use strict';
 
 // The answer of a create sent once, read from the SDK's ConnectionError: whether it says nothing of whether the create ran (unansweredCreateOf,
-// for the halt that makes it final, lib/push-outcome.js unansweredCreateHalt), and the positive proof that it never left (createProvedUnsent,
+// for the halt that makes it final, host/push-outcome.js unansweredCreateHalt), and the positive proof that it never left (createProvedUnsent,
 // for insert-outcome.js). Kept apart from retry-policy.js, whose readers of a failure these use, so that each stays one concern.
 const { isObject, isConnectionError, isTransportBlip, typedCode, answerOf } = require('./retry-policy.js');
 
 // What came back for a CREATE the caller knows was sent once and may have been applied, when that answer says nothing of whether it ran: `{ status }` for a 408 (the
 // responder had no complete request, which proves nothing of what it passed on), a 425 (an early-data refusal, RFC 8470 section 5.2), any 429 (a rate limit is not a
 // rollback, RFC 6585 section 4: the HTTP client re-sends the service protection limits' own 429 itself, engine/transport/answer-evidence.js isServiceProtectionRefusal,
-// and what it hands back is the last refusal, whose words lib/push-outcome.js takes from rateLimitedCreate there), or a gateway's or the service's 502, 503 or 504 —
+// and what it hands back is the last refusal, whose words host/push-outcome.js takes from rateLimitedCreate there), or a gateway's or the service's 502, 503 or 504 —
 // whatever code or Retry-After any of them carries: a lock or a transient code says the service is busy, not that this create did not run —, `{ timedOut: true }` for the
 // client's own timeout, `{ timedOut: false }` for a reset once the request could have left — or null for every other failure, which keeps the rules above. Read only
 // from the SDK's ConnectionError, by its status and its transport's code or words, never by a sentence of its own. NOT such an answer, because each proves the create
@@ -19,7 +19,7 @@ const { isObject, isConnectionError, isTransportBlip, typedCode, answerOf } = re
 //     or one the port's evidence proved never dispatched (engine/transport/answer-evidence.js createNotDispatched, on the transport's error, the ConnectionError's cause);
 //   - a status that is not one of these (a 500, whose proved deadlock victim the client re-sends itself, any other refusal), and a status-0 failure that is not a reset
 //     or a timeout (a certificate, a credential, a refused URL).
-// The caller (lib/push-outcome.js) makes such a halt final as a TYPE: the whole-build retry drafts the artifact afresh under a new id, so a landed create is made twice.
+// The caller (host/push-outcome.js) makes such a halt final as a TYPE: the whole-build retry drafts the artifact afresh under a new id, so a landed create is made twice.
 const UNANSWERED_STATUSES = Object.freeze(new Set([408, 425, 429, 502, 503, 504]));
 const PRE_CONNECT_CODES = Object.freeze(new Set(['EAI_AGAIN', 'UND_ERR_CONNECT_TIMEOUT']));
 const PRE_CONNECT_WORDS = /\bEAI_AGAIN\b|before secure TLS connection was established|\bconnect E[A-Z]+\b/;

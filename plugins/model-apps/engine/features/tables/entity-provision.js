@@ -4,13 +4,13 @@
 //
 // The engine's half of the table provisioning: it takes every wait, clock read, jitter draw, stderr line and language read from its
 // caller (the ports a function names in its requirePorts entry check), and reads nothing of the host itself. On Node the library
-// module scripts/lib/entity-provision.js binds the real ones — the timer, the clock, Math.random, the process's stderr and the
+// module scripts/host/entity-provision.js binds the real ones — the timer, the clock, Math.random, the process's stderr and the
 // language reads of dataverse-auth — exactly as this module used them before it took them as ports.
 //
 // makeRunner() owns the emit/counter/BuildHalt machinery so both consumers produce
 // identical { phase, status, label, n, total } event streams.
 
-// From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
+// From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const {
   sampleRecordsFor,
   resolveSampleRecords,
@@ -75,7 +75,7 @@ const { readColumnSecurity, planColumnSecurity, applyColumnSecurity } = require(
 const { SDK_COLUMN_TYPE } = require('../../contract/column-types.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 // The level a spec's `required` asks for: true, "recommended" or false (None). Those are the only values the spec gate lets through
-// (requiredValueProblem, lib/app-spec.js) — it refuses the rest instead of having them read as None here.
+// (requiredValueProblem, host/app-spec.js) — it refuses the rest instead of having them read as None here.
 const REQUIRED = (c) => (c.required === true ? 'ApplicationRequired' : c.required === 'recommended' ? 'Recommended' : 'None');
 
 
@@ -162,7 +162,7 @@ function columnOptions(c, globalChoiceIds, globalChoices, languageCode) {
   // Only `true` is sent: `false` is the platform default, and an omitted value must never be read as a request to unsecure. A secured
   // column is never put in a table's own create (the SDK refuses it there); this build adds columns after the table, so it is not.
   if (c.isSecured === true) o.isSecured = true;
-  // Which columns carry a `maxLength`, and what, is the ONE rule maxLengthSent (lib/app-spec.js) states: the build counts a key over a column at the
+  // Which columns carry a `maxLength`, and what, is the ONE rule maxLengthSent (host/app-spec.js) states: the build counts a key over a column at the
   // length this creates the column with (keyBytesAtLeast), so the two must not disagree.
   const maxLength = maxLengthSent(c);
   switch (c.type) {
@@ -274,7 +274,7 @@ function answerWhy(res) {
   return `HTTP ${res.status}${detail ? `: ${detail}` : ''}`;
 }
 
-// An answer that is not a success, as an error that carries what the SDK's own errors carry of it — made by serviceFailure (lib/retry-policy.js), the engine's maker of the plugin's
+// An answer that is not a success, as an error that carries what the SDK's own errors carry of it — made by serviceFailure (host/retry-policy.js), the engine's maker of the plugin's
 // words around a failure of the service: the status, and the OData `error` of the answer (`answered`, recorded only when the body has one as an object), e.g.
 //   HTTP 500  { "error": { "code": "0x80044151", "message": "SQL timeout expired." } }   ->   could not read the column's length (HTTP 500: SQL timeout expired.)
 // The build's retry reads them as it reads the same answer through the SDK's ConnectionError: a 429, 502, 503 or 504 is run again, and so is a condition the service names by
@@ -875,7 +875,7 @@ async function afterRefusedBatch(err, { provision, table, tableSchemaName, colum
 //   POST $batch (the columns of a new table)  HTTP 400, first change-set part  {"error":{"code":"0x80040216","message":"An unexpected error occurred."}}
 //   POST …/Attributes (one column)             HTTP 400                         {"error":{"code":"0x80040216","message":"An unexpected error occurred."}}
 //   POST /InsertStatusValue                    HTTP 400                         {"error":{"code":"0x80090457","message":"Component of type Entity with name  and id <id> does not exist."}}
-// Nothing retried them: a 400 is final to the HTTP client and to the build's own retry (lib/retry-policy.js), and neither code means "already
+// Nothing retried them: a 400 is final to the HTTP client and to the build's own retry (host/retry-policy.js), and neither code means "already
 // exists" (ALREADY_EXISTS_CODES). Both codes are generic, so neither is ever read as a success or as a condition to run the build again; a create
 // refused with one of them is sent again ONLY when all of these hold:
 //   - THIS attempt created the table (not a table that existed, not one found after a create whose answer was lost, not a later attempt);
@@ -1267,7 +1267,7 @@ function causeChain(err, maxDepth = 6) {
 // anything reads its words (KEY_OVER_SAME_COLUMNS).
 // Names and messages are the platform's reference:
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/web-service-error-codes
-// Lower case, because serviceCodeOf (lib/retry-policy.js) lower-cases what it reads: the platform writes a code in either case (the
+// Lower case, because serviceCodeOf (host/retry-policy.js) lower-cases what it reads: the platform writes a code in either case (the
 // reference spells 0x8004432B with a capital).
 const ALREADY_EXISTS_CODES = Object.freeze({
   // POST EntityDefinitions. Live-captured, the create of a table that exists (names replaced; the server's stack trace that follows cut):
@@ -2238,7 +2238,7 @@ async function alternateKeyAheadOfLength({ runner, sdk, provision, entity, logic
 // Whether a key labelled in several languages over the name column of a table whose length is still to be set must wait for that step all the
 // same: the environment made the column too long for the key to fit beside the others, so the platform would refuse it ahead of the step, and
 // shortening the column is the one thing that changes its answer. The platform's refusal is HTTP 400, code 0x80060895, "Index size exceeded the size
-// limit of 1700 bytes" (KEY_BYTES_LIMIT, lib/app-spec.js), and it stopped the first build at the key, for the run that followed to make it.
+// limit of 1700 bytes" (KEY_BYTES_LIMIT, host/app-spec.js), and it stopped the first build at the key, for the run that followed to make it.
 //
 // Decided from the length the environment made of the column — 850 characters where it ignores the length asked of the table's create
 // (DEFAULT_PRIMARY_NAME_LENGTH), which is every byte a key may hold, the length asked where it keeps it — read with one typed request that selects MaxLength
@@ -2272,7 +2272,7 @@ async function keyMustWaitForShorterNameColumn({ provision, entity, logical, key
 // key is made as the key on any table the build found is, and the platform decides.
 //
 // That stop is retried when the step failed the way a build's retry rides out (a 429, a lock, a 503) and not otherwise: it is a halt
-// raised with the step's failure as its cause and the policy that failure gives (`retry: retryPolicyFor(…)`, lib/retry-policy.js), so the
+// raised with the step's failure as its cause and the policy that failure gives (`retry: retryPolicyFor(…)`, host/retry-policy.js), so the
 // build's check (isTransientHalt, build-model-app.js) judges the failure of the step — the status it carries (and the status the step
 // failed with, which the halt declares), the code of the service's answer, a reset, an explicit "never retry" — and never the halt's own
 // words or code. The retry then finds the length still owed (`owedLengths`), sets it, and asks for the key.
@@ -2289,7 +2289,7 @@ async function createWaitingKeys({ runner, sdk, provision }, waitingKeys, outcom
         ? `It ${room.provenTooLarge}`
         : `Set ${column} to ${asked} characters in Maker, or clear the cause above; running the build again may then create the key: ${room.condition}. ${room.uncertain} ${room.nextRun}`;
       // A halt, not an error with a code of its own: the build's retry takes an error's `code` for a refusal of that kind and reads nothing under it
-      // (lib/retry-policy.js), while a halt's code only names it. So the stop follows the step's failure, which it carries as its cause.
+      // (host/retry-policy.js), while a halt's code only names it. So the stop follows the step's failure, which it carries as its cause.
       const chain = causeChain(outcome.error);
       const status = chain.map((e) => e.statusCode || e.status).find(Boolean);
       const halt = new BuildHalt(

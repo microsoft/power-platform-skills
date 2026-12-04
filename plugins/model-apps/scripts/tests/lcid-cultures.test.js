@@ -1,5 +1,5 @@
 'use strict';
-// The LCID -> culture mapping the languages script reports with (lib/lcid-cultures.js).
+// The LCID -> culture mapping the languages script reports with (host/lcid-cultures.js).
 //
 // The SDK answers LCIDs only; the planner needs a culture code and a text direction for each, and a page keys its
 // translations and its `dir` on them. So the table must be exact where it answers, and silent where it does not: an
@@ -8,7 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const {
   CODES, RTL_LCIDS, cultureForLcid, languageName, describeLanguage, languageLine, describeEnvironmentLanguages,
-} = require('../lib/lcid-cultures.js');
+} = require('../host/lcid-cultures.js');
 
 // The languages Dataverse provisions, by LCID, as [MS-LCID] names them.
 // See: https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-lcid/70feba9f-294e-491e-b6eb-56532684c37f

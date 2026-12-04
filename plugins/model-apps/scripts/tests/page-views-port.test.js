@@ -1,6 +1,6 @@
 'use strict'; // @test area=genpage layer=unit kind=behaviour
 // The `pageViews` port (engine/ports/page-views.js), held to one contract (helpers/page-views-contract.js) on the Node host's set
-// (lib/typescript-views.js: the vendored compiler, read from the plugin's files) and on the in-memory one (helpers/memory-page-views.js:
+// (host/typescript-views.js: the vendored compiler, read from the plugin's files) and on the in-memory one (helpers/memory-page-views.js:
 // the engine's readers over a compiler handed in); the two answer alike; and every reader of the navigation oracle refuses, by name and
 // having asked nothing, options that hand in no page readers.
 
@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 
 const { PAGE_VIEWS_CASES, PAGES } = require('./helpers/page-views-contract.js');
 const { createMemoryPageViews } = require('./helpers/memory-page-views.js');
-const hostViews = require('../lib/typescript-views.js');
+const hostViews = require('../host/typescript-views.js');
 const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
 const resolver = require('../../engine/features/pages/pageref-resolver.js');
 const structure = require('../../engine/features/pages/page-structure.js');

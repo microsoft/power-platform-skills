@@ -226,7 +226,7 @@ test('neighbour: a reopen that reads the reserved row as absent creates it once,
 // then decides. A form stops with the id it sent and the draft kept, reading nothing (an unpublished form's read cannot prove the row
 // is the one sent); a view is read once at its id and adopted only when the read proves it exactly the view sent, else it stops the
 // same way. Either way exactly one create reached the organisation.
-// The build's own advice for a form whose create may stand (lib/push-outcome.js unansweredCreateHalt), whichever SDK worded the stop:
+// The build's own advice for a form whose create may stand (host/push-outcome.js unansweredCreateHalt), whichever SDK worded the stop:
 // the id it sent, that nothing was sent again, and the spec field that binds to that row — once on each line that tells the stop (the
 // command line says it at the form's step and again in its summary).
 const PIN_ADVICE = 'If it is your form, set `forms[].formId` to this ID and run the build again.';
@@ -628,7 +628,7 @@ test('neighbours: another view, a healthy build, a form and a declared view keep
 // sentence. Each control keeps the error as it came, so every rule the build had for it (a run again for a deadlock, a name that did not resolve, a create
 // proved never dispatched; a stop for a refusal) still applies. A 429 — whatever it carries — is final at the create, worded by what its sends proved.
 test('only an answer that says nothing of whether the create ran, at the ordinary create\'s own POST, is made final', () => {
-  const { unansweredCreateHalt } = require('../lib/push-outcome.js');
+  const { unansweredCreateHalt } = require('../host/push-outcome.js');
   const { ConnectionError } = require('../lib/maker-sdk.js');
   const { stampAnswerEvidence, markRowCreateFailure, rateLimitedCreate } = require('../../engine/transport/answer-evidence.js');
   const ID = '403fbe3d-1271-4358-9d6e-19aa3438ec94';

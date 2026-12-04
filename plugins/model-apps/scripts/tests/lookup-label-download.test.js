@@ -5,7 +5,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { readRelationships } = require('../download-model-app.js');
-const { lookupColumnsFor, validateAppSpec } = require('../lib/app-spec.js');
+const { lookupColumnsFor, validateAppSpec } = require('../host/app-spec.js');
 
 const label = (...pairs) => ({ LocalizedLabels: pairs.map(([LanguageCode, Label]) => ({ Label, LanguageCode })) });
 const rel = (o) => ({ IsCustomRelationship: true, ...o });

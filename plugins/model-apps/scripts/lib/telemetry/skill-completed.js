@@ -132,7 +132,7 @@ function createStepTally() {
 // DATAVERSE_HOST accepts them (GCC is the `crm9` region of the commercial family):
 //   https://learn.microsoft.com/power-platform/admin/new-datacenter-regions
 //   https://learn.microsoft.com/power-platform/admin/powerapps-us-government#power-apps-us-government-service-urls
-// lib/sdk-first.js connectivityCloudOf reads hosts too, but answers a different question (which route
+// host/sdk-first.js connectivityCloudOf reads hosts too, but answers a different question (which route
 // the SDK can take, so GCC is "Unsupported" there); this one must name every cloud a key exists for.
 // An unknown host returns "". The emitter never hands "" to the resolver for a run that had a target: with
 // no organization ID, "" reads as a signed-out PAC and routes to the public US default (resolver.js).

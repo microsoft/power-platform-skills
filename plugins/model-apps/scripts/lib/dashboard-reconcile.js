@@ -21,7 +21,7 @@ const {
   contract,
   recovery,
   expectedCreateBody,
-  reopen: { reopenedDraft(...args) { return require('./dashboard-create-reopen.js').reopenedDraft(...args); } },
+  reopen: { reopenedDraft(...args) { return require('../../engine/features/dashboards/dashboard-create-reopen.js').reopenedDraft(...args); } },
   makerSdk: { load: () => require('./maker-sdk.js') },
 });
 

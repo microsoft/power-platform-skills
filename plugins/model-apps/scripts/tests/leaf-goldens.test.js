@@ -20,6 +20,7 @@ const PLUGIN = path.resolve(__dirname, '..', '..');
 const FIXTURE = path.join(__dirname, 'fixtures', 'leaf-goldens.json');
 const MANIFESTS = [path.join(PLUGIN, '.plugin', 'plugin.json'), path.join(PLUGIN, '.claude-plugin', 'plugin.json')];
 const lib = (name) => require(`../lib/${name}.js`);
+const host = (name) => require(`../host/${name}.js`);
 
 // The library App Spec binding as it answers with a manifest that holds `version` (null: no readable manifest). The binding reads
 // the manifest through fs.readFileSync, looked up at call time, once per load, so it is loaded afresh with the read stubbed.
@@ -33,7 +34,7 @@ async function withManifest(run) {
     }
     return real.call(this, file, ...rest);
   };
-  const modulePath = require.resolve('../lib/app-spec.js');
+  const modulePath = require.resolve('../host/app-spec.js');
   const saved = require.cache[modulePath];
   try {
     return await run((version) => {
@@ -62,15 +63,15 @@ async function nodeProof() {
 async function nodeAnswers() {
   return {
     hash: V.hashVectors(require('../../engine/support/hash.js')),
-    contentHash: V.contentHashVectors(lib('content-hash')),
+    contentHash: V.contentHashVectors(host('content-hash')),
     appSpecVersions: await withManifest((hostFor) => V.appSpecVersionVectors(hostFor, require('../../engine/contract/app-spec.js'))),
-    commandState: V.commandStateVectors(lib('command-state-contract')),
+    commandState: V.commandStateVectors(host('command-state-contract')),
     aiProof: await nodeProof(),
-    cultures: V.cultureVectors(lib('lcid-cultures')),
+    cultures: V.cultureVectors(host('lcid-cultures')),
     featureFlags: V.featureFlagVectors(lib('feature-flags')),
     node: V.nodeVectors({
-      hash: require('../../engine/support/hash.js'), contentHash: lib('content-hash'), appSpec: lib('app-spec'), commandState: lib('command-state-contract'), featureFlags: lib('feature-flags'),
-      appComponents: lib('app-components'), aiAppSettings: lib('ai-app-settings'), lcidCultures: lib('lcid-cultures'),
+      hash: require('../../engine/support/hash.js'), contentHash: host('content-hash'), appSpec: host('app-spec'), commandState: host('command-state-contract'), featureFlags: lib('feature-flags'),
+      appComponents: host('app-components'), aiAppSettings: lib('ai-app-settings'), lcidCultures: host('lcid-cultures'),
     }),
   };
 }
@@ -93,10 +94,10 @@ if (process.argv.includes('--write')) {
   // The modules purified where they stand, loaded in a vm context with nothing of Node in it: a require of a Node built-in, or of a
   // file not handed in, is refused there and recorded.
   test('bare V8: hash and the culture table answer the goldens with nothing of Node', () => {
-    const roots = ['engine/support/hash.js', 'scripts/lib/lcid-cultures.js'];
+    const roots = ['engine/support/hash.js', 'scripts/host/lcid-cultures.js'];
     const realm = createBareRealm({ texts: moduleTexts(roots) });
     same('hash', realm.run(`(${V.hashVectors})`)(realm.require('engine/support/hash.js')));
-    same('cultures', realm.run(`(${V.cultureVectors})`)(realm.require('scripts/lib/lcid-cultures.js')));
+    same('cultures', realm.run(`(${V.cultureVectors})`)(realm.require('scripts/host/lcid-cultures.js')));
     assert.deepStrictEqual([...realm.refused], [], 'requires the realm refused (a reach for Node)');
     assert.deepStrictEqual(realm.injected, []);
   });
@@ -190,7 +191,7 @@ if (process.argv.includes('--write')) {
     for (const text of texts) {
       try { const u = new URL(text); table[text] = { protocol: u.protocol, hostname: u.hostname }; } catch { table[text] = null; }
     }
-    const nodeAnswers = texts.map((text) => lib('app-spec').isSafeHttpUrl(text));
+    const nodeAnswers = texts.map((text) => host('app-spec').isSafeHttpUrl(text));
     assert.ok(nodeAnswers.includes(true) && nodeAnswers.includes(false), 'the texts must hold both answers');
     const { realm, engine, trespass } = createHostedRealm({ entries: { appSpecHost: 'contract/app-spec-host.js' } });
     const answers = realm.evaluate(`(function (H, json, textsJson) {

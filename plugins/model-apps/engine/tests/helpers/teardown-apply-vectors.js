@@ -1,6 +1,6 @@
 'use strict';
 // Decision vectors of the teardown apply (deleteStep, KIND_HANDLERS, teardownHandlers: engine/teardown/apply.js, formerly
-// lib/sdk-teardown.js), as plain data. Teardown deletes in a user's environment, so what is pinned here is what a delete decides:
+// host/sdk-teardown.js), as plain data. Teardown deletes in a user's environment, so what is pinned here is what a delete decides:
 // for each kind's handler and each answer the platform gives to the delete of the SECOND of three rows (403, 404, 409, 412, 429,
 // 5xx, a cut connection, a timeout, a dependency refusal, a system-managed refusal, the last-main-form refusal, a lost transaction,
 // a fail-closed error), the SDK calls made in order, the waits asked for, which rows are counted deleted, absent or skipped, and

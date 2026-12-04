@@ -10,7 +10,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
-const { openJournal } = require('../lib/build-journal.js');
+const { openJournal } = require('../host/build-journal.js');
 const { assertPlainFileTarget } = require('../lib/safe-fs.js');
 const { main: downloadMain } = require('../download-model-app.js');
 const { runDownload } = require('./helpers/handed-sdk-download.js');
@@ -956,8 +956,8 @@ test('a folder at build-log.jsonl is the journal\'s best-effort case, not a refu
         },
       },
       // Offline: the real language resolution acquires a token for the environment.
-      './lib/entity-provision.js': {
-        ...require('../lib/entity-provision.js'),
+      './host/entity-provision.js': {
+        ...require('../host/entity-provision.js'),
         resolveAuthoringLanguage: async () => 1033,
       },
       ...engine.host().modules,

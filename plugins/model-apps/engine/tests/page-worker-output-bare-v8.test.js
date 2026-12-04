@@ -11,7 +11,7 @@ const path = require('node:path');
 const { loadBare } = require('./helpers/bare-vm.js');
 const { makeTempDir } = require('../../scripts/tests/helpers/temp-dirs.js');
 const entry = require('../../scripts/genpage-worker-output.js');
-const { guessedPageViews } = require('../../scripts/lib/typescript-views.js');
+const { guessedPageViews } = require('../../scripts/host/typescript-views.js');
 
 const GATE = 'features/pages/worker-output.js';
 const ROOT = '/work';

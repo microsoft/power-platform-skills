@@ -42,7 +42,7 @@ const heldUnsettled = (barrier, logical) => barrier.withheld().some((w) => (w.bl
 // A failed enrichment whose receipt leaves views in doubt stops naming them: the SDK's own stop (e.g. WORKSPACE_MANIFEST_NOT_RECORDED,
 // "enrichDefaultViews changed workspace files, but their manifest update could not be confirmed") names no view, and a maker cannot
 // tell which ones to review. The SDK's error is never changed (it may be frozen, or held elsewhere): it is the cause of a stop with
-// the same code, its words and the views', and `transient: false` (lib/retry-policy.js reads it), so the write in doubt is never
+// the same code, its words and the views', and `transient: false` (host/retry-policy.js reads it), so the write in doubt is never
 // sent again. With no view in doubt (always, on a bundle without the facts) the error is answered as it was.
 function namingUnsettled(err, ids) {
   if (!ids.length) return err;
@@ -55,7 +55,7 @@ function namingUnsettled(err, ids) {
  * Enrich `logical`'s default views. `run` carries the phase's context: { authorViewIds, barrier, defer, typed (the SDK answers typed
  * outcomes: engine/compat/push-result.js typedOutcomesOf, which a feature module does not require), recordOwed(logical, record),
  * marked(err) (the build's stop for a default view), managed() (null unless the table is routed: its managed publication),
- * publishOne(type, id, label) (the build's table publication of one artifact), requireSuccessfulPush (lib/push-outcome.js, the build's
+ * publishOne(type, id, label) (the build's table publication of one artifact), requireSuccessfulPush (host/push-outcome.js, the build's
  * stop for a push refused by value — handed in, as an engine module takes nothing from scripts/lib), holds (null, or the workspace's
  * record of held tables: { record(logical, ids) }, typed SDK only) }. Answers the ids of the views it updated.
  */

@@ -145,7 +145,7 @@ function productionFiles() {
 
 const label = (file) => path.relative(PLUGIN_ROOT, file).split(path.sep).join('/');
 
-// Each exit left unprotected, per file: how many, and the bound that makes it safe. The USAGE constants are at most 425 bytes (teardown's, in lib/teardown-arguments.js,
+// Each exit left unprotected, per file: how many, and the bound that makes it safe. The USAGE constants are at most 425 bytes (teardown's, in host/teardown-arguments.js,
 // the longest of either plugin, measured) and are the first thing the process writes, so an empty pipe takes them at once: a pipe takes at least 4 KiB
 // at once on either system, one page when Linux has shrunk it for a user over their pipe quota, and normally 64 KiB (Linux) or 16 KiB (macOS).
 const NOTHING = 'writes nothing before it ends';
@@ -171,7 +171,7 @@ const ALLOWED = {
   'scripts/host/node/exit-cleanup.js': [2, `ends the process on a signal and ${NOTHING}`],
   'scripts/lib/feature-flags.js': [2, 'the CLI\'s constant usage line, and "enabled" or "disabled"'],
   'scripts/lib/process-runner.js': [1, 'the synchronous tree call\'s helper writes its one JSON answer and exits only in that write\'s callback, once the answer is taken whole'],
-  'scripts/lib/teardown-arguments.js': [1, USAGE],
+  'scripts/host/teardown-arguments.js': [1, USAGE],
   'scripts/lib/telemetry/lib/emit-dispatcher.js': [1, `the detached dispatcher ${NOTHING}`],
   'scripts/lib/telemetry/lib/telemetry-config.js': [4, 'the shared telemetry library (shared/telemetry, copied into five plugins), which the telemetry skill runs without --plugin: constant sentences and the plugin\'s own name (about 1.2 KB measured), and the config folder\'s path once or twice; under the 4 KiB any pipe takes at once unless that path is over 1,400 characters'],
   'scripts/list-connections.js': [1, USAGE],
