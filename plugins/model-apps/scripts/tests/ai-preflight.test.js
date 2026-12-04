@@ -208,7 +208,7 @@ test('ai-preflight CLI reports all-enabled status without admin actions', async 
 // the feature's actual setting `NLGridSearchSetting` is "2" at ENVIRONMENT scope, so NL grid search
 // runs in every app on that org. Reporting it as disabled — and telling an admin to switch it on —
 // is wrong, and it is what this suite previously locked in.
-const { effectiveSettingValue, settingIsOn } = require('../lib/ai-app-settings.js');
+const { effectiveSettingValue, settingIsOn } = require('../host/ai-app-settings.js');
 
 test('a gate-off feature that is ON at environment scope reports as in effect, with no admin action', () => {
   const readiness = {
@@ -330,7 +330,7 @@ test('a platform-default value is reported as UNKNOWN, not as off', () => {
 
 test('a codec DISABLED value is off, not on', () => {
   // The bug this replaces: any non-zero value counted as on, so `1` (DISABLED) reported as enabled.
-  const { settingIsOn } = require('../lib/ai-app-settings.js');
+  const { settingIsOn } = require('../host/ai-app-settings.js');
   assert.strictEqual(settingIsOn('1', 'formFill'), false, "'1' is DISABLED for the form-fill family");
   assert.strictEqual(settingIsOn('2', 'formFill'), true, "'2' is ENABLED");
   assert.strictEqual(settingIsOn('0', 'formFill'), undefined, "'0' is the platform default, not off");
@@ -383,7 +383,7 @@ test('a readiness gate that IS the feature\u2019s own setting is read with the f
 });
 
 test('encodeAiFlags hands the SDK each setting\u2019s own value (AB#6714731)', () => {
-  const { encodeAiFlags, resolveAiFlags } = require('../lib/ai-app-settings.js');
+  const { encodeAiFlags, resolveAiFlags } = require('../host/ai-app-settings.js');
   // A default AI build: form fill, grid search and charts On; M365 left at its platform default.
   assert.deepStrictEqual(encodeAiFlags(resolveAiFlags({ ai: {} })), { formFill: '2', nlSearch: '2', nlChart: '2', m365: '0' });
   // Off differs by setting; an explicit integer is the caller's own value and passes through.
@@ -394,7 +394,7 @@ test('encodeAiFlags hands the SDK each setting\u2019s own value (AB#6714731)', (
 });
 
 test('sameSettingValue reads a Boolean spelling as the feature\u2019s own On/Off', () => {
-  const { sameSettingValue } = require('../lib/ai-app-settings.js');
+  const { sameSettingValue } = require('../host/ai-app-settings.js');
   assert.strictEqual(sameSettingValue('true', '2', 'nlSearch'), true);
   assert.strictEqual(sameSettingValue('true', '1', 'nlSearch'), false, "'1' is Off for grid search, so 'true' must not match it");
   assert.strictEqual(sameSettingValue('false', '1', 'm365'), true);

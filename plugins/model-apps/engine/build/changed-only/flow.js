@@ -30,7 +30,7 @@
 //   generations     the envelope's members that mint a generation from entropy (scripts/lib/apply-snapshot.js); its others are pure.
 //                   makeEnvelope(identity) takes a producer, so the host picks its maker before the identity is read, as before.
 //   annotateContentHashes            the spec's content hashes, over the app's source files (scripts/host/content-hash.js).
-//   assertConfigurationCreatesClear  the configuration create receipt guard, over the workspace's receipts (scripts/lib/configuration-create-guard.js).
+//   assertConfigurationCreatesClear  the configuration create receipt guard, over the workspace's receipts (scripts/host/configuration-create-guard.js).
 //   clock()         now, in milliseconds since the epoch: how long ago a running teardown was last seen.
 //   sleep(ms)       a blocking wait, between two attempts to invalidate a snapshot another writer holds the lease of.
 

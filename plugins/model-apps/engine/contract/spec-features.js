@@ -20,7 +20,7 @@
 //   object   — absent is unused; a plain object is used even when empty (the build reads `solution`, `app`, `appShell` and `design`
 //              as soon as they exist); any other present value is MALFORMED;
 //   ai       — absent or null is unused (the build reads `spec.ai` only when it is neither); any object, `{}` included, is used,
-//              because a present `ai` object turns the app's AI settings on (scripts/lib/ai-app-settings.js); any other value is
+//              because a present `ai` object turns the app's AI settings on (scripts/host/ai-app-settings.js); any other value is
 //              MALFORMED;
 //   rows     — `sampleData`, an object of row lists keyed by table: used when some table has a row; absent or no rows is unused; a
 //              value that is not an object, or a table whose value is not a list, is MALFORMED;

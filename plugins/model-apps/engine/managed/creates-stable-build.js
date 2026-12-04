@@ -1,7 +1,7 @@
 'use strict';
 // The build's side of stable create identities (`createIdentity: "stable-v1"`) for the two kinds this release routes through the
 // composite create port: declared views and declared charts. Loaded only when a spec sets the field (sdk-build.js requires its Node
-// binding, scripts/lib/creates-stable-build.js, lazily), so a spec without it loads nothing of this and sends the requests it always sent.
+// binding, scripts/host/creates-stable-build.js, lazily), so a spec without it loads nothing of this and sends the requests it always sent.
 //
 // What it hands the build, for the declared view and chart call sites only:
 //   port           the create port: a declared view or chart create (creates-catalog.js) is sent with its derived id through the

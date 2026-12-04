@@ -32,7 +32,7 @@ const { takePorts } = require('../support/required-ports.js');
 // A budget for the batches a teardown sends (the largest in the committed teardown recordings is under 20,000), not a limit
 // the service sets.
 const MAX_BATCH_TEXT = 8 * 1024 * 1024;
-// The most requests one batch may carry: the SDK's own bound on a change set (scripts/lib/managed-create-batch.js MAX_BATCH_PARTS),
+// The most requests one batch may carry: the SDK's own bound on a change set (scripts/host/managed-create-batch.js MAX_BATCH_PARTS),
 // which is the service's limit of 1,000 requests per batch
 // (https://learn.microsoft.com/power-apps/developer/data-platform/webapi/execute-batch-operations-using-web-api).
 const MAX_BATCH_PARTS = 1000;

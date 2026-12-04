@@ -136,7 +136,7 @@ const restoreDirect = async (org, store, spec, connections) => require('../host/
   sdk: await downloadSdk(org), spec, file: store, environment: org.origin, appUniqueName: APP, solutionUniqueName: SOLUTION, validate: () => ({ ok: true }),
   ...(connections ? { connections } : {}),
 });
-const reason = (code) => require('../lib/managed-restore-report.js').REASONS[code];
+const reason = (code) => require('../host/managed-restore-report.js').REASONS[code];
 
 test('environment variables: each proved definition is restored with its parent and labels, never a value, default, schema or secret; it rebuilds as no change and downloads again byte for byte', async () => {
   const { org, appDir, store } = await built();
@@ -430,7 +430,7 @@ test('connection references: one a page names whose connection is removed while 
   assert.deepEqual(direct.connectionReferences.withheld, []);
   // Why: the rebuild's page gate (configuration-build.js beforePages) passes the spec as downloaded, and stops it with the reference
   // declared, now that it has no connection.
-  const { createConfigurationRuntime } = require('../lib/configuration-build.js');
+  const { createConfigurationRuntime } = require('../host/configuration-build.js');
   const sdk = await downloadSdk(org);
   const gate = (s) => createConfigurationRuntime({ spec: s, sdk, appUniqueName: APP }).beforePages(s.pages);
   await gate(spec);

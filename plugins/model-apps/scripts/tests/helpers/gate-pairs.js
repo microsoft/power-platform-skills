@@ -64,7 +64,7 @@ const { canonicalJson } = require('../../../engine/contract/canonical.js');
 const { createCompatMakerSdkFactory } = require('../../../engine/compat/sdk-v1-over-v2.js');
 const { METHODS, OPTIONS_AT } = require('../../../engine/context/scope-lineage.js');
 const MCT = require('../../lib/managed-create-transport.js');
-const MCB = require('../../lib/managed-create-batch.js');
+const MCB = require('../../host/managed-create-batch.js');
 const { notStartedAnswer, dataverseErrorCode } = require('../../lib/managed-feature-contract.js');
 const { apiPath } = require('../../lib/workflow-effect-context.js');
 

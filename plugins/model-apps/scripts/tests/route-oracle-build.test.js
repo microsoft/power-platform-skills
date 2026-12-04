@@ -590,7 +590,7 @@ test('a page build creates, keeps and updates its page through the page backend,
 test('the declared form edit is published by the table publisher after the edit', { skip }, () => {
   const lines = linesOf('build', 'form-declared-edited');
   const [edit] = proveMarker(REACH.find((m) => m.id === 'form.declared.layout-edit'));
-  // While folding, the recording names the flush by its split ('<split:scripts/lib/managed-scope-publisher.js>#...'), so fold the engine path alike.
+  // While folding, the recording names the flush by its split ('<split:scripts/host/managed-scope-publisher.js>#...'), so fold the engine path alike.
   const flushAt = `${fold.foldPath('engine/managed/managed-scope-publisher.js')}#createManagedTablePublisher.flush`;
   const flush = [...new Map(lines.filter((l) => l.ev === 'reach' && l.at === flushAt).map((l) => [l.n, l])).keys()];
   const published = lines.filter((l, i) => i > edit.at && l.ev === 'send' && route(l) === 'POST /PublishXml' && (l.reach || []).some((n) => flush.includes(n)));

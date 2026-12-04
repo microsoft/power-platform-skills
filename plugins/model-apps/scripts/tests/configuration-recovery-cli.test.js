@@ -17,7 +17,7 @@ const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
 const A = require('../lib/configuration-artifacts.js');
 const P = require('../lib/configuration-create-plan.js');
 const S = require('../lib/configuration-create-state.js');
-const G = require('../lib/configuration-create-guard.js');
+const G = require('../host/configuration-create-guard.js');
 const { runRecoveryCommand, currentIntentOf } = require('../configuration-recovery.js');
 
 const SOL = 'ContosoSol';

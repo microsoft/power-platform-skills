@@ -42,13 +42,13 @@ const RELEASED = {
     'workflowLifecycleRunner', 'workflowPortBound'],
   'scripts/lib/rule-settlement.js': ['EDIT_REFUSED_REMEDY', 'PROOF_SCHEMA', 'compileRuleIntent', 'editsOf', 'isAvailabilityRefusal', 'isDeclaredRule', 'projectRule',
     'ruleKey', 'ruleShapeErrors', 'settleDeclaredRule', 'validateDeclaredRule', 'wholeBodyErrors'],
-  'scripts/lib/bpf-settlement.js': ['EDIT_REFUSED_REMEDY', 'PROOF_SCHEMA', 'bpfKey', 'editsOf', 'isDeclaredBpf', 'projectBpf', 'settleDeclaredBpf', 'structureErrors',
+  'scripts/host/bpf-settlement.js': ['EDIT_REFUSED_REMEDY', 'PROOF_SCHEMA', 'bpfKey', 'editsOf', 'isDeclaredBpf', 'projectBpf', 'settleDeclaredBpf', 'structureErrors',
     'validateDeclaredBpf', 'wholeBodyErrors'],
-  'scripts/lib/managed-scope-publisher.js': ['createManagedTablePublisher'],
+  'scripts/host/managed-scope-publisher.js': ['createManagedTablePublisher'],
   'scripts/lib/view-publication-recovery.js': ['visit'],
-  'scripts/lib/creates-stable-build.js': ['PROOF_SCHEMA', 'SHIPPED_KINDS', 'createStableCreates', 'stableIntents', 'stableViewIdentityFor'],
+  'scripts/host/creates-stable-build.js': ['PROOF_SCHEMA', 'SHIPPED_KINDS', 'createStableCreates', 'stableIntents', 'stableViewIdentityFor'],
   'engine/managed/managed-create-set-scope.js': ['CREATE_SET_FACET', 'MISMATCH', 'closeCreateSet', 'createSetFacets', 'createSetView', 'openCreateSet'],
-  'scripts/lib/managed-create-batch.js': ['MAX_BATCH_PARTS', 'ROLES', 'batchConfig', 'constituentFault', 'parseCustomApiChangeset', 'readChangesetAnswer'],
+  'scripts/host/managed-create-batch.js': ['MAX_BATCH_PARTS', 'ROLES', 'batchConfig', 'constituentFault', 'parseCustomApiChangeset', 'readChangesetAnswer'],
   'scripts/lib/managed-create-transport.js': ['MISMATCH', 'answerOf', 'composeWriteGates', 'createDeferredManagedCreateGate', 'inManagedCreateSet', 'managedCreateSetFacets',
     'runWithManagedCreateSet', 'sentProjection', 'withManagedCreateSetView'],
   'scripts/lib/managed-create-context.js': ['CODES', 'acceptSaved', 'buildRowPlan', 'classifyRecovery', 'createManagedCreateContext', 'defaultApprovalToken', 'expectedOf',
@@ -81,7 +81,7 @@ const RELEASED = {
   'scripts/lib/publication-permits.js': ['permitFacets', 'permitFor', 'permitRecord'],
   'scripts/lib/persona-restore.js': ['JOB_NAME', 'createPersonaProver'],
   'scripts/host/managed-fragments.js': ['FRAGMENTS_FORMAT', 'FRAGMENTS_KIND', 'fragmentsText', 'settleFragments', 'stubPersona', 'stubWebResource'],
-  'scripts/lib/declared-form-io.js': ['committedUnits', 'readLiveForm', 'readManagedFormFile', 'readVerifyManifest', 'restoreManagedForms'],
+  'scripts/host/declared-form-io.js': ['committedUnits', 'readLiveForm', 'readManagedFormFile', 'readVerifyManifest', 'restoreManagedForms'],
   'scripts/host/declared-view-io.js': ['restoreManagedViews', 'viewDeclarationFromLive'],
   'scripts/host/declared-chart-io.js': ['chartDeclarationFromLive', 'restoreManagedCharts'],
   'scripts/host/declared-dashboard-io.js': ['dashboardProofIssues', 'readLiveDashboard', 'restoreManagedDashboards', 'verifyDeclaredDashboard'],
@@ -127,13 +127,13 @@ const RELEASED = {
     'attachConfigurationCreateBridge', 'classifyCreateAcknowledgment', 'classifyNewRulePublicationAcknowledgment', 'configurationCreateBridgeOf',
     'createDefaultConfigurationWriter',
   ],
-  'scripts/lib/configuration-create-guard.js': [
+  'scripts/host/configuration-create-guard.js': [
     'acknowledgeQuarantines', 'assertConfigurationCreatesClear', 'assertTeardownClear', 'configurationWorkOf', 'createDeclarationsOf', 'toBuildHalt',
   ],
-  'scripts/lib/configuration-build.js': [
+  'scripts/host/configuration-build.js': [
     'carriedConfiguration', 'createConfigurationRuntime', 'createEngineConfigurationRuntime', 'namedByPages', 'sweepPendingConfiguration',
   ],
-  'scripts/lib/configuration-protected.js': [
+  'scripts/host/configuration-protected.js': [
     'API_EDIT_MESSAGE', 'EDIT_CODE', 'OPT_IN_CODE', 'RULE_EDIT_MESSAGE', 'configurationIdentityOf', 'createProtectedConfiguration', 'editVerdict',
     'optInObligations', 'pendingSweep', 'preflightProtectedConfiguration', 'protectedConfigurationPort', 'protectedVerifyPort', 'restoreProofOf', 'slotOf',
   ],
@@ -149,7 +149,7 @@ const RELEASED = {
 // Where the released module's export literal stops Node's CommonJS export detection part-way (a `name: (args) => ...` entry ends
 // it), an ES-module importer found only the names before that entry as named exports; it still finds exactly those.
 const LEXED = {
-  'scripts/lib/configuration-protected.js': [
+  'scripts/host/configuration-protected.js': [
     'API_EDIT_MESSAGE', 'EDIT_CODE', 'OPT_IN_CODE', 'RULE_EDIT_MESSAGE', 'configurationIdentityOf', 'editVerdict', 'optInObligations', 'pendingSweep',
     'preflightProtectedConfiguration',
   ],
@@ -207,13 +207,13 @@ const ORDER = {
     'attachConfigurationCreateBridge', 'configurationCreateBridgeOf', 'createDefaultConfigurationWriter', 'classifyCreateAcknowledgment',
     'classifyNewRulePublicationAcknowledgment',
   ],
-  'scripts/lib/configuration-create-guard.js': [
+  'scripts/host/configuration-create-guard.js': [
     'createDeclarationsOf', 'configurationWorkOf', 'assertConfigurationCreatesClear', 'acknowledgeQuarantines', 'assertTeardownClear', 'toBuildHalt',
   ],
-  'scripts/lib/configuration-build.js': [
+  'scripts/host/configuration-build.js': [
     'createConfigurationRuntime', 'createEngineConfigurationRuntime', 'carriedConfiguration', 'sweepPendingConfiguration', 'namedByPages',
   ],
-  'scripts/lib/configuration-protected.js': [
+  'scripts/host/configuration-protected.js': [
     'EDIT_CODE', 'OPT_IN_CODE', 'RULE_EDIT_MESSAGE', 'API_EDIT_MESSAGE', 'configurationIdentityOf', 'editVerdict', 'optInObligations', 'pendingSweep',
     'preflightProtectedConfiguration', 'protectedConfigurationPort', 'protectedVerifyPort', 'restoreProofOf', 'slotOf', 'createProtectedConfiguration',
   ],
@@ -256,7 +256,7 @@ const SHAPES = {
     ruleShapeErrors: '1/new/ruleShapeErrors', settleDeclaredRule: '1/call/settleDeclaredRule', validateDeclaredRule: '2/new/validateDeclaredRule',
     wholeBodyErrors: '2/new/wholeBodyErrors',
   },
-  'scripts/lib/bpf-settlement.js': {
+  'scripts/host/bpf-settlement.js': {
     EDIT_REFUSED_REMEDY: 'string', PROOF_SCHEMA: 'string', bpfKey: '1/call/bpfKey', editsOf: '2/new/editsOf', isDeclaredBpf: '1/call/isDeclaredBpf',
     projectBpf: '1/new/projectBpf', settleDeclaredBpf: '1/call/settleDeclaredBpf', structureErrors: '2/new/structureErrors',
     validateDeclaredBpf: '1/new/validateDeclaredBpf', wholeBodyErrors: '2/new/wholeBodyErrors',

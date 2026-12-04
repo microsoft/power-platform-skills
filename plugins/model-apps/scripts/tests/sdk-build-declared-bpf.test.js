@@ -35,7 +35,7 @@ const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundl
 const { buildModelApp, authorizationKeys } = require('./helpers/build-host-for-test.js');
 const { readerFor, isolatedReaderFor } = require('../verify-model-app.js');
 const { verifySpec } = require('../host/verify-spec.js');
-const { readVerifyManifest } = require('../lib/declared-form-io.js');
+const { readVerifyManifest } = require('../host/declared-form-io.js');
 const { storeFileName } = require('../lib/managed-bindings.js');
 const { environmentFingerprint } = require('../lib/page-ownership-records.js');
 
@@ -375,7 +375,7 @@ test('a stored flow change still waiting to be proved after its declaration left
 
 test('a settled flow whose stored backing table the settlement does not answer has it read by id, and one that cannot be read stops the run unmapped', async () => {
   await withBpf(true, async () => {
-    const settlement = require('../lib/bpf-settlement.js');
+    const settlement = require('../host/bpf-settlement.js');
     const real = settlement.settleDeclaredBpf;
     settlement.settleDeclaredBpf = async (args) => ({ ...(await real(args)), uniqueName: null });
     try {

@@ -1,6 +1,6 @@
 'use strict';
 // The pure half of the per-app AI feature contract: what a spec asks for, the exact flag set a build writes and verify reconciles,
-// how each value is spelled and judged, and how long a proof waits. scripts/lib/ai-app-settings.js re-exports every name here and
+// how each value is spelled and judged, and how long a proof waits. scripts/host/ai-app-settings.js re-exports every name here and
 // adds the reads that need an environment.
 
 // The PER-APP setting each AI feature writes — mirrors the SDK's internal `APP_SETTING` map (in the

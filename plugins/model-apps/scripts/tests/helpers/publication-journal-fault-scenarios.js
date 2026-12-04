@@ -21,7 +21,7 @@ const { environmentFingerprint } = require('../../lib/page-ownership-records.js'
 const { acquireLease, releaseLease } = require('../../lib/apply-snapshot-store.js');
 const { ownerStamp } = require('../../lib/process-owner.js');
 const { createTablePublication } = require('../../host/sdk-build.js');
-const { createManagedTablePublisher } = require('../../lib/managed-scope-publisher.js');
+const { createManagedTablePublisher } = require('../../host/managed-scope-publisher.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const APP = 'contoso_app';

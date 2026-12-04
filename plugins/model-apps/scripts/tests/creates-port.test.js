@@ -476,7 +476,7 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   assert.equal(fs.readFileSync(path.resolve(SCRIPTS, 'lib', bridgeRequires[0]), 'utf8').match(/require\(/g), null, 'the bridge requires nothing');
   // The runtime's Node binding hands each create module as a supplier (required when called, once each); its rules call the writer,
   // state and plan suppliers only in createUnitsFor, and the recovery supplier only behind the create capability.
-  const runtime = fs.readFileSync(path.join(SCRIPTS, 'lib', 'configuration-build.js'), 'utf8');
+  const runtime = fs.readFileSync(path.join(SCRIPTS, 'host', 'configuration-build.js'), 'utf8');
   const runtimeRules = fs.readFileSync(path.join(SCRIPTS, '..', 'engine', 'features', 'configuration', 'configuration-build.js'), 'utf8');
   const unitsFactory = runtimeRules.slice(runtimeRules.indexOf('function createUnitsFor('), runtimeRules.indexOf('function createDeclarationsOf('));
   for (const [m, port] of [['configuration-create-writer', 'createWriter'], ['configuration-create-state', 'createState'], ['configuration-create-plan', 'createPlan']]) {
@@ -494,7 +494,7 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   }
   // The receipt guard: one lazy supplier per receipt module in its Node binding, and one accessor per supplier in its rules, reached
   // only past the no-evidence fast path of each guard (the ports an entry takes first are only checked, never called).
-  const guard = fs.readFileSync(path.join(SCRIPTS, 'lib', 'configuration-create-guard.js'), 'utf8');
+  const guard = fs.readFileSync(path.join(SCRIPTS, 'host', 'configuration-create-guard.js'), 'utf8');
   const guardRules = fs.readFileSync(path.join(SCRIPTS, '..', 'engine', 'features', 'configuration', 'configuration-create-guard.js'), 'utf8');
   assert.match(guard, /^ {2}createRecovery: \(\) => require\('\.\/configuration-create-recovery\.js'\),$/m);
   assert.match(guard, /^ {2}createState: \(\) => require\('\.\/configuration-create-state\.js'\),$/m);

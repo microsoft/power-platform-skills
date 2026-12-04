@@ -433,7 +433,7 @@ test('a reference a page names is restored only when the connections prove it bo
   const referenceRows = () => JSON.stringify([...org.rowsOf('connectionreferences').values()].map((r) => r.data));
   const rowsBefore = referenceRows();
   const fromDownload = org.mark();
-  const reason = require('../lib/managed-restore-report.js').REASONS['page-unready'];
+  const reason = require('../host/managed-restore-report.js').REASONS['page-unready'];
   const left = (dl) => dl.payload.managedConnectionReferences.omitted.map((o) => [o.key, o.code, o.reason]);
 
   // The connection is there and is one of the reference's connector: restored, and its rebuild writes the page through the gate.

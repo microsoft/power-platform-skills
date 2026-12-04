@@ -683,7 +683,7 @@ const GATE_FILES = [
   'engine/managed/workflow-effect-context.js', 'scripts/lib/workflow-effect-context.js',
   'engine/features/app/app-theme-reads.js', 'scripts/lib/app-theme-reads.js',
   'engine/managed/managed-feature-contract.js', 'scripts/lib/managed-feature-contract.js',
-  'scripts/lib/creates-stable-build.js', 'scripts/lib/managed-create-transport.js',
+  'scripts/host/creates-stable-build.js', 'scripts/lib/managed-create-transport.js',
   'engine/gates/publication-barrier.js', 'scripts/lib/publication-barrier.js', 'scripts/lib/publication-pin-screen-ports.js', 'scripts/lib/withhold-all-batch-ports.js',
   'engine/build/apply-lease-ports.js', 'engine/build/apply-root-leases.js', 'scripts/host/build-root-leases.js', 'scripts/host/build-write-parts.js', 'scripts/host/engine-build-parts.js',
 ];

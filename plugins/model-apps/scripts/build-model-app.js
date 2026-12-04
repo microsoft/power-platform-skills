@@ -80,7 +80,7 @@ const { isDeclaredWebResource } = require('../engine/features/web-resources/web-
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 // The lease one apply of an app holds for the whole of its work in the workspace (host/app-operation-lease.js). The binding-group openers are handed the one writer port they read (engine/ports/writer.js leases.workspaceOf), the lease binding's own function, rather than the whole Node writer ports (host/sdk-build.js nodeWriterPorts): a sample-data run (data.plan, data.add) opens the binding store and never ran the build facade (op-closure.test.js). On these two lines so that no line after them moves.
 const { withAppBuildLease, applyWorkspaceOf } = require('./host/app-operation-lease.js'); const OPENER_PORTS = Object.freeze({ leases: Object.freeze({ workspaceOf: applyWorkspaceOf }) });
-const { assertConfigurationCreatesClear, acknowledgeQuarantines } = require('./lib/configuration-create-guard.js');
+const { assertConfigurationCreatesClear, acknowledgeQuarantines } = require('./host/configuration-create-guard.js');
 // A member of a host this entry hands the engine: calls the entry's own binding bare, with the caller's arguments, at each call.
 const bare = (fn) => (...args) => fn(...args);
 // The dry run's half of this command (engine/build/plan-run.js and plan-body.js) and the Node ports it reads this machine through.
@@ -90,7 +90,7 @@ const { nodePlanOver, applyHostOver, applyPortsOver } = require('./host/build-ap
 const { runPlanCommand } = lazyFunctions(() => require('../engine/build/plan-run.js'));
 const { planBody } = lazyFunctions(() => require('../engine/build/plan-body.js'));
 const { publicationRiskApproval } = lazyFunctions(() => require('./lib/managed-bindings.js'));
-const { readVerifyManifest } = lazyFunctions(() => require('./lib/declared-form-io.js'));
+const { readVerifyManifest } = lazyFunctions(() => require('./host/declared-form-io.js'));
 const { emitSkillCompleted, createStepTally } = lazyFunctions(() => require('./lib/telemetry/skill-completed.js'));
 const { createNodeEngine, rethrow } = require('./host/engine-node-core.js');
 const { buildHostOf } = require('../engine/build/host-select.js');

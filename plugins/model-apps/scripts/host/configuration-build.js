@@ -11,9 +11,9 @@
 //   parseUrl       new URL(produce()), the global read before its argument is produced, as the module read it
 // This module never requires sdk-build.js (that would be a cycle: sdk-build requires this).
 // The exports are written out by name, so the shape a caller of this path reads is the one it always was.
-const C = require('./configuration-artifacts.js');
-const { BuildHalt } = require('../host/entity-provision.js');
-const { RETRY } = require('../host/retry-policy.js');
+const C = require('../lib/configuration-artifacts.js');
+const { BuildHalt } = require('./entity-provision.js');
+const { RETRY } = require('./retry-policy.js');
 const { createConfigurationBuild } = require('../../engine/features/configuration/configuration-build.js');
 
 const {
@@ -22,11 +22,11 @@ const {
   artifacts: C,
   BuildHalt,
   RETRY,
-  createWriter: () => require('./configuration-create-writer.js'),
-  createState: () => require('./configuration-create-state.js'),
-  createPlan: () => require('./configuration-create-plan.js'),
-  bodyCreates: () => require('./configuration-body-creates.js'),
-  createRecovery: () => require('./configuration-create-recovery.js'),
+  createWriter: () => require('../lib/configuration-create-writer.js'),
+  createState: () => require('../lib/configuration-create-state.js'),
+  createPlan: () => require('../lib/configuration-create-plan.js'),
+  bodyCreates: () => require('../lib/configuration-body-creates.js'),
+  createRecovery: () => require('../lib/configuration-create-recovery.js'),
   parseUrl: (produce) => new URL(produce()),
 });
 

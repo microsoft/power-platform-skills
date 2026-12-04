@@ -15,7 +15,7 @@ const assert = require('node:assert/strict');
 const { ORIGIN } = require('./helpers/command-state-org.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { openManagedContext } = require('../lib/managed-bindings.js');
-const { createManagedTablePublisher } = require('../lib/managed-scope-publisher.js');
+const { createManagedTablePublisher } = require('../host/managed-scope-publisher.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { transferRequestScope } = require('../../engine/context/request-scope.js');
 

@@ -101,7 +101,7 @@ const READERS = [
   'scripts/verify-model-app.js',
   'scripts/host/sdk-teardown.js',
   'scripts/lib/rule-settlement.js',
-  'scripts/lib/bpf-settlement.js',
+  'scripts/host/bpf-settlement.js',
   'engine/features/app/persona-restore.js',
 ];
 

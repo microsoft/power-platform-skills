@@ -70,12 +70,12 @@ const { reconcileDeclaredForm } = require('../lib/form-layout-reconcile.js');
 require('./genpage-sdk.js');
 // Taken where the writer's retained paths take them too (build-writer/taken-at-load.js): the first to load decides for the process.
 const { takeAtLoad } = require('./build-writer/taken-at-load.js');
-const assertConfigurationCreatesClear = takeAtLoad('assertConfigurationCreatesClear', require('../lib/configuration-create-guard.js').assertConfigurationCreatesClear);
+const assertConfigurationCreatesClear = takeAtLoad('assertConfigurationCreatesClear', require('./configuration-create-guard.js').assertConfigurationCreatesClear);
 require('../lib/publication-barrier.js');
 require('./command-state-run.js');
-require('../lib/ai-app-settings.js');
+require('./ai-app-settings.js');
 // Its members by name (protected-operation-seam.test.js: a requirer that keeps the whole module could reach its entry unnamed).
-const { createConfigurationRuntime: runtimeAtLoad, sweepPendingConfiguration: sweepAtLoad } = require('../lib/configuration-build.js');
+const { createConfigurationRuntime: runtimeAtLoad, sweepPendingConfiguration: sweepAtLoad } = require('./configuration-build.js');
 const createConfigurationRuntime = takeAtLoad('createConfigurationRuntime', runtimeAtLoad);
 const sweepPendingConfiguration = takeAtLoad('sweepPendingConfiguration', sweepAtLoad);
 const { runSdkBuild } = require('../../engine/build/writer/entry.js');
@@ -127,12 +127,12 @@ const nodeWriterDefaults = Object.freeze({
   // did: a bare function (`this` undefined) where the part destructured it, a method of its module where the part called it there.
   managedContract: Object.freeze({
     confirmUncertainPublication: (...args) => { const confirmUncertainPublication = require('../lib/managed-feature-contract.js').confirmUncertainPublication; return confirmUncertainPublication(...args); },
-    createManagedTablePublisher: (...args) => require('../lib/managed-scope-publisher.js').createManagedTablePublisher(...args),
+    createManagedTablePublisher: (...args) => require('./managed-scope-publisher.js').createManagedTablePublisher(...args),
   }),
   formSettlement: Object.freeze({ reconcileDeclaredForm: bare(reconcileDeclaredForm) }),
   workflowSettlement: Object.freeze({
     settleDeclaredRule: (...args) => { const settleDeclaredRule = require('../lib/rule-settlement.js').settleDeclaredRule; return settleDeclaredRule(...args); },
-    settleDeclaredBpf: (...args) => { const settleDeclaredBpf = require('../lib/bpf-settlement.js').settleDeclaredBpf; return settleDeclaredBpf(...args); },
+    settleDeclaredBpf: (...args) => { const settleDeclaredBpf = require('./bpf-settlement.js').settleDeclaredBpf; return settleDeclaredBpf(...args); },
   }),
   dashboardSettlement: Object.freeze({
     openPlainDashboardPublication: bare(openPlainDashboardPublication),
@@ -146,7 +146,7 @@ const nodeWriterDefaults = Object.freeze({
   stableCreates: Object.freeze({
     createStableCreates: (...args) => {
       let createStableCreates;
-      try { createStableCreates = require('../lib/creates-stable-build.js').createStableCreates; } catch (err) { throw loadFailure(err); }
+      try { createStableCreates = require('./creates-stable-build.js').createStableCreates; } catch (err) { throw loadFailure(err); }
       return createStableCreates(...args);
     },
   }),
@@ -158,10 +158,10 @@ const nodeWriterDefaults = Object.freeze({
   // and takes no data from that module (op-closure.test.js).
   configuration: Object.freeze({
     assertCreatesClear: bare(assertConfigurationCreatesClear),
-    protectedConfigurationFor: (...args) => require('../lib/managed-create-context.js').protectedConfigurationFor(...args, () => { const notFoundCode = require('../lib/configuration-create-bindings.js').NOT_FOUND_CODE; const { createProtectedConfiguration } = require('../lib/configuration-protected.js'); return { notFoundCode, createProtectedConfiguration }; }),
+    protectedConfigurationFor: (...args) => require('../lib/managed-create-context.js').protectedConfigurationFor(...args, () => { const notFoundCode = require('../lib/configuration-create-bindings.js').NOT_FOUND_CODE; const { createProtectedConfiguration } = require('./configuration-protected.js'); return { notFoundCode, createProtectedConfiguration }; }),
     createConfigurationRuntime: bare(createConfigurationRuntime),
     sweepPendingConfiguration: bare(sweepPendingConfiguration),
-    carriedConfiguration: (...args) => { const { carriedConfiguration } = require('../lib/configuration-build.js'); return carriedConfiguration(...args); },
+    carriedConfiguration: (...args) => { const { carriedConfiguration } = require('./configuration-build.js'); return carriedConfiguration(...args); },
   }),
   provisioning: Object.freeze({ provisionSolution: bare(provisionSolution) }),
   // The run required the recovery where it used it; the module makes its visit over the process's one managed feature contract when it

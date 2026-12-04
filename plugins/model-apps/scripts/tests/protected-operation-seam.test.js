@@ -14,7 +14,7 @@ const { API, configSpec, configHarness, withContext, configPass, shapeOf, savedU
 const { withManagedCreateSetView } = require('../lib/managed-create-transport.js');
 const { sendingIn } = require('./helpers/sdk-views.js');
 const { protectedOperationSeam, protectedLeasePort } = require('../lib/configuration-protected-sets.js');
-const { createEngineConfigurationRuntime } = require('../lib/configuration-build.js');
+const { createEngineConfigurationRuntime } = require('../host/configuration-build.js');
 const { checkedRunOf } = require('../lib/managed-checked-run.js');
 
 const ADDS_A_CHILD = { ...API, description: 'Adds two numbers', requestParameters: [...API.requestParameters, { uniqueName: 'B', type: 'string' }] };
@@ -336,7 +336,7 @@ test('lease bindings of any other shape are refused typed as the port is made, w
 });
 
 test('the module\'s exported port maker takes one argument: lease bindings handed beside it are ignored, so only the sealed accessor makes a lease\'s port', async () => {
-  const P = require('../lib/configuration-protected.js');
+  const P = require('../host/configuration-protected.js');
   const h = await configHarness();
   const ctxPort = portOver();
   const later = withContext(h, ctxPort.make);
@@ -640,7 +640,7 @@ test('only the protected configuration step and the root\'s create drivers name 
   const hookup = ['scripts/host/build-protected-hookup.js', 'engine/build/apply-protected-hookup.js'];
   const leases = ['scripts/host/build-root-leases.js', 'engine/build/apply-root-leases.js'];
   // The protected configuration step's rules, and its Node binding, which hands them the seam's functions.
-  const step = ['scripts/lib/configuration-protected.js', 'engine/features/configuration/configuration-protected.js'];
+  const step = ['scripts/host/configuration-protected.js', 'engine/features/configuration/configuration-protected.js'];
   const allowed = new Set([seam, rules, ...step, drivers, driversRules]);
   assert.deepEqual(found.protectedLeasePort.filter((f) => !allowed.has(f)), [], found.protectedLeasePort.join(','));
   assert.deepEqual(found.sealLeasePorts.sort(), [rules, seam, ...step].sort());
@@ -656,7 +656,7 @@ test('only the protected configuration step and the root\'s create drivers name 
 // other requirer of the module takes named members it lists, so a name scan sees every reach.
 test('only the configuration runtime\'s own module and the root\'s create drivers name the engine\'s configuration entry; every other requirer takes listed members', () => {
   const root = path.join(__dirname, '..', '..');
-  const own = 'scripts/lib/configuration-build.js';
+  const own = 'scripts/host/configuration-build.js';
   const allowed = new Set([own, 'engine/features/configuration/configuration-build.js', 'scripts/host/build-create-drivers.js']);
   const naming = [];
   const whole = [];
@@ -682,7 +682,7 @@ test('only the protected configuration step requires the seam\'s and the checked
   // The create drivers' and the hookup cell's rules (made over a host by the Node binding at each path the plugin always loaded) name the
   // seam and the checked run in their prose and as host ports only: they require neither, and are handed the checked run's brand.
   const ruleFiles = ['engine/build/apply-create-drivers.js', 'engine/build/apply-protected-hookup.js'];
-  const allowed = new Set(['scripts/lib/configuration-protected.js', 'engine/features/configuration/configuration-protected.js', 'scripts/host/build-create-drivers.js', 'scripts/host/build-protected-hookup.js', ...ruleFiles]);
+  const allowed = new Set(['scripts/host/configuration-protected.js', 'engine/features/configuration/configuration-protected.js', 'scripts/host/build-create-drivers.js', 'scripts/host/build-protected-hookup.js', ...ruleFiles]);
   const found = [];
   const runModule = [];
   const checked = [];
@@ -708,7 +708,7 @@ test('only the protected configuration step requires the seam\'s and the checked
   allowed.add(rules);
   for (const file of ruleFiles) assert.doesNotMatch(fs.readFileSync(path.join(root, file), 'utf8'), /require\([^)]*(?:managed-checked-run|configuration-protected-sets)/, file);
   assert.deepEqual(found.filter((f) => f !== seam && !allowed.has(f)), [], found.join(','));
-  assert.ok(found.includes('scripts/lib/configuration-protected.js'));
+  assert.ok(found.includes('scripts/host/configuration-protected.js'));
   assert.deepEqual(runModule.filter((f) => f !== home && f !== sealer && f !== seam && !allowed.has(f)), [], runModule.join(','));
   const sealerText = fs.readFileSync(path.join(root, sealer), 'utf8');
   assert.deepEqual(sealerText.match(/managed-checked-run/g), ['managed-checked-run'], 'the context\'s module names the checked run\'s module once');

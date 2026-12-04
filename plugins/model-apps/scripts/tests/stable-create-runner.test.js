@@ -33,7 +33,7 @@ const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
 const { runSdkBuild, createEngineEntry } = require('../host/sdk-build.js');
 const { runManagedFeature, createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
-const { createStableCreates } = require('../lib/creates-stable-build.js');
+const { createStableCreates } = require('../host/creates-stable-build.js');
 const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 const { gatedClient } = require('./helpers/gated-fake-client.js');
@@ -121,7 +121,7 @@ function standIn(membership) {
 // follows, a test sets `handedPort` and the stable adapter the build makes is handed it as the root will. A creation port has the
 // lease's shape: `run({kind, key, id}, work)`, its `work` handed a frozen child of exactly `materialised` (the adapter's own pin of
 // the request to its draft) and `pushArtifact` (the build's SDK push); `runs` keeps each target.
-const stableModule = require('../lib/creates-stable-build.js');
+const stableModule = require('../host/creates-stable-build.js');
 let made = null;
 let handedPort = null;
 // The adapter runs each create scoped (runScoped): its own `materialised` is handed to that create's work, never found in an

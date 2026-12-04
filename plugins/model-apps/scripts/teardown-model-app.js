@@ -29,7 +29,7 @@ const { checkPageOwnershipClearable } = require('./lib/page-ownership-records.js
 const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { withAppBuildLease } = require('./host/app-operation-lease.js');
-const { assertTeardownClear } = lazyFunctions(() => require('./lib/configuration-create-guard.js'));
+const { assertTeardownClear } = lazyFunctions(() => require('./host/configuration-create-guard.js'));
 const { applyOnEngine } = require('./host/teardown-apply-end.js');
 const { TEARDOWN_FLAGS, teardownArguments } = require('./host/teardown-arguments.js');
 // The teardown itself is the engine's app.teardown (engine/operations/app-teardown.js), run over this machine's ports

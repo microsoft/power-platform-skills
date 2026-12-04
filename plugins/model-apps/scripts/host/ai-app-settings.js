@@ -7,7 +7,7 @@
 // that replaces the global timer still sees each wait. It comes from that key's module alone: the composed factory
 // (scripts/host/node/ports.js) would hand this module the state-lock ports too, which no reader of it uses.
 const engine = require('../../engine/features/app/ai-app-settings.js');
-const { wait } = require('../host/node/ports/wait.js').waitPort();
+const { wait } = require('./node/ports/wait.js').waitPort();
 
 module.exports = {
   ...engine,

@@ -6652,7 +6652,7 @@ test('ai-features phase: a row still absent after the same three reads --verify 
 });
 
 test('the override proof budget is one value for the build and --verify, with the one pair of test seams both take', () => {
-  const { AI_PROOF_BUDGET, proofBudget } = require('../lib/ai-app-settings.js');
+  const { AI_PROOF_BUDGET, proofBudget } = require('../host/ai-app-settings.js');
   assert.deepStrictEqual({ ...AI_PROOF_BUDGET }, { attempts: 3, delayMs: 500 });
   assert.ok(Object.isFrozen(AI_PROOF_BUDGET), 'neither caller can change what the other waits for');
   assert.deepStrictEqual(proofBudget(), { attempts: 3, delayMs: 500 });

@@ -143,6 +143,46 @@
     [
       "scripts/lib/genpage-sdk.js",
       "scripts/host/genpage-sdk.js"
+    ],
+    [
+      "scripts/lib/ai-app-settings.js",
+      "scripts/host/ai-app-settings.js"
+    ],
+    [
+      "scripts/lib/bpf-settlement.js",
+      "scripts/host/bpf-settlement.js"
+    ],
+    [
+      "scripts/lib/configuration-build.js",
+      "scripts/host/configuration-build.js"
+    ],
+    [
+      "scripts/lib/configuration-create-guard.js",
+      "scripts/host/configuration-create-guard.js"
+    ],
+    [
+      "scripts/lib/configuration-protected.js",
+      "scripts/host/configuration-protected.js"
+    ],
+    [
+      "scripts/lib/creates-stable-build.js",
+      "scripts/host/creates-stable-build.js"
+    ],
+    [
+      "scripts/lib/declared-form-io.js",
+      "scripts/host/declared-form-io.js"
+    ],
+    [
+      "scripts/lib/managed-create-batch.js",
+      "scripts/host/managed-create-batch.js"
+    ],
+    [
+      "scripts/lib/managed-restore-report.js",
+      "scripts/host/managed-restore-report.js"
+    ],
+    [
+      "scripts/lib/managed-scope-publisher.js",
+      "scripts/host/managed-scope-publisher.js"
     ]
   ]
 }

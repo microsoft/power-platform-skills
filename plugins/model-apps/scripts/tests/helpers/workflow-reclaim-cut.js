@@ -34,7 +34,7 @@ const { createAttemptSendObserver, runManagedFeature } = require('../../lib/mana
 const { createDeferredWorkflowGate } = require('../../lib/deferred-workflow-gate.js');
 const { runSdkBuild, openBuildBindingGroups, createEngineEntry } = require('../../host/sdk-build.js');
 const rules = require('../../lib/rule-settlement.js');
-const flows = require('../../lib/bpf-settlement.js');
+const flows = require('../../host/bpf-settlement.js');
 const RULE = {
   entity: 'new_ticket', name: 'Hide notes when closed', reconcile: 'declared',
   conditions: [{ key: 'closed', field: 'new_status', operator: 'Equals', value: '100000001', dataType: 'Picklist' }],

@@ -19,14 +19,14 @@ const { createDeferredManagedCreateGate } = require('../lib/managed-create-trans
 const { createManagedCreateContext } = require('../lib/managed-create-context.js');
 const { openManagedBindings, managedManifestView, storeFileName } = require('../lib/managed-bindings.js');
 const { readerFor } = require('../verify-model-app.js');
-const { createConfigurationRuntime } = require('../lib/configuration-build.js');
+const { createConfigurationRuntime } = require('../host/configuration-build.js');
 const { readDeploymentBindings, configurationAuthorizationKeys, authorizeFlags, configurationHaltMessage } = require('../lib/configuration-artifacts.js');
 const C = require('../lib/configuration-artifacts.js');
 const { runSdkBuild } = require('../host/sdk-build.js');
 const { STAGES } = require('../../engine/support/stages.js');
 const { RETRY } = require('../host/retry-policy.js');
 const B = require('../lib/configuration-create-bindings.js');
-const P = require('../lib/configuration-protected.js');
+const P = require('../host/configuration-protected.js');
 const { attachConfigurationCreateBridge } = require('../lib/configuration-create-writer.js');
 
 const SOL = 'ContosoSol';
@@ -2856,7 +2856,7 @@ test('a resumed variable value opens its captured configuration scope before the
       try { return measureCall(mark, real, receiver, args); } catch (seen) { thrown = seen; throw seen; }
     },
   });
-  const protectedModule = fresh(require.resolve('../lib/configuration-protected.js'));
+  const protectedModule = fresh(require.resolve('../host/configuration-protected.js'));
   opener.replace();
   const send = B.postPlannedVariableValue;
   t.mock.method(B, 'postPlannedVariableValue', function (...args) {

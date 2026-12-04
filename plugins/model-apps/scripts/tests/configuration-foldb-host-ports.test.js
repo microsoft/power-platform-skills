@@ -74,7 +74,7 @@ const MODULES = {
   'declared-configuration-io': {
     make: createDeclaredConfigurationIo,
     made: () => ({
-      readManagedFormFile: fn(), bindings: require('../lib/configuration-create-bindings.js'), protectedConfiguration: require('../lib/configuration-protected.js'),
+      readManagedFormFile: fn(), bindings: require('../lib/configuration-create-bindings.js'), protectedConfiguration: require('../host/configuration-protected.js'),
       omission: fn(), compareVersions: fn(), isPluginVersion: fn(), namedByPages: fn(), connectionInventory: fn(), pagesStatingBindings: fn(),
     }),
     onUse: [],
@@ -150,7 +150,7 @@ test('protected configuration\'s port takes one argument: a second one is ignore
   const leases = [];
   const host = { ...MODULES['configuration-protected'].made(), wait: fn(), copyMemory: fn(), leaseBindingsOf: (given) => { leases.push(given); return given; } };
   const forged = { configurationPort: { claimValue: fn(), valueWrite: fn() }, managedPort: { set: fn() } };
-  for (const surface of [createConfigurationProtected(host), require('../lib/configuration-protected.js')]) {
+  for (const surface of [createConfigurationProtected(host), require('../host/configuration-protected.js')]) {
     const port = surface.protectedConfigurationPort;
     assert.equal(port.length, 1);
     assert.equal(typeof port({}, 'not bindings'), 'object', 'a second argument that is no lease is not refused: it is not read');
@@ -161,7 +161,7 @@ test('protected configuration\'s port takes one argument: a second one is ignore
 });
 
 test('an entry called with no options fails as it always did once its members are taken', async () => {
-  const lib = require('../lib/configuration-protected.js');
+  const lib = require('../host/configuration-protected.js');
   const textOf = async (call) => { try { await call(); } catch (e) { return `${e.name}: ${e.message}`; } return 'no error'; };
   assert.equal(await textOf(() => lib.preflightProtectedConfiguration()), 'TypeError: Cannot destructure property \'spec\' of \'undefined\' as it is undefined.');
   assert.equal(await textOf(() => lib.protectedConfigurationPort()), 'TypeError: Cannot destructure property \'spec\' of \'undefined\' as it is undefined.');

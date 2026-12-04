@@ -14,7 +14,7 @@ const { runSdkBuild } = require('../host/sdk-build.js');
 const { validateAppSpec, CREATE_IDENTITY_STABLE } = require('../host/app-spec.js');
 const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
 const { ACTIVATION_VALUE } = require('../../engine/contract/creates-identity.js');
-const { createStableCreates, stableViewIdentityFor } = require('../lib/creates-stable-build.js');
+const { createStableCreates, stableViewIdentityFor } = require('../host/creates-stable-build.js');
 const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
 const { openManagedBindings, openManagedContext, readManagedManifest, PREFIX } = require('../lib/managed-bindings.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
@@ -912,7 +912,7 @@ test('a stable view and chart commit with their baseline alone: no declaration i
     assert.deepEqual(Object.keys(g.consumerState), ['baseline'], `${g.family}: its consumer state is the baseline alone`);
   }
   // The store's rule the build relies on: a view or chart declaration would be refused, so none is ever offered.
-  for (const i of require('../lib/creates-stable-build.js').stableIntents(stableSpec())) {
+  for (const i of require('../host/creates-stable-build.js').stableIntents(stableSpec())) {
     assert.throws(() => checkDeclaration(i.catalogKind, i.key, i.declaration), (e) => e.code === CODES.declarationRefused);
   }
 });

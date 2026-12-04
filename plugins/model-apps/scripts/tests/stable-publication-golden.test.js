@@ -19,16 +19,16 @@ const V = require('../../engine/tests/helpers/stable-publication-vectors.js');
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
 test('the managed table publisher routes, reads, sends one PublishXml, confirms, and halts exactly as recorded', async () => {
-  assert.deepStrictEqual(plain(await V.publisherAnswers(require('../lib/managed-scope-publisher.js'))), GOLDEN.publisher);
+  assert.deepStrictEqual(plain(await V.publisherAnswers(require('../host/managed-scope-publisher.js'))), GOLDEN.publisher);
 });
 
 test('the recovery of a lost view publish proves, refuses and words each outcome exactly as recorded', async () => {
-  const answers = await V.recoveryAnswers({ ...require('../lib/managed-scope-publisher.js'), ...require('../lib/view-publication-recovery.js') });
+  const answers = await V.recoveryAnswers({ ...require('../host/managed-scope-publisher.js'), ...require('../lib/view-publication-recovery.js') });
   assert.deepStrictEqual(plain(answers), GOLDEN.recovery);
 });
 
 test('the catalog intents of the declared views and charts are the recorded ones', () => {
-  assert.deepStrictEqual(V.intentAnswers(require('../lib/creates-stable-build.js')), GOLDEN.intents);
+  assert.deepStrictEqual(V.intentAnswers(require('../host/creates-stable-build.js')), GOLDEN.intents);
 });
 
 test('the completion bound of a view or chart change is the recorded number of bytes, astral, lone-surrogate and long keys included', () => {
@@ -81,7 +81,7 @@ test('every export of the old paths keeps the shape it had before the fold: type
 // The publisher was an ordinary function: `new createManagedTablePublisher(args)` answered the publisher itself, so every
 // recorded scenario answers the same through `new`.
 test('the old-path publisher constructed with `new` publishes, refuses and recovers exactly as when it is called', async () => {
-  const { createManagedTablePublisher: C } = require('../lib/managed-scope-publisher.js');
+  const { createManagedTablePublisher: C } = require('../host/managed-scope-publisher.js');
   const constructed = (...args) => new C(...args);
   assert.deepStrictEqual(plain(await V.publisherAnswers({ createManagedTablePublisher: constructed })), GOLDEN.publisher);
   const answers = await V.recoveryAnswers({ ...require('../lib/view-publication-recovery.js'), createManagedTablePublisher: constructed });
@@ -104,7 +104,7 @@ test('the recovery\'s `visit` is a real async function, on the old path and from
 });
 
 test('the publisher\'s and the recovery\'s edges answer as recorded: a lost or worded PublishXml, a carried group, the wired route, an unsent dispatch, pending words', async () => {
-  const lib = { ...require('../lib/managed-scope-publisher.js'), ...require('../lib/view-publication-recovery.js') };
+  const lib = { ...require('../host/managed-scope-publisher.js'), ...require('../lib/view-publication-recovery.js') };
   assert.deepStrictEqual(plain(await V.publisherEdgeAnswers(lib)), EDGES.publisher);
   assert.deepStrictEqual(plain(await V.recoveryEdgeAnswers(lib)), EDGES.recovery);
 });

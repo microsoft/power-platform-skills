@@ -1843,7 +1843,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   (an unchanged app's spec already matches; a rename can take effect and still report an error), nor that the
   previous pages are gone (the swap keeps them when it cannot remove its folder, and warns). No copy of the
   previous pages and no recovery folder is made.
-  **The managed download prints the not-round-tripped report after its restore** (`lib/managed-restore-report.js`; its
+  **The managed download prints the not-round-tripped report after its restore** (`host/managed-restore-report.js`; its
   host-free half, the reasons, `omission` and `subtractRestored`, is `engine/contract/managed-restore-report.js`):
   with `--include-managed`, `main` also passes `deferReport`, so the read hands the report back as its parts
   (`deferredReport`: the inventory and the membership notes) instead of printing it, and `main` recomputes it
@@ -1895,7 +1895,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   `restoreManagedConfiguration`). A configuration group keeps no declaration, so each one is rebuilt from the bound
   rows as they are now, read IN MEMORY at their exact ids (`readConfigurationRow`), never through the SDK's cached
   `fetchArtifact` (whose copy holds current values, defaults and connection ids, kept in the SDK's memory). It is accepted
-  only when `restoreProofOf` (`lib/configuration-protected.js`) proves a rebuild of it changes nothing: the build's
+  only when `restoreProofOf` (`host/configuration-protected.js`) proves a rebuild of it changes nothing: the build's
   own exact location, plan and judgment, every planned row matching a committed consumer row, and each such row's
   current projection equal to the one the build committed (that comparison is what catches a row edited by hand,
   since an omitted field plans as the row's own value), and the solution still holding it. Then the spec must
@@ -2501,7 +2501,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   uses `RetrieveSetting`/`SaveSettingValue` (SDK) for app-level feature flags and `AIModelPublish` +
   `aiskillconfigs` for per-table row summaries. Feature values are `true`/`false` — encoded by the
   plugin to each setting's own On/Off value (On is `2` everywhere; Off is `1`, but `0` for `nlChart`;
-  `AI_SETTING_CODEC` in `lib/ai-app-settings.js`, AB#6714731) before the SDK sees them — or an explicit
+  `AI_SETTING_CODEC` in `host/ai-app-settings.js`, AB#6714731) before the SDK sees them — or an explicit
   integer written verbatim, bounded to `0..1000000` — the same range
   the SDK enforces, so validation rejects an out-of-range value up front instead of aborting the build
   half-applied. The SDK **proves every write** against the app-scope override row, retrying with backoff
@@ -2526,7 +2526,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   UNPUBLISHED layer — `appsettings/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()` — so a row it
   saved but that is not published yet comes back `applied` with `pendingPublish` instead of
   `notPersisted`. That is still not in force: `--verify` and the runtime read the published row. So
-  `rebucketPendingPublish` in `lib/ai-app-settings.js` moves it out of `applied` into a `pendingPublish`
+  `rebucketPendingPublish` in `host/ai-app-settings.js` moves it out of `applied` into a `pendingPublish`
   bucket of the plugin's own, and the post-publish pass gives it the publish — not a second write, since
   its row is already saved: with `--publish` the publish phase has put it in force and the pass only
   PROVES it, otherwise the pass fetches and publishes the app first. A feature the SDK did not save at all
@@ -2535,7 +2535,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   `applied` + `pendingPublish` again. Whatever the proof does not find in the published layer is reported
   `NOT YET PUBLISHED` (and listed under `pendingPublish` in `--json`), never `applied`. That proof reads
   an absent row up to three times, 500 ms apart — the budget `--verify` has (`AI_PROOF_BUDGET`, one value
-  in `lib/ai-app-settings.js`; `sdk-build.test.js` and `verify-spec.test.js` pin both sides) — because a
+  in `host/ai-app-settings.js`; `sdk-build.test.js` and `verify-spec.test.js` pin both sides) — because a
   publish can answer before its row is readable, and a single read
   reported that lag as `NOT YET PUBLISHED` in a run whose own `--verify` passed. A check that could not run
   (the app, the definition or the row could not be read) says so first in the warning — "the check after
@@ -2551,7 +2551,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   build passes the id it already holds rather than have the SDK resolve it by name (an unpublished
   appmodule is not readable). See the `ai-features` phase in `scripts/host/sdk-build.js` for the full
   sequence and its bounds.
-  The flag set is resolved ONCE by `scripts/lib/ai-app-settings.js` and shared by the build and the
+  The flag set is resolved ONCE by `scripts/host/ai-app-settings.js` and shared by the build and the
   verifier: a spec with an `ai` block but no `ai.appFeatures` still gets defaults written, so
   reconciling only the DECLARED features left them applied-but-unverified.
   All AI features need an environment admin to have enabled them: the skill preflights
@@ -3272,7 +3272,7 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   after any action, and points to the six-step recovery sequence in `references/app-spec-schema-advanced.md`
   ("Form cells that another form shares"). It changes no decision, code, message, data, store record or approval,
   and anything it throws adds nothing.
-  **Verify and download** (`lib/declared-form-io.js`): verify reads each bound declared form fresh by its
+  **Verify and download** (`host/declared-form-io.js`): verify reads each bound declared form fresh by its
   recorded id through the isolated reader (`readerFor(...).declaredForm`, never `readGroup`) and runs
   `verifyDeclaredForm` against the declaration and the store's recorded children (`managed-form` check);
   a reader that cannot read by id is listed unverified and no check is made. A form whose publication is
@@ -3548,7 +3548,7 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   invalid one is left out and named (`managedRules.stale`). The download writes no store, so the first
   binding of each rule from the downloaded folder needs `adopt:rule:<table>/<name>` where the rule already
   exists; where it is absent, it is created with no approval.
-- **Business process flow** (`businessProcessFlows[].reconcile: "declared"`, `lib/bpf-settlement.js`, enabled by
+- **Business process flow** (`businessProcessFlows[].reconcile: "declared"`, `host/bpf-settlement.js`, enabled by
   `DECLARED_FEATURES.bpf` in `contract/declared-features.js`): a flow is ONE `workflows` row (category 4) managed whole
   as one group: the root (kind `bpf`), one `bpfStage` record per stage and one `bpfStep` record per step, under
   its stage. Unlike a rule's nodes, a stage and a step keep the id they were written with, so every stage and
@@ -3685,7 +3685,7 @@ retirement" / "two retirements" in `tests/sdk-build-declared-{forms,dashboards,r
 
 **Configuration create receipts, the guard and recovery** (#807). A default build's configuration creates
 are recorded in `<workspace>/configuration-create-state.v1.json` (`lib/configuration-create-state.js`) before
-the first request. `lib/configuration-create-guard.js` is the one local, request-free check every entry point
+the first request. `host/configuration-create-guard.js` is the one local, request-free check every entry point
 runs before configuration work: `build-model-app.js` `runBuildCommand` (under the build lease, before the
 shortcuts and before `makeSdk`; a dry run only warns and adds `configurationCreate` to its result),
 `sdk-build.js` (inside `withAppBuildLease`, so a direct engine caller is guarded too), `changed-only-flow.js`
@@ -3711,7 +3711,7 @@ language override, the provisioned-languages read; a dry run warns); a clean pai
 Recovery also compares a Custom API's or duplicate rule's workspace copy with its snapshot (the SDK's `diffArtifact`,
 over a storage that refuses writes and a client that refuses requests) in `prepare` and `resolve`, and an unsent
 edit stops both with `create-completion-required`, the code the build's `refuseLocalDraft` uses.
-`createDeclarationsOf` (`lib/configuration-create-guard.js`), the declaration list of the recovery command and of every
+`createDeclarationsOf` (`host/configuration-create-guard.js`), the declaration list of the recovery command and of every
 entry guard, also lists each page the build writes (`pagesStatingBindings`) as a `page` declaration that depends on the
 Custom APIs its `actionBindings` name and the connection references its `connectorBindings` name, so a deferral is
 refused while a page still calls the root and a build stops on a page that calls a deferred root. An action binding named
@@ -3745,7 +3745,7 @@ and stop-code table: [`docs/configuration-create-recovery.md`](docs/configuratio
 **Protected configuration** (`configurationIdentity: "stable-v1"`, `minimumPluginVersion: "2.23.0"`, a lint
 warning below it). Declared environment variables, connection references, Custom APIs (with their children)
 and duplicate rules (with their conditions) get exact ids (`lib/configuration-create-bindings.js` plans,
-observes and classifies them) and are bound in the managed binding store. `lib/configuration-protected.js`
+observes and classifies them) and are bound in the managed binding store. `host/configuration-protected.js`
 is the one hookup: `createProtectedConfiguration({ store, gate, ctx, apiBase })` answers `preflight` (the
 whole-plan, read-only check `configuration-build.js` runs before the build's first service change, the
 solution version included) and `port` (the exact-id port `configuration-artifacts.js` uses through
@@ -3915,7 +3915,7 @@ workspace's `managedManifestView` as an exact port: `verifyKind` reads each prot
 a lost create and its approvals, the whole-build retry, field approvals, the stops that send nothing, and a
 default build that loads no protected module) in `tests/configuration-build-real-bundle.test.js`.
 **Stable create ids** (`createIdentity: "stable-v1"`, `minimumPluginVersion: "2.21.0"`; new apps only).
-The only place the engine reads the field is one gated `require` of `lib/creates-stable-build.js` in
+The only place the engine reads the field is one gated `require` of `host/creates-stable-build.js` in
 `host/sdk-build.js` (pinned by `creates-port.test.js`: a spec without it loads none of the stable modules
 and sends the same requests as before). For a declared view or chart, `contract/creates-catalog.js` derives
 the id (`contract/creates-identity.js`), `lib/creates-port.js` creates or finds the row at that id, and
@@ -3933,7 +3933,7 @@ exclude) can edit the draft between any check and the delete. A create that was 
 answer keeps its draft and stops with `create-local-draft-kept`; its attempt stays pending and nothing is
 resent in that run. The next build stops at it with `create-completion-required` until the local copy is
 discarded. The recovery order the stop and `create-local-draft-kept` give (`pendingAdvice` in
-`lib/creates-stable-build.js`) follows from the immutable prepared intent: keep the wanted change apart,
+`host/creates-stable-build.js`) follows from the immutable prepared intent: keep the wanted change apart,
 keep or restore the ORIGINAL declaration, discard only the local copy (the SDK's local `deleteArtifact`
 or a refresh — not a service-row delete, not a binding-store delete), rebuild the original (with the
 adoption approval if asked), and only then apply the changed declaration. Putting the change into the
@@ -3966,7 +3966,7 @@ findings (`managedStop`) says its cause's own message, and points to "the approv
 when it named one. An attempt whose declaration the spec no
 longer carries is recovered by `recoverUndeclared` (phase 3z of `sdk-build.js`) against its recorded
 expectation; one that does not prove stays pending with a warning, so omission never releases a hold.
-A table publish that covers a stored managed group goes through `lib/managed-scope-publisher.js`
+A table publish that covers a stored managed group goes through `host/managed-scope-publisher.js`
 (`publishManagedScope`, which first confirms an uncertain earlier publish by a fresh read), with or without
 stable ids in this spec. A publish answered as a success is confirmed only by a read of the published layer
 that shows what was saved; live, the read straight after a dashboard publish showed one cell caption still
@@ -4439,8 +4439,8 @@ engine/                        ← the engine: the modules that run without Node
   contract/artifact-intent.js  ← pure App Spec → canonical SDK intent compiler (new form topology; no SDK calls)
   contract/feature-flags.js    ← the feature flags' catalog, precedence (an environment override, then the committed file, then OFF) and file checks, with no Node in it: the environment and the flag file are the ports its caller hands in (`host/feature-flags.js` hands Node's)
   contract/interaction-mode.js ← the interaction-mode rule with no Node in it: the environment and the terminal facts it decides from are handed in (`lib/interaction-mode.js` hands Node's)
-  contract/managed-restore-report.js ← pure: the managed download's fixed omission reasons, `omission` and `subtractRestored` (the store fingerprint stays in `lib/managed-restore-report.js`; the membership check is `engine/managed/managed-restore-report.js`)
-  contract/odata-guid.js       ← `odataGuid`: an id's braces dropped before it goes into a request (`lib/ai-app-settings.js` re-exports it)
+  contract/managed-restore-report.js ← pure: the managed download's fixed omission reasons, `omission` and `subtractRestored` (the store fingerprint stays in `host/managed-restore-report.js`; the membership check is `engine/managed/managed-restore-report.js`)
+  contract/odata-guid.js       ← `odataGuid`: an id's braces dropped before it goes into a request (`host/ai-app-settings.js` re-exports it)
   contract/output-redaction.js ← the redaction rule: how a text is read for a token, across chunks; `contract/token-spellings.js` says what a token is spelled as and `contract/token-bytes.js` how bytes are masked (`lib/output-redaction.js` is the Node binding)
   contract/token-bytes.js      ← masking a token in bytes, with no Buffer
   contract/token-spellings.js  ← every spelling of a token the redaction looks for (its text, UTF-8 and base64 at each alignment)
@@ -4476,7 +4476,7 @@ engine/                        ← the engine: the modules that run without Node
   features/solution/import-job-proof.js ← what the import JOB of an import the platform refused to start proves about whether it applied anything, for `solution-settings.js`' resend of an import refused with `0x80071151` ("Cannot start …"): `proveRefusedImport({ status, body })` — a 404 is proof (the job never existed), a 200 is proof only through `refusedBeforeAnyComponent(row)`: `completedon` set, `data` read as ONE XML document by `strict-xml.js` (a pattern would miss a `processed="true"` after a `>` in a value) with the root `importexportxml` saying `succeeded="failure"` and `errorcode="-2147020463"` exactly, at least one `solutionManifest` and every one `processed="false"`, and no other element but `upgradeHandler` / `validateHandler` marked anything but `"false"`; anything else is `{ proven: false, why, reason }` with the reason in fixed words and numbers, never a text the platform wrote. Never throws; a log of more than 8 MiB is not read. `tests/import-job-proof.test.js` holds it to twins of the 347 captured job-row states (`tests/helpers/import-job-logs.js`) — it accepts exactly the 8 final rows of refused imports — and to each clause
   managed/membership.js ← one read of a solution's components (the types the build adds, plus its tables: a table held with all its subcomponents vouches for its views, forms and charts, which have no rows of their own), so a rebuild adds just what the solution is not PROVEN to hold; every doubt reads as "add"
   managed/system-solutions.js ← built-in system solutions (Active/Default/Basic) — shared by download recovery + teardown skip, and by every path that adds pages to a solution (none adds to one of these)
-  managed/managed-restore-report.js ← `solutionMembershipCheck({ sdk, solutionUniqueName, componentTypes })`: a check `(componentId, componentType, table)` answering null when the solution is proven to hold the stored row (or its whole table), else `not-in-solution` or `membership-unknown`; `lib/managed-restore-report.js` re-exports it beside the store fingerprint
+  managed/managed-restore-report.js ← `solutionMembershipCheck({ sdk, solutionUniqueName, componentTypes })`: a check `(componentId, componentType, table)` answering null when the solution is proven to hold the stored row (or its whole table), else `not-in-solution` or `membership-unknown`; `host/managed-restore-report.js` re-exports it beside the store fingerprint
   managed/create-request-body.js ← `createRequestBodies({ url, throwawaySdk })`: the create body a stable view / chart create or a declared dashboard receipt pins its one POST to, worked out over a throwaway SDK whose every write is refused and kept (today's route and an opener's `captureCreateBody`); each port read once, up front; `lib/create-request-body.js` binds it on Node
   features/tables/lookup-labels.js ← a lookup column's default label, environment-facing half: the parent table's label read, the old-default repair's column-label read (one per child table) (the pure rule is `lookupLabelFor`, app-spec.js); `lookup-cell-labels.js` repairs the form cell
   features/tables/provision-input.js ← Input validation for entity provisioning (the entry gate of `/genpage` and `/app-builder`; it applies `app-spec.js`'s own `primaryNameLengthProblem`, `autoNumberFormatProblem` and `requiredValueProblem`, so a name-column length, an AutoNumber column with no format and a `required` that is not `true`, `false` or `"recommended"` are refused here exactly as in `validateAppSpec`)

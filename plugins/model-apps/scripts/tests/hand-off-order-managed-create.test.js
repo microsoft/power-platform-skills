@@ -15,7 +15,7 @@ const path = require('node:path');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const R = require('./helpers/managed-rows.js');
 const MCT = require('../lib/managed-create-transport.js');
-const MCB = require('../lib/managed-create-batch.js');
+const MCB = require('../host/managed-create-batch.js');
 const { notStartedAnswer, dataverseErrorCode } = require('../lib/managed-feature-contract.js');
 const { apiPath } = require('../lib/workflow-effect-context.js');
 

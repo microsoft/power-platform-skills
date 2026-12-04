@@ -1,5 +1,5 @@
 'use strict';
-// The engine body's protected configuration creates (scripts/lib/configuration-build.js, configuration-artifacts.js applyCreate): loaded
+// The engine body's protected configuration creates (scripts/host/configuration-build.js, configuration-artifacts.js applyCreate): loaded
 // only on the engine route, never by an ambient build or a standalone writer, and it requires nothing, so loading it reaches no host
 // module, engine gate or I/O. It keeps no table of its own: createBodyCreates makes one for its caller.
 

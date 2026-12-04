@@ -135,7 +135,7 @@ test('AB#6689110 follow-up: build, verify and teardown share ONE ai opt-in predi
   // rather than a candidate selector (teardown gated on `spec.ai.summaries` and planned no removal
   // for an `appFeatures`-only spec, stranding a row summary that then blocked the table delete).
   // Pin the predicate itself so the next caller cannot invent a third spelling.
-  const { specOptsIntoAi } = require('../lib/ai-app-settings.js');
+  const { specOptsIntoAi } = require('../host/ai-app-settings.js');
   assert.strictEqual(specOptsIntoAi({ ai: { appFeatures: { formFill: true } } }), true);
   assert.strictEqual(specOptsIntoAi({ ai: {} }), true, 'an empty ai block is still an opt-in');
   assert.strictEqual(specOptsIntoAi({}), false);

@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const V = require('../../../engine/tests/helpers/stable-publication-vectors.js');
 
-const OLD_PATHS = ['scripts/lib/managed-scope-publisher.js', 'scripts/lib/view-publication-recovery.js', 'scripts/lib/creates-stable-build.js'];
+const OLD_PATHS = ['scripts/host/managed-scope-publisher.js', 'scripts/lib/view-publication-recovery.js', 'scripts/host/creates-stable-build.js'];
 
 async function main([root, source]) {
   if (!root || !/^[0-9a-f]{40}$/.test(source || '')) throw new Error('usage: record-stable-publication-edges.js <old plugin root> <its full commit sha>');

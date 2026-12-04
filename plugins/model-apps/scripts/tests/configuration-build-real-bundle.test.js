@@ -384,7 +384,7 @@ test('a new duplicate rule whose one publication is not proved stops publication
 // are the ones the rebuilt halt carries. An EXISTING rule's publication is the step's (a lifecycle change, not a create), so the
 // rule is made unpublished first and the failing publication is the edit that sets "status": "published" on it.
 test('the publication hint leaves the halt item {kind, key, code} and survives the message a failed record rebuilds', async () => {
-  const { createConfigurationRuntime } = require('../lib/configuration-build.js');
+  const { createConfigurationRuntime } = require('../host/configuration-build.js');
   let failPublish = false;
   const h = await failingPublish(() => failPublish);
   const withStatus = (status) => ({ ...RULE_ONLY(), duplicateDetectionRules: CONFIGURATION_FIELDS.duplicateDetectionRules.map((r) => ({ ...r, status })) });

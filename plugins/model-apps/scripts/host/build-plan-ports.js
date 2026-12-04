@@ -70,7 +70,7 @@ function hostCaptures() {
   const { randomUUID } = require('node:crypto');
   const { nodeTransport } = require('./node-transport.js');
   const { dataverseRequest, readProvisionedLanguages } = require('../lib/dataverse-auth.js');
-  const { assertConfigurationCreatesClear, acknowledgeQuarantines } = require('../lib/configuration-create-guard.js');
+  const { assertConfigurationCreatesClear, acknowledgeQuarantines } = require('./configuration-create-guard.js');
   const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
   const { createEngineEntry } = lazyFunctions(() => require('./sdk-build.js'));
   const { createPublicationBarrier } = lazyFunctions(() => require('../lib/publication-barrier.js'));

@@ -1,7 +1,7 @@
 {
   "source": "1eba915aef24da1fe68c0225601676de893e67e8",
   "shapes": {
-    "scripts/lib/managed-scope-publisher.js": {
+    "scripts/host/managed-scope-publisher.js": {
       "createManagedTablePublisher": {
         "typeof": "function",
         "length": 0,
@@ -21,7 +21,7 @@
         "constructible": false
       }
     },
-    "scripts/lib/creates-stable-build.js": {
+    "scripts/host/creates-stable-build.js": {
       "PROOF_SCHEMA": {
         "typeof": "object"
       },

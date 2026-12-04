@@ -1,7 +1,7 @@
 'use strict'; // @test area=download layer=unit kind=pin
 // A workspace written by the SHIPPED plugin (fixtures/shipped-declared-store: one committed group of each declared family and one
 // chart unit with an attempt pending, written by helpers/shipped-declared-store-writer.js through the store API of the released
-// plugin) reads, at the old path scripts/lib/declared-form-io.js, exactly as the code before the move read it
+// plugin) reads, at the old path scripts/host/declared-form-io.js, exactly as the code before the move read it
 // (fixtures/declared-store-read-shipped.json, recorded on that code by this file with DECLARED_STORE_READ_SHIPPED_RECORD=1).
 // The same reads are made a second time with the store's codes handed as null: each store capability is taken only where it is
 // used, so what never reads the codes (a non-store environment, an absent file, every family but the pending chart's, a form
@@ -37,7 +37,7 @@ async function answers(root, { nullCodes }) {
     }
   };
   const bindingsPath = require.resolve(path.join(LIB, 'managed-bindings.js'));
-  const formIoPath = require.resolve(path.join(LIB, 'declared-form-io.js'));
+  const formIoPath = require.resolve(path.join(LIB, '..', 'host', 'declared-form-io.js'));
   const mb = require(bindingsPath);
   const codes = mb.CODES;
   delete require.cache[formIoPath];

@@ -52,7 +52,7 @@ const { standaloneClient } = require('./host/standalone-read.js');
 const { readTranslationLabels, isTranslationExport } = require('./host/translation-labels.js');
 require('./host/lexer-alone.js'); /* MODEL_APPS_LEXER_ALONE is sampled as this entry loads, as when it loaded the page readers */ const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { verifySpec } = lazyFunctions(() => require('./host/verify-spec.js'));
 const { readBaseline } = lazyFunctions(() => require('./host/deployed-baseline.js'));
-const { readVerifyManifest, readLiveForm } = lazyFunctions(() => require('./lib/declared-form-io.js'));
+const { readVerifyManifest, readLiveForm } = lazyFunctions(() => require('./host/declared-form-io.js'));
 const { readLiveDashboard } = lazyFunctions(() => require('./host/declared-dashboard-io.js'));
 const { readLiveRule } = lazyFunctions(() => require('./host/declared-rule-io.js'));
 const { readLiveBpf } = lazyFunctions(() => require('./host/declared-bpf-io.js'));
@@ -73,7 +73,7 @@ const { VERIFY_USAGE, VERIFY_FLAGS, renderVerification } = require('../engine/ve
 // What the reader takes from this command's own bindings, as they are: the translation export (taken as this entry loads) and the declared
 // artifacts' readers (each lazy group loaded at its first call). The reader calls each bare, as this file called them. A module a check needs only when it runs (configuration kinds and their protected identity, the command-state URL parser, the ambient theme read) is loaded through this command's own require, at that check, as it always was.
 const readerHost = verifyReaderHost({ readTranslationLabels, readLiveForm, readLiveDashboard, readLiveRule, readLiveBpf, loadConfigurationArtifacts: () => require('./lib/configuration-artifacts.js'),
-  loadConfigurationProtected: () => require('./lib/configuration-protected.js'), loadContractHost: () => require('./lib/contract-host.js'), loadAppThemeReads: () => require('./lib/app-theme-reads.js') });
+  loadConfigurationProtected: () => require('./host/configuration-protected.js'), loadContractHost: () => require('./lib/contract-host.js'), loadAppThemeReads: () => require('./lib/app-theme-reads.js') });
 
 // The environment port of the engine's app.verify (engine/contract/app-verify-ports.js) over what this command took from its modules, as it took them: its path module, the HTTP client
 // and transport, the throwaway SDK workspaces (an SDK never on the app folder's own `.maker-workspace`: host/verify-node.js says why), the page backend, the workspace's records and the

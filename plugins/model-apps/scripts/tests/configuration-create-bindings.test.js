@@ -16,7 +16,7 @@ const { CODES, createManagedCreateContext } = require('../lib/managed-create-con
 const { openManagedBindings } = require('../lib/managed-bindings.js');
 const A = require('../lib/configuration-artifacts.js');
 const B = require('../lib/configuration-create-bindings.js');
-const { parseCustomApiChangeset, batchConfig } = require('../lib/managed-create-batch.js');
+const { parseCustomApiChangeset, batchConfig } = require('../host/managed-create-batch.js');
 
 const SOL = 'ContosoSol';
 const SP = '/providers/Microsoft.PowerApps/apis/shared_sharepointonline';

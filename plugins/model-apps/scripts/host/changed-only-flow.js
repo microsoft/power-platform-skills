@@ -18,7 +18,7 @@ require('../../engine/contract/odata.js');
 const { withAppBuildLease, applyWorkspaceOf } = require('./app-operation-lease.js');
 require('../../engine/contract/app-unique-name.js');
 require('../../engine/contract/command-state-contract.js');
-const { assertConfigurationCreatesClear } = require('../lib/configuration-create-guard.js');
+const { assertConfigurationCreatesClear } = require('./configuration-create-guard.js');
 const { createChangedOnlyFlow, PROTECTED_CONFIGURATION_FULL, COMMAND_STATES_FULL } = require('../../engine/build/changed-only/flow.js');
 
 const {

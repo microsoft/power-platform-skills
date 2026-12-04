@@ -29,7 +29,7 @@ const { createIntentCatalog } = require('../../engine/contract/creates-catalog.j
 const { BuildHalt } = require('../host/entity-provision.js');
 const { RETRY } = require('../host/retry-policy.js');
 const { settleDeclaredRule } = require('../lib/rule-settlement.js');
-const { settleDeclaredBpf } = require('../lib/bpf-settlement.js');
+const { settleDeclaredBpf } = require('../host/bpf-settlement.js');
 
 const GOLDEN_FILE = path.join(__dirname, 'fixtures', 'workflow-settlement-golden.json');
 const APP = 'contoso_app';

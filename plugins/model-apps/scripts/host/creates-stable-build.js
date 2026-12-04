@@ -13,10 +13,10 @@
 // loaded before): the engine modules the rules read are required here first, where the build first loaded them.
 require('../../engine/context/run-scope-gates.js');
 require('../../engine/managed/create-pin-scope.js');
-const { createCompositePortForSpec, markPreSend } = require('./creates-port.js');
+const { createCompositePortForSpec, markPreSend } = require('../lib/creates-port.js');
 require('../../engine/contract/creates-identity.js');
 require('../../engine/managed/creates-local.js');
-const { expectedCreateBody } = require('./create-request-body.js');
+const { expectedCreateBody } = require('../lib/create-request-body.js');
 const rules = require('../../engine/managed/creates-stable-build.js');
 
 const { stableIntents, SHIPPED_KINDS, PROOF_SCHEMA } = rules;
@@ -26,9 +26,9 @@ const { createStableCreates, stableViewIdentityFor } = rules.createStableBuild({
   compositePortForSpec: (...args) => createCompositePortForSpec(...args),
   markPreSend: (...args) => markPreSend(...args),
   expectedCreateBody: (...args) => expectedCreateBody(...args),
-  refusal: () => require('./stable-view-refusal.js'),
-  bindings: () => require('./managed-bindings.js'),
-  featureContract: () => require('./managed-feature-contract.js'),
+  refusal: () => require('../lib/stable-view-refusal.js'),
+  bindings: () => require('../lib/managed-bindings.js'),
+  featureContract: () => require('../lib/managed-feature-contract.js'),
 });
 
 // One object literal of names, as before the split: Node finds a CommonJS module's named exports for an ESM `import { name }` only

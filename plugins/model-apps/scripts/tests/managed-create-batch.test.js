@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { MISMATCH, createDeferredManagedCreateGate, withManagedCreateSetView, managedCreateSetFacets } = require('../lib/managed-create-transport.js');
-const { batchConfig, parseCustomApiChangeset, readChangesetAnswer } = require('../lib/managed-create-batch.js');
+const { batchConfig, parseCustomApiChangeset, readChangesetAnswer } = require('../host/managed-create-batch.js');
 const { createManagedCreateContext } = require('../lib/managed-create-context.js');
 const { ENV, SOL, H, API, REQ, API_KEY, open } = require('./helpers/managed-rows.js');
 const {

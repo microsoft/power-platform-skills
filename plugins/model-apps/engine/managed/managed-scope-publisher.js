@@ -29,7 +29,7 @@
 //
 // The managed feature contract is HANDED IN (managedScopePublisher({ contract })), never required: the publish runs on the
 // contract instance of the run that hands it, so its halt-once memory and the pins of a second attempt are that instance's. The
-// Node route hands in the one process-wide instance (scripts/lib/managed-scope-publisher.js); a host without one cannot build a
+// Node route hands in the one process-wide instance (scripts/host/managed-scope-publisher.js); a host without one cannot build a
 // publisher. Its `publishManagedScope` is read once, as the factory is called.
 
 const { takePorts } = require('../support/required-ports.js');
@@ -214,7 +214,7 @@ function wiredOf(wiring, barrier) {
  */
 function managedScopePublisher(ports) {
   const { contract } = takePorts('managedScopePublisher', ports, { contract: ['publishManagedScope'] });
-  // The old path (scripts/lib/managed-scope-publisher.js) exports this function as it is, and its released shape was an ordinary
+  // The old path (scripts/host/managed-scope-publisher.js) exports this function as it is, and its released shape was an ordinary
   // function declaration: `new createManagedTablePublisher(args)` answered the publisher itself (the object it returns), its
   // `.length` was 0 (a defaulted first parameter) and it owns a prototype. So this is an ordinary function with that parameter
   // shape, never an arrow, forwarding to the module's publisher over the one contract captured here.

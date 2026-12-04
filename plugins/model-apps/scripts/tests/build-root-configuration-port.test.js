@@ -22,7 +22,7 @@ const { createTerminalAuthority } = require('../../engine/gates/build-ports.js')
 const { createTerminalOpener } = require('../../engine/build/apply-lease-ports.js');
 const { protectedLeasePort } = require('../lib/configuration-protected-sets.js');
 const { createEngineEntry, runSdkBuild } = require('../host/sdk-build.js');
-const { carriedConfiguration } = require('../lib/configuration-build.js');
+const { carriedConfiguration } = require('../host/configuration-build.js');
 const { STAGES } = require('../../engine/support/stages.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
@@ -474,7 +474,7 @@ test('an opted-in body on a selected view handed no creation entrance refuses it
   const spec = configSpec({ customApis: [], environmentVariables: [PLAIN_VAR] });
   const h = await configHarness();
   const lease = leaseCarrier(h, spec);
-  const { createEngineConfigurationRuntime } = require('../lib/configuration-build.js');
+  const { createEngineConfigurationRuntime } = require('../host/configuration-build.js');
   const mark = h.org.requests.length;
   const runtime = createEngineConfigurationRuntime({ spec, sdk: lease.sdk, opts: {}, appUniqueName: 'contoso_configured' }, lease.carrier(), { write: lease.input.runC, edits: lease.input.edits });
   await runtime.preflight();
@@ -491,7 +491,7 @@ test('an opted-in body on a selected view handed no creation entrance refuses it
 // work its grant and no writer, as a terminal that lost its writer would.
 test('a create the lease\'s gate refuses unsent is reported refused with its cause; an unmarked or after-a-send refusal names none; one after the work ran stays unknown', async () => {
   const spec = configSpec({ customApis: [], environmentVariables: [PLAIN_VAR] });
-  const { createEngineConfigurationRuntime } = require('../lib/configuration-build.js');
+  const { createEngineConfigurationRuntime } = require('../host/configuration-build.js');
   const refusal = (mark) => Object.defineProperties(Object.assign(new Error('refused'), { code: 'continuation-refused' }), mark ? { [GATE_REFUSAL]: { value: Object.freeze(mark) } } : {});
   const ids = { id: '00000000-0000-0000-0000-0000000000a1' };
   const cases = [
@@ -553,7 +553,7 @@ function optionsCreates(over) {
   };
 }
 async function leaseRuntime(spec, sdk, opts, view, scope) {
-  const { createConfigurationRuntime, createEngineConfigurationRuntime } = require('../lib/configuration-build.js');
+  const { createConfigurationRuntime, createEngineConfigurationRuntime } = require('../host/configuration-build.js');
   // A plain lease's carrier answers literal null, which the body hands the runtime as it is (carriedConfiguration).
   const parts = { spec, sdk, opts, appUniqueName: 'contoso_configured' };
   const runtime = view === null ? createConfigurationRuntime(parts, null, scope) : createEngineConfigurationRuntime(parts, view, scope);

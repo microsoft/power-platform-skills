@@ -13,7 +13,7 @@ const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
 const { createStableCreatePort, readFromOrg } = require('./helpers/stable-create-port.js');
 const { configurationSendOnce, withConfigurationWrite, withConfigurationWriteView, configurationWriteFacets, inConfigurationWrite } = require('../lib/configuration-transport.js');
-const { createConfigurationRuntime } = require('../lib/configuration-build.js');
+const { createConfigurationRuntime } = require('../host/configuration-build.js');
 const { attachConfigurationCreateBridge } = require('../lib/configuration-create-writer.js');
 const C = require('../lib/configuration-artifacts.js');
 

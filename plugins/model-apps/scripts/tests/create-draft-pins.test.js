@@ -8,7 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 // The helper replaces the create body's serialisation before creates-stable-build.js is loaded.
 const { SCENARIOS, V1 } = require('./helpers/draft-pin-scenarios.js');
-const { createStableCreates } = require('../lib/creates-stable-build.js');
+const { createStableCreates } = require('../host/creates-stable-build.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 
 const M = { createStableCreates, createPublicationBarrier };

@@ -21,11 +21,11 @@ const { configurationSendOnce } = require('../lib/configuration-transport.js');
 const { createDeferredManagedCreateGate } = require('../lib/managed-create-transport.js');
 const { createManagedCreateContext } = require('../lib/managed-create-context.js');
 const { openManagedBindings } = require('../lib/managed-bindings.js');
-const { createConfigurationRuntime } = require('../lib/configuration-build.js');
+const { createConfigurationRuntime } = require('../host/configuration-build.js');
 const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
 const { attachConfigurationCreateBridge } = require('../lib/configuration-create-writer.js');
 const B = require('../lib/configuration-create-bindings.js');
-const P = require('../lib/configuration-protected.js');
+const P = require('../host/configuration-protected.js');
 const E = require('../lib/configuration-value-entrance.js');
 
 const SOL = 'ContosoSol';

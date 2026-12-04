@@ -22,7 +22,7 @@ const { createAttemptSendObserver } = require('../lib/managed-feature-contract.j
 const { createIntentCatalog } = require('../../engine/contract/creates-catalog.js');
 const { BuildHalt } = require('../host/entity-provision.js');
 const { RETRY } = require('../host/retry-policy.js');
-const { settleDeclaredBpf, validateDeclaredBpf } = require('../lib/bpf-settlement.js');
+const { settleDeclaredBpf, validateDeclaredBpf } = require('../host/bpf-settlement.js');
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
 const { largestFlow } = require('./helpers/workflow-largest.js');
 

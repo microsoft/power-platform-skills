@@ -113,7 +113,7 @@ test('the view recovery and the protected hookup are looked up when the run asks
   const recovery = require('../lib/view-publication-recovery.js');
   const context = require('../lib/managed-create-context.js');
   const codes = require('../lib/configuration-create-bindings.js');
-  const protectedMaker = require('../lib/configuration-protected.js');
+  const protectedMaker = require('../host/configuration-protected.js');
   const real = [recovery.visit, context.protectedConfigurationFor, codes.NOT_FOUND_CODE, protectedMaker.createProtectedConfiguration];
   const receivers = {};
   const receiverOf = (self, binding) => (self === undefined ? 'bare' : self === binding ? 'module' : 'other');

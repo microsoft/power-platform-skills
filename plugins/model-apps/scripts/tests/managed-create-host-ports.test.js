@@ -13,7 +13,7 @@ const { createManagedCreateContextKit } = require('../../engine/managed/managed-
 const { createStableBuild } = require('../../engine/managed/creates-stable-build.js');
 const { COMPANION, createStableViewRefusal } = require('../../engine/managed/stable-view-refusal.js');
 const { createCompositePortForSpec } = require('../lib/creates-port.js');
-const { stableViewIdentityFor } = require('../lib/creates-stable-build.js');
+const { stableViewIdentityFor } = require('../host/creates-stable-build.js');
 
 const API9 = 'https://contoso.crm.dynamics.com/api/data/v9.0';
 // A host member whose every read throws: taking it is what the test sees.

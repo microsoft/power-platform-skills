@@ -15,17 +15,17 @@
 //   copyMemory                      workspace-configuration-memory.js, required when a preflight first reaches for it
 // Each handed function is called as the module called it: with no receiver and the caller's arguments.
 // The exports are written out by name, so the shape a caller of this path reads is the one it always was.
-const B = require('./configuration-create-bindings.js');
-const E = require('./configuration-value-entrance.js');
-const A = require('./configuration-artifacts.js');
-const { defaultApprovalToken } = require('./managed-create-context.js');
-const { attemptProvenUnsent } = require('./managed-bindings.js');
-const { withConfigurationWriteView } = require('./configuration-transport.js');
-const pendingCode = require('./managed-bindings.js').CODES.pending;
+const B = require('../lib/configuration-create-bindings.js');
+const E = require('../lib/configuration-value-entrance.js');
+const A = require('../lib/configuration-artifacts.js');
+const { defaultApprovalToken } = require('../lib/managed-create-context.js');
+const { attemptProvenUnsent } = require('../lib/managed-bindings.js');
+const { withConfigurationWriteView } = require('../lib/configuration-transport.js');
+const pendingCode = require('../lib/managed-bindings.js').CODES.pending;
 const {
   setThroughPort, portSetRefusal, sealOperationSeam, leaseBindingsOf, sealLeasePorts, portValuePair, portCheckedAnswer,
-} = require('./configuration-protected-sets.js');
-const { waitPort } = require('../host/node/ports/wait.js');
+} = require('../lib/configuration-protected-sets.js');
+const { waitPort } = require('./node/ports/wait.js');
 const { createConfigurationProtected } = require('../../engine/features/configuration/configuration-protected.js');
 
 const {
@@ -47,7 +47,7 @@ const {
   portValuePair: (...args) => portValuePair(...args),
   portCheckedAnswer: (...args) => portCheckedAnswer(...args),
   ...waitPort(),
-  copyMemory: () => require('../host/workspace-configuration-memory.js'),
+  copyMemory: () => require('./workspace-configuration-memory.js'),
 });
 
 module.exports = {

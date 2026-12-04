@@ -15,7 +15,7 @@ crb.expectedCreateBody = async (sdk, family, id, artifact) => ({ name: artifact.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createStableCreates } = require('../lib/creates-stable-build.js');
+const { createStableCreates } = require('../host/creates-stable-build.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { applyViewReconcile } = require('../../engine/managed/view-reconcile.js');

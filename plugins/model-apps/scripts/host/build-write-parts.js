@@ -44,7 +44,7 @@ const publicationBarrier = require('../lib/publication-barrier.js');
 const { onProcessEnd } = require('./node/exit-cleanup.js');
 const MFC = require('../lib/managed-feature-contract.js');
 const MCT = require('../lib/managed-create-transport.js');
-const MCB = require('../lib/managed-create-batch.js');
+const MCB = require('./managed-create-batch.js');
 const workflowEffectContext = require('../lib/workflow-effect-context.js');
 
 const { apiPath } = workflowEffectContext;

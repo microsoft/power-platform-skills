@@ -573,7 +573,7 @@ test('create set pairs: the witnesses fail when the explicit side answers the PA
 // the scenario's fake SDK's own answer, which both sides then read — the ambient hook through the module, the explicit
 // one through the host's `prepare` below.
 const CRB_PATH = require.resolve('../lib/create-request-body.js');
-const CSB_PATH = require.resolve('../lib/creates-stable-build.js');
+const CSB_PATH = require.resolve('../host/creates-stable-build.js');
 assert.equal(require.cache[CSB_PATH], undefined, 'creates-stable-build.js is loaded after the stub below, not before');
 require(CRB_PATH).expectedCreateBody = (sdk, family, id, artifact) => sdk.expected(family, id, artifact);
 const { createStableCreates } = require(CSB_PATH);

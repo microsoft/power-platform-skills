@@ -441,7 +441,7 @@ function loadTeardownCli({
     if (id === '../engine/support/lazy-functions.js') return require('../../engine/support/lazy-functions.js');
     if (id === '../engine/contract/app-unique-name.js') return require('../../engine/contract/app-unique-name.js');
     if (id === '../engine/teardown/delete-outcomes.js') return require('../../engine/teardown/delete-outcomes.js');
-    if (id === './lib/configuration-create-guard.js') {
+    if (id === './host/configuration-create-guard.js') {
       return {
         assertTeardownClear: (dir) => {
           const n = events.filter((e) => e.type === 'assertTeardownClear').length + 1;

@@ -20,7 +20,7 @@ const { layoutColumnNames, parseFetchXml } = require('../../engine/verify/view-x
 const { notesHostInspector } = require('../../engine/verify/form-topology.js');
 const { webResourceContentState } = require('./web-resource-content.js');
 const { extractNavTargets, strayPageRefs } = require('./pageref-resolver.js');
-const { proveAppOverride } = require('../lib/ai-app-settings.js');
+const { proveAppOverride } = require('./ai-app-settings.js');
 
 const { verifySpec } = createVerifySpec({
   pageRefs: {
@@ -29,7 +29,7 @@ const { verifySpec } = createVerifySpec({
   },
   webResources: { contentState: (...args) => webResourceContentState(...args) },
   aiSettings: { proveAppOverride: (...args) => proveAppOverride(...args) },
-  loadStableViewIdentity: () => require('../lib/creates-stable-build.js').stableViewIdentityFor,
+  loadStableViewIdentity: () => require('./creates-stable-build.js').stableViewIdentityFor,
 });
 
 module.exports = { verifySpec, hasElement, subareaHasDashboard, subareaDashboardHasLauncher, liveNavEntries, subareaHasGenPage, appShellReferencesPage, layoutColumnNames, parseFetchXml, notesHostInspector };

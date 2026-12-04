@@ -93,7 +93,7 @@ function pin(section, value) {
   assert.deepEqual(answers[section], recorded[section], section);
 }
 
-const formIo = require('../lib/declared-form-io.js');
+const formIo = require('../host/declared-form-io.js');
 const shapes = { 'declared-form-io': shapeOf(formIo) };
 
 // The store reader the families capture when they load: a stand-in answering crafted groups, recording how it was called

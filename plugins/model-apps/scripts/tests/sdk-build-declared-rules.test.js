@@ -32,7 +32,7 @@ const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundl
 const { buildModelApp, authorizationKeys } = require('./helpers/build-host-for-test.js');
 const { readerFor, isolatedReaderFor } = require('../verify-model-app.js');
 const { verifySpec } = require('../host/verify-spec.js');
-const { readVerifyManifest } = require('../lib/declared-form-io.js');
+const { readVerifyManifest } = require('../host/declared-form-io.js');
 const { storeFileName } = require('../lib/managed-bindings.js');
 const { environmentFingerprint } = require('../lib/page-ownership-records.js');
 

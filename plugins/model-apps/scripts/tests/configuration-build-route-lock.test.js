@@ -8,7 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const H = require('./helpers/protected-config-harness.js');
-const { createConfigurationRuntime, sweepPendingConfiguration } = require('../lib/configuration-build.js');
+const { createConfigurationRuntime, sweepPendingConfiguration } = require('../host/configuration-build.js');
 const { runSdkBuild } = require('../host/sdk-build.js');
 const { STAGES } = require('../../engine/support/stages.js');
 

@@ -334,7 +334,7 @@ test('a failed command read is reported as UNKNOWN, not as an app with no comman
   }
 });
 // --- the managed download's report seam (lib/managed-restore-report.js) ---------------------------------------------------------
-const { subtractRestored, omission, REASONS } = require('../lib/managed-restore-report.js');
+const { subtractRestored, omission, REASONS } = require('../host/managed-restore-report.js');
 
 test('subtractRestored drops the restored rows by normalized id only, drops a class it empties, and leaves everything else as it was', () => {
   const V1 = '0a0a0a0a-0000-4000-8000-000000000001';
