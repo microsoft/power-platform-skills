@@ -19,7 +19,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const recorded = require('../fixtures/route-oracle/teardown/scenarios.js').scenarios;
-const { buildLockName } = require('../../lib/app-operation-lease.js');
+const { buildLockName } = require('../../host/app-operation-lease.js');
 const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
 const ENVIRONMENT = 'https://contoso.crm.dynamics.com';
 const base = recorded['no-debt'];

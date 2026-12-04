@@ -76,7 +76,7 @@ test('lib/apply-snapshot-store.js writes the snapshot, the baseline and the reco
   const movedWriters = WRITERS.map((w) => { const to = fold.readMoves().get(`scripts/${w}`); return to ? scriptLabel(path.join(PLUGIN_ROOT, to)) : w; });
   if (fold.relaxed()) assert.deepStrictEqual(writers.filter((f) => !movedWriters.includes(f) && !fold.isFoldNodePort(path.relative(PLUGIN_ROOT, path.join(SCRIPTS_DIR, f)).split(path.sep).join('/'))), [], 'the baseline and the records are written by it, and by nothing new');
   else assert.deepStrictEqual(writers, WRITERS, 'the baseline and the records are written by it, and by nothing else');
-  const { openUnconfirmedWebResources, unconfirmedRecordPath } = require('../lib/web-resource-records.js');
+  const { openUnconfirmedWebResources, unconfirmedRecordPath } = require('../host/web-resource-records.js');
   const environment = 'https://contoso.crm.dynamics.com';
   const record = openUnconfirmedWebResources({ workspaceDir: dir, environment });
   const id = '11111111-aaaa-4aaa-8aaa-111111111111';
@@ -86,7 +86,7 @@ test('lib/apply-snapshot-store.js writes the snapshot, the baseline and the reco
   assert.deepStrictEqual(leaksIn(recovery, SECRETS), [], 'the new recovery record goes through the same redacting writer');
   assert.strictEqual(JSON.parse(recovery).webResources['contoso_/clean.js'], id, 'ordinary resource identities are unchanged');
   // A dashboard's name is the maker's text, so the record of the dashboards a build created goes through the same writer.
-  const { openDashboardCreations, dashboardCreationRecordPath } = require('../lib/dashboard-creation-records.js');
+  const { openDashboardCreations, dashboardCreationRecordPath } = require('../host/dashboard-creation-records.js');
   const created = openDashboardCreations({ workspaceDir: dir, environment, appUniqueName: 'contoso_app', solutionUniqueName: 'ContosoSolution' });
   assert.strictEqual(created.note('Clean Overview', id), true);
   assert.strictEqual(created.note(`Rejected bearer ${TOKEN}`, id), true);

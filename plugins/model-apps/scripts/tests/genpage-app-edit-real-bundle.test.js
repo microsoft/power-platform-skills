@@ -633,7 +633,7 @@ test('REAL BUNDLE: the same state reaches the SDK\'s guarded pin — through a t
 // such entry is refused before anything is written — no navigation write, no AddAppComponents, no publish. An app folder with no store is unchanged
 // (every test above).
 const { seedManagedDebt } = require('./helpers/managed-debt.js');
-const { applyWorkspaceOf } = require('../lib/app-operation-lease.js');
+const { applyWorkspaceOf } = require('../host/app-operation-lease.js');
 
 function appFolderWithDebt(debt) {
   const appDir = tmp();
@@ -682,7 +682,7 @@ test('managed fence: an upload that names an app is refused with nothing written
 // reads the app's unique name to key the lease by — in which a build of the same workspace can run and leave debt; the build then lets its
 // lease go, and the entry takes it. Here that build runs inside the name read, under the real build lease, against a store that is absent at
 // the start and against one that is present and clean. The edit must see the debt it left and refuse with nothing written.
-const { withAppBuildLease } = require('../lib/app-operation-lease.js');
+const { withAppBuildLease } = require('../host/app-operation-lease.js');
 const { openManagedBindings } = require('../lib/managed-bindings.js');
 const { openStandaloneManagedFence } = require('../host/managed-standalone-fence.js');
 

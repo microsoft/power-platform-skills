@@ -16,7 +16,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
 const runner = require('../host/data-fix-runner.js');
-const { withAppBuildLease, applyWorkspaceOf } = require('../lib/app-operation-lease.js');
+const { withAppBuildLease, applyWorkspaceOf } = require('../host/app-operation-lease.js');
 const { ORIGIN, SENTINEL, USER, ORG, json, createDataFixOrg } = require('./helpers/data-fix-org.js');
 
 const TOKEN = 'x'.repeat(48);

@@ -13,8 +13,8 @@
 const crypto = require('node:crypto');
 const path = require('node:path');
 const { because } = require('./records-reasons.js');
-const dashboards = require('../../lib/dashboard-creation-records.js');
-const webResources = require('../../lib/web-resource-records.js');
+const dashboards = require('../../host/dashboard-creation-records.js');
+const webResources = require('../../host/web-resource-records.js');
 const { environmentFingerprint } = require('../../lib/page-ownership-records.js');
 const { dashboardNameKey } = require('../../host/app-spec.js');
 

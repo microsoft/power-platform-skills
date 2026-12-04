@@ -141,7 +141,7 @@ full build     (engine, run 2)  build --apply (FULL, idempotent) → ui + app + 
   never awaits an agent.
 - **One apply of an app at a time per workspace.** Each engine run that applies — run 1, run 2, or a
   `--changed-only` apply — holds the app's build lease (`<workspace>/app-build.<hash>.lock`,
-  `lib/app-operation-lease.js`) for all of its work, from before its auth check to its result, so a
+  `host/app-operation-lease.js`) for all of its work, from before its auth check to its result, so a
   second run of the same app cannot interleave its discovery and creates with this one's: the generated
   app icon, the app, a web resource or a page would otherwise be found missing by both and created twice.
   The second run stops at once (`build-locked`) and is re-run after the first finishes. The lease is

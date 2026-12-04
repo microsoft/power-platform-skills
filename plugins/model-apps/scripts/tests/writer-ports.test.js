@@ -18,7 +18,7 @@ const { registerClockConformance } = require('../../engine/tests/port-conformanc
 const { registerLagConformance } = require('../../engine/tests/port-conformance/lag.js');
 const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
 const { nodeWriterPorts } = require('../host/sdk-build.js');
-const lease = require('../lib/app-operation-lease.js');
+const lease = require('../host/app-operation-lease.js');
 
 registerLeasesConformance('node writer ports', async () => ({
   port: nodeWriterPorts().leases,
@@ -197,9 +197,9 @@ test('the Node leases and stores are the library bindings\' own, one instance pe
   assert.equal(a.leases.isBuildActive, lease.isBuildLeaseActive);
   assert.equal(a.leases.workspaceOf, lease.applyWorkspaceOf);
   assert.equal(a.stores.pageOwnership, require('../lib/page-ownership-records.js'));
-  assert.equal(a.stores.pagePublish, require('../lib/page-publish-records.js'));
-  assert.equal(a.stores.webResources, require('../lib/web-resource-records.js'));
-  assert.equal(a.stores.dashboardCreations, require('../lib/dashboard-creation-records.js'));
+  assert.equal(a.stores.pagePublish, require('../host/page-publish-records.js'));
+  assert.equal(a.stores.webResources, require('../host/web-resource-records.js'));
+  assert.equal(a.stores.dashboardCreations, require('../host/dashboard-creation-records.js'));
   for (const key of ['pageOwnership', 'pagePublish', 'webResources', 'dashboardCreations']) assert.equal(a.stores[key], b.stores[key], key);
   for (const key of ['withBuild', 'acquirePages', 'isBuildActive', 'workspaceOf']) assert.equal(a.leases[key], b.leases[key], key);
 });

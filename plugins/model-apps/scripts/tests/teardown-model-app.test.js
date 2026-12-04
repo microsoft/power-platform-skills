@@ -428,7 +428,7 @@ function loadTeardownCli({
     }
     // The app build lease works on the real file system, which the harness's workspace paths are not: it stands in for the lease with a
     // recorded call around the held work.
-    if (id === './lib/app-operation-lease.js') {
+    if (id === './host/app-operation-lease.js') {
       return {
         withAppBuildLease: async (o, fn) => {
           events.push({ type: 'appLease', workspaceDir: o.workspaceDir, appUniqueName: o.appUniqueName });

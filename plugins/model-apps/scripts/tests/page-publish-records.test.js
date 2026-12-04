@@ -9,7 +9,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { readPublishedPages, writePublishedPages, publishedRecordPath, sameFileVersions, PREFIX } = require('../lib/page-publish-records.js');
+const { readPublishedPages, writePublishedPages, publishedRecordPath, sameFileVersions, PREFIX } = require('../host/page-publish-records.js');
 const { sha256 } = require('../../engine/support/hash.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

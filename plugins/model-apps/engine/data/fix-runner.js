@@ -24,7 +24,7 @@
 //      produced) is never treated as undone: the revert reports it as `unrevertible` (see fix-outcomes.js unrevertibleOf).
 //   6. One writer at a time. Every write takes a lease on the environment and table; a repair bound to an app
 //      (`appUniqueName`) also takes THE SAME build lease a build of that app takes — the app's lock in the build's
-//      workspace (scripts/lib/app-operation-lease.js applyWorkspaceOf: `<appDir>/.maker-workspace`, or the `workspaceDir` the
+//      workspace (scripts/host/app-operation-lease.js applyWorkspaceOf: `<appDir>/.maker-workspace`, or the `workspaceDir` the
 //      build was given). The lease scope of an operation's first write is recorded, and every later write of it
 //      (resume, revert) must name the same app and workspace: a revert that left out `--app` would otherwise write
 //      while a build of the app is running.

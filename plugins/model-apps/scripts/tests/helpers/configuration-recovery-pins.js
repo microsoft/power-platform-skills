@@ -321,7 +321,7 @@ async function leaseRuns(state, route) {
     const appDir = copyApp(state, `lease-${mode}-${route}`);
     const workspaceDir = path.join(appDir, '.maker-workspace');
     const holder = spawn(process.execPath, ['-e', `
-      const { withAppBuildLease } = require(${JSON.stringify(path.join(PLUGIN, 'scripts', 'lib', 'app-operation-lease.js'))});
+      const { withAppBuildLease } = require(${JSON.stringify(path.join(PLUGIN, 'scripts', 'host', 'app-operation-lease.js'))});
       withAppBuildLease({ workspaceDir: ${JSON.stringify(workspaceDir)}, appUniqueName: 'contoso_configured', warn: () => {} },
         () => new Promise((resolve) => { process.stdout.write('held\\n'); process.stdin.once('data', resolve); }));
     `], { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' } });

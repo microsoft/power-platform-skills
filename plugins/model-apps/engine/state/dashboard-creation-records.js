@@ -68,7 +68,7 @@ function idOf(value) {
   return GUID.test(id) ? id : null;
 }
 // The record's logic over the workspace's files (`files`), its lock (`locks`, through record-lease.js) and the page-ownership records' `url`;
-// scripts/lib/dashboard-creation-records.js binds it to Node.
+// scripts/host/dashboard-creation-records.js binds it to Node.
 function createDashboardCreationRecords(ports) {
   const { files, redact } = ports;
   const sha256 = sha256Of(ports);

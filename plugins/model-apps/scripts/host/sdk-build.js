@@ -14,7 +14,7 @@
 // The pages lock: two files (one keyed without regard to case, one spelled as every earlier release spells it), each taken through the snapshot
 // lease's exclusive create-and-reclaim and reclaimed only from a build that is provably gone; and the build lease an apply holds outside it
 // (lib/app-operation-lease.js).
-const { acquireAppPagesLease } = require('../lib/app-operation-lease.js');
+const { acquireAppPagesLease } = require('./app-operation-lease.js');
 // From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { FORM_TYPE_CODE } = require('../../engine/contract/app-spec.js');
 const { PHASES, resolvePhases } = require('../../engine/support/stages.js');
@@ -86,13 +86,13 @@ const provisionSolution = takeAtLoad('provisionSolution', require('./entity-prov
 const { loadFailure } = require('../../engine/build/writer/run-form-retirement.js');
 const { nodePorts } = require('./node/ports.js');
 const { reportToStderr } = require('./keep-primary.js');
-const appOperationLease = require('../lib/app-operation-lease.js');
+const appOperationLease = require('./app-operation-lease.js');
 // Loaded with the facade, as the parts that read them used to load them: a plan makes the writer ports, and a store first loaded there would be
 // one more module the operation runs (op-closure.test.js).
 const pageOwnershipRecords = require('../lib/page-ownership-records.js');
-const pagePublishRecords = require('../lib/page-publish-records.js');
-const webResourceRecords = require('../lib/web-resource-records.js');
-const dashboardCreationRecords = require('../lib/dashboard-creation-records.js');
+const pagePublishRecords = require('./page-publish-records.js');
+const webResourceRecords = require('./web-resource-records.js');
+const dashboardCreationRecords = require('./dashboard-creation-records.js');
 // Loaded with the facade already (the pages part and the binding-group openers load them), so handed by identity: what the page readers
 // guess, and the binding store of record's file store (scripts/host/node/ports/managedBindings.js), with the old path of its rules
 // (lib/managed-bindings.js) loaded where it always was.

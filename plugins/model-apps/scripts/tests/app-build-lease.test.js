@@ -432,7 +432,7 @@ test('a lock or a claim another build is deleting while a third has it open is a
 // --clear-workspace holds that lease from its checks through the move of the folder, so no build can start in a folder about to move, and the clear's
 // look at the build locks, made under it, sees every build already running. The doubles here are the lease's own seams: `sleep` is the wait between
 // two tries, counted, and nothing waits for real.
-const leases = require('../lib/app-operation-lease.js');
+const leases = require('../host/app-operation-lease.js');
 const workspaceLease = (dir) => path.join(dir, store.LEASE_FILE);
 const CLEARING = (dir, app = APP) => `a --clear-workspace of this workspace is in progress — refusing to start an apply of '${app}' in a folder that is being removed. Re-run the same command once that teardown has finished; if no teardown of this workspace is running, inspect ${workspaceLease(dir)} and ${workspaceLease(dir)}.reclaim and remove them only if they are abandoned.`;
 const BUSY_HEAD = (dir) => `the workspace lease ${workspaceLease(dir)} is still held by another writer of this workspace after ${leases.WORKSPACE_TAKE_ATTEMPTS} tries (`;

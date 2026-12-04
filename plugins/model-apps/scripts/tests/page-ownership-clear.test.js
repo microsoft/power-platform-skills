@@ -10,7 +10,7 @@ const { loadCli } = require('./helpers/cli-harness.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 const { withPageType } = require('./helpers/page-component-type.js');
 const { isFormScan, noFormRows } = require('./helpers/form-scan.js');
-const { withAppBuildLease, buildLockName } = require('../lib/app-operation-lease.js');
+const { withAppBuildLease, buildLockName } = require('../host/app-operation-lease.js');
 const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { runSdkBuild, appUniqueName } = require('../host/sdk-build.js');
-const { acquireAppPagesLease, applyWorkspaceOf } = require('../lib/app-operation-lease.js');
+const { acquireAppPagesLease, applyWorkspaceOf } = require('../host/app-operation-lease.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 const { withPageType } = require('./helpers/page-component-type.js');
 

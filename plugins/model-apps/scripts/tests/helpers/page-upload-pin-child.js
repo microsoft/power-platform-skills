@@ -22,7 +22,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 
 if (process.argv[2] === '--hold') {
-  const { acquireAppPagesLease, applyWorkspaceOf } = require('../../lib/app-operation-lease.js');
+  const { acquireAppPagesLease, applyWorkspaceOf } = require('../../host/app-operation-lease.js');
   const held = acquireAppPagesLease(applyWorkspaceOf({ appDir: process.argv[3] }), process.argv[4]);
   process.stdout.write('held\n');
   process.stdin.resume();

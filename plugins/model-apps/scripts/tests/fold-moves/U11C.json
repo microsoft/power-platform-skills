@@ -123,6 +123,22 @@
     [
       "scripts/lib/pac-fallback.js",
       "scripts/host/pac-fallback.js"
+    ],
+    [
+      "scripts/lib/app-operation-lease.js",
+      "scripts/host/app-operation-lease.js"
+    ],
+    [
+      "scripts/lib/page-publish-records.js",
+      "scripts/host/page-publish-records.js"
+    ],
+    [
+      "scripts/lib/dashboard-creation-records.js",
+      "scripts/host/dashboard-creation-records.js"
+    ],
+    [
+      "scripts/lib/web-resource-records.js",
+      "scripts/host/web-resource-records.js"
     ]
   ]
 }

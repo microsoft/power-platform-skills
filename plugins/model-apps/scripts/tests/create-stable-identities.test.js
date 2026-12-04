@@ -1083,7 +1083,7 @@ test('the documented recovery keeps the store: no advice to move, delete or rese
 const { readLocalCreateState } = require('../../engine/managed/creates-local.js');
 const { execFileSync } = require('node:child_process');
 const normalize = (g) => String(g || '').replace(/[{}]/g, '').toLowerCase();
-const { withAppBuildLease } = require('../lib/app-operation-lease.js');
+const { withAppBuildLease } = require('../host/app-operation-lease.js');
 const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
 
 // Every file under `dir`, by relative path, to compare a workspace byte for byte.

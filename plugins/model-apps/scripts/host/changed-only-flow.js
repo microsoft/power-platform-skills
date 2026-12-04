@@ -15,7 +15,7 @@ const store = require('../lib/apply-snapshot-store.js');
 require('../../engine/build/changed-only/snapshot-index.js');
 require('../../engine/support/own-keys.js');
 require('../../engine/contract/odata.js');
-const { withAppBuildLease, applyWorkspaceOf } = require('../lib/app-operation-lease.js');
+const { withAppBuildLease, applyWorkspaceOf } = require('./app-operation-lease.js');
 require('../../engine/contract/app-unique-name.js');
 require('../../engine/contract/command-state-contract.js');
 const { assertConfigurationCreatesClear } = require('../lib/configuration-create-guard.js');

@@ -9,7 +9,7 @@ const snap = require('../lib/apply-snapshot.js');
 const store = require('../lib/apply-snapshot-store.js');
 const { annotateContentHashes } = require('../host/content-hash.js');
 const { sha256 } = require('../../engine/support/hash.js');
-const { withAppBuildLease } = require('../lib/app-operation-lease.js');
+const { withAppBuildLease } = require('../host/app-operation-lease.js');
 const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
 
 // A build that takes its own lease takes the workspace's lease first, at its start (lib/app-operation-lease.js), so a test that holds the

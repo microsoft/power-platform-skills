@@ -28,7 +28,7 @@ const snapStore = require('./lib/apply-snapshot-store.js');
 const { checkPageOwnershipClearable } = require('./lib/page-ownership-records.js');
 const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
-const { withAppBuildLease } = require('./lib/app-operation-lease.js');
+const { withAppBuildLease } = require('./host/app-operation-lease.js');
 const { assertTeardownClear } = lazyFunctions(() => require('./lib/configuration-create-guard.js'));
 const { applyOnEngine } = require('./host/teardown-apply-end.js');
 const { TEARDOWN_FLAGS, teardownArguments } = require('./host/teardown-arguments.js');

@@ -29,7 +29,7 @@ const memoryVectors = () => writerWebResourcesVectors(modules(), () => memoryHos
 // and `/memory/work` in the answers, as the memory host names them.
 async function nodeText() {
   const { createNodeStateFiles } = require('../host/node/state-files.js');
-  const records = require('../lib/web-resource-records.js');
+  const records = require('../host/web-resource-records.js');
   const made = [];
   const newHost = () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'writer-web-resources-'));

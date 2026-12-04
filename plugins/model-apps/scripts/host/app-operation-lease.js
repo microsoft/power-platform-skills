@@ -43,13 +43,13 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { sha256 } = require('../../engine/support/hash.js');
-const { assertSafeOutputDir, assertPlainFileTarget } = require('./safe-fs.js');
+const { assertSafeOutputDir, assertPlainFileTarget } = require('../lib/safe-fs.js');
 // The workspace lease's path comes through the store's function (leasePath), not its LEASE_FILE constant: a call is what the operations'
 // closure measurement sees (tests/op-closure.test.js), and data taken from a module outside engine/ would widen their reach unseen.
-const { acquireLease, releaseLease, leasePath } = require('./apply-snapshot-store.js');
-const { ownerStamp, ownerState, describeOwner, processAlive } = require('./process-owner.js');
+const { acquireLease, releaseLease, leasePath } = require('../lib/apply-snapshot-store.js');
+const { ownerStamp, ownerState, describeOwner, processAlive } = require('../lib/process-owner.js');
 const { BuildHalt } = require('../../engine/transport/halt.js');
-const { RETRY } = require('../host/retry-policy.js');
+const { RETRY } = require('./retry-policy.js');
 
 // The one lower-casing the page-publish record uses for an app's name (page-publish-records.js: `String(name || '').toLowerCase()`), nothing more
 // — no trimming, no Unicode normalization — so the lock and the record agree on which spellings are one app. Hashed so that any name, whatever its

@@ -69,7 +69,7 @@ const VERSION = /^[0-9]{1,19}$/;
 const MAX_BYTES = 1 << 20;
 
 // The record's logic over the workspace's files (`files`, and the page-ownership records' `url` for the environment's fingerprint);
-// scripts/lib/page-publish-records.js binds it to Node.
+// scripts/host/page-publish-records.js binds it to Node.
 function createPagePublishRecords(ports) {
   const { files, redact } = ports;
   const sha256 = sha256Of(ports);

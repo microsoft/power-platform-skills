@@ -12,7 +12,7 @@ const crypto = require('node:crypto');
 const { spawn, spawnSync } = require('node:child_process');
 const { sha256 } = require('../../engine/support/hash.js');
 const S = require('../lib/configuration-create-state.js');
-const { withAppBuildLease, buildLockName } = require('../lib/app-operation-lease.js');
+const { withAppBuildLease, buildLockName } = require('../host/app-operation-lease.js');
 
 // The fixture kind table: the eight receipt kinds with the plan's closed field maps (public field name -> type) and the fixed names of
 // each kind's private inputs.

@@ -35,7 +35,7 @@ function hostApplyCaptures() {
   const { verifySpec } = lazyFunctions(() => require('./verify-spec.js'));
   const { probeWorkspaceBindingError } = require('./workspace-binding.js');
   const { engineBuildDeps } = require('./engine-build-deps.js');
-  const { applyWorkspaceOf } = require('../lib/app-operation-lease.js');
+  const { applyWorkspaceOf } = require('./app-operation-lease.js');
   const applySnapshotStore = require('../lib/apply-snapshot-store.js');
   // The gates and the build's spec check are the engine's rules (engine/build/apply-rules.js) over the same functions the entry's are.
   const { gatePredicates, validateForBuild } = createApplyRules({
@@ -80,7 +80,7 @@ let nodePorts = null;
 function nodeApplyPorts() {
   if (nodePorts) return nodePorts;
   const made = require('./build-apply-ports.js').applyPortsOver(hostApplyCaptures, stderrReport, engineMake);
-  const { withAppBuildLease } = require('../lib/app-operation-lease.js');
+  const { withAppBuildLease } = require('./app-operation-lease.js');
   const { assertBuildWorkspace } = require('../lib/safe-fs.js');
   // The workspace checks the command line makes before its lease (a link at the workspace's name or at its journal's), made here before
   // this lease too: the operation calls its lease port first, so a direct request is refused before it reads, signs in or writes.

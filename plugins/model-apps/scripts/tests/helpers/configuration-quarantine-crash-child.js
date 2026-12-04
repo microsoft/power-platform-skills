@@ -16,7 +16,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const S = require('../../lib/configuration-create-state.js');
-const { withAppBuildLease } = require('../../lib/app-operation-lease.js');
+const { withAppBuildLease } = require('../../host/app-operation-lease.js');
 
 const CRASH_EXIT = 80;
 const input = JSON.parse(Buffer.from(process.argv[2], 'base64').toString('utf8'));

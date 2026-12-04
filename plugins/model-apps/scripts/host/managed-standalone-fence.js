@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const { PREFIX, CODES, openManagedContext, isStoreEnvironment } = require('../lib/managed-bindings.js');
 const { createPublicationBarrier, createWithholdAllBarrier } = require('../lib/publication-barrier.js');
-const { applyWorkspaceOf } = require('../lib/app-operation-lease.js');
+const { applyWorkspaceOf } = require('./app-operation-lease.js');
 const { makeStandaloneFence, APP_WRITE_WITHHELD } = require('../../engine/managed/managed-standalone-fence.js');
 
 // Taken when this module loads and found when called, as the module took and found them before it moved: the store's prefix and codes,

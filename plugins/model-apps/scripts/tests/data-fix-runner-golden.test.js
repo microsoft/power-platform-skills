@@ -20,7 +20,7 @@ const { sdkErrorName } = require('./helpers/sdk-error-name.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
 const runner = require('../host/data-fix-runner.js');
-const { withAppBuildLease, applyWorkspaceOf } = require('../lib/app-operation-lease.js');
+const { withAppBuildLease, applyWorkspaceOf } = require('../host/app-operation-lease.js');
 const { sha256 } = require('../../engine/support/hash.js');
 const { ORIGIN, SENTINEL, USER, ORG, createDataFixOrg } = require('./helpers/data-fix-org.js');
 

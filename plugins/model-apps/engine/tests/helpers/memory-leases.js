@@ -1,5 +1,5 @@
 'use strict';
-// An in-memory `leases` port (engine/ports/leases.js): the same refusals as the Node one (scripts/lib/app-operation-lease.js), held in
+// An in-memory `leases` port (engine/ports/leases.js): the same refusals as the Node one (scripts/host/app-operation-lease.js), held in
 // this object instead of in files, so it holds within one port only — what a test host needs, and all it can promise. Workspaces are
 // '/'-joined strings: no path module, so it loads in a bare engine.
 

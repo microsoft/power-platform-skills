@@ -50,7 +50,7 @@ const REVISION = /^[0-9a-f]{16}$/;
 const MAX_BYTES = 1 << 20;
 
 // The record's logic over the workspace's files (`files`), its lock (`locks`, through record-lease.js), the host's random bytes (`entropy`)
-// and the page-ownership records' `url`; scripts/lib/web-resource-records.js binds it to Node.
+// and the page-ownership records' `url`; scripts/host/web-resource-records.js binds it to Node.
 function createWebResourceRecords(ports) {
   const { files, entropy, redact } = ports;
   const sha256 = sha256Of(ports);

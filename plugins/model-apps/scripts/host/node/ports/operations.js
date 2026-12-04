@@ -15,8 +15,8 @@ function operationsPort() {
     createPrivate: (dir, name, text) => require('../../private-folder.js').createPrivateFile(dir, name, text),
     acquireLease: (root, options) => require('../../../lib/apply-snapshot-store.js').acquireLease(root, options),
     releaseLease: (lease) => require('../../../lib/apply-snapshot-store.js').releaseLease(lease),
-    withAppBuildLease: (args, operation) => require('../../../lib/app-operation-lease.js').withAppBuildLease(args, operation),
-    applyWorkspaceOf: (args) => require('../../../lib/app-operation-lease.js').applyWorkspaceOf(args),
+    withAppBuildLease: (args, operation) => require('../../app-operation-lease.js').withAppBuildLease(args, operation),
+    applyWorkspaceOf: (args) => require('../../app-operation-lease.js').applyWorkspaceOf(args),
     platform: () => process.platform,
   });
 }

@@ -2754,7 +2754,7 @@ test('deploy: a resumed create with another name or source adds a record — the
 // re-uploaded and re-published every page of a full rebuild, so it paid them too). The build now keeps what it published in its workspace (lib/page-publish-records.js): the hash of each page's CONTENT and the
 // version of each of its file rows, written once a publish was SEEN to take effect, and handed back to the next update — for a page whose file rows still have those versions — which publishes a page it finds
 // already holding that content only if the hash is not that content's. These tests count what a rebuild asks of the page service, through the real backend over the stateful fake of the page tables.
-const { readPublishedPages, publishedRecordPath } = require('../lib/page-publish-records.js');
+const { readPublishedPages, publishedRecordPath } = require('../host/page-publish-records.js');
 const publishedOf = (spec, appDir) => readPublishedPages(path.join(appDir, '.maker-workspace'), appUniqueName(spec), BUILD_ENV);
 // The requests the page service received from `from` on, by kind: change sets (one `$batch` is one atomic write), PublishXml, any other write, and reads.
 function requestsOf(server, from = 0) {
@@ -3420,7 +3420,7 @@ test('deploy: the record keeps only the pages the spec still binds — a page it
     // An entry for a page that no key is bound to — a page that was deleted, or replaced — is in the record.
     const workspaceDir = path.join(appDir, '.maker-workspace');
     const stale = 'ffffffff-0000-4000-8000-00000000ffff';
-    const { writePublishedPages } = require('../lib/page-publish-records.js');
+    const { writePublishedPages } = require('../host/page-publish-records.js');
     writePublishedPages(workspaceDir, appUniqueName(spec), BUILD_ENV, new Map([...publishedOf(spec, appDir), [stale, { fingerprint: sha256('gone') }]]));
     assert.ok(publishedOf(spec, appDir).has(stale));
     // Beta changes, so its publish writes the record again.

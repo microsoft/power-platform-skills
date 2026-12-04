@@ -35,9 +35,9 @@
 // and the folder holds nothing the upgrade changes other than the SDK's own files.
 const fs = require('node:fs');
 const path = require('node:path');
-const { buildLockName } = require('../../lib/app-operation-lease.js');
+const { buildLockName } = require('../app-operation-lease.js');
 const { PREFIX: DASHBOARD_JOURNAL } = require('../../lib/dashboard-create-journal.js');
-const { PREFIX: DASHBOARD_RECORD } = require('../../lib/dashboard-creation-records.js');
+const { PREFIX: DASHBOARD_RECORD } = require('../dashboard-creation-records.js');
 const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
 
 // The first release of the model-apps plugin that reads format 2, named in the notice as the version an earlier one must be updated to.
