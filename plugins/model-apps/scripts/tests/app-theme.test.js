@@ -9,7 +9,7 @@ const {
   validateAppTheme, canonicalTheme, planAppTheme, applyAppTheme, captureAppTheme, appThemeDownloadOutcome, appThemeIncomplete, isComplete, KEY,
   createAppThemeRun, downloadAppTheme,
 } = require('../../engine/features/app/app-theme.js');
-const { guardAppThemeReads, markThemeReadGuarded, ambientThemeReads, themeReadView } = require('../lib/app-theme-reads.js');
+const { guardAppThemeReads, markThemeReadGuarded, ambientThemeReads, themeReadView } = require('../host/app-theme-reads.js');
 const { RETRY } = require('../host/retry-policy.js');
 const { openDownloadThemeReads } = require('./helpers/download-theme-reads.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');

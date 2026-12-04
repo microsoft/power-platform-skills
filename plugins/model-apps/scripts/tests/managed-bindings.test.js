@@ -14,7 +14,7 @@ const {
   openManagedBindings, openManagedContext, discoverManagedStore, classifyPersisted, managedManifestView, CODES, MAX_BYTES,
   PREPARE_RESERVE_BYTES, DECLARATION_MAX_BYTES, COMPLETION_BASE_BYTES, COMPLETION_MAX_BYTES, checkDeclaration, publicationRiskApproval, publicationRemedy,
   RETIRED_GROUPS_KEPT, INCARNATIONS_KEPT,
-} = require('../lib/managed-bindings.js');
+} = require('../host/managed-bindings.js');
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
 const { noteToken } = require('../lib/output-redaction.js');
 const { withRecordLease } = require('../host/record-lease.js');
@@ -454,7 +454,7 @@ test('a change found fulfilled is never proposed again: after a failure before i
   ].join('\n');
   const env = { ...process.env };
   delete env.NODE_TEST_CONTEXT;
-  const out = spawnSync(process.execPath, ['-e', child, path.join(__dirname, '..', 'lib', 'managed-bindings.js'), dir, ENV, JSON.stringify(activation(token, 'W/"3"'))], { env, encoding: 'utf8', timeout: 60000 });
+  const out = spawnSync(process.execPath, ['-e', child, path.join(__dirname, '..', 'host', 'managed-bindings.js'), dir, ENV, JSON.stringify(activation(token, 'W/"3"'))], { env, encoding: 'utf8', timeout: 60000 });
   assert.equal(out.status, 0, out.stderr);
   const seen = JSON.parse(out.stdout);
   assert.notEqual(seen.pid, process.pid);
@@ -1912,7 +1912,7 @@ test('absent root: two processes retiring the same group on one observation make
   // A worker file in the test's own temp dir: each child opens the store itself, says it is ready, and retires on "go".
   const worker = path.join(makeTempDir('mb-absent-root-worker-'), 'retire-worker.js');
   fs.writeFileSync(worker, `'use strict';
-const { openManagedBindings } = require(${JSON.stringify(path.join(__dirname, '..', 'lib', 'managed-bindings.js'))});
+const { openManagedBindings } = require(${JSON.stringify(path.join(__dirname, '..', 'host', 'managed-bindings.js'))});
 const { context, retirement } = JSON.parse(process.argv[2]);
 const store = openManagedBindings(context);
 process.send({ ready: true });

@@ -9,7 +9,7 @@
 
 // Today's executor is trapped before the context module is loaded (it keeps the function it was loaded with): a set the drivers
 // ran through it would be counted.
-const MCT = require('../lib/managed-create-transport.js');
+const MCT = require('../host/managed-create-transport.js');
 const realSet = MCT.runWithManagedCreateSet;
 let todayCalls = 0;
 MCT.runWithManagedCreateSet = function runWithManagedCreateSet(...args) {

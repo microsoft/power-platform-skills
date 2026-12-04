@@ -16,8 +16,8 @@ const { createWriteRoot } = require('../../engine/gates/write-root.js');
 const { createMemoryHost } = require('../../engine/tests/helpers/memory-host.js');
 const { offerBinding } = require('../../engine/tests/helpers/offer-binding.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { openManagedContext } = require('../lib/managed-bindings.js');
-const { createAttemptSendObserver, runManagedFeature } = require('../lib/managed-feature-contract.js');
+const { openManagedContext } = require('../host/managed-bindings.js');
+const { createAttemptSendObserver, runManagedFeature } = require('../host/managed-feature-contract.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { environmentFingerprint } = require('../lib/page-ownership-records.js');
 const D = require('./helpers/gate-pairs-dispatch.js');
@@ -370,7 +370,7 @@ test('the root carries its lease\'s runners to the build body through the sealer
 // feature's read-only `activationPending` reads its Draft still at the held version: one fresh claim (epoch 2, the stale
 // invocation's witness refused), then its keyed `apply` under `reclaiming`. Every other case recovers through `prove`.
 const { refusedActivation } = require('./helpers/refused-activation.js');
-const { CODES } = require('../lib/managed-bindings.js');
+const { CODES } = require('../host/managed-bindings.js');
 const HELD = Object.freeze(new Error('held at apply'));
 const PROVED = Object.freeze(new Error('held at prove'));
 const flagsOf = (o) => ['continuing', 'resuming', 'reclaiming'].filter((f) => o && o[f] === true);

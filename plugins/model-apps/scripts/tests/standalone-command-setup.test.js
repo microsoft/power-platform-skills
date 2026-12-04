@@ -10,7 +10,7 @@ const maker = require('../lib/maker-sdk.js');
 const pages = require('../host/genpage-sdk.js');
 const verify = require('../host/verify-spec.js');
 const barrier = require('../lib/publication-barrier.js');
-const observer = require('../lib/managed-feature-contract.js');
+const observer = require('../host/managed-feature-contract.js');
 const configuration = require('../lib/configuration-transport.js');
 const { isTranslationExport } = require('../host/translation-labels.js');
 

@@ -97,7 +97,7 @@ const dashboardCreationRecords = require('./dashboard-creation-records.js');
 // guess, and the binding store of record's file store (scripts/host/node/ports/managedBindings.js), with the old path of its rules
 // (lib/managed-bindings.js) loaded where it always was.
 const typescriptViews = require('./typescript-views.js');
-require('../lib/managed-bindings.js');
+require('./managed-bindings.js');
 const { managedBindingsPort } = require('./node/ports/managedBindings.js');
 const managedBindingsStore = managedBindingsPort();
 // The makers of an attempt's publication barrier and command states' observer when its options hand none (engine/ports/writer.js
@@ -122,11 +122,11 @@ const nodeWriterDefaults = Object.freeze({
   publicationBarrier: createPublicationBarrier,
   commandStateObserver: createCommandStatePublicationObserver,
   genpageSdk: (...args) => require('./genpage-sdk.js').makeGenpageSdk(...args),
-  themeRun: (...args) => require('../lib/app-theme-reads.js').ambientThemeRunFor(...args),
+  themeRun: (...args) => require('./app-theme-reads.js').ambientThemeRunFor(...args),
   // Every forwarder hands on every argument it is given, as many as it was given, and calls the export as the part's own call of it
   // did: a bare function (`this` undefined) where the part destructured it, a method of its module where the part called it there.
   managedContract: Object.freeze({
-    confirmUncertainPublication: (...args) => { const confirmUncertainPublication = require('../lib/managed-feature-contract.js').confirmUncertainPublication; return confirmUncertainPublication(...args); },
+    confirmUncertainPublication: (...args) => { const confirmUncertainPublication = require('./managed-feature-contract.js').confirmUncertainPublication; return confirmUncertainPublication(...args); },
     createManagedTablePublisher: (...args) => require('./managed-scope-publisher.js').createManagedTablePublisher(...args),
   }),
   formSettlement: Object.freeze({ reconcileDeclaredForm: bare(reconcileDeclaredForm) }),

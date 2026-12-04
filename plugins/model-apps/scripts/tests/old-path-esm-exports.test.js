@@ -19,14 +19,14 @@ const RELEASED = {
   'scripts/host/build-writer/run.js': ['runSdkBuildPhases'],
   'scripts/host/build-writer/steps.js': ['BUILD_STEPS', 'driveBuildSteps'],
   'scripts/lib/build-writer/run-feature-state.js': ['setupFeatureState'],
-  'scripts/lib/managed-feature-contract.js': ['CREATION_RECORD_UNSETTLED', 'LAYER_READER_MISSING', 'PUBLICATION_REFUSED', 'PUBLICATION_SETTLE_DELAYS_MS', 'PUBLICATION_UNCONFIRMED', 'PUBLICATION_UNVERIFIED',
+  'scripts/host/managed-feature-contract.js': ['CREATION_RECORD_UNSETTLED', 'LAYER_READER_MISSING', 'PUBLICATION_REFUSED', 'PUBLICATION_SETTLE_DELAYS_MS', 'PUBLICATION_UNCONFIRMED', 'PUBLICATION_UNVERIFIED',
     'WORKFLOW_EDIT_REFUSED', 'WORKFLOW_EFFECT_FULFILLED', 'attemptProvenUnsent', 'confirmUncertainPublication', 'createAnswered', 'createAttemptSendObserver', 'dataverseErrorCode',
     'editSwitchRequired', 'existingRowDispatches', 'notStartedAnswer', 'publishAnswerProvesPublication', 'publishManagedScope', 'receiptOwns', 'receiptRefused', 'rowsCreatedByAttempt',
     'runManagedFeature', 'settleDelays', 'settleSleep', 'withWorkflowEffect'],
-  'scripts/lib/dashboard-create-answers.js': ['canonicalOperationPath', 'createAnswered', 'dataverseErrorCode', 'headerOf', 'jsonObjectOf', 'notStartedAnswer', 'plainGuid', 'receiptOwns', 'receiptRefused'],
+  'scripts/host/dashboard-create-answers.js': ['canonicalOperationPath', 'createAnswered', 'dataverseErrorCode', 'headerOf', 'jsonObjectOf', 'notStartedAnswer', 'plainGuid', 'receiptOwns', 'receiptRefused'],
   // Released, Node saw only MISMATCH, WORKFLOW_STATES and requestBodySha256 here (the export list turns to member expressions after
   // them); the binding now writes all fifteen out, so an importer finds those three and the rest.
-  'scripts/lib/workflow-effect-context.js': ['MISMATCH', 'WORKFLOW_STATES', 'apiPath', 'batchParts', 'classifyWorkflowRequest', 'createRunWorkflowEffectGate', 'createWorkflowEffectGate',
+  'scripts/host/workflow-effect-context.js': ['MISMATCH', 'WORKFLOW_STATES', 'apiPath', 'batchParts', 'classifyWorkflowRequest', 'createRunWorkflowEffectGate', 'createWorkflowEffectGate',
     'currentWorkflowContext', 'currentWorkflowEffect', 'headerValue', 'parseBatch', 'requestBodySha256', 'runWithWorkflowEffect', 'withWorkflowEffectView', 'workflowEffectFacets'],
   'engine/features/dashboards/dashboard-create-reopen.js': ['provenRefusedCreate', 'rateLimitedWords', 'reopenedDraft'],
   'scripts/host/dashboard-recovery-workspace.js': ['boundCoordinator', 'boundRunner', 'createWiring', 'declaredScope', 'permitFacet', 'publisherOf', 'readRetainedCopy', 'requestRetainedDigest',
@@ -49,7 +49,7 @@ const RELEASED = {
   'scripts/host/creates-stable-build.js': ['PROOF_SCHEMA', 'SHIPPED_KINDS', 'createStableCreates', 'stableIntents', 'stableViewIdentityFor'],
   'engine/managed/managed-create-set-scope.js': ['CREATE_SET_FACET', 'MISMATCH', 'closeCreateSet', 'createSetFacets', 'createSetView', 'openCreateSet'],
   'scripts/host/managed-create-batch.js': ['MAX_BATCH_PARTS', 'ROLES', 'batchConfig', 'constituentFault', 'parseCustomApiChangeset', 'readChangesetAnswer'],
-  'scripts/lib/managed-create-transport.js': ['MISMATCH', 'answerOf', 'composeWriteGates', 'createDeferredManagedCreateGate', 'inManagedCreateSet', 'managedCreateSetFacets',
+  'scripts/host/managed-create-transport.js': ['MISMATCH', 'answerOf', 'composeWriteGates', 'createDeferredManagedCreateGate', 'inManagedCreateSet', 'managedCreateSetFacets',
     'runWithManagedCreateSet', 'sentProjection', 'withManagedCreateSetView'],
   'scripts/host/managed-create-context.js': ['CODES', 'acceptSaved', 'buildRowPlan', 'classifyRecovery', 'createManagedCreateContext', 'defaultApprovalToken', 'expectedOf',
     'protectedConfigurationFor'],
@@ -58,7 +58,7 @@ const RELEASED = {
   'scripts/host/stable-view-refusal.js': ['acceptRefusal', 'fileOf', 'heldPlan', 'heldRefusal', 'heldStop', 'keptDraft', 'keptRefusedDraft', 'pendingAdvice', 'placeOf', 'readAt',
     'refusedStop', 'resumeReader', 'retireRefusal', 'underLease', 'unproved'],
   'scripts/lib/managed-checked-run.js': ['answeredBy', 'checkedRunOf', 'sealCheckedRun'],
-  'scripts/lib/connection-inventory-refusals.js': ['inventoryRefusal', 'isInventoryRefusal'],
+  'scripts/host/connection-inventory-refusals.js': ['inventoryRefusal', 'isInventoryRefusal'],
   'scripts/host/publication-pin-screen.js': ['answerTo', 'bodyText', 'headerValue', 'isBatchPath', 'isReadMethod', 'pathnameOf', 'pinPathOf', 'screenPinnedBatch', 'screenPinnedWrite'],
   'scripts/host/withhold-all-batch.js': ['MAX_BATCH_PARTS', 'MAX_BATCH_TEXT', 'MAX_XML_ELEMENTS', 'screenWithheldAll'],
   'scripts/host/genpage-sdk.js': ['GUID_RE', 'PRE_WRITE_REFUSALS', 'configJson', 'contentFingerprint', 'dataSourcesOf', 'describeDivergence', 'draftOf', 'entityTablesOfSiteMap',
@@ -68,10 +68,10 @@ const RELEASED = {
   'scripts/host/page-turn-intent.js': ['MIGRATION_ADVICE', 'TURN_INTENT_DOMAIN', 'TURN_RECORD_FORMAT', 'TURN_REQUEST_DOMAIN', 'canonicalJson', 'environmentFingerprint', 'finalTurnIntent',
     'hashEffectiveInputs', 'hashTurnRequest', 'incompleteRecord', 'makeTurnRecord', 'normalizeTurnId', 'normalizeTurnRequest', 'strictJsonCopy', 'turnDifference', 'validateTurnRecord'],
   'scripts/lib/configuration-transport.js': ['configurationSendOnce', 'configurationWriteFacets', 'inConfigurationWrite', 'withConfigurationWrite', 'withConfigurationWriteView'],
-  'scripts/lib/app-theme-reads.js': ['HEADER_SETTING', 'IDENTITY_UNPROVEN', 'KEY_ATTRIBUTES', 'MAX_PAGES', 'READ_INCOMPLETE', 'THEME_BASES', 'THEME_SETTING', 'ambientThemeReads',
+  'scripts/host/app-theme-reads.js': ['HEADER_SETTING', 'IDENTITY_UNPROVEN', 'KEY_ATTRIBUTES', 'MAX_PAGES', 'READ_INCOMPLETE', 'THEME_BASES', 'THEME_SETTING', 'ambientThemeReads',
     'ambientThemeRunFor', 'assertThemeIdentityConstraint', 'assertThemeReadGuard', 'guardAppThemeReads', 'isReadIncomplete', 'isThemeReadGuarded', 'markThemeReadGuarded',
     'readThemeSettingIdentity', 'themeReadFacets', 'themeReadView', 'themeRunsOver', 'withThemeReadScope'],
-  'scripts/lib/managed-bindings.js': ['CODES', 'COMPLETION_BASE_BYTES', 'COMPLETION_MAX_BYTES', 'DECLARATION_MAX_BYTES', 'FAMILIES', 'INCARNATIONS_KEPT', 'MAX_BYTES', 'PREFIX',
+  'scripts/host/managed-bindings.js': ['CODES', 'COMPLETION_BASE_BYTES', 'COMPLETION_MAX_BYTES', 'DECLARATION_MAX_BYTES', 'FAMILIES', 'INCARNATIONS_KEPT', 'MAX_BYTES', 'PREFIX',
     'PREPARE_RESERVE_BYTES', 'REQUEST_SHAPES', 'RETIRED_GROUPS_KEPT', 'ROOT_KIND', 'ROW_FAMILIES', 'ROW_PROOF_SCHEMA', 'ROW_TABLE', 'SCHEMA_VERSION_ROWS', 'attemptProvenUnsent',
     'blockedPublication', 'checkCompletionBytes', 'checkDeclaration', 'classifyPersisted', 'dashboardCreateAcknowledged', 'dashboardCreateResumable', 'discoverManagedStore',
     'isStoreEnvironment', 'managedManifestView', 'openManagedBindings', 'openManagedContext', 'parseEnvelope', 'publicationRemedy', 'publicationRiskApproval', 'readManagedManifest',
@@ -114,7 +114,7 @@ const RELEASED = {
   'scripts/host/configuration-protected-sets.js': [
     'leaseBindingsOf', 'portCheckedAnswer', 'portSetRefusal', 'portValuePair', 'protectedLeasePort', 'protectedOperationSeam', 'sealLeasePorts',
     'sealOperationSeam', 'setThroughPort'],
-  'scripts/lib/configuration-body-creates.js': [
+  'scripts/host/configuration-body-creates.js': [
     'bindBodyCreates', 'bodyCreatesOf', 'familyAnswer'],
   'scripts/host/configuration-create-bridge.js': [
     'attachConfigurationCreateBridge', 'configurationCreateBridgeOf'],
@@ -159,7 +159,7 @@ const LEXED = {
 // them in the order it did.
 const ORDER = {
   'scripts/lib/configuration-transport.js': ['withConfigurationWrite', 'withConfigurationWriteView', 'configurationSendOnce', 'inConfigurationWrite', 'configurationWriteFacets'],
-  'scripts/lib/app-theme-reads.js': ['guardAppThemeReads', 'markThemeReadGuarded', 'isThemeReadGuarded', 'assertThemeReadGuard', 'withThemeReadScope', 'themeReadFacets',
+  'scripts/host/app-theme-reads.js': ['guardAppThemeReads', 'markThemeReadGuarded', 'isThemeReadGuarded', 'assertThemeReadGuard', 'withThemeReadScope', 'themeReadFacets',
     'themeReadView', 'ambientThemeReads', 'ambientThemeRunFor', 'themeRunsOver', 'THEME_BASES', 'isReadIncomplete', 'assertThemeIdentityConstraint',
     'readThemeSettingIdentity', 'READ_INCOMPLETE', 'IDENTITY_UNPROVEN', 'MAX_PAGES', 'THEME_SETTING', 'HEADER_SETTING', 'KEY_ATTRIBUTES'],
   'scripts/lib/publication-barrier.js': ['createPublicationBarrier', 'createWithholdAllBarrier', 'describeWithheld', 'describeWithheldApp'],
@@ -192,7 +192,7 @@ const ORDER = {
     'setThroughPort', 'portSetRefusal', 'sealOperationSeam', 'protectedOperationSeam', 'leaseBindingsOf', 'sealLeasePorts', 'protectedLeasePort', 'portValuePair',
     'portCheckedAnswer',
   ],
-  'scripts/lib/configuration-body-creates.js': [
+  'scripts/host/configuration-body-creates.js': [
     'familyAnswer', 'bindBodyCreates', 'bodyCreatesOf',
   ],
   'scripts/host/configuration-create-bridge.js': [
@@ -285,14 +285,14 @@ const SHAPES = {
     configurationSendOnce: '3/new/configurationSendOnce', configurationWriteFacets: '0/new/configurationWriteFacets', inConfigurationWrite: '0/call/inConfigurationWrite',
     withConfigurationWrite: '1/new/withConfigurationWrite', withConfigurationWriteView: '1/new/withConfigurationWriteView',
   },
-  'scripts/lib/app-theme-reads.js': {
+  'scripts/host/app-theme-reads.js': {
     HEADER_SETTING: 'string', IDENTITY_UNPROVEN: 'string', KEY_ATTRIBUTES: 'object', MAX_PAGES: 'number', READ_INCOMPLETE: 'string', THEME_BASES: 'object',
     THEME_SETTING: 'string', ambientThemeReads: 'object', ambientThemeRunFor: '1/new/ambientThemeRunFor', assertThemeIdentityConstraint: '1/call/assertThemeIdentityConstraint',
     assertThemeReadGuard: '1/new/assertThemeReadGuard', guardAppThemeReads: '1/new/guardAppThemeReads', isReadIncomplete: '1/new/isReadIncomplete',
     isThemeReadGuarded: '1/call/isThemeReadGuarded', markThemeReadGuarded: '2/new/markThemeReadGuarded', readThemeSettingIdentity: '3/call/readThemeSettingIdentity',
     themeReadFacets: '2/new/themeReadFacets', themeReadView: '2/new/themeReadView', themeRunsOver: '1/new/themeRunsOver', withThemeReadScope: '3/new/withThemeReadScope',
   },
-  'scripts/lib/managed-bindings.js': {
+  'scripts/host/managed-bindings.js': {
     CODES: 'object', COMPLETION_BASE_BYTES: 'number', COMPLETION_MAX_BYTES: 'number', DECLARATION_MAX_BYTES: 'number', FAMILIES: 'object', INCARNATIONS_KEPT: 'number',
     MAX_BYTES: 'number', PREFIX: 'string', PREPARE_RESERVE_BYTES: 'number', REQUEST_SHAPES: 'object', RETIRED_GROUPS_KEPT: 'number', ROOT_KIND: 'object', ROW_FAMILIES: 'object',
     ROW_PROOF_SCHEMA: 'string', ROW_TABLE: 'object', SCHEMA_VERSION_ROWS: 'number', attemptProvenUnsent: '2/new/attemptProvenUnsent', blockedPublication: '2/call/blockedPublication',
@@ -362,7 +362,7 @@ const SHAPES = {
     portValuePair: '2/new/portValuePair', protectedLeasePort: '3/new/protectedLeasePort', protectedOperationSeam: '1/new/protectedOperationSeam',
     sealLeasePorts: '2/new/sealLeasePorts', sealOperationSeam: '5/new/sealOperationSeam', setThroughPort: '3/new/setThroughPort',
   },
-  'scripts/lib/configuration-body-creates.js': {
+  'scripts/host/configuration-body-creates.js': {
     bindBodyCreates: '2/new/bindBodyCreates', bodyCreatesOf: '1/call/bodyCreatesOf', familyAnswer: '1/new/familyAnswer',
   },
   'scripts/host/configuration-create-bridge.js': {
@@ -379,8 +379,8 @@ const ASYNC = {
   'scripts/host/genpage-sdk.js': ['readTurnRecord'],
   'scripts/host/app-component-scope.js': [],
   'scripts/lib/configuration-transport.js': [],
-  'scripts/lib/app-theme-reads.js': ['assertThemeIdentityConstraint', 'readThemeSettingIdentity'],
-  'scripts/lib/managed-bindings.js': [],
+  'scripts/host/app-theme-reads.js': ['assertThemeIdentityConstraint', 'readThemeSettingIdentity'],
+  'scripts/host/managed-bindings.js': [],
   'scripts/host/record-lease.js': [],
   'scripts/lib/publication-barrier.js': [],
   'scripts/lib/publication-permits.js': [],
@@ -396,7 +396,7 @@ const ASYNC = {
     'readDefaultConfigurationRow', 'readMembers'
   ],
   'scripts/host/configuration-protected-sets.js': [],
-  'scripts/lib/configuration-body-creates.js': [],
+  'scripts/host/configuration-body-creates.js': [],
   'scripts/host/configuration-create-bridge.js': [],
 };
 for (const [file, names] of Object.entries(ASYNC)) {

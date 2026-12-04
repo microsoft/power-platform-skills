@@ -20,7 +20,7 @@
 const path = require('node:path');
 const G = require('./gate-pairs.js');
 const S = require('./request-scope-scenarios.js');
-const MFC = require('../../lib/managed-feature-contract.js');
+const MFC = require('../../host/managed-feature-contract.js');
 const { createPublicationBarrier } = require('../../lib/publication-barrier.js');
 
 // The dispatch kit (engine/gates/dispatch-facets.js checkDispatchKit): the ambient observer's own rules for a reply, so both

@@ -16,7 +16,7 @@ const { batchConfig } = createManagedCreateBatch({ parseUrl: (text) => new URL(t
 const bytesText = (raw) => (Buffer.isBuffer(raw) ? raw.toString('utf8') : undefined);
 
 function readChangesetAnswer(res, admitted) {
-  const { answerOf } = require('../lib/managed-create-transport.js');
+  const { answerOf } = require('./managed-create-transport.js');
   return createChangesetReader({ bytesText, answerOf: (r, e) => answerOf(r, e) }).readChangesetAnswer(res, admitted);
 }
 

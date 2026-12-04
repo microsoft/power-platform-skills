@@ -16,9 +16,9 @@ const { managedDownload } = require('./helpers/managed-download.js');
 const assert = require('node:assert/strict');
 const { runSdkBuild } = require('../host/sdk-build.js');
 const { validateAppSpec } = require('../host/app-spec.js');
-const { openManagedBindings } = require('../lib/managed-bindings.js');
+const { openManagedBindings } = require('../host/managed-bindings.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
+const { createAttemptSendObserver } = require('../host/managed-feature-contract.js');
 const { createDeferredWorkflowGate } = require('../lib/deferred-workflow-gate.js');
 const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
 const { RETRY } = require('../host/retry-policy.js');
@@ -33,7 +33,7 @@ const { buildModelApp, authorizationKeys } = require('./helpers/build-host-for-t
 const { readerFor, isolatedReaderFor } = require('../verify-model-app.js');
 const { verifySpec } = require('../host/verify-spec.js');
 const { readVerifyManifest } = require('../host/declared-form-io.js');
-const { storeFileName } = require('../lib/managed-bindings.js');
+const { storeFileName } = require('../host/managed-bindings.js');
 const { environmentFingerprint } = require('../lib/page-ownership-records.js');
 
 const SOLUTION = 'BR';
@@ -475,7 +475,7 @@ test('a declared rule an earlier run sent is not counted as created by the run t
 // --- the deferred gate -------------------------------------------------------------------------------------------------------
 
 test('the deferred gate passes everything until bound, refuses a write inside an effect while unbound, and binds to one store only', async () => {
-  const { MISMATCH } = require('../lib/workflow-effect-context.js');
+  const { MISMATCH } = require('../host/workflow-effect-context.js');
   const { openWorkflowEffect } = require('../../engine/context/workflow-effect-gate.js');
   const gate = createDeferredWorkflowGate();
   const patch = { method: 'PATCH', url: `${ORIGIN}/api/data/v9.2/workflows(11111111-1111-4111-8111-111111111111)`, body: '{}' };

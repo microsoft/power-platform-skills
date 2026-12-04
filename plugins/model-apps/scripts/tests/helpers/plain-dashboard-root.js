@@ -69,7 +69,7 @@ function dashboardsOf({ hold = async () => null, published = false, state = { ma
 // part's ordinary registration check in place of the production one `real`.
 async function plainDashboardBuild({ hold, published, state, dashboards, workspaceDir = makeTempDir('root-plain-dashboard-'), phases = ['dashboards'], before = () => {}, carried = (ref) => ref, grouped = (groups) => groups, verify = (real) => real } = {}) {
   const { createEngineEntry, openBuildBindingGroups } = require('../../host/sdk-build.js');
-  const { runManagedFeature } = require('../../lib/managed-feature-contract.js');
+  const { runManagedFeature } = require('../../host/managed-feature-contract.js');
   const { secureBuildRoot, ORG, countingSeal } = require('./secure-build-root.js');
   const { TERMINAL } = require('./build-root-witness.js');
   const { D_KIT } = require('./gate-pairs-dispatch.js');

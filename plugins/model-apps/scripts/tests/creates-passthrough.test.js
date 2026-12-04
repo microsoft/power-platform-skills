@@ -4,7 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
+const { createPassthroughCreates } = require('../host/creates-passthrough.js');
 const fls = require('../../engine/features/tables/field-security.js');
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -70,7 +70,7 @@ test('creates port: the engine half takes no id source of its own — without on
     assert.throws(() => engine.createPassthroughCreates(ports), { name: 'TypeError', code: 'PORT_MISSING', ports: ['newId'] });
   }
   // The Node binding supplies Node's entropy when the caller does not, and hands the engine's helpers through unchanged.
-  const bound = require('../lib/creates-passthrough.js');
+  const bound = require('../host/creates-passthrough.js');
   assert.match((await bound.createPassthroughCreates().run(request(undefined), async () => {})).id, UUID);
   assert.deepEqual([bound.portProtects, bound.portIdentityFor], [engine.portProtects, engine.portIdentityFor]);
 });
@@ -105,7 +105,7 @@ test('creates port: a field security profile is created through it with the mint
 // the default port the build constructs without createIdentity (createPassthroughCreates) has only `run`, and a test may inject any
 // `{ run }` double, so a direct call would throw "protects is not a function" on every legacy build.
 test('creates port: the plain port and a { run } double protect nothing, through the wiring helpers', () => {
-  const { portProtects, portIdentityFor } = require('../lib/creates-passthrough.js');
+  const { portProtects, portIdentityFor } = require('../host/creates-passthrough.js');
   const plain = createPassthroughCreates();
   assert.deepEqual(Object.keys(plain), ['run'], 'the plain port keeps its one method');
   for (const port of [plain, { run: async () => ({}) }, undefined, null]) {
@@ -117,7 +117,7 @@ test('creates port: the plain port and a { run } double protect nothing, through
 });
 
 test('creates port: the helpers answer a stable port exactly as it answers, and refuse a port that protects without ids', () => {
-  const { portProtects, portIdentityFor } = require('../lib/creates-passthrough.js');
+  const { portProtects, portIdentityFor } = require('../host/creates-passthrough.js');
   const calls = [];
   const port = { run: async () => ({}), protects: (k) => { calls.push(['protects', k]); return k === 'form' ? 1 : 0; }, identityFor: (k, key) => { calls.push(['identityFor', k, key]); return { id: `id-${key}`, childIds: {} }; } };
   assert.equal(portProtects(port, 'form'), true, 'a truthy answer is true');

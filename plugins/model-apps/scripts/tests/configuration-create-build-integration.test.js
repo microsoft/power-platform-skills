@@ -17,7 +17,7 @@ const { configurationSendOnce } = require('../lib/configuration-transport.js');
 const { scopeOf } = require('../../engine/context/request-scope.js');
 const { buildModelApp } = require('./helpers/build-host-for-test.js');
 const { STAGES } = require('../../engine/support/stages.js');
-const { STATE_FILE } = require('../lib/configuration-create-state.js');
+const { STATE_FILE } = require('../host/configuration-create-state.js');
 const { CONFIGURATION_CREATE_KIND_TABLE } = require('../host/configuration-create-plan.js');
 
 const SOL = 'ContosoSol';

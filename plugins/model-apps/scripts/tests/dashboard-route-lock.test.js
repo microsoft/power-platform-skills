@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 // Wrapped before the reconcilers and the harness load: both take these exports when they are required.
-const contract = require('../lib/managed-feature-contract.js');
+const contract = require('../host/managed-feature-contract.js');
 const runs = [];
 const runManagedFeature = contract.runManagedFeature;
 contract.runManagedFeature = (args) => { runs.push(args); return runManagedFeature(args); };
@@ -28,7 +28,7 @@ const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
 const { guid, createHarness, seedForm } = require('./helpers/form-store-harness.js');
 const { publishDeclaredDashboard } = require('../host/dashboard-reconcile.js');
 const flr = require('../host/form-layout-reconcile.js');
-const { openManagedContext } = require('../lib/managed-bindings.js');
+const { openManagedContext } = require('../host/managed-bindings.js');
 const { createIntentCatalog } = require('../../engine/contract/creates-catalog.js');
 const { compileFormIntent } = require('../../engine/features/forms/artifact-intent.js');
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');

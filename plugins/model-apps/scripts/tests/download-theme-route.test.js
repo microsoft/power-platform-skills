@@ -17,7 +17,7 @@ const { openLifecycle, seedAppTheme, pointThemeAtLogo, THEME_DEFINITIONS_READ } 
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
-const { ambientThemeReads, isThemeReadGuarded } = require('../lib/app-theme-reads.js');
+const { ambientThemeReads, isThemeReadGuarded } = require('../host/app-theme-reads.js');
 const { openDownloadThemeReads } = require('./helpers/download-theme-reads.js');
 const { downloadAppTheme, createAppThemeRun } = require('../../engine/features/app/app-theme.js');
 const { main: downloadMain } = require('../download-model-app.js');

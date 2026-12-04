@@ -5,7 +5,7 @@
 // this process runs on, so a halt or an attempt one of them met is met by the forms too. The contract's exports are read
 // when this file loads, as the module read them before it was split.
 
-const { runManagedFeature, publishManagedScope } = require('../lib/managed-feature-contract.js');
+const { runManagedFeature, publishManagedScope } = require('./managed-feature-contract.js');
 const {
   FAMILY, PROOF_SCHEMA, isDeclaredForm, formLayoutKey, formCatalogIntent, declaredOptions, declaredLayoutOf, packDeclaredLayout, declaredSlotRows,
   formProjection, projectFormComposite, proveFormComposite, planDeclaredFormLayout, declaredHostsOf, createFormLayoutSettlement, verifyDeclaredForm,

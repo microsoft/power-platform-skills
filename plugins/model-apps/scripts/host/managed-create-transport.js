@@ -15,7 +15,7 @@ const { apiPath } = require('./workflow-effect-context.js');
 const { MISMATCH, composeWriteGates, inManagedCreateSet, sentProjection, createManagedCreateTransport } = require('../../engine/managed/managed-create-transport.js');
 // Loaded here, where the released module loaded it, so a command loads its modules in the order it always did
 // (sdk-build-entry.test.js); nothing of it is read here.
-require('../host/managed-create-batch.js');
+require('./managed-create-batch.js');
 
 // The Node host. Nothing in it is shared between rejections: each call of rejectionReaders answers the pair it read.
 const NODE_HOST = Object.freeze({

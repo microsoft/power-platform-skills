@@ -19,9 +19,9 @@ const B = require('./configuration-create-bindings.js');
 const E = require('./configuration-value-entrance.js');
 const A = require('./configuration-artifacts.js');
 const { defaultApprovalToken } = require('./managed-create-context.js');
-const { attemptProvenUnsent } = require('../lib/managed-bindings.js');
+const { attemptProvenUnsent } = require('./managed-bindings.js');
 const { withConfigurationWriteView } = require('../lib/configuration-transport.js');
-const pendingCode = require('../lib/managed-bindings.js').CODES.pending;
+const pendingCode = require('./managed-bindings.js').CODES.pending;
 const {
   setThroughPort, portSetRefusal, sealOperationSeam, leaseBindingsOf, sealLeasePorts, portValuePair, portCheckedAnswer,
 } = require('./configuration-protected-sets.js');

@@ -12,7 +12,7 @@ const GOLDEN = require('./fixtures/binding-facts-golden.json');
 const V = require('../../engine/tests/helpers/binding-facts-vectors.js');
 
 test('every verdict over a persisted record, and the declaration rule, are exactly as recorded', () => {
-  const facts = require('../lib/managed-bindings.js');
+  const facts = require('../host/managed-bindings.js');
   // The library's checkDeclaration refuses a token this process obtained, through the process-wide redaction.
   require('../lib/output-redaction.js').noteToken(V.TOKEN);
   const answers = V.factsAnswers(facts);
@@ -23,7 +23,7 @@ test('every verdict over a persisted record, and the declaration rule, are exact
 });
 
 test('whether a publish answer proves its publication is exactly as recorded', () => {
-  const { publishAnswerProvesPublication } = require('../lib/managed-feature-contract.js');
+  const { publishAnswerProvesPublication } = require('../host/managed-feature-contract.js');
   assert.deepStrictEqual(V.publishAnswers(publishAnswerProvesPublication), GOLDEN.publish);
 });
 
@@ -82,5 +82,5 @@ test('each library path re-exports the engine module\'s own objects', () => {
   }
   // managed-bindings 17, managed-feature-contract 1, dashboard-recovery-workspace 1, workflow-drive 2: an empty scan proves nothing.
   assert.strictEqual(checked, 21);
-  assert.strictEqual(typeof require('../lib/managed-bindings.js').checkDeclaration, 'function');
+  assert.strictEqual(typeof require('../host/managed-bindings.js').checkDeclaration, 'function');
 });

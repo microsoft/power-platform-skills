@@ -1099,7 +1099,7 @@ test('fake contract: an unknown or missing function argument, and a key that is 
 // The real judge (lib/managed-create-transport.js answerOf) must acknowledge that answer from its body alone, and must not
 // fall back to acknowledging a 201 whose body has lost the key: that is unknown, as a created row with no identity is.
 test('a represented create answers 201 with its body as identity, and the judge acknowledges it from the body alone', async () => {
-  const { answerOf } = require('../lib/managed-create-transport.js');
+  const { answerOf } = require('../host/managed-create-transport.js');
   const id = '0f1e2d3c-4b5a-4968-8776-655443322110';
   const row = { customapiid: id, uniquename: 'contoso_Probe', name: 'contoso_Probe', displayname: 'Probe', description: 'Probe', bindingtype: 0, isfunction: false, allowedcustomprocessingsteptype: 0 };
   const create = async (options) => {

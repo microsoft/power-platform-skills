@@ -54,7 +54,7 @@ test('every check kind the verify producers emit is registered, and every regist
 });
 
 test('the managed families are the managed bindings\' own, and the environment-named kinds are registered', () => {
-  assert.deepEqual([...R.MANAGED_FAMILIES], [...require('../lib/managed-bindings.js').FAMILIES]);
+  assert.deepEqual([...R.MANAGED_FAMILIES], [...require('../host/managed-bindings.js').FAMILIES]);
   for (const kind of R.ENVIRONMENT_NAMED_CHECK_KINDS) assert.ok(R.VERIFY_CHECK_KINDS.includes(kind), kind);
 });
 

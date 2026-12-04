@@ -380,7 +380,7 @@ test('in a bare V8 context too, both entries hand the body the ports taken once,
 // The connection inventory's refusal brand has one owner (lib/connection-inventory-refusals.js), one WeakSet: an error it marked is
 // told as a refusal, and an error that only looks like one is not.
 test('the connection inventory\'s refusal brand tells an error it marked from a look-alike', () => {
-  const brand = require('../lib/connection-inventory-refusals.js');
+  const brand = require('../host/connection-inventory-refusals.js');
   const marked = brand.inventoryRefusal(new Error('the lease ended'));
   assert.ok(brand.isInventoryRefusal(marked), 'an error the owner marked is a refusal');
   const lookalike = Object.assign(new Error('the lease ended'), { code: marked.code });
@@ -444,7 +444,7 @@ test('a help, a dry run and an apply load every module they loaded before, in th
     'engine/managed/systemform-inventory.js', 'scripts/host/page-turn-intent.js', 'engine/features/pages/page-turn-intent.js',
     'scripts/host/page-turn-store.js', 'engine/features/pages/page-turn-store.js', 'engine/read/genpage-view.js',
     'scripts/host/genpage-compiler-identity.js', 'engine/features/pages/compiler-identity.js', 'engine/ports/writer.js',
-    'engine/ports/leases.js', 'engine/features/commands/command-state-transport.js', 'scripts/lib/creates-passthrough.js',
+    'engine/ports/leases.js', 'engine/features/commands/command-state-transport.js', 'scripts/host/creates-passthrough.js',
     'engine/contract/operation-inputs.js']);
   // Exempt too, by name, since the app component limit's logic moved into the engine (engine/features/app/app-component-scope.js): the
   // Node ports and engine support its library binding (host/app-component-scope.js) now loads first, when the page backend's module loads
@@ -461,7 +461,7 @@ test('a help, a dry run and an apply load every module they loaded before, in th
     'scripts/host/node/ports.js', 'scripts/host/node/ports/url.js']);
   const AMBIENT_CARRIER = new Set(['scripts/host/ambient-context.js', 'engine/context/run-scope-gates.js']);
   const CUT_WITH_THE_BINDING_STORE = new Set(['engine/managed/binding-facts.js', 'engine/contract/declared-reconcile.js',
-    'engine/support/unsynced-edits.js', 'scripts/host/record-lease.js', 'scripts/lib/managed-bindings.js']);
+    'engine/support/unsynced-edits.js', 'scripts/host/record-lease.js', 'scripts/host/managed-bindings.js']);
   // Exempt too, by name, since the verify pass moved into the engine (engine/verify/, its library module now its Node binding): the
   // library bindings the pass loaded at its top and its engine modules do not (the App Spec binding, with the host and the version
   // module it loads first), which now come where their next requirer loads them; the page-reference binding, which the binding takes
@@ -492,16 +492,16 @@ test('a help, a dry run and an apply load every module they loaded before, in th
       // loads none of them; entry-help-lazy.test.js guards the same for every entry.
       assert.deepEqual(names.filter((name) => name.startsWith('writer/')), [], 'help: no writer module was loaded');
       assert.equal(at('scripts/lib/publication-barrier.js'), -1, 'help: the barrier was not loaded');
-      assert.equal(at('scripts/lib/connection-inventory-refusals.js'), -1, 'help: the refusal brand was not loaded');
+      assert.equal(at('scripts/host/connection-inventory-refusals.js'), -1, 'help: the refusal brand was not loaded');
       continue;
     }
     assert.ok(at('writer/command-states.js') > 0, `${what}: the writer was loaded (control)`);
-    assert.equal(at('scripts/lib/connection-inventory-refusals.js'), -1, `${what}: the refusal brand was not loaded`);
+    assert.equal(at('scripts/host/connection-inventory-refusals.js'), -1, `${what}: the refusal brand was not loaded`);
     assert.ok(at('scripts/host/genpage-sdk.js') > 0 && at('scripts/host/genpage-sdk.js') < at('scripts/lib/publication-barrier.js'), `${what}: the page backend's module before the barrier`);
     assert.ok(at('scripts/lib/publication-barrier.js') < at('scripts/host/command-state-run.js'), `${what}: the barrier before the command states`);
     // The theme's reads are the policy (engine/features/app/app-theme-reads.js) or its Node binding (lib/app-theme-reads.js): the engine
     // route's lease ports take the policy's runs from the policy itself, so its apply loads the policy and not, through them, the binding.
-    const themeReads = Math.max(at('scripts/lib/app-theme-reads.js'), at('engine/features/app/app-theme-reads.js'));
+    const themeReads = Math.max(at('scripts/host/app-theme-reads.js'), at('engine/features/app/app-theme-reads.js'));
     assert.equal(themeReads > 0, what.endsWith('apply'), `${what}: the theme's reads are loaded by an apply only`);
   }
 });

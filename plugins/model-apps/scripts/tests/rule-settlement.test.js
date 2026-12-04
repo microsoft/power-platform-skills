@@ -13,10 +13,10 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createWorkflowWire, stepNames, ORIGIN } = require('./helpers/workflow-wire.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { openManagedBindings, classifyPersisted, CODES, DECLARATION_MAX_BYTES } = require('../lib/managed-bindings.js');
-const { createWorkflowEffectGate } = require('../lib/workflow-effect-context.js');
+const { openManagedBindings, classifyPersisted, CODES, DECLARATION_MAX_BYTES } = require('../host/managed-bindings.js');
+const { createWorkflowEffectGate } = require('../host/workflow-effect-context.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
+const { createAttemptSendObserver } = require('../host/managed-feature-contract.js');
 const { createIntentCatalog } = require('../../engine/contract/creates-catalog.js');
 const { BuildHalt } = require('../host/entity-provision.js');
 const { RETRY } = require('../host/retry-policy.js');
@@ -364,7 +364,7 @@ test('a same-name rule the plugin does not manage needs adopt approval and a who
 });
 
 test('every new workflow effect carries the edit switch to the shared gate as a boolean', async (t) => {
-  const contract = require('../lib/managed-feature-contract.js');
+  const contract = require('../host/managed-feature-contract.js');
   const real = contract.withWorkflowEffect;
   const seen = [];
   contract.withWorkflowEffect = (args, fn) => { seen.push([args.effect.effect, args.workflowConditionalEdits]); return real(args, fn); };
@@ -912,7 +912,7 @@ test('a create that failed on this side before any request is sent again under i
 // The shared edit gate exempts the attempt's own activation only on a fresh read that found its row Draft
 // (editSwitchRequired `observedState`): every new effect says what the read before it observed.
 test('the default activation of its own create carries the Draft its fresh read observed; no other effect claims a read', async (t) => {
-  const contract = require('../lib/managed-feature-contract.js');
+  const contract = require('../host/managed-feature-contract.js');
   const real = contract.withWorkflowEffect;
   const seen = [];
   contract.withWorkflowEffect = (args, fn) => { seen.push([args.effect.effect, args.effect.desiredState || null, args.observedState]); return real(args, fn); };
@@ -924,7 +924,7 @@ test('the default activation of its own create carries the Draft its fresh read 
 // A refusal of the shared gate is thrown before its effect is recorded: no effect exists to look up, so the driver
 // must not answer it as a write failure (that path reads the effect it expects to have been recorded).
 test('a refusal of the shared edit gate is the coded refusal of the run: nothing recorded or sent after it, and the attempt finishes later', async (t) => {
-  const contract = require('../lib/managed-feature-contract.js');
+  const contract = require('../host/managed-feature-contract.js');
   const real = contract.withWorkflowEffect;
   const reached = [];
   // The read the activation was planned on is withheld from the shared gate only, so the gate itself refuses.
@@ -976,7 +976,7 @@ test('the authored rule is recorded with the attempt and committed apart from th
 // The first process can be stopped inside that activation: its effect is recorded and the write's callback throws before
 // any request leaves, so a later process finds the create confirmed and the activation definitely unsent.
 async function heldAtActivation(wire, dir, decl = RULE) {
-  const contract = require('../lib/managed-feature-contract.js');
+  const contract = require('../host/managed-feature-contract.js');
   const real = contract.withWorkflowEffect;
   contract.withWorkflowEffect = (args, fn) => real(args, args.effect.effect === 'state'
     ? async () => { throw Object.assign(new Error('stopped before the activation left'), { code: 'LOCAL_STOP' }); } : fn);
@@ -1052,7 +1052,7 @@ for (const recovery of [false, true]) {
 test('an activation recorded without a row version is never sent; once the maker activates the proved row it settles with no write', async () => {
   const wire = createWorkflowWire();
   const dir = makeTempDir('rule-settle-');
-  const contract = require('../lib/managed-feature-contract.js');
+  const contract = require('../host/managed-feature-contract.js');
   const real = contract.withWorkflowEffect;
   // Stop before the activation is recorded, then record it as an unconditional activation was recorded before.
   contract.withWorkflowEffect = (args, fn) => (args.effect.effect === 'state'
@@ -1228,7 +1228,7 @@ for (const mode of ['found-at-activation', 'already-active', 'sent']) {
 test('an activation another process found made while this one was about to record it is met: nothing is sent, and the attempt commits', async () => {
   const wire = createWorkflowWire();
   const dir = makeTempDir('rule-met-race-');
-  const contract = require('../lib/managed-feature-contract.js');
+  const contract = require('../host/managed-feature-contract.js');
   const real = contract.withWorkflowEffect;
   // Between this run's read and its record of the activation, the maker activates the row and another process of the
   // same attempt records that fact.
@@ -1297,7 +1297,7 @@ function denseRule(name, applies) {
 }
 
 test('the completion bound is never cut down: a dense rule near the limit is reserved whole, and one beyond it is refused by its plan before anything is recorded or sent', async () => {
-  const { COMPLETION_MAX_BYTES } = require('../lib/managed-bindings.js');
+  const { COMPLETION_MAX_BYTES } = require('../host/managed-bindings.js');
   const wire = createWorkflowWire();
   const dir = makeTempDir('rule-dense-');
   // Near the limit: what the commit adds to the store from the first write on stays within the attempt's reservation.

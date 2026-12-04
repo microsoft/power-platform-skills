@@ -21,7 +21,7 @@ const { nodeHost, withNodeEntropy, memoryWorld, readOnce, hostedAnswers } = requ
 const FIXTURE = path.join(__dirname, 'fixtures', 'configuration-create-recovery-goldens.json');
 
 const nodeAnswers = () => withNodeEntropy((entropy) => createRecoveryVectors({
-  S: require('../lib/configuration-create-state.js'),
+  S: require('../host/configuration-create-state.js'),
   R: require('../host/configuration-create-recovery.js'),
   host: nodeHost(),
   entropy,

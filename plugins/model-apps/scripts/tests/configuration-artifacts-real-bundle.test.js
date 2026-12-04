@@ -1118,7 +1118,7 @@ test('build runtime: the build\'s create port is used for configuration only whe
 });
 
 test('build runtime: with no port, or the build\'s plain pass-through, every kind is created through the default create writer at derived ids, and a rerun writes nothing', async () => {
-  const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
+  const { createPassthroughCreates } = require('../host/creates-passthrough.js');
   for (const creates of [undefined, createPassthroughCreates()]) {
     const label = creates ? 'pass-through' : 'no port';
     const h = await harness();

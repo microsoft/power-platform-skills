@@ -15,10 +15,10 @@ const { validateAppSpec, CREATE_IDENTITY_STABLE } = require('../host/app-spec.js
 const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
 const { ACTIVATION_VALUE } = require('../../engine/contract/creates-identity.js');
 const { createStableCreates, stableViewIdentityFor } = require('../host/creates-stable-build.js');
-const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
-const { openManagedBindings, openManagedContext, readManagedManifest, PREFIX } = require('../lib/managed-bindings.js');
+const { createPassthroughCreates } = require('../host/creates-passthrough.js');
+const { openManagedBindings, openManagedContext, readManagedManifest, PREFIX } = require('../host/managed-bindings.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
+const { createAttemptSendObserver } = require('../host/managed-feature-contract.js');
 const { buildModelApp, authorizationKeys } = require('./helpers/build-host-for-test.js');
 const { shellTokens } = require('./helpers/shell-tokens.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
@@ -378,7 +378,7 @@ test('an attempt an earlier run left pending holds its table until this build pr
 
   // Control: the same store, opened on a barrier with no build to prove it, holds the table.
   const held = createPublicationBarrier();
-  require('../lib/managed-bindings.js').openManagedContext({ workspaceDir: dir, environment: org.origin, appUniqueName: APP, solutionUniqueName: SOLUTION, barrier: held });
+  require('../host/managed-bindings.js').openManagedContext({ workspaceDir: dir, environment: org.origin, appUniqueName: APP, solutionUniqueName: SOLUTION, barrier: held });
   assert.equal(held.allow('contoso_item', 'no proof'), false);
 
   // No answer acknowledged the create, so nothing proves this run made the row: the proof alone binds nothing.
@@ -900,7 +900,7 @@ test('a pending edit whose record claims an acknowledged create is proved as an 
 // or chart group has no place for one (its consumer state is the baseline alone), so a plan never hands it to prepareAttempt and
 // the store commits no originalDeclaration for either. Nothing in the build reads a group's declaration back.
 test('a stable view and chart commit with their baseline alone: no declaration is handed to the store, none is committed', async () => {
-  const { checkDeclaration, CODES } = require('../lib/managed-bindings.js');
+  const { checkDeclaration, CODES } = require('../host/managed-bindings.js');
   const org = createFakeBuildOrg({ entities: ENTITIES });
   const dir = newDir();
   const r = await build(org, dir, stableSpec());

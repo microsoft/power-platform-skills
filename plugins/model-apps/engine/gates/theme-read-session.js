@@ -1,7 +1,7 @@
 'use strict';
 // The explicit route of a read's theme capture: one gate run (gate-run.js) whose Dataverse client judges theme reads (its
 // `themeRead` facet), and the theme reads port engine/features/app/app-theme.js createAppThemeRun takes, over that run. It
-// stands where the client guard (scripts/lib/app-theme-reads.js, scoped by the theme read view a request carries) stood for the
+// stands where the client guard (scripts/host/app-theme-reads.js, scoped by the theme read view a request carries) stood for the
 // download, so a host with no async context — a bare JavaScript engine — can capture a theme; the build and verify keep the guard.
 //
 // The composer hands in the socket and the function that makes its HTTP client; this module builds the rest:

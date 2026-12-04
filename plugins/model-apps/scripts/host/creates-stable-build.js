@@ -27,8 +27,8 @@ const { createStableCreates, stableViewIdentityFor } = rules.createStableBuild({
   markPreSend: (...args) => markPreSend(...args),
   expectedCreateBody: (...args) => expectedCreateBody(...args),
   refusal: () => require('./stable-view-refusal.js'),
-  bindings: () => require('../lib/managed-bindings.js'),
-  featureContract: () => require('../lib/managed-feature-contract.js'),
+  bindings: () => require('./managed-bindings.js'),
+  featureContract: () => require('./managed-feature-contract.js'),
 });
 
 // One object literal of names, as before the split: Node finds a CommonJS module's named exports for an ESM `import { name }` only

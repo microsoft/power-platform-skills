@@ -36,7 +36,7 @@
 // the lease — and every ambient source (the clock, random ids, the digest, the URL parser, the output redaction, the process's one
 // epoch-hold registry) is a member of the store it is made over: createManagedBindings(store), the `stores.managedBindings` port
 // (engine/ports/writer.js). Its Node supplier is scripts/host/node/managed-bindings-store.js and the old path
-// scripts/lib/managed-bindings.js binds these rules over it. The rules call the store in exactly the order the module made its file
+// scripts/host/managed-bindings.js binds these rules over it. The rules call the store in exactly the order the module made its file
 // effects before the cut, because that order is observable: a second build in the same workspace sees it, and an interrupted write
 // leaves what it leaves.
 const { canonicalJson, normalizeGuid } = require('../contract/declared-reconcile.js');

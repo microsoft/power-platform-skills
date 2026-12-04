@@ -46,7 +46,7 @@ const { PORT_MISSING, takePorts } = require('../support/required-ports.js');
 const { createCancelController } = require('../ports/cancel.js');
 const { NO_AMBIENT_SLOT } = require('../context/run-scope-gates.js');
 
-// The effect kit reads a request's path against a fixed base, as the Node host's kit does (scripts/lib/workflow-effect-context.js
+// The effect kit reads a request's path against a fixed base, as the Node host's kit does (scripts/host/workflow-effect-context.js
 // pathnameOf): a relative path and an absolute one of the same row read alike, and only the path is ever compared.
 const PATH_BASE = 'https://contoso.crm.dynamics.com';
 

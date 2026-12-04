@@ -2,8 +2,8 @@
 // The Node binding of configuration-create-state: its logic is engine/features/configuration/configuration-create-state.js, which
 // takes its I/O as ports; this file hands it the Node ports (scripts/host/node/ports.js, and its `receipts` key, which
 // host/configuration-create-recovery.js hands too) so every caller keeps the API it had. What the module does, and why, is said there.
-const { nodePorts } = require('../host/node/ports.js');
-const { receiptsPort } = require('../host/node/ports/receipts.js');
+const { nodePorts } = require('./node/ports.js');
+const { receiptsPort } = require('./node/ports/receipts.js');
 const {
   STATE_FILE, QUARANTINE_FILE_PREFIX, ARCHIVE_FILE_PREFIX, LIMITS, ROW_KINDS, ROOT_KINDS, FIELD_TYPES, CONFIGURATION_CREATE_STOP_CODES,
   configurationCreateHalt, isCanonicalGuid, createConfigurationCreateState,

@@ -7,12 +7,12 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { leaseCreates } = require('./helpers/plain-configuration-lease.js');
-const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
+const { createPassthroughCreates } = require('../host/creates-passthrough.js');
 const G = require('./helpers/gate-pairs.js');
 const { makers: { configuration } } = require('../../engine/build/lease-makers.js');
 const { engineBuildParts } = require('../host/engine-build-parts.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { openManagedContext } = require('../lib/managed-bindings.js');
+const { openManagedContext } = require('../host/managed-bindings.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { selectedViewOf, createConfigurationInput } = require('../host/build-create-drivers.js');
 const { witness, TERMINAL, FAMILIES, reachable, failure } = require('./helpers/build-root-witness.js');
@@ -29,7 +29,7 @@ const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk
 const { SOL, API, RULE, configSpec, configHarness, savedUnpublishedRule, shapeOf } = require('./helpers/protected-config-harness.js');
 const { writeThroughChild } = require('./helpers/configuration-write-view.js');
 const { configurationCreateBridgeOf } = require('../host/configuration-create-bridge.js');
-const { STATE_FILE } = require('../lib/configuration-create-state.js');
+const { STATE_FILE } = require('../host/configuration-create-state.js');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -438,7 +438,7 @@ const GATE_REFUSAL = Symbol.for('power-platform-skills.gate-refusal');
 const never = async () => { throw new Error('the work ran'); };
 const unsentRefused = (e) => e && e.code === 'continuation-refused' && e[GATE_REFUSAL] && e[GATE_REFUSAL].sentBefore === 0;
 test('the body\'s creation adapter calls its entrance once with the create\'s own descriptor and hands the work the terminal\'s exact pair; a missing grant or writer is refused unsent before the work runs, no writer getter run', async () => {
-  const { bindBodyCreates, bodyCreatesOf } = require('../lib/configuration-body-creates.js');
+  const { bindBodyCreates, bodyCreatesOf } = require('../host/configuration-body-creates.js');
   const result = Object.freeze({ outcome: 'created', id: 'id-1', childIds: {}, result: {} });
   const grant = Object.freeze({}), writer = Object.freeze({ push: () => {} });
   let getter = 0;

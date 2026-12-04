@@ -31,7 +31,7 @@ const { API, RULE, SOL, configSpec, configHarness, configPass, savedUnpublishedR
 const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const { createEngineEntry, openBuildBindingGroups } = require('../host/sdk-build.js');
 const { STAGES } = require('../../engine/support/stages.js');
-const { runManagedFeature } = require('../lib/managed-feature-contract.js');
+const { runManagedFeature } = require('../host/managed-feature-contract.js');
 const { writeUnconfirmedWebResources, readUnconfirmedWebResources } = require('../host/web-resource-records.js');
 const { TERMINAL } = require('./helpers/build-root-witness.js');
 const { D_KIT } = require('./helpers/gate-pairs-dispatch.js');

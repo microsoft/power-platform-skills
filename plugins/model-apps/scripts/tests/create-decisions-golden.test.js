@@ -9,7 +9,7 @@ const assert = require('node:assert');
 const GOLDEN = require('./fixtures/create-decisions-golden.json');
 const V = require('../../engine/tests/helpers/create-decisions-vectors.js');
 const I = require('../../engine/contract/creates-identity.js');
-const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
+const { createPassthroughCreates } = require('../host/creates-passthrough.js');
 const U = require('../../engine/transport/unanswered-create.js');
 const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
 

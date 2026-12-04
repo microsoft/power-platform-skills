@@ -22,8 +22,8 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createWorkflowWire, ORIGIN } = require('./helpers/workflow-wire.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { openManagedBindings } = require('../lib/managed-bindings.js');
-const { createWorkflowEffectGate } = require('../lib/workflow-effect-context.js');
+const { openManagedBindings } = require('../host/managed-bindings.js');
+const { createWorkflowEffectGate } = require('../host/workflow-effect-context.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { createIntentCatalog } = require('../../engine/contract/creates-catalog.js');
 const { BuildHalt } = require('../host/entity-provision.js');
@@ -355,14 +355,14 @@ test('the engine settlements in a bare-V8 realm decide, read, record and halt ex
 });
 
 // The engine's own factories on Node, handed the library's single instances as the bindings at the old paths hand them.
-function engineHands(contract = require('../lib/managed-feature-contract.js')) {
+function engineHands(contract = require('../host/managed-feature-contract.js')) {
   const factories = {
     createWorkflowDrive: require('../../engine/features/process-flows/workflow-drive.js').createWorkflowDrive,
     createRuleSettlement: require('../../engine/features/process-flows/rule-settlement.js').createRuleSettlement,
     createBpfSettlement: require('../../engine/features/process-flows/bpf-settlement.js').createBpfSettlement,
   };
   const url = { parse: require('../lib/contract-host.js').parseUrlFacts };
-  return { ...factories, contract, workflowEffect: require('../lib/workflow-effect-context.js'), url };
+  return { ...factories, contract, workflowEffect: require('../host/workflow-effect-context.js'), url };
 }
 const engineHandIns = () => V.handInAnswers(engineHands());
 
@@ -370,7 +370,7 @@ const engineHandIns = () => V.handInAnswers(engineHands());
 // its activation are both sent, exactly as recorded, and the member is never read again.
 test('a contract that hands its withWorkflowEffect once still creates and activates exactly as recorded', async () => {
   const golden = JSON.parse(fs.readFileSync(GOLDEN_FILE, 'utf8'));
-  const library = require('../lib/managed-feature-contract.js');
+  const library = require('../host/managed-feature-contract.js');
   for (const [family, f] of Object.entries(FAMILIES)) {
     let reads = 0;
     const contract = { get withWorkflowEffect() { reads += 1; return reads === 1 ? library.withWorkflowEffect : null; }, runManagedFeature: library.runManagedFeature };

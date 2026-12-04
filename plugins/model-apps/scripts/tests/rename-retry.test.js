@@ -16,7 +16,7 @@ const records = require('../lib/page-ownership-records.js');
 const baseline = require('../host/deployed-baseline.js');
 const store = require('../host/apply-snapshot-store.js');
 const S = require('../host/apply-snapshot.js');
-const { openManagedBindings, CODES } = require('../lib/managed-bindings.js');
+const { openManagedBindings, CODES } = require('../host/managed-bindings.js');
 
 const refusal = (code) => Object.assign(new Error(`${code}: resource busy or locked, rename 'a' -> 'b'`), { code, syscall: 'rename', path: 'a', dest: 'b' });
 const real = fs.renameSync;

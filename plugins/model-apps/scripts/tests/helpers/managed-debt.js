@@ -7,7 +7,7 @@
 // The expectation is a placeholder hash no real row matches, so a proof of it always fails.
 
 const crypto = require('node:crypto');
-const { openManagedBindings } = require('../../lib/managed-bindings.js');
+const { openManagedBindings } = require('../../host/managed-bindings.js');
 
 const PLACEHOLDER = 'a'.repeat(64);
 

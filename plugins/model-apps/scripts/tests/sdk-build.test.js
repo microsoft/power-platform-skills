@@ -857,7 +857,7 @@ test('field security: a created profile whose content is not proven stops the bu
 });
 
 test('field security: through the pass-through create port the profile carries the ids the port minted, and a lost create answer halts the build', async () => {
-  const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
+  const { createPassthroughCreates } = require('../host/creates-passthrough.js');
   const MINTED = '55555555-5555-4555-8555-555555555555';
   const ids = [MINTED, '66666666-6666-4666-8666-666666666666'];
   const run = fieldSecurityRun({ port: false });
@@ -10388,7 +10388,7 @@ test('--preview-push: repeated plan keys are made unique without taking a key an
 
 test('field security over the engine entry: the profile is created through the lease\'s own create port, under the ids it allocated; the command\'s port is never called', async () => {
   const { createEngineEntry } = require('../host/sdk-build.js');
-  const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
+  const { createPassthroughCreates } = require('../host/creates-passthrough.js');
   const { configuration, configurationView } = require('./helpers/plain-configuration-lease.js');
   // The engine deps hand the body the command's options without the root's own: its create port among them.
   const { withoutRootOwned } = require('../host/engine-build-deps.js');

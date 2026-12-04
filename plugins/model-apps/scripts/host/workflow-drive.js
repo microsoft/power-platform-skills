@@ -28,11 +28,11 @@ const {
   DRAFT,
 } = require('../../engine/features/process-flows/workflow-drive.js');
 const { parseUrlFacts } = require('../lib/contract-host.js');
-const contract = require('../lib/managed-feature-contract.js');
+const contract = require('./managed-feature-contract.js');
 
 const { createWorkflowDriver } = createWorkflowDrive({
   contract: Object.freeze({ withWorkflowEffect: function withWorkflowEffect(...args) { return contract.withWorkflowEffect(...args); } }),
-  workflowEffect: require('../lib/workflow-effect-context.js'),
+  workflowEffect: require('./workflow-effect-context.js'),
   url: Object.freeze({ parse: parseUrlFacts }),
 });
 

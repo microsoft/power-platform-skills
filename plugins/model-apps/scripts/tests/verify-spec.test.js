@@ -3860,7 +3860,7 @@ test('readManagedManifest: read-only; no store and a non-https target are empty,
   const fs = require('node:fs');
   const path = require('node:path');
   const { makeTempDir } = require('./helpers/temp-dirs.js');
-  const { openManagedBindings, readManagedManifest, PREFIX } = require('../lib/managed-bindings.js');
+  const { openManagedBindings, readManagedManifest, PREFIX } = require('../host/managed-bindings.js');
   const dir = makeTempDir('verify-managed-');
   const args = { workspaceDir: dir, environment: 'https://contoso.crm.dynamics.com', appUniqueName: 'contoso_app', solutionUniqueName: 'Contoso' };
   assert.deepStrictEqual(readManagedManifest(args), { revision: 0, groups: [], pending: [], invalid: [] });

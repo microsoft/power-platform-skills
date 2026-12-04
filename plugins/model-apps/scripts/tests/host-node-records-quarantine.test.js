@@ -25,7 +25,7 @@ const harness = require('./helpers/records-harness.js');
 const { quarantineName, archiveName, markerText, STATE_FILE } = require('./helpers/records-quarantine-patterns.js');
 const { writeFileAtomic, readSnapshot } = require('../host/apply-snapshot-store.js');
 const { makeEnvelope, serializeEnvelope } = require('../host/apply-snapshot.js');
-const { discoverConfigurationCreateState } = require('../lib/configuration-create-state.js');
+const { discoverConfigurationCreateState } = require('../host/configuration-create-state.js');
 const { createNodeRecords } = require('../host/node/records.js');
 const { createNodeClock } = require('../host/node/clock.js');
 

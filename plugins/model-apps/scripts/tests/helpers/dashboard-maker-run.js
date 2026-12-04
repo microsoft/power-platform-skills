@@ -10,13 +10,13 @@ const { ORIGIN, createManagedWire } = require('./managed-wire.js');
 const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
 const { withDashboardWorkspaceScope } = require('../../host/dashboard-recovery-workspace.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../../lib/sdk-bundle.js');
-const { openManagedContext } = require('../../lib/managed-bindings.js');
+const { openManagedContext } = require('../../host/managed-bindings.js');
 const { createPublicationBarrier } = require('../../lib/publication-barrier.js');
 const { createIntentCatalog } = require('../../../engine/contract/creates-catalog.js');
 const { environmentFingerprint } = require('../../lib/page-ownership-records.js');
 const { dashboardTileOpts, dashboardComponent } = require('../../host/sdk-build.js');
 const { settleDeclaredDashboard, publishDeclaredDashboard, dashboardKey } = require('../../host/dashboard-reconcile.js');
-const { createAttemptSendObserver } = require('../../lib/managed-feature-contract.js');
+const { createAttemptSendObserver } = require('../../host/managed-feature-contract.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const APP = 'contoso_app';

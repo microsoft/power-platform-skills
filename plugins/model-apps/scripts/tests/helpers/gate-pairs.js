@@ -58,15 +58,15 @@ const { bundleEngine, ENGINE_ROOT } = require('../../host/bundle-engine.js');
 const { scanBundle, createStrictRealm } = require('../../../engine/tests/helpers/strict-realm.js');
 const { createBridge } = require('../../../engine/tests/helpers/realm-bridge.js');
 const { withConfigurationWrite, configurationSendOnce } = require('../../lib/configuration-transport.js');
-const { runWithWorkflowEffect, createWorkflowEffectGate } = require('../../lib/workflow-effect-context.js');
-const { guardAppThemeReads, markThemeReadGuarded, withThemeReadScope } = require('../../lib/app-theme-reads.js');
+const { runWithWorkflowEffect, createWorkflowEffectGate } = require('../../host/workflow-effect-context.js');
+const { guardAppThemeReads, markThemeReadGuarded, withThemeReadScope } = require('../../host/app-theme-reads.js');
 const { canonicalJson } = require('../../../engine/contract/canonical.js');
 const { createCompatMakerSdkFactory } = require('../../../engine/compat/sdk-v1-over-v2.js');
 const { METHODS, OPTIONS_AT } = require('../../../engine/context/scope-lineage.js');
-const MCT = require('../../lib/managed-create-transport.js');
+const MCT = require('../../host/managed-create-transport.js');
 const MCB = require('../../host/managed-create-batch.js');
-const { notStartedAnswer, dataverseErrorCode } = require('../../lib/managed-feature-contract.js');
-const { apiPath } = require('../../lib/workflow-effect-context.js');
+const { notStartedAnswer, dataverseErrorCode } = require('../../host/managed-feature-contract.js');
+const { apiPath } = require('../../host/workflow-effect-context.js');
 
 // The vendored v2 SDK: the Node adapters load first (they install the headless `window` the core needs at load).
 const V2_NODE = require('../../vendor/cds-maker-sdk.v2.node.cjs');

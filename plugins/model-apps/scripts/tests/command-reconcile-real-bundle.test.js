@@ -375,7 +375,7 @@ test('a lost create resolved by adoption binds the named rows, writes nothing, a
 // controls a create sent were already there, so none is recorded as created. They are read back and bound as adopted, and the run
 // asks for another pass. Today's bundle answers no facts, so this is inert there.
 test('a create whose push facts say it wrote nothing binds the controls it finds as adopted, never as created', async () => {
-  const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
+  const { createPassthroughCreates } = require('../host/creates-passthrough.js');
   const srv = createCommandBarServer();
   const sdk = await srv.newSdk();
   let n = 0;

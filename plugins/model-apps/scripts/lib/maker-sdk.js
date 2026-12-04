@@ -46,7 +46,7 @@ const session = createSessionDecorator({
   redact: (text) => redactOutput(text),
   listLegacyCopies: legacyCopyFolders,
   warn: (text) => process.stderr.write(`WARNING: ${text}\n`),
-  loadThemeReads: () => require('./app-theme-reads.js'),
+  loadThemeReads: () => require('../host/app-theme-reads.js'),
   createServiceClient: () => require('./power-apps-service-client.js').createPowerAppsServiceClient(),
 });
 

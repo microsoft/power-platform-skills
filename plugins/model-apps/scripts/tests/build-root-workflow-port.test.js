@@ -10,7 +10,7 @@ const assert = require('node:assert');
 const { witness } = require('./helpers/build-root-witness.js');
 const { makeBuildBases } = require('../host/build-root-bases.js');
 const { makers: { workflow } } = require('../../engine/build/lease-makers.js');
-const { currentWorkflowEffect } = require('../lib/workflow-effect-context.js');
+const { currentWorkflowEffect } = require('../host/workflow-effect-context.js');
 const { MISMATCH } = require('../../engine/context/workflow-effect-gate.js');
 
 const end = async (w) => { await w.built.settle({ r: { ok: true }, thrown: null }); await w.server.close(); };

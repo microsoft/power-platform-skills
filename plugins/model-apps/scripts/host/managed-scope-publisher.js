@@ -6,6 +6,6 @@
 
 const { managedScopePublisher } = require('../../engine/managed/managed-scope-publisher.js');
 
-const { createManagedTablePublisher } = managedScopePublisher({ contract: require('../lib/managed-feature-contract.js') });
+const { createManagedTablePublisher } = managedScopePublisher({ contract: require('./managed-feature-contract.js') });
 
 module.exports = { createManagedTablePublisher };

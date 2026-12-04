@@ -17,7 +17,7 @@ const fold = require('./fold-switch.js');
 // the fold's base holds the old file. The pass-through and push-outcome keep their library path (each split, its binding stayed).
 const HOMES = {
   identity: 'engine/contract/creates-identity.js',
-  passthrough: 'scripts/lib/creates-passthrough.js',
+  passthrough: 'scripts/host/creates-passthrough.js',
   unanswered: 'engine/transport/unanswered-create.js',
   evidence: 'engine/transport/answer-evidence.js',
   pushOutcome: 'scripts/host/push-outcome.js',

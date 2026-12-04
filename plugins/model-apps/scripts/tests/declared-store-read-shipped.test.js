@@ -36,7 +36,7 @@ async function answers(root, { nullCodes }) {
       return { threw: JSON.parse(JSON.stringify({ name: e && e.name, code: e && e.code, message: words(e && e.message) })) };
     }
   };
-  const bindingsPath = require.resolve(path.join(LIB, 'managed-bindings.js'));
+  const bindingsPath = require.resolve(path.join(LIB, '..', 'host', 'managed-bindings.js'));
   const formIoPath = require.resolve(path.join(LIB, '..', 'host', 'declared-form-io.js'));
   const mb = require(bindingsPath);
   const codes = mb.CODES;

@@ -149,7 +149,7 @@ function createFakeFence({ read = null } = {}) {
       fence.calls.push({ intents, shippedKinds, featureKinds });
       const kinds = featureKinds.filter((k) => intents.some((i) => i.kind === k));
       if (!kinds.length) {
-        const { createPassthroughCreates } = require('../../lib/creates-passthrough.js');
+        const { createPassthroughCreates } = require('../../host/creates-passthrough.js');
         return { ...createPassthroughCreates(), mode: 'passthrough', protects: () => false, identityFor: () => null };
       }
       const scopes = [...new Set(intents.map((i) => String(i.scope && i.scope.solution).toLowerCase()))].sort();

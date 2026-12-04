@@ -5,7 +5,7 @@
 // (`themes.app`, engine/gates/session-root.js), which download-theme-route.test.js runs. The ambient route (lib/app-theme-reads.js)
 // stays for the build and verify, which open their theme scopes around work that is not a read.
 const { createThemeReadSession } = require('../../../engine/gates/theme-read-session.js');
-const { createRunWorkflowEffectGate } = require('../../lib/workflow-effect-context.js');
+const { createRunWorkflowEffectGate } = require('../../host/workflow-effect-context.js');
 
 // A managed binding store that holds no workflow effect and no attempt (lib/managed-bindings.js has the envelope's shape): the
 // screen every client of a run is given finds nothing to dispatch, so each request the download sends passes it as a read does.

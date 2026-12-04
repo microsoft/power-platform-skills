@@ -158,7 +158,7 @@ test('today\'s inline verify after a build checks the theme with these reads, ea
 // opened, as the build's theme work would; `alsoOver(lease, handed)` runs after the check, in the lease; `after(w, kept)` once the
 // lease has ended, before the root does. `reopened` is the root's 'provision' run as a later attempt lease opens it.
 async function engineThemeCheck(env, t, { build, alsoOver, after } = {}) {
-  const owner = require('../lib/app-theme-reads.js');
+  const owner = require('../host/app-theme-reads.js');
   let ambient = 0;
   t.mock.method(owner, 'ambientThemeRunFor', () => { ambient += 1; throw new Error('the ambient theme run was looked up'); });
   t.mock.method(owner, 'guardAppThemeReads', () => { ambient += 1; throw new Error('the ambient theme decorator was installed'); });
@@ -515,7 +515,7 @@ test('today\'s asks of verify\'s isolated reader read the options as they always
 // A name alone, as the engine's lease gives it over the lease's own client (host/engine-build-parts.js), may be either of the two
 // names verify knows and makes no theme policy; any other is refused before a folder or an SDK is made.
 test('verify\'s isolated reader names its throwaway from themeReads as it always did, takes a name alone only when it is one of the two, and refuses any other before anything is made', async (t) => {
-  const owner = require('../lib/app-theme-reads.js');
+  const owner = require('../host/app-theme-reads.js');
   let guarded = 0;
   const real = owner.guardAppThemeReads;
   t.mock.method(owner, 'guardAppThemeReads', (...args) => { guarded += 1; return real(...args); });

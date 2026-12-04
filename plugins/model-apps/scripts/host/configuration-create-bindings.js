@@ -13,8 +13,8 @@
 //   bytesText            a Buffer's UTF-8 text, undefined for anything else (a string is read as text by the rules)
 //   cloneStructured      structuredClone(produce()), the global read at each call before its argument is produced, as the module read it
 // The exports are written out by name, so the shape a caller of this path reads is the one it always was.
-const { apiPath, headerValue } = require('../lib/workflow-effect-context.js');
-const { sentProjection } = require('../lib/managed-create-transport.js');
+const { apiPath, headerValue } = require('./workflow-effect-context.js');
+const { sentProjection } = require('./managed-create-transport.js');
 const { CODES, acceptSaved } = require('./managed-create-context.js');
 // The rules load before creates-port.js: they reach creates-capabilities.js first, the order this module always loaded them in.
 const { createConfigurationCreateBindings } = require('../../engine/features/configuration/configuration-create-bindings.js');

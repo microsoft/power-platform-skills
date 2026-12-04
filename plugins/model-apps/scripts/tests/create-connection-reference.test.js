@@ -199,7 +199,7 @@ test('a lookup stopped at an id it could not read names that id, and sends nothi
   const { createConnectionReference } = require('../create-connection-reference.js');
   const { createAzHttpClient } = require('../lib/sdk-http-client.js');
   const { configurationSendOnce } = require('../lib/configuration-transport.js');
-  const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
+  const { createPassthroughCreates } = require('../host/creates-passthrough.js');
   const org = createConfigOrg();
   const client = createAzHttpClient(org.origin, { getToken: () => 'test-token-0123456789abcdef', request: org.request, sleep: async () => {}, sendOnce: configurationSendOnce });
   const id = 'aaaaaaaa-1111-4222-8333-444444444444';

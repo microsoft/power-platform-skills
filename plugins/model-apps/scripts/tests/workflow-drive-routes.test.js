@@ -15,7 +15,7 @@ const path = require('node:path');
 
 // The driver and the shared contract take `withWorkflowEffectView` from the module when they load, so the route is
 // chosen here, before either is loaded: an explicit opener when one is set, today's otherwise.
-const context = require('../lib/workflow-effect-context.js');
+const context = require('../host/workflow-effect-context.js');
 const ambientOpen = context.withWorkflowEffectView;
 let explicitOpen = null;
 let ambientOpened = 0;
@@ -24,7 +24,7 @@ context.withWorkflowEffectView = (record, fn) => (explicitOpen ? explicitOpen(re
 const { ORIGIN, createManagedWire, sdkOver } = require('./helpers/managed-wire.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createWorkflowDriver } = require('../host/workflow-drive.js');
-const { openManagedBindings } = require('../lib/managed-bindings.js');
+const { openManagedBindings } = require('../host/managed-bindings.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
 const { createGateRun } = require('../../engine/gates/gate-run.js');

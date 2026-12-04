@@ -1194,7 +1194,7 @@ closed: its list of known gaps is empty and its ceiling is 0. A gap found later 
 never listed. Each closed gap's test runs on the vendored bundle and asserts what now happens.
 
 What a push made comes only from its completed answer. A create path that hands the SDK's answer on
-(`scripts/lib/creates-passthrough.js`), the checked push (`engine/contract/declared-reconcile.js` `pushChecked`) and the
+(`scripts/host/creates-passthrough.js`), the checked push (`engine/contract/declared-reconcile.js` `pushChecked`) and the
 stable create port read an adopted or unchanged row as a match, never a create: the row is bound as adopted, so no
 created origin is recorded for it and a later teardown does not count it as the build's to remove. A form or dashboard
 whose push wrote nothing records no root and no child as created. A push that may have written carries its receipt —

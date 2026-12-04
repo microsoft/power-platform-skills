@@ -13,7 +13,7 @@
 
 const { makeTempDir } = require('./temp-dirs.js');
 const { createManagedWire, sdkOver } = require('./managed-wire.js');
-const { openManagedContext } = require('../../lib/managed-bindings.js');
+const { openManagedContext } = require('../../host/managed-bindings.js');
 const { postPublishXml } = require('../../../engine/codec/publish-xml.js');
 const { publishTablesXml, tablesPublishXml } = require('../../../engine/managed/table-publish.js');
 const { systemFormLayerSha256 } = require('../../../engine/managed/systemform-published.js');

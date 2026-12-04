@@ -4,7 +4,7 @@
 // every caller keeps the API it had. What the fence is, and why, is said there.
 const fs = require('fs');
 const path = require('path');
-const { PREFIX, CODES, openManagedContext, isStoreEnvironment } = require('../lib/managed-bindings.js');
+const { PREFIX, CODES, openManagedContext, isStoreEnvironment } = require('./managed-bindings.js');
 const { createPublicationBarrier, createWithholdAllBarrier } = require('../lib/publication-barrier.js');
 const { applyWorkspaceOf } = require('./app-operation-lease.js');
 const { makeStandaloneFence, APP_WRITE_WITHHELD } = require('../../engine/managed/managed-standalone-fence.js');

@@ -167,7 +167,7 @@ for (const [name, spec] of Object.entries(FIXTURES)) {
 // once had both stopped at the membership handoff with nothing joined. The engine's parts are loaded here, never by the locks above.
 const engine = () => {
   const { createEngineEntry, openBuildBindingGroups } = require('../host/sdk-build.js');
-  const { runManagedFeature } = require('../lib/managed-feature-contract.js');
+  const { runManagedFeature } = require('../host/managed-feature-contract.js');
   const { secureBuildRoot, ORG, countingSeal } = require('./helpers/secure-build-root.js');
   const { TERMINAL } = require('./helpers/build-root-witness.js');
   const { D_KIT } = require('./helpers/gate-pairs-dispatch.js');

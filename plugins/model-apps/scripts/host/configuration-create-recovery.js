@@ -5,7 +5,7 @@
 const { filesPort } = require('./node/ports/files.js');
 const { receiptsPort } = require('./node/ports/receipts.js');
 const { createConfigurationCreateRecovery } = require('../../engine/features/configuration/configuration-create-recovery.js');
-const state = require('../lib/configuration-create-state.js');
+const state = require('./configuration-create-state.js');
 
 const {
   createReadOnlyRecoveryContext, isReadOnlyRecoveryContext, observeRecordedUnit, inspectCreateUnit, prepareConfigurationResolution,

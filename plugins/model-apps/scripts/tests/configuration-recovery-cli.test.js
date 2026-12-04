@@ -16,7 +16,7 @@ const { deadPid } = require('./helpers/kill-target-client.js');
 const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
 const A = require('../host/configuration-artifacts.js');
 const P = require('../host/configuration-create-plan.js');
-const S = require('../lib/configuration-create-state.js');
+const S = require('../host/configuration-create-state.js');
 const G = require('../host/configuration-create-guard.js');
 const { runRecoveryCommand, currentIntentOf } = require('../configuration-recovery.js');
 

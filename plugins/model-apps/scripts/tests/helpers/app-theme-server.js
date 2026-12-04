@@ -35,7 +35,7 @@ const { randomUUID } = require('node:crypto');
 const { appPinServer } = require('./app-pin-server.js');
 const { APP } = require('./app-membership-sdk.js');
 const { SdkError, createMakerSdk, createNodeWorkspaceStorage } = require('../../lib/sdk-bundle.js');
-const { guardAppThemeReads, markThemeReadGuarded } = require('../../lib/app-theme-reads.js');
+const { guardAppThemeReads, markThemeReadGuarded } = require('../../host/app-theme-reads.js');
 
 const THEME_DEF = '11111111-0000-4000-8000-00000000aaaa';
 const HEADER_DEF = '11111111-0000-4000-8000-00000000bbbb';

@@ -157,7 +157,7 @@ test('the persona prover makes the same reads, in the same order, and answers th
 });
 
 test('the form restore reads its own store file, never the export, and the store file refusals answer the same', async () => {
-  const managedBindings = require('../lib/managed-bindings.js');
+  const managedBindings = require('../host/managed-bindings.js');
   const { environmentFingerprint } = require('../lib/page-ownership-records.js');
   const env = 'https://contoso.crm.dynamics.com';
   const name = managedBindings.storeFileName(environmentFingerprint(env), 'contoso_app', 'contoso_sol');

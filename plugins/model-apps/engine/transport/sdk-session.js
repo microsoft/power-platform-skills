@@ -11,7 +11,7 @@
 //
 // The `httpClient` the caller names, innermost first:
 //   theme reads   only for a caller that asks (`themeReads`, app.theme, Preview): the strict theme read policy, which the host supplies
-//                 (scripts/lib/app-theme-reads.js on Node, scoped by each request's view), innermost so it judges an answer exactly as the
+//                 (scripts/host/app-theme-reads.js on Node, scoped by each request's view), innermost so it judges an answer exactly as the
 //                 service sent it. The SDK made over it is marked, and the theme operations run only on a marked SDK. Every other SDK neither
 //                 loads that policy nor sends a read through it.
 //   table lists   engine/transport/collection-answers.js: the read of the environment's table list must answer a list. The SDK's findTables()

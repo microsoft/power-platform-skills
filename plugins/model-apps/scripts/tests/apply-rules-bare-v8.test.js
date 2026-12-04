@@ -17,7 +17,7 @@ const { configurationAuthorizationKeys } = require('../host/configuration-artifa
 const { isDeclaredForm, formLayoutKey } = require('../host/form-layout-reconcile.js');
 const { isDeclaredDashboard, dashboardKey } = require('../host/dashboard-reconcile.js');
 const { isDeclaredWebResource } = require('../../engine/features/web-resources/web-resource-reconcile.js');
-const { publicationRiskApproval } = require('../lib/managed-bindings.js');
+const { publicationRiskApproval } = require('../host/managed-bindings.js');
 const CASES = require('./fixtures/apply-pins/rule-cases.json');
 
 const MODULES = Object.freeze({ authorize: 'build/apply-authorize.js', discovery: 'build/apply-discovery.js', rules: 'build/apply-rules.js' });

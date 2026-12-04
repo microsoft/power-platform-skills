@@ -27,7 +27,7 @@ const { createTerminalAuthority } = require('../../engine/gates/build-ports.js')
 const B = require('../host/configuration-create-bindings.js');
 const E = require('../host/configuration-value-entrance.js');
 const { configSpec, configHarness, withContext, configPass, shapeOf } = require('./helpers/protected-config-harness.js');
-const { withManagedCreateSetView } = require('../lib/managed-create-transport.js');
+const { withManagedCreateSetView } = require('../host/managed-create-transport.js');
 const { checkedRunOf } = require('../lib/managed-checked-run.js');
 const { protectedLeasePort } = require('../host/configuration-protected-sets.js');
 

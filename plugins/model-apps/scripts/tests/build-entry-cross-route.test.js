@@ -19,7 +19,7 @@ const { createWorkflowWire } = require('./helpers/workflow-wire.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { runRecoveryCommand } = require('../configuration-recovery.js');
 const createPlan = require('../host/configuration-create-plan.js');
-const createState = require('../lib/configuration-create-state.js');
+const createState = require('../host/configuration-create-state.js');
 
 async function engineRun(t, spec, { folder, orgOf, answer, argv = RESUME_ARGV }) {
   const r = await mainRun(t, spec, { folder, orgOf, argv, answer: answer ? (req, text) => answer(req, text, 'engine') : null });

@@ -582,7 +582,7 @@ const REACH_WITNESS = Object.freeze({
   ],
   sdk: ['pushArtifact', 'setSolutionVersion', 'addSolutionComponent', 'setAppTheme', 'createWebResource', 'updateWebResource'],
   sends: ['^(POST|PATCH|PUT|DELETE) '],
-  transport: ['engine/transport/', 'engine/compat/', 'scripts/lib/publication-barrier.js', 'scripts/lib/managed-feature-contract.js'],
+  transport: ['engine/transport/', 'engine/compat/', 'scripts/lib/publication-barrier.js', 'scripts/host/managed-feature-contract.js'],
 });
 
 // The page scenarios' witnesses: REACH_WITNESS's, and the page backend's own producers — the create, update and read of what

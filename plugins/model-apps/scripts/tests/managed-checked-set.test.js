@@ -14,7 +14,7 @@ const os = require('node:os');
 const S = require('./helpers/request-scope-scenarios.js');
 const G = require('./helpers/gate-pairs.js');
 const R = require('./helpers/managed-rows.js');
-const MCT = require('../lib/managed-create-transport.js');
+const MCT = require('../host/managed-create-transport.js');
 
 // Today's executor is trapped before the context module is loaded (it keeps the function it was loaded with): every call
 // of it is counted, so an engine run that reached it is seen.

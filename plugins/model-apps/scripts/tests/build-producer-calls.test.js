@@ -7,10 +7,10 @@ const { carriedBy } = require('./helpers/sdk-views.js');
 const { markReach, callClock, fresh, binding, measureCall: measure } = require('./helpers/build-reach.js');
 
 const configuration = require('../lib/configuration-transport.js');
-const workflow = require('../lib/workflow-effect-context.js');
-const managed = require('../lib/managed-create-transport.js');
+const workflow = require('../host/workflow-effect-context.js');
+const managed = require('../host/managed-create-transport.js');
 const { scopeOf, transferRequestScope } = require('../../engine/context/request-scope.js');
-const contractFile = require.resolve('../lib/managed-feature-contract.js');
+const contractFile = require.resolve('../host/managed-feature-contract.js');
 const workflowFile = require.resolve('../host/workflow-drive.js');
 const contextFile = require.resolve('../host/managed-create-context.js');
 const writerFile = require.resolve('../host/configuration-create-writer.js');
@@ -38,8 +38,8 @@ test('configuration write scope over a view forwards the exact synchronous answe
 
 test('the compiled configuration writer keeps its load-time write scope without a receiver', async (t) => {
   const { compileConfigurationCreateUnit } = require('../host/configuration-create-plan.js');
-  const { createStateContext, sealCreateRow } = require('../lib/configuration-create-state.js');
-  const state = require('../lib/configuration-create-state.js');
+  const { createStateContext, sealCreateRow } = require('../host/configuration-create-state.js');
+  const state = require('../host/configuration-create-state.js');
   const { readDeploymentBindings } = require('../host/configuration-artifacts.js');
   const origin = 'https://contoso.crm.dynamics.com';
   const solution = 'ContosoSetup';
@@ -342,7 +342,7 @@ test('a publication permit over a view does not join its dispatch mark, but a sy
 
 test('a dashboard receipt over a view opens before the send, forwards the same answer and rejects a throwing push; with no view it refuses before the push', async () => {
   const { createHash } = require('node:crypto');
-  const { createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
+  const { createAttemptSendObserver } = require('../host/managed-feature-contract.js');
   const observer = createAttemptSendObserver();
   const events = [];
   const error = new Error('dashboard push failed');
@@ -387,7 +387,7 @@ test('a dashboard receipt over a view opens before the send, forwards the same a
 test('the build reads the current theme method with its module receiver in the application turn', async (t) => {
   const { inOwnFolder } = require('./helpers/own-app-folder.js');
   const { membershipSpec, membershipSdk } = require('./helpers/app-membership-sdk.js');
-  const owner = require('../lib/app-theme-reads.js');
+  const owner = require('../host/app-theme-reads.js');
   const theme = require('../../engine/features/app/app-theme.js');
   const events = [];
   const error = new Error('theme run unavailable');
@@ -453,7 +453,7 @@ test('the build reads the current theme method with its module receiver in the a
 test('on the engine route the build\'s theme run comes from its lease\'s theme port, opened on the provision base, and never from the SDK\'s ambient theme run', async (t) => {
   const { inOwnFolder } = require('./helpers/own-app-folder.js');
   const { membershipSpec, membershipSdk } = require('./helpers/app-membership-sdk.js');
-  const owner = require('../lib/app-theme-reads.js');
+  const owner = require('../host/app-theme-reads.js');
   const theme = require('../../engine/features/app/app-theme.js');
   let ambient = 0;
   t.mock.method(owner, 'ambientThemeRunFor', () => { ambient += 1; throw new Error('the ambient theme run was looked up'); });

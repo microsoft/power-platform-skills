@@ -16,7 +16,7 @@ const { writeThroughChild } = require('./helpers/configuration-write-view.js');
 const { watchViews } = require('./helpers/sdk-views.js');
 const { readDeploymentBindings } = require('../host/configuration-artifacts.js');
 const { createConfigurationRuntime } = require('../host/configuration-build.js');
-const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
+const { createPassthroughCreates } = require('../host/creates-passthrough.js');
 const { makeTempDir, childConfigDir } = require('./helpers/temp-dirs.js');
 const { API, RULE, configSpec, configHarness, shapeOf } = require('./helpers/protected-config-harness.js');
 

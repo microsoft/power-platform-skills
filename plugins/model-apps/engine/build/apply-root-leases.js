@@ -62,7 +62,7 @@ const COLUMNS = Object.freeze({
 });
 // The view member the derive puts a view's SDKs under: a symbol of this module, so no role or port name can collide with it.
 const SDKS = Symbol('build-root sdks');
-// The SDK a view derives for each of the root's theme bases (scripts/lib/app-theme-reads.js THEME_BASES): 'provision' is the
+// The SDK a view derives for each of the root's theme bases (scripts/host/app-theme-reads.js THEME_BASES): 'provision' is the
 // header-less provision SDK the theme is set and verified through, 'sdk' the solution one.
 const BASE_KEYS = Object.freeze({ provision: 'provisionSdk', sdk: 'sdk' });
 // The families whose port the root builds itself and hands to the maker in its input, under this name: the maker answers it as it is.

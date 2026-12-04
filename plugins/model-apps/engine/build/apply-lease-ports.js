@@ -395,7 +395,7 @@ function createLeasePublication({ run, store, live, barrier = null, from, bases,
 const themeRefused = (why) => Object.assign(new Error(`app.theme: ${why}; nothing was read or written.`), { code: 'APP_THEME_READ_INCOMPLETE' });
 
 /**
- * The theme runs of one build root (scripts/lib/app-theme-reads.js `themeRunsOver`): one run per ORIGINAL base of the root, made at
+ * The theme runs of one build root (scripts/host/app-theme-reads.js `themeRunsOver`): one run per ORIGINAL base of the root, made at
  * that base's first open and kept for the root's life, so a later lease and a retry find what an earlier lease learned (a theme
  * left unknown, the setting type, the memberships proven), as the ambient route's run per SDK does. The inline verify is not handed
  * a run: it reads through a fresh state of its own over a run's reads port (build-root-leases.js themeRunFor). What one base

@@ -15,7 +15,7 @@
 const crypto = require('node:crypto');
 const {
   quarantineUnreadableReceipt, parseCreateState, STATE_FILE, QUARANTINE_FILE_PREFIX, ARCHIVE_FILE_PREFIX,
-} = require('../../lib/configuration-create-state.js');
+} = require('../../host/configuration-create-state.js');
 const { parseEnvelope, serializeEnvelope, markIneligible, bumpGeneration, newGeneration } = require('../../host/apply-snapshot.js');
 
 const SNAPSHOT = 'apply-snapshot.json';

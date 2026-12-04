@@ -1202,9 +1202,9 @@ test('the engine route\'s identity read is refused, not sent, when the sign-in c
 test('on the engine route declared business rules and process flows are taken in: with no workflow port handed, the body entered through the sealed entry builds on to the lease\'s SDK, for a fresh effect and a stored one alike, and no workflow effect is opened over the process', async (t) => {
   const { BUILD_ENTRY_CODES } = require('../../engine/build/entry-pair.js');
   const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
-  const { openManagedBindings } = require('../lib/managed-bindings.js');
+  const { openManagedBindings } = require('../host/managed-bindings.js');
   let opened = 0;
-  t.mock.method(require('../lib/workflow-effect-context.js'), 'runWithWorkflowEffect', async () => { opened += 1; throw new Error('a workflow effect was opened over the process'); });
+  t.mock.method(require('../host/workflow-effect-context.js'), 'runWithWorkflowEffect', async () => { opened += 1; throw new Error('a workflow effect was opened over the process'); });
   // The body and the workflow driver bind the opener when they load, so they are loaded again over the observed one and kept for the run
   // (the body loads the settlement modules only when a rule or a flow is reached).
   const chain = ['host/sdk-build.js', 'lib/managed-feature-contract.js', 'host/workflow-drive.js', 'host/rule-settlement.js', 'host/bpf-settlement.js'].map((f) => require.resolve(`../${f}`));

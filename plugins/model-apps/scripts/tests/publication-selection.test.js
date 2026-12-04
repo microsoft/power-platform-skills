@@ -23,7 +23,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
 const { createEngineEntry, runSdkBuild } = require('../host/sdk-build.js');
 const { configuration, configurationView, leaseCreates } = require('./helpers/plain-configuration-lease.js');
-const { runManagedFeature, createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
+const { runManagedFeature, createAttemptSendObserver } = require('../host/managed-feature-contract.js');
 const { receiptStandIn, faceStandIn } = require('./helpers/dashboard-receipt-stand-in.js');
 
 const H = (c) => c.repeat(64);

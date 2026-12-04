@@ -14,7 +14,7 @@ const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundl
 const { runSdkBuild, previewTargetOf } = require('../host/sdk-build.js');
 const { verifySpec } = require('../host/verify-spec.js');
 const { validateAppSpec } = require('../host/app-spec.js');
-const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
+const { createPassthroughCreates } = require('../host/creates-passthrough.js');
 const { authorizationKeys } = require('../build-model-app.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 

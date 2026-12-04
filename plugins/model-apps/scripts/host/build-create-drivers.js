@@ -17,7 +17,7 @@ const { protectedOperationSeam, protectedLeasePort } = require('./configuration-
 require('../../engine/build/row-proof.js');
 const { createApplyDrivers } = require('../../engine/build/apply-create-drivers.js');
 // The family's reading of a protected operation's answer, kept with the body's protected creates and re-exported here for the root.
-const { familyAnswer } = require('../lib/configuration-body-creates.js');
+const { familyAnswer } = require('./configuration-body-creates.js');
 
 const {
   createCreateDrivers, createConfigurationOpener, createSetDrivers, createConfigurationInput, selectedViewOf, managedSetOf, selectLeasePort,

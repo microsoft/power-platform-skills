@@ -2502,7 +2502,7 @@ test('verify CLI: two same-named declared views on one row fail, naming both key
 // The same CLI over a reader that answers each savedquery read by its filter, as the service does: by the row's id, or by its table and
 // name. The verdict is again the exit code of the shared result helper, in a child of its own.
 const { createStableCreates } = require('../host/creates-stable-build.js');
-const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
+const { createPassthroughCreates } = require('../host/creates-passthrough.js');
 const TICKET_CODE = column({ schemaName: 'new_code', displayName: 'Code', type: 'Text' });
 const ticketView = (name, key, columns = ['new_name']) => ({ entity: 'new_ticket', name, ...(key === undefined ? {} : { key }), reconcile: 'declared', activeOnly: false, columns });
 const ticketRow = (savedqueryid, name, columns = ['new_name']) => ({

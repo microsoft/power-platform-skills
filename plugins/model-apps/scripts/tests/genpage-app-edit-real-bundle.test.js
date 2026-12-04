@@ -683,7 +683,7 @@ test('managed fence: an upload that names an app is refused with nothing written
 // lease go, and the entry takes it. Here that build runs inside the name read, under the real build lease, against a store that is absent at
 // the start and against one that is present and clean. The edit must see the debt it left and refuse with nothing written.
 const { withAppBuildLease } = require('../host/app-operation-lease.js');
-const { openManagedBindings } = require('../lib/managed-bindings.js');
+const { openManagedBindings } = require('../host/managed-bindings.js');
 const { openStandaloneManagedFence } = require('../host/managed-standalone-fence.js');
 
 // A store file with no debt in it: an attempt that never started, retired through the store's own operation.

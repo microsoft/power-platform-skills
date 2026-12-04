@@ -21,7 +21,7 @@ const post = (collection, body = BODY, root = '/api/data/v9.0') => ({ method: 'P
 const SP429 = { statusCode: 429, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80072322', message: 'Number of requests exceeded the limit.' } }) };
 
 test('today: a view witness notes only its own exact create\'s service protection 429, on its own window, and calls no dashboard note', async () => {
-  const { createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
+  const { createAttemptSendObserver } = require('../host/managed-feature-contract.js');
   const notes = [];
   // A store with no dashboard note methods at all: a view witness neither calls nor needs them.
   const store = { noteAttemptDispatch: () => undefined, noteAttemptNotStarted: (token, epoch) => notes.push(`${token}@${epoch}`) };

@@ -29,12 +29,12 @@ const {
   CLASSIC_MEMBERSHIP_TYPES, buildArtifact, describes, normalCondition, portableIntent, portKeyOf, ruleStatus,
 } = createConfigurationArtifacts({
   createPlan: () => require('./configuration-create-plan.js'),
-  createState: () => require('../lib/configuration-create-state.js'),
+  createState: () => require('./configuration-create-state.js'),
   writeTransport: () => require('../lib/configuration-transport.js'),
-  bodyCreates: () => require('../lib/configuration-body-creates.js'),
-  passthroughCreates: () => require('../lib/creates-passthrough.js'),
+  bodyCreates: () => require('./configuration-body-creates.js'),
+  passthroughCreates: () => require('./creates-passthrough.js'),
   copyMemory: () => require('./workspace-configuration-memory.js'),
-  inventoryRefusals: () => require('../lib/connection-inventory-refusals.js'),
+  inventoryRefusals: () => require('./connection-inventory-refusals.js'),
 });
 
 module.exports = {

@@ -466,7 +466,7 @@ test('stable create runs: the declared reconcile hands each create its own pin s
 // as the receipt's: noted dispatch then answer, as the ambient push of the old code did through the same SDK. A create sent through
 // the view once its push is over is answered unsent.
 test('dashboard create receipt over a view: a create through a solution-bound SDK, and every SDK derived from its view, is the receipt\'s, as the ambient push was', async () => {
-  const F = require('../lib/managed-feature-contract.js');
+  const F = require('../host/managed-feature-contract.js');
   const { transferRequestScope } = require(RS);
   const make = () => {
     const notes = [];
@@ -605,7 +605,7 @@ test('configuration write and managed create set over views: a write through a s
 // through the guarded client and counted on the operation's scope, as the same write through the SDK itself was inside the
 // ambient scope; a nested step reuses the scope; once the operation is over its view sends nothing.
 test('theme read over a view: a write through a guarded, solution-bound SDK, and every SDK derived from its view, is counted on the operation\'s scope, as the ambient write was', async () => {
-  const themeReads = require('../lib/app-theme-reads.js');
+  const themeReads = require('../host/app-theme-reads.js');
   const make = () => {
     const socket = [];
     const raw = Object.fromEntries(['get', 'delete', 'post', 'patch', 'put', 'postRaw', 'patchRaw'].map((m) => [m, async (url, ...rest) => {
@@ -680,10 +680,10 @@ test('no product module loads node:async_hooks in any form: there is no ambient 
 // (helpers/architecture.js engineFileFindings), read the same way for the scripts/lib and scripts/host files.
 const GATE_FILES = [
   'engine/context/configuration-transport.js', 'scripts/lib/configuration-transport.js',
-  'engine/managed/workflow-effect-context.js', 'scripts/lib/workflow-effect-context.js',
-  'engine/features/app/app-theme-reads.js', 'scripts/lib/app-theme-reads.js',
-  'engine/managed/managed-feature-contract.js', 'scripts/lib/managed-feature-contract.js',
-  'scripts/host/creates-stable-build.js', 'scripts/lib/managed-create-transport.js',
+  'engine/managed/workflow-effect-context.js', 'scripts/host/workflow-effect-context.js',
+  'engine/features/app/app-theme-reads.js', 'scripts/host/app-theme-reads.js',
+  'engine/managed/managed-feature-contract.js', 'scripts/host/managed-feature-contract.js',
+  'scripts/host/creates-stable-build.js', 'scripts/host/managed-create-transport.js',
   'engine/gates/publication-barrier.js', 'scripts/lib/publication-barrier.js', 'scripts/lib/publication-pin-screen-ports.js', 'scripts/lib/withhold-all-batch-ports.js',
   'engine/build/apply-lease-ports.js', 'engine/build/apply-root-leases.js', 'scripts/host/build-root-leases.js', 'scripts/host/build-write-parts.js', 'scripts/host/engine-build-parts.js',
 ];
@@ -691,7 +691,7 @@ const GATE_FILES = [
 // the SDK object) and the per-client key proof (a WeakSet of client objects). Each is keyed on the object a run was handed, so two
 // builds in one process (two SDKs) share nothing, and it holds nothing past that object's life. Its lifetime is pinned by
 // app-theme-reads.test.js ("per-base theme runs: …"). Any other slot here, or a new one in this file, fails.
-const ALLOWED_SLOTS = { 'scripts/lib/app-theme-reads.js': ['ambientRuns', 'provenKeyClients'] };
+const ALLOWED_SLOTS = { 'scripts/host/app-theme-reads.js': ['ambientRuns', 'provenKeyClients'] };
 const moduleSlots = (file, src) => arch.engineFileFindings(src, { file, layer: 'context', resolveTarget: (spec) => spec, inEngine: () => true, sdk: '' })
   .filter((v) => v.rule === 'module-state')
   .map((v) => { const named = /declares `([^`]+)` as an empty collection/.exec(v.message); return named ? named[1] : `${/top-level `(\w+)`/.exec(v.message)[1]}@${v.line}`; });
@@ -1211,7 +1211,7 @@ for (const realm of Object.keys(SDK_REALMS)) {
 // derived from the view (its `withTransport` child, its solution-free client) keeps the view's facets, over a solution-bound SDK too.
 test('scopedView: a view of a guarded, solution-bound SDK keeps the theme read guard, and every SDK derived from it keeps its facets', async () => {
   const { scopedView } = require('../../engine/context/run-scope-gates.js');
-  const themeReads = require('../lib/app-theme-reads.js');
+  const themeReads = require('../host/app-theme-reads.js');
   const { scopeOf, scopedClient } = require(RS);
   const seen = [];
   const raw = Object.fromEntries(['get', 'delete', 'post', 'patch', 'put', 'postRaw', 'patchRaw'].map((m) => [m, async (url, ...rest) => {
@@ -1475,7 +1475,7 @@ each('publication permit and dashboard receipt: a re-send the client scheduled i
 // its layers were read and its hold taken, but the publisher never runs, nothing is journaled or sent, and the hold ends. No
 // gate's own withSendPermit runs the publish in their place, so no publish leaves outside a run's view.
 test('a managed scope publish with neither the producer\'s permit nor the barrier\'s request permit is refused unsent', async () => {
-  const M = require('../lib/managed-feature-contract.js');
+  const M = require('../host/managed-feature-contract.js');
   const { createMemoryManagedStore } = require('../../engine/tests/helpers/memory-managed-store.js');
   const store = createMemoryManagedStore();
   const MAIN = '11111111-1111-4111-8111-111111111111';

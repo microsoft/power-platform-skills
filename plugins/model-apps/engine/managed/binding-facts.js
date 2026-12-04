@@ -6,7 +6,7 @@
 // and the completion estimate (checkCompletionBytes), with the codes and closed vocabularies they share with the store.
 //
 // The store's rules are engine/managed/managed-bindings.js, which takes these from here and hands every one of them on unchanged (as
-// does its library binding, scripts/lib/managed-bindings.js), so a caller of any path gets the same object; the file, its lease and its
+// does its library binding, scripts/host/managed-bindings.js), so a caller of any path gets the same object; the file, its lease and its
 // atomic writes are the host's file store (the writer's `stores.managedBindings`, scripts/host/node/managed-bindings-store.js). Every function here reads only what it is handed and writes nothing.
 //
 // The one thing a check here needs from the host is its output redaction, which knows the tokens the process obtained: it is

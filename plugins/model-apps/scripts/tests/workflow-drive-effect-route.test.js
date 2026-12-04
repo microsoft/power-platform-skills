@@ -13,7 +13,7 @@ const path = require('node:path');
 // The driver and the shared contract take `withWorkflowEffectView` from the module when they load, so it is observed here,
 // before either is loaded. The contract opens a fresh record synchronously, so an open made while it runs is its own.
 const events = [];
-const context = require('../lib/workflow-effect-context.js');
+const context = require('../host/workflow-effect-context.js');
 const ambientOpen = context.withWorkflowEffectView;
 let inContract = 0;
 const opened = [];
@@ -22,7 +22,7 @@ context.withWorkflowEffectView = (record, fn) => {
   if (!inContract) events.push(`stored ${record.effect}`);
   return ambientOpen(record, fn);
 };
-const contract = require('../lib/managed-feature-contract.js');
+const contract = require('../host/managed-feature-contract.js');
 const freshOpen = contract.withWorkflowEffect;
 contract.withWorkflowEffect = (o, fn) => {
   events.push(`fresh${o.ops ? '-port' : ''} ${o.effect.effect}`);
@@ -35,7 +35,7 @@ const { carryToViews } = require('./helpers/sdk-views.js');
 const { createWorkflowWire, ORIGIN } = require('./helpers/workflow-wire.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { openManagedBindings } = require('../lib/managed-bindings.js');
+const { openManagedBindings } = require('../host/managed-bindings.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { createIntentCatalog } = require('../../engine/contract/creates-catalog.js');
 const { BuildHalt } = require('../host/entity-provision.js');

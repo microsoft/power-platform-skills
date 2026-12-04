@@ -65,7 +65,7 @@ const { verifySpec } = lazyFunctions(() => require('./host/verify-spec.js'));
 const { readerFor } = require('./verify-model-app.js');
 const { makeGenpageSdk } = lazyFunctions(() => require('./host/genpage-sdk.js'));
 const { engineBuildDeps } = require('./host/engine-build-deps.js');
-const { createPassthroughCreates } = require('./lib/creates-passthrough.js');
+const { createPassthroughCreates } = require('./host/creates-passthrough.js');
 // The configuration kinds (host/configuration-artifacts.js): the --authorize tokens they claim, the --deployment-settings bindings, the
 // send-once scope of their writes (lib/configuration-transport.js), and the connection inventory a reference's binding is proven
 // against, read as list-connections.js reads it (the SDK first, pac when the SDK's route is refused).
@@ -89,7 +89,7 @@ const { planPortsOver, legacyCopiesCheck, planModuleLoader } = require('./host/b
 const { nodePlanOver, applyHostOver, applyPortsOver } = require('./host/build-apply-ports.js');
 const { runPlanCommand } = lazyFunctions(() => require('../engine/build/plan-run.js'));
 const { planBody } = lazyFunctions(() => require('../engine/build/plan-body.js'));
-const { publicationRiskApproval } = lazyFunctions(() => require('./lib/managed-bindings.js'));
+const { publicationRiskApproval } = lazyFunctions(() => require('./host/managed-bindings.js'));
 const { readVerifyManifest } = lazyFunctions(() => require('./host/declared-form-io.js'));
 const { emitSkillCompleted, createStepTally } = lazyFunctions(() => require('./lib/telemetry/skill-completed.js'));
 const { createNodeEngine, rethrow } = require('./host/engine-node-core.js');

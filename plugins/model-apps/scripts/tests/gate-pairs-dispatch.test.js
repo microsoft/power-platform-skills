@@ -554,7 +554,7 @@ test('gate dispatch pairs: a service protection 429 to a receipt\'s own create i
 
 test('a receipt create\'s 429 is read as not started, by the gate and by the ambient reader alike, only when complete, service-protection coded, unconditional and the receipt\'s own', () => {
   const RE = require('../../engine/gates/receipt-evidence.js');
-  const { notStartedAnswer } = require('../lib/managed-feature-contract.js');
+  const { notStartedAnswer } = require('../host/managed-feature-contract.js');
   const spec = { rootId: D.ROOT, bodySha256: G.sha256Of(D.FORM) };
   const create = (over = {}) => ({ method: 'POST', url: D.FORMS, headers: { 'content-type': 'application/json' }, body: JSON.stringify(D.FORM), ...over });
   const readers = (req, res, s = spec) => [RE.notStartedEvidence(req, res, s), notStartedAnswer(req, res, s)];

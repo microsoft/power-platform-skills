@@ -137,7 +137,7 @@ test('the engine route of create-connection-reference.js loads little more than 
       // throwaway workspace and the configuration helper's default create port.
       'engine/contract/app-spec.js',
       'scripts/host/temp-workspace.js',
-      'scripts/lib/creates-passthrough.js',
+      'scripts/host/creates-passthrough.js',
     ],
   }, t);
 });

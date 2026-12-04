@@ -13,7 +13,7 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 // Wrapped before the reconciler loads: it takes the export when it is required.
-const contract = require('../lib/managed-feature-contract.js');
+const contract = require('../host/managed-feature-contract.js');
 const realScopePublish = contract.publishManagedScope;
 let scopePublish = null;
 contract.publishManagedScope = (o) => (scopePublish ? scopePublish(o) : realScopePublish(o));

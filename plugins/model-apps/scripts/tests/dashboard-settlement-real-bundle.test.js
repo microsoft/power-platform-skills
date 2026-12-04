@@ -17,11 +17,11 @@ const createManagedWire = (options = {}) => createWire({ ...options, platform: {
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
 const X = require('./helpers/dashboard-formxml.js');
-const { openManagedContext } = require('../lib/managed-bindings.js');
+const { openManagedContext } = require('../host/managed-bindings.js');
 const { writeFileAtomic } = require('../host/apply-snapshot-store.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { publishDeclaredDashboard, projectDashboard, preservationMatches, committedProjectionInput, committedDeclaration, canonicalDeclaration, validateDeclaredDashboard } = require('../host/dashboard-reconcile.js');
-const { createAttemptSendObserver, publishManagedScope } = require('../lib/managed-feature-contract.js');
+const { createAttemptSendObserver, publishManagedScope } = require('../host/managed-feature-contract.js');
 const { LAYER_READERS } = require('../../engine/managed/layer-readers.js');
 const { ENV, APP, SOL, OPEN, ALL, catalogFor, declared, settle, makerRun, treeBytes, scopedSettle } = require('./helpers/dashboard-maker-run.js');
 // The $select of the publication read of a systemform's saved layer (systemform-published.js), with and without its

@@ -15,7 +15,7 @@ const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk
 const { configurationSendOnce } = require('../lib/configuration-transport.js');
 const A = require('../host/configuration-artifacts.js');
 const P = require('../host/configuration-create-plan.js');
-const S = require('../lib/configuration-create-state.js');
+const S = require('../host/configuration-create-state.js');
 const R = require('../host/configuration-create-recovery.js');
 const W = require('../host/configuration-create-writer.js');
 

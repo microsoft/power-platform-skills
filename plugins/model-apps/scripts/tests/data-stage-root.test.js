@@ -41,7 +41,7 @@ const managedCreateSet = require('../../engine/gates/managed-create-set.js');
     return screenSet(...args);
   };
 }
-const { openManagedBindings } = require('../lib/managed-bindings.js');
+const { openManagedBindings } = require('../host/managed-bindings.js');
 
 const SCRIPTS = path.join(__dirname, '..');
 const APP = 'contoso_dataprobe';

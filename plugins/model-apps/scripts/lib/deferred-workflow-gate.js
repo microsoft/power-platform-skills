@@ -15,7 +15,7 @@
 // A build binds it only when the spec declares a business rule or process flow, or the store already holds a workflow
 // effect (an earlier run's write whose outcome must still be screened), so every other build sends what it always sent.
 
-const { MISMATCH, createWorkflowEffectGate } = require('./workflow-effect-context.js');
+const { MISMATCH, createWorkflowEffectGate } = require('../host/workflow-effect-context.js');
 const { gateFacet } = require('../../engine/context/run-scope-gates.js');
 
 function createDeferredWorkflowGate() {

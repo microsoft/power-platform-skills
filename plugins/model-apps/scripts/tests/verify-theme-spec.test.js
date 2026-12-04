@@ -270,7 +270,7 @@ describe('verifySpec over the entry\'s reader with an app theme', () => {
   }
 
   test('a reader handed its own theme run checks the theme with that run, never the SDK\'s ambient one; handed none, the theme is not proven', async (t) => {
-    const owner = require('../lib/app-theme-reads.js');
+    const owner = require('../host/app-theme-reads.js');
     const real = owner.ambientThemeRunFor;
     let ambient = 0;
     t.mock.method(owner, 'ambientThemeRunFor', () => { ambient += 1; throw new Error('the ambient theme run was looked up'); });

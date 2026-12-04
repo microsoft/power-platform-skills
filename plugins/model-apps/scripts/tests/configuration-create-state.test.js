@@ -11,7 +11,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawn, spawnSync } = require('node:child_process');
 const { sha256 } = require('../../engine/support/hash.js');
-const S = require('../lib/configuration-create-state.js');
+const S = require('../host/configuration-create-state.js');
 const { withAppBuildLease, buildLockName } = require('../host/app-operation-lease.js');
 
 // The fixture kind table: the eight receipt kinds with the plan's closed field maps (public field name -> type) and the fixed names of
@@ -870,7 +870,7 @@ test('a crash between the link and the removal of the staged name leaves a quara
   for (const [what, re] of [['marker', STAGED_MARKER_RE], ['archive', STAGED_ARCHIVE_RE]]) {
     const dir = ws();
     const original = unreadable(dir);
-    const run = spawnSync(process.execPath, ['-e', child, require.resolve('../lib/configuration-create-state.js'), dir, re.source], { encoding: 'utf8' });
+    const run = spawnSync(process.execPath, ['-e', child, require.resolve('../host/configuration-create-state.js'), dir, re.source], { encoding: 'utf8' });
     assert.equal(run.status, 70, `${what}: the child stopped right after the link: ${run.stderr}`);
     // The dead child's record lease is left behind; taking over a lease is record-lease.js's own subject, so the test removes it.
     fs.rmSync(path.join(dir, `${S.STATE_FILE}.lock`), { force: true });

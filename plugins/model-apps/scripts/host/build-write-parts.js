@@ -42,10 +42,10 @@ const { createPowerAppsServiceClient, TOKEN_UNAVAILABLE } = require('../lib/powe
 // root's barrier, whichever test first loaded this file.
 const publicationBarrier = require('../lib/publication-barrier.js');
 const { onProcessEnd } = require('./node/exit-cleanup.js');
-const MFC = require('../lib/managed-feature-contract.js');
-const MCT = require('../lib/managed-create-transport.js');
+const MFC = require('./managed-feature-contract.js');
+const MCT = require('./managed-create-transport.js');
 const MCB = require('./managed-create-batch.js');
-const workflowEffectContext = require('../lib/workflow-effect-context.js');
+const workflowEffectContext = require('./workflow-effect-context.js');
 
 const { apiPath } = workflowEffectContext;
 

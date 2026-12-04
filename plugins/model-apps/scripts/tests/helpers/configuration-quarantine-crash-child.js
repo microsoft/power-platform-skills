@@ -15,7 +15,7 @@
 // The last line on stdout is JSON: { halt, quarantineId, trace } or { error, reason, nextStep, trace }, or at a stop { stopped, trace }.
 const fs = require('node:fs');
 const path = require('node:path');
-const S = require('../../lib/configuration-create-state.js');
+const S = require('../../host/configuration-create-state.js');
 const { withAppBuildLease } = require('../../host/app-operation-lease.js');
 
 const CRASH_EXIT = 80;

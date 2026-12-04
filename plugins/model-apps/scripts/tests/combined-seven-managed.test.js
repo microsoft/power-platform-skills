@@ -21,10 +21,10 @@ const S = require('../../engine/tests/helpers/scope-fixtures.js');
 const D = require('../../engine/tests/helpers/dispatch-fixtures.js');
 const R = require('./helpers/managed-rows.js');
 const B = require('./helpers/managed-batch.js');
-const MCT = require('../lib/managed-create-transport.js');
+const MCT = require('../host/managed-create-transport.js');
 const MCB = require('../host/managed-create-batch.js');
-const { notStartedAnswer, dataverseErrorCode } = require('../lib/managed-feature-contract.js');
-const { apiPath } = require('../lib/workflow-effect-context.js');
+const { notStartedAnswer, dataverseErrorCode } = require('../host/managed-feature-contract.js');
+const { apiPath } = require('../host/workflow-effect-context.js');
 const C = require('../../engine/tests/helpers/combined-root.js');
 const { ORIGIN, API, APP, VIEW_ID, ENV_VALUE, PUBLISHERS, ACCOUNT, sha256Of, settle, deferred, realmClean, msg, twice } = C;
 

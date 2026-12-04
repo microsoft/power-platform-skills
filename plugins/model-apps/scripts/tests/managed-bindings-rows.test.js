@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { CODES, managedManifestView, readManagedManifest } = require('../lib/managed-bindings.js');
+const { CODES, managedManifestView, readManagedManifest } = require('../host/managed-bindings.js');
 const { ENV, APP, SOL, FP, H, API, REQ, FORM, API_KEY, REQ_KEY, PROOF, open, rec, codeOf, apiPlan, apiExpected, apiConsumer, settleForm } = require('./helpers/managed-rows.js');
 
 const API2 = '55555555-5555-4555-8555-555555555555';

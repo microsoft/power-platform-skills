@@ -3,7 +3,7 @@
 // once, when this module loads, over the Node file store (scripts/host/node/managed-bindings-store.js, through its port key's module); what the store does, and why,
 // is said there. Every caller keeps the API it had: the same names, each the same kind of value, of the same length and name.
 const { createManagedBindings } = require('../../engine/managed/managed-bindings.js');
-const { managedBindingsPort } = require('../host/node/ports/managedBindings.js');
+const { managedBindingsPort } = require('./node/ports/managedBindings.js');
 const managedBindingsStore = managedBindingsPort();
 
 const {

@@ -24,7 +24,7 @@ const {
   files: filesPort(),
   parseUrl: (produce) => new URL(produce()),
   createRecovery: () => require('./configuration-create-recovery.js'),
-  createState: () => require('../lib/configuration-create-state.js'),
+  createState: () => require('./configuration-create-state.js'),
   createPlan: () => require('./configuration-create-plan.js'),
   configurationArtifacts: () => require('./configuration-artifacts.js'),
   pageBindingTargets: () => require('../../engine/features/pages/page-binding-targets.js'),

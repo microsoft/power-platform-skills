@@ -17,8 +17,8 @@ const {
 } = require('../../engine/features/process-flows/bpf-settlement.js');
 
 const { settleDeclaredBpf } = createBpfSettlement({
-  contract: require('../lib/managed-feature-contract.js'),
-  workflowEffect: require('../lib/workflow-effect-context.js'),
+  contract: require('./managed-feature-contract.js'),
+  workflowEffect: require('./workflow-effect-context.js'),
   drive: require('./workflow-drive.js'),
 });
 

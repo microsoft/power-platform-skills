@@ -9,7 +9,7 @@
 // continuation that is not its own. So a continuation saved from one create cannot run for another, even on the same row.
 //
 // The plain driver runs the selected plain configuration creation port (the terminal part's `plainCreates()`: the pass-through port,
-// scripts/lib/creates-passthrough.js) once, over the operation's own descriptor snapshot. That port, not the terminal, allocates
+// scripts/host/creates-passthrough.js) once, over the operation's own descriptor snapshot. That port, not the terminal, allocates
 // the root id and one id per `childKeys` entry, and its envelope, its error and the caller's result inside it are passed on as
 // they are. It is only ever entered for an operation minted in plain mode: a protected-eligible build whose store or protected
 // driver is missing is refused by the authority, never driven plain.

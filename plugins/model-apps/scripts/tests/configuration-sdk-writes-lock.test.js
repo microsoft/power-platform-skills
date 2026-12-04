@@ -13,7 +13,7 @@ const crypto = require('node:crypto');
 const { watchViews } = require('./helpers/sdk-views.js');
 const { createConfigurationRuntime } = require('../host/configuration-build.js');
 const artifacts = require('../host/configuration-artifacts.js');
-const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
+const { createPassthroughCreates } = require('../host/creates-passthrough.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { configSpec, configHarness, shapeOf } = require('./helpers/protected-config-harness.js');
 

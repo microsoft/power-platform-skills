@@ -182,7 +182,7 @@ async function driveCommandLine(census, dir) {
   const { loadCli } = require('./helpers/cli-harness.js');
   const { createConfigOrg } = require('./helpers/fake-config-org.js');
   const { main: downloadMain } = require('../download-model-app.js');
-  const { PREFIX } = require('../lib/managed-bindings.js');
+  const { PREFIX } = require('../host/managed-bindings.js');
   const { readDeploymentBindings } = require('../host/configuration-artifacts.js');
   const realAuth = require('../lib/dataverse-auth.js');
   const realHttp = require('../lib/sdk-http-client.js');
@@ -269,7 +269,7 @@ async function driveCommandLine(census, dir) {
 
 async function driveStaleCreate(census, dir) {
   const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-  const { createDeferredManagedCreateGate, withManagedCreateSetView } = require('../lib/managed-create-transport.js');
+  const { createDeferredManagedCreateGate, withManagedCreateSetView } = require('../host/managed-create-transport.js');
   const { ENV, URL_API, open, apiPlan, apiExpected, apiBody, apiClassifier } = require('./helpers/managed-rows.js');
   // One sending Custom API attempt, a gate bound to it (as build-model-app.js composes it for a build), and a client
   // whose socket answers `first` to the first send and 204 after.

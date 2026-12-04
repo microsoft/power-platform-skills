@@ -32,12 +32,12 @@ const missing = (fn) => {
 // The artifacts' suppliers as the old path hands them: each answers the library module it names.
 const SUPPLIERS = {
   createPlan: () => require('../host/configuration-create-plan.js'),
-  createState: () => require('../lib/configuration-create-state.js'),
+  createState: () => require('../host/configuration-create-state.js'),
   writeTransport: () => require('../lib/configuration-transport.js'),
-  bodyCreates: () => require('../lib/configuration-body-creates.js'),
-  passthroughCreates: () => require('../lib/creates-passthrough.js'),
+  bodyCreates: () => require('../host/configuration-body-creates.js'),
+  passthroughCreates: () => require('../host/creates-passthrough.js'),
   copyMemory: () => require('../host/workspace-configuration-memory.js'),
-  inventoryRefusals: () => require('../lib/connection-inventory-refusals.js'),
+  inventoryRefusals: () => require('../host/connection-inventory-refusals.js'),
 };
 const PLAN_ONLY = ['createPlan', 'createState', 'writeTransport', 'bodyCreates', 'inventoryRefusals'];
 const without = (names) => Object.fromEntries(Object.entries(SUPPLIERS).filter(([name]) => !names.includes(name)));
@@ -116,8 +116,8 @@ test('observing takes the copy memory and the inventory refusals, and no write m
 
 // The create bindings' host as the old path hands it.
 function bindingsHost() {
-  const { apiPath, headerValue } = require('../lib/workflow-effect-context.js');
-  const { sentProjection } = require('../lib/managed-create-transport.js');
+  const { apiPath, headerValue } = require('../host/workflow-effect-context.js');
+  const { sentProjection } = require('../host/managed-create-transport.js');
   const { CODES, acceptSaved } = require('../host/managed-create-context.js');
   const { createIntentCatalog } = require('../host/creates-port.js');
   return {

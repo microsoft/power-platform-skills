@@ -10,8 +10,8 @@ const assert = require('node:assert/strict');
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { membershipSpec, APP } = require('./helpers/app-membership-sdk.js');
 const { appThemeServer } = require('./helpers/app-theme-server.js');
-const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
-const owner = require('../lib/app-theme-reads.js');
+const { createPassthroughCreates } = require('../host/creates-passthrough.js');
+const owner = require('../host/app-theme-reads.js');
 const { runSdkBuild } = require('../host/sdk-build.js');
 
 const THEME = { basePaletteColor: '#0F6CBD', appHeader: { background: '#112233', foreground: '#FFFFFF' } };

@@ -32,9 +32,9 @@ rulesModule.createManagedBindings = (...args) => {
 const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
 const { runSdkBuild, createEngineEntry } = require('../host/sdk-build.js');
-const { runManagedFeature, createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
+const { runManagedFeature, createAttemptSendObserver } = require('../host/managed-feature-contract.js');
 const { createStableCreates } = require('../host/creates-stable-build.js');
-const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
+const { createPassthroughCreates } = require('../host/creates-passthrough.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 const { gatedClient } = require('./helpers/gated-fake-client.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');

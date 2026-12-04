@@ -37,7 +37,7 @@ function hostedSettlements(parse) {
   const entropy = createHostedEntropy();
   const newToken = () => uuidV4FromBytes(entropy.port.bytes(16));
   const bytesText = (bytes) => decodeUtf8(bytes, UTF8_MODES.REPLACE);
-  // The library kit reads a request's path against a fixed base (scripts/lib/workflow-effect-context.js pathnameOf), so a
+  // The library kit reads a request's path against a fixed base (scripts/host/workflow-effect-context.js pathnameOf), so a
   // relative path is read the same way here; the answer rules read only absolute URLs (as managed-contract-hosted.js does).
   const pathnameOf = (text) => {
     const facts = parse(String(text), 'https://contoso.crm.dynamics.com');

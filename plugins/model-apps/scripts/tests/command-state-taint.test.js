@@ -33,7 +33,7 @@ const { T, MD, ROW, specFor, harness, buildWithJournal } = require('./helpers/co
 const { createCommandStateTransport } = require('./helpers/command-state-node-transport.js');
 const { verifyCommandStates } = require('../../engine/features/commands/command-state-read.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { openManagedContext } = require('../lib/managed-bindings.js');
+const { openManagedContext } = require('../host/managed-bindings.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
 const MARKER = 'planted-service-message W/"498763"';

@@ -29,11 +29,11 @@ const { loopbackAgent } = require('./helpers/write-root-probe.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const bindings = require('../host/configuration-create-bindings.js');
 const entrance = require('../host/configuration-value-entrance.js');
-const contract = require('../lib/managed-feature-contract.js');
+const contract = require('../host/managed-feature-contract.js');
 const context = require('../host/managed-create-context.js');
 const protectedModule = require('../host/configuration-protected.js');
 const { checkedRunOf } = require('../lib/managed-checked-run.js');
-const { openManagedContext } = require('../lib/managed-bindings.js');
+const { openManagedContext } = require('../host/managed-bindings.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { witness, answer } = require('./helpers/build-root-witness.js');
 

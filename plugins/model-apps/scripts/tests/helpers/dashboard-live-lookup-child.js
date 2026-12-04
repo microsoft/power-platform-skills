@@ -8,7 +8,7 @@ const lib = path.join(__dirname, '..', '..', 'lib');
 const recovery = require(path.join(lib, '..', 'host', 'dashboard-recovery-workspace.js'));
 const reopen = require(path.join(lib, '..', '..', 'engine', 'features', 'dashboards', 'dashboard-create-reopen.js'));
 const flags = require(path.join(lib, 'cli-failure.js'));
-const facts = require(path.join(lib, 'managed-bindings.js'));
+const facts = require(path.join(lib, '..', 'host', 'managed-bindings.js'));
 let limited = null;
 let acknowledged = false;
 Object.defineProperty(reopen, 'rateLimitedWords', { configurable: true, enumerable: true, get: () => () => limited });

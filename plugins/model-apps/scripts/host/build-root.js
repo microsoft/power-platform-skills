@@ -18,8 +18,8 @@ const { createApplyRoot, COMMAND_CONSTRUCTION } = require('../../engine/build/ap
 const { createBuildHost, composeBuildHost } = createApplyRoot({
   createProtectedHookup: (...args) => createProtectedHookup(...args),
   createRootLeases: (...args) => createRootLeases(...args),
-  inventoryRefusal: (error) => require('../lib/connection-inventory-refusals.js').inventoryRefusal(error),
-  isInventoryRefusal: (error) => require('../lib/connection-inventory-refusals.js').isInventoryRefusal(error),
+  inventoryRefusal: (error) => require('./connection-inventory-refusals.js').inventoryRefusal(error),
+  isInventoryRefusal: (error) => require('./connection-inventory-refusals.js').isInventoryRefusal(error),
 });
 
 module.exports = { createBuildHost, composeBuildHost, COMMAND_CONSTRUCTION };

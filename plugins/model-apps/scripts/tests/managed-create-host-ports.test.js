@@ -46,7 +46,7 @@ test('the batch option takes only the URL parser, and a parser that answers noth
 });
 
 test('a row request answered successfully takes no rejection reader; a PATCH whose answer reader is missing is refused at its screen, unsealed', () => {
-  const host = untouchable(['rejectionReaders'], { parseUrl: (t) => new URL(t), bytesText: () => undefined, apiPath: (url) => require('../lib/workflow-effect-context.js').apiPath(url) });
+  const host = untouchable(['rejectionReaders'], { parseUrl: (t) => new URL(t), bytesText: () => undefined, apiPath: (url) => require('../host/workflow-effect-context.js').apiPath(url) });
   const kit = createManagedCreateTransport(host);
   const { store, set } = sendingSet();
   const gate = kit.createDeferredManagedCreateGate();

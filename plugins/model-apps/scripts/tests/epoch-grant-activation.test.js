@@ -7,7 +7,7 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createLeaseWorkflow } = require('../../engine/build/apply-lease-ports.js');
-const { openManagedBindings } = require('../lib/managed-bindings.js');
+const { openManagedBindings } = require('../host/managed-bindings.js');
 const { createEpochGrants } = require('../../engine/gates/epoch-grants.js');
 const L = require('../../engine/context/scope-lineage.js');
 const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');

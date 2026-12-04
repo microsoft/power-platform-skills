@@ -21,7 +21,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { seedManagedDebt } = require('./managed-debt.js');
-const { openManagedBindings } = require('../../lib/managed-bindings.js');
+const { openManagedBindings } = require('../../host/managed-bindings.js');
 const { FIXED } = require('./route-oracle-recorder.js');
 const { workspaceParent } = require('../../host/temp-workspace.js');
 
