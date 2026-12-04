@@ -68,14 +68,18 @@ module.exports = function install(scenario, outFile) {
           // The command hands its request in a holder the host opens once, at the call (heldRequest): each run here is handed the request
           // as the host encodes it, the spec in its place, so the command's own run below reads what it would have.
           request = core.encodeRequest(request);
-          const own = ({ spec }) => {
+          // The second module's function is both what it hands as the check and the member the run hands the spec (the comparison
+          // pass, engine/verify/verify-run.js), over members that open nothing: it sends nothing, and only what it is handed is recorded.
+          const own = (spec) => {
             record.secondFrozen.push(Object.isFrozen(spec) || Object.isFrozen(spec.app));
             save();
-            return { ok: true, report: { app: spec.app } };
+            return { ok: true, app: spec.app };
           };
           published.verifyDeployment = own;
-          const channels = [make(options, own)];
-          if (typeof core.ownVerifyCheck === 'function') channels.push(make(options, core.ownVerifyCheck(entry, own)));
+          const { memoryVerifyEnvironment } = require('../../../engine/tests/helpers/verify-environment.js');
+          const secondOptions = { env: options.env, pluginVersion: options.pluginVersion, environment: memoryVerifyEnvironment({ verifySpec: own }) };
+          const channels = [make(secondOptions, own)];
+          if (typeof core.ownVerifyCheck === 'function') channels.push(make(secondOptions, core.ownVerifyCheck(entry, own)));
           for (const second of channels) await second.run(request);
           published.verifyDeployment = genuine;
         }

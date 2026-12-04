@@ -11,19 +11,19 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-647 stamped files; 488 older files carry no stamp yet.
+655 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 3 | 0 | 35 |
-| build | 122 | 38 | 8 | 18 | 23 | 209 |
-| cli | 9 | 16 | 6 | 5 | 0 | 36 |
+| build | 123 | 38 | 8 | 18 | 23 | 210 |
+| cli | 11 | 16 | 6 | 6 | 0 | 39 |
 | download | 19 | 8 | 0 | 3 | 3 | 33 |
-| engine-core | 60 | 10 | 4 | 1 | 7 | 82 |
+| engine-core | 63 | 10 | 4 | 1 | 7 | 85 |
 | features | 28 | 5 | 0 | 7 | 2 | 42 |
 | gates | 20 | 3 | 1 | 5 | 9 | 38 |
 | genpage | 19 | 3 | 0 | 5 | 0 | 27 |
-| hosts | 56 | 2 | 6 | 3 | 12 | 79 |
+| hosts | 57 | 2 | 6 | 3 | 12 | 80 |
 | support | 21 | 4 | 2 | 0 | 3 | 30 |
 | teardown | 18 | 7 | 5 | 2 | 4 | 36 |
 
@@ -105,6 +105,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/configuration-foldb-host-ports.test.js`
     - `scripts/tests/configuration-host-ports.test.js`
     - `scripts/tests/configuration-node-primitives.test.js`
+    - `scripts/tests/configuration-recover-admission.test.js`
     - `scripts/tests/configuration-recover-bare-v8.test.js`
     - `scripts/tests/create-draft-pins.test.js`
     - `scripts/tests/create-rate-limit-answer.test.js`
@@ -288,6 +289,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 - unit
   - behaviour
     - `scripts/tests/data-fix-op-hosted.test.js`
+    - `scripts/tests/run-folder.test.js`
     - `scripts/tests/sample-data-memory.test.js`
     - `scripts/tests/sample-data-op-hosted.test.js`
   - guard
@@ -301,6 +303,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/data-fix-memory.test.js`
     - `scripts/tests/engine-dispatcher.test.js`
     - `scripts/tests/page-write-pin-preload.test.js`
+    - `scripts/tests/verify-node-handins.test.js`
     - `scripts/tests/write-outcomes.test.js`
     - `scripts/tests/write-scripts-retained-calls.test.js`
   - golden
@@ -330,6 +333,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/page-upload-pins.test.js`
     - `scripts/tests/page-write-faults-genpage.test.js`
     - `scripts/tests/page-write-faults-upload.test.js`
+    - `scripts/tests/verify-entry-captures.test.js`
 - recorded
   - golden
     - `scripts/tests/engine-facade-goldens.test.js`
@@ -388,6 +392,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/app-list.test.js`
     - `engine/tests/app-plan-bare.test.js`
     - `engine/tests/app-read-op.test.js`
+    - `engine/tests/app-verify-bare-v8.test.js`
     - `engine/tests/capability-object.test.js`
     - `engine/tests/connection-reference-create-bare-v8.test.js`
     - `engine/tests/dataverse-request-guards.test.js`
@@ -410,6 +415,8 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `engine/tests/solution-settings-bare-v8.test.js`
     - `engine/tests/staging-publish.test.js`
     - `engine/tests/support-sdk-errors.test.js`
+    - `engine/tests/verify-environment-conformance.test.js`
+    - `engine/tests/verify-reader-host.test.js`
     - `engine/tests/verify-spec-bare-v8.test.js`
     - `engine/tests/verify-spec-ports.test.js`
     - `engine/tests/write-operations-admission.test.js`
@@ -643,6 +650,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/transport-missing-ports.test.js`
     - `scripts/tests/transport-ports-contract.test.js`
     - `scripts/tests/transport-retry-evidence.test.js`
+    - `scripts/tests/verify-environment-conformance.test.js`
   - guard
     - `scripts/tests/host-exports-read.test.js`
     - `scripts/tests/host-node-records-harness.test.js`

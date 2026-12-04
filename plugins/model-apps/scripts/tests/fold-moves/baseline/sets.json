@@ -944,6 +944,13 @@
       "vm",
       "zlib"
     ],
+    "scripts/host/verify-node.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
     "scripts/launch-playwright-mcp.js": [
       "child_process",
       "fs",

@@ -18,6 +18,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createEngine, CAPABILITIES, CODES } = require('../index.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
+const { memoryVerifyEnvironment } = require('./helpers/verify-environment.js');
 const { planFiles } = require('./helpers/plan-files.js');
 
 const deepFreeze = (value) => { if (value && typeof value === 'object') { Object.values(value).forEach(deepFreeze); Object.freeze(value); } return value; };
@@ -113,7 +114,7 @@ test('the hosting budget admits its last input and refuses the next: depth 128 a
   }
 });
 
-test('verify copies the admitted spec once for an injected delegate, and hands a host-named read-only one the snapshot itself', async () => {
+test('verify copies the admitted spec once for an injected environment, and hands a host-named read-only one the snapshot itself', async () => {
   const verifyOp = require('../operations/app-verify.js');
   const { migrateAppSpec } = require('../contract/app-spec.js');
   const { facts } = require('../services.js').readServices(SERVICES);
@@ -122,19 +123,21 @@ test('verify copies the admitted spec once for an injected delegate, and hands a
   const copied = [];
   const copy = Object.assign((value) => { copied.push(value); return JSON.parse(JSON.stringify(value)); }, { owned: (answer) => answer });
   let handed;
-  const ports = { environment: { verifyDeployment: (input) => { handed = input; return { report: {} }; } } };
+  let handedPath;
+  const ports = { environment: memoryVerifyEnvironment({ specFolder: (p) => { handedPath = p; return '.'; }, verifySpec: async (s) => { handed = s; return {}; } }) };
   await verifyOp.run({ input: admitted, ports, warn: () => {}, failure: () => null, CODES, copy, facts });
   assert.equal(copied.filter((v) => v === admitted.spec || (v && v.spec === admitted.spec)).length, 1, 'the spec is copied once');
-  assert.deepEqual(handed.spec, migrateAppSpec(spec()));
-  assert.ok(!Object.isFrozen(handed) && !Object.isFrozen(handed.spec), 'the delegate owns what it is handed');
-  assert.equal(handed.specPath, 'app-spec.json');
-  // The command line's own stock check, named read-only by its host (engine/support/local-inputs.js), is handed the snapshot as it is.
+  assert.deepEqual(handed, migrateAppSpec(spec()));
+  assert.ok(!Object.isFrozen(handed) && !Object.isFrozen(handed.solution), 'the environment owns the spec it is handed');
+  assert.equal(handedPath, 'app-spec.json');
+  // The command line's own environment, named read-only by its host (engine/support/local-inputs.js) through the stock check beside it, is
+  // handed the snapshot as it is.
   copied.length = 0;
   const named = Object.freeze({ ...facts, readOnlyPorts: Object.freeze(['environment.verifyDeployment']) });
   await verifyOp.run({ input: admitted, ports, warn: () => {}, failure: () => null, CODES, copy, facts: named });
   assert.equal(copied.filter((v) => v === admitted.spec).length, 0, 'the spec is not copied');
-  assert.equal(handed.spec, frozenSpec);
-  assert.ok(!Object.isFrozen(handed), 'the rest of the input is still its own');
+  assert.equal(handed, frozenSpec);
+  assert.equal(handedPath, 'app-spec.json');
 });
 
 test('a delegate that writes into what it is handed succeeds, twice, and owns the piece of it it answers with — for each port that takes the spec', async () => {
@@ -142,7 +145,7 @@ test('a delegate that writes into what it is handed succeeds, twice, and owns th
   const write = (port, spec) => { writes.push([port, spec.wrote === undefined]); spec.wrote = port; spec.solution.wrote = port; return spec; };
   const ports = {
     environment: {
-      verifyDeployment: (input) => ({ ok: true, report: { app: write('verify', input.spec).app } }),
+      ...memoryVerifyEnvironment({ verifySpec: async (s) => ({ app: write('verify', s).app }) }),
       readAppAccess: (envUrl, s) => { write('access', s); return { ok: true, roles: [] }; },
     },
     files: { appSourceFileErrors: (s) => { write('files', s); return []; } },
@@ -557,7 +560,7 @@ test('a capability declared but not bound is CAPABILITY_UNAVAILABLE once admitte
   assert.equal(bound.ok, true, JSON.stringify(bound.error));
   assert.ok(started.includes('build'));
   started.length = 0;
-  const environment = { verifyDeployment: () => ({ report: { ok: true, checks: [] } }) };
+  const environment = memoryVerifyEnvironment();
   const verified = await createEngine({ files: {}, environment }, { profile: 'local', capabilities: [...CAPABILITIES], diagnostics: 'full', services: SERVICES }).run(verify, { onWarning });
   assert.equal(verified.ok, true, JSON.stringify(verified.error));
   assert.deepEqual(started, ['warn'], 'a verification that starts warns');
@@ -569,7 +572,7 @@ test('the binding checked is the binding dispatched: each capability port, and e
   const render = { op: 'spec.render', input: { spec: spec(), view: 'doc', envUrl: 'https://contoso.crm.dynamics.com' } };
   const legacy = { validateAppSpec: () => ({ errors: [], warnings: [] }), renderAppSpecDoc: () => '# doc', designGaps: () => [] };
   const engineOptions = (diagnostics) => ({ profile: 'local', capabilities: [...CAPABILITIES], diagnostics, services: SERVICES });
-  const verifier = { verifyDeployment() { return { report: { ok: true, checks: [] } }; }, readAppAccess: async () => ({ ok: true }) };
+  const verifier = { ...memoryVerifyEnvironment(), readAppAccess: async () => ({ ok: true }) };
   for (const diagnostics of ['safe', 'full']) {
     // A port whose getter answers the verifier the first time and nothing the second: read once, so the run is the first answer's.
     let portReads = 0;
@@ -581,15 +584,16 @@ test('the binding checked is the binding dispatched: each capability port, and e
     // A method whose getter answers differently the second time: read once too.
     let methodReads = 0;
     let calls = 0;
-    const environment = {};
-    Object.defineProperty(environment, 'verifyDeployment', { enumerable: true, get: () => (methodReads++ === 0 ? function verifyDeployment() { calls += 1; assert.equal(this, environment, 'called on its port'); return { report: { ok: true, checks: [] } }; } : undefined) });
+    const { verifySpec: _unused, ...members } = memoryVerifyEnvironment();
+    const environment = { ...members };
+    Object.defineProperty(environment, 'verifySpec', { enumerable: true, get: () => (methodReads++ === 0 ? function verifySpec() { calls += 1; assert.equal(this, environment, 'called on its port'); return { ok: true, checks: [] }; } : undefined) });
     const method = await createEngine({ legacy, files: {}, environment }, engineOptions(diagnostics)).run(verify);
     assert.equal(method.ok, true, diagnostics + ' ' + JSON.stringify(method.error));
     assert.deepEqual([methodReads, calls], [1, 1]);
     // A port bound but without the method an operation calls is unavailable before dispatch, not a late OPERATION_FAILED.
     for (const [label, request, port, started] of [
       ['verify, {}', verify, {}, 'warn'],
-      ['verify, a method that is not a function', verify, { verifyDeployment: 'yes' }, 'warn'],
+      ['verify, a method that is not a function', verify, { ...memoryVerifyEnvironment(), verifySpec: 'yes' }, 'warn'],
       ['render doc, {}', render, {}, 'renderAppSpecDoc'],
     ]) {
       const seen = [];
@@ -635,7 +639,7 @@ test('an operation that delegates is handed only the legacy members it declares,
   const verifyInput = { spec: spec(), env: ENV, specPath: 'app-spec.json', workspaceDir: 'w' };
   const seen = [];
   const legacy = new Proxy({ planBuild: () => ({ ok: true }), migrateAppSpec: (s) => s, validateAppSpec: () => ({}) }, { get: (t, k) => { seen.push(k); return t[k]; } });
-  const lazy = pinPorts({ legacy, files: {}, environment: { verifyDeployment: () => ({}) } }, delegating, verifyInput, false);
+  const lazy = pinPorts({ legacy, files: {}, environment: memoryVerifyEnvironment() }, delegating, verifyInput, false);
   assert.equal(lazy.refusal, undefined, JSON.stringify(lazy.refusal));
   assert.deepEqual(seen, [], 'the lazy binding reads no member');
   assert.deepEqual(lazy.ports.legacy.planBuild(), { ok: true });
@@ -644,7 +648,7 @@ test('an operation that delegates is handed only the legacy members it declares,
   const order = [];
   const failing = {};
   Object.defineProperty(failing, 'planBuild', { enumerable: true, get() { order.push('planBuild'); return () => { throw new Error('planning failed'); }; } });
-  const late = pinPorts({ legacy: failing, files: {}, environment: { verifyDeployment: () => ({}) } }, delegating, verifyInput, false);
+  const late = pinPorts({ legacy: failing, files: {}, environment: memoryVerifyEnvironment() }, delegating, verifyInput, false);
   assert.deepEqual(order, [], 'binding reads no member');
   assert.throws(() => late.ports.legacy.planBuild(), /planning failed/);
   assert.deepEqual(order, ['planBuild']);
@@ -698,7 +702,7 @@ test('a binding whose lookup throws keeps its own error: the implementation port
   const cases = [
     ["the plan's files port", offlinePlan, (boom, counter) => throwing({ environment: {} }, 'files', boom, counter)],
     ['a capability port', verify, (boom, counter) => throwing({ files: {} }, 'environment', boom, counter)],
-    ['a capability method', verify, (boom, counter) => ({ files: {}, environment: throwing({}, 'verifyDeployment', boom, counter) })],
+    ['a capability method', verify, (boom, counter) => { const { verifySpec: _unused, ...members } = memoryVerifyEnvironment(); return { files: {}, environment: throwing(members, 'verifySpec', boom, counter) }; }],
   ];
   for (const [label, request, portsOf] of cases) {
     for (const diagnostics of ['full', 'safe']) {
@@ -745,7 +749,7 @@ test("under 'safe', a throw from the token source's identity, the redactor, or a
   let verified = 0;
   const verifying = () => ({
     files: {},
-    environment: { verifyDeployment: () => { verified += 1; return { report: { ok: true, checks: [] } }; } },
+    environment: memoryVerifyEnvironment({ verifySpec: async () => { verified += 1; return { ok: true, checks: [] }; } }),
   });
   const verify = { request: { op: 'app.verify', input: { spec: spec(), env: ENV, specPath: 'app-spec.json', workspaceDir: 'w' } }, capabilities: ['environment', 'files'] };
   // The result accessor needs an answer the engine did not build itself: the plan's build phases (an offline plan reads files only).
@@ -780,7 +784,7 @@ test('a failed token initialization fails that run with nothing dispatched, and 
   let reads = 0;
   let dispatched = 0;
   // A verification, whose tokens go to the environment's port: its delegate counts the dispatches.
-  const environment = { verifyDeployment: () => { dispatched += 1; return { report: { ok: true, checks: [] } }; } };
+  const environment = memoryVerifyEnvironment({ openClient: (env, auth) => { dispatched += 1; return { env, auth }; } });
   const options = { profile: 'hosting', capabilities: ['environment', 'files'], services: SERVICES };
   const verify = () => ({ op: 'app.verify', input: { spec: spec(), env: ENV, specPath: 'app-spec.json', workspaceDir: 'w' } });
   const ports = Object.defineProperty({ files: {}, environment }, 'tokens', { enumerable: true, get() { reads += 1; throw new Error('the token source is broken'); } });
@@ -807,7 +811,7 @@ test('a failed token initialization fails that run with nothing dispatched, and 
 test('a failed token initialization leaves nothing half-made: the next healthy run reads a fresh source, once, and keeps it', async () => {
   let dispatched = 0;
   // A verification, whose tokens go to the environment's port: its delegate counts the dispatches.
-  const environment = { verifyDeployment: () => { dispatched += 1; return { report: { ok: true, checks: [] } }; } };
+  const environment = memoryVerifyEnvironment({ openClient: (env, auth) => { dispatched += 1; return { env, auth }; } });
   // Each read of ports.tokens answers the next stage: a getter that throws; a source whose cache cannot be made (its
   // refreshBeforeMs getter throws, after its read and clock were taken); then a healthy source.
   const stages = [];
@@ -904,7 +908,7 @@ test('legacy delegates a host declared but did not bind are a capability refusal
   const { pinPorts } = require('../bindings.js');
   const delegating = { ...require('../operations/app-verify.js'), legacy: ['planBuild'] };
   const input = { spec: spec(), env: ENV, specPath: 'app-spec.json', workspaceDir: 'w' };
-  const environment = { verifyDeployment: () => ({}) };
+  const environment = memoryVerifyEnvironment();
   for (const [label, legacy] of [['no port', undefined], ['null', null], ['no such member', {}], ['a member that is not a function', { planBuild: 'planBuild' }]]) {
     const ports = { files: {}, environment };
     if (legacy !== undefined) ports.legacy = legacy;
@@ -935,6 +939,7 @@ test('a second binding read that throws is still the operation\'s failure, never
   const verify = { op: 'app.verify', input: { spec: spec(), env: ENV, specPath: 'app-spec.json', workspaceDir: 'w' } };
   const offlinePlan = plan(spec(), { options: { livePlan: false } });
   const throwingPort = (target, key, error) => Object.defineProperty(target, key, { enumerable: true, get() { throw error; } });
+  const withoutVerifySpec = () => { const { verifySpec: _unused, ...members } = memoryVerifyEnvironment(); return members; };
   const cases = [
     // The plan's files port throws: its first read is the answer.
     ['hosting: the files port', 'hosting', throwingPort({ environment: {} }, 'files', boom('files')), offlinePlan, 'files unavailable'],
@@ -942,7 +947,7 @@ test('a second binding read that throws is still the operation\'s failure, never
     ['hosting: every files member throws', 'hosting', { files: throwingMembers, environment: {} }, offlinePlan, 'report unavailable'],
     // A method the operation calls on a capability throws, then a capability's own port does (app.verify reads the environment's port and its
     // method before the files port).
-    ['local: a capability method, then the files port', 'local', throwingPort({ environment: throwingPort({}, 'verifyDeployment', boom('verifyDeployment')) }, 'files', boom('files')), verify, 'verifyDeployment unavailable'],
+    ['local: a capability method, then the files port', 'local', throwingPort({ environment: throwingPort(withoutVerifySpec(), 'verifySpec', boom('verifySpec')) }, 'files', boom('files')), verify, 'verifySpec unavailable'],
   ];
   for (const [label, profile, ports, request, first] of cases) {
     for (const diagnostics of profile === 'local' ? ['full', 'safe'] : ['safe']) {
@@ -957,7 +962,7 @@ test('a second binding read that throws is still the operation\'s failure, never
   // it — the first throw is kept, and none is taken for an absent binding.
   const { pinPorts } = require('../bindings.js');
   const both = { ...require('../operations/app-verify.js'), legacy: ['planBuild'] };
-  const verifier = { verifyDeployment: () => ({}) };
+  const verifier = memoryVerifyEnvironment();
   const members = pinPorts({ legacy: throwingMembers, files: {}, environment: verifier }, both, verify.input, true);
   assert.ok(!members.refusal, JSON.stringify(members.refusal));
   assert.equal(members.thrown.cause.message, 'planBuild unavailable', 'hosting: every legacy member throws');
@@ -965,7 +970,7 @@ test('a second binding read that throws is still the operation\'s failure, never
   assert.equal(portThenMember.thrown.cause.message, 'files unavailable', 'hosting: the files port, then a legacy member');
   const portThenPort = pinPorts(throwingPort(throwingPort({ environment: verifier }, 'files', boom('files')), 'legacy', boom('legacy')), both, verify.input, false);
   assert.ok(portThenPort.thrown, 'local: the legacy port, then the files port');
-  const pinned = pinPorts(throwingPort({ files: {}, environment: throwingPort({}, 'verifyDeployment', boom('verifyDeployment')) }, 'legacy', boom('legacy')), both, verify.input);
+  const pinned = pinPorts(throwingPort({ files: {}, environment: throwingPort(withoutVerifySpec(), 'verifySpec', boom('verifySpec')) }, 'legacy', boom('legacy')), both, verify.input);
   assert.ok(!pinned.refusal, JSON.stringify(pinned.refusal));
   assert.equal(pinned.thrown.cause.message, 'legacy unavailable', 'the legacy port, then a capability method: the first throw is the one kept');
 });
