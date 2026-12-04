@@ -16,7 +16,7 @@ function applyPorts({ build = () => ({ ok: true, applied: true, errors: [], warn
   const text = [];
   const note = (name, ...args) => { trace.push([name, ...args.filter((a) => typeof a === 'string')]); };
   const files = {
-    report: (t) => { text.push(t); return true; },
+    report: (line) => { text.push(line()); return true; },
     appLease: async (scope, fn) => {
       note('files.appLease', scope.workspaceDir, scope.appUniqueName);
       if (workspace.has('lease')) throw Object.assign(new Error('build-locked'), { code: 'build-locked' });
@@ -26,7 +26,7 @@ function applyPorts({ build = () => ({ ok: true, applied: true, errors: [], warn
     acknowledgeQuarantines: (dir, raw) => { note('files.acknowledgeQuarantines', dir, raw); return []; },
     assertConfigurationCreatesClear: (dir) => { note('files.assertConfigurationCreatesClear', dir); },
     assertLegacyConfigurationCopiesClean: async (dir) => { note('files.assertLegacyConfigurationCopiesClean', dir); },
-    resolvePath: (p) => `/app/${p}`,
+    resolvePath: (dir) => `/app/${dir()}`,
     confinedReader: (dir) => { note('files.confinedReader', dir); return () => null; },
     openJournal: (dir) => {
       note('files.openJournal', dir);

@@ -5,10 +5,11 @@
 // Every method calls the build entry's own binding the way the command line called it before the apply moved, so its order, its
 // receiver and the moment each binding was taken are the command line's (scripts/build-model-app.js applyPortsOf).
 //   files —
-//     report(text) — writes `text` as it is to the command's progress stream (stderr), and answers what the writer answered;
+//     report(line) — takes the command's progress stream (stderr) and its writer first, then calls `line()` for the text and writes it
+//       as it is, answering what the writer answered: the writer is chosen before the line is made, as `process.stderr.write(…)` chose it;
 //     acknowledgeQuarantines(workspaceDir, raw), assertConfigurationCreatesClear(workspaceDir, facts),
 //       assertLegacyConfigurationCopiesClean(workspaceDir) — as app-plan-ports.js; an apply stops on what they throw;
-//     resolvePath(p) — `p` made absolute against the process's folder;
+//     resolvePath(path) — `path()` made absolute against the process's folder; the resolver is chosen before `path()` is read;
 //     confinedReader(dir) — the reader of the files under `dir`, confined to it;
 //     openJournal(workspaceDir, header) — the build journal of the run (null when the workspace keeps none);
 //     readBaseline(workspaceDir, identity) — the baseline an earlier apply left for this environment and app, or null;
@@ -28,7 +29,8 @@
 //     makeGenpageSdk(env, options), verifySpec(spec, reader, options), inlineVerifyReader(made, spec, readers) — the inline verify;
 //     engineBuildDeps(built, run, options) — the root's dependencies of the build;
 //     validateForBuild(spec, opts), runChangedOnlyApply(request), resolveLiveIdentity(request) — the changed-only flow;
-//     buildModelApp — the build itself, and discoverOpDiffState — its preflight read: both handed on as they are.
+//     buildModelApp — the build itself, and discoverOpDiffState — its preflight read: both held as they are, so the run calls and hands
+//       on the very functions the host gave (their identity and arity reach the build's dependencies and the changed-only flow).
 const APPLY_PORTS = Object.freeze({
   files: Object.freeze([
     'report', 'acknowledgeQuarantines', 'assertConfigurationCreatesClear', 'assertLegacyConfigurationCopiesClean', 'resolvePath', 'confinedReader',

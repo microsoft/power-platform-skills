@@ -322,13 +322,24 @@ const { buildModelAppHeld } = lazyFunctions(() => require('../engine/build/apply
 
 // The ports of an apply (engine/contract/app-apply-ports.js) over the make of the host runBuildCommand chose. Each member calls this entry's own
 // binding, taken at import or in its lazy group at the first call of any, bare and with the caller's arguments, as runBuildCommand
-// called it before the apply moved; `report` reads process.stderr at each write, as it did.
+// called it before the apply moved; `report` reads process.stderr and its writer at each write, before it makes the line, as
+// `process.stderr.write(…)` read them before it evaluated its argument, and `resolvePath` reads path.resolve before the folder. The build
+// and its preflight read are this entry's own functions, handed on as they are.
 const { runApplyCommand } = lazyFunctions(() => require('../engine/build/apply-run.js'));
 const applyPortsOf = (make) => ({
   files: {
-    report: (text) => process.stderr.write(text),
+    report: (line) => {
+      const stream = process.stderr;
+      const write = stream.write;
+      return Reflect.apply(write, stream, [line()]);
+    },
     acknowledgeQuarantines: bare(acknowledgeQuarantines), assertConfigurationCreatesClear: bare(assertConfigurationCreatesClear),
-    assertLegacyConfigurationCopiesClean: bare(assertLegacyConfigurationCopiesClean), resolvePath: (p) => path.resolve(p), confinedReader: bare(confinedReader),
+    assertLegacyConfigurationCopiesClean: bare(assertLegacyConfigurationCopiesClean),
+    resolvePath: (dir) => {
+      const resolve = path.resolve;
+      return Reflect.apply(resolve, path, [dir()]);
+    },
+    confinedReader: bare(confinedReader),
     openJournal: bare(openJournal), readBaseline: bare(readBaseline), baselineForBuild: bare(baselineForBuild),
     invalidateSnapshot: (workspaceDir) => assertSnapshotInvalidated(applySnapshotStore, workspaceDir), persistAppliedBaseline: bare(persistAppliedBaseline),
     protectedConfigurationFull: () => protectedConfigurationFull(),
@@ -340,7 +351,7 @@ const applyPortsOf = (make) => ({
     dataverseOrigin: bare(dataverseOrigin), appUniqueName: bare(appUniqueName), gates: bare(gatePredicates), make: (made) => make(made),
     makeGenpageSdk: bare(makeGenpageSdk), verifySpec: bare(verifySpec), inlineVerifyReader: bare(inlineVerifyReader), engineBuildDeps: bare(engineBuildDeps),
     validateForBuild: bare(validateForBuild), runChangedOnlyApply: bare(runChangedOnlyApply), resolveLiveIdentity: bare(resolveLiveIdentity),
-    buildModelApp: bare(buildModelApp), discoverOpDiffState: bare(discoverOpDiffState),
+    buildModelApp, discoverOpDiffState,
   },
 });
 

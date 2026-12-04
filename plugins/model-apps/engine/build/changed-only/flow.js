@@ -28,6 +28,8 @@
 //                   teardownStaleMs(), how long a teardown that stopped being seen still counts as running.
 //   lease           withAppBuildLease and applyWorkspaceOf, the app's build lease and the workspace it names (scripts/lib/app-operation-lease.js).
 //   generations     the envelope's members that mint a generation from entropy (scripts/lib/apply-snapshot.js); its others are pure.
+//                   makeEnvelope(identity) takes the identity as a producer: the host chooses its maker before `identity()` reads the
+//                   live identity, as `snap.makeEnvelope({ … })` read the maker before it built its argument.
 //   annotateContentHashes            the spec's content hashes, over the app's source files (scripts/lib/content-hash.js).
 //   assertConfigurationCreatesClear  the configuration create receipt guard, over the workspace's receipts (scripts/lib/configuration-create-guard.js).
 //   clock()         now, in milliseconds since the epoch: how long ago a running teardown was last seen.
@@ -165,13 +167,13 @@ function assembleBaselineSnapshot(input) {
   const { annotatedSpec, created, live, prior, appPreExisted, sampleDataApplied } = input;
   const classify = classifyChanges(annotatedSpec, prior ? prior.priorSpec : null);
   const appId = (created && created.app) || (live && live.appId) || null;
-  const env = generations.makeEnvelope({
+  const env = generations.makeEnvelope(() => ({
     orgId: live.orgId,
     envUrl: live.envUrl,
     appUniqueName: live.appUniqueName,
     appId,
     solutionUniqueName: annotatedSpec.solution && annotatedSpec.solution.uniqueName,
-  });
+  }));
   // priorSpec is the full annotated spec (INCLUDING sampleData) — the diff compares the same shape on both
   // sides, so stripping rows (the design's bloat note) would make sampleData read as perpetually changed.
   env.priorSpec = annotatedSpec;

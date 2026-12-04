@@ -8,12 +8,21 @@
 // Pure: what it reads of the machine and the environment is its ports (engine/contract/app-apply-ports.js), all taken here before the
 // first effect and before the input is read. The order of what it does is the command line's, step for step.
 
-const { takePorts } = require('../support/required-ports.js');
+const { takePorts, HELD } = require('../support/required-ports.js');
 const { APPLY_PORTS } = require('../contract/app-apply-ports.js');
 const { makeThrottleBudget } = require('../transport/throttle-budget.js');
 const { leftOnDiskWarning } = require('../support/left-on-disk.js');
 const { engineInput, engineBootstrap, settleNet } = require('./host-select.js');
 const { ENGINE_MADE } = require('./apply-deps.js');
+
+// What the run takes of its ports: every method of `files` and `environment` bound to its port, except the build and its preflight
+// read, which are held as the host gave them: the build's dependencies and the changed-only flow are handed those very functions, as
+// the command line handed its own (their identity and arity are what the build and the flow see).
+const HELD_BUILD = Object.freeze(['buildModelApp', 'discoverOpDiffState']);
+const TAKEN = Object.freeze({
+  files: APPLY_PORTS.files,
+  ...Object.fromEntries(APPLY_PORTS.environment.map((m) => [`environment.${m}`, HELD_BUILD.includes(m) ? HELD : null])),
+});
 
 /**
  * @param {{ env: string, spec: object, languageCode?: unknown, changedOnly?: boolean, workspaceDir: string, acknowledgeQuarantined?: string,
@@ -23,9 +32,12 @@ const { ENGINE_MADE } = require('./apply-deps.js');
  * @returns {Promise<{ ok: boolean, payload: object }>}
  */
 async function runApplyCommand(input, ports) {
-  const { files, environment } = takePorts('runApplyCommand', ports, APPLY_PORTS);
+  const { files, environment } = takePorts('runApplyCommand', ports, TAKEN);
+  const { buildModelApp, discoverOpDiffState } = environment;
   const { env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts, stepTally } = input;
-  const report = (text) => files.report(text);
+  // `files.report` takes a line producer: the host chooses its writer first and makes the line after, as `process.stderr.write(…)`
+  // read the writer before it evaluated its argument.
+  const report = (line) => files.report(line);
   // The engine entry pair, made once for this invocation (engine/build/entry-pair.js): its sealer goes to the host, its runner stays here.
   const engineEntry = environment.openEntry();
   // The socket every Dataverse request of this run goes out on: the SDK's clients, the page backend's, and the bootstrap reads. On an
@@ -52,9 +64,9 @@ async function runApplyCommand(input, ports) {
     // genuine PARTIAL failure and summarises it as a COUNT, which would replace a message written to tell the operator which identity
     // to sign in as (the download command reports the identical failure the same way).
     if (!auth.ok && !auth.inconclusive) return { ok: false, payload: { ok: false, error: auth.error } };
-    if (auth.inconclusive) report(`⚠ ${auth.error}\n`);
+    if (auth.inconclusive) report(() => `⚠ ${auth.error}\n`);
   }
-  const authoringLanguageCode = await environment.resolveAuthoringLanguage({ envUrl: env, languageCode, spec, warn: (m) => report(`⚠ ${m}\n`), readOrg: (u, failed) => environment.readOrgLanguageCode(u, dataverseRead, failed), refusedFirst: () => environment.probeWorkspaceBinding({ env, workspaceDir }), provisionedLanguages: boot.bootstrap.provisionedLanguages });
+  const authoringLanguageCode = await environment.resolveAuthoringLanguage({ envUrl: env, languageCode, spec, warn: (m) => report(() => `⚠ ${m}\n`), readOrg: (u, failed) => environment.readOrgLanguageCode(u, dataverseRead, failed), refusedFirst: () => environment.probeWorkspaceBinding({ env, workspaceDir }), provisionedLanguages: boot.bootstrap.provisionedLanguages });
   // Reuse the SAME resolved value for the data-model phase instead of repeating the org read and the provisioned-languages probe: a
   // disagreement between the two would label columns in one language and FormXML / sitemap titles in another.
   opts.preResolvedLanguageCode = authoringLanguageCode;
@@ -74,22 +86,22 @@ async function runApplyCommand(input, ports) {
   await files.assertLegacyConfigurationCopiesClean(workspaceDir);
   // #2 (content-aware diff): resolve a page codeFile / web-resource contentPath the SAME way the build engine does — relative to the
   // app folder (opts.appDir) — confined to it.
-  const appDirAbs = files.resolvePath(opts.appDir || '.');
+  const appDirAbs = files.resolvePath(() => opts.appDir || '.');
   const readContent = files.confinedReader(appDirAbs);
   // The environment and app a baseline must describe to count.
   const baselineIdentity = { environment: environment.dataverseOrigin(env), appUniqueName: environment.appUniqueName(spec) };
   // The run's budget for waiting out a throttled service (../transport/throttle-budget.js), made before anything that sends so that
   // every layer draws from the one: the HTTP client the SDK is made over, the page backend and the build's own retry loop
   // (`deps.throttle`). A wait of more than a few seconds is announced on stderr — stdout carries the JSON result.
-  const throttle = makeThrottleBudget({ warn: (m) => report(`⚠ ${m}\n`) });
+  const throttle = makeThrottleBudget({ warn: (m) => report(() => `⚠ ${m}\n`) });
   const engineIn = engineInput({ env, spec, workspaceDir, authoringLanguageCode, throttle, opts, seal: engineEntry.seal, gates: environment.gates({ spec, env, workspaceDir, opts }), bootstrap: boot.bootstrap });
   const built = await environment.make(engineIn);
   // From here a host construction (a root) is made: whatever throws below, the journal's open included, reaches `net`, which ends it
   // once with the outcome; a failure to end it is recorded on the error that stopped the run, never in its place.
-  const net = settleNet(built, { report: (line) => report(line) });
+  const net = settleNet(built, { report: (line) => report(() => line) });
   const { made = ENGINE_MADE, publicationBarrier, sendObserver, workflowEffectGate, managedCreateGate } = built;
   const { sdk, provisionSdk, cleanup, folderNote, previewHttpClient, commandStateClient } = made;
-  if (folderNote) report(`⚠ ${folderNote}\n`);
+  if (folderNote) report(() => `⚠ ${folderNote}\n`);
   let r;
   try {
     // Durable build journal (apply runs only): a per-run record of steps + where a run halted, written to
@@ -99,7 +111,7 @@ async function runApplyCommand(input, ports) {
     // Surface the live-progress files so a long build is observable even if this process's stdout is buffered by the launching
     // shell: `build-status.json` holds the current step; `build-log.jsonl` is the full trace.
     if (journal && journal.statusPath) {
-      report(`▸ live progress: read "${journal.statusPath}" for the current step (or tail "${journal.path}").\n`);
+      report(() => `▸ live progress: read "${journal.statusPath}" for the current step (or tail "${journal.path}").\n`);
     }
     // AB#6726727: the same snapshot is the sitemap rewrite's baseline. Read BEFORE the apply, which replaces it on success; a missing
     // or mismatched one just means the spec wins and the build says so. Only what the build reads of it is held.
@@ -107,8 +119,8 @@ async function runApplyCommand(input, ports) {
     // deps.verify: the real reconcile, wired to the live provision SDK. Only invoked when opts.verify AND the build applied
     // successfully. Constructed here (not in the build) so the core stays free of SDK-reader wiring and fully injectable for tests.
     const deps = {
-      log: (m) => report(m + '\n'),
-      warn: (m) => report(`⚠ ${m}\n`),
+      log: (m) => report(() => m + '\n'),
+      warn: (m) => report(() => `⚠ ${m}\n`),
       sdk, provisionSdk, journal, throttle, stepTally, publicationBarrier, sendObserver, latchBindingGroups: built.latchBindingGroups, runBuild: built.runBuild,
       ...(commandStateClient ? { commandStateClient } : {}),
       ...(workflowEffectGate ? { workflowEffectGate } : {}),
@@ -136,7 +148,7 @@ async function runApplyCommand(input, ports) {
       provisionedLanguages: () => environment.readProvisionedLanguages(env, dataverseRead),
       // The socket the pages phase's own page backend sends on.
       transport,
-      ...environment.engineBuildDeps(built, engineEntry.run, { opts, bootstrap: engineIn.bootstrap, discoverOpDiffState: (...args) => environment.discoverOpDiffState(...args), journal: net.closing(journal), complete: net.complete, disposed: (left) => { const w = leftOnDiskWarning(left); if (w) report(`⚠ ${w}\n`); },
+      ...environment.engineBuildDeps(built, engineEntry.run, { opts, bootstrap: engineIn.bootstrap, discoverOpDiffState, journal: net.closing(journal), complete: net.complete, disposed: (left) => { const w = leftOnDiskWarning(left); if (w) report(() => `⚠ ${w}\n`); },
         verifyOver: (s, lease, genpage, verifyOpts, { isolateOnly, ...readers }) => environment.verifySpec(s, isolateOnly(environment.inlineVerifyReader(lease, s, { genpage, workspaceDir, ...readers })), verifyOpts) }),
     };
     // Protected configuration in play (the managed-create gate exists) takes no changed-only shortcut: its debt sweep, its
@@ -156,7 +168,7 @@ async function runApplyCommand(input, ports) {
         spec, opts,
         deps: {
           ...deps,
-          buildModelApp: environment.buildModelApp,
+          buildModelApp,
           buildDeps: deps,
           readContent,
           resolveLiveIdentity: (lease) => (deps.inLease || ((read) => read(provisionSdk)))((sdk) => environment.resolveLiveIdentity({
@@ -178,7 +190,7 @@ async function runApplyCommand(input, ports) {
       // skip work this apply just made necessary.
       files.invalidateSnapshot(workspaceDir);
       if (changedOnly) deps.log(`▸ changed-only: FULL — ${files.protectedConfigurationFull()}`);
-      r = await environment.buildModelApp(spec, opts, deps);
+      r = await buildModelApp(spec, opts, deps);
       if (changedOnly && r && typeof r === 'object') r = { ...r, changedOnly: { decision: 'full', reason: files.protectedConfigurationFull() } };
     }
     r = await net.ok(r); // a root that fails to end replaces a success

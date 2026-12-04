@@ -31,13 +31,6 @@ function withHostedFileCheck(answer) {
   };
 }
 
-// The second: a plan roots nothing (a root is an apply's, engine/build/apply-body.js), so the dry run no longer asks its deps for a
-// root's end (`complete`) and makes its own connections reader and barrier whatever it is handed.
-function withoutRootRead(answer) {
-  const { deps } = answer.facts;
-  return { ...answer, facts: { ...answer.facts, deps: { ...deps, reads: deps.reads.filter((name) => name !== 'complete') } } };
-}
-
 let answers;
 test.before(async () => {
   answers = await runScenarios(ROOT, specs.appSpec());
@@ -47,8 +40,7 @@ for (const scenario of Object.keys(reference)) {
   test(`${scenario}: the same Node functions, taken at the same moment, called on the same receiver, in the same order`, () => {
     const expected = reference[scenario];
     const actual = answers[scenario];
-    const want = scenario === 'dispatcher-dry' ? { ...expected, answer: withHostedFileCheck(expected.answer) }
-      : scenario === 'exports' ? { ...expected, answer: withoutRootRead(expected.answer) } : expected;
+    const want = scenario === 'dispatcher-dry' ? { ...expected, answer: withHostedFileCheck(expected.answer) } : expected;
     assert.deepEqual(actual, want);
   });
 }

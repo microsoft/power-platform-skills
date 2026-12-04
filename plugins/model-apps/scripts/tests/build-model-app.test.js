@@ -3934,7 +3934,7 @@ test('#587 the snapshot guard refuses every outcome that is not a definite succe
 test('#587 a plain --apply calls the snapshot guard before building', () => {
   // The apply runs in the engine (engine/build/apply-run.js); its `invalidateSnapshot` port is the entry's assertSnapshotInvalidated.
   const run = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'build', 'apply-run.js'), 'utf8');
-  const i = run.indexOf('r = await environment.buildModelApp(spec, opts, deps);');
+  const i = run.indexOf('r = await buildModelApp(spec, opts, deps);');
   assert.ok(i > -1, 'the build call must still be findable for this check to mean anything');
   const before = run.slice(Math.max(0, i - 1500), i);
   assert.match(before, /\n\s*files\.invalidateSnapshot\(workspaceDir\);/,

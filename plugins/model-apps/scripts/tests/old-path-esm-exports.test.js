@@ -141,6 +141,10 @@ const RELEASED = {
   'scripts/lib/declared-configuration-io.js': [
     'CONFIGURATION_RESTORE_MIN_VERSION', 'restoreManagedConfiguration',
   ],
+  'scripts/host/build-lease-ports.js': [
+    'READER_CODES', 'createIsolatedReader', 'createLeasePublication', 'createLeaseThemes', 'createLeaseWorkflow', 'createPageAcquirer', 'createPlainFacet',
+    'createTerminalOpener', 'readerClient',
+  ],
 };
 
 // Where the released module's export literal stops Node's CommonJS export detection part-way (a `name: (args) => ...` entry ends
@@ -216,6 +220,10 @@ const ORDER = {
   ],
   'scripts/lib/declared-configuration-io.js': [
     'restoreManagedConfiguration', 'CONFIGURATION_RESTORE_MIN_VERSION',
+  ],
+  'scripts/host/build-lease-ports.js': [
+    'createPlainFacet', 'createTerminalOpener', 'createLeasePublication', 'createLeaseThemes', 'createLeaseWorkflow', 'readerClient', 'createPageAcquirer',
+    'createIsolatedReader', 'READER_CODES',
   ],
 };
 for (const [file, names] of Object.entries(ORDER)) {
