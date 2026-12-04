@@ -433,7 +433,11 @@ test('PROCESS: a listing beside another process that keeps replacing records is 
   // `complete` is a bounded enumeration that a second one agreed with, not a snapshot: each entry's version was written at
   // some point, and no instant is claimed in which all of them stood together.
   const seen = { revalidated: 0, refused: 0, versions: new Set() };
-  for (let i = 0; i < 200; i += 1) {
+  // At least 200 listings, and then on until one of them has seen a version the writer wrote: on a fast machine 200 listings end
+  // before the other process has replaced its first record, and the last assertion below would then judge listings that never
+  // ran beside the writer. The deadline only keeps a writer that died from hanging the test; the assertions still decide.
+  const deadline = Date.now() + 20_000;
+  for (let i = 0; i < 200 || (seen.versions.size <= names.length && Date.now() < deadline); i += 1) {
     const listed = await port.list('dashboard-creation.');
     if (listed.unreadable) { assert.equal(listed.unreadable, 'unsafe'); seen.refused += 1; continue; }
     assert.equal(listed.complete, true);
