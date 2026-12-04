@@ -75,23 +75,23 @@ const { VERIFY_USAGE, VERIFY_FLAGS, renderVerification } = require('../engine/ve
 const readerHost = verifyReaderHost({ readTranslationLabels, readLiveForm, readLiveDashboard, readLiveRule, readLiveBpf, loadConfigurationArtifacts: () => require('./lib/configuration-artifacts.js'),
   loadConfigurationProtected: () => require('./lib/configuration-protected.js'), loadContractHost: () => require('./lib/contract-host.js'), loadAppThemeReads: () => require('./lib/app-theme-reads.js') });
 
-// The environment port of the engine's app.verify (engine/contract/app-verify-ports.js) over what this command took from its modules, as it took
-// them: its path module, the HTTP client and transport, the throwaway SDK workspaces (an SDK never on the app folder's own `.maker-workspace`: host/verify-node.js
-// says why), the page backend, the workspace's records and the comparison pass. The maker SDK is loaded through this command's own require, at the
-// first SDK it opens, as it always was.
-const { environment: verifyEnvironment, isWorkspaceRefusal, isolatedReaderFor } = nodeVerifyEnvironment(module, {
+// The environment port of the engine's app.verify (engine/contract/app-verify-ports.js) over what this command took from its modules, as it took them: its path module, the HTTP client
+// and transport, the throwaway SDK workspaces (an SDK never on the app folder's own `.maker-workspace`: host/verify-node.js says why), the page backend, the workspace's records and the
+// comparison pass. The maker SDK is loaded through this command's own require, at the first SDK it opens, as it always was.
+const { environment: verifyEnvironment, isWorkspaceRefusal, throwawayReaderFor } = nodeVerifyEnvironment(module, {
   fs, path, createAzHttpClient, nodeTransport, standaloneClient, isTranslationExport, dataverseOrigin, readBaseline, readVerifyManifest, makeGenpageSdk, verifySpec,
   makeTempWorkspace, sdkWorkspace, assertSafeOutputDir, loadMakerSdk: () => require('./lib/maker-sdk.js'), readerHost,
 });
 
-// The reader verifySpec reads the deployed app through, and the app's sitemap XML, are engine/verify/verify-reader.js's; this command
-// hands the reader the Node work it cannot do itself (readerHost, below). Both are still exported from here.
+// The reader verifySpec reads the deployed app through, and the app's sitemap XML, are engine/verify/verify-reader.js's; this command hands the reader the Node work it cannot do itself (readerHost,
+// below). Both are still exported from here, as is the reader for one dashboard read at a time (isolatedReaderFor), whose work is the Node host's (host/verify-node.js throwawayReaderFor says why it is named apart).
 function readerFor(sdk, appUnique, opts) {
   return createVerifyReader(sdk, appUnique, opts, readerHost);
 }
 async function sitemapXmlFor(sdk, appUnique) {
   return readSitemapXml(sdk, appUnique);
 }
+function isolatedReaderFor(env, opts = {}) { return throwawayReaderFor(env, opts); }
 
 // The component inspection --inspect-components runs is the engine's too (engine/verify/verify-run.js). Still exported from here.
 async function inspectComponents(sdk, spec) {
