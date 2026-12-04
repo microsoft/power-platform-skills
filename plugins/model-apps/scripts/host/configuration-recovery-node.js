@@ -3,10 +3,11 @@
 // command line (scripts/configuration-recovery.js) and the engine operation configuration.recover (scripts/modelapps.js).
 //
 // The command line owns what it takes: it requires its modules as it always did and reads the plan's two kind tables, the state
-// module's halt and the two draft kinds when it loads, then hands them here (`recoveryHost(captures)`), with the `require` of its own
-// module. So a command line loaded afresh (a new module instance) takes what IT loaded, and the modules it required at a use
-// (lib/maker-sdk.js, host/node/workspace-upgrade.js, lib/sdk-http-client.js, host/node-transport.js) are required by it, at that same
-// use, with its own specifiers. Each function it destructured is handed on as `(...args) => fn(...args)`, called on nothing as it was;
+// module's halt and the two draft kinds when it loads, then hands them here (`recoveryHost(captures)`), with a supplier for each module
+// it requires at a use. So a command line loaded afresh (a new module instance) takes what IT loaded, and the modules it required at a
+// use (lib/maker-sdk.js, host/node/workspace-upgrade.js, and its az-token client over lib/sdk-http-client.js and host/node-transport.js)
+// are required by it, at that same use, with its own literal paths. Each function it destructured is handed on as
+// `(...args) => fn(...args)`, called on nothing as it was;
 // each configuration module it kept whole is handed as a supplier of the module, so each member is read off it at the call; node:path's
 // functions are taken at the call, BEFORE the producer of their arguments runs (the order of `path.join(path.resolve(dir), name)`).
 //
@@ -18,10 +19,10 @@ let registered = null;
 
 /**
  * The recovery rules' host over the command line's captures (see the rules for each member's contract).
- * @param {object} c what scripts/configuration-recovery.js took when it loaded, and its `require`
+ * @param {object} c what scripts/configuration-recovery.js took when it loaded, and its suppliers of what it requires at a use
  */
 function recoveryHost(c) {
-  const { fs, path, load, readJsonArg, dataverseOrigin, migrateAppSpec, appUniqueName, withAppBuildLease, buildLockName, readOnlyHttpClient,
+  const { fs, path, makerSdk, workspaceUpgrade, azHttpClient, readJsonArg, dataverseOrigin, migrateAppSpec, appUniqueName, withAppBuildLease, buildLockName, readOnlyHttpClient,
     isRestrictedSolution, A, B, P, S, R, createDeclarationsOf, legacyConfigurationArtifacts, checkLegacyConfigurationPair, isLegacyCopyRefusal,
     hasUnsyncedEdits, disposeSdk, KT, RECEIPT_KT, halt, DRAFT_TYPE_OF } = c;
 
@@ -31,9 +32,9 @@ function recoveryHost(c) {
   // first time it is read; that upgrade stays in memory (host/node/workspace-upgrade.js overlayStorage), so the copy is compared, never
   // refused for it, and the folder is left as it was.
   function readOnlySdkOver(storage, origin) {
-    const { createMakerSdk } = load('./lib/maker-sdk.js');
+    const { createMakerSdk } = makerSdk();
     const refused = (what) => async () => { throw new Error(`configuration recovery compares workspace copies only: ${what} refused`); };
-    const readOnly = load('./host/node/workspace-upgrade.js').overlayStorage(storage, { refuse: (member) => refused(`workspace ${member}`)() });
+    const readOnly = workspaceUpgrade().overlayStorage(storage, { refuse: (member) => refused(`workspace ${member}`)() });
     return createMakerSdk({ workspaceStorage: readOnly, instanceUrl: origin, httpClient: { request: refused('a service request'), send: refused('a service request') } });
   }
 
@@ -70,11 +71,11 @@ function recoveryHost(c) {
     readText: (file) => fs.readFileSync(file, 'utf8'),
     readdirRecursive: (dir) => fs.readdirSync(dir, { recursive: true }),
     workspaceStorage: (dir) => {
-      const { createNodeWorkspaceStorage } = load('./lib/maker-sdk.js');
+      const { createNodeWorkspaceStorage } = makerSdk();
       return createNodeWorkspaceStorage(dir);
     },
     readOnlySdk: (storage, origin) => readOnlySdkOver(storage, origin),
-    httpClient: (origin) => load('./lib/sdk-http-client.js').createAzHttpClient(origin, load('./host/node-transport.js').nodeTransport(origin)),
+    httpClient: (...args) => azHttpClient(...args),
   };
 }
 
@@ -83,9 +84,11 @@ function registerRecoveryHost(host) {
   registered = host;
 }
 
-/** The host of the command line as it is loaded now (loading it, if nothing has yet). */
+/**
+ * The host the command line registered when it was last loaded. The caller requires the command line first (host/engine-node-host.js
+ * does, at each call): this module never requires it back, so the two form no require cycle.
+ */
 function registeredRecoveryHost() {
-  require('../configuration-recovery.js');
   if (registered === null) throw new Error('configuration recovery: the command line registered no host');
   return registered;
 }

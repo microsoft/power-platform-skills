@@ -39,6 +39,7 @@ test('the recovery rules, their ports and the operation load in a bare V8 contex
 // The operation `op` (as loaded on Node, or in the bare context) over a copy of the faulted app folder and a fresh memory org: every
 // environment call by member and argument count, the requests the org saw, the warnings and the answers, paths and tokens normalised.
 async function drive(op, state, name) {
+  require('../configuration-recovery.js');
   const { registeredRecoveryHost } = require('../host/configuration-recovery-node.js');
   const sdkHttp = require('../lib/sdk-http-client.js');
   const snapshot = JSON.parse(fs.readFileSync(state.orgFile, 'utf8'));

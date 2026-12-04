@@ -100,8 +100,7 @@ async function runLines(lines, { engine, onWarning }) {
     try {
       request = line[0] === 'page.upload' || line[0] === 'page.command' ? require('./host/page-operations-node.js').pageRequest(line[0], line.slice(1), (m) => new UsageError(m)) : requestFor(line);
     } catch (err) {
-      // A line this script cannot read is answered in the engine's own envelope, so a batch reports it in place and goes on, with what its
-      // reader says it would have printed for it (`details`), when it says.
+      // A line this script cannot read is answered in the engine's own envelope (with its reader's `details`), so a batch goes on.
       envelopes.push({ ok: false, op: line[0], result: null, warnings: [], error: { code: 'INVALID_INPUT', message: err.message, retry: false, outcome: 'nothing', ...(err.details ? { details: err.details } : {}) } });
       continue;
     }

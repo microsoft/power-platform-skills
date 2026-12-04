@@ -19,6 +19,8 @@ const { CONFIGURATION_RECOVER_PORTS } = require('../../engine/contract/configura
 const { createConfigurationRecoveryRun } = require('../../engine/features/configuration/configuration-recovery-run.js');
 const { pluginVersion } = require('../lib/app-spec.js');
 const { createNodeUrl } = require('../host/node/url.js');
+// The recovery command line registers the host the operation runs over as it loads.
+require('../configuration-recovery.js');
 const { registeredRecoveryHost } = require('../host/configuration-recovery-node.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const W = require('./helpers/configuration-foldb-vectors.js');

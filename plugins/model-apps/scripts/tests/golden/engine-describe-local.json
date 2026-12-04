@@ -1345,52 +1345,58 @@
             "description": "the command"
           },
           "appDir": {
-            "type": "any",
-            "description": "the command line's --app-dir: a string, or true for the flag given bare"
+            "type": "string",
+            "description": "the command line's --app-dir"
           },
           "specFile": {
-            "type": "any",
-            "description": "the command line's --spec: a string, or true for the flag given bare"
+            "type": "string",
+            "description": "the command line's --spec"
           },
           "workspace": {
-            "type": "any",
-            "description": "the command line's --workspace: a string, or true for the flag given bare"
+            "type": "string",
+            "description": "the command line's --workspace"
           },
           "env": {
-            "type": "any",
-            "description": "the command line's --env: a string, or true for the flag given bare"
+            "type": "string",
+            "description": "the command line's --env"
           },
           "unit": {
-            "type": "any",
-            "description": "the command line's --unit: a string, or true for the flag given bare"
+            "type": "string",
+            "description": "the command line's --unit"
           },
           "resolution": {
-            "type": "any",
-            "description": "the command line's --resolution: a string, or true for the flag given bare"
+            "type": "string",
+            "description": "the command line's --resolution"
           },
           "approvalToken": {
-            "type": "any",
-            "description": "the command line's --approval-token: a string, or true for the flag given bare"
+            "type": "string",
+            "description": "the command line's --approval-token"
           },
           "acceptCurrentPrivateState": {
-            "type": "any",
-            "description": "the command line's --accept-current-private-state: a string, or true for the flag given bare"
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "description": "the command line's --accept-current-private-state, given bare"
           },
           "acknowledgeUnknownDispatch": {
-            "type": "any",
-            "description": "the command line's --acknowledge-unknown-dispatch: a string, or true for the flag given bare"
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "description": "the command line's --acknowledge-unknown-dispatch, given bare"
           },
           "quarantineId": {
-            "type": "any",
-            "description": "the command line's --quarantine-id: a string, or true for the flag given bare"
+            "type": "string",
+            "description": "the command line's --quarantine-id"
           },
           "deploymentSettings": {
-            "type": "any",
-            "description": "the command line's --deployment-settings: a string, or true for the flag given bare"
+            "type": "string",
+            "description": "the command line's --deployment-settings"
           },
           "languageCode": {
-            "type": "any",
-            "description": "the command line's --language-code: a string, or true for the flag given bare"
+            "type": "string",
+            "description": "the command line's --language-code"
           }
         }
       }

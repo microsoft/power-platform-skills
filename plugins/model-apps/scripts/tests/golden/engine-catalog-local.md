@@ -456,18 +456,18 @@ Inspect, prepare or resolve the recovery of an interrupted default configuration
 | Input | Type | Required | Description |
 |---|---|---|---|
 | `command` | `inspect` \| `prepare` \| `resolve` | yes | the command |
-| `appDir` | any | no | the command line's --app-dir: a string, or true for the flag given bare |
-| `specFile` | any | no | the command line's --spec: a string, or true for the flag given bare |
-| `workspace` | any | no | the command line's --workspace: a string, or true for the flag given bare |
-| `env` | any | no | the command line's --env: a string, or true for the flag given bare |
-| `unit` | any | no | the command line's --unit: a string, or true for the flag given bare |
-| `resolution` | any | no | the command line's --resolution: a string, or true for the flag given bare |
-| `approvalToken` | any | no | the command line's --approval-token: a string, or true for the flag given bare |
-| `acceptCurrentPrivateState` | any | no | the command line's --accept-current-private-state: a string, or true for the flag given bare |
-| `acknowledgeUnknownDispatch` | any | no | the command line's --acknowledge-unknown-dispatch: a string, or true for the flag given bare |
-| `quarantineId` | any | no | the command line's --quarantine-id: a string, or true for the flag given bare |
-| `deploymentSettings` | any | no | the command line's --deployment-settings: a string, or true for the flag given bare |
-| `languageCode` | any | no | the command line's --language-code: a string, or true for the flag given bare |
+| `appDir` | string | no | the command line's --app-dir |
+| `specFile` | string | no | the command line's --spec |
+| `workspace` | string | no | the command line's --workspace |
+| `env` | string | no | the command line's --env |
+| `unit` | string | no | the command line's --unit |
+| `resolution` | string | no | the command line's --resolution |
+| `approvalToken` | string | no | the command line's --approval-token |
+| `acceptCurrentPrivateState` | `true` | no | the command line's --accept-current-private-state, given bare |
+| `acknowledgeUnknownDispatch` | `true` | no | the command line's --acknowledge-unknown-dispatch, given bare |
+| `quarantineId` | string | no | the command line's --quarantine-id |
+| `deploymentSettings` | string | no | the command line's --deployment-settings |
+| `languageCode` | string | no | the command line's --language-code |
 
 ## App Spec features allowed
 

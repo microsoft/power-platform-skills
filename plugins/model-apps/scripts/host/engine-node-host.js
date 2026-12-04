@@ -33,11 +33,16 @@ function defaultEnvironment() {
 }
 
 // configuration.recover's methods (engine/contract/configuration-recover-ports.js): the recovery command line's own Node host
-// (host/configuration-recovery-node.js registeredRecoveryHost), loaded at the first call of any of them, so a dispatcher that runs no
-// recovery loads none of it. It is looked up at every call, never kept: a command line loaded again registers the host of what it loaded.
+// (host/configuration-recovery-node.js registeredRecoveryHost), the command line loaded at the first call of any of them, so a dispatcher
+// that runs no recovery loads none of it. It is looked up at every call, never kept: a command line loaded again registers the host of
+// what it loaded, and requiring it here (never from its host module) keeps the two out of a require cycle.
 function recoveryEnvironment() {
   const { CONFIGURATION_RECOVER_PORTS } = require('../../engine/contract/configuration-recover-ports.js');
-  return Object.fromEntries(CONFIGURATION_RECOVER_PORTS.environment.map((member) => [member, (...args) => require('./configuration-recovery-node.js').registeredRecoveryHost()[member](...args)]));
+  const current = () => {
+    require('../configuration-recovery.js');
+    return require('./configuration-recovery-node.js').registeredRecoveryHost();
+  };
+  return Object.fromEntries(CONFIGURATION_RECOVER_PORTS.environment.map((member) => [member, (...args) => current()[member](...args)]));
 }
 
 // The defaults, as factories host/engine-node-core.js calls at the point each is needed, and only when the caller asked for defaults:

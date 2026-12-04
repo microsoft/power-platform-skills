@@ -56,12 +56,16 @@ const halt = S.configurationCreateHalt;
 // The SDK artifact type of each receipt root kind whose workspace copy a build fetches over (configuration-artifacts refuseLocalDraft).
 const DRAFT_TYPE_OF = Object.freeze({ 'custom-api': KT['custom-api'].bindingKind, 'duplicate-rule': KT['duplicate-rule'].bindingKind });
 
+// The az-token client the command reads the environment with, made at its use as the command always made it.
+const azHttpClient = (origin) => require('./lib/sdk-http-client.js').createAzHttpClient(origin, require('./host/node-transport.js').nodeTransport(origin));
+
 // The command's rules run in the engine (engine/features/configuration/configuration-recovery-run.js) over a Node host made of what this
-// command took above and its own `require`, for what it requires at a use (scripts/host/configuration-recovery-node.js). The command line
+// command took above and its suppliers of what it requires at a use (scripts/host/configuration-recovery-node.js). The command line
 // calls the rules directly, not the engine operation configuration.recover (scripts/modelapps.js serves that, over the host registered
 // here), so starting the command loads no more than it did.
 const host = recoveryHost({
-  fs, path, load: (specifier) => require(specifier), readJsonArg, dataverseOrigin, migrateAppSpec, appUniqueName, withAppBuildLease, buildLockName,
+  fs, path, makerSdk: () => require('./lib/maker-sdk.js'), workspaceUpgrade: () => require('./host/node/workspace-upgrade.js'), azHttpClient,
+  readJsonArg, dataverseOrigin, migrateAppSpec, appUniqueName, withAppBuildLease, buildLockName,
   readOnlyHttpClient, isRestrictedSolution, A, B, P, S, R, createDeclarationsOf, legacyConfigurationArtifacts, checkLegacyConfigurationPair,
   isLegacyCopyRefusal, hasUnsyncedEdits, disposeSdk, KT, RECEIPT_KT, halt, DRAFT_TYPE_OF,
 });
@@ -86,7 +90,7 @@ function currentIntentOf(spec, unit, options) {
  */
 async function runRecoveryCommand(argv, deps = {}) {
   const defaults = {
-    httpClient: (origin) => require('./lib/sdk-http-client.js').createAzHttpClient(origin, require('./host/node-transport.js').nodeTransport(origin)),
+    httpClient: azHttpClient,
     warn: (text) => process.stderr.write(`⚠ ${text}\n`),
   };
   // The flags are checked inside the rules' guard, each time against a fresh declaration of the command's flags, as the command always

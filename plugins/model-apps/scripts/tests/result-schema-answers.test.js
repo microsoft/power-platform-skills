@@ -40,6 +40,8 @@ const { dataFixVerbCase } = require('../../engine/tests/helpers/data-fix-op-vect
 const { sampleDataCase } = require('../../engine/tests/helpers/sample-data-op-vectors.js');
 const { settingsWorld } = require('../../engine/tests/helpers/solution-settings-vectors.js');
 const { registeredRecoveryHost } = require('../host/configuration-recovery-node.js');
+// The recovery command line registers its host as it loads: load it (once) before asking for that host.
+const recoveryHostNow = () => { require('../configuration-recovery.js'); return registeredRecoveryHost(); };
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const failingSdk = () => new Proxy({}, {
@@ -500,14 +502,14 @@ BRANCHES.push(
     op: 'configuration.recover',
     label: 'inspect, nothing recorded',
     input: recoveryApp(),
-    ports: () => ({ environment: registeredRecoveryHost() }),
+    ports: () => ({ environment: recoveryHostNow() }),
     shows: (r) => r.ok === true && r.receipt === 'absent' && r.clear === true,
   },
   {
     op: 'configuration.recover',
     label: 'inspect, an unreadable receipt',
     input: recoveryApp('{not json'),
-    ports: () => ({ environment: registeredRecoveryHost() }),
+    ports: () => ({ environment: recoveryHostNow() }),
     shows: (r) => r.ok === true && r.receipt === 'invalid' && typeof r.receiptReason === 'string' && r.clear === false,
   },
 );
