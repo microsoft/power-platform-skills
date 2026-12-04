@@ -4,7 +4,7 @@
 // recorded with `record-download-oracle.js --scripts` from the last release before the download moved onto the engine (commit
 // bf424bee), and download-oracle.test.js holds today's command line to each, spawned — exit code, both streams, every file and request.
 // This file pins what those goldens say about the version, without a spawn, and the rule that lets the engine answer the same: the
-// version the Node host hands it (lib/app-spec.js enginePluginVersion) and the words its refusal is put back in (ownVersionWords).
+// version the Node host hands it (host/app-spec.js enginePluginVersion) and the words its refusal is put back in (ownVersionWords).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -55,7 +55,7 @@ test('before the switch, a version with more digits than a number holds met the 
   }
 });
 
-// lib/app-spec.js with this plugin's manifests read as holding `version` (null: unreadable), loaded afresh: it keeps the version it read.
+// host/app-spec.js with this plugin's manifests read as holding `version` (null: unreadable), loaded afresh: it keeps the version it read.
 function libWith(version) {
   const lib = require.resolve('../host/app-spec.js');
   const readFileSync = fs.readFileSync;

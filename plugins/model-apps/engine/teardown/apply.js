@@ -79,7 +79,7 @@ const { dashboardsInSolution, findDashboardsByName, findPinnedDashboard } = requ
 const { resolveExistingFormId } = require('../features/forms/form-lookup.js');
 const { resolveRoleBusinessUnit, roleBuClause } = require('../features/security/role-lookup.js');
 const { bpfFilter } = require('../features/process-flows/bpf-def.js');
-// From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
+// From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { SDK_ROLE_MARKER } = require('../contract/app-spec.js');
 const { savedPageRows } = require('../managed/app-components.js');
 const { isRestrictedSolution } = require('../managed/system-solutions.js');

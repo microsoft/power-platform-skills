@@ -12,7 +12,7 @@
 //                swapping path.basename): the replacement answers only a call whose function was taken after it
 //   draftKind    the Custom API kind's bindingKind changed once the command has loaded: the draft compare is handed the one it read then
 //   loads        what the command required at a use through its own `require` (maker SDK, workspace upgrade, HTTP client, transport)
-//   reloaded     a command loaded again after lib/app-spec.js's migrateAppSpec was replaced runs the new one; the first load the old
+//   reloaded     a command loaded again after host/app-spec.js's migrateAppSpec was replaced runs the new one; the first load the old
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -228,7 +228,7 @@ async function main() {
     out.loads = { specifiers: [...loads].sort(), unseamed: codeOf(unseamed) };
 
     // ── reloaded ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    const appSpec = lib('app-spec');
+    const appSpec = host('app-spec');
     const realMigrate = appSpec.migrateAppSpec;
     let replacedCalls = 0;
     appSpec.migrateAppSpec = (...args) => {

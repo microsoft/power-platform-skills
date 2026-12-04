@@ -441,7 +441,7 @@ async function runOnce({ env, outDir, prior, selection, input, http, reading, on
   // This plugin's version as the download validated the spec with it before the read moved onto the engine: as the contract compares
   // it ('9oops' as 9), and an unknown one (unreadable, empty) as one that meets no floor the download writes, its refusal then worded
   // with the version as it stands (SPEC_INVALID below). The engine takes no value that is not a version, and without one it would
-  // refuse the whole read before anything was read (lib/app-spec.js enginePluginVersion).
+  // refuse the whole read before anything was read (host/app-spec.js enginePluginVersion).
   const engine = createNodeEngine({ profile: 'local', capabilities: [], env: process.env, pluginVersion: enginePluginVersion() });
   const envelope = await engine.run({ op: 'app.read', input: { app: input.app, ...input.options } }, { invocation, onWarning });
   return { envelope, failure: staging.failure(), treeDue, managed };

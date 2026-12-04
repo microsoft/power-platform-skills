@@ -2,7 +2,7 @@
 // The business process flows phase and the edit of a flow's stages. Moved from lib/sdk-build.js unchanged.
 
 const { unreadableAnswer } = require('../../transport/collection-answers.js');
-// From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
+// From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { bpfUniqueName } = require('../../contract/app-spec.js');
 const { requireSuccessfulPush } = require('../../features/tables/entity-provision.js');
 const { diffBpfStages, deployedBpfStages, desiredBpfStages, describeBpfEdit, describeBpfRefusals } = require('../../features/process-flows/stages.js');

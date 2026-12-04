@@ -10,7 +10,7 @@
 // makeRunner() owns the emit/counter/BuildHalt machinery so both consumers produce
 // identical { phase, status, label, n, total } event streams.
 
-// From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
+// From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const {
   sampleRecordsFor,
   resolveSampleRecords,
@@ -74,7 +74,7 @@ const { readColumnSecurity, planColumnSecurity, applyColumnSecurity } = require(
 
 const { SDK_COLUMN_TYPE } = require('../../contract/column-types.js');
 // The level a spec's `required` asks for: true, "recommended" or false (None). Those are the only values the spec gate lets through
-// (requiredValueProblem, lib/app-spec.js) — it refuses the rest instead of having them read as None here.
+// (requiredValueProblem, host/app-spec.js) — it refuses the rest instead of having them read as None here.
 const REQUIRED = (c) => (c.required === true ? 'ApplicationRequired' : c.required === 'recommended' ? 'Recommended' : 'None');
 
 
@@ -161,7 +161,7 @@ function columnOptions(c, globalChoiceIds, globalChoices, languageCode) {
   // Only `true` is sent: `false` is the platform default, and an omitted value must never be read as a request to unsecure. A secured
   // column is never put in a table's own create (the SDK refuses it there); this build adds columns after the table, so it is not.
   if (c.isSecured === true) o.isSecured = true;
-  // Which columns carry a `maxLength`, and what, is the ONE rule maxLengthSent (lib/app-spec.js) states: the build counts a key over a column at the
+  // Which columns carry a `maxLength`, and what, is the ONE rule maxLengthSent (host/app-spec.js) states: the build counts a key over a column at the
   // length this creates the column with (keyBytesAtLeast), so the two must not disagree.
   const maxLength = maxLengthSent(c);
   switch (c.type) {
@@ -2237,7 +2237,7 @@ async function alternateKeyAheadOfLength({ runner, sdk, provision, entity, logic
 // Whether a key labelled in several languages over the name column of a table whose length is still to be set must wait for that step all the
 // same: the environment made the column too long for the key to fit beside the others, so the platform would refuse it ahead of the step, and
 // shortening the column is the one thing that changes its answer. The platform's refusal is HTTP 400, code 0x80060895, "Index size exceeded the size
-// limit of 1700 bytes" (KEY_BYTES_LIMIT, lib/app-spec.js), and it stopped the first build at the key, for the run that followed to make it.
+// limit of 1700 bytes" (KEY_BYTES_LIMIT, host/app-spec.js), and it stopped the first build at the key, for the run that followed to make it.
 //
 // Decided from the length the environment made of the column — 850 characters where it ignores the length asked of the table's create
 // (DEFAULT_PRIMARY_NAME_LENGTH), which is every byte a key may hold, the length asked where it keeps it — read with one typed request that selects MaxLength

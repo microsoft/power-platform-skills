@@ -21,7 +21,7 @@
 //
 // A fake that answers an SDK-style client (`httpClient.get(url, options)` -> `{ status, headers, body }`, helpers/fake-app-build-org.js)
 // rather than a transport is handed as `httpClient`, and reached through clientTransport. `validateAppSpec(spec, options)`, when given,
-// stands in for lib/app-spec.js validateAppSpec for the run: the validation a restored item has to pass in the downloaded spec, so a
+// stands in for host/app-spec.js validateAppSpec for the run: the validation a restored item has to pass in the downloaded spec, so a
 // test can make a proved item fail it.
 //
 // `request` is the wire's transport, `request(opts)`, at `origin`. The run's own reads of the app and of the language its titles are
@@ -39,7 +39,7 @@ if (require.cache[APP_READ]) throw new Error('helpers/managed-download.js must b
 const realRead = modelApp.readModelApp;
 let current = null;
 modelApp.readModelApp = (...args) => (current ? current(...args) : realRead(...args));
-// scripts/host/app-read-download.js takes validateAppSpec off lib/app-spec.js when it is loaded too.
+// scripts/host/app-read-download.js takes validateAppSpec off host/app-spec.js when it is loaded too.
 const realValidate = appSpec.validateAppSpec;
 let validating = null;
 // A test's stand-in that calls validateAppSpec itself (imported after this module, so this very function) reaches the real one.

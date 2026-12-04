@@ -2,7 +2,7 @@
 // Views and charts as the build writes them: their definitions, the label checks before a write, and the identity
 // query a plan reads them by. Moved from lib/sdk-build.js unchanged.
 
-// From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
+// From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { FORM_TYPE_CODE, labelText } = require('../../contract/app-spec.js');
 const { entityByLogical } = require('../../contract/_graph.js');
 // From the engine half directly: the library binding (lib/entity-provision.js) re-exports these unchanged and binds Node defaults only to

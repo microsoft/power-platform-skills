@@ -70,7 +70,7 @@ async function nodeAnswers() {
     cultures: V.cultureVectors(host('lcid-cultures')),
     featureFlags: V.featureFlagVectors(lib('feature-flags')),
     node: V.nodeVectors({
-      hash: require('../../engine/support/hash.js'), contentHash: host('content-hash'), appSpec: lib('app-spec'), commandState: host('command-state-contract'), featureFlags: lib('feature-flags'),
+      hash: require('../../engine/support/hash.js'), contentHash: host('content-hash'), appSpec: host('app-spec'), commandState: host('command-state-contract'), featureFlags: lib('feature-flags'),
       appComponents: host('app-components'), aiAppSettings: lib('ai-app-settings'), lcidCultures: host('lcid-cultures'),
     }),
   };
@@ -191,7 +191,7 @@ if (process.argv.includes('--write')) {
     for (const text of texts) {
       try { const u = new URL(text); table[text] = { protocol: u.protocol, hostname: u.hostname }; } catch { table[text] = null; }
     }
-    const nodeAnswers = texts.map((text) => lib('app-spec').isSafeHttpUrl(text));
+    const nodeAnswers = texts.map((text) => host('app-spec').isSafeHttpUrl(text));
     assert.ok(nodeAnswers.includes(true) && nodeAnswers.includes(false), 'the texts must hold both answers');
     const { realm, engine, trespass } = createHostedRealm({ entries: { appSpecHost: 'contract/app-spec-host.js' } });
     const answers = realm.evaluate(`(function (H, json, textsJson) {

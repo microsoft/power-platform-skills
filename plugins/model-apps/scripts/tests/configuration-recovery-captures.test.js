@@ -26,7 +26,7 @@ const RECORD = process.env.CONFIGURATION_RECOVERY_CAPTURES_RECORD === '1';
 
 // Every module the command requires, at its load or at a use (plugin-relative).
 const LIBRARY = [
-  'scripts/lib/dataverse-auth', 'scripts/lib/app-spec', 'engine/contract/app-unique-name', 'scripts/lib/app-operation-lease',
+  'scripts/lib/dataverse-auth', 'scripts/host/app-spec', 'engine/contract/app-unique-name', 'scripts/lib/app-operation-lease',
   'engine/support/readonly-operations', 'engine/managed/system-solutions', 'scripts/lib/configuration-artifacts',
   'scripts/lib/configuration-create-bindings', 'scripts/lib/configuration-create-plan', 'scripts/lib/configuration-create-state',
   'scripts/lib/configuration-create-recovery', 'scripts/lib/configuration-create-guard', 'scripts/host/workspace-configuration-memory',

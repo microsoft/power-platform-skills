@@ -4,7 +4,7 @@
 //
 // Every other value (`"ApplicationRequired"`, `"true"`, `"required"`, `"Recommended"`, `1`, `null` ...) was read by the build as "not required": a new
 // column came out not required, and on an EXISTING column — which the build reconciles whenever the spec states a `required` — it wrote None where the level
-// differed, demoting a column a maker had made Business Required. The rule lives in lib/app-spec.js (requiredValueProblem) and is applied by BOTH gates a
+// differed, demoting a column a maker had made Business Required. The rule lives in host/app-spec.js (requiredValueProblem) and is applied by BOTH gates a
 // build can come through: validateAppSpec (/app-builder) and the provision-entities input validator (/genpage and /app-builder). Teardown validates under the
 // structural profile and must keep accepting a spec an earlier release built from such a value, so that profile does not apply it.
 //

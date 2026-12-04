@@ -14,7 +14,7 @@ function pluginEngine(rel) { return require(path.join(__dirname, '..', '..', '..
 // Same, for a Node host module (scripts/host), which hands an engine module this process's pieces.
 function pluginHost(name) { return require(path.join(__dirname, '..', '..', '..', '..', 'plugins', 'model-apps', 'scripts', 'host', name)); }
 
-const { migrateAppSpec, validateAppSpec, lookupColumnsFor, normalizePageSource, SDK_ROLE_MARKER, FORM_TYPE_CODE, formLayoutNames, subgridRelationshipName, choiceValueMap } = pluginLib('app-spec.js');
+const { migrateAppSpec, validateAppSpec, lookupColumnsFor, normalizePageSource, SDK_ROLE_MARKER, FORM_TYPE_CODE, formLayoutNames, subgridRelationshipName, choiceValueMap } = pluginHost('app-spec.js');
 const { lintAppSpec } = pluginEngine('contract/spec-lint.js');
 const { isDeclaredView, compileViewIntent } = pluginEngine('managed/view-reconcile.js');
 const { planFor, PHASES, appDef, viewDef, chartDef, compileFormIntent, formFieldLogicals, defaultViewColumns, enrichesDefaultViews, subgridLabel, personaRoleSpecFor, businessRuleDef, bpfDef, dashboardTileOpts, dashboardComponent } = pluginLib('sdk-build.js');

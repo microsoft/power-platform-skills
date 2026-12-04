@@ -3,7 +3,7 @@
 // How much room an alternate key has beside its table's name column. The platform takes a key of at most 1,700 bytes, 2 for each character of
 // text, and a name column is 850 characters at most — 1,700 bytes by themselves — so a key over the column and any other column cannot fit while
 // the column is that long, and a key over it alone always does. The build decides where to make a key labelled in several languages from a floor
-// of the key's size (lib/app-spec.js, keyBytesAtLeast): what the floor shows is certain, and what it leaves open the platform decides.
+// of the key's size (host/app-spec.js, keyBytesAtLeast): what the floor shows is certain, and what it leaves open the platform decides.
 // Measured: a key over a name column of 850 characters alone was accepted, and the same key with a column of one character or of a hundred was
 // refused (HTTP 400, code 0x80060895, "Index size exceeded the size limit of 1700 bytes").
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/define-alternate-keys-entity#create-alternate-keys

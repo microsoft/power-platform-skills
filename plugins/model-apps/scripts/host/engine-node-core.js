@@ -78,8 +78,8 @@ function readOnlyPorts(ports) {
   return names;
 }
 
-// This plugin's own version: the one fact per process that lib/app-spec.js reads too (lib/plugin-version.js pluginVersionOnce), so a
-// run reads the manifest once whichever asks first. Read there rather than through lib/app-spec.js: loading the App Spec contract only
+// This plugin's own version: the one fact per process that host/app-spec.js reads too (lib/plugin-version.js pluginVersionOnce), so a
+// run reads the manifest once whichever asks first. Read there rather than through host/app-spec.js: loading the App Spec contract only
 // to read a manifest cost an engine that runs no spec operation ~35 modules it never calls.
 const hostPluginVersion = () => require('../lib/plugin-version.js').pluginVersionOnce();
 

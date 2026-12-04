@@ -3,7 +3,7 @@
 // targets, styling warnings, source hashes). Cut from pagesPhase (pages.js) unchanged; it awaits nothing while it runs (the async functions it
 // declares run when the phase calls them), so what the phase sends, and in what order, is the same.
 
-// From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
+// From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { normalizePageSource } = require('../../contract/app-spec.js');
 const { pagesMadeUnchecked } = require('../../features/pages/page-binding-targets.js');
 // The page backend's pure half (lib/genpage-sdk.js re-exports these same functions; the backend itself stays on the host).

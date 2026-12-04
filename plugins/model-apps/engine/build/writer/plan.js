@@ -6,7 +6,7 @@
 // legacy top-level `codeFile` (pre-migration). PHASES: canonical ordered phase list — imported
 // here so the engine and the stage layer can never drift.
 const { describeRelationship, describeIncomplete, readExact, compareRelationship, findRelationshipHolder } = require('../../features/tables/relationship-metadata.js');
-// From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
+// From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const {
   sampleRecordsFor,
   relationshipSchemaName,

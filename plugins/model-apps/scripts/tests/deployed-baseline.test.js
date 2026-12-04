@@ -146,7 +146,7 @@ test('the baseline is written with its deployed ids and read back as schemaVersi
 test('a baseline the migrator cannot read is no baseline, not a crash', () => {
   const dir = tmp();
   const modPath = require.resolve('../host/deployed-baseline.js');
-  // The pure logic takes its migrator from the engine's own app-spec contract (lib/app-spec.js re-exports that one), so that is the module stubbed.
+  // The pure logic takes its migrator from the engine's own app-spec contract (host/app-spec.js re-exports that one), so that is the module stubbed.
   const specPath = require.resolve('../../engine/contract/app-spec.js');
   // The module's logic is state/deployed-baseline.js (the lib file binds it to Node's ports), so that is the module reloaded too.
   const purePath = require.resolve('../../engine/state/deployed-baseline.js');

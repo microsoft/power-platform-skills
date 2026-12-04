@@ -26,7 +26,7 @@ const { collectionRows, currentAppLayer, tableRefs, applyAppMainForms, pinDeclar
 const { entityTablesOfSiteMap } = require('./genpage-sdk.js');
 const { odataLit } = require('../../contract/odata.js');
 const { neverResend } = require('../../support/push-facts.js');
-// From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
+// From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { FORM_GUID_RE } = require('../../contract/app-spec.js');
 
 const guidKey = (id) => String(id || '').replace(/^\{|\}$/g, '').toLowerCase();

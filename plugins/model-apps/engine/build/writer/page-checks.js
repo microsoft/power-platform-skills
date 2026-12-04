@@ -2,7 +2,7 @@
 // The checks of the app's navigation and of its pages' bindings, made before anything is written and in a plan.
 // Moved from lib/sdk-build.js unchanged.
 
-// From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
+// From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { normalizePageSource, FORM_GUID_RE } = require('../../contract/app-spec.js');
 const { PHASES } = require('../../support/stages.js');
 const { pagesStatingBindings, pagesLeftOutAsDeployed, readBindingTargets, judgeBindingTargets, unconfirmedDeployedText } = require('../../features/pages/page-binding-targets.js');

@@ -22,7 +22,7 @@
 //   app-spec.json (download-model-app.js, through hydrateSpec)  only a list every entry of which is stated whole (statableBindings);
 //   the download's stderr and JSON result (pageBindingsNote, pageBindingsReport: `pages`, `neededInTarget`, `notCarried`)  the names of the bindings of a list that is stated (identifiers, by SHAPES), and for a list
 //       left out its kind, the place of the entry and the vetted name of the property — or "an unrecognized property" — never a value and never an unrecognized key (listProblemText);
-//   validateAppSpec's errors and warnings (lib/app-spec.js)  the same words (bindingProblemText);
+//   validateAppSpec's errors and warnings (host/app-spec.js)  the same words (bindingProblemText);
 //   the build's warnings and halt (lib/page-binding-targets.js, lib/sdk-build.js)  binding names of a spec that passed validateAppSpec, so of the shapes above.
 // The page folder's own config.json is the page as the environment holds it, written before the spec and not by these rules: it holds everything, and the download's note says so.
 //

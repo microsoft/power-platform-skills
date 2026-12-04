@@ -39,7 +39,7 @@ const LIBRARY = [
   'scripts/lib/configuration-transport', 'scripts/host/workspace-configuration-memory', 'scripts/lib/configuration-protected-sets',
   'scripts/lib/configuration-create-plan', 'scripts/lib/configuration-create-state', 'scripts/lib/configuration-create-bridge', 'scripts/lib/entity-provision',
   'scripts/host/retry-policy', 'scripts/lib/configuration-body-creates', 'scripts/lib/configuration-create-recovery', 'scripts/host/page-bindings',
-  'scripts/lib/declared-form-io', 'scripts/lib/managed-restore-report', 'scripts/lib/app-spec',
+  'scripts/lib/declared-form-io', 'scripts/lib/managed-restore-report', 'scripts/host/app-spec',
   'engine/contract/declared-reconcile', 'engine/support/unsynced-edits', 'engine/managed/system-solutions', 'engine/contract/app-unique-name',
   'engine/features/pages/page-binding-targets',
   'scripts/lib/configuration-protected', 'scripts/lib/configuration-value-entrance', 'scripts/lib/configuration-build', 'scripts/lib/configuration-create-writer',

@@ -2,7 +2,7 @@
 // The app module's definition and its header: description, header text, icon, and the push of the app's copy.
 // Moved from lib/sdk-build.js unchanged.
 
-// From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
+// From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { isPlatformIconRef } = require('../../contract/app-spec.js');
 const { pushFailed, RESET_WORKSPACE } = require('../../features/tables/entity-provision.js');
 const { genPageSubArea } = require('../../features/app/genpage-subarea.js');

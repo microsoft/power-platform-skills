@@ -2,7 +2,7 @@
 // The pages phase. Moved from lib/sdk-build.js unchanged.
 
 const { leftOnDiskWarning } = require('../../support/left-on-disk.js');
-// From the engine contract directly: lib/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
+// From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { formIdentityKey, statedPageBindings } = require('../../contract/app-spec.js');
 const { pagesStatingBindings } = require('../../features/pages/page-binding-targets.js');
 const { requireSuccessfulPush, reportPartialPush } = require('../../features/tables/entity-provision.js');

@@ -95,7 +95,7 @@ test('the page plan is written with the spec migration and the page-file rule ta
   fs.writeFileSync(path.join(dir, 'app-spec.json'), JSON.stringify({ app: { name: 'A' }, pages: [{ key: 'overview', name: 'Overview', source: { kind: 'intent' } }] }), 'utf8');
   const r = child(dir, `
 const script = require(path.join(S, 'write-page-plan.js'));
-require(path.join(S, 'lib', 'app-spec.js')).migrateAppSpec = () => { throw new Error('replaced after start-up'); };
+require(path.join(S, 'host', 'app-spec.js')).migrateAppSpec = () => { throw new Error('replaced after start-up'); };
 require(path.join(S, 'lib', 'page-file-targets.js')).pageFileProblems = () => { throw new Error('replaced after start-up'); };
 process.argv = [process.execPath, 'write-page-plan.js', '--spec', '@' + path.join(D, 'app-spec.json'), '--working-dir', D];
 script.main();`);

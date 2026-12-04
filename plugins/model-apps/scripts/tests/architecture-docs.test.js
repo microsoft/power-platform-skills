@@ -203,7 +203,7 @@ test('the scan for gone plugin paths finds a joined path, a helper\'s literal ca
     'const pluginFile = (...parts) => path.join(PLUGIN, ...parts);',
     "function pluginEngine(rel) { return require(path.join(PLUGIN, 'engine', ...rel.split('/'))); }",
     "const { lintAppSpec } = pluginLib('spec-lint.js');",
-    "const { validateAppSpec } = pluginLib('app-spec.js');",
+    "const { parseUrl } = pluginLib('contract-host.js');",
     "const gone = require(path.join(PLUGIN, 'scripts', 'lib', 'nearest-name.js'));",
     "pluginFile('scripts', 'tests', 'helpers', 'no-such-helper.js');",
     "pluginEngine('contract/spec-lint.js'); pluginEngine('contract/spec-lints.js');",
