@@ -23,16 +23,22 @@ const TAKEN = Object.freeze({
   files: APPLY_PORTS.files,
   ...Object.fromEntries(APPLY_PORTS.environment.map((m) => [`environment.${m}`, HELD_BUILD.includes(m) ? HELD : null])),
 });
+// The run's tokens (engine/tokens.js tokensForCall), taken with the ports when whole and never refused: the command line has none.
+const SIGNING = Object.freeze({ tokens: Object.freeze(['get', 'failure']) });
 
 /**
  * @param {{ env: string, spec: object, languageCode?: unknown, changedOnly?: boolean, workspaceDir: string, acknowledgeQuarantined?: string,
  *   opts: object, stepTally?: object }} input `opts` the build options of an apply, owned by this call (it sets `preResolvedLanguageCode`,
  *   `configurationQuarantineAcknowledgment` and `baselineSpec` on it, as runBuildCommand did). Each member is read once.
- * @param {{ files: object, environment: object }} ports APPLY_PORTS
+ * @param {{ files: object, environment: object, tokens?: object }} ports APPLY_PORTS, and the run's tokens when an operation runs it
  * @returns {Promise<{ ok: boolean, payload: object }>}
  */
 async function runApplyCommand(input, ports) {
-  const { files, environment } = takePorts('runApplyCommand', ports, TAKEN);
+  const { files, environment, tokens } = takePorts('runApplyCommand', ports, TAKEN, SIGNING);
+  // `signing`: the run's own tokens (an operation's, handed by the engine), which the host turns into the signer of every request this
+  // apply sends: the socket's reads and the SDK clients over it, the sign-in check, the page backends and the build's write root. The
+  // command line hands none, and each of those calls is then made exactly as it always was, with the process's own sign-in.
+  const signing = tokens ? Object.freeze({ tokens }) : undefined;
   const { buildModelApp, discoverOpDiffState } = environment;
   const { env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts, stepTally } = input;
   // `files.report` takes a line producer: the host chooses its writer first and makes the line after, as `process.stderr.write(…)`
@@ -42,7 +48,7 @@ async function runApplyCommand(input, ports) {
   const engineEntry = environment.openEntry();
   // The socket every Dataverse request of this run goes out on: the SDK's clients, the page backend's, and the bootstrap reads. On an
   // apply only the reads made before the root use it (engine/build/host-select.js onceEach says which, and why they are allowed).
-  const transport = environment.transport(env);
+  const transport = signing ? environment.transport(env, signing) : environment.transport(env);
   const dataverseRequest = (...args) => environment.dataverseRequest(...args);
   const dataverseRead = (u, method, apiPath, body, options) => environment.dataverseRequest(u, method, apiPath, body, { ...options, ...transport });
   const boot = engineBootstrap(dataverseRequest, () => environment.readProvisionedLanguages(env, dataverseRead));
@@ -59,7 +65,8 @@ async function runApplyCommand(input, ports) {
   // language read, the destructive-apply safety probe, every phase) authenticates through that identity, and when it is wrong they each
   // fail in their own vocabulary, none of which names the actual cause. An INCONCLUSIVE verdict never blocks; see preflightAuth.
   {
-    const auth = await environment.preflightAuth(env, { identityOnSuccess: false, transport, request: boot.request });
+    const authDeps = { identityOnSuccess: false, transport, request: boot.request };
+    const auth = await (signing ? environment.preflightAuth(env, authDeps, signing) : environment.preflightAuth(env, authDeps));
     // A single, already-explained failure uses `error`, not `errors: [...]`: the command line's printer reserves the array for a
     // genuine PARTIAL failure and summarises it as a COUNT, which would replace a message written to tell the operator which identity
     // to sign in as (the download command reports the identical failure the same way).
@@ -94,7 +101,7 @@ async function runApplyCommand(input, ports) {
   // every layer draws from the one: the HTTP client the SDK is made over, the page backend and the build's own retry loop
   // (`deps.throttle`). A wait of more than a few seconds is announced on stderr — stdout carries the JSON result.
   const throttle = makeThrottleBudget({ warn: (m) => report(() => `⚠ ${m}\n`) });
-  const engineIn = engineInput({ env, spec, workspaceDir, authoringLanguageCode, throttle, opts, seal: engineEntry.seal, gates: environment.gates({ spec, env, workspaceDir, opts }), bootstrap: boot.bootstrap });
+  const engineIn = engineInput({ env, spec, workspaceDir, authoringLanguageCode, throttle, opts, seal: engineEntry.seal, gates: environment.gates({ spec, env, workspaceDir, opts }), bootstrap: boot.bootstrap, ...(signing ? { tokens: signing.tokens } : {}) });
   const built = await environment.make(engineIn);
   // From here a host construction (a root) is made: whatever throws below, the journal's open included, reaches `net`, which ends it
   // once with the outcome; a failure to end it is recorded on the error that stopped the run, never in its place.

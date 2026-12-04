@@ -48,7 +48,7 @@ const { commandStateAuthorizationKeys } = require('./lib/command-state-contract.
 const { workspaceBindingError, probeWorkspaceBindingError } = require('./lib/workspace-binding.js');
 const { parseArgs, validateFlags, readAliasedFlag, readJsonArg, emitResult, dataverseRequest, readProvisionedLanguages, readOrgLanguageCode, preflightAuth, dataverseOrigin } = require('./lib/dataverse-auth.js');
 const { openJournal } = lazyFunctions(() => require('./lib/build-journal.js'));
-const { assertSafeOutputDir, assertPlainFileTarget, writeFileSafe, assertWorkspaceDir } = require('./lib/safe-fs.js');
+const { assertSafeOutputDir, writeFileSafe } = require('./lib/safe-fs.js');
 const { annotateContentHashes, appSourceFileErrors } = lazyFunctions(() => require('./lib/content-hash.js'));
 const { baselinePath, confinedReader, writeBaseline, readBaseline, baselineForBuild } = lazyFunctions(() => require('./lib/deployed-baseline.js'));
 const { runChangedOnlyApply, resolveLiveIdentity } = lazyFunctions(() => require('./lib/changed-only-flow.js')); const protectedConfigurationFull = () => require('./lib/changed-only-flow.js').PROTECTED_CONFIGURATION_FULL;
@@ -79,7 +79,7 @@ const { isDeclaredDashboard, dashboardKey } = lazyFunctions(() => require('./lib
 const { isDeclaredWebResource } = require('./lib/web-resource-reconcile.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 // The lease one apply of an app holds for the whole of its work in the workspace (lib/app-operation-lease.js). The binding-group openers are handed the one writer port they read (engine/ports/writer.js leases.workspaceOf), the lease binding's own function, rather than the whole Node writer ports (lib/sdk-build.js nodeWriterPorts): a sample-data run (data.plan, data.add) opens the binding store and never ran the build facade (op-closure.test.js). On these two lines so that no line after them moves.
-const { withAppBuildLease, applyWorkspaceOf } = require('./lib/app-operation-lease.js'); const OPENER_PORTS = Object.freeze({ leases: Object.freeze({ workspaceOf: applyWorkspaceOf }) });
+const { withAppBuildLease, applyWorkspaceOf, assertBuildWorkspace } = require('./lib/app-operation-lease.js'); const OPENER_PORTS = Object.freeze({ leases: Object.freeze({ workspaceOf: applyWorkspaceOf }) });
 const { assertConfigurationCreatesClear, acknowledgeQuarantines } = require('./lib/configuration-create-guard.js');
 // A member of a host this entry hands the engine: calls the entry's own binding bare, with the caller's arguments, at each call.
 const bare = (fn) => (...args) => fn(...args);
@@ -352,29 +352,13 @@ async function main() {
     }
     configurationBindings = bindings;
   }
-  // Before auth, language resolution, and SDK construction. A link planted as the workspace
-  // root is refused here so the factory below is never called; a real directory is allowed.
-  // Only an --apply creates it: a dry run never opens this workspace (see makeSdk).
+  // Before auth, language resolution, and SDK construction: a link at the workspace's name or at its journal's is refused here
+  // (lib/app-operation-lease.js assertBuildWorkspace, the check the Node engine host's app.build makes before its lease too).
   try {
-    assertWorkspaceDir(workspaceDir, { create: flags.apply === true });
+    assertBuildWorkspace(workspaceDir, { apply: flags.apply === true });
   } catch (err) {
     emitResult(false, err instanceof Error ? err : new Error(String(err)));
     return;
-  }
-  // The journal is apply-only and best-effort. A LINK at its log name must still be refused
-  // before auth and before the SDK factory, or the throwaway SDK directory is created and then
-  // stranded when the journal later refuses the write. Any other reason the log cannot be used —
-  // a folder at that name, an unreadable entry — is the journal's ordinary best-effort case:
-  // openJournal disables journaling with a warning, and the build goes on.
-  if (flags.apply === true) {
-    try {
-      assertPlainFileTarget(path.join(workspaceDir, 'build-log.jsonl'));
-    } catch (err) {
-      if (err && (err.reason === 'link' || err.reason === 'hard-link')) {
-        emitResult(false, err instanceof Error ? err : new Error(String(err)));
-        return;
-      }
-    }
   }
   const languageCode = parseLanguageCode(readLanguageFlag(flags));
   const phases = stagePhasesOrResolve({ stage: flags.stage, only: list(flags.only), skip: list(flags.skip), from: flags.from, to: flags.to });

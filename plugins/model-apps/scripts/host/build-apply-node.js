@@ -44,13 +44,20 @@ function hostApplyCaptures() {
     validateAppSpec: (...args) => validateAppSpec(...args), normalizeLanguageCode: (...args) => normalizeLanguageCode(...args),
     writeBaseline: (...args) => writeBaseline(...args),
   });
+  // An operation's tokens (engine/build/apply-run.js `signing`) become the legacy clients' `getToken`: the socket's reads, the SDK
+  // clients and page backends made over it, and the sign-in check. Without them each binding is called exactly as the command line's.
+  // The sign-in check is not let read the Azure CLI's account either (its 401 wording): the token came from the caller's source, so
+  // the machine's own sign-in says nothing about whom it was issued to.
+  const signedBy = (signing) => require('./node/engine-node-tokens.js').legacyTokenGetter(signing.tokens);
+  const transport = (env, signing) => (signing ? { ...nodeTransport(env), getToken: signedBy(signing) } : nodeTransport(env));
+  const signedPreflight = (env, deps, signing) => (signing ? preflightAuth(env, { ...deps, getToken: signedBy(signing), azIdentity: () => null }) : preflightAuth(env, deps));
   hostBindings = Object.freeze({
     acknowledgeQuarantines: plan.acknowledgeQuarantines, assertConfigurationCreatesClear: plan.assertConfigurationCreatesClear,
     assertLegacyConfigurationCopiesClean: plan.assertLegacyConfigurationCopiesClean, confinedReader: plan.confinedReader,
     openJournal, readBaseline, baselineForBuild, persistAppliedBaseline: entry.persistAppliedBaseline,
     protectedConfigurationFull: () => require('../lib/changed-only-flow.js').PROTECTED_CONFIGURATION_FULL,
     assertSnapshotInvalidated, applySnapshotStore,
-    createEngineEntry, transport: nodeTransport, nodeTransport, dataverseRequest, readProvisionedLanguages, readOrgLanguageCode, preflightAuth,
+    createEngineEntry, transport, nodeTransport, dataverseRequest, readProvisionedLanguages, readOrgLanguageCode, preflightAuth: signedPreflight,
     resolveAuthoringLanguage, dataverseOrigin, appUniqueName, gates: gatePredicates, makeGenpageSdk, verifySpec,
     inlineVerifyReader: entry.inlineVerifyReader, engineBuildDeps, validateForBuild, runChangedOnlyApply, resolveLiveIdentity,
     probeWorkspaceBindingError, makerSdk: () => require('../lib/maker-sdk.js'),
@@ -73,8 +80,14 @@ let nodePorts = null;
 function nodeApplyPorts() {
   if (nodePorts) return nodePorts;
   const made = require('./build-apply-ports.js').applyPortsOver(hostApplyCaptures, stderrReport, engineMake);
-  const { withAppBuildLease } = require('../lib/app-operation-lease.js');
-  nodePorts = Object.freeze({ files: Object.freeze({ ...made.files, appLease: withAppBuildLease }), environment: made.environment });
+  const { withAppBuildLease, assertBuildWorkspace } = require('../lib/app-operation-lease.js');
+  // The workspace checks the command line makes before its lease (a link at the workspace's name or at its journal's), made here before
+  // this lease too: the operation calls its lease port first, so a direct request is refused before it reads, signs in or writes.
+  const appLease = (scope, operation) => {
+    assertBuildWorkspace(scope.workspaceDir, { apply: true });
+    return withAppBuildLease(scope, operation);
+  };
+  nodePorts = Object.freeze({ files: Object.freeze({ ...made.files, appLease }), environment: made.environment });
   return nodePorts;
 }
 

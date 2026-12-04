@@ -37,6 +37,9 @@ const PLAN_ONLY = Object.freeze({
   previewPush: 'a push preview runs on a dry run with the live plan (app.plan), never on an apply',
 });
 
+// The members of the request the options also name (the command line's options repeat them): the request's are the apply's.
+const TOP_LEVEL = Object.freeze(['env', 'workspaceDir', 'languageCode']);
+
 // The lease is the operation's, not the apply run's: runApplyCommand is handed the lease the operation holds, as the command line
 // hands it the one it took.
 const BUILD_CALLS = Object.freeze({ files: Object.freeze([...APPLY_PORTS.files, 'appLease']), environment: APPLY_PORTS.environment });
@@ -101,6 +104,15 @@ module.exports = {
     if (!Object.prototype.hasOwnProperty.call(input.options, 'apply')) {
       findings.push({ code: 'missing-property', path: ['options', 'apply'], problem: 'app.build always applies: options.apply must be true (a dry run is app.plan)' });
     }
+    // The request's own env, workspaceDir and languageCode are the apply's (TOP_LEVEL, below): the lease, the sign-in check and the
+    // language resolution read them there, and run() hands them to the apply's options. The options may repeat one (the command line's
+    // options carry all three), but only with the same value: an apply whose lease guards one workspace while its body writes another,
+    // or whose language is resolved from one value while its labels name another, is refused here, before the lease and before any port.
+    for (const name of TOP_LEVEL) {
+      if (Object.prototype.hasOwnProperty.call(input.options, name) && input.options[name] !== input[name]) {
+        findings.push({ code: 'not-in-enum', path: ['options', name], problem: `options.${name} must be the request's own ${name} (or left out): the apply runs with the request's` });
+      }
+    }
     return findings;
   },
   // The answer of an apply: whether it applied and whether its verify passed, and — under safe diagnostics — only how many errors,
@@ -118,13 +130,17 @@ module.exports = {
       changedOnly: R.presence,
     }),
   }),
-  async run({ input, ports, copy }) {
+  async run({ input, ports, copy, tokens }) {
     const { env, workspaceDir, languageCode, changedOnly, acknowledgeQuarantined } = input;
     const spec = copy(input.spec);
     const given = copy(input.options);
     const opts = {};
     for (const [name, value] of Object.entries(given)) opts[name] = BUILD_OPTIONS[name].rebuild ? BUILD_OPTIONS[name].rebuild(value) : value;
     opts.apply = true;
+    // The request's own values, before any work: the apply body, its writers and the lease's workspace reader take the environment,
+    // the workspace and the explicit language from the options (as the command line hands them, both places), so an option a caller
+    // left out would otherwise send the body to the working folder's workspace while the lease guards the request's.
+    for (const name of TOP_LEVEL) if (input[name] !== undefined) opts[name] = input[name];
     // Each method of a port is reached by its own call (the engine pinned each once, at admission), with the caller's arguments.
     const files = {
       report: (...args) => ports.files.report(...args),
@@ -168,7 +184,9 @@ module.exports = {
     const warn = (m) => files.report(() => `⚠ ${m}\n`);
     return ports.files.appLease({ workspaceDir, appUniqueName: appUniqueName(spec), warn }, (buildLease) => runApplyCommand(
       { env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts: { ...opts, buildLease } },
-      { files, environment },
+      // The run's tokens, when the host gave the engine a token source, sign every request of the apply, as app.plan's do: a host
+      // serving several callers signs each one's build as that caller, never as whoever the machine's own sign-in names.
+      { files, environment, ...(tokens ? { tokens } : {}) },
     ));
   },
   BUILD_OPTIONS,
