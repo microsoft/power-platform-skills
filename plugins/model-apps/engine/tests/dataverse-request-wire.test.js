@@ -140,6 +140,119 @@ async function gatedOf(client) {
   return { events, trail, refused: errorFacts(refused) };
 }
 
+// ONE call on a fresh SDK: what the transport saw (with each send's scope), the call entry's events on a gated SDK, the error, and
+// whether it was thrown in the caller's turn. The error is held by code, status, URL and text — not by its class name, which the
+// minified bundle does not keep stable.
+const errorOf = (error) => (error ? { code: error.code ?? null, statusCode: error.statusCode ?? null, url: error.url ?? null, message: error.message } : null);
+async function rowOf(client, call, { solution = 'ContosoCore', gated = false, transport = recordingTransport } = {}) {
+  const trail = [];
+  const events = [];
+  const entry = {
+    open(verb) {
+      events.push(`open ${verb}`);
+      return { send: (fn) => { events.push('send'); return fn(); }, close: () => events.push('close') };
+    },
+  };
+  const sdk = makeSdk(transport(trail), { ...(solution ? { solutionUniqueName: solution } : {}), ...(gated ? { callEntryOf: () => entry } : {}) });
+  let thrown = null;
+  let answer;
+  try { answer = call(client(sdk)); } catch (e) { thrown = e; }
+  const error = thrown || await Promise.resolve(answer).then(() => null, (e) => e);
+  await sdk.dispose();
+  return { trail, events: gated ? events : null, error: errorOf(error), synchronous: thrown !== null };
+}
+async function rowsOf(client, rows) {
+  const out = {};
+  for (const [name, call, options] of rows) out[name] = await rowOf(client, call, options);
+  return out;
+}
+
+// Next-page links as the service hands them back. The raw client follows any link its own origin check accepts (the scheme and
+// host of the instance, a default port written out included) and sends it as written: a fragment, a trailing space or a path
+// outside the Web API root reach the transport unchanged, and Node's URL parser decides what goes on the wire. The SDK's request
+// call checks a link more strictly, so a continuation is sent by the raw client itself.
+const NEXT = '/api/data/v9.0/webresourceset?$select=name&$filter=name%20eq%20%27contoso_project.js%27&rv2=2';
+const CONTINUATIONS = [
+  ['an explicit default port', (c) => c.getAbsolute(`${ORG}:443${NEXT}`)],
+  ['a fragment', (c) => c.getAbsolute(`${ORG}${NEXT}#bookmark`)],
+  ['a trailing space', (c) => c.getAbsolute(`${ORG}${NEXT} `)],
+  ['outside the Web API root', (c) => c.getAbsolute(`${ORG}/continuations/modelapps-review`)],
+  ['an upper-case scheme and host', (c) => c.getAbsolute(`${ORG.toUpperCase()}${NEXT}`)],
+  ['a user name before the host', (c) => c.getAbsolute(ORG.replace('://', '://maker@').concat(NEXT))],
+  ['a line break in the query', (c) => c.getAbsolute(`${ORG}${NEXT}%0A\nx`)],
+  ['a metadata page outside the root', (c) => c.getAbsolute(`${ORG}/EntityDefinitions?$skiptoken=1`)],
+  ['an explicit default port, solution-less', (c) => c.withoutSolution().getAbsolute(`${ORG}:443${NEXT}`), { solution: null }],
+  ['an explicit default port, in a request scope', (c) => c.getAbsolute(`${ORG}:443${NEXT}`, withRequestScope({}, { [FACET]: 'next' }))],
+  ['outside the Web API root, gated', (c) => c.getAbsolute(`${ORG}/continuations/modelapps-review`), { gated: true }],
+  ['a fragment, gated', (c) => c.getAbsolute(`${ORG}${NEXT}#bookmark`), { gated: true }],
+  ['another port (refused)', (c) => c.getAbsolute(`${ORG}:8443${NEXT}`)],
+  ['another origin, gated (refused)', (c) => c.getAbsolute(`https://fabrikam.example.org${NEXT}`), { gated: true }],
+];
+
+// Requests the SDK's request call refuses before anything reaches the transport (its own validation), which the raw client sent:
+// each is sent as the raw client sent it. A web resource's name from a spec reaches a lookup's path this way (`#`, a line break).
+const LOOKUP = "/webresourceset?$select=webresourceid&$filter=name%20eq%20%27contoso_sales";
+const REFUSED = [
+  ['get, a "#" in the path', (c) => c.get(`${LOOKUP}#east.js%27`)],
+  ['get, a line break in the path', (c) => c.get(`${LOOKUP}\neast.js%27`)],
+  ['get, a "//" path', (c) => c.get('//accounts')],
+  ['get, a ".." segment', (c) => c.get('/accounts/../solutions')],
+  ['get, a "." segment', (c) => c.get('/accounts/./x')],
+  ['get, an encoded "/" outside a literal', (c) => c.get('/accounts%2Fx')],
+  ['get, the caller\'s Consistency', (c) => c.get('/accounts', { headers: { Consistency: 'Eventual' } })],
+  ['get, headers null', (c) => c.get('/accounts', { headers: null })],
+  ['get metadata, headers null', (c) => c.get('/EntityDefinitions', { headers: null })],
+  ['get, a line break in a header value', (c) => c.get('/accounts', { headers: { Prefer: 'a\r\nb' } })],
+  ['post, $batch as a path', (c) => c.post('/$batch', { a: 1 })],
+  ['post, the caller\'s Content-Type', (c) => c.post('/accounts', { a: 1 }, { headers: { 'Content-Type': 'application/json' } })],
+  ['post, the caller\'s solution header', (c) => c.post('/accounts', { a: 1 }, { headers: { 'MSCRM.SolutionUniqueName': 'Other' } })],
+  ['post, headers null', (c) => c.post('/accounts', { a: 1 }, { headers: null })],
+  ['post, a bytes body', (c) => c.post('/accounts', new Uint8Array([1, 2, 3]))],
+  ['post, a Map body', (c) => c.post('/accounts', new Map([['a', 1]]))],
+  ['post, a Date body', (c) => c.post('/accounts', new Date(0))],
+  ['post, a "#" in the path', (c) => c.post('/webresourceset#x', { name: 'a' })],
+  ['patch, a number header value', (c) => c.patch('/accounts(1)', { a: 1 }, { headers: { 'If-Match': 1 } })],
+  ['patch, a line break in the path', (c) => c.patch('/accounts(1)\n', { a: 1 })],
+  ['put, a ".." segment', (c) => c.put('/EntityDefinitions/../x', { a: 1 })],
+  ['delete, a "#" in the path', (c) => c.delete('/accounts(1)#x')],
+  ['delete, headers null', (c) => c.delete('/accounts(1)', { headers: null })],
+  ['get, a "#" in the path, solution-less', (c) => c.withoutSolution().get(`${LOOKUP}#east.js%27`), { solution: null }],
+  ['post, a "#" in the path, solution-less', (c) => c.withoutSolution().post('/webresourceset#x', { name: 'a' })],
+  ['get, a "#" in the path, in a request scope', (c) => c.get(`${LOOKUP}#east.js%27`, withRequestScope({}, { [FACET]: 'lookup' }))],
+  ['post, headers null, in a request scope', (c) => c.post('/accounts', { a: 1 }, withRequestScope({ headers: null }, { [FACET]: 'write' }))],
+  ['get, a "#" in the path, gated', (c) => c.get(`${LOOKUP}#east.js%27`), { gated: true }],
+  ['post, a bytes body, gated', (c) => c.post('/accounts', new Uint8Array([1])), { gated: true }],
+];
+
+// A transport without `put`, and one that throws in the caller's turn (a request that reached it is never sent again).
+const withoutPut = (trail) => { const t = recordingTransport(trail); delete t.put; return t; };
+const throwingPost = (trail) => ({ ...recordingTransport(trail), post: (url) => { trail.push({ verb: 'post', url, threw: true }); throw new Error(`refused at ${url}`); } });
+const EXTRAS = [
+  ['put on a transport without put', (c) => c.put('/EntityDefinitions(1)', { a: 1 }), { transport: withoutPut }],
+  ['put on a transport without put, gated', (c) => c.put('/EntityDefinitions(1)', { a: 1 }), { transport: withoutPut, gated: true }],
+  ['put, no options', (c) => c.put('/EntityDefinitions(1)/Attributes(2)', { MaxLength: 10 })],
+  ['postBatch', (c) => c.postBatch('--b\r\n\r\n--b--', 'b', { headers: { Prefer: 'odata.continue-on-error' } })],
+  ['postBatch, solution-less', (c) => c.withoutSolution().postBatch('--b\r\n\r\n--b--', 'b')],
+  ['patchRaw', (c) => c.patchRaw('/webresourceset(1)/content', new Uint8Array([9, 8]), { headers: { 'Content-Type': 'application/octet-stream' } })],
+  ['patchRaw, solution-less', (c) => c.withoutSolution().patchRaw('/webresourceset(1)/content', new Uint8Array([7]))],
+  ['a non-ASCII body', (c) => c.post('/accounts', { name: 'Ünïcødé — 名前' })],
+  ['an empty object body', (c) => c.patch('/accounts(1)', {})],
+  ['withoutSolution twice', (c) => c.withoutSolution().withoutSolution().post('/accounts', { a: 1 })],
+  ['delete, options with an unknown key', (c) => c.delete('/accounts(1)', { a: 1, headers: { 'If-Match': '*' } })],
+  ['patch, headers with lower-case names', (c) => c.patch('/accounts(1)', { a: 1 }, { headers: { 'if-match': '*', prefer: 'return=representation' } })],
+  ['a write whose transport throws in the caller\'s turn', (c) => c.post('/accounts', { a: 1 }), { transport: throwingPost }],
+];
+
+// The URL builder, on what a caller could hand it.
+const API_URLS = ['accounts', '/accounts', '', '//accounts', '/accounts#x', 'accounts\n'];
+
+async function moreOf(client) {
+  const sdk = makeSdk(recordingTransport([]), { solutionUniqueName: 'ContosoCore' });
+  const apiUrl = API_URLS.map((text) => client(sdk).apiUrl(text));
+  await sdk.dispose();
+  return { continuations: await rowsOf(client, CONTINUATIONS), refused: await rowsOf(client, REFUSED), extras: await rowsOf(client, EXTRAS), apiUrl };
+}
+
 const raw = (sdk) => sdk.dataverse;
 
 // The pinned trails, recorded from the raw client before the engine moved to the SDK's request call. Written only when
@@ -154,6 +267,9 @@ async function trailsOf(client) {
     viewed: await trailOf(client, { solution: 'ContosoCore', viewed: true }),
     failures: await failuresOf(client),
     gated: await gatedOf(client),
+    // Added later, recorded from the raw client of the code before the move as the rows above were: continuations, the requests
+    // the SDK's request call refuses before sending, and the members the first rows left out.
+    ...await moreOf(client),
   };
 }
 
