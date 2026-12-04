@@ -2,9 +2,11 @@
 // THE REQUEST PORT OF A v1-SHAPED SDK OVER THE v2 SDK (engine/compat/sdk-v1-over-v2.js), and the pieces of the raw `dataverse`
 // client it shares with it: the URL builder, the same-origin check of a next-page link and the refusal of a missing verb.
 // Engine rules: no Node API and no module state; the v2 bundle, the URL parser and the transport wording are injected.
+const { transferRequestScope } = require('../context/request-scope.js');
 
 const API_PATH = 'api/data/v9.0';
 const HTTP_VERBS = ['get', 'post', 'patch', 'delete', 'put', 'postRaw', 'patchRaw'];
+const OPTIONS_AT = Object.freeze({ get: 1, delete: 1, post: 2, patch: 2, put: 2, postRaw: 2, patchRaw: 2 });
 // The raw client's refusal of a next-page link that leaves the instance, in its own words (the SDK's own check refuses more, in
 // other words: a link with credentials or a port). Shared by the raw client and the request port, so a caller that moved from one
 // to the other is refused exactly as it was.
@@ -68,7 +70,30 @@ function createRequestPort(v2, { instanceUrl, httpClient, solutionUniqueName, re
     remember: (make) => (remembered === undefined ? (remembered = make()) : remembered),
     send: v2.sendRequest,
     withTransport: v2.withTransport,
+    carry: carrying,
+    // The calls the SDK's request call cannot carry, on the raw client (the solution-less view of it for a client without the
+    // solution): a $batch change set (the SDK writes its own boundary and parts) and a binary PATCH (the request call takes a JSON
+    // body only). They are made here, by the port the facade attaches, and not in the seam: a read-only operation's static send walk
+    // (scripts/tests/teardown-plan-read-inventory.test.js) follows the seam, and a write it reaches there is a write the preview could send.
+    keptWrites: (withSolution) => {
+      const raw = () => (withSolution ? kept : kept.withoutSolution());
+      return Object.freeze({ postBatch: (...args) => raw().postBatch(...args), patchRaw: (...args) => raw().patchRaw(...args) });
+    },
   });
+}
+
+// A transport that hands each verb the caller's options under the SDK's (its headers over the caller's), in the caller's scope: the
+// SDK's request call copies a request's options, and a request scope (engine/context/request-scope.js) rides on the caller's object.
+function carrying(transport, options) {
+  const out = {};
+  for (const [verb, at] of Object.entries(OPTIONS_AT)) {
+    if (typeof transport[verb] !== 'function') continue;
+    out[verb] = (...args) => {
+      args[at] = transferRequestScope(options, { ...options, ...args[at] });
+      return transport[verb](...args);
+    };
+  }
+  return out;
 }
 
 // The host client's verbs, each opened at a call entry (see gatedMembers below for the door's contract). An optional verb the client
