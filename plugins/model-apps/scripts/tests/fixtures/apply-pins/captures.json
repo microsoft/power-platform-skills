@@ -1040,6 +1040,14 @@
     "bare",
     1
    ]
+  ],
+  "handed": [
+   [
+    "host/engine-build-deps.js#engineBuildDeps",
+    "discoverOpDiffState",
+    true,
+    2
+   ]
   ]
  },
  "full-reapply-unchanged": {
@@ -1825,6 +1833,14 @@
     "bare",
     1
    ]
+  ],
+  "handed": [
+   [
+    "host/engine-build-deps.js#engineBuildDeps",
+    "discoverOpDiffState",
+    true,
+    2
+   ]
   ]
  },
  "changed-only-unchanged": {
@@ -2153,6 +2169,20 @@
     "import",
     "bare",
     1
+   ]
+  ],
+  "handed": [
+   [
+    "host/engine-build-deps.js#engineBuildDeps",
+    "discoverOpDiffState",
+    true,
+    2
+   ],
+   [
+    "lib/changed-only-flow.js#runChangedOnlyApply",
+    "buildModelApp",
+    true,
+    3
    ]
   ]
  },
@@ -2807,6 +2837,14 @@
     "bare",
     1
    ]
+  ],
+  "handed": [
+   [
+    "host/engine-build-deps.js#engineBuildDeps",
+    "discoverOpDiffState",
+    true,
+    2
+   ]
   ]
  },
  "refused-write": {
@@ -3249,6 +3287,14 @@
     "import",
     "bare",
     1
+   ]
+  ],
+  "handed": [
+   [
+    "host/engine-build-deps.js#engineBuildDeps",
+    "discoverOpDiffState",
+    true,
+    2
    ]
   ]
  },
@@ -3842,6 +3888,14 @@
     "import",
     "bare",
     1
+   ]
+  ],
+  "handed": [
+   [
+    "host/engine-build-deps.js#engineBuildDeps",
+    "discoverOpDiffState",
+    true,
+    2
    ]
   ]
  },
@@ -4537,6 +4591,14 @@
     "import",
     "bare",
     1
+   ]
+  ],
+  "handed": [
+   [
+    "host/engine-build-deps.js#engineBuildDeps",
+    "discoverOpDiffState",
+    true,
+    2
    ]
   ]
  }

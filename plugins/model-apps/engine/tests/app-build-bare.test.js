@@ -6,6 +6,9 @@
 //
 // What this proves stops at the ports: the build itself (`environment.buildModelApp`) and the construction it runs over
 // (`environment.make`) are the host's, answered in memory here (helpers/apply-files.js).
+//
+// Every module the apply moved into the engine (MOVED) is loaded in the bare realm, not only those an apply over memory ports reaches,
+// and a Node global planted in any one of them fails the proof.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -44,6 +47,60 @@ test('app.build in a bare V8 context applies as it does on Node: the same envelo
   assert.match(onNode.text, /live progress: read "w\/build-status\.json"/);
   const there = await applyOn(bare.createEngine);
   assert.deepEqual(there, onNode);
+});
+
+// The apply's engine modules (engine/build): the run, its body and every part a host composes it from.
+const MOVED = ['apply-body', 'apply-preflight', 'apply-approvals', 'apply-root', 'apply-root-leases', 'apply-create-drivers', 'apply-protected-hookup', 'apply-deps', 'apply-lease-ports', 'changed-only/flow', 'apply-run'];
+const movedEntries = () => ({ index: 'index.js', ...Object.fromEntries(MOVED.map((m) => [m, `build/${m}.js`])) });
+const isModule = (abs, m) => abs.split(/[\\/]/).join('/').endsWith(`/engine/build/${m}.js`);
+
+test('every module the apply moved into the engine loads in a bare V8 context, and exports there what it exports on Node', () => {
+  const { exports } = loadBare(movedEntries(), { transform: asData });
+  for (const m of MOVED) {
+    const onNode = require(`../build/${m}.js`);
+    assert.deepEqual(Object.keys(exports[m]), Object.keys(onNode), m);
+    assert.deepEqual(Object.keys(exports[m]).map((k) => typeof exports[m][k]), Object.keys(onNode).map((k) => typeof onNode[k]), m);
+  }
+});
+
+test('a Node global planted in any moved apply module fails the bare proof', () => {
+  for (const m of MOVED) {
+    const plant = (abs, source) => (isModule(abs, m) ? source.replace("'use strict';", "'use strict'; void process.env;") : asData(abs, source));
+    assert.throws(() => loadBare(movedEntries(), { transform: plant }), /process is not defined/, m);
+  }
+});
+
+// A halt, a refusal and a lease another apply holds: each answered in a bare V8 context exactly as on Node.
+async function pathsOn(createEngine) {
+  const runs = {};
+  const halt = Object.assign(new Error('the build halted at forms'), { code: 'BUILD_HALTED', halt: { step: 'forms' } });
+  const cases = {
+    halt: { build: () => { throw halt; } },
+    refusal: { environment: { preflightAuth: async () => ({ ok: false, error: 'sign in as the maker of this environment' }) } },
+    leaseHeld: { workspace: new Map([['lease', 'another apply']]) },
+  };
+  for (const [name, { build, environment = {}, workspace }] of Object.entries(cases)) {
+    const ports = applyPorts({ ...(build ? { build } : {}), ...(workspace ? { workspace } : {}) });
+    Object.assign(ports.environment, environment);
+    const engine = createEngine({ files: ports.files, environment: ports.environment }, { profile: 'local', capabilities: ['files', 'environment'], services: SERVICES, diagnostics: 'full' });
+    const envelope = JSON.parse(JSON.stringify(await engine.run(request(planSpec()))));
+    runs[name] = { envelope, text: ports.text.join(''), trace: JSON.parse(JSON.stringify(ports.trace)) };
+  }
+  return runs;
+}
+
+test('app.build in a bare V8 context halts, refuses and finds the lease held as it does on Node', async () => {
+  const bare = loadBare(movedEntries(), { transform: asData }).exports.index;
+  const onNode = await pathsOn(nodeEngine.createEngine);
+  assert.equal(onNode.halt.envelope.ok, false);
+  assert.match(JSON.stringify(onNode.halt.envelope.error), /the build halted at forms/);
+  assert.ok(onNode.halt.trace.some(([n]) => n === 'files.appLease.release'), 'a halt lets the lease go');
+  assert.deepEqual(onNode.refusal.envelope.result, { ok: false, payload: { ok: false, error: 'sign in as the maker of this environment' } });
+  assert.ok(!onNode.refusal.trace.some(([n]) => n === 'environment.make'), 'a refused sign-in makes nothing');
+  assert.equal(onNode.leaseHeld.envelope.ok, false);
+  assert.match(JSON.stringify(onNode.leaseHeld.envelope.error), /build-locked/);
+  assert.deepEqual(onNode.leaseHeld.trace.map(([n]) => n), ['files.appLease'], 'a held lease is refused before anything else');
+  assert.deepEqual(await pathsOn(bare.createEngine), onNode);
 });
 
 test('app.build in a bare V8 context: an apply that reaches a Node global fails the proof', async () => {

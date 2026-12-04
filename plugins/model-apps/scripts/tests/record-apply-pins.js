@@ -18,6 +18,7 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const recorder = require('./helpers/route-oracle-recorder.js');
+const { runFolderNormaliser } = require('./helpers/run-folder.js');
 
 const PLUGIN = path.resolve(__dirname, '..', '..');
 const OUT = path.join(__dirname, 'fixtures', 'apply-pins');
@@ -38,6 +39,9 @@ function parseArgs(argv) {
 }
 
 const sha = (text) => recorder.sha256(text);
+// Every captured stream is read with its run's folder as a token, whichever way the run reached it (a temp folder under a short name or
+// a link): the pins hold no machine's path.
+const streams = (r, dir) => { const toRun = runFolderNormaliser(dir); return { stdout: toRun(r.stdout.replace(/\r\n/g, '\n')), stderr: toRun(r.stderr.replace(/\r\n/g, '\n')) }; };
 
 // One run of a sweep scenario, summarised. The header line (it names the commit) and the frame keys are left out of the digest.
 async function sweepOne(name, work) {
@@ -57,7 +61,7 @@ async function sweepOne(name, work) {
     facts: [],
   };
   const run = await recorder.runEntry({ header, mode: 'record', workDir: path.join(work, 'run'), scenarioModule: SCENARIOS, buildRoute: null });
-  const text = recorder.oracleLines(header, run);
+  const text = runFolderNormaliser(work)(recorder.oracleLines(header, run));
   // The SDK's atomic writes of its manifest go through temp files named with 16 random bytes the recorder's seed does not reach
   // (.manifest.json.<ms>.<32 hex>.tmp), and how many of them a run makes depends on timing; the manifest's settled writes stay.
   const lines = text.split('\n').slice(1).filter(Boolean).filter((l) => !/\.[0-9a-f]{32}\.tmp/.test(l)).map((l) => {
@@ -113,7 +117,7 @@ function dispatcher() {
   const out = {};
   for (const [name, args] of Object.entries(cases)) {
     const r = spawnSync(process.execPath, [path.join(PLUGIN, 'scripts', 'modelapps.js'), ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' } });
-    out[name] = { args, status: r.status, signal: r.signal, stdout: r.stdout.replace(/\r\n/g, '\n'), stderr: r.stderr.replace(/\r\n/g, '\n') };
+    out[name] = { args, status: r.status, signal: r.signal, ...streams(r, dir) };
   }
   fs.rmSync(dir, { recursive: true, force: true });
   return out;
@@ -155,8 +159,9 @@ function exportsSection() {
   for (const which of ['retry-then-pass', 'pass-defaults', 'no-retry']) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apply-pins-export-'));
     const r = spawnSync(process.execPath, [path.join(__dirname, 'helpers', 'apply-export-probe.js'), dir, which], { cwd: PLUGIN, encoding: 'utf8', env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' } });
+    const { stdout, stderr } = streams(r, dir);
     fs.rmSync(dir, { recursive: true, force: true });
-    out[which] = r.status === 0 && r.stdout.trim() ? JSON.parse(r.stdout.trim()) : { status: r.status, stderr: r.stderr.slice(0, 400) };
+    out[which] = r.status === 0 && stdout.trim() ? JSON.parse(stdout.trim()) : { status: r.status, stderr: stderr.slice(0, 400) };
   }
   return out;
 }
@@ -175,12 +180,13 @@ async function captures() {
     const work = path.join(root, name);
     const run = await recorder.runEntry({ header, mode: 'replay', workDir: path.join(work, 'run'), preloads: [path.join(__dirname, 'helpers', 'apply-capture-probe.js')], buildRoute: null });
     const same = (text) => (fold.relaxed() ? recorder.foldProvenance(text) : text);
-    // The probe's own sidecar write is the one line it adds (the recorder marks every write); an interrupted run is not listed, as its
+    // The probe's own sidecar writes are the lines it adds (the recorder marks every write); an interrupted run is not listed, as its
     // process is ended before the probe can write anything.
-    const actual = recorder.oracleLines(header, run).split('\n').filter((l) => !l.includes('/apply-captures.json\"')).join('\n');
+    const actual = recorder.oracleLines(header, run).split('\n').filter((l) => !l.includes('/apply-captures.json\"') && !l.includes('/apply-handed.json\"')).join('\n');
     const diff = recorder.diffLines(same(expected), same(actual));
-    const sidecar = path.join(fs.realpathSync.native(path.join(work, 'run')), 'apply-captures.json');
-    out[name] = { passive: diff.length === 0, ...(diff.length ? { diff: diff.slice(0, 6) } : {}), table: fs.existsSync(sidecar) ? JSON.parse(fs.readFileSync(sidecar, 'utf8')) : null };
+    const sidecar = (file) => { const at = path.join(fs.realpathSync.native(path.join(work, 'run')), file); return fs.existsSync(at) ? JSON.parse(runFolderNormaliser(work)(fs.readFileSync(at, 'utf8'))) : null; };
+    // `handed` is a later column of the same table: the function the entry hands on, by identity and arity, at each call that takes one.
+    out[name] = { passive: diff.length === 0, ...(diff.length ? { diff: diff.slice(0, 6) } : {}), table: sidecar('apply-captures.json'), handed: sidecar('apply-handed.json') };
   }
   fs.rmSync(root, { recursive: true, force: true });
   return out;

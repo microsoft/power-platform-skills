@@ -9,9 +9,13 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { runFolderNormaliser } = require('./helpers/run-folder.js');
 
 const PLUGIN = path.resolve(__dirname, '..', '..');
 const FIXTURES = path.join(__dirname, 'fixtures', 'apply-pins');
+// What a run prints names its folder whichever way it reached it (a temp folder under a short name or a link), so every stream is
+// read with that folder as a token, as the recorder reads it.
+const streams = (r, dir) => { const toRun = runFolderNormaliser(dir); return { stdout: toRun(r.stdout.replace(/\r\n/g, '\n')), stderr: toRun(r.stderr.replace(/\r\n/g, '\n')) }; };
 const read = (name) => JSON.parse(fs.readFileSync(path.join(FIXTURES, name), 'utf8'));
 const env = { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' };
 
@@ -25,7 +29,7 @@ test('the dispatcher answers app.build as it did, whatever it is handed', () => 
     fs.writeFileSync(path.join(dir, 'batch.json'), JSON.stringify([['app.build', '--spec', '@no-app.json', '--apply'], ['app.build']]));
     for (const [name, want] of Object.entries(pinned)) {
       const r = spawnSync(process.execPath, [path.join(PLUGIN, 'scripts', 'modelapps.js'), ...want.args], { cwd: dir, encoding: 'utf8', env });
-      assert.deepEqual({ status: r.status, signal: r.signal, stdout: r.stdout.replace(/\r\n/g, '\n'), stderr: r.stderr.replace(/\r\n/g, '\n') },
+      assert.deepEqual({ status: r.status, signal: r.signal, ...streams(r, dir) },
         { status: want.status, signal: want.signal, stdout: want.stdout, stderr: want.stderr }, name);
     }
   } finally {
@@ -39,11 +43,40 @@ test('buildModelApp reads its caller\'s deps, clock and draw in the pinned order
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apply-pins-test-'));
     try {
       const r = spawnSync(process.execPath, [path.join(__dirname, 'helpers', 'apply-export-probe.js'), dir, which], { cwd: PLUGIN, encoding: 'utf8', env });
-      assert.equal(r.status, 0, r.stderr);
-      assert.deepEqual(JSON.parse(r.stdout.trim()), want, which);
+      const { stdout, stderr } = streams(r, dir);
+      assert.equal(r.status, 0, stderr);
+      assert.deepEqual(JSON.parse(stdout.trim()), want, which);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  }
+});
+
+// helpers/apply-selection-probe.js: each call reaches the implementation in place before its argument was read, as the code before the
+// apply moved called it (a call reads its callee first); this answer is that code's. Which function the entry hands on to the
+// changed-only flow and the engine's build deps is pinned with the capture table (record-apply-pins.js `captures`, its `handed` rows).
+test('an apply selects its stderr writer, path.resolve and envelope maker before it reads their argument', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apply-pins-test-'));
+  try {
+    const r = spawnSync(process.execPath, [path.join(__dirname, 'helpers', 'apply-selection-probe.js'), dir], { cwd: PLUGIN, encoding: 'utf8', env });
+    const { stdout, stderr } = streams(r, dir);
+    assert.equal(r.status, 0, stderr);
+    assert.deepEqual(JSON.parse(stdout.trim()), {
+      writer: { tag: 'selected-first', line: '⚠ probe: the identity check was inconclusive\n', receiver: 'stderr' },
+      resolve: { tag: 'selected-first', value: 'probe-app', receiver: 'path' },
+      confinedReader: 'probe-app',
+      stopped: true,
+      appDirReads: 1,
+      envelope: {
+        tag: 'installed-by-read-1',
+        orgIdReadsAtCall: 2,
+        identity: { orgId: 'org-probe', envUrl: 'https://contoso.crm.dynamics.com', appUniqueName: 'contoso_probe', appId: 'app-probe', solutionUniqueName: 'S' },
+        receiver: 'module',
+      },
+      changedOnly: 'full',
+    });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });
 
