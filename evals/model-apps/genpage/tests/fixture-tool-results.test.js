@@ -35,7 +35,7 @@ function recordedProbes() {
     const data = JSON.parse(fs.readFileSync(file, 'utf8'));
     const events = Array.isArray(data) ? data : data.events || [];
     for (const ev of events) {
-      // e.g. "node 'D:/repo/plugins/model-apps/scripts/lib/feature-flags.js' custom-api"
+      // e.g. "node 'D:/repo/plugins/model-apps/scripts/host/feature-flags.js' custom-api"
       //      "node scripts\\lib\\feature-flags.js custom-api"
       const m = /feature-flags\.js['"]?\s+([a-z][a-z0-9-]*)\b/.exec(String(ev.command || ''));
       if (m && typeof ev.result === 'string' && 'exitCode' in ev) out.push({ fixture: dir.name, id: ev.id, flag: m[1], result: ev.result, exitCode: ev.exitCode });

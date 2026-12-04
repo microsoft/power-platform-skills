@@ -2,7 +2,7 @@
 // What a request passes before an operation may touch a port, in this order (create-with-profile.js runs it after the input's shape):
 //   policy     — the mode profile has the operation 'on'; the request keeps every rule the profile has on; every App Spec feature
 //                the request uses is 'on' (contract/request-policy.js decides all three, from the profile's one schema);
-//   rollout    — every rollout flag a used feature names is on (scripts/lib/feature-flags.js and declared-features.js values,
+//   rollout    — every rollout flag a used feature names is on (scripts/host/feature-flags.js and declared-features.js values,
 //                passed in as data by the host; an unknown flag counts as off, as it does there);
 //   capability — the host declared the optional capability it needs (a host without a browser cannot verify in one, whatever the
 //                policy). Declared, not looked up: the host passes the names of the capabilities it supplies as inert metadata

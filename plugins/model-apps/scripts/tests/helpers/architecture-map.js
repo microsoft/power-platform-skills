@@ -39,7 +39,7 @@ const UNCLASSIFIED = 'Not yet classified';
 // Where state lives on disk. Each row names the module that owns it and a literal that module must still
 // contain, so the row fails the drift test when the code moves on.
 const STATE = [
-  { where: '`<app folder>/.maker-workspace/`', what: 'the SDK workspace of one app (its `manifest.json` proves it is one)', module: 'scripts/lib/workspace-paths.js', literal: '.maker-workspace' },
+  { where: '`<app folder>/.maker-workspace/`', what: 'the SDK workspace of one app (its `manifest.json` proves it is one)', module: 'scripts/host/workspace-paths.js', literal: '.maker-workspace' },
   { where: '`.maker-workspace/last-applied.json`', what: 'the spec last applied or downloaded, stamped with its environment and app', module: 'scripts/host/deployed-baseline.js', literal: 'last-applied.json' },
   { where: '`.maker-workspace/apply-snapshot.json`', what: 'the identity-bound snapshot a `--changed-only` apply is gated on, written under `apply-snapshot.lock`', module: 'scripts/lib/apply-snapshot-store.js', literal: 'apply-snapshot.json' },
   { where: '`<dir>/build-status.json`', what: 'a best-effort snapshot of the running build, overwritten each step', module: 'scripts/host/build-journal.js', literal: 'build-status.json' },

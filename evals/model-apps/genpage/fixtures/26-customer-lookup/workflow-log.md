@@ -90,7 +90,7 @@ from the working directory, so file arguments are relative to it.
 - The desired array is empty: no actions.json, and the create passes no `--actions`
 
 ## Phase 4.7 — Page telemetry
-- Command: `node 'D:/repo/plugins/model-apps/scripts/lib/feature-flags.js' custom-telemetry`
+- Command: `node 'D:/repo/plugins/model-apps/scripts/host/feature-flags.js' custom-telemetry`
 - Result: `disabled` → Telemetry: disabled; the page contains no telemetry calls
 
 ## Phase 5a — Plan validation

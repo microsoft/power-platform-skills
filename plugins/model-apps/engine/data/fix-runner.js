@@ -10,7 +10,7 @@
 //      read from WhoAmI. The digest covers the plan and that binding, and an apply needs the same digest back, from the
 //      same organization and user — approving one review never authorizes a different plan, org or person.
 //   3. Everything that holds business data (the plan's before/after values, row names, the filter text, the server's
-//      per-row error text) is written ONLY to files nobody but the current user can read (scripts/lib/private-folder.js, through the `operations` port). What
+//      per-row error text) is written ONLY to files nobody but the current user can read (scripts/host/private-folder.js, through the `operations` port). What
 //      this module returns — and so what the CLI prints — is counts, codes, ids and paths.
 //   4. A durable journal: an entry is written BEFORE a write is sent and another AFTER its result. A send with no
 //      result means the process died while rows may have been written, so the operation refuses to continue and the

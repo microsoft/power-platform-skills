@@ -6,7 +6,7 @@
 //
 // Every run goes through lib/process-runner.js — an absolute executable from PATH, never the working directory, no shell — so a script
 // that falls back to pac starts nothing the rest of the plugin would not.
-const { spawnResultTree } = require('./process-runner.js');
+const { spawnResultTree } = require('../lib/process-runner.js');
 
 // How long ONE pac call may take, as fixed constants — the way check-auth.js bounds its `pac org who` probe with PAC_PROBE_TIMEOUT_MS — so there is
 // nothing to tune and nothing to document beyond these lines. A call that outlasts its budget is stopped and reported as that, never as "pac is not

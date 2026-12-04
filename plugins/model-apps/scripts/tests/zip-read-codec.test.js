@@ -16,7 +16,7 @@ const { runNestedTestRun } = require('./helpers/nested-test-run.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { corpus, outcomeOf } = require('./helpers/archive-corpus.js');
 const { loadBare } = require('./helpers/bare-context.js');
-const shim = require('../lib/zip-read.js');
+const shim = require('../host/zip-read.js');
 const engine = require('../../engine/codec/zip-read.js');
 
 const ROOT = path.join(__dirname, '..', '..');

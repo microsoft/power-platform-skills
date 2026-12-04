@@ -35,7 +35,7 @@ test('the contract closure requires only contract modules and keeps no state a s
 test('the static check bites: the Node wrapper that reads the manifest is refused, and so is a module that caches in a top-level let', () => {
   const wrapper = analyze(path.join(__dirname, '..', 'host', 'app-spec.js')).findings.join('\n');
   assert.match(wrapper, /require\('\.\.\/lib\/plugin-version\.js'\) is not a module of the contract/);
-  const reader = analyze(path.join(__dirname, '..', 'lib', 'plugin-version.js')).findings.join('\n');
+  const reader = analyze(path.join(__dirname, '..', 'host', 'plugin-version.js')).findings.join('\n');
   for (const expected of [/require\('node:fs'\)/, /host global '__dirname'/]) assert.match(reader, expected);
   const dir = makeTempDir('contract-purity-state-');
   const planted = path.join(dir, 'cached.js');

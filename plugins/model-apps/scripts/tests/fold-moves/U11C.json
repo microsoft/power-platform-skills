@@ -83,6 +83,46 @@
     [
       "scripts/lib/page-file-targets.js",
       "scripts/host/page-file-targets.js"
+    ],
+    [
+      "scripts/lib/plugin-version.js",
+      "scripts/host/plugin-version.js"
+    ],
+    [
+      "scripts/lib/private-folder.js",
+      "scripts/host/private-folder.js"
+    ],
+    [
+      "scripts/lib/workspace-paths.js",
+      "scripts/host/workspace-paths.js"
+    ],
+    [
+      "scripts/lib/zip-read.js",
+      "scripts/host/zip-read.js"
+    ],
+    [
+      "scripts/lib/detect-browser.js",
+      "scripts/host/detect-browser.js"
+    ],
+    [
+      "scripts/lib/feature-flags.js",
+      "scripts/host/feature-flags.js"
+    ],
+    [
+      "scripts/lib/host-page-views.js",
+      "scripts/host/host-page-views.js"
+    ],
+    [
+      "scripts/lib/lexer-alone.js",
+      "scripts/host/lexer-alone.js"
+    ],
+    [
+      "scripts/lib/modelapps-hook-utils.js",
+      "scripts/host/modelapps-hook-utils.js"
+    ],
+    [
+      "scripts/lib/pac-fallback.js",
+      "scripts/host/pac-fallback.js"
     ]
   ]
 }

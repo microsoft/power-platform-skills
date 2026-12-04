@@ -84,10 +84,10 @@ Commands run from the working directory; `scripts\` is `${PLUGIN_ROOT}\scripts`.
 - Plan says `No connector bindings.` → Connectors: none; no connectors.json, no --connectors
 
 ## Phase 4.6 — Custom API bindings
-- `node scripts\lib\feature-flags.js custom-api` → disabled; plan body is exactly `No custom API bindings.` → continue with no actions.json
+- `node scripts\host\feature-flags.js custom-api` → disabled; plan body is exactly `No custom API bindings.` → continue with no actions.json
 
 ## Phase 4.7 — Page telemetry
-- `node scripts\lib\feature-flags.js custom-telemetry` → disabled → Telemetry: disabled
+- `node scripts\host\feature-flags.js custom-telemetry` → disabled → Telemetry: disabled
 
 ## Phase 5a — Plan validation
 - 1 page in ## Pages; ### Accounts subsection present in ## Per-Page Specifications

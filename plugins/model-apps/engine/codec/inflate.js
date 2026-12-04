@@ -2,7 +2,7 @@
 // Raw DEFLATE decoding (RFC 1951, https://www.rfc-editor.org/rfc/rfc1951) in plain ECMAScript, for a host that has no zlib.
 //
 // WHY ITS OWN DECODER. The engine reads solution and translation archives, and a host that runs the engine may be a bare
-// JavaScript engine with no Node built-ins. A Node host still supplies zlib through the codec port (scripts/lib/zip-read.js);
+// JavaScript engine with no Node built-ins. A Node host still supplies zlib through the codec port (scripts/host/zip-read.js);
 // this is what every other host uses, and it must answer exactly what zlib answers — the same bytes, and the same refusal
 // with the same words — because a refusal's words reach the maker (`--verify` lists them as the reason a caption is unread).
 // So this follows zlib's own inflate (inflate.c and inftrees.c, https://github.com/madler/zlib) step for step where the

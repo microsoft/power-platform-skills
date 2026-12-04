@@ -1,6 +1,6 @@
 'use strict'; // @test area=engine-core layer=unit kind=golden
 // The characterization of the archive reader: what each archive of tests/helpers/archive-corpus.js inflates to (its length and
-// SHA-256), or the words it is refused with, recorded in golden/zip-read-corpus.json from scripts/lib/zip-read.js as it was
+// SHA-256), or the words it is refused with, recorded in golden/zip-read-corpus.json from scripts/host/zip-read.js as it was
 // before inflating went through a codec. A reader that answers any archive differently fails here.
 // Regenerate intentionally with `UPDATE_GOLDENS=1 node --test scripts/tests/zip-read-corpus.test.js` and review the diff.
 const test = require('node:test');
@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { corpus, outcomeOf } = require('./helpers/archive-corpus.js');
-const { readZipEntry } = require('../lib/zip-read.js');
+const { readZipEntry } = require('../host/zip-read.js');
 
 const GOLDEN = path.join(__dirname, 'golden', 'zip-read-corpus.json');
 const CASES = corpus();

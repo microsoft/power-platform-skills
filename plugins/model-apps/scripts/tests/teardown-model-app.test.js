@@ -471,7 +471,7 @@ function loadTeardownCli({
         },
       };
     }
-    if (id === './lib/workspace-paths.js') {
+    if (id === './host/workspace-paths.js') {
       return {
         WORKSPACE_DIR_NAME: '.maker-workspace',
         checkWorkspaceClearable: (dir) => {

@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
-const libPath = path.join(__dirname, '..', 'lib', 'feature-flags.js');
+const libPath = path.join(__dirname, '..', 'host', 'feature-flags.js');
 // The command line the skills and agents run; lib/feature-flags.js is the module code requires.
 const cliPath = path.join(__dirname, '..', 'feature-flags.js');
 const lib = require(libPath);
@@ -79,7 +79,7 @@ test('feature-flags.js --list shows no custom-api line, and no warning about it,
 const REPO_ROOT = path.join(__dirname, '..', '..', '..', '..');
 const RETIRED_FLAG_ROOTS = ['plugins/model-apps', 'plugins/pcf', 'evals/model-apps', 'evals/pcf'];
 const RETIRED_FLAG_PROBES = {
-  // As a skill, an agent or a recorded run writes it: node "${PLUGIN_ROOT}/scripts/feature-flags.js" <flag> (an older run: scripts/lib/feature-flags.js),
+  // As a skill, an agent or a recorded run writes it: node "${PLUGIN_ROOT}/scripts/feature-flags.js" <flag> (an older run: scripts/host/feature-flags.js),
   // the flag name after the script.
   cli: /feature-flags\.js["'`]?\s+["'`]?custom-api\b/,
   library: /\b(?:isEnabled|envVarName)\(\s*["'`]custom-api["'`]/,
@@ -166,7 +166,7 @@ test('nothing the plugin ships asks for the custom-api flag: no script, hook, ag
   assert.deepEqual(found, []);
   // Every root is read down to its tests, helpers and fixtures: a known file from each is among the files scanned.
   for (const file of [
-    'plugins/model-apps/scripts/list-custom-apis.js', 'plugins/model-apps/scripts/lib/feature-flags.js', 'plugins/model-apps/hooks/hooks.json',
+    'plugins/model-apps/scripts/list-custom-apis.js', 'plugins/model-apps/scripts/host/feature-flags.js', 'plugins/model-apps/hooks/hooks.json',
     'plugins/model-apps/agents/genpage-customapi-builder.md', 'plugins/model-apps/skills/genpage/SKILL.md', 'plugins/model-apps/references/custom-api.md',
     'plugins/model-apps/scripts/tests/list-custom-apis.test.js', 'plugins/model-apps/scripts/tests/helpers/fake-custom-api-preload.js',
     'plugins/pcf/scripts/check-auth.js', 'plugins/pcf/AGENTS.md',
@@ -347,11 +347,11 @@ test('CLI without a flag name exits 2 with usage', () => {
   assert.match(res.stderr, /Usage:/);
 });
 
-// The command line is scripts/feature-flags.js, one call into scripts/lib/feature-flags.js — the Node binding of the engine's flag rules, which
+// The command line is scripts/feature-flags.js, one call into scripts/host/feature-flags.js — the Node binding of the engine's flag rules, which
 // code requires and which holds the command line — and the binding still answers when run itself, because a run that read an older skill or the README may call it by that path. Both
 // give exactly the bytes and exit codes the command line gave before the entry existed: a probe prints `enabled` (0) or `disabled` (1), a call
 // without a flag name prints the constant usage line (2), and --list prints three lines per known flag and exits 0.
-test('the entry scripts/feature-flags.js and the old path scripts/lib/feature-flags.js print the same bytes and exit the same way', () => {
+test('the entry scripts/feature-flags.js and the old path scripts/host/feature-flags.js print the same bytes and exit the same way', () => {
   const env = { ...process.env };
   for (const name of Object.keys(env)) if (name.startsWith('GENPAGE_ENABLE_')) delete env[name];
   const list = describe({ env: {} })

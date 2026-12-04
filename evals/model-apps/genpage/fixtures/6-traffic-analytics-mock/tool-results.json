@@ -48,8 +48,8 @@
     "result": { "ok": true, "action": "verify", "planPath": "D:/work/website-traffic-analytics/genpage-plan.md", "kind": "create", "targets": ["traffic-dashboard.tsx"], "writtenHash": "b6a01df32403a40ffa8e9a39d26e977c51b36e45856cc91891029fef6c110378" },
     "exitCode": 0
   },
-  { "id": "gate-custom-api", "command": "node 'D:/repo/plugins/model-apps/scripts/lib/feature-flags.js' custom-api", "result": "disabled", "exitCode": 1 },
-  { "id": "gate-telemetry", "command": "node 'D:/repo/plugins/model-apps/scripts/lib/feature-flags.js' custom-telemetry", "result": "disabled", "exitCode": 1 },
+  { "id": "gate-custom-api", "command": "node 'D:/repo/plugins/model-apps/scripts/host/feature-flags.js' custom-api", "result": "disabled", "exitCode": 1 },
+  { "id": "gate-telemetry", "command": "node 'D:/repo/plugins/model-apps/scripts/host/feature-flags.js' custom-telemetry", "result": "disabled", "exitCode": 1 },
   {
     "id": "check-page-files",
     "command": "node 'D:/repo/plugins/model-apps/scripts/check-page-files.js' --plan 'D:/work/website-traffic-analytics/genpage-plan.md'",

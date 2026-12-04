@@ -9,7 +9,7 @@
 // helpers/translation-export.js); the others each break one rule.
 const test = require('node:test');
 const assert = require('node:assert');
-const { readZipEntry, ZipReadError } = require('../lib/zip-read.js');
+const { readZipEntry, ZipReadError } = require('../host/zip-read.js');
 const { zipOf, exportZip, crc32 } = require('./helpers/translation-export.js');
 
 const XML = '<?xml version="1.0"?><Workbook>caf\u00e9 \u2014 Pesta\u00f1a Uno</Workbook>';

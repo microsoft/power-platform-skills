@@ -4,7 +4,7 @@
 // `pageViews` keeps them. The readers that take no page (describePageRefLocations, pageRefAdvice, navTargetParity) and PAGEREF_RULE are the engine's as they are.
 const engine = require('../../engine/features/pages/pageref-resolver.js');
 // The readers this process holds, fixed when this module is loaded (lib/host-page-views.js).
-const hostPageViews = require('../lib/host-page-views.js').navigationViews();
+const hostPageViews = require('./host-page-views.js').navigationViews();
 const withHost = (options) => ({ ...(options || {}), pageViews: (options && options.pageViews) || hostPageViews });
 
 module.exports = {

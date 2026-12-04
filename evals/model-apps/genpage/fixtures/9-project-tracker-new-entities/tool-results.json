@@ -256,8 +256,8 @@
     "exitCode": 0,
     "result": { "ok": true, "outputFile": "D:/work/project-tracker/RuntimeTypes.ts", "dataSources": ["cr_project", "cr_milestone"], "detail": "none", "bytes": 14870 }
   },
-  { "id": "gate-custom-api", "command": "node 'D:/repo/plugins/model-apps/scripts/lib/feature-flags.js' custom-api", "exitCode": 1, "result": "disabled" },
-  { "id": "gate-telemetry", "command": "node 'D:/repo/plugins/model-apps/scripts/lib/feature-flags.js' custom-telemetry", "exitCode": 1, "result": "disabled" },
+  { "id": "gate-custom-api", "command": "node 'D:/repo/plugins/model-apps/scripts/host/feature-flags.js' custom-api", "exitCode": 1, "result": "disabled" },
+  { "id": "gate-telemetry", "command": "node 'D:/repo/plugins/model-apps/scripts/host/feature-flags.js' custom-telemetry", "exitCode": 1, "result": "disabled" },
   {
     "id": "page-files",
     "command": "node 'D:/repo/plugins/model-apps/scripts/check-page-files.js' --plan 'D:/work/project-tracker/genpage-plan.md'",

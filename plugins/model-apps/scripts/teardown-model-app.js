@@ -20,7 +20,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { validateAppSpec, migrateAppSpec, usablePluginVersion, comparablePluginVersion } = lazyFunctions(() => require('./host/app-spec.js'));
 const { runTeardown } = lazyFunctions(() => require('./host/sdk-teardown.js'));
-const { checkWorkspaceClearable } = require('./lib/workspace-paths.js');
+const { checkWorkspaceClearable } = require('./host/workspace-paths.js');
 const { processSocket } = require('./host/node-transport.js');
 const { openStandaloneManagedFence, rereadManagedFence } = lazyFunctions(() => require('./host/managed-standalone-fence.js'));
 const { parseArgs, validateFlags, readJsonArg, emitResult } = require('./lib/dataverse-auth.js');

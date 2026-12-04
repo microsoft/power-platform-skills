@@ -4,7 +4,7 @@
 // zlib as the codec: lib/zip-read.js ZLIB_CODEC, and the `utf8` key's module: TextDecoder, as before), so every caller keeps the API it had. What is read, refused and sent once, and why, is said there.
 const { urlPort } = require('./node/ports/url.js');
 const { utf8Port } = require('./node/ports/utf8.js');
-const { ZLIB_CODEC } = require('../lib/zip-read.js');
+const { ZLIB_CODEC } = require('./zip-read.js');
 const { parseTranslationWorkbook, settleCaption, createTranslationLabels, WORKBOOK_ENTRY, LABELS_SHEET, CAPTION_COLUMN } = require('../../engine/verify/translation-labels.js');
 
 const { readTranslationLabels, isTranslationExport } = createTranslationLabels({ url: urlPort(), codec: ZLIB_CODEC, utf8: utf8Port() });

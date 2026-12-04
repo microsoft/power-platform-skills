@@ -81,7 +81,7 @@ function readOnlyPorts(ports) {
 // This plugin's own version: the one fact per process that host/app-spec.js reads too (lib/plugin-version.js pluginVersionOnce), so a
 // run reads the manifest once whichever asks first. Read there rather than through host/app-spec.js: loading the App Spec contract only
 // to read a manifest cost an engine that runs no spec operation ~35 modules it never calls.
-const hostPluginVersion = () => require('../lib/plugin-version.js').pluginVersionOnce();
+const hostPluginVersion = () => require('./plugin-version.js').pluginVersionOnce();
 
 /**
  * The rollout flags, as data: the GenPage flags (feature-flags.js: env var, then the committed file, then off) and the declared
@@ -89,7 +89,7 @@ const hostPluginVersion = () => require('../lib/plugin-version.js').pluginVersio
  * @param {Record<string, string | undefined>} env
  */
 function rolloutFlags(env) {
-  const featureFlags = require('../lib/feature-flags.js');
+  const featureFlags = require('./feature-flags.js');
   const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
   const flags = {};
   for (const name of featureFlags.KNOWN_FLAGS) flags[name] = featureFlags.isEnabled(name, { env });

@@ -224,7 +224,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   read does not carry language 3082), the spec declares label: "Resumen" in language 3082`); a label map is compared the same way, language
   by language, and the languages the read carries stay compared from the read (`verifySpec`'s `carriedLanguages`). **What the export cannot
   settle stays unverified, as it was before verify read exports, and never passes:** it fails or is not readable with certainty (an
-  HTTP error, an answer that holds no archive, an archive or a workbook that is damaged or is not the platform's — `lib/zip-read.js` reads
+  HTTP error, an answer that holds no archive, an archive or a workbook that is damaged or is not the platform's — `host/zip-read.js` reads
   the archive and `engine/codec/strict-xml.js` the workbook, both strict and dependency-free, and a row or cell they do not recognise makes the
   WHOLE export unreadable, never a skipped row: every element and attribute of the `Localized Labels` sheet must be one the platform writes,
   where it writes it — a prefixed or unknown element, a namespace declaration, a Number-typed caption, a workbook nested deeper than the
@@ -4287,7 +4287,7 @@ references/                    ← Shared reference docs
   verified-icons.txt           ← ~5000 Fluent UI icon names; Grep-validated by page-builder
 samples/                       ← Example .tsx files (13 samples) plus app-builder spec samples
 scripts/
-  launch-playwright-mcp.js     ← Playwright MCP server launcher (fullscreen; uses lib/detect-browser.js)
+  launch-playwright-mcp.js     ← Playwright MCP server launcher (fullscreen; uses host/detect-browser.js)
   playwright-mcp-fullscreen.config.json ← Fullscreen browser config for the launcher
   regenerate-verified-icons.js ← Regenerates references/verified-icons.txt from npm
   check-auth.js                ← Pre-flight: az present + logged in, pac identity, WhoAmI, one `solutions` read that tells an identity with no security role (`no_customization_role`), identity match (the az probes, the token read + WhoAmI and pac overlap; the verdict order is fixed); a CLI too slow to answer is `az_timeout`/`pac_timeout`
@@ -4437,7 +4437,7 @@ engine/                        ← the engine: the modules that run without Node
   codec/publish-xml.js         ← the plugin's OWN publishes (`postPublishXml(dataverse, parameterXml)`: the tables `table-publish.js` publishes by name, and the app `app-components.js` publishes after pinning its tables) — the one place they are sent, once each: a publish SQL rolled back as a deadlock victim is re-sent by the HTTP client (1 s / 2 s / 4 s, four sends at most), the one layer that re-sends a deadlock
   codec/strict-xml.js          ← `readXmlElements(xml, wanted, { spans?, maxDepth?, elementOnly? })`: ONE strict reader of ONE XML document, in one pass, no dependency — comments, CDATA sections, processing instructions and attribute values are data, never elements; anything that is not exactly one well-formed document (or that the SDK's own xmldom would read differently) is `{ ok:false, detail }` with no element at all. `maxDepth` refuses a document nested deeper than the caller allows (each answered element carries its ancestors' names, so depth costs its square; the paths are built only once the document has been read to its end, so a document that is refused costs time in proportion to its length), `elementOnly(name)` refuses text, CDATA, comments and instructions directly inside the elements it names; without them nothing changes. With `spans`, each element also says where it is in the text (`start`, `end`), for `formxml-layers.js`. `tests/strict-xml-oracle.test.js` holds it to xmldom over a generated corpus
   contract/artifact-intent.js  ← pure App Spec → canonical SDK intent compiler (new form topology; no SDK calls)
-  contract/feature-flags.js    ← the feature flags' catalog, precedence (an environment override, then the committed file, then OFF) and file checks, with no Node in it: the environment and the flag file are the ports its caller hands in (`lib/feature-flags.js` hands Node's)
+  contract/feature-flags.js    ← the feature flags' catalog, precedence (an environment override, then the committed file, then OFF) and file checks, with no Node in it: the environment and the flag file are the ports its caller hands in (`host/feature-flags.js` hands Node's)
   contract/interaction-mode.js ← the interaction-mode rule with no Node in it: the environment and the terminal facts it decides from are handed in (`lib/interaction-mode.js` hands Node's)
   contract/managed-restore-report.js ← pure: the managed download's fixed omission reasons, `omission` and `subtractRestored` (the store fingerprint stays in `lib/managed-restore-report.js`; the membership check is `engine/managed/managed-restore-report.js`)
   contract/odata-guid.js       ← `odataGuid`: an id's braces dropped before it goes into a request (`lib/ai-app-settings.js` re-exports it)
@@ -4665,7 +4665,7 @@ What the skills ran through `pac model genpage` — the listing, the download, t
 
 Unreleased functionality can ship behind committed, **default-OFF** feature flags while
 dependencies roll out. OFF stops new discovery/authoring; unrelated edits preserve
-existing page bindings, not silently clear them. The mechanism lives in `engine/contract/feature-flags.js` (the rules), `scripts/lib/feature-flags.js` (their Node binding) and `scripts/feature-flags.js` (the command line), with the committed
+existing page bindings, not silently clear them. The mechanism lives in `engine/contract/feature-flags.js` (the rules), `scripts/host/feature-flags.js` (their Node binding) and `scripts/feature-flags.js` (the command line), with the committed
 values in `feature-flags.json` at the plugin root.
 
 **A flag is flipped to `true` FIRST and removed in a LATER change, not both at once.**
@@ -5620,7 +5620,7 @@ non-blocking by design (exit 1), so hook bugs do not break `/genpage` or
 
 - **PostToolUse(Skill)** — `run-skill-posttool-validation.js` runs a skill's
   `skills/<skill>/scripts/validate*.js` when present. Tracked skills are discovered
-  from `skills/*/SKILL.md` by `scripts/lib/modelapps-hook-utils.js`, so both
+  from `skills/*/SKILL.md` by `scripts/host/modelapps-hook-utils.js`, so both
   `/genpage` and `/app-builder` are tracked automatically (the telemetry control
   skill is excluded from tracking).
 - **PostToolUse(Write|Edit|MultiEdit)** — `validate-icon-imports.js` validates
@@ -6679,7 +6679,7 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
   over the real client with a paged fake Dataverse.
 - **Connections, connector metadata and deployment settings come from the SDK, with `pac` behind them only where
   the SDK refuses** (`scripts/list-connections.js`, `connector.js`, `solution-settings.js`; `host/sdk-first.js`,
-  `lib/power-apps-service-client.js`, `lib/pac-fallback.js`).
+  `lib/power-apps-service-client.js`, `host/pac-fallback.js`).
   - **The rule** (`host/sdk-first.js`). The script asks the SDK. It asks `pac` the same question only when the SDK
     refuses with a code that says *this route does not serve this environment, cloud or input*, and the output
     says that it did (`connectionsSource` / `connectionsFallback`, `source` / `fallback`). Any other failure is the
@@ -6883,7 +6883,7 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
       <url>:` line — rebuilt from the error's `statusCode` and `url` (`sdkLead`), never recognised from how a text begins:
       a job log, `pac` or a warning that begins like it is just text. A text of more than 1 MiB is withheld, not cut.
     - *Another party's text is sanitized once, and the plugin's own words are not.* `pac`'s text is sanitized where it
-      is read (`lib/pac-fallback.js`, through its `redact` option); the sentence the plugin writes around it — the command, its exit status, how a
+      is read (`host/pac-fallback.js`, through its `redact` option); the sentence the plugin writes around it — the command, its exit status, how a
       timeout ended — is not looked at again (`COMPOSED_MESSAGE`). The same holds for the plugin's "got no answer"
       sentence for a long action (the transport's own words in it are sanitized where they are read; the SDK keeps the
       error the client threw as the `cause` of its own, and the sentence is recognised by that object together with an
@@ -7002,7 +7002,7 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
     the order of the read and the wait for each kind), `import-job-proof.test.js` (the rule),
     `solution-settings-real-bundle.test.js` (the real SDK and client over a fake platform that refuses chosen sends and
     keeps a count of what it took) and in a child process (`instantWaits` in the preload).
-  - **`pac`'s time limit** (`lib/pac-fallback.js`): two fixed constants, in the way `PAC_PROBE_TIMEOUT_MS` bounds
+  - **`pac`'s time limit** (`host/pac-fallback.js`): two fixed constants, in the way `PAC_PROBE_TIMEOUT_MS` bounds
     `check-auth.js`'s `pac org who` — there is no environment variable to tune them — applied through
     `lib/process-runner.js`. `PAC_READ_TIMEOUT_MS` (3 minutes) bounds a read: the connection list, a connector's
     definition, the settings template of a zip — a cold start of pac's .NET runtime (about 7 s on Windows, more on
@@ -7035,7 +7035,7 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
     and `pac`'s own words about them, which are printed, with no sanitizer that knows them. So `pac` is given a private
     COPY of those bytes (byte order mark and line ends included) in a folder of the run's own. The copy holds the values
     the maker filled in, and the folder is in the temp directory, whose permissions everything inside it inherits — so it
-    is made PRIVATE before a byte is written, and what was set is read back (`lib/private-folder.js`). On Windows the
+    is made PRIVATE before a byte is written, and what was set is read back (`host/private-folder.js`). On Windows the
     folder's access list is replaced by ONE entry, full control for the current user by SID (`whoami /user /fo csv /nh`;
     then `icacls <dir> /reset`, `/inheritance:r` and `/grant:r *<SID>:(OI)(CI)F` — three steps, because a folder made in
     a user's temp folder can hold SYSTEM, Administrators and the user as entries of its OWN, which `/inheritance:r` alone

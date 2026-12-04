@@ -1,7 +1,7 @@
 "use strict";
 
 // The PostToolUse validator hook resolves the plugin root from its own directory
-// (hooks/ -> scripts/lib/modelapps-hook-utils.js -> skills/). Spawning the checked-in
+// (hooks/ -> scripts/host/modelapps-hook-utils.js -> skills/). Spawning the checked-in
 // hook would discover the real skills tree, which has no synthetic validators. Stage
 // a temp plugin that contains a byte copy of the real hook plus synthetic skills.
 
@@ -39,7 +39,7 @@ function stagePlugin() {
   fs.mkdirSync(path.join(root, "scripts", "lib"), { recursive: true });
   copy(REAL_HOOK, path.join(root, "hooks", "run-skill-posttool-validation.js"));
   copy(
-    path.join(PLUGIN_ROOT, "scripts", "lib", "modelapps-hook-utils.js"),
+    path.join(PLUGIN_ROOT, "scripts", "host", "modelapps-hook-utils.js"),
     path.join(root, "scripts", "lib", "modelapps-hook-utils.js")
   );
   copy(

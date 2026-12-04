@@ -1,6 +1,6 @@
 'use strict';
 // A corpus of ZIP archives for the characterization of the archive reader (scripts/tests/zip-read-corpus.test.js): what each
-// entry inflates to, or the words each archive is refused with, must stay what scripts/lib/zip-read.js answered before the
+// entry inflates to, or the words each archive is refused with, must stay what scripts/host/zip-read.js answered before the
 // reader took a codec — with Node's zlib, with the pure inflate of engine/codec, and in a bare JavaScript context.
 //
 // Every archive whose ANSWER could depend on how a deflate encoder lays its bits out is built here, bit by bit, from a list

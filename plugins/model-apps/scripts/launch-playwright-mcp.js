@@ -7,7 +7,7 @@
 
 const os = require('os');
 const path = require('path');
-const { detectBrowser } = require('./lib/detect-browser');
+const { detectBrowser } = require('./host/detect-browser');
 // npx is a batch shim on Windows; the runner starts it without a shell (see lib/process-runner.js).
 const { spawnProcess } = require('./lib/process-runner');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
