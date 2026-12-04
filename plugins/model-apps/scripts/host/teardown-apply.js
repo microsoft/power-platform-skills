@@ -31,7 +31,7 @@ const { createNodeCancel } = require('./node/cancel.js');
 const { createNodeUrl } = require('./node/url.js');
 const { UNREACHABLE_DEADLINE_MS } = require('./node/http.js');
 const { createTeardownRoot } = require('../../engine/gates/teardown-root.js');
-const { createUnreadableStoreBarrier } = require('../lib/managed-standalone-fence.js');
+const { createUnreadableStoreBarrier } = require('./managed-standalone-fence.js');
 const { dataverseOrigin, getAuthToken, tokenFailureKind } = require('../lib/dataverse-auth.js');
 
 // The 'engine' credential shape needs a tokens port; this one answers no token, because the write root's run signs each send with

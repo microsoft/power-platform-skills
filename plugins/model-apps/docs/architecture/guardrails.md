@@ -88,7 +88,7 @@ lines is recorded by `--lower`; a longer one fails.
 
 For each Markdown file under `skills/`, `references/` and `agents/`: how many distinct `scripts/*.js`
 entry scripts it names (`scripts/build-model-app.js`, or `build-model-app.js` on its own; a library path
-such as `lib/verify-spec.js` does not count). Every name is a contract between prose and a command line.
+such as `host/verify-spec.js` does not count). Every name is a contract between prose and a command line.
 A new document that names an entry script fails.
 
 ### leaf-aliases

@@ -395,7 +395,7 @@ test('from main(), a rerun whose reclaimed activation mark is refused because an
 });
 
 test('on the engine route an advisory verify that cannot run is a warning: the build reached from the real entry still succeeds, its writes made', async (t) => {
-  const realVerifySpec = require('../lib/verify-spec.js');
+  const realVerifySpec = require('../host/verify-spec.js');
   const failing = { ...realVerifySpec, verifySpec: async () => { throw new Error('the verify read failed'); } };
   const r = await mainRun(t, declaredSpec(), { argv: [...PUBLISH, '--verify'], modules: { './lib/verify-spec.js': failing } });
   ok(r);
@@ -684,7 +684,7 @@ test('on the engine route a fast changed-only page apply whose verify fails exit
   const folder = appFolder(spec);
   writePage(folder, 'Kitchen');
   const orgOf = org.makeOrg();
-  const verifyModule = require('../lib/verify-spec.js');
+  const verifyModule = require('../host/verify-spec.js');
   const failing = { on: false, calls: 0 };
   const modules = { './lib/verify-spec.js': { ...verifyModule, verifySpec: async (...args) => {
     if (!failing.on) return verifyModule.verifySpec(...args);

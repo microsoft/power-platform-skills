@@ -9,7 +9,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const { pageFileProblems, pageFilesFromPlan, pagesTables } = require('../lib/page-file-targets.js');
+const { pageFileProblems, pageFilesFromPlan, pagesTables } = require('../host/page-file-targets.js');
 const { checkPageFiles } = require('../check-page-files.js');
 
 const SCRIPT = path.join(__dirname, '..', 'check-page-files.js');

@@ -24,7 +24,7 @@ const { validateAppSpec } = require('../host/app-spec.js');
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { bpfDef, bpfFilter, runSdkBuild: runSdkBuildInPlace, planFor, PHASES } = require('../host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
-const { verifySpec } = require('../lib/verify-spec.js');
+const { verifySpec } = require('../host/verify-spec.js');
 const { planTeardown, KIND_HANDLERS } = require('../host/sdk-teardown.js');
 const { PHASES: STAGE_PHASES, STAGES } = require('../../engine/support/stages.js');
 

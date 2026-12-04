@@ -27,7 +27,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { pagesTables } = require('./lib/page-file-targets.js');
+const { pagesTables } = require('./host/page-file-targets.js');
 const { sha256 } = require('../engine/support/hash.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 

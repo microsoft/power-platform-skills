@@ -24,7 +24,7 @@ const { findExistingTable, provisionDataModel, BuildHalt } = require('../host/en
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { runSdkBuild: runSdkBuildInPlace, annotateLivePlan, planFor } = require('../host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
-const { verifySpec } = require('../lib/verify-spec.js');
+const { verifySpec } = require('../host/verify-spec.js');
 const { readerFor } = require('../verify-model-app.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 

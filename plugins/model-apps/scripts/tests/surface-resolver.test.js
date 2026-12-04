@@ -116,7 +116,7 @@ test('spec-lint stays silent when every surface resolves', () => {
 // --- verifySpec job-surface rollup ---------------------------------------------------------------
 // A PURE rollup over checks already computed: it translates a technical failure ("view X missing")
 // into the business impact it caused ("Technician cannot Complete work orders").
-const { verifySpec } = require('../lib/verify-spec.js');
+const { verifySpec } = require('../host/verify-spec.js');
 
 const reader = (present) => ({
   findTable: async () => ({ LogicalName: 'new_workorder' }),

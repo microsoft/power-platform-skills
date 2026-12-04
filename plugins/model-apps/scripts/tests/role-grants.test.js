@@ -385,7 +385,7 @@ test('roleGrants: an SDK apply failure HALTS and surfaces the SDK message', asyn
 // that already existed and still exists whether or not the privileges landed — so without a privilege
 // read, a grant that silently failed verifies clean.
 
-const { verifySpec } = require('../lib/verify-spec.js');
+const { verifySpec } = require('../host/verify-spec.js');
 
 const ORDER_PRIVS = [
   { Name: 'prvReadcontoso_order', PrivilegeId: 'ord-read', PrivilegeType: 'Read' },

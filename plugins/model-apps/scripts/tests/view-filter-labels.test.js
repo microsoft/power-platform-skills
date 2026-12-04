@@ -38,7 +38,7 @@ const {
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { runSdkBuild: runSdkBuildInPlace, viewDef, annotateLivePlan, planFor, BuildHalt } = require('../host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
-const { verifySpec } = require('../lib/verify-spec.js');
+const { verifySpec } = require('../host/verify-spec.js');
 const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 const { isTransientHalt, buildModelApp: buildModelAppInPlace } = require('./helpers/build-host-for-test.js');

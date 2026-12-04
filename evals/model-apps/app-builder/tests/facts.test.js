@@ -98,7 +98,7 @@ test('verification exceptions fail the eval rather than skip', async () => {
   // Isolate the injected plugin export in a child process: a scorer failure must also reach the
   // runner's exit code, without altering the production module or another test's require cache.
   const runner = path.join(__dirname, '..', 'run-app-builder.js');
-  const verifierPath = path.join(__dirname, '..', '..', '..', '..', 'plugins', 'model-apps', 'scripts', 'lib', 'verify-spec.js');
+  const verifierPath = path.join(__dirname, '..', '..', '..', '..', 'plugins', 'model-apps', 'scripts', 'host', 'verify-spec.js');
   const child = spawnSync(process.execPath, ['-e', `
     require(${JSON.stringify(verifierPath)}).verifySpec = async () => { throw new Error('verifier regression'); };
     process.argv = [process.execPath, ${JSON.stringify(runner)}, '--eval', '6'];

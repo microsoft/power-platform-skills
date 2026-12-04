@@ -20,7 +20,7 @@ const path = require('node:path');
 
 const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
 const ai = require('../../engine/features/forms/artifact-intent.js');
-const { verifySpec } = require('../lib/verify-spec.js');
+const { verifySpec } = require('../host/verify-spec.js');
 
 const META = { new_ticket: { new_name: 'String', new_notes: 'Memo', new_code: 'String', new_area: 'String', new_customerid: 'Lookup' } };
 const NOTES_CLASS_ID = '06375649-C143-495E-A496-C962E5B4488E';

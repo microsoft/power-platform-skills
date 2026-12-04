@@ -11,7 +11,7 @@
 const { nodePorts } = require('./node/ports.js');
 const { waitPort } = require('./node/ports/wait.js');
 const { guardedDeletesOf } = require('../../engine/compat/push-result.js');
-const { openStandaloneManagedFence } = require('../lib/managed-standalone-fence.js');
+const { openStandaloneManagedFence } = require('./managed-standalone-fence.js');
 const { planTeardown, odataStr, deleteStep, createTeardownApply } = require('../../engine/teardown/apply.js');
 const { createTeardownRun } = require('../../engine/teardown/run.js');
 

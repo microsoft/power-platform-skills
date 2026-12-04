@@ -18,7 +18,7 @@ const { createAzHttpClient } = require('./lib/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { findingOf } = require('../engine/support/readonly-operations.js');
-const runner = require('./lib/data-fix-runner.js');
+const runner = require('./host/data-fix-runner.js');
 // The engine's host is loaded when a verb runs, not for --help or a refused flag (the entry scripts' lazy-loading rule).
 const { lazyFunctions } = require('../engine/support/lazy-functions.js');
 const { runDataFixOnEngine, dataFixInput } = lazyFunctions(() => require('./host/data-fix-run.js'));

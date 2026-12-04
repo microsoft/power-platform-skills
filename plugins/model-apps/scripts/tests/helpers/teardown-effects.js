@@ -31,7 +31,7 @@ const { tokenize } = require('./architecture.js');
 
 // The modules the runner's files import whose functions read or write the environment or the workspace, by their path in the plugin.
 const EFFECT_MODULES = [
-  'engine/state/page-ownership-records.js', 'scripts/lib/page-ownership-records.js', 'engine/features/forms/page-reference-guard.js', 'engine/features/app/app-sitemap-dangling.js', 'scripts/lib/managed-standalone-fence.js',
+  'engine/state/page-ownership-records.js', 'scripts/lib/page-ownership-records.js', 'engine/features/forms/page-reference-guard.js', 'engine/features/app/app-sitemap-dangling.js', 'scripts/host/managed-standalone-fence.js',
   'engine/teardown/reset-publishes.js', 'engine/teardown/page-preview.js',
   'engine/managed/app-components.js', 'engine/features/app/sitemap-pages.js', 'engine/features/dashboards/dashboard-lookup.js',
   'engine/features/forms/form-lookup.js', 'engine/managed/systemform-published.js', 'engine/features/security/role-lookup.js',

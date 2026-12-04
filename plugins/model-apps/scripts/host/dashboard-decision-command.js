@@ -4,8 +4,8 @@
 // (dashboard-create-journal.js parseDashboardDecision) and handed to no other --authorize family. The invocation records it under the app's
 // build lease and STOPS: main() calls this before the auth check, the language read, the SDK and completion telemetry, so neither an accepted
 // nor a refused key makes a network request. The next build does the proof.
-const { withAppBuildLease, isBuildLeaseActive } = require('./app-operation-lease.js');
-const { parseDashboardDecision, applyDashboardDecision } = require('./dashboard-create-journal.js');
+const { withAppBuildLease, isBuildLeaseActive } = require('../lib/app-operation-lease.js');
+const { parseDashboardDecision, applyDashboardDecision } = require('../lib/dashboard-create-journal.js');
 
 /** Answers null when no dashboard key was given (the build goes on), else { ok, message } once the decision is recorded or refused. */
 async function recordDashboardDecision(argv, { apply, workspaceDir, env, appUniqueName, solutionUniqueName, warn }) {

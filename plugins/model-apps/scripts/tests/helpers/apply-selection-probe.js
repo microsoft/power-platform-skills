@@ -36,7 +36,7 @@ require('../../host/entity-provision.js').resolveAuthoringLanguage = async () =>
 require('../../host/deployed-baseline.js').confinedReader = (dir) => { out.confinedReader = path.relative(workDir, dir); throw STOP; };
 
 const entry = require('../../build-model-app.js');
-const flow = require('../../lib/changed-only-flow.js');
+const flow = require('../../host/changed-only-flow.js');
 const snap = require('../../lib/apply-snapshot.js');
 
 async function writerAndResolve() {

@@ -15,7 +15,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
 const { runSdkBuild } = require('../host/sdk-build.js');
-const { verifySpec } = require('../lib/verify-spec.js');
+const { verifySpec } = require('../host/verify-spec.js');
 const { readerFor } = require('../verify-model-app.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 

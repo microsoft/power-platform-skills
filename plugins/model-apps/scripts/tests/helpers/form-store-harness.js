@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../../lib/sdk-bundle.js');
-const { verifySpec } = require('../../lib/verify-spec.js');
+const { verifySpec } = require('../../host/verify-spec.js');
 const { readerFor } = require('../../verify-model-app.js');
 const { EXPORT_PATH } = require('./translation-export.js');
 

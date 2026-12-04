@@ -8,17 +8,17 @@
 // name, in the order they had, so the shape a caller of this path reads is the one it always was.
 // Required in the order the module required them before its rules moved, so a command loads every module where it always did
 // (sdk-build-entry.test.js): the engine modules required bare here are the rules' own, loaded first only for their place.
-const { annotateContentHashes } = require('../host/content-hash.js');
+const { annotateContentHashes } = require('./content-hash.js');
 require('../../engine/build/changed-only/classify.js');
-const snap = require('./apply-snapshot.js');
-const store = require('./apply-snapshot-store.js');
+const snap = require('../lib/apply-snapshot.js');
+const store = require('../lib/apply-snapshot-store.js');
 require('../../engine/build/changed-only/snapshot-index.js');
 require('../../engine/support/own-keys.js');
 require('../../engine/contract/odata.js');
-const { withAppBuildLease, applyWorkspaceOf } = require('./app-operation-lease.js');
+const { withAppBuildLease, applyWorkspaceOf } = require('../lib/app-operation-lease.js');
 require('../../engine/contract/app-unique-name.js');
 require('../../engine/contract/command-state-contract.js');
-const { assertConfigurationCreatesClear } = require('./configuration-create-guard.js');
+const { assertConfigurationCreatesClear } = require('../lib/configuration-create-guard.js');
 const { createChangedOnlyFlow, PROTECTED_CONFIGURATION_FULL, COMMAND_STATES_FULL } = require('../../engine/build/changed-only/flow.js');
 
 const {

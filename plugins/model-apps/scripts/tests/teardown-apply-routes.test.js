@@ -893,7 +893,7 @@ describe('named cases', () => {
     const denied = (name) => () => { opened.push(name); throw new Error(`${name} was called for a refused teardown`); };
     const fences = [];
     const found = new Map();
-    const realFence = require('../lib/managed-standalone-fence.js');
+    const realFence = require('../host/managed-standalone-fence.js');
     const engine = await teardownOn({
       around: async (env, go) => {
         writeReceipt(env.workspaceDir);

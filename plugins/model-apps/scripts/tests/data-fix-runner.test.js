@@ -15,7 +15,7 @@ const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
-const runner = require('../lib/data-fix-runner.js');
+const runner = require('../host/data-fix-runner.js');
 const { withAppBuildLease, applyWorkspaceOf } = require('../lib/app-operation-lease.js');
 const { ORIGIN, SENTINEL, USER, ORG, json, createDataFixOrg } = require('./helpers/data-fix-org.js');
 

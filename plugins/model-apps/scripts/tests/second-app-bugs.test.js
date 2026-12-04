@@ -10,7 +10,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 
 const { validateAppSpec } = require('../host/app-spec.js');
-const { verifySpec } = require('../lib/verify-spec.js');
+const { verifySpec } = require('../host/verify-spec.js');
 
 // --- AB#6689110: a requested row summary must not verify clean when it does not exist ------------
 

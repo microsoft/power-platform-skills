@@ -24,7 +24,7 @@
 // which is the safe side for a check whose job is to keep two names from becoming one file.
 //
 // confinePortableName: may this name be written as a file on any host? It is the LEXICAL half of today's file-name policy,
-// scripts/lib/page-file-targets.js's pageFileProblems (which stays where it is), as pure code, with the same reasons in the same order:
+// scripts/host/page-file-targets.js's pageFileProblems (which stays where it is), as pure code, with the same reasons in the same order:
 //   empty        ''
 //   absolute     '/a', '\\a', '\\\\server\\a', 'C:/a', 'C:\\a', and the drive-relative 'C:a', which on Windows resolves against that drive's
 //                current folder, anywhere on the machine

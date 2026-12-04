@@ -51,7 +51,7 @@ const { openJournal } = lazyFunctions(() => require('./host/build-journal.js'));
 const { assertSafeOutputDir, writeFileSafe, assertBuildWorkspace } = require('./lib/safe-fs.js');
 const { annotateContentHashes, appSourceFileErrors } = lazyFunctions(() => require('./host/content-hash.js'));
 const { baselinePath, confinedReader, writeBaseline, readBaseline, baselineForBuild } = lazyFunctions(() => require('./host/deployed-baseline.js'));
-const { runChangedOnlyApply, resolveLiveIdentity } = lazyFunctions(() => require('./lib/changed-only-flow.js')); const protectedConfigurationFull = () => require('./lib/changed-only-flow.js').PROTECTED_CONFIGURATION_FULL;
+const { runChangedOnlyApply, resolveLiveIdentity } = lazyFunctions(() => require('./host/changed-only-flow.js')); const protectedConfigurationFull = () => require('./host/changed-only-flow.js').PROTECTED_CONFIGURATION_FULL;
 const applySnapshotStore = require('./lib/apply-snapshot-store.js');
 // Unattended-mode detection lives in one module so /app-builder and /genpage cannot drift apart
 // on what "unattended" means. Re-exported from here because callers and tests already import it
@@ -61,7 +61,7 @@ const { envTruthy } = require('./lib/interaction-mode.js');
 // deployed, so a silent partial build surfaces in the same run instead of only on a separate manual
 // `verify-model-app.js` pass. Reuses the read-only reconcile core + the SDK reader (DRY — same code the
 // standalone verifier runs). The sibling CLI is safe to require (it has a `require.main` guard).
-const { verifySpec } = lazyFunctions(() => require('./lib/verify-spec.js'));
+const { verifySpec } = lazyFunctions(() => require('./host/verify-spec.js'));
 const { readerFor } = require('./verify-model-app.js');
 const { makeGenpageSdk } = lazyFunctions(() => require('./lib/genpage-sdk.js'));
 const { engineBuildDeps } = require('./host/engine-build-deps.js');
@@ -314,7 +314,7 @@ async function main() {
   const specPath = path.resolve(specArg.startsWith('@') ? specArg.slice(1) : specArg);
   const spec = migrateAppSpec(readJsonArg('@' + specPath));
   const workspaceDir = flags.workspace || path.join(path.dirname(specPath), '.maker-workspace');
-  const decided = await require('./lib/dashboard-decision-command.js').recordDashboardDecision(argv, { apply: flags.apply === true, workspaceDir, env, appUniqueName: appUniqueName(spec), solutionUniqueName: spec.solution && spec.solution.uniqueName, warn: (m) => process.stderr.write(`⚠ ${m}\n`) }); if (decided) return emitResult(decided.ok, decided.ok ? { ok: true, message: decided.message } : new Error(`✗ ${decided.message}`)); // a dashboard key: record it, then stop
+  const decided = await require('./host/dashboard-decision-command.js').recordDashboardDecision(argv, { apply: flags.apply === true, workspaceDir, env, appUniqueName: appUniqueName(spec), solutionUniqueName: spec.solution && spec.solution.uniqueName, warn: (m) => process.stderr.write(`⚠ ${m}\n`) }); if (decided) return emitResult(decided.ok, decided.ok ? { ok: true, message: decided.message } : new Error(`✗ ${decided.message}`)); // a dashboard key: record it, then stop
   const authorization = authorizationKeys(argv, spec);
   if (authorization.error) {
     makeWritesBlocking(process.stdout, process.stderr);

@@ -421,7 +421,7 @@ test('a barrier that withholds everything reads each publish structurally and wi
 });
 
 test('a barrier that withholds everything reads a batch only whole and within bounds: an unclosed batch, a change set inside a change set, a PublishAllXml by a Content-ID reference, past the text or part bound are refused with zero attempts; a mixed-line-end change set of writes that publish nothing, and a publish that names nothing, are sent', async () => {
-  const { MAX_BATCH_TEXT, MAX_BATCH_PARTS } = require('../../scripts/lib/withhold-all-batch.js');
+  const { MAX_BATCH_TEXT, MAX_BATCH_PARTS } = require('../../scripts/host/withhold-all-batch.js');
   const w = world({ barrier: createWithholdAllBarrier(WITHHELD) });
   const CS = 'changeset_0c0c0c0c-0000-4000-8000-000000000002';
   const patch = (n) => [`PATCH ${API}/savedqueries(11111111-1111-4111-8111-11111111111${n % 10}) HTTP/1.1`, 'Content-Type: application/json', '', '{"layoutxml":"<grid/>"}'];
@@ -468,7 +468,7 @@ test('a barrier that withholds everything reads a batch only whole and within bo
 // MAX_XML_ELEMENTS), so its work is bounded by that count: one past the bound, alone or summed over a batch's parts, is
 // refused unsent; at the bound it is read.
 test('a barrier that withholds everything walks at most its element bound per screen: a publish of one element more, alone or summed over a batch\'s parts, is refused with zero attempts; at the bound it is read and sent', async () => {
-  const { MAX_XML_ELEMENTS } = require('../../scripts/lib/withhold-all-batch.js');
+  const { MAX_XML_ELEMENTS } = require('../../scripts/host/withhold-all-batch.js');
   const w = world({ barrier: createWithholdAllBarrier(WITHHELD) });
   const post = (xml) => [`POST ${API}/PublishXml HTTP/1.1`, 'Content-Type: application/json', '', JSON.stringify({ ParameterXml: xml })];
   // A document of `n` elements that publishes nothing: the root and n - 1 empty containers.
@@ -498,7 +498,7 @@ test('a barrier that withholds everything walks at most its element bound per sc
 test('a barrier that withholds everything stops reading a nested publish at its fourth level: the strict reader refuses it there, not after reading it whole', () => {
   const strict = require.cache[require.resolve('../codec/strict-xml.js')];
   // The screen's own module too, kept apart from its Node binding: it holds the reference to publish-request.js the spy replaces.
-  const fresh = [require.resolve('../gates/publish-request.js'), require.resolve('../gates/withhold-all-batch.js'), require.resolve('../../scripts/lib/withhold-all-batch.js')];
+  const fresh = [require.resolve('../gates/publish-request.js'), require.resolve('../gates/withhold-all-batch.js'), require.resolve('../../scripts/host/withhold-all-batch.js')];
   const kept = fresh.map((p) => require.cache[p]);
   const real = strict.exports;
   const reads = [];
@@ -506,7 +506,7 @@ test('a barrier that withholds everything stops reading a nested publish at its 
   try {
     strict.exports = { ...real, readXmlElements: (...args) => { const r = real.readXmlElements(...args); reads.push(r.ok ? 'read whole' : r.detail); return r; } };
     for (const p of fresh) delete require.cache[p];
-    ({ screenWithheldAll: screen } = require('../../scripts/lib/withhold-all-batch.js'));
+    ({ screenWithheldAll: screen } = require('../../scripts/host/withhold-all-batch.js'));
   } finally {
     strict.exports = real;
     fresh.forEach((p, i) => { require.cache[p] = kept[i]; });

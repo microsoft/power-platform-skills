@@ -15,7 +15,7 @@ const readGolden = () => fs.readFileSync(GOLDEN, 'utf8').replace(/\r\n/g, '\n');
 const text = (vectors) => `${JSON.stringify(vectors, null, 1)}\n`;
 
 test('the create pin screen answers what the golden holds (Node, library module)', () => {
-  const screen = require('../lib/publication-pin-screen.js');
+  const screen = require('../host/publication-pin-screen.js');
   const vectors = { screen: screenVectors(screen), bodyText: bodyTextVectors(screen.bodyText, (numbers) => Buffer.from(numbers), (numbers) => new Uint8Array(numbers)) };
   if (process.env.UPDATE_GOLDENS === '1') fs.writeFileSync(GOLDEN, text(vectors));
   assert.equal(text(vectors), readGolden());

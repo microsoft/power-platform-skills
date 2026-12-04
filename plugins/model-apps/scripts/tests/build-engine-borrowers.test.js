@@ -97,7 +97,7 @@ test('the check bites: a lazy require, a direct one, an aliased one beside an al
 });
 
 const READERS = [
-  'scripts/lib/verify-spec.js',
+  'scripts/host/verify-spec.js',
   'scripts/verify-model-app.js',
   'scripts/host/sdk-teardown.js',
   'scripts/lib/rule-settlement.js',
@@ -112,5 +112,5 @@ test('verify, teardown, the settlements of declared rules and flows and the pers
 });
 
 test('verify-spec never loads the table provisioning', () => {
-  assert.deepStrictEqual(routesFrom(arch.buildGraph(), ['scripts/lib/verify-spec.js'], PROVISION), []);
+  assert.deepStrictEqual(routesFrom(arch.buildGraph(), ['scripts/host/verify-spec.js'], PROVISION), []);
 });

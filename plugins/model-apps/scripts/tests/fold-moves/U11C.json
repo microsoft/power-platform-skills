@@ -43,6 +43,46 @@
     [
       "scripts/lib/declared-view-io.js",
       "scripts/host/declared-view-io.js"
+    ],
+    [
+      "scripts/lib/verify-spec.js",
+      "scripts/host/verify-spec.js"
+    ],
+    [
+      "scripts/lib/dashboard-decision-command.js",
+      "scripts/host/dashboard-decision-command.js"
+    ],
+    [
+      "scripts/lib/changed-only-flow.js",
+      "scripts/host/changed-only-flow.js"
+    ],
+    [
+      "scripts/lib/data-fix-runner.js",
+      "scripts/host/data-fix-runner.js"
+    ],
+    [
+      "scripts/lib/managed-epoch-hold.js",
+      "scripts/host/managed-epoch-hold.js"
+    ],
+    [
+      "scripts/lib/managed-standalone-fence.js",
+      "scripts/host/managed-standalone-fence.js"
+    ],
+    [
+      "scripts/lib/publication-pin-screen.js",
+      "scripts/host/publication-pin-screen.js"
+    ],
+    [
+      "scripts/lib/withhold-all-batch.js",
+      "scripts/host/withhold-all-batch.js"
+    ],
+    [
+      "scripts/lib/managed-fragments.js",
+      "scripts/host/managed-fragments.js"
+    ],
+    [
+      "scripts/lib/page-file-targets.js",
+      "scripts/host/page-file-targets.js"
     ]
   ]
 }

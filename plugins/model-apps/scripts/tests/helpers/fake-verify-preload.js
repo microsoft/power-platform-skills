@@ -18,4 +18,4 @@ const makerSdk = require(path.join(lib, 'maker-sdk.js'));
 makerSdk.createNodeWorkspaceStorage = (root) => ({ root });
 makerSdk.createMakerSdk = () => ({ initWorkspace: async () => {} });
 require(path.join(lib, 'genpage-sdk.js')).makeGenpageSdk = () => ({ dispose: async () => ({ left: options.left || [] }) });
-require(path.join(lib, 'verify-spec.js')).verifySpec = async () => options.result;
+require(path.join(lib, '..', 'host', 'verify-spec.js')).verifySpec = async () => options.result;

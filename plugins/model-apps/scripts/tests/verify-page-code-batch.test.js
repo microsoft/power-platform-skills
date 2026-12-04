@@ -10,7 +10,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const os = require('node:os');
 const { readerFor } = require('../verify-model-app.js');
-const { verifySpec } = require('../lib/verify-spec.js');
+const { verifySpec } = require('../host/verify-spec.js');
 const { instrument } = require('./helpers/read-probe.js');
 
 const pid = (n) => `${String(n).padStart(8, '0')}-0000-4000-8000-0000000000aa`;

@@ -364,7 +364,7 @@ test('the real vendored bundle turns three per-table PublishXml requests into on
 // and not confirmed (uncertain). The resets' batched publish must not put that table's saved state live — whether the caller passed the barrier it
 // filled (the CLI does) or the engine discovers the debt itself — and the other tables still publish. A workspace with no store changes nothing (above).
 const { seedManagedDebt } = require('./helpers/managed-debt.js');
-const { openStandaloneManagedFence } = require('../lib/managed-standalone-fence.js');
+const { openStandaloneManagedFence } = require('../host/managed-standalone-fence.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 function teardownWithDebt(debt) {

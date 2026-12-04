@@ -48,7 +48,7 @@ function nodeHands() {
     readTurnRecord: bare(sdk, 'readTurnRecord'),
     nodeTransport: bare(() => require('./node-transport.js'), 'nodeTransport'),
     withStandalonePagesLease: bare(() => require('./standalone-page-lease.js'), 'withStandalonePagesLease'),
-    openStandaloneAppWriteFence: bare(() => require('../lib/managed-standalone-fence.js'), 'openStandaloneAppWriteFence'),
+    openStandaloneAppWriteFence: bare(() => require('./managed-standalone-fence.js'), 'openStandaloneAppWriteFence'),
     leftOnDiskWarning: bare(() => require('../../engine/support/left-on-disk.js'), 'leftOnDiskWarning'),
     makeThrottleBudget: bare(() => require('../../engine/transport/throttle-budget.js'), 'makeThrottleBudget'),
     appTurnStore: bare(() => require('../lib/page-turn-store.js'), 'appTurnStore'),

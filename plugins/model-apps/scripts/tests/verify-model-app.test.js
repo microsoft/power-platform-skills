@@ -7,7 +7,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { spawnSync } = require('node:child_process');
 const { readerFor, appIdFor } = require('../verify-model-app.js');
-const { verifySpec } = require('../lib/verify-spec.js');
+const { verifySpec } = require('../host/verify-spec.js');
 const { validateFlagsFromParsed } = require('./helpers/fake-auth.js');
 const { appSpec, column, nameColumn } = require('./helpers/column-gate-specs.js');
 const dashboardReads = require('./helpers/dashboard-two-language-reads.js');
@@ -357,7 +357,7 @@ function loadVerifyCli({ parseResult, verifyResult = { ok: true, checks: [], mis
       // can tell the one request the run sends only once (the translation export).
       return { createAzHttpClient: (env, deps) => { const client = { env }; events.push({ type: 'createAzHttpClient', client, deps }); return client; } };
     }
-    if (!realGates && id === './lib/verify-spec.js') {
+    if (!realGates && id === './host/verify-spec.js') {
       return {
         verifySpec: async (spec, read, opts) => {
           events.push({ type: 'verifySpec', spec, hasReader: typeof read.findTable === 'function', opts });

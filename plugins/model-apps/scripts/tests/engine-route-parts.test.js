@@ -293,7 +293,7 @@ test('the engine makes one compat client per origin, on the invocation\'s own ag
 test('the engine reads the new app\'s id once inside the build\'s end, blesses nothing before that read answers or after the generation moved, and a cut there reopens to the same baseline', { timeout: 120000 }, async (t) => {
   const os = require('node:os');
   const { spawn } = require('node:child_process');
-  const FLOW = path.join(__dirname, '..', 'lib', 'changed-only-flow.js');
+  const FLOW = path.join(__dirname, '..', 'host', 'changed-only-flow.js');
   const flow = require(FLOW);
   const store = require('../lib/apply-snapshot-store.js');
   const root = tempDir(t, 'parity-certify');

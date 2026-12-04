@@ -108,7 +108,7 @@ const chartIo = require('../host/declared-chart-io.js');
 const dashboardIo = require('../host/declared-dashboard-io.js');
 const ruleIo = require('../host/declared-rule-io.js');
 const bpfIo = require('../host/declared-bpf-io.js');
-const fragments = require('../lib/managed-fragments.js');
+const fragments = require('../host/managed-fragments.js');
 const personaRestore = require('../lib/persona-restore.js');
 formIo.readManagedFormFile = realReader;
 // The shapes are recorded under each module's old name; a module since moved from scripts/lib to scripts/host is read there.

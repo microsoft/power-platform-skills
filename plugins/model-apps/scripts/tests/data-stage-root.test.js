@@ -114,7 +114,7 @@ function environment({ lose = null } = {}) {
 
 const STUBS = {
   // The changed-only flow's live identity (a WhoAmI and an app lookup the org does not model): none.
-  './lib/changed-only-flow.js': { ...require('../lib/changed-only-flow.js'), resolveLiveIdentity: async () => null },
+  './lib/changed-only-flow.js': { ...require('../host/changed-only-flow.js'), resolveLiveIdentity: async () => null },
   './host/entity-provision.js': { ...require('../host/entity-provision.js'), resolveAuthoringLanguage: async () => 1033 },
   './lib/genpage-sdk.js': { ...require('../lib/genpage-sdk.js'), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
   './lib/telemetry/skill-completed.js': { ...require('../lib/telemetry/skill-completed.js'), emitSkillCompleted: async () => {} },

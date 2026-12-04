@@ -208,7 +208,7 @@ const sdkWithoutBatchedPublish = {
 // The entry's managed fence with `then()` run once, right after the entry's own first read of the store and before the teardown takes
 // the app's build lease: what a build of this app that records a hold and lets its lease go in that window leaves behind.
 function afterFirstFenceRead(then) {
-  const real = require('../lib/managed-standalone-fence.js');
+  const real = require('../host/managed-standalone-fence.js');
   let first = true;
   return { './lib/managed-standalone-fence.js': { ...real, openStandaloneManagedFence: (...args) => {
     const fence = real.openStandaloneManagedFence(...args);

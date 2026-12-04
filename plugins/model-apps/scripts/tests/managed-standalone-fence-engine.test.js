@@ -17,7 +17,7 @@ const { storeFileName } = require('../lib/managed-bindings.js');
 const { environmentFingerprint } = require('../lib/page-ownership-records.js');
 const pinScreenPorts = require('../lib/publication-pin-screen-ports.js');
 const withholdAllPorts = require('../lib/withhold-all-batch-ports.js');
-const node = require('../lib/managed-standalone-fence.js');
+const node = require('../host/managed-standalone-fence.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const SPEC = { app: { name: 'Contoso', uniqueName: 'contoso_app' }, solution: { uniqueName: 'contososolution', publisherPrefix: 'contoso' } };

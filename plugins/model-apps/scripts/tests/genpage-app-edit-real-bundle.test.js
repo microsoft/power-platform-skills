@@ -684,7 +684,7 @@ test('managed fence: an upload that names an app is refused with nothing written
 // the start and against one that is present and clean. The edit must see the debt it left and refuse with nothing written.
 const { withAppBuildLease } = require('../lib/app-operation-lease.js');
 const { openManagedBindings } = require('../lib/managed-bindings.js');
-const { openStandaloneManagedFence } = require('../lib/managed-standalone-fence.js');
+const { openStandaloneManagedFence } = require('../host/managed-standalone-fence.js');
 
 // A store file with no debt in it: an attempt that never started, retired through the store's own operation.
 function cleanStore(args) {

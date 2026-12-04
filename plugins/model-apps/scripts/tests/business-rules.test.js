@@ -455,7 +455,7 @@ test('a DateTime dataType is rejected at the spec gate, not mid-build', () => {
 
 // --- verify reconciles business rules (previously: no checks at all) ----------------------------
 
-const { verifySpec } = require('../lib/verify-spec.js');
+const { verifySpec } = require('../host/verify-spec.js');
 
 function ruleSpec(status) {
   const s = specWith([{

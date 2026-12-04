@@ -21,7 +21,7 @@ const crypto = require('node:crypto');
 const FIXTURE = path.join(__dirname, 'fixtures', 'managed-fragments-hand-ins.json');
 const RECORD = process.env.MANAGED_FRAGMENTS_HAND_INS_RECORD === '1';
 const LIB = path.join(__dirname, '..', 'lib');
-const BINDING = path.join(LIB, 'managed-fragments.js');
+const BINDING = path.join(LIB, '..', 'host', 'managed-fragments.js');
 const FIXED = Date.parse('2026-11-03T17:14:12.667Z');
 const ITEMS = [{ family: 'form', key: 'k', reason: 'r', needs: [{ webResource: 'x_/a.js' }], paste: { forms: [{ name: 'F' }] } }];
 const answers = {};

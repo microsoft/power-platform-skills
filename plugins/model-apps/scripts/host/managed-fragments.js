@@ -5,9 +5,9 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const { assertSafeOutputDir } = require('./safe-fs.js');
-const { redactFileData } = require('./output-redaction.js');
-const { createExclusiveFile } = require('./exclusive-file.js');
+const { assertSafeOutputDir } = require('../lib/safe-fs.js');
+const { redactFileData } = require('../lib/output-redaction.js');
+const { createExclusiveFile } = require('../lib/exclusive-file.js');
 const { FRAGMENTS_KIND, FRAGMENTS_FORMAT, createManagedFragments, fragmentsText, stubWebResource, stubPersona } = require('../../engine/managed/managed-fragments.js');
 
 // Taken when this module loads and found when called, as the module took and found them before it moved: the folder guard and the

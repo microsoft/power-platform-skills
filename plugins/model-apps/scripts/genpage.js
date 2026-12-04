@@ -155,7 +155,7 @@ const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
 const { assertSafeOutputDir, assertPlainFileTarget, writeFileSafe, removeFileSafe, sameFile } = require('./lib/safe-fs.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { withStandalonePagesLease } = require('./host/standalone-page-lease.js');
-const { openStandaloneAppWriteFence } = require('./lib/managed-standalone-fence.js');
+const { openStandaloneAppWriteFence } = require('./host/managed-standalone-fence.js');
 const { prepareCompilerRefresh } = require('./host/compiler-refresh.js');
 
 // How long the backend's cleanup is waited for before the process ends: a storage call that never settles must not keep the script alive.

@@ -30,9 +30,9 @@ function hostApplyCaptures() {
   const { resolveAuthoringLanguage } = lazyFunctions(() => require('./entity-provision.js'));
   const { openJournal } = lazyFunctions(() => require('./build-journal.js'));
   const { readBaseline, baselineForBuild, writeBaseline } = lazyFunctions(() => require('./deployed-baseline.js'));
-  const { runChangedOnlyApply, resolveLiveIdentity } = lazyFunctions(() => require('../lib/changed-only-flow.js'));
+  const { runChangedOnlyApply, resolveLiveIdentity } = lazyFunctions(() => require('./changed-only-flow.js'));
   const { makeGenpageSdk } = lazyFunctions(() => require('../lib/genpage-sdk.js'));
-  const { verifySpec } = lazyFunctions(() => require('../lib/verify-spec.js'));
+  const { verifySpec } = lazyFunctions(() => require('./verify-spec.js'));
   const { probeWorkspaceBindingError } = require('./workspace-binding.js');
   const { engineBuildDeps } = require('./engine-build-deps.js');
   const { applyWorkspaceOf } = require('../lib/app-operation-lease.js');
@@ -55,7 +55,7 @@ function hostApplyCaptures() {
     acknowledgeQuarantines: plan.acknowledgeQuarantines, assertConfigurationCreatesClear: plan.assertConfigurationCreatesClear,
     assertLegacyConfigurationCopiesClean: plan.assertLegacyConfigurationCopiesClean, confinedReader: plan.confinedReader,
     openJournal, readBaseline, baselineForBuild, persistAppliedBaseline: entry.persistAppliedBaseline,
-    protectedConfigurationFull: () => require('../lib/changed-only-flow.js').PROTECTED_CONFIGURATION_FULL,
+    protectedConfigurationFull: () => require('./changed-only-flow.js').PROTECTED_CONFIGURATION_FULL,
     assertSnapshotInvalidated, applySnapshotStore,
     createEngineEntry, transport, nodeTransport, dataverseRequest, readProvisionedLanguages, readOrgLanguageCode, preflightAuth: signedPreflight,
     resolveAuthoringLanguage, dataverseOrigin, appUniqueName, gates: gatePredicates, makeGenpageSdk, verifySpec,

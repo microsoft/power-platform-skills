@@ -31,7 +31,7 @@
 //     time across processes, waited for a bounded time); `reason` names the lock when the lease was not taken. What `change` throws is
 //     thrown after the lease is let go.
 //   epochHold() -> object
-//     The process's registry of held send epochs (scripts/lib/managed-epoch-hold.js has its shape), the same object at every call. A store
+//     The process's registry of held send epochs (scripts/host/managed-epoch-hold.js has its shape), the same object at every call. A store
 //     that never holds an epoch never asks for it.
 //   sha256Hex(text) -> string        the SHA-256 of the UTF-8 of `text`, as 64 lowercase hex digits
 //   uuid() -> string                 a fresh random (version 4) UUID, lowercase

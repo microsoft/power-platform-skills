@@ -11,7 +11,7 @@ const { pathToFileURL } = require('node:url');
 
 const RELEASED = {
   'scripts/host/sdk-teardown.js': ['KIND_HANDLERS', 'deleteStep', 'odataStr', 'planTeardown', 'runTeardown', 'teardownHandlers'],
-  'scripts/lib/data-fix-runner.js': ['DataFixRunnerError', 'MAX_ROWS', 'OPERATIONS_DIR', 'OPERATION_SUCCESS', 'applyApprovedPlan', 'approvePlan', 'canonical', 'checkRequest', 'planDataFix', 'readIdentity', 'resumeRemaining', 'revertApplied'],
+  'scripts/host/data-fix-runner.js': ['DataFixRunnerError', 'MAX_ROWS', 'OPERATIONS_DIR', 'OPERATION_SUCCESS', 'applyApprovedPlan', 'approvePlan', 'canonical', 'checkRequest', 'planDataFix', 'readIdentity', 'resumeRemaining', 'revertApplied'],
   'scripts/host/translation-labels.js': ['CAPTION_COLUMN', 'LABELS_SHEET', 'WORKBOOK_ENTRY', 'isTranslationExport', 'parseTranslationWorkbook', 'readTranslationLabels', 'settleCaption'],
   'scripts/lib/push-preview.js': ['DISCLAIMER', 'PREVIEW_TYPES', 'preparePushPreview', 'previewItemsFromPlan', 'previewPreparedArtifacts', 'runPushPreview', 'summarizePreview', 'validatePreviewItems'],
   'scripts/lib/ordinary-view-continuation.js': ['PREFIX', 'amendRecord', 'assertClear', 'forBuild', 'holdsDraftFile', 'readRecord'],
@@ -59,8 +59,8 @@ const RELEASED = {
     'refusedStop', 'resumeReader', 'retireRefusal', 'underLease', 'unproved'],
   'scripts/lib/managed-checked-run.js': ['answeredBy', 'checkedRunOf', 'sealCheckedRun'],
   'scripts/lib/connection-inventory-refusals.js': ['inventoryRefusal', 'isInventoryRefusal'],
-  'scripts/lib/publication-pin-screen.js': ['answerTo', 'bodyText', 'headerValue', 'isBatchPath', 'isReadMethod', 'pathnameOf', 'pinPathOf', 'screenPinnedBatch', 'screenPinnedWrite'],
-  'scripts/lib/withhold-all-batch.js': ['MAX_BATCH_PARTS', 'MAX_BATCH_TEXT', 'MAX_XML_ELEMENTS', 'screenWithheldAll'],
+  'scripts/host/publication-pin-screen.js': ['answerTo', 'bodyText', 'headerValue', 'isBatchPath', 'isReadMethod', 'pathnameOf', 'pinPathOf', 'screenPinnedBatch', 'screenPinnedWrite'],
+  'scripts/host/withhold-all-batch.js': ['MAX_BATCH_PARTS', 'MAX_BATCH_TEXT', 'MAX_XML_ELEMENTS', 'screenWithheldAll'],
   'scripts/lib/genpage-sdk.js': ['GUID_RE', 'PRE_WRITE_REFUSALS', 'configJson', 'contentFingerprint', 'dataSourcesOf', 'describeDivergence', 'draftOf', 'entityTablesOfSiteMap',
     'genPagesOfSiteMap', 'genpageError', 'holdsWhatWasSent', 'makeGenpageSdk', 'makeTurnBindingStore', 'missingTableOf', 'normalizeTurnId', 'pageFolderFiles', 'promptTranscript',
     'readTurnRecord', 'sourceText', 'suppliedButBlank', 'unescapePacName', 'watchThrottles', 'writeOutcome'],
@@ -80,14 +80,14 @@ const RELEASED = {
   'scripts/lib/publication-barrier.js': ['createPublicationBarrier', 'createWithholdAllBarrier', 'describeWithheld', 'describeWithheldApp'],
   'scripts/lib/publication-permits.js': ['permitFacets', 'permitFor', 'permitRecord'],
   'scripts/lib/persona-restore.js': ['JOB_NAME', 'createPersonaProver'],
-  'scripts/lib/managed-fragments.js': ['FRAGMENTS_FORMAT', 'FRAGMENTS_KIND', 'fragmentsText', 'settleFragments', 'stubPersona', 'stubWebResource'],
+  'scripts/host/managed-fragments.js': ['FRAGMENTS_FORMAT', 'FRAGMENTS_KIND', 'fragmentsText', 'settleFragments', 'stubPersona', 'stubWebResource'],
   'scripts/lib/declared-form-io.js': ['committedUnits', 'readLiveForm', 'readManagedFormFile', 'readVerifyManifest', 'restoreManagedForms'],
   'scripts/host/declared-view-io.js': ['restoreManagedViews', 'viewDeclarationFromLive'],
   'scripts/host/declared-chart-io.js': ['chartDeclarationFromLive', 'restoreManagedCharts'],
   'scripts/host/declared-dashboard-io.js': ['dashboardProofIssues', 'readLiveDashboard', 'restoreManagedDashboards', 'verifyDeclaredDashboard'],
   'scripts/host/declared-rule-io.js': ['declaredRulesByKey', 'readLiveRule', 'restoreManagedRules', 'ruleProofIssues', 'verifyDeclaredRule'],
   'scripts/host/declared-bpf-io.js': ['bpfProofIssues', 'declaredBpfsByKey', 'readLiveBpf', 'restoreManagedBpfs', 'verifyDeclaredBpf'],
-  'scripts/lib/verify-spec.js': ['appShellReferencesPage', 'hasElement', 'layoutColumnNames', 'liveNavEntries', 'notesHostInspector', 'parseFetchXml', 'subareaDashboardHasLauncher', 'subareaHasDashboard', 'subareaHasGenPage', 'verifySpec'],
+  'scripts/host/verify-spec.js': ['appShellReferencesPage', 'hasElement', 'layoutColumnNames', 'liveNavEntries', 'notesHostInspector', 'parseFetchXml', 'subareaDashboardHasLauncher', 'subareaHasDashboard', 'subareaHasGenPage', 'verifySpec'],
   // Released, Node saw only the first 25 of these here (the export list turns to an inline function after them); the binding now writes all
   // of them out, so an importer finds those and the rest. Released, Node saw only familyAnswer of the body creates and nothing of the
   // create bridge (each spread its table's functions in); both bindings now write them out.
@@ -118,7 +118,7 @@ const RELEASED = {
     'bindBodyCreates', 'bodyCreatesOf', 'familyAnswer'],
   'scripts/lib/configuration-create-bridge.js': [
     'attachConfigurationCreateBridge', 'configurationCreateBridgeOf'],
-  'scripts/lib/managed-standalone-fence.js': ['APP_WRITE_WITHHELD', 'assertStandaloneAppWrite', 'createUnreadableStoreBarrier', 'openStandaloneAppWriteFence',
+  'scripts/host/managed-standalone-fence.js': ['APP_WRITE_WITHHELD', 'assertStandaloneAppWrite', 'createUnreadableStoreBarrier', 'openStandaloneAppWriteFence',
     'openStandaloneManagedFence', 'rereadManagedFence'],
   'scripts/lib/configuration-value-entrance.js': [
     'acceptValueResult', 'classifierFor',
@@ -164,7 +164,7 @@ const ORDER = {
     'readThemeSettingIdentity', 'READ_INCOMPLETE', 'IDENTITY_UNPROVEN', 'MAX_PAGES', 'THEME_SETTING', 'HEADER_SETTING', 'KEY_ATTRIBUTES'],
   'scripts/lib/publication-barrier.js': ['createPublicationBarrier', 'createWithholdAllBarrier', 'describeWithheld', 'describeWithheldApp'],
   'scripts/lib/publication-permits.js': ['permitRecord', 'permitFor', 'permitFacets'],
-  'scripts/lib/verify-spec.js': ['verifySpec', 'hasElement', 'subareaHasDashboard', 'subareaDashboardHasLauncher', 'liveNavEntries', 'subareaHasGenPage', 'appShellReferencesPage',
+  'scripts/host/verify-spec.js': ['verifySpec', 'hasElement', 'subareaHasDashboard', 'subareaDashboardHasLauncher', 'liveNavEntries', 'subareaHasGenPage', 'appShellReferencesPage',
     'layoutColumnNames', 'parseFetchXml', 'notesHostInspector'],
   'scripts/lib/configuration-artifacts.js': [
     'CONFIGURATION_CREATE_KINDS', 'configurationAcceptsPort', 'configurationStableCreates', 'configurationCreateIntents', 'configurationCreates',
@@ -198,7 +198,7 @@ const ORDER = {
   'scripts/lib/configuration-create-bridge.js': [
     'attachConfigurationCreateBridge', 'configurationCreateBridgeOf',
   ],
-  'scripts/lib/managed-standalone-fence.js': ['openStandaloneManagedFence', 'assertStandaloneAppWrite', 'openStandaloneAppWriteFence', 'rereadManagedFence',
+  'scripts/host/managed-standalone-fence.js': ['openStandaloneManagedFence', 'assertStandaloneAppWrite', 'openStandaloneAppWriteFence', 'rereadManagedFence',
     'createUnreadableStoreBarrier', 'APP_WRITE_WITHHELD'],
   'scripts/lib/configuration-value-entrance.js': [
     'classifierFor', 'acceptValueResult',
@@ -261,12 +261,12 @@ const SHAPES = {
     projectBpf: '1/new/projectBpf', settleDeclaredBpf: '1/call/settleDeclaredBpf', structureErrors: '2/new/structureErrors',
     validateDeclaredBpf: '1/new/validateDeclaredBpf', wholeBodyErrors: '2/new/wholeBodyErrors',
   },
-  'scripts/lib/publication-pin-screen.js': {
+  'scripts/host/publication-pin-screen.js': {
     answerTo: '1/new/answerTo', bodyText: '1/new/bodyText', headerValue: '2/new/headerValue', isBatchPath: '1/call/isBatchPath',
     isReadMethod: '1/call/isReadMethod', pathnameOf: '1/new/pathnameOf', pinPathOf: '1/new/pinPathOf', screenPinnedBatch: '3/new/screenPinnedBatch',
     screenPinnedWrite: '6/new/screenPinnedWrite',
   },
-  'scripts/lib/withhold-all-batch.js': {
+  'scripts/host/withhold-all-batch.js': {
     MAX_BATCH_PARTS: 'number', MAX_BATCH_TEXT: 'number', MAX_XML_ELEMENTS: 'number', screenWithheldAll: '4/new/screenWithheldAll',
   },
   'scripts/host/build-writer/run.js': { runSdkBuildPhases: '8/call/runSdkBuildPhases' },
@@ -309,7 +309,7 @@ const SHAPES = {
     describeWithheld: '1/new/describeWithheld', describeWithheldApp: '1/new/describeWithheldApp',
   },
   'scripts/lib/publication-permits.js': { permitFacets: '2/new/permitFacets', permitFor: '4/new/permitFor', permitRecord: '1/new/permitRecord' },
-  'scripts/lib/verify-spec.js': {
+  'scripts/host/verify-spec.js': {
     appShellReferencesPage: '2/new/appShellReferencesPage', hasElement: '3/new/hasElement', layoutColumnNames: '1/new/layoutColumnNames', liveNavEntries: '1/new/liveNavEntries',
     notesHostInspector: '3/new/notesHostInspector', parseFetchXml: '1/new/parseFetchXml', subareaDashboardHasLauncher: '2/new/subareaDashboardHasLauncher',
     subareaHasDashboard: '2/new/subareaHasDashboard', subareaHasGenPage: '2/new/subareaHasGenPage', verifySpec: '2/call/verifySpec',
@@ -384,7 +384,7 @@ const ASYNC = {
   'scripts/lib/record-lease.js': [],
   'scripts/lib/publication-barrier.js': [],
   'scripts/lib/publication-permits.js': [],
-  'scripts/lib/verify-spec.js': ['verifySpec'],
+  'scripts/host/verify-spec.js': ['verifySpec'],
   'scripts/lib/configuration-artifacts.js': [
     'applyConfiguration', 'applyConnectionReferences', 'applyCustomApis', 'applyDuplicateRules', 'applyEnvironmentVariables', 'applySolutionVersion',
     'configurationBlocking', 'observeConfiguration', 'planConfiguration', 'planConnectionReferences', 'planCustomApis', 'planDuplicateRules', 'planEnvironmentVariables',

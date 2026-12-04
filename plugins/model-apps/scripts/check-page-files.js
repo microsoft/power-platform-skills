@@ -18,7 +18,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { pageFileProblems, pagesTables } = require('./lib/page-file-targets.js');
+const { pageFileProblems, pagesTables } = require('./host/page-file-targets.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 
 function checkPageFiles({ planPath, workingDir }) {

@@ -75,7 +75,7 @@ const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../../lib/maker-sdk.js');
 const { makeGenpageSdk } = require('../../lib/genpage-sdk.js');
 const { buildModelApp, runBuildCommand } = require('./build-host-for-test.js');
-const { verifySpec } = require('../../lib/verify-spec.js');
+const { verifySpec } = require('../../host/verify-spec.js');
 // The App Spec binding and the version module it loads (plugin-version.js), loaded here outside every operation as verify-spec.js
 // loaded them before its pass moved into the engine (which takes the pure contract directly): which operation first loads a module is
 // load order, not work, and charging app.plan with it would make its list depend on what else the driver required.

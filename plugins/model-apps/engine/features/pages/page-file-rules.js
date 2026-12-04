@@ -1,6 +1,6 @@
 'use strict';
 // Where a generated page may be written, as far as the NAME alone can say — the lexical half of the one page-file rule
-// (scripts/lib/page-file-targets.js pageFileProblems, which adds the checks that read the disk when it is given a working
+// (scripts/host/page-file-targets.js pageFileProblems, which adds the checks that read the disk when it is given a working
 // directory). It is plain JavaScript with no host API, so the page plan (features/pages/page-plan.js), which runs no disk check,
 // holds every target to it in any host, and the Node rule runs the very same checks in the very same order before its own.
 // The raw shapes refused, and why, are listed at the head of lib/page-file-targets.js; each is one problem code here:

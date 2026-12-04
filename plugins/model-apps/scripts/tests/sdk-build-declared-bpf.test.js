@@ -34,7 +34,7 @@ const path = require('node:path');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
 const { buildModelApp, authorizationKeys } = require('./helpers/build-host-for-test.js');
 const { readerFor, isolatedReaderFor } = require('../verify-model-app.js');
-const { verifySpec } = require('../lib/verify-spec.js');
+const { verifySpec } = require('../host/verify-spec.js');
 const { readVerifyManifest } = require('../lib/declared-form-io.js');
 const { storeFileName } = require('../lib/managed-bindings.js');
 const { environmentFingerprint } = require('../lib/page-ownership-records.js');
@@ -1136,7 +1136,7 @@ for (const [what, plant, refusal] of [
 
 
 test('the fragments file is made by an exclusive create under a new name: a name that is taken, even at the last moment, is left as it is and another is used', () => {
-  const { settleFragments } = require('../lib/managed-fragments.js');
+  const { settleFragments } = require('../host/managed-fragments.js');
   const ITEMS = [{ family: 'bpf', key: GROUP }];
   const at = new Date('2026-11-03T17:14:12.667Z');
   const nameOf = (suffix) => `managed-fragments-20261103T171412Z-${suffix}.json`;
@@ -1268,7 +1268,7 @@ test('the fragments file is made by an exclusive create under a new name: a name
 });
 
 test('the fragments file is written in the folder that was checked: a parent junction retargeted after the check, to a folder whose .maker-workspace is a junction elsewhere, does not move the write there', () => {
-  const { settleFragments } = require('../lib/managed-fragments.js');
+  const { settleFragments } = require('../host/managed-fragments.js');
   const linkType = process.platform === 'win32' ? 'junction' : 'dir';
   const name = 'managed-fragments-20261103T182124Z-aaaaaa.json';
   const checked = makeTempDir('declared-bpf-');

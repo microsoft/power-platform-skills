@@ -4,7 +4,7 @@
 // the way the service does, and saying why one that may touch the pinned row is refused. The host's URL parser is the `url` port
 // (engine/ports/url.js) and its byte bodies are read as text by the `hostBytes` port (engine/ports/host-bytes.js); the record of
 // what a per-attempt pin let through belongs to one screen (makePublicationPinScreen), so two screens never share it. On Node,
-// scripts/lib/publication-pin-screen.js makes ONE screen over Node's parser and Buffer, which every caller of that module shares,
+// scripts/host/publication-pin-screen.js makes ONE screen over Node's parser and Buffer, which every caller of that module shares,
 // as they shared the module's own record before it was split.
 
 const { readBatchRequest } = require('../codec/batch.js');
@@ -234,7 +234,7 @@ function makePublicationPinScreen(ports) {
   // the caller's, as it was. What the parser answers must be url-facts with a text pathname; anything else — its null included, a
   // throw, a pathname that is not text — has not classified the address, so the request is halted unsent and typed (unclassified),
   // never read as an address that names no publication. The base read the raw text where Node's URL threw; that reading is the Node
-  // binding's own parser now (scripts/lib/publication-pin-screen.js), so the local route reads every address as it did.
+  // binding's own parser now (scripts/host/publication-pin-screen.js), so the local route reads every address as it did.
   function pathnameOf(address) {
     let text = '';
     if (address) {

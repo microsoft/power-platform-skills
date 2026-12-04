@@ -80,7 +80,7 @@ test('an answer with no report (plain array) is judged by count alone and says i
 // #845: the rows of one name that two declared views share are read through the real bundle with every page followed, in one
 // paginated query: two rows on two pages are two distinct rows, and the request count is the lookup plus one GET a page.
 test('#845: verify reads every page of a name two declared views share, through the real bundle', async () => {
-  const { verifySpec } = require(path.join(__dirname, '..', 'lib', 'verify-spec.js'));
+  const { verifySpec } = require(path.join(__dirname, '..', 'host', 'verify-spec.js'));
   const view = (n) => ({ savedqueryid: `aaaaaaaa-0000-4000-8000-00000000000${n}`, returnedtypecode: 'contoso_item', name: 'Twin', layoutxml: '<grid><row><cell name="contoso_a"/></row></grid>' });
   const page = (n) => `${ORIGIN}/api/data/v9.2/savedqueries?$skiptoken=p${n}`;
   const run = async (pages) => {

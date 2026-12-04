@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const SCRIPTS = path.resolve(__dirname, '..', '..');
-const runner = require(path.join(SCRIPTS, 'lib', 'data-fix-runner.js'));
+const runner = require(path.join(SCRIPTS, 'host', 'data-fix-runner.js'));
 const { withThrowawaySdk } = require(path.join(SCRIPTS, 'lib', 'throwaway-sdk.js'));
 const { createAzHttpClient } = require(path.join(SCRIPTS, 'lib', 'sdk-http-client.js'));
 const { nodeTransport } = require(path.join(SCRIPTS, 'host', 'node-transport.js'));

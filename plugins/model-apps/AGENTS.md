@@ -57,7 +57,7 @@ able to tell what moved from the docs alone):
 | [`docs/app-builder-capabilities.md`](docs/app-builder-capabilities.md) | `/app-builder` **capabilities** — what ships today, with the evidence for each | You ship an app-builder capability |
 | [`docs/app-builder-design.md`](docs/app-builder-design.md) | `/app-builder` **design record** — Part I staged-flow architecture (**cited from code by section number — never renumber**), Part II the `--changed-only` contract | You change the staged flow or the partial-apply contract |
 | [`docs/configuration-create-recovery.md`](docs/configuration-create-recovery.md) | The maker-facing guide to interrupted configuration creates: why a build stops, `configuration-recovery.js`, every `configuration-create-*` stop code and its way forward | You change the receipt guard, the recovery command or a stop code |
-| [`docs/plain-dashboard-publication.md`](docs/plain-dashboard-publication.md) | The plain dashboard publication contract: the record written before a create, settlement, recovery, the maker's `--authorize` decisions, limits | You change `lib/dashboard-plain-publication.js`, `lib/dashboard-create-journal.js`, `lib/dashboard-decision-command.js`, or a message they print |
+| [`docs/plain-dashboard-publication.md`](docs/plain-dashboard-publication.md) | The plain dashboard publication contract: the record written before a create, settlement, recovery, the maker's `--authorize` decisions, limits | You change `lib/dashboard-plain-publication.js`, `lib/dashboard-create-journal.js`, `host/dashboard-decision-command.js`, or a message they print |
 | [`CHANGELOG.md`](CHANGELOG.md) | Keep-a-Changelog — at most 300 words per release entry and 45 per bullet, enforced by `scripts/tests/changelog-brevity.test.js`; the reasoning and evidence belong in the PR and `docs/` | Any user-visible change |
 | [`references/app-spec-schema.md`](references/app-spec-schema.md) | The App Spec contract (always-present fields) | You change the App Spec shape or validation |
 | [`references/app-spec-schema-advanced.md`](references/app-spec-schema-advanced.md) | The conditional App Spec fields (business rules, BPFs, commands, web resources, global choices, dashboards, roleGrants) — split out so the always-read contract stays small | You change one of those features |
@@ -2329,7 +2329,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   (`javascript:`, `file:`) becoming a nav entry in a shipped app — a web-resource reference names a
   resource inside Dataverse, not a script or a local file. A genuinely unexpressible url is still
   dropped and counted in `droppedSubareas`.
-- **`scripts/verify-model-app.js` → `scripts/lib/verify-spec.js`** — read-only reconcile of the App Spec
+- **`scripts/verify-model-app.js` → `scripts/host/verify-spec.js`** — read-only reconcile of the App Spec
   against what actually deployed; exits non-zero and lists anything missing, catching silent partial
   builds. It validates the spec first under the `deploy` profile, with six compatibility downgrades
   (`relationshipCollisions: 'warn'`, `columnValues: 'warn'`, `fieldOptionKeys: 'warn'`, `primaryAttributeKeys: 'warn'`, `viewKeys: 'warn'` and `declaredKeyCollisions: 'warn'`): a spec an earlier release accepted and built — a 1:N and an N:N
@@ -2723,7 +2723,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   lowest-numbered task's, deterministically), never an unbounded `Promise.all`, and each request still
   retries its own 429s (`lib/sdk-http-client.js`, inside the run's throttle budget when it has one) — so a throttled environment slows the pass down rather
   than being hit by a burst.
-  - **Verify** (`lib/verify-spec.js`) runs its checks as ordered tasks on a pool of 4
+  - **Verify** (`host/verify-spec.js`) runs its checks as ordered tasks on a pool of 4
     (`verifySpec(spec, read, { concurrency })`). Each task reports into its own buffer and the report is
     the buffers joined in listing order, so it is the same whichever read answers first; a failure stops
     anything new from starting and the failure first in report order is the one thrown. A failed pass does
@@ -3131,7 +3131,7 @@ before.
   establish that a control is visible. Keys are the table and
   caption, made unique over the spec by `engine/support/unique-keys.js`. The dashboard witness is not wired: the build
   records no pushed dashboard to compare with.
-- **`data-fix.js plan|apply|resume|revert`** (`engine/data/fix-runner.js`, bound by `lib/data-fix-runner.js`): a reviewed repair of values in
+- **`data-fix.js plan|apply|resume|revert`** (`engine/data/fix-runner.js`, bound by `host/data-fix-runner.js`): a reviewed repair of values in
   existing rows. Stdout carries counts, codes, digests and file paths only; the before/after values are
   in the private review file the plan names. `--app` takes the app build's lock (`DATA_FIX_BUSY` while a
   build holds it). Non-zero unless every change was made; a row whose outcome is unknown is never
@@ -3303,7 +3303,7 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   leaves the form in `managedForms.stale` ("handler library '<name>' was not downloaded: <why>"). A form left
   out only for its
   handler libraries (the spec validates with the form and a stub `js` entry per missing library) is written
-  to a fragments file (`lib/managed-fragments.js`, `managedFragments: { file, keys }` in the result), with
+  to a fragments file (`host/managed-fragments.js`, `managedFragments: { file, keys }` in the result), with
   `needs: [{ webResource }]` and a `paste` entry; a flow left out only for its personas likewise (a stub
   persona per name). The stubs are never written. Each download that has items writes ONE new file,
   `<out>/.maker-workspace/managed-fragments-<UTC yyyymmddThhmmssZ>-<6 hex>.json`, made by an exclusive create
@@ -4041,7 +4041,7 @@ declared dashboard is published right after its write either way. Leaving either
 saved and not live, which `--verify` lists as unverified until a later run publishes it. The
 entries that publish without a build — `genpage.js` add-to-app and remove-from-app,
 `genpage-upload.js` with `--app-id`, and teardown — read the same debt first
-(`lib/managed-standalone-fence.js`, read-only; no store changes nothing) and refuse the app write
+(`host/managed-standalone-fence.js`, read-only; no store changes nothing) and refuse the app write
 (`publication-withheld`) or leave the withheld table publish unsent. A page edit reads it twice
 (`openStandaloneAppWriteFence`): early, to refuse before a backend is built, and again under the app's
 leases (`underLease`, before the edit's first read or write), which is the read that decides and fills
@@ -4331,7 +4331,7 @@ scripts/
   genpage.js                   ← /genpage: the page verbs the skills ran through `pac model genpage`, through the page backend and the Azure CLI token — `list`, `download`, `types` (the type generator), `add-to-app`, `remove-from-app` and `delete` (see "The page verbs" under Key Concepts); one pure-ASCII JSON line and exit 0, or a refusal as `{ ok: false, error, code, … }` and exit 1; a mistake in the command line is a usage error: stderr only, stdout empty
   genpage-shared-check.js      ← /genpage edit flow (the engine read operation `page.sharedCheck`): before an edit is uploaded, the OTHER apps whose navigation shows the page (see "The shared-page check" under "The page verbs"); exit 0 (not shared, or every other app confirmed by `--confirmed-apps`), exit 2 (`GENPAGE_SHARED_PAGE_UNCONFIRMED`: the apps are named, ask), exit 1 (a failure of the scan, or a usage error)
   genpage-plan-provenance.js   ← /genpage: quarantine a stale plan before the planner writes, then verify the written plan targets the pages the approval named and, for an edit, carries the exact approved change list; for a create, also that its assumptions, data-semantics decisions and lookup records are the approved ones, field by field (`host/genpage-plan-semantics.js`) — `--require-assumptions` (a newly authored plan carries them all), `--lookup-metadata <file>` (every observed lookup matches the saved metadata read; a planned one may then be promoted), `--require-observed-lookups` (none still planned before generation); an unknown flag is a usage error (exit 1)
-  check-page-files.js          ← /genpage: pre-dispatch gate — the page file names of the plan's one ## Pages table are safe write targets (lib/page-file-targets.js)
+  check-page-files.js          ← /genpage: pre-dispatch gate — the page file names of the plan's one ## Pages table are safe write targets (host/page-file-targets.js)
   genpage-worker-output.js     ← /genpage: accept a parallel worker's page only if complete (default export, balanced, no elided code)
   check-griffel-styles.js      ← /genpage and /app-builder: a page's `makeStyles` calls hold none of the ten shorthands Griffel's runtime drops (engine/features/pages/griffel-styles.js; see "Griffel shorthands" below, and the page establishes its own scroll context (host/page-scroll.js; `--existing` makes that a note; see "Page scroll context" below)
   capture-fixture.js           ← Copies /genpage working dir into an eval fixture and runs both runners
@@ -4463,7 +4463,7 @@ engine/                        ← the engine: the modules that run without Node
   features/forms/preview.js    ← form wireframe renderer
   features/pages/griffel-styles.js ← the ten shorthands Griffel's runtime drops, found as keys of a `makeStyles` style object (any depth, code only — the plugin's own lexer), with their longhands and where each sits (`within`: its slot, selectors and at-rules; `owner`: the `makeStyles` hook, by the name it is bound to at the top of the page — through a type annotation, or as a property — and null for a call the page does not prove a name for; `branch` and `arms`: which style object of that call, and which object of each value below it, where a condition chooses between two); shared by check-griffel-styles.js, `genpage-upload.js` (refuses a create, and an update's NEW keys — `griffelProblemsNotIn` tells them from the deployed page's) and the build's pages-phase scan (halts a new or changed page, warns for one it sends as it is), whose texts (`describeGriffelRefusal` / `describeGriffelWarning`) say what each way out does to the page; and the tests
   features/pages/page-folder.js ← the files of a page's folder (`pageFolderFiles`: `page.tsx`, `config.json` from `configJson`, `prompt.txt` from `promptTranscript`) and `unescapePacName` (the `\"` an earlier release's pac stored in a name); the read runs them for every page it writes, and `lib/genpage-sdk.js` re-exports them
-  features/pages/page-file-rules.js ← the lexical half of the one page-filename rule (`pageTargetProblems`: empty/absolute/backslash/traversal/unportable/shell-unsafe/.tsx only/case collision), plain JavaScript; `lib/page-file-targets.js` hands it the disk checks (links, files already there) and the page plan runs it with none
+  features/pages/page-file-rules.js ← the lexical half of the one page-filename rule (`pageTargetProblems`: empty/absolute/backslash/traversal/unportable/shell-unsafe/.tsx only/case collision), plain JavaScript; `host/page-file-targets.js` hands it the disk checks (links, files already there) and the page plan runs it with none
   features/pages/page-plan.js  ← pure App Spec → plan-document projection used by write-page-plan.js
   features/pages/pageref-resolver.js ← PAGEREF_<key> → GenPageId nav resolver; reads a page only with the page readers its caller hands in (`options.pageViews`)
   features/pages/plan-sections.js ← the three Markdown primitives every genpage-plan reader shares (`planSection` — one `## ` section, any letter case; `findMarkdownTable`; `parseMarkdownRows`), moved unchanged from the eval harness, which re-exports them
@@ -7330,7 +7330,7 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
   this release; a pinned (downloaded) dashboard, which is bound by its pin first and never consults the record; and
   `teardown-model-app.js --clear-workspace`, which deletes the record with the workspace (it keeps the dashboard as it always did).
 - **A dashboard the build creates on the plain path is published by the build when its published layer lags**
-  (`lib/dashboard-plain-publication.js`, `lib/dashboard-create-journal.js`, `lib/dashboard-decision-command.js`; the contract
+  (`lib/dashboard-plain-publication.js`, `lib/dashboard-create-journal.js`, `host/dashboard-decision-command.js`; the contract
   is [`docs/plain-dashboard-publication.md`](docs/plain-dashboard-publication.md) — read it before changing any of them).
   After a plain create the published captions can differ from the saved ones for a minute or more (live-verified on
   9.2.26115.1), and an app publish does not publish caption text; a verify inside that window fails. So the build reads both

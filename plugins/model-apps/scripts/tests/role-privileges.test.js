@@ -5,7 +5,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { declaredPrivileges, compareRolePrivileges, compileRolePrivileges, depthFromMask } = require('../../engine/features/security/role-privileges.js');
-const { verifySpec } = require('../lib/verify-spec.js');
+const { verifySpec } = require('../host/verify-spec.js');
 
 // A realistic privilege set as EntityDefinitions returns it.
 const privsFor = (entity, id) => [

@@ -55,7 +55,7 @@ const managedBindingsStore = Object.freeze({
   // token-shaped text the rule's read-back compare relies on (lib/apply-snapshot-store.js).
   writeAtomic: (full, text) => writeFileAtomic(full, text),
   withLease: (...args) => withRecordLease(...args),
-  epochHold: () => require('../../lib/managed-epoch-hold.js'),
+  epochHold: () => require('../managed-epoch-hold.js'),
   sha256Hex: (text) => crypto.createHash('sha256').update(text).digest('hex'),
   uuid: () => crypto.randomUUID(),
   // The clock function as it is NOW: the rules ask for it when a handle opens and call it bare (the store module took `Date.now` then).

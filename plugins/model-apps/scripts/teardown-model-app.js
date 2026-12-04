@@ -22,7 +22,7 @@ const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const 
 const { runTeardown } = lazyFunctions(() => require('./host/sdk-teardown.js'));
 const { checkWorkspaceClearable } = require('./lib/workspace-paths.js');
 const { processSocket } = require('./host/node-transport.js');
-const { openStandaloneManagedFence, rereadManagedFence } = lazyFunctions(() => require('./lib/managed-standalone-fence.js'));
+const { openStandaloneManagedFence, rereadManagedFence } = lazyFunctions(() => require('./host/managed-standalone-fence.js'));
 const { parseArgs, validateFlags, readJsonArg, emitResult } = require('./lib/dataverse-auth.js');
 const snapStore = require('./lib/apply-snapshot-store.js');
 const { checkPageOwnershipClearable } = require('./lib/page-ownership-records.js');

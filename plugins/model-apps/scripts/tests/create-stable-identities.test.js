@@ -24,7 +24,7 @@ const { shellTokens } = require('./helpers/shell-tokens.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 const { gatedClient } = require('./helpers/gated-fake-client.js');
 const { seedManagedDebt } = require('./helpers/managed-debt.js');
-const { verifySpec } = require('../lib/verify-spec.js');
+const { verifySpec } = require('../host/verify-spec.js');
 const { appComponentsFor, declaredAppPins } = require('../../engine/managed/app-components.js');
 const { compileViewIntent } = require('../../engine/contract/view-reconcile.js');
 const { indexArtifacts } = require('../../engine/build/changed-only/snapshot-index.js');
@@ -1628,7 +1628,7 @@ test('a long view key reserves the room its commit takes; a key too long to reco
 
 // --- standalone discovery of a build whose spec leaves the app's unique name to be derived --------------------------------------
 test('standalone discovery finds the store of a build whose spec omits app.uniqueName, by the name the build derived', async () => {
-  const { openStandaloneManagedFence } = require('../lib/managed-standalone-fence.js');
+  const { openStandaloneManagedFence } = require('../host/managed-standalone-fence.js');
   const org = createFakeBuildOrg({ entities: ENTITIES });
   const appDir = newDir();
   const workspaceDir = path.join(appDir, '.maker-workspace');
@@ -1650,7 +1650,7 @@ test('standalone discovery finds the store of a build whose spec omits app.uniqu
 // path under a file and POSIX answers ENOTDIR; a path that IS a file answers ENOTDIR on both. Each means "no workspace there", as a
 // missing folder does, so discovery finds no debt and the caller's own folder check (lib/safe-fs.js) is what refuses the write.
 test('standalone discovery reads a workspace path that is a file, or lies under one, as holding no store on every platform', () => {
-  const { openStandaloneManagedFence } = require('../lib/managed-standalone-fence.js');
+  const { openStandaloneManagedFence } = require('../host/managed-standalone-fence.js');
   const org = createFakeBuildOrg({ entities: ENTITIES });
   const file = path.join(newDir(), 'app-folder.txt');
   fs.writeFileSync(file, 'a file, not a folder\n');

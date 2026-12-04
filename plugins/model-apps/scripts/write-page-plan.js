@@ -32,7 +32,7 @@ const { parseArgs, validateFlags, readJsonArg, emitResult } = require('./lib/dat
 // Taken now, when this script is loaded, as the command always took them: the spec migration and the page-file rule are the ones the
 // libraries exported at start-up, whatever replaces them later.
 const { migrateAppSpec } = require('./host/app-spec.js');
-const { pageFileProblems } = require('./lib/page-file-targets.js');
+const { pageFileProblems } = require('./host/page-file-targets.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 
 const NODE = Object.freeze({ fs, path, pageFileProblems });

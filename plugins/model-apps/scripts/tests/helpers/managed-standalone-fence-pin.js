@@ -328,7 +328,7 @@ function child(part) {
     };
   }
 
-  const fencePath = path.join(LIB, 'managed-standalone-fence.js');
+  const fencePath = path.join(LIB, '..', 'host', 'managed-standalone-fence.js');
   return (async () => {
     if (part === 'routes') {
       // Replacements made before the fence loads: every handed export and every fs / path member is recorded.

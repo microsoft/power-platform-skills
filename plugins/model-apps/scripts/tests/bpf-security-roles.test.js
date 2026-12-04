@@ -471,7 +471,7 @@ test('#513 verify resolves the persona case-insensitively too, or it would repor
   // build and verify must agree. If build grants a case-differing persona but verify queries
   // `role` by the AS-WRITTEN casing, verify reports a missing grant that is actually present —
   // which is worse than no check, because it trains the operator to ignore the check.
-  const { verifySpec } = require('../lib/verify-spec.js');
+  const { verifySpec } = require('../host/verify-spec.js');
   const BACKING = 'new_tickethandling';
   const privs = BPF_ROLE_ACCESS.map((a) => ({
     Name: `prv${a[0].toUpperCase()}${a.slice(1)}${BACKING}`, PrivilegeId: `bpf-${a}`, PrivilegeType: a[0].toUpperCase() + a.slice(1),
@@ -509,7 +509,7 @@ test('#513 verify FAILS when the flow does not exist, instead of probing a deriv
   // process flow that does not exist at all. A successful query returning NO ROWS is positive
   // evidence of absence — quite different from a read that threw, where the derivation still stands
   // and the privilege read fails closed on its own.
-  const { verifySpec } = require('../lib/verify-spec.js');
+  const { verifySpec } = require('../host/verify-spec.js');
   const asked = [];
   const read = {
     findTable: async () => null,
@@ -603,7 +603,7 @@ test('#513 a row with no uniquename falls back to the derivation rather than gra
 });
 
 test('#513 verify reads the deployed uniquename too, or build and verify disagree', async () => {
-  const { verifySpec } = require('../lib/verify-spec.js');
+  const { verifySpec } = require('../host/verify-spec.js');
   const DEPLOYED = 'contoso_ticketprocess';
   const privs = BPF_ROLE_ACCESS.map((a) => ({
     Name: `prv${a[0].toUpperCase()}${a.slice(1)}${DEPLOYED}`, PrivilegeId: `bpf-${a}`, PrivilegeType: a[0].toUpperCase() + a.slice(1),
@@ -634,7 +634,7 @@ test('#513 verify checks a DECLARED flow\'s grants on the table of the row its b
   // reads the same row: a same-named flow found by name has another table, and so may the display-name derivation. A binding the store
   // cannot settle (an unusable record, an unreadable store, a pending attempt that names no row), or a row read without its stored
   // table, leaves the grants unverified rather than proved on a table found by name or derived.
-  const { verifySpec } = require('../lib/verify-spec.js');
+  const { verifySpec } = require('../host/verify-spec.js');
   const BOUND = '11111111-2222-4333-8444-555555555555';
   const OWN = 'contoso_ticketprocess';
   const OTHER = 'contoso_namesake';

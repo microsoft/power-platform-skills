@@ -3,7 +3,7 @@
 // publish of the default-view resets settled however the steps end. Its I/O is its ports, taken once when the run is made:
 //   apply — { handlersFor, runTeardownSteps }: the handler table and step loop of one createTeardownApply (engine/teardown/apply.js);
 //   fence — { open }: opens the managed standalone fence of the app's workspace ({ environment, workspaceDir, appDir, spec } →
-//           { barrier }), read when the caller handed no barrier (scripts/lib/managed-standalone-fence.js on the command line);
+//           { barrier }), read when the caller handed no barrier (scripts/host/managed-standalone-fence.js on the command line);
 //   views — { stopHeld }: stops a run that a held default view holds (guard, { workspaceDir, environment }, deferred), asked only on
 //           an SDK whose deletes are guarded (scripts/lib/default-view-holds.js stopHeldTeardown on the command line);
 //   marks — { guardedDeletes }: whether an SDK guards its deletes (sdk → boolean, a read of the mark the compat SDK sets on itself,

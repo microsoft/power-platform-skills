@@ -133,7 +133,7 @@ test('an ordinary barrier reads nothing it is handed; a withhold-all barrier is 
 });
 
 test('the pin screen answers its read methods and batch path as predicates: no Set, pattern or other mutable value is exported', () => {
-  const screen = require('../lib/publication-pin-screen.js');
+  const screen = require('../host/publication-pin-screen.js');
   assert.deepEqual(Object.entries(screen).filter(([, value]) => typeof value !== 'function').map(([key]) => key), []);
   assert.deepEqual([screen.isReadMethod('GET'), screen.isReadMethod('HEAD'), screen.isReadMethod('DELETE'), screen.isReadMethod('get')], [true, true, false, false]);
   // Asked twice in a row: a shared global pattern would move its lastIndex and answer the second ask differently.

@@ -35,7 +35,7 @@
 //
 // Its I/O comes as ports (createDataFixRunner): `files` (paths, reads and listings of the operation folder), `clock` (the times its
 // records carry) and `operations` (the private files, the exclusive plan folder, the leases and the platform the lease scope folds
-// case on); scripts/lib/data-fix-runner.js hands it the Node ones. What it decides, and every word and file it writes, is unchanged.
+// case on); scripts/host/data-fix-runner.js hands it the Node ones. What it decides, and every word and file it writes, is unchanged.
 const { sha256 } = require('../support/hash.js');
 const { GUID_RE, readOnlyHttpClient, isNonEmptyString, findingOf } = require('../support/readonly-operations.js');
 const { takePorts } = require('../support/required-ports.js');

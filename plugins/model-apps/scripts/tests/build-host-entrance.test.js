@@ -272,7 +272,7 @@ function engineCommand(log, spec, { fails = false, work, leases, settle, end, ro
 
 test('on the engine route the collision discovery and each attempt run in attempt leases over the operations this invocation\'s pair sealed, with the lease\'s page backend, disposed however the attempt ends; the page verify runs in a post lease over its readers; the root ends before the baseline is written', async () => {
   const realVerify = require('../verify-model-app.js');
-  const verifySpecModule = require('../lib/verify-spec.js');
+  const verifySpecModule = require('../host/verify-spec.js');
   for (const [what, spec, fails] of [['no pages', SPEC, false], ['a page', PAGE_SPEC, false], ['a refused build', SPEC, true], ['a refused page build', PAGE_SPEC, true]]) {
     const log = [];
     const leases = [];
@@ -652,7 +652,7 @@ test('on the engine route a root that fails to end turns a build that applied in
 
 test('on the engine route a changed-only apply whose page verify failed reports its decision and the failed verify: no consent is consumed, no deployed baseline is written and nothing is blessed', async () => {
   const realVerify = require('../verify-model-app.js');
-  const verifySpecModule = require('../lib/verify-spec.js');
+  const verifySpecModule = require('../host/verify-spec.js');
   const log = [];
   const { run, input, folder } = engineCommand(log, PAGE_SPEC, { changedOnly: true, modules: {
     ...identityOverLeases(log),
@@ -728,7 +728,7 @@ test('over no root the build reads none of the engine route\'s end: no root-end 
   // The changed-only full apply (lib/changed-only-flow.js; a resolved identity and no snapshot) over the same build: the flow reads the build's deps once (to hand them on
   // with the Before that reads a fresh app's identity at the build's end) and then the build once. The deps are recorded as the build gets them, the flow's copy:
   // over no root the build reads none of the engine route's end, so it never calls that Before and the identity is looked up once, by the flow, before the build.
-  const { runChangedOnlyApply } = require('../lib/changed-only-flow.js');
+  const { runChangedOnlyApply } = require('../host/changed-only-flow.js');
   for (const [what, body, status] of outcomes) {
     const folder = folderFor(SPEC);
     const run = command(folder);
@@ -1029,7 +1029,7 @@ test('on the engine route the inline verify reads a dashboard\'s tiles only thro
   assert.ok(touched.length > 0, 'without the engine\'s readers a reader still reads a dashboard through the shared SDK when it has no isolate');
   // The same through the command: the page verify in a post lease with no isolate is handed a reader that refuses a dashboard's tiles.
   const realVerify = require('../verify-model-app.js');
-  const verifySpecModule = require('../lib/verify-spec.js');
+  const verifySpecModule = require('../host/verify-spec.js');
   const log = [];
   const verified = [];
   const { run, input } = engineCommand(log, PAGE_SPEC, { host: fixtureEngineHost(log, { isolate: false }), modules: {
@@ -1284,7 +1284,7 @@ test('on the engine route a build that applied is ended by the command with its 
 
 test('on the engine route an advisory verify that cannot run is a warning: the build still succeeds and its root is ended with that success', async () => {
   const realVerify = require('../verify-model-app.js');
-  const verifySpecModule = require('../lib/verify-spec.js');
+  const verifySpecModule = require('../host/verify-spec.js');
   const log = [];
   const calls = [];
   const { run, input } = engineCommand(log, SPEC, { host: tracedHost(log, calls), modules: {

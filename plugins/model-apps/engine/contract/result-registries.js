@@ -7,7 +7,7 @@
 // holds each list to its producers' source: every literal they emit is a member, and every member is one they emit, so a producer
 // that starts to emit a new kind fails that test until it is listed here.
 
-// The kinds of check a verification reports (scripts/lib/verify-spec.js and the checkers it delegates to: chart-verify.js,
+// The kinds of check a verification reports (scripts/host/verify-spec.js and the checkers it delegates to: chart-verify.js,
 // schema-feature-contract.js, date-behavior.js, field-security.js, status-reasons-keys.js), plus one `managed-<family>` per family of
 // managed binding (engine/managed/managed-bindings.js FAMILIES): verify-spec.js reports a bound group by its family.
 const MANAGED_FAMILIES = Object.freeze(['form', 'dashboard', 'rule', 'bpf', 'view', 'chart', 'environmentVariable', 'connectionReference', 'customApi', 'duplicateRule']);

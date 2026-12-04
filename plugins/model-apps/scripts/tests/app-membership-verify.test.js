@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { verifySpec } = require('../lib/verify-spec.js');
+const { verifySpec } = require('../host/verify-spec.js');
 const { readerFor } = require('../verify-model-app.js');
 const { membershipSpec, APP, PUBLISHED, CURRENT, FORM_A, FORM_B, DASHBOARD, META } = require('./helpers/app-membership-sdk.js');
 const QUICK = '33333333-0000-4000-8000-000000000004';

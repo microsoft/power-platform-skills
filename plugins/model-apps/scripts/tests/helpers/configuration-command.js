@@ -76,7 +76,7 @@ function runCommand(spec, { org, appDir, apply = true, argv = ['--stage', 'data'
     requires: {
       './lib/dataverse-auth.js': { ...authCli.exports, ...signIn },
       // The changed-only flow's live identity (a WhoAmI and an app lookup the org does not model).
-      './lib/changed-only-flow.js': { ...require('../../lib/changed-only-flow.js'), resolveLiveIdentity: async () => (typeof liveIdentity === 'function' ? liveIdentity() : liveIdentity || null) },
+      './lib/changed-only-flow.js': { ...require('../../host/changed-only-flow.js'), resolveLiveIdentity: async () => (typeof liveIdentity === 'function' ? liveIdentity() : liveIdentity || null) },
       './host/entity-provision.js': { ...require('../../host/entity-provision.js'), resolveAuthoringLanguage: async () => 1033 },
       // The connections a declared reference may be bound to (build-model-app.js `connections`). The real read asks the Azure CLI for
       // two tokens and then falls back to `pac connection list`: on a signed-in machine that is a real token and a real pac call, on a
