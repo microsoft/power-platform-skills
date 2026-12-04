@@ -10,7 +10,7 @@ const path = require('node:path');
 
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { childConfigDir } = require('./helpers/temp-dirs.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { membershipSpec, membershipSdk, APP } = require('./helpers/app-membership-sdk.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');

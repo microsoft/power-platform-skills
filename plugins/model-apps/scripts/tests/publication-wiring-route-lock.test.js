@@ -61,7 +61,7 @@ const timed = (publisher) => {
   return publisher;
 };
 const wraps = {
-  'scripts/lib/sdk-build.js': (e) => { const run = e.runSdkBuild; e.runSdkBuild = function lockedRunSdkBuild(spec, opts, ...rest) { note({ ev: 'build', n: arguments.length }); return run.call(this, rec('spec', spec), rec('opts', opts), ...rest); }; },
+  'scripts/host/sdk-build.js': (e) => { const run = e.runSdkBuild; e.runSdkBuild = function lockedRunSdkBuild(spec, opts, ...rest) { note({ ev: 'build', n: arguments.length }); return run.call(this, rec('spec', spec), rec('opts', opts), ...rest); }; },
   'scripts/lib/managed-scope-publisher.js': (e) => { const make = e.createManagedTablePublisher; e.createManagedTablePublisher = function lockedPublisher(...args) { note({ ev: 'publisher', n: args.length, keys: Reflect.ownKeys(Object(args[0])).map(String) }); return rec('publisherObj', timed(make.call(this, rec('publisherArgs', watching(args[0])), ...args.slice(1)))); }; },
   'scripts/lib/configuration-build.js': (e) => { const make = e.createConfigurationRuntime; e.createConfigurationRuntime = function lockedRuntime(...args) { note({ ev: 'runtime', n: args.length, keys: Reflect.ownKeys(Object(args[0])).map(String) }); return rec('runtimeObj', make.call(this, rec('parts', args[0]), ...args.slice(1))); }; },
 };

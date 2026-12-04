@@ -12,7 +12,7 @@ const path = require('node:path');
 const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
 const { withStandalonePagesLease, GENPAGE_APP_LEASE_UNRESOLVED } = require('../host/standalone-page-lease.js');
 const { acquireAppPagesLease, applyWorkspaceOf } = require('../lib/app-operation-lease.js');
-const { appUniqueName } = require('../lib/sdk-build.js');
+const { appUniqueName } = require('../host/sdk-build.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE, appTransport, APP_ID, APP_EXISTING_PAGE_ID, APP_VIEW_ID } = require('./helpers/fake-genpage-server.js');
 const { withAppComponents } = require('./helpers/fake-app-components.js');
 

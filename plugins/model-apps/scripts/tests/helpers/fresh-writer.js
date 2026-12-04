@@ -10,7 +10,7 @@ const path = require('node:path');
 const Module = require('node:module');
 
 const LIB = path.join(__dirname, '..', '..', 'lib');
-const FACADE = path.join(LIB, 'sdk-build.js');
+const FACADE = path.join(LIB, '..', 'host', 'sdk-build.js');
 const WRITER_DIR = path.join(LIB, 'build-writer');
 // Where the writer's parts live: the library folder they were cut into and the engine folder they move to. Both are read, so a part is
 // found wherever it is while the move is under way, and a folder emptied by the last move (or not made yet) is simply empty.

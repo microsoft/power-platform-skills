@@ -28,7 +28,7 @@ const { WRITER_DIRS } = require('./helpers/fresh-writer.js');
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const {
   runSdkBuild: runSdkBuildInPlace, haltOnUnpublishedAppHeader, acquireAppPagesLease, refuseUnpushedAppCopy, assertAuthorizedSitemapRewrite, reconciledPublishHalt,
-} = require('../lib/sdk-build.js');
+} = require('../host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { BuildHalt, makeRunner, requireSuccessfulPush, findExistingTable, resolveLanguageCode, checkLocalizedLabelLanguages } = require('../host/entity-provision.js');
 const { buildModelApp, isTransientHalt } = require('./helpers/build-host-for-test.js');

@@ -14,7 +14,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { runSdkBuild, planFor } = require('../lib/sdk-build.js');
+const { runSdkBuild, planFor } = require('../host/sdk-build.js');
 const { validateAppSpec } = require('../host/app-spec.js');
 const { normalizeSpecShape } = require('../../engine/contract/spec-shape.js');
 const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
@@ -321,7 +321,7 @@ test('verify: a sitemap page a form also embeds needs both its navigation entry 
 });
 // The build makes its own page backend when none is handed to it: the caller's provider reaches it as `typescript`, in the form given.
 test('build: the caller\'s TypeScript provider reaches the page backend the build makes, as `typescript`', async () => {
-  const sdkBuildPath = require.resolve('../lib/sdk-build.js');
+  const sdkBuildPath = require.resolve('../host/sdk-build.js');
   const backendPath = require.resolve('../lib/genpage-sdk.js');
   const realExports = require(backendPath);
   const seen = [];
@@ -463,7 +463,7 @@ test('verify: a page on a declared form whose formId pins another row than its b
 });
 
 test('build over the engine entry: the embed is allocated by the lease\'s own create port and the form pushed inside its one execute; the command\'s port is never called', async () => {
-  const { createEngineEntry } = require('../lib/sdk-build.js');
+  const { createEngineEntry } = require('../host/sdk-build.js');
   const { configuration, configurationView } = require('./helpers/plain-configuration-lease.js');
   // The engine deps hand the body the command's options without the root's own: its create port among them.
   const { withoutRootOwned } = require('../host/engine-build-deps.js');

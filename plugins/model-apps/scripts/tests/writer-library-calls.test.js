@@ -19,7 +19,7 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { rows } = require('./fixtures/writer-library-calls.json');
 
-const { runSdkBuild, nodeWriterDefaults } = require('../lib/sdk-build.js');
+const { runSdkBuild, nodeWriterDefaults } = require('../host/sdk-build.js');
 const { mainRun, ok, ruleSpec, workflowsOn } = require('./helpers/engine-entry-route.js');
 const { createWorkflowWire } = require('./helpers/workflow-wire.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');

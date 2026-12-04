@@ -117,7 +117,7 @@ test('today\u2019s bundle (no typed outcomes) gets its SDK back untouched', () =
 // The wiring: the build's ONE choke point is installed where its provisioning SDK is chosen (sdk-build.js createCallInputs). Every
 // push site's own check rests on it, so cutting it there must turn this red — a standalone test of vetoFinalPushes cannot.
 test('the build\u2019s provisioning SDK carries the veto: a final push through it is noted and its table held, today\u2019s SDK is handed back as it came', async () => {
-  const { createCallInputs, nodeWriterPorts } = require('../lib/sdk-build.js');
+  const { createCallInputs, nodeWriterPorts } = require('../host/sdk-build.js');
   const barrier = createPublicationBarrier();
   const given = typedSdk([(type, id) => { throw unknown(type, id); }]);
   const { provision } = createCallInputs({}, { sdk: {}, provisionSdk: given }, undefined, barrier, nodeWriterPorts());

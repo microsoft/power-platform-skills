@@ -2699,7 +2699,7 @@ test('destructive gate: a record the build cannot lock is left in place, and an 
   // before the workspace lease is held: a build that takes its own takes the workspace lease first, at its start.
   const { acquireLease, releaseLease } = require('../lib/apply-snapshot-store.js');
   const { withAppBuildLease } = require('../lib/app-operation-lease.js');
-  const { appUniqueName } = require('../lib/sdk-build.js');
+  const { appUniqueName } = require('../host/sdk-build.js');
   const { sdk } = mockSdk();
   const workspaceDir = makeTestWorkspace('lease-held');
   try {

@@ -68,7 +68,7 @@ function dashboardsOf({ hold = async () => null, published = false, state = { ma
 // `grouped(groups)` the binding groups the body is handed in place of the ones the root latched, and `verify(real)` the terminal
 // part's ordinary registration check in place of the production one `real`.
 async function plainDashboardBuild({ hold, published, state, dashboards, workspaceDir = makeTempDir('root-plain-dashboard-'), phases = ['dashboards'], before = () => {}, carried = (ref) => ref, grouped = (groups) => groups, verify = (real) => real } = {}) {
-  const { createEngineEntry, openBuildBindingGroups } = require('../../lib/sdk-build.js');
+  const { createEngineEntry, openBuildBindingGroups } = require('../../host/sdk-build.js');
   const { runManagedFeature } = require('../../lib/managed-feature-contract.js');
   const { secureBuildRoot, ORG, countingSeal } = require('./secure-build-root.js');
   const { TERMINAL } = require('./build-root-witness.js');

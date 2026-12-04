@@ -1011,7 +1011,7 @@ Mark the "Write app-spec.json and model-app-plan.md" task complete.
   record insertion happen in **Phase 2 (Build)**, driven by the `cds-maker-sdk` build engine —
   not here. Authoring only reads (`pac auth` / `pac org who` for the environment, `list-tables.js` and `apps.js list` for what exists) and writes local files.
 - **Do NOT hand-write metadata XML or solution ZIP files.** The build engine
-  (`build-model-app.js` → `lib/sdk-build.js`) produces all FormXml/FetchXml/sitemap and Web API
+  (`build-model-app.js` → `host/sdk-build.js`) produces all FormXml/FetchXml/sitemap and Web API
   writes via the SDK.
 - **The author is design-only** — generative pages for overview/dashboard surfaces are authored as
   **intents** (`source: { kind: "intent" }`, `schemaVersion: 2`); **`.tsx` is never written here**.

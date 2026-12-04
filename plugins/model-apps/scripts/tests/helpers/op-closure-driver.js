@@ -19,7 +19,7 @@
 // as fake-power-platform-preload.js replaces them, because the scripts take both by destructuring as they load.
 //
 // With OP_CLOSURE_COVERAGE=1 it also takes V8 precise coverage around each step, and reports per operation the lines of each
-// first-party module it executed (and, for scripts/lib/sdk-build.js, its top-level functions): analysis only, never in a test.
+// first-party module it executed (and, for scripts/host/sdk-build.js, its top-level functions): analysis only, never in a test.
 const { installOps } = require('./op-closure.js');
 
 const hook = installOps();
@@ -82,7 +82,7 @@ const { verifySpec } = require('../../lib/verify-spec.js');
 require('../../host/app-spec.js');
 const { readerFor } = require('../../verify-model-app.js');
 const { commandVerifyEnvironment } = require('../../host/verify-node.js');
-const { appUniqueName } = require('../../lib/sdk-build.js');
+const { appUniqueName } = require('../../host/sdk-build.js');
 const { PHASES } = require('../../../engine/support/stages.js');
 const { createNodeEngine } = require('../../host/engine-node-core.js');
 

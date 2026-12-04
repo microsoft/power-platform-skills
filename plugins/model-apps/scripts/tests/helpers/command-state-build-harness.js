@@ -6,7 +6,7 @@
 
 const assert = require('node:assert');
 const { inOwnFolder } = require('./own-app-folder.js');
-const runSdkBuild = inOwnFolder(require('../../lib/sdk-build.js').runSdkBuild);
+const runSdkBuild = inOwnFolder(require('../../host/sdk-build.js').runSdkBuild);
 const { makeSimpleMockSdk } = require('./mock-sdk.js');
 const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
 const { createCommandStateTransport, commandStateSendOnce } = require('./command-state-node-transport.js');
@@ -108,7 +108,7 @@ async function buildWithJournal(h, spec, approvals, engineOptions = {}) {
   const { buildModelApp } = require('./build-host-for-test.js');
   const { openJournal } = require('../../host/build-journal.js');
   const { makeTempDir } = require('./temp-dirs.js');
-  const engine = require('../../lib/sdk-build.js').runSdkBuild;
+  const engine = require('../../host/sdk-build.js').runSdkBuild;
   const workspaceDir = makeTempDir('cs-journal-');
   const journal = openJournal(path.join(workspaceDir, 'logs'));
   const said = [];

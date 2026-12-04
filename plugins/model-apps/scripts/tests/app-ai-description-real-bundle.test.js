@@ -29,7 +29,7 @@ const assert = require('node:assert');
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
-const { appDef, applyAppAiDescription, haltOnUnpublishedAppHeader, pushAppHeader } = require('../lib/sdk-build.js');
+const { appDef, applyAppAiDescription, haltOnUnpublishedAppHeader, pushAppHeader } = require('../host/sdk-build.js');
 const { requireSuccessfulPush } = require('../host/entity-provision.js');
 
 const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');

@@ -461,7 +461,7 @@ test('REAL BUNDLE: download captures a theme whose header logo exists with no co
 // app publication that paid it, before it calls itself complete. An accepted publish is not proof that the app resolves
 // the theme; a build with no theme makes no theme read at all.
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
 const { membershipSpec } = require('./helpers/app-membership-sdk.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const THEME_READS = /^GET \/(appsettings|RetrieveSetting|settingdefinitions)/;

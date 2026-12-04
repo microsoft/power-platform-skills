@@ -1,0 +1,8 @@
+{
+  "moves": [
+    [
+      "scripts/lib/sdk-build.js",
+      "scripts/host/sdk-build.js"
+    ]
+  ]
+}

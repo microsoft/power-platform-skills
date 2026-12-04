@@ -81,7 +81,7 @@ function pageWorkspaces(root) {
 async function main() {
   if (mode === 'lock') {
     const [workspaceDir, appUnique, gate] = args;
-    const { acquireAppPagesLease } = require('../../lib/sdk-build.js');
+    const { acquireAppPagesLease } = require('../../host/sdk-build.js');
     say('ready');
     if (gate) while (!fs.existsSync(gate)) pause(1);
     try {

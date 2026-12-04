@@ -37,12 +37,12 @@ const TEARDOWN_PHASES = Object.freeze([
   'ai-summaries', 'app', 'business-process-flows', 'business-rules', 'charts', 'commands', 'dashboards', 'data-model', 'forms',
   'global-choices', 'pages', 'relationships', 'security', 'solution', 'tables', 'views', 'web-resources',
 ]);
-// What a live plan found for an item (scripts/lib/sdk-build.js annotateLivePlan and the checks after it).
+// What a live plan found for an item (scripts/host/sdk-build.js annotateLivePlan and the checks after it).
 const PLAN_ITEM_STATES = Object.freeze(['create', 'reuse', 'unknown']);
 // The operation a dry run lists beside the plan (engine/features/app/op-diff.js exactMainFormsRemovals), and what its publication names.
 const PLAN_ITEM_OPS = Object.freeze(['app-main-forms-removal']);
 const PLAN_PUBLICATION_KINDS = Object.freeze(['app']);
-// A dry run's command-state answer (scripts/lib/sdk-build.js planCommandStatesForDryRun).
+// A dry run's command-state answer (scripts/host/sdk-build.js planCommandStatesForDryRun).
 const COMMAND_STATE_PLAN_STATUSES = Object.freeze(['skipped', 'unverified', 'planned']);
 // The configuration create receipt guard's halts a dry run notes rather than throws (scripts/build-model-app.js runBuildCommand;
 // the codes are scripts/lib/configuration-create-*.js's).

@@ -14,7 +14,7 @@ const { openManagedContext } = require('../../lib/managed-bindings.js');
 const { createPublicationBarrier } = require('../../lib/publication-barrier.js');
 const { createIntentCatalog } = require('../../../engine/contract/creates-catalog.js');
 const { environmentFingerprint } = require('../../lib/page-ownership-records.js');
-const { dashboardTileOpts, dashboardComponent } = require('../../lib/sdk-build.js');
+const { dashboardTileOpts, dashboardComponent } = require('../../host/sdk-build.js');
 const { settleDeclaredDashboard, publishDeclaredDashboard, dashboardKey } = require('../../lib/dashboard-reconcile.js');
 const { createAttemptSendObserver } = require('../../lib/managed-feature-contract.js');
 

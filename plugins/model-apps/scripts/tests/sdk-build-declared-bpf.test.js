@@ -15,7 +15,7 @@ const test = require('node:test');
 // First: the managed download's seam must be in place before anything loads the engine's operations (helpers/managed-download.js).
 const { managedDownload } = require('./helpers/managed-download.js');
 const assert = require('node:assert/strict');
-const { runSdkBuild, personaRoleSpecFor } = require('../lib/sdk-build.js');
+const { runSdkBuild, personaRoleSpecFor } = require('../host/sdk-build.js');
 const { validateAppSpec, BPF_ROLE_ACCESS } = require('../host/app-spec.js');
 const { JOB_NAME } = require('../../engine/features/app/persona-restore.js');
 const { withRoles, CHILD_BU, ORG_OWNED } = require('./helpers/role-wire.js');

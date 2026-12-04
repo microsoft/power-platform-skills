@@ -10,7 +10,7 @@ const { fakeCreates, fakeManaged } = require('./helpers/feature-ports.js');
 const {
   validateManagedCommands, planCommandReconcile, applyCommandReconcile, expectedCommandQueries, isManagedEntity,
 } = require('../../engine/features/commands/reconcile.js');
-const { commandDef } = require('../lib/sdk-build.js');
+const { commandDef } = require('../host/sdk-build.js');
 const { createNodeEntropy } = require('../host/node/entropy.js');
 
 const WR = '66666666-6666-6666-6666-666666666666';

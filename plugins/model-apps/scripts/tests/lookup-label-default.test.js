@@ -995,7 +995,7 @@ test('REAL BUNDLE (ADO 6691205 rebuild): the relabel is a MergeLabels PUT of the
 
 // ── 5. the plan budgets exactly the steps the phase emits ─────────────────────────────────────────
 
-const { planFor } = require('../lib/sdk-build.js');
+const { planFor } = require('../host/sdk-build.js');
 
 test('ADO 6691205 plan: one step per lookup the build labels, none for an explicit label — and the phase emits exactly those', async () => {
   // The runner's total is fixed from the plan, so a step the phase emits and the plan does not budget
@@ -1240,7 +1240,7 @@ test('REAL BUNDLE (ADO 6691205 rebuild): a lookup the form holds twice with no o
 
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 

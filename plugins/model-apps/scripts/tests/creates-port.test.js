@@ -353,7 +353,7 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   assert.ok(STABLE_IDENTITY.length && STABLE_IDENTITY.every((f) => fs.existsSync(path.join(PLUGIN, f))), `every stable-identity module is where the list (and the fold's moves) say: ${STABLE_IDENTITY.join(', ')}`);
   if (fold.relaxed()) assert.deepEqual(reached.filter((f) => STABLE_IDENTITY.includes(f)), [], 'today\'s route loads no stable-identity module');
   else assert.deepEqual({ modules: reached.length, sha256: crypto.createHash('sha256').update(reached.join('\n')).digest('hex') }, TODAYS_ROUTE, 'today\'s route loads exactly the modules it did');
-  assert.ok(graph.has(path.join(SCRIPTS, 'lib', 'sdk-build.js')), 'the walk reaches the engine (control)');
+  assert.ok(graph.has(path.join(SCRIPTS, 'host', 'sdk-build.js')), 'the walk reaches the engine (control)');
   // ... and every part of it: a gated edge named for a part the walk never reads would hold nothing. A part moved into the engine leaves
   // its library path as a binding for the callers that still require it there; the command requires the engine's module, so the walk
   // reaches the part and not the binding (fold-switch.js readMoves names each moved path).
@@ -369,7 +369,7 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   // The engine's part first: a library path left behind by a move is that part's binding.
   const part = (name) => fs.readFileSync([path.join(PLUGIN, 'engine', 'build', 'writer', name), path.join(SCRIPTS, 'lib', 'build-writer', name)].find((f) => fs.existsSync(f)), 'utf8').replace(/\r\n/g, '\n');
   assert.match(part('run-form-retirement.js'), /if \(spec\.createIdentity !== undefined\) \{\n {4}const \{ createStableCreates \} = stableCreates;/);
-  const facade = fs.readFileSync(path.join(SCRIPTS, 'lib', 'sdk-build.js'), 'utf8');
+  const facade = fs.readFileSync(path.join(SCRIPTS, 'host', 'sdk-build.js'), 'utf8');
   // The part destructured it inside its branch, so the forwarder looks it up there (marking a failure to load it, which the part passes on)
   // and calls it bare (`this` undefined), as the part did.
   const forwarder = (group, method, file) => new RegExp(String.raw`${group}: Object\.freeze\(\{[^]*?${method}: \(\.\.\.args\) => \{\s*let ${method};\s*try \{ ${method} = require\('\.\/${file}'\)\.${method}; \} catch \(err\) \{ throw loadFailure\(err\); \}\s*return ${method}\(\.\.\.args\);`);
@@ -448,7 +448,7 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   assert.match(featureState, /if \(callsProtectedHookup\(opts, workflowStore\)\) \{\n {4}opts\.managedCreateGate\.bind\(workflowStore\);\n {4}const \{ \.\.\.given \} = opts;\n {4}const hookupArgs = \[opts\.managedCreateGate, workflowStore, [^\n]*\];\n {4}const made = run\.invocation\.protectedHookups\.get\(opts\.managedCreateGate\);\n {4}const hookup = made && made\.store === workflowStore \? made : run\.defaults\.configuration\.protectedConfigurationFor\(\.\.\.hookupArgs\);\n/);
   // The hookup factory is the host's (engine/ports/writer.js WRITER_DEFAULTS configuration): on Node the facade's forwarder looks the
   // context up and, inside the factory, the not-found code and the protected maker.
-  const facadeText = fs.readFileSync(path.join(SCRIPTS, 'lib', 'sdk-build.js'), 'utf8').replace(/\r\n/g, '\n');
+  const facadeText = fs.readFileSync(path.join(SCRIPTS, 'host', 'sdk-build.js'), 'utf8').replace(/\r\n/g, '\n');
   assert.match(facadeText, /\n {4}protectedConfigurationFor: \(\.\.\.args\) => require\('\.\/managed-create-context\.js'\)\.protectedConfigurationFor\(\.\.\.args, \(\) => \{ const notFoundCode = require\('\.\/configuration-create-bindings\.js'\)\.NOT_FOUND_CODE; const \{ createProtectedConfiguration \} = require\('\.\/configuration-protected\.js'\); return /);
   // The latch lives as long as the invocation: the entry makes it once per engine pair (and once for the ambient entry), and no part keeps one.
   assert.match(fs.readFileSync(path.join(SCRIPTS, '..', 'engine', 'build', 'entry-pair.js'), 'utf8'), /^const createInvocation = \(\) => Object\.freeze\(\{ protectedHookups: new WeakMap\(\), spentAcks: new WeakSet\(\) \}\);/m);
@@ -565,7 +565,7 @@ function hookupBlockRunner(t, events, ctl = {}) {
   assert.ok(start > 0 && block.includes('protectedConfigurationFor('), 'the guarded block is found (control)');
   // The hookup factory the block asks for is the host's: on Node the facade's forwarder (lib/sdk-build.js nodeWriterDefaults
   // configuration), run as written over the same traced `require`, so the block and the forwarder together do what the block did alone.
-  const facade = fs.readFileSync(path.join(SCRIPTS, 'lib', 'sdk-build.js'), 'utf8').replace(/\r\n/g, '\n');
+  const facade = fs.readFileSync(path.join(SCRIPTS, 'host', 'sdk-build.js'), 'utf8').replace(/\r\n/g, '\n');
   const supplier = /\n {4}protectedConfigurationFor: (\(\.\.\.args\) => [^\n]*),\n/.exec(facade);
   assert.ok(supplier, 'the facade\'s hookup forwarder is found (control)');
   const context = require('../lib/managed-create-context.js');

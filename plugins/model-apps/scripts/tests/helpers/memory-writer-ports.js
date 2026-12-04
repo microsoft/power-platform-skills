@@ -1,5 +1,5 @@
 'use strict';
-// The WriterPorts (engine/ports/writer.js) over memory: the same shape as the Node composition (scripts/lib/sdk-build.js nodeWriterPorts),
+// The WriterPorts (engine/ports/writer.js) over memory: the same shape as the Node composition (scripts/host/sdk-build.js nodeWriterPorts),
 // with the workspace records kept by the engine's own store factories (engine/state, engine/features/views) over an in-memory `files` and
 // `locks` (memory-state-ports.js), the locks of an in-memory `leases` port (engine/tests/helpers/memory-leases.js), and the diagnostics
 // collected rather than printed. One call is one host: its stores and its leases are made once, so a capability one part takes is

@@ -18,7 +18,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
 const { NAVIGATION_REFUSAL_CODE, navigationEntryKind, navigationHolds, navigationIsPagesOnly, navigationVerdict } = require('../../engine/contract/app-navigation.js');
-const { appDef } = require('../lib/sdk-build.js');
+const { appDef } = require('../host/sdk-build.js');
 const { validateAppSpec } = require('../host/app-spec.js');
 const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
 const { lintSpec } = require('../lint-app-spec.js');

@@ -1,6 +1,6 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
 // The writer's ports added for the parts still to move (engine/ports/writer.js: pageViews, makerSdk, scratch, stores.viewContinuations,
-// stores.managedBindings, stores.refusedViewCreates), on both compositions: each held to its port's conformance on the Node one (scripts/lib/sdk-build.js
+// stores.managedBindings, stores.refusedViewCreates), on both compositions: each held to its port's conformance on the Node one (scripts/host/sdk-build.js
 // nodeWriterPorts) and the in-memory one (helpers/memory-writer-ports.js); the Node one hands the library bindings' own functions (by
 // identity where the module is loaded with the facade, else forwarded at each call); and making and taking the Node set loads none of
 // the modules a default build must not load. Apart from writer-ports.test.js because its conformance loads those very modules here.
@@ -21,7 +21,7 @@ const { registerManagedBindingsConformance } = require('../../engine/tests/port-
 const { registerRefusedViewCreatesConformance, recordOf: refusalOf } = require('../../engine/tests/port-conformance/refused-view-creates.js');
 const { registerWriterFilesConformance } = require('../../engine/tests/port-conformance/writer-files.js');
 const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
-const { nodeWriterPorts } = require('../lib/sdk-build.js');
+const { nodeWriterPorts } = require('../host/sdk-build.js');
 // A write masks only the tokens this process obtained (lib/output-redaction.js redactFileData), so the conformance names one.
 const { noteToken } = require('../lib/output-redaction.js');
 

@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
-// The writer's ports as each host composes them (engine/ports/writer.js): the Node composition (scripts/lib/sdk-build.js nodeWriterPorts)
+// The writer's ports as each host composes them (engine/ports/writer.js): the Node composition (scripts/host/sdk-build.js nodeWriterPorts)
 // and the in-memory one (helpers/memory-writer-ports.js) have the contract's shape, the `leases` port of each conforms
 // (engine/tests/port-conformance/leases.js; the memory one is also run in engine/tests/port-conformance.test.js), and the Node one hands
 // the writer the library bindings' OWN functions and stores: a build lease is recognised by identity, so a second instance of a lease or
@@ -17,7 +17,7 @@ const { registerLeasesConformance } = require('../../engine/tests/port-conforman
 const { registerClockConformance } = require('../../engine/tests/port-conformance/clock.js');
 const { registerLagConformance } = require('../../engine/tests/port-conformance/lag.js');
 const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
-const { nodeWriterPorts } = require('../lib/sdk-build.js');
+const { nodeWriterPorts } = require('../host/sdk-build.js');
 const lease = require('../lib/app-operation-lease.js');
 
 registerLeasesConformance('node writer ports', async () => ({
@@ -178,7 +178,7 @@ test('in a bare V8 context too, the writer\'s ports and latches are taken once',
 // store, and the protected-configuration question answers yes (fail closed). Only a caller that names no workspace and hands no lease
 // port is refused, as a missing port, before anything is read.
 test('the binding-group openers keep their refusals: a workspace the lease port cannot resolve is an unreadable store', () => {
-  const { openBuildBindingGroups, protectedConfigurationInPlay } = require('../lib/sdk-build.js');
+  const { openBuildBindingGroups, protectedConfigurationInPlay } = require('../host/sdk-build.js');
   const spec = { app: { name: 'Probe' }, solution: { uniqueName: 'contoso', publisherPrefix: 'contoso' } };
   const leaseOnly = Object.freeze({ leases: Object.freeze({ workspaceOf: lease.applyWorkspaceOf }) });
   const given = { apply: true, env: 'https://contoso.crm.dynamics.com', appDir: 42, ports: leaseOnly };

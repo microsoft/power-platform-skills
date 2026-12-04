@@ -27,7 +27,7 @@ const { evidencedBuildRoot, loopbackAgent } = require('./helpers/write-root-prob
 const D = require('./helpers/gate-pairs-dispatch.js');
 const { MC_KIT } = require('./helpers/gate-pairs.js');
 const { secureBuildRoot } = require('./helpers/secure-build-root.js');
-const { createEngineEntry, openBuildBindingGroups } = require('../lib/sdk-build.js');
+const { createEngineEntry, openBuildBindingGroups } = require('../host/sdk-build.js');
 const { runManagedFeature } = require('../lib/managed-feature-contract.js');
 const { witness, DEFAULTS, FAMILIES, SPEC, TERMINAL, failure, answer: emptyAnswer } = require('./helpers/build-root-witness.js');
 

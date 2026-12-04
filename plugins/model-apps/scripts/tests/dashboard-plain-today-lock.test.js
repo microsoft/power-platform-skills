@@ -18,7 +18,7 @@ const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { createMakerSdk } = require('../lib/maker-sdk.js');
-const { runSdkBuild } = require('../lib/sdk-build.js');
+const { runSdkBuild } = require('../host/sdk-build.js');
 const { buildModelApp } = require('./helpers/build-host-for-test.js');
 const fold = require('./helpers/fold-switch.js');
 

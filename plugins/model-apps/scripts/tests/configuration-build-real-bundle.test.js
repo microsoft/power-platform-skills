@@ -28,7 +28,7 @@ const { configurationSendOnce } = require('../lib/configuration-transport.js');
 const { readDeploymentBindings, configurationContext, runConfigurationStep } = require('../lib/configuration-artifacts.js');
 const { openManagedBindings } = require('../lib/managed-bindings.js');
 const { buildModelApp, isTransientHalt, authorizationKeys } = require('./helpers/build-host-for-test.js');
-const { runSdkBuild } = require('../lib/sdk-build.js');
+const { runSdkBuild } = require('../host/sdk-build.js');
 const { STAGES } = require('../../engine/support/stages.js');
 const { RETRY } = require('../host/retry-policy.js');
 

@@ -12,7 +12,7 @@ const { loadCli } = require('./cli-harness.js');
 const { engineAnswer, engineBody } = require('./engine-answer.js');
 const { sha256 } = require('../../../engine/support/hash.js');
 const realEntityProvision = require('../../host/entity-provision.js');
-const realSdkBuild = require('../../lib/sdk-build.js');
+const realSdkBuild = require('../../host/sdk-build.js');
 const realBaseline = require('../../host/deployed-baseline.js');
 
 const SCRIPTS = path.join(__dirname, '..', '..');

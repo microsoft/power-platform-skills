@@ -16,7 +16,7 @@ const crypto = require('node:crypto');
 const asyncHooks = require('node:async_hooks');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createMakerSdk } = require('../lib/sdk-bundle.js');
-const { runSdkBuild } = require('../lib/sdk-build.js');
+const { runSdkBuild } = require('../host/sdk-build.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { buildModelApp } = require('./helpers/build-host-for-test.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
@@ -166,7 +166,7 @@ for (const [name, spec] of Object.entries(FIXTURES)) {
 // (engine/managed/stable-create-lane.js), one whole worker at a time, while each phase's fan-out keeps the default concurrency. Two in flight at
 // once had both stopped at the membership handoff with nothing joined. The engine's parts are loaded here, never by the locks above.
 const engine = () => {
-  const { createEngineEntry, openBuildBindingGroups } = require('../lib/sdk-build.js');
+  const { createEngineEntry, openBuildBindingGroups } = require('../host/sdk-build.js');
   const { runManagedFeature } = require('../lib/managed-feature-contract.js');
   const { secureBuildRoot, ORG, countingSeal } = require('./helpers/secure-build-root.js');
   const { TERMINAL } = require('./helpers/build-root-witness.js');

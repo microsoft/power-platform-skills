@@ -26,7 +26,7 @@ const { uuidV4FromBytes } = require('../../engine/ports/entropy.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
 const { createDeferredWorkflowGate } = require('../lib/deferred-workflow-gate.js');
-const { runSdkBuild, openBuildBindingGroups, createEngineEntry } = require('../lib/sdk-build.js');
+const { runSdkBuild, openBuildBindingGroups, createEngineEntry } = require('../host/sdk-build.js');
 const { configuration, leaseCreates } = require('./helpers/plain-configuration-lease.js');
 
 // The business rule, its table and the app of the route oracle's build scenarios (fixtures/route-oracle/build/scenarios.js), so

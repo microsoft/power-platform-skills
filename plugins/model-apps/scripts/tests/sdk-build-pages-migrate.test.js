@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { migrateAppSpec } = require('../host/app-spec.js');
-const { runSdkBuild } = require('../lib/sdk-build.js');
+const { runSdkBuild } = require('../host/sdk-build.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 
 // Real GUIDs for the three-authority sitemap mock. These migrate specs have no page subareas, so

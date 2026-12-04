@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=root kind=transition
-// When the build takes each managed settlement it is handed (scripts/lib/sdk-build.js nodeWriterDefaults): the declared form's reconcile
+// When the build takes each managed settlement it is handed (scripts/host/sdk-build.js nodeWriterDefaults): the declared form's reconcile
 // and the declared dashboard's settle were taken by their feature parts when those loaded, with the writer, so a library export replaced
 // after the writer has loaded — before the build, or at its first POST — does not reach the build, which settles with the export as
 // it stood when the writer loaded. Recorded from the build before the parts were handed their settlements: the same sends, the same

@@ -118,7 +118,7 @@ test('build-model-app.js makes ONE budget and hands it to the HTTP client of its
     const authCli = loadCli(path.join(scriptsDir, 'lib', 'dataverse-auth.js'));
     const clients = [];
     const engines = [];
-    const sdkBuild = require('../lib/sdk-build.js');
+    const sdkBuild = require('../host/sdk-build.js');
     const cli = loadCli(path.join(scriptsDir, 'build-model-app.js'), {
       argv: ['--env', INSTANCE, '--spec', `@${path.join(dir, 'app-spec.json')}`, '--no-live-plan'],
       requires: {

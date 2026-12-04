@@ -12,7 +12,7 @@ const rows = {
   // set and the publication barrier keep no store at all.
   'scripts/build-model-app.js': [],
   'scripts/verify-model-app.js': [],
-  'scripts/lib/sdk-build.js': [],
+  'scripts/host/sdk-build.js': [],
   'scripts/lib/configuration-build.js': [],
   'scripts/lib/configuration-create-bridge.js': [],
   'scripts/lib/configuration-create-writer.js': [],

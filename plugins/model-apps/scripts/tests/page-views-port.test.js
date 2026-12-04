@@ -84,5 +84,5 @@ test('pageViews.parser: false for a set made with no loader, true for one made w
   const { createPageViews } = require('../../engine/features/pages/typescript-views.js');
   assert.equal(createPageViews().parser, false);
   assert.equal(createPageViews({ defaultLoader: loadVendoredTypeScript }).parser, true);
-  assert.equal(require('../lib/sdk-build.js').nodeWriterPorts().pageViews.parser, true);
+  assert.equal(require('../host/sdk-build.js').nodeWriterPorts().pageViews.parser, true);
 });

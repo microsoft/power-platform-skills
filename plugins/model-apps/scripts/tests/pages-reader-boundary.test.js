@@ -13,7 +13,7 @@ const assert = require('node:assert/strict');
 const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
 const { readerPortTranscript, parserlessTranscript, PARSERLESS_CASES } = require('../../engine/tests/helpers/pages-create-cases.js');
 const { createPageViews } = require('../../engine/features/pages/typescript-views.js');
-const { nodeWriterPorts } = require('../lib/sdk-build.js');
+const { nodeWriterPorts } = require('../host/sdk-build.js');
 const nodePart = require('../../engine/build/writer/pages-create.js');
 const { pagesPhase } = require('../../engine/build/writer/pages.js');
 

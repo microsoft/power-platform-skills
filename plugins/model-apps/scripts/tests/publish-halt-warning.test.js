@@ -19,7 +19,7 @@ const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundl
 // An apply that names no app folder and no workspace gets a workspace of its own, which holds its build lease (helpers/own-app-folder.js): its specs name
 // page source that is not on disk, which an app folder would make the build check.
 const { inOwnWorkspace } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace, settleOwedPublishes } = require('../lib/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace, settleOwedPublishes } = require('../host/sdk-build.js');
 const runSdkBuild = inOwnWorkspace(runSdkBuildInPlace);
 const { validateAppSpec } = require('../host/app-spec.js');
 const { STAGES } = require('../../engine/support/stages.js');

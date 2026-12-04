@@ -14,7 +14,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const arch = require('./helpers/architecture');
 
-const BUILD = 'scripts/lib/sdk-build.js';
+const BUILD = 'scripts/host/sdk-build.js';
 // The table provisioning is its Node binding and the engine's half the binding hands its ports to.
 const PROVISION = ['scripts/host/entity-provision.js', 'engine/features/tables/entity-provision.js'];
 
@@ -62,7 +62,7 @@ function tree(files) {
 
 test('the check bites: a lazy require, a direct one, an aliased one beside an allowed one, and one through another module are routes', () => {
   const root = tree({
-    'scripts/lib/sdk-build.js': "module.exports = { bpfFilter() {} };\n",
+    'scripts/host/sdk-build.js': "module.exports = { bpfFilter() {} };\n",
     // A made-up tree, not the plugin's: the key is assembled so the move tool, which repoints any
     // written-out path of a module that moved, leaves this fixture's file where the test needs it.
     [['scripts/lib', 'bpf-def.js'].join('/')]: "module.exports = { bpfFilter() {} };\n",

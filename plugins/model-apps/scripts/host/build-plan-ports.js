@@ -72,7 +72,7 @@ function hostCaptures() {
   const { dataverseRequest, readProvisionedLanguages } = require('../lib/dataverse-auth.js');
   const { assertConfigurationCreatesClear, acknowledgeQuarantines } = require('../lib/configuration-create-guard.js');
   const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
-  const { createEngineEntry } = lazyFunctions(() => require('../lib/sdk-build.js'));
+  const { createEngineEntry } = lazyFunctions(() => require('./sdk-build.js'));
   const { createPublicationBarrier } = lazyFunctions(() => require('../lib/publication-barrier.js'));
   const { annotateContentHashes } = lazyFunctions(() => require('./content-hash.js'));
   const { baselinePath, confinedReader } = lazyFunctions(() => require('./deployed-baseline.js'));

@@ -25,7 +25,7 @@
 // taken is called later. The first gate makes the kit and the effect context, once; the first call of any settlement member makes
 // them, if no gate did, and the contract, once; every member after that is a function of those same instances. A build that settles
 // nothing and screens nothing makes none.
-// The Node host does not use this: it hands the library bindings' single process-wide instances (scripts/lib/sdk-build.js
+// The Node host does not use this: it hands the library bindings' single process-wide instances (scripts/host/sdk-build.js
 // nodeWriterDefaults), so a test's replacement of a library export is still reached there.
 
 // Each factory is reached through its module object when the instances are made, not taken at load, so a proof can stand a recorder

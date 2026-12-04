@@ -11,7 +11,7 @@ const { secureBuildRoot, ORG } = require('./helpers/secure-build-root.js');
 const { entriesOver } = require('../../engine/build/entry-pair.js');
 const { engineBuildDeps } = require('../host/engine-build-deps.js');
 const { settleNet } = require('../../engine/build/host-select.js');
-const { BuildHalt } = require('../lib/sdk-build.js');
+const { BuildHalt } = require('../host/sdk-build.js');
 const { RETRY } = require('../host/retry-policy.js');
 const { createPublicationBarrier, describeWithheld } = require('../lib/publication-barrier.js');
 

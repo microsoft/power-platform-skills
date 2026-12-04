@@ -17,7 +17,7 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const { appDef } = require('../lib/sdk-build.js');
+const { appDef } = require('../host/sdk-build.js');
 const { adoptLiveSitemap, chromeByTargetKey, describeSitemapNotes } = require('../../engine/features/app/sitemap-merge.js');
 const { subareaDashboardHasLauncher, subareaHasDashboard } = require('../lib/verify-spec.js');
 const { deployedIdsFor } = require('../host/deployed-baseline.js');

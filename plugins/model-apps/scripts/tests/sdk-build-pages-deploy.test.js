@@ -12,7 +12,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { runSdkBuild: runBuild, appUniqueName } = require('../lib/sdk-build.js');
+const { runSdkBuild: runBuild, appUniqueName } = require('../host/sdk-build.js');
 const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
 const { FakeSdk, connectionError, sdkError } = require('./helpers/fake-genpage-sdk.js');
 // The page backend double these tests hand the build is named `genpageCli` throughout — what it stood in for until pages went through the SDK
@@ -535,7 +535,7 @@ test('deploy: a call in a template line that starts with // deploys resolved, as
 // and the build must halt, naming the page and the place, before any page is created or updated.
 test('deploy: a resolved copy that still holds a PAGEREF_ token HALTs before any update, naming the page and the place', async () => {
   const resolverPath = require.resolve('../../engine/features/pages/pageref-resolver.js');
-  const buildPath = require.resolve('../lib/sdk-build.js');
+  const buildPath = require.resolve('../host/sdk-build.js');
   const resolver = require(resolverPath);
   const real = resolver.resolvePageRefs;
   const live = [{ pageId: OVERVIEW_ID, name: 'Overview' }, { pageId: DETAIL_ID, name: 'Detail' }];
@@ -4176,7 +4176,7 @@ for (const scenario of NAME_HALTS) {
 test('deploy: the halt for a token left in the resolved copy of a page called "SQL Timeout Report" is final for the build\'s retry', async () => {
   const { isTransientHalt } = require('../build-model-app.js');
   const resolverPath = require.resolve('../../engine/features/pages/pageref-resolver.js');
-  const buildPath = require.resolve('../lib/sdk-build.js');
+  const buildPath = require.resolve('../host/sdk-build.js');
   const resolver = require(resolverPath);
   const real = resolver.resolvePageRefs;
   const live = [{ pageId: OVERVIEW_ID, name: HALT_NAME }, { pageId: DETAIL_ID, name: 'Detail' }];
@@ -4439,7 +4439,7 @@ async function driveBuild(spec, appDir, { genpage, engine = runBuild, runOpts = 
 }
 
 test('deploy: the pages lease held by another build stops the build once — in a workspace folder called "SQL Timeout Workspace" as in any other', async () => {
-  const { acquireAppPagesLease } = require('../lib/sdk-build.js');
+  const { acquireAppPagesLease } = require('../host/sdk-build.js');
   const { appDir, spec } = onePageApp('Overview');
   const workspaceDir = path.join(appDir, 'SQL Timeout Workspace');
   const lease = acquireAppPagesLease(workspaceDir, appUniqueName(spec));

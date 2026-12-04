@@ -1114,8 +1114,8 @@ const { hydrateSpec } = require('./helpers/node-read.js');
 const { validateAppSpec } = require('../host/app-spec.js');
 // `enrichesDefaultViews` gates the destructive default-view rewrite; a DOWNLOADED table is flagged
 // `existing: true` because ownership is unprovable, so it must never trigger that rewrite.
-const { enrichesDefaultViews } = require('../lib/sdk-build.js');
-const { appUniqueName } = require('../lib/sdk-build.js');
+const { enrichesDefaultViews } = require('../host/sdk-build.js');
+const { appUniqueName } = require('../host/sdk-build.js');
 const { resolvePageRefs, reverseResolveNavIds } = require('../host/pageref-resolver.js');
 const { OBJECT_DIVISION_PAGE, LONG_KEY, lookBehindPage } = require('./helpers/misread-page.js');
 // What a guess costs a page where the TypeScript parser does not settle it (host/typescript-views.js): these tests read the page with the lexer alone.

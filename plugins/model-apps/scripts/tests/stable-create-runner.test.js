@@ -31,7 +31,7 @@ rulesModule.createManagedBindings = (...args) => {
 };
 const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
-const { runSdkBuild, createEngineEntry } = require('../lib/sdk-build.js');
+const { runSdkBuild, createEngineEntry } = require('../host/sdk-build.js');
 const { runManagedFeature, createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
 const { createStableCreates } = require('../lib/creates-stable-build.js');
 const { createPassthroughCreates } = require('../lib/creates-passthrough.js');

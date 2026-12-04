@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { commandDef, chartDef, runSdkBuild: runSdkBuildWithRealWaits, planFor, resolvePhases, compileFormIntent, formFieldLogicals, viewDef, appDef, defaultViewColumns, enrichesDefaultViews, artifactIdentityQuery, resolveExistingFormId, FORM_TYPE_CODE, dashboardTileOpts, PHASES, appUniqueName, personaRoleSpecFor } = require('../lib/sdk-build.js');
+const { commandDef, chartDef, runSdkBuild: runSdkBuildWithRealWaits, planFor, resolvePhases, compileFormIntent, formFieldLogicals, viewDef, appDef, defaultViewColumns, enrichesDefaultViews, artifactIdentityQuery, resolveExistingFormId, FORM_TYPE_CODE, dashboardTileOpts, PHASES, appUniqueName, personaRoleSpecFor } = require('../host/sdk-build.js');
 const { validateAppSpec } = require('../host/app-spec.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createGatedDashboards } = require('./helpers/gated-dashboards.js');
@@ -3151,7 +3151,7 @@ test('dashboards: a lone same-named dashboard outside the solution is reused, wi
 // own dashboard can sort beyond it — and reuse, verify and teardown would all decide without it. A full
 // page is re-read in full, and membership is then asked in bounded chunks.
 test('dashboards: a full lookup page is re-read in full, so the app\'s own cannot hide beyond it', async () => {
-  const { findDashboardsByName, dashboardsInSolution } = require('../lib/sdk-build.js');
+  const { findDashboardsByName, dashboardsInSolution } = require('../host/sdk-build.js');
   const foreign = Array.from({ length: 10 }, (_, i) => ({ id: `d-foreign-${i}`, name: 'Ops' }));
   const all = [...foreign, { id: 'd-ours', name: 'Ops' }];
   const asRows = () => all.map((d) => ({ formid: d.id, name: d.name }));
@@ -6786,7 +6786,7 @@ test('table publish: a refusal by the customization lock names the lock, and in 
   const locked = ((halt && halt.incomplete) || []).filter((e) => e.code === 'TABLE_PUBLISH_LOCKED');
   assert.ok(locked.length > 0, halt ? halt.message : 'the build ended as done');
   for (const e of locked) assert.match(e.message, /^table \S+: its publish was refused \(the customization lock was held: HTTP 429 0x80071151, another \[EntityCustomization\] was running\); the change is saved .*re-run the build to publish it$/);
-  const before = require('../lib/sdk-build.js').reconciledPublishHalt([{ target: ['form', 'form-1', 'form Customer'], error: lockedPublish().error }]);
+  const before = require('../host/sdk-build.js').reconciledPublishHalt([{ target: ['form', 'form-1', 'form Customer'], error: lockedPublish().error }]);
   assert.match(before.message, /^publish form Customer FAILED before the app was written: .* \(the customization lock was held: HTTP 429 0x80071151, another \[EntityCustomization\] was running\) — the build stopped there/);
 });
 
@@ -10331,7 +10331,7 @@ test('--preview-push: without the flag, or on a plan with no live probe, the pre
 });
 
 test('--preview-push: the target of each plan item — a reused view with the build\'s reconcile edits, a created chart by its definition, nothing else', () => {
-  const { previewTargetOf } = require('../lib/sdk-build.js');
+  const { previewTargetOf } = require('../host/sdk-build.js');
   const spec = makeSpec();
   const id = PREVIEW_FORM_ID;
   const viewKey = { kind: 'view', entity: 'new_ticket', name: 'Active Tickets' };
@@ -10370,7 +10370,7 @@ test('--preview-push: the target of each plan item — a reused view with the bu
 });
 
 test('--preview-push: repeated plan keys are made unique without taking a key another plan step carries, in either order', () => {
-  const { previewItemsForPlan } = require('../lib/sdk-build.js');
+  const { previewItemsForPlan } = require('../host/sdk-build.js');
   const { previewItemsFromPlan, validatePreviewItems } = require('../lib/push-preview.js');
   const spec = makeSpec();
   const form = (name) => ({ key: { kind: 'form', entity: 'new_customer', name }, state: 'reuse', liveId: PREVIEW_FORM_ID });
@@ -10387,7 +10387,7 @@ test('--preview-push: repeated plan keys are made unique without taking a key an
 });
 
 test('field security over the engine entry: the profile is created through the lease\'s own create port, under the ids it allocated; the command\'s port is never called', async () => {
-  const { createEngineEntry } = require('../lib/sdk-build.js');
+  const { createEngineEntry } = require('../host/sdk-build.js');
   const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
   const { configuration, configurationView } = require('./helpers/plain-configuration-lease.js');
   // The engine deps hand the body the command's options without the root's own: its create port among them.

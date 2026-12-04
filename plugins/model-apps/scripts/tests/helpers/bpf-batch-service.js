@@ -3,7 +3,7 @@
 // service refuses as a whole (HTTP 200, with the one part that failed). Shared by the test file and by the child process of helpers/token-boundary-child.js, which is why it requires no test runner.
 const assert = require('node:assert');
 const { createNodeWorkspaceStorage } = require('../../lib/maker-sdk.js');
-const { bpfDef, inspectBpfStages, applyBpfStages } = require('../../lib/sdk-build.js');
+const { bpfDef, inspectBpfStages, applyBpfStages } = require('../../host/sdk-build.js');
 const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
 const { INSTANCE } = require('./fake-genpage-server.js');
 const { TOKEN, NL } = require('./synthetic-token.js');

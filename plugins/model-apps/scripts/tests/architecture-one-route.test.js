@@ -55,7 +55,7 @@ function shapedPlugin() {
   write('scripts/tests/direct-export.test.js', 'const seam = require(SEAM);\nseam.seamBuildHostOf({});\nseam.makeAmbientBuild();\n');
   write('scripts/tests/path-only.test.js', "spawn(process.execPath, ['--require', path.join(__dirname, 'helpers', 'old-route-seam-preload.js')]);\n");
   write('scripts/tests/helpers/old-route-seam.js', 'function useOldRouteSeam() {}\nmodule.exports = { useOldRouteSeam };\n');
-  write('scripts/lib/sdk-build.js', 'function runSdkBuild() {}\nmodule.exports = { runSdkBuild };\n');
+  write('scripts/host/sdk-build.js', 'function runSdkBuild() {}\nmodule.exports = { runSdkBuild };\n');
   write('scripts/reader.js', "require('./host/node-transport.js');\n");
   write('scripts/old.js', [
     "const { ambientBuildHost } = require('./host/ambient-build-host.js'); const { engineBuildHost } = require('./host/engine-build-host.js');",

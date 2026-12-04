@@ -353,7 +353,7 @@ for (const outcome of ['deleted', 'confirmed absent']) {
         state.creates++;
       },
     });
-    await require('../lib/sdk-build.js').runSdkBuild(spec, {
+    await require('../host/sdk-build.js').runSdkBuild(spec, {
       sdk, apply: true, env: ENV, appDir, workspaceDir: dir, phases: ['pages'],
       changedOnly: { resolvedAppId: appId, skipSitemapFinalize: true },
       genpage,

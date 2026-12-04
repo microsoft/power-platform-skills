@@ -1937,7 +1937,7 @@ function readBaseline(name, baselineDir = BASELINE_DIR, { env = process.env } = 
 // lib/build-writer/) is no move: its old file stays as the facade, so no recorded move renames its keys, and each fact it had now
 // shows under the part that holds the code, e.g.
 //   leaf-aliases  uses › scripts/host/app-components.js <- engine/build/writer/app-header.js :: appComponentsFor
-//   was           uses › scripts/host/app-components.js <- scripts/lib/sdk-build.js :: appComponentsFor
+//   was           uses › scripts/host/app-components.js <- scripts/host/sdk-build.js :: appComponentsFor
 // Only for a presence ratchet (every value 1, `presence`): such a new key is carried when the same key naming the file the part was
 // cut from is in the baseline. A count ratchet (size-budget, …) gets no such pass, because a count can grow when it is spread over
 // parts. The integrator's strict run (MODEL_APPS_FOLD_STRICT=1) compares exactly and records the parts' keys.

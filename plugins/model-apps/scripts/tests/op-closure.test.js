@@ -113,7 +113,7 @@ test('op closure: a module an operation starts to run fails the ratchet, and one
 // recorded closure ran the file it was cut from, and only for a part of that cut: a module elsewhere still fails.
 test('op closure: a part cut from a module the operation ran is carried by the split while the fold is relaxed, and nothing else is', () => {
   const part = 'scripts/lib/build-writer/part.js';
-  const ran = ['scripts/lib/sdk-build.js'];
+  const ran = ['scripts/host/sdk-build.js'];
   assert.equal(comparison('app.build', 'executed', [...ran, part], ran, { allowBetter: true, executed: ran }), null);
   assert.equal(comparison('app.build', 'constants', [part], [], { allowBetter: true, executed: ran }), null, 'data the old file kept to itself');
   assert.match(comparison('app.build', 'executed', [...ran, part], ran, { allowBetter: false, executed: ran }), /build-writer\/part\.js/, 'strict: the baseline lists it');

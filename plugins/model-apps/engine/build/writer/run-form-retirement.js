@@ -17,7 +17,7 @@ const { createTablePublication } = require('./publication.js');
 const { managesTables } = require('./when-used.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
-// A default that loads what it forwards to only when it is first called (scripts/lib/sdk-build.js nodeWriterDefaults stableCreates) throws
+// A default that loads what it forwards to only when it is first called (scripts/host/sdk-build.js nodeWriterDefaults stableCreates) throws
 // a failure to LOAD it wrapped in a frozen carrier of its own (loadFailure), so the classifying `try` below takes it out and throws it
 // as it is, as it did when this part loaded the module itself, before that `try`. The thrown error is never written to — a frozen one
 // cannot be — and nothing is kept between calls: the carrier is the mark. Its key is a symbol of this module, so no other throw is one.

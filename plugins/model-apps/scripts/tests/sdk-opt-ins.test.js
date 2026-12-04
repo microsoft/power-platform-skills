@@ -20,7 +20,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { appDef } = require('../lib/sdk-build.js');
+const { appDef } = require('../host/sdk-build.js');
 const { scriptsMatching } = require('./helpers/production-scripts.js');
 
 const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');

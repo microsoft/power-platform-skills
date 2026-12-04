@@ -6,7 +6,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { BUILD_STEPS, driveBuildSteps } = require('../lib/sdk-build.js');
+const { BUILD_STEPS, driveBuildSteps } = require('../host/sdk-build.js');
 const { PHASES } = require('../../engine/support/stages.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { mapLimit } = require('../../engine/support/map-limit.js');
@@ -92,7 +92,7 @@ test('a step whose work is one call returns that call\'s own promise', () => {
   const probe = `const ep = require(${JSON.stringify(path.join(lib, '..', 'host', 'entity-provision.js'))});
 const pending = Promise.resolve('provisioned');
 ep.provisionSolution = () => pending;
-const { BUILD_STEPS, nodeWriterDefaults } = require(${JSON.stringify(path.join(lib, 'sdk-build.js'))});
+const { BUILD_STEPS, nodeWriterDefaults } = require(${JSON.stringify(path.join(lib, '..', 'host', 'sdk-build.js'))});
 const solution = BUILD_STEPS.find((s) => s.id === 'solution');
 console.log(solution.run({ has: (p) => p === 'solution', defaults: nodeWriterDefaults }, { sol: {}, runner: {} }) === pending);`;
   assert.equal(execFileSync(process.execPath, ['-e', probe], { encoding: 'utf8' }).trim(), 'true');

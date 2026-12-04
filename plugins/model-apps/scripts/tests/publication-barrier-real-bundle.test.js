@@ -15,7 +15,7 @@ const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { planViewReconcile, applyViewReconcile } = require('../../engine/managed/view-reconcile.js');
 const { planChartReconcile, applyChartReconcile } = require('../../engine/managed/chart-reconcile.js');
-const { chartDef } = require('../lib/sdk-build.js');
+const { chartDef } = require('../host/sdk-build.js');
 
 const view = (over = {}) => ({ entity: 'account', name: 'Declared view', activeOnly: false, columns: ['name'], reconcile: 'declared', ...over });
 const chart = (over = {}) => ({ entity: 'account', name: 'Declared chart', chartType: 'Column', groupBy: 'statecode', reconcile: 'declared', ...over });

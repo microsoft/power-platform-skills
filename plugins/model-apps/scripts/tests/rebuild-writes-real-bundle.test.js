@@ -26,7 +26,7 @@ const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundl
 const { inOwnFolder, ownAppFolder } = require('./helpers/own-app-folder.js');
 const { recordBuildFailure, installBuildFailureDiagnostics } = require('./helpers/build-failure-diagnostics.js');
 installBuildFailureDiagnostics(test);
-const { runSdkBuild: runSdkBuildInPlace, settleOwedPublishes } = require('../lib/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace, settleOwedPublishes } = require('../host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
 

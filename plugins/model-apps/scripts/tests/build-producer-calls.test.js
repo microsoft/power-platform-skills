@@ -405,7 +405,7 @@ test('the build reads the current theme method with its module receiver in the a
       return run;
     },
   });
-  const { runSdkBuild } = fresh(require.resolve('../lib/sdk-build.js'));
+  const { runSdkBuild } = fresh(require.resolve('../host/sdk-build.js'));
   opener.replace();
 
   const spec = membershipSpec({ hidden: false, mainForms: false });
@@ -457,7 +457,7 @@ test('on the engine route the build\'s theme run comes from its lease\'s theme p
   const theme = require('../../engine/features/app/app-theme.js');
   let ambient = 0;
   t.mock.method(owner, 'ambientThemeRunFor', () => { ambient += 1; throw new Error('the ambient theme run was looked up'); });
-  const { createEngineEntry } = fresh(require.resolve('../lib/sdk-build.js'));
+  const { createEngineEntry } = fresh(require.resolve('../host/sdk-build.js'));
   const { configuration, configurationView, leaseCreates } = require('./helpers/plain-configuration-lease.js');
   const spec = membershipSpec({ hidden: false, mainForms: false });
   spec.app.theme = { basePaletteColor: '#0f6cbd' };

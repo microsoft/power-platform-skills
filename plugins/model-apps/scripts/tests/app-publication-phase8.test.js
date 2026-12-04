@@ -20,7 +20,7 @@ policy.createAppPublication = (...args) => {
   return port;
 };
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
 const { membershipSpec, membershipSdk, APP, FORM_A } = require('./helpers/app-membership-sdk.js');
 
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);

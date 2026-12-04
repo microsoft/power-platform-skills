@@ -134,7 +134,7 @@ test('an apply that cannot apply command states is refused before the build runs
 });
 
 test('the wrapper refuses an invalid commandStates too, and the engine refuses it when the wrapper only warns', async () => {
-  const { runSdkBuild } = require('../lib/sdk-build.js');
+  const { runSdkBuild } = require('../host/sdk-build.js');
   const quiet = { log: () => {}, warn: () => {} };
   for (const [what, value, code] of [['app scope', [state(ROW, { scope: 'app' })], 'command-state-app-scope-unverified'], ['null', null, 'command-state-spec-invalid']]) {
     const bad = { ...spec(), commandStates: value };

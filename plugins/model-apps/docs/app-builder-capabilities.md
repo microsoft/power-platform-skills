@@ -1,7 +1,7 @@
 # app-builder — capabilities
 
 What the `/app-builder` skill can do today, and how far each capability has been proven. The build
-engine is [`../scripts/lib/sdk-build.js`](../scripts/lib/sdk-build.js); the App Spec contract is
+engine is [`../scripts/host/sdk-build.js`](../scripts/host/sdk-build.js); the App Spec contract is
 [`../references/app-spec-schema.md`](../references/app-spec-schema.md); the wiring diagrams are in
 [`architecture.md`](architecture.md).
 

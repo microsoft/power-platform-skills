@@ -834,7 +834,7 @@ test('a dry run from a folder that belongs to its own environment says nothing a
 test('a dry run still reports what changed since the last apply, from the folder\u2019s baseline, without opening the folder', async () => {
   const { writeBaseline } = require('../host/deployed-baseline.js');
   const { migrateAppSpec } = require('../host/app-spec.js');
-  const { appUniqueName } = require('../lib/sdk-build.js');
+  const { appUniqueName } = require('../host/sdk-build.js');
   const app = appFolder();
   const spec = migrateAppSpec(JSON.parse(fs.readFileSync(app.spec, 'utf8')));
   // A folder a build finished in, as far as the preview can tell: the baseline, and no SDK workspace in it.
@@ -1127,7 +1127,7 @@ test('verify does not bind a folder that has no workspace yet to the environment
 test('verify still reads the build\u2019s baseline from the folder, for the environment it describes', async () => {
   const { writeBaseline } = require('../host/deployed-baseline.js');
   const { migrateAppSpec } = require('../host/app-spec.js');
-  const { appUniqueName } = require('../lib/sdk-build.js');
+  const { appUniqueName } = require('../host/sdk-build.js');
   const app = appFolder();
   const spec = migrateAppSpec(JSON.parse(fs.readFileSync(app.spec, 'utf8')));
   // A folder built against WORKSPACE_ENV: the SDK's own workspace is bound to it, and the baseline is stamped with it.

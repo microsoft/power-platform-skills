@@ -16,7 +16,7 @@ const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
 const { makeAppComponentScope } = require('../lib/app-component-scope.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { runSdkBuild, appUniqueName } = require('../lib/sdk-build.js');
+const { runSdkBuild, appUniqueName } = require('../host/sdk-build.js');
 const genpageMain = require('../genpage.js').main;
 const uploadMain = require('../genpage-upload.js').main;
 // Both commands take the app's pages lease in a folder's .maker-workspace: this file's own folder, never the one the tests run in.

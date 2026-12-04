@@ -16,7 +16,7 @@ const { spawnSync } = require('node:child_process');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { createFakeAppsOrg, json, batchResponse } = require('./helpers/fake-apps-org.js');
 const { listApps, createApp } = require('../apps.js');
-const { appDef } = require('../lib/sdk-build.js');
+const { appDef } = require('../host/sdk-build.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const PAGE_A = '0f8fad5b-d9cb-469f-a165-70867728950e';

@@ -129,7 +129,7 @@ test('REAL BUNDLE: languageCode is a live contract — two LCIDs must not serial
 // hand-copied literal. A duplicated shape would keep passing after production changed, which is the
 // failure mode this whole file exists to prevent.
 async function pushedDashboard(languageCode) {
-  const { dashboardComponent } = require(path.resolve(__dirname, '..', 'lib', 'sdk-build.js'));
+  const { dashboardComponent } = require(path.resolve(__dirname, '..', 'host', 'sdk-build.js'));
   const { sdk, capture } = await sdkAt(languageCode);
   const art = await sdk.createArtifact('dashboard', { name: 'LCID Dashboard' });
   // A tile must carry a NAME: the name becomes the cell's <label description="…">, and a dashboard

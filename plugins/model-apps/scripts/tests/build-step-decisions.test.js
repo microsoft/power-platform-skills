@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 

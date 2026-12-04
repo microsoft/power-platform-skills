@@ -711,7 +711,7 @@ test('only an answer that says nothing of whether the create ran, at the ordinar
 test('a build with no environment origin or workspace for a view record builds as before: no record, no promise of the same id', async () => {
   const os = require('node:os');
   const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
-  const { runSdkBuild } = require('../lib/sdk-build.js');
+  const { runSdkBuild } = require('../host/sdk-build.js');
   const { buildModelApp } = require('./helpers/build-host-for-test.js');
   const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
   const spec = () => ({

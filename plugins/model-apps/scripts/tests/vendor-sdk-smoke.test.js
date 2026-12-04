@@ -291,7 +291,7 @@ test('CONTRACT: name-based SDK methods accept logical/unique names verbatim (nev
 
 test('CONTRACT: free-text sitemap titles/URLs are XML-escaped, not rejected (a safe DOM factory must escape VALUES, only validate NAMES)', async () => {
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
-  const { appDef } = require('../lib/sdk-build.js');
+  const { appDef } = require('../host/sdk-build.js');
   const spec = {
     solution: { uniqueName: 'EscA', publisherPrefix: 'new' },
     app: { name: 'R&D <Ops> "Hub"', description: 'a & b < c > d' },
@@ -655,7 +655,7 @@ test('CONTRACT: the vendored bundle still carries the exact SDK role-ownership m
 // the serialized payload can, so assert the bytes the SDK would POST.
 test('CONTRACT: a platform-ref VectorIcon on an Entity subarea reaches the serialized sitemap XML', async () => {
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
-  const { appDef } = require('../lib/sdk-build.js');
+  const { appDef } = require('../host/sdk-build.js');
   const { buildSmokeSpec } = require('../smoke-eval.js');
   const spec = buildSmokeSpec('t');
   const def = appDef(spec, { forms: {}, views: {}, charts: {}, dashboards: {}, pages: {} });

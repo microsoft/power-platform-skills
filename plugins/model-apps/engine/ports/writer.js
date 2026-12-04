@@ -13,7 +13,7 @@
 //   diagnostics  { line(text) }                                  one line the maker should see (keep-primary's report)
 //   lag          { now(), sleep(ms), random() }                  the table provisioning's waits for a table just made (engine/features/tables/
 //                entity-provision.js provisionDataModel): a plain wait with no cancel, its own clock reading and its own jitter draws — not
-//                clock and entropy, whose sleep is cancellable and whose draws are another stream (scripts/lib/sdk-build.js says why)
+//                clock and entropy, whose sleep is cancellable and whose draws are another stream (scripts/host/sdk-build.js says why)
 //   leases       { workspaceOf, withBuild, acquirePages, isBuildActive }   the build's locks
 //   pageViews    { guessedPageViews(src, options?) }             engine/ports/page-views.js: what a page's source names as views; its plain
 //                `parser` marker, when a boolean, is kept on what is taken (takeWriterPorts), so the writer's entry can refuse a reader
@@ -54,7 +54,7 @@
 // that composes the writer wrongly is refused by name, with nothing read, sent or written, and the writer keeps only what was taken —
 // each member, each store and each method read once, every method bound to its own port, all frozen. It never reads the host's object
 // again: a set backed by getters, or one that changes after it was read, would otherwise pass the check and then fail after the build
-// sent something, or in a cleanup (engine/support/required-ports.js takePorts). The Node composition is scripts/lib/sdk-build.js
+// sent something, or in a cleanup (engine/support/required-ports.js takePorts). The Node composition is scripts/host/sdk-build.js
 // nodeWriterPorts; the in-memory one, scripts/tests/helpers/memory-writer-ports.js.
 //
 // The writer's latches that outlive one attempt and end with the invocation (`run.invocation`) are not ports: they are made by the
@@ -62,7 +62,7 @@
 //
 // Nor are the makers of what an attempt uses when its options hand none (WRITER_DEFAULTS, takeWriterDefaults): the publication barrier
 // (`opts.publicationBarrier`) and the command states' publication observer (`opts.commandStateObserver`). The composition hands them
-// (scripts/lib/sdk-build.js nodeWriterDefaults: lib/publication-barrier.js createPublicationBarrier and host/command-state-run.js
+// (scripts/host/sdk-build.js nodeWriterDefaults: lib/publication-barrier.js createPublicationBarrier and host/command-state-run.js
 // createCommandStatePublicationObserver), and the attempt calls one exactly where it made its own before — so the object is the same
 // and is made at the same moment — and the writer requires neither module. Two more are handed the same way and called only where
 // they are used: the genpage SDK of a pages part handed none (`opts.genpage`: lib/genpage-sdk.js makeGenpageSdk, called by the pages
@@ -161,7 +161,7 @@ function takeWriterInvocation(where, invocation) {
 // The managed settlements of the feature parts are groups made over ONE managed feature contract (engine/managed/
 // managed-feature-contract.js), the one a host keeps for all its runs: its halt-once memory and its confirmation table are that
 // instance's, so every group a host hands is made over the same one (on Node the library bindings' single instances, each looked up
-// when called; scripts/lib/sdk-build.js nodeWriterDefaults).
+// when called; scripts/host/sdk-build.js nodeWriterDefaults).
 //   managedContract     confirmUncertainPublication(options): the contract's read-only confirmation of an uncertain publish
 //                       (the dashboards part, for a stored dashboard the spec no longer declares); createManagedTablePublisher(args,
 //                       wiring?): the run's managed table publisher over that contract (engine/managed/managed-scope-publisher.js)

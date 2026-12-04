@@ -852,7 +852,7 @@ test('2.21.0 authoring expectations pass on their fixtures and fail when the spe
 });
 
 // Fixture 11's prompt asks for a High Priority view filtered on Priority 5. The view builder reads `filters[]` entries of
-// `{ attr, op, value }` (plugins/model-apps/scripts/lib/sdk-build.js, the saved-query builder) and ignores any other spelling:
+// `{ attr, op, value }` (plugins/model-apps/scripts/host/sdk-build.js, the saved-query builder) and ignores any other spelling:
 // the fixture once wrote `filter[].column/operator`, and its view then showed every active shipment. So the fixture must carry
 // exactly the read shape, and the check must tell it from the old spelling, a wrong value and a missing filter.
 test('fixture 11 filters its High Priority view on Priority 5 in the shape the view builder reads', () => {

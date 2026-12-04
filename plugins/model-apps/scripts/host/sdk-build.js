@@ -14,17 +14,17 @@
 // The pages lock: two files (one keyed without regard to case, one spelled as every earlier release spells it), each taken through the snapshot
 // lease's exclusive create-and-reclaim and reclaimed only from a build that is provably gone; and the build lease an apply holds outside it
 // (lib/app-operation-lease.js).
-const { acquireAppPagesLease } = require('./app-operation-lease.js');
+const { acquireAppPagesLease } = require('../lib/app-operation-lease.js');
 // From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { FORM_TYPE_CODE } = require('../../engine/contract/app-spec.js');
 const { PHASES, resolvePhases } = require('../../engine/support/stages.js');
 const { createAttemptState } = require('../../engine/state/attempt-state.js');
-const { settleOwedLengths } = require('../host/entity-provision.js');
+const { settleOwedLengths } = require('./entity-provision.js');
 // Pure App Spec -> canonical SDK intent compiler (new form topology + generic-surface intents).
 const { compileFormIntent, formFieldLogicals } = require('../../engine/features/forms/artifact-intent.js');
 const { dashboardsInSolution, findDashboardsByName, findPinnedDashboard } = require('../../engine/features/dashboards/dashboard-lookup.js');
 const { commandsByEntity } = require('../../engine/features/commands/commands-by-entity.js');
-const { webResourceOpts, webResourceContentState } = require('../host/web-resource-content.js');
+const { webResourceOpts, webResourceContentState } = require('./web-resource-content.js');
 const { viewDef } = require('../../engine/features/views/view-def.js');
 const { defaultViewColumns, enrichesDefaultViews, partialEnrichment } = require('../../engine/features/views/default-view-enrichment.js');
 const { resolveExistingFormId, normalizeFormId } = require('../../engine/features/forms/form-lookup.js');
@@ -41,7 +41,7 @@ const { existingAppSitemapIsWritten, pagesFirstRule } = require('../../engine/bu
 const { appDef, applyAppAiDescription, applyAppHeader, applyAppHeaderText, haltOnUnpublishedAppHeader, pushAppHeader, refuseUnpushedAppCopy, warnAppIconNotApplied } = require('../../engine/build/writer/app-header.js');
 const { assertAuthorizedSitemapRewrite } = require('../../engine/build/writer/sitemap-fence.js');
 const { collectOwedPublishes, createTablePublication, publishTargets, reconciledPublishHalt, settleOwedPublishes } = require('../../engine/build/writer/publication.js');
-const { openBuildBindingGroups, protectedConfigurationInPlay } = require('./build-writer/binding-groups.js');
+const { openBuildBindingGroups, protectedConfigurationInPlay } = require('../lib/build-writer/binding-groups.js');
 const { resolveRoleGrantTarget, roleGrantLabel } = require('../../engine/build/writer/security.js');
 const { annotateLivePlan, planFor, previewItemsForPlan, previewTargetOf } = require('../../engine/build/writer/plan.js');
 const { businessRuleDef } = require('../../engine/build/writer/business-rules.js');
@@ -50,13 +50,13 @@ const { businessRuleDef } = require('../../engine/build/writer/business-rules.js
 // one managed feature contract when it loads, so the command still makes each here, as the writer loads, before any request. The parts
 // took these functions when they loaded, so they are taken here, as the writer loads: a library export replaced after that does not
 // reach a build, as it did not before (nodeWriterDefaults below hands them to the parts).
-const { withDashboardWorkspaceScope, boundCoordinator } = require('./dashboard-recovery-workspace.js');
+const { withDashboardWorkspaceScope, boundCoordinator } = require('../lib/dashboard-recovery-workspace.js');
 const { applyBpfStages, inspectBpfStages } = require('../../engine/build/writer/business-process-flows.js');
 const { COMMAND_DEFAULT_PARAMETERS, commandDef } = require('../../engine/build/writer/commands.js');
 // The dashboards part's two are loaded just BEFORE it, so every module they load (the contract and its engine modules among them)
 // keeps its place; the part itself, which loaded them first, now comes just after them.
-const { openPlainDashboardPublication } = require('./dashboard-plain-publication.js');
-const { settleDeclaredDashboard, publishDeclaredDashboard } = require('./dashboard-reconcile.js');
+const { openPlainDashboardPublication } = require('../lib/dashboard-plain-publication.js');
+const { settleDeclaredDashboard, publishDeclaredDashboard } = require('../lib/dashboard-reconcile.js');
 const { dashboardComponent, dashboardTileOpts } = require('../../engine/build/writer/dashboards.js');
 const { BUILD_STEPS, driveBuildSteps } = require('../../engine/build/writer/steps.js');
 const { createCallInputs } = require('../../engine/build/writer/call-inputs.js');
@@ -66,47 +66,47 @@ const { createCallInputs } = require('../../engine/build/writer/call-inputs.js')
 // (always loaded before the command states), the command states' library binding, the app settings' and the configuration runtime's.
 // The entry and its run took the receipt guard (the entry) and the runtime and its sweep (the run) when they loaded, so these are taken
 // here, as the writer loads, for the same reason (nodeWriterDefaults configuration).
-const { reconcileDeclaredForm } = require('./form-layout-reconcile.js');
-require('./genpage-sdk.js');
+const { reconcileDeclaredForm } = require('../lib/form-layout-reconcile.js');
+require('../lib/genpage-sdk.js');
 // Taken where the writer's retained paths take them too (build-writer/taken-at-load.js): the first to load decides for the process.
-const { takeAtLoad } = require('./build-writer/taken-at-load.js');
-const assertConfigurationCreatesClear = takeAtLoad('assertConfigurationCreatesClear', require('./configuration-create-guard.js').assertConfigurationCreatesClear);
-require('./publication-barrier.js');
-require('../host/command-state-run.js');
-require('./ai-app-settings.js');
+const { takeAtLoad } = require('../lib/build-writer/taken-at-load.js');
+const assertConfigurationCreatesClear = takeAtLoad('assertConfigurationCreatesClear', require('../lib/configuration-create-guard.js').assertConfigurationCreatesClear);
+require('../lib/publication-barrier.js');
+require('./command-state-run.js');
+require('../lib/ai-app-settings.js');
 // Its members by name (protected-operation-seam.test.js: a requirer that keeps the whole module could reach its entry unnamed).
-const { createConfigurationRuntime: runtimeAtLoad, sweepPendingConfiguration: sweepAtLoad } = require('./configuration-build.js');
+const { createConfigurationRuntime: runtimeAtLoad, sweepPendingConfiguration: sweepAtLoad } = require('../lib/configuration-build.js');
 const createConfigurationRuntime = takeAtLoad('createConfigurationRuntime', runtimeAtLoad);
 const sweepPendingConfiguration = takeAtLoad('sweepPendingConfiguration', sweepAtLoad);
 const { runSdkBuild } = require('../../engine/build/writer/entry.js');
 // Loaded with the facade already (above); the solution step took it when the writer loaded, so it is taken here (nodeWriterDefaults
 // provisioning): a library export replaced before the writer loads is the one a build calls, as before (build-phase-table.test.js).
-const provisionSolution = takeAtLoad('provisionSolution', require('../host/entity-provision.js').provisionSolution);
+const provisionSolution = takeAtLoad('provisionSolution', require('./entity-provision.js').provisionSolution);
 // Loaded by the entry already (its run loads the part).
 const { loadFailure } = require('../../engine/build/writer/run-form-retirement.js');
-const { nodePorts } = require('../host/node/ports.js');
-const { reportToStderr } = require('../host/keep-primary.js');
-const appOperationLease = require('./app-operation-lease.js');
+const { nodePorts } = require('./node/ports.js');
+const { reportToStderr } = require('./keep-primary.js');
+const appOperationLease = require('../lib/app-operation-lease.js');
 // Loaded with the facade, as the parts that read them used to load them: a plan makes the writer ports, and a store first loaded there would be
 // one more module the operation runs (op-closure.test.js).
-const pageOwnershipRecords = require('./page-ownership-records.js');
-const pagePublishRecords = require('./page-publish-records.js');
-const webResourceRecords = require('./web-resource-records.js');
-const dashboardCreationRecords = require('./dashboard-creation-records.js');
+const pageOwnershipRecords = require('../lib/page-ownership-records.js');
+const pagePublishRecords = require('../lib/page-publish-records.js');
+const webResourceRecords = require('../lib/web-resource-records.js');
+const dashboardCreationRecords = require('../lib/dashboard-creation-records.js');
 // Loaded with the facade already (the pages part and the binding-group openers load them), so handed by identity: what the page readers
 // guess, and the binding store of record's file store (scripts/host/node/ports/managedBindings.js), with the old path of its rules
 // (lib/managed-bindings.js) loaded where it always was.
-const typescriptViews = require('../host/typescript-views.js');
-require('./managed-bindings.js');
-const { managedBindingsPort } = require('../host/node/ports/managedBindings.js');
+const typescriptViews = require('./typescript-views.js');
+require('../lib/managed-bindings.js');
+const { managedBindingsPort } = require('./node/ports/managedBindings.js');
 const managedBindingsStore = managedBindingsPort();
 // The makers of an attempt's publication barrier and command states' observer when its options hand none (engine/ports/writer.js
 // WRITER_DEFAULTS), handed to the body by both entries (engine/build/entry-pair.js entriesOver), which calls one where it made its own before.
 // Both modules are loaded already (above), in the order the build always loaded them. The genpage SDK maker and the
 // ambient theme run look lib/genpage-sdk.js makeGenpageSdk and lib/app-theme-reads.js ambientThemeRunFor up when they are called (each
 // module loaded then, as the pages and theme parts loaded them before), so a test that stubs one reaches it.
-const { createPublicationBarrier } = require('./publication-barrier.js');
-const { createCommandStatePublicationObserver } = require('../host/command-state-run.js');
+const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createCommandStatePublicationObserver } = require('./command-state-run.js');
 // The managed settlements (WRITER_DEFAULTS managedContract … stableCreates) are the library bindings' own, each made once per process
 // over the one managed feature contract (lib/managed-feature-contract.js) and the one workflow effect context. Each is taken when the
 // old part took it. One the part required where it used it is a forwarder that looks its module's export up when it is called, so naming
@@ -121,18 +121,18 @@ const bare = (fn) => fn.bind(undefined);
 const nodeWriterDefaults = Object.freeze({
   publicationBarrier: createPublicationBarrier,
   commandStateObserver: createCommandStatePublicationObserver,
-  genpageSdk: (...args) => require('./genpage-sdk.js').makeGenpageSdk(...args),
-  themeRun: (...args) => require('./app-theme-reads.js').ambientThemeRunFor(...args),
+  genpageSdk: (...args) => require('../lib/genpage-sdk.js').makeGenpageSdk(...args),
+  themeRun: (...args) => require('../lib/app-theme-reads.js').ambientThemeRunFor(...args),
   // Every forwarder hands on every argument it is given, as many as it was given, and calls the export as the part's own call of it
   // did: a bare function (`this` undefined) where the part destructured it, a method of its module where the part called it there.
   managedContract: Object.freeze({
-    confirmUncertainPublication: (...args) => { const confirmUncertainPublication = require('./managed-feature-contract.js').confirmUncertainPublication; return confirmUncertainPublication(...args); },
-    createManagedTablePublisher: (...args) => require('./managed-scope-publisher.js').createManagedTablePublisher(...args),
+    confirmUncertainPublication: (...args) => { const confirmUncertainPublication = require('../lib/managed-feature-contract.js').confirmUncertainPublication; return confirmUncertainPublication(...args); },
+    createManagedTablePublisher: (...args) => require('../lib/managed-scope-publisher.js').createManagedTablePublisher(...args),
   }),
   formSettlement: Object.freeze({ reconcileDeclaredForm: bare(reconcileDeclaredForm) }),
   workflowSettlement: Object.freeze({
-    settleDeclaredRule: (...args) => { const settleDeclaredRule = require('./rule-settlement.js').settleDeclaredRule; return settleDeclaredRule(...args); },
-    settleDeclaredBpf: (...args) => { const settleDeclaredBpf = require('./bpf-settlement.js').settleDeclaredBpf; return settleDeclaredBpf(...args); },
+    settleDeclaredRule: (...args) => { const settleDeclaredRule = require('../lib/rule-settlement.js').settleDeclaredRule; return settleDeclaredRule(...args); },
+    settleDeclaredBpf: (...args) => { const settleDeclaredBpf = require('../lib/bpf-settlement.js').settleDeclaredBpf; return settleDeclaredBpf(...args); },
   }),
   dashboardSettlement: Object.freeze({
     openPlainDashboardPublication: bare(openPlainDashboardPublication),
@@ -146,7 +146,7 @@ const nodeWriterDefaults = Object.freeze({
   stableCreates: Object.freeze({
     createStableCreates: (...args) => {
       let createStableCreates;
-      try { createStableCreates = require('./creates-stable-build.js').createStableCreates; } catch (err) { throw loadFailure(err); }
+      try { createStableCreates = require('../lib/creates-stable-build.js').createStableCreates; } catch (err) { throw loadFailure(err); }
       return createStableCreates(...args);
     },
   }),
@@ -158,20 +158,20 @@ const nodeWriterDefaults = Object.freeze({
   // and takes no data from that module (op-closure.test.js).
   configuration: Object.freeze({
     assertCreatesClear: bare(assertConfigurationCreatesClear),
-    protectedConfigurationFor: (...args) => require('./managed-create-context.js').protectedConfigurationFor(...args, () => { const notFoundCode = require('./configuration-create-bindings.js').NOT_FOUND_CODE; const { createProtectedConfiguration } = require('./configuration-protected.js'); return { notFoundCode, createProtectedConfiguration }; }),
+    protectedConfigurationFor: (...args) => require('../lib/managed-create-context.js').protectedConfigurationFor(...args, () => { const notFoundCode = require('../lib/configuration-create-bindings.js').NOT_FOUND_CODE; const { createProtectedConfiguration } = require('../lib/configuration-protected.js'); return { notFoundCode, createProtectedConfiguration }; }),
     createConfigurationRuntime: bare(createConfigurationRuntime),
     sweepPendingConfiguration: bare(sweepPendingConfiguration),
-    carriedConfiguration: (...args) => { const { carriedConfiguration } = require('./configuration-build.js'); return carriedConfiguration(...args); },
+    carriedConfiguration: (...args) => { const { carriedConfiguration } = require('../lib/configuration-build.js'); return carriedConfiguration(...args); },
   }),
   provisioning: Object.freeze({ provisionSolution: bare(provisionSolution) }),
   // The run required the recovery where it used it; the module makes its visit over the process's one managed feature contract when it
   // loads, so it is still loaded only when an apply asks. The run called visit as a method of the module: it is handed bound to it (a
   // bound function adds no frame, and the export is looked up here, when the run asks).
-  viewRecovery: () => { const recovery = require('./view-publication-recovery.js'); return recovery.visit.bind(recovery); },
+  viewRecovery: () => { const recovery = require('../lib/view-publication-recovery.js'); return recovery.visit.bind(recovery); },
   // The dry run's push preview and the engine route's workflow drive, each looked up where the run uses it, as the run required each
   // there: the preview's two functions as they stand then, called bare; the drive's bindWorkflowPort called as a method of its module.
-  pushPreview: () => require('./push-preview.js'),
-  workflowDrive: () => require('./workflow-drive.js'),
+  pushPreview: () => require('../lib/push-preview.js'),
+  workflowDrive: () => require('../lib/workflow-drive.js'),
 });
 
 // The writer's ports on the local route (engine/ports/writer.js says what each is): the ONE place they are composed for Node. Called once
@@ -195,10 +195,10 @@ const nodeWriterDefaults = Object.freeze({
 function nodeWriterPorts() {
   const node = nodePorts();
   const files = node.files;
-  const viewHolds = () => require('./default-view-holds.js');
-  const continuations = () => require('./ordinary-view-continuation.js');
-  const refusals = () => require('./stable-view-refusal.js');
-  const scratch = () => require('../host/node/ports/scratch.js').scratchPort();
+  const viewHolds = () => require('../lib/default-view-holds.js');
+  const continuations = () => require('../lib/ordinary-view-continuation.js');
+  const refusals = () => require('../lib/stable-view-refusal.js');
+  const scratch = () => require('./node/ports/scratch.js').scratchPort();
   return Object.freeze({
     clock: node.clock,
     entropy: node.entropy,
@@ -225,7 +225,7 @@ function nodeWriterPorts() {
     }),
     // `parser: true`: host/typescript-views.js loads the vendored compiler from the plugin's files (engine/ports/page-views.js).
     pageViews: Object.freeze({ guessedPageViews: typescriptViews.guessedPageViews, parser: true }),
-    makerSdk: Object.freeze({ load: () => require('./maker-sdk.js') }),
+    makerSdk: Object.freeze({ load: () => require('../lib/maker-sdk.js') }),
     scratch: Object.freeze({
       make: (...args) => scratch().make(...args),
       remove: (...args) => scratch().remove(...args),

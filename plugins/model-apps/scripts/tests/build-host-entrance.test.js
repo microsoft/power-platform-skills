@@ -176,7 +176,7 @@ test('over a root the build makes no connections reader and no publication barri
 });
 
 test('the binding store is latched once, as it opens on the first attempt, however many attempts run; groups handed in are never latched', async () => {
-  const realSdkBuild = require('../lib/sdk-build.js');
+  const realSdkBuild = require('../host/sdk-build.js');
   for (const injected of [false, true]) {
     const groups = { store: undefined, sentinel: true };
     let opened = 0;
@@ -251,7 +251,7 @@ const PAGE_SPEC = { ...JSON.parse(JSON.stringify(SPEC)), pages: [{ key: 'overvie
 // The build command over a fixture engine host whose body is the entry pair's: `fails` makes the body refuse (a halt that is not retried);
 // `modules` adds test-loader modules; the collision check is left on, as a maker's apply has it. The old two-argument runner (sdk-build.js runSdkBuild), which no route takes, only logs that it ran.
 function engineCommand(log, spec, { fails = false, work, leases, settle, end, rows, changedOnly = false, openJournal, modules = {}, host = fixtureEngineHost(log, { leases, settle, end, rows }) } = {}) {
-  const realSdkBuild = require('../lib/sdk-build.js');
+  const realSdkBuild = require('../host/sdk-build.js');
   const bodies = [];
   const body = async (s, o, ops) => {
     bodies.push({ o, ops });
@@ -531,7 +531,7 @@ test('on the engine route, a final halt reports what the run withheld from publi
 // `post(root, work, halt, inner)` (the root's own by default; `inner` is the root as made, its end uncounted): what the run sent from the moment the post lease was asked, what it threw, and
 // how often its root ended. `attempt(root, kind, work, n)` answers its n-th attempt lease the same way.
 async function haltOwingAPublish({ post = (root, work) => root.withAttempt('post', work), attempt, retry = false, owing = true } = {}) {
-  const { BuildHalt } = require('../lib/sdk-build.js');
+  const { BuildHalt } = require('../host/sdk-build.js');
   const log = [];
   const { host: real, ends, roots, server } = await realRootHost(log);
   const owed = ['view', '6e1d2b3c-0000-4000-8000-0000000000d1', ['view Owed Projects']];
@@ -699,7 +699,7 @@ test('the engine host takes an apply only: a plan or a preview given it is refus
 const loggedJournal = (log, closed) => () => Object.freeze({ path: null, statusPath: null, record() {}, close(entry) { closed.push(entry); log.push(`journal ${entry.status}`); } });
 
 test('over no root the build reads none of the engine route\'s end: no root-end on its result and no end hook on its deps beyond seeing it has none, whether it succeeds, fails or halts', async () => {
-  const realSdkBuild = require('../lib/sdk-build.js');
+  const realSdkBuild = require('../host/sdk-build.js');
   const outcomes = [
     ['a success', async () => ({ ok: true, dryRun: false, created: {} }), 'complete'],
     ['a result that failed', async () => ({ ok: false, dryRun: false, errors: ['no'] }), 'done'],
@@ -1073,7 +1073,7 @@ test('on the engine route page work needs the lease\'s page backend: an existing
     }
   }
   // The body itself, entered for an apply that may work pages and handed no page backend, refuses before it reads anything.
-  const { createEngineEntry } = fresh(require.resolve('../lib/sdk-build.js'));
+  const { createEngineEntry } = fresh(require.resolve('../host/sdk-build.js'));
   const touched = [];
   const sdk = new Proxy({}, { get: (_t, key) => { touched.push(String(key)); return undefined; } });
   const pair = createEngineEntry();
@@ -1211,7 +1211,7 @@ test('on the engine route declared business rules and process flows are taken in
   const kept = chain.map((f) => require.cache[f]);
   t.after(() => chain.forEach((f, i) => { if (kept[i]) require.cache[f] = kept[i]; else delete require.cache[f]; }));
   chain.forEach((f) => { delete require.cache[f]; });
-  const { createEngineEntry } = require('../lib/sdk-build.js');
+  const { createEngineEntry } = require('../host/sdk-build.js');
   const { configuration, configurationView } = require('./helpers/plain-configuration-lease.js');
   const was = { rules: DECLARED_FEATURES.rules, bpf: DECLARED_FEATURES.bpf };
   t.after(() => Object.assign(DECLARED_FEATURES, was));

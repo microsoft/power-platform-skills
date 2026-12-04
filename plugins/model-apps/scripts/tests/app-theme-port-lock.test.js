@@ -18,7 +18,7 @@ const { membershipSpec, APP } = require('./helpers/app-membership-sdk.js');
 const { appThemeServer } = require('./helpers/app-theme-server.js');
 const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
 const owner = require('../lib/app-theme-reads.js');
-const { runSdkBuild, createEngineEntry } = require('../lib/sdk-build.js');
+const { runSdkBuild, createEngineEntry } = require('../host/sdk-build.js');
 const { configuration, configurationView } = require('./helpers/plain-configuration-lease.js');
 // The engine route's options are the command's without the root's own (its create port among them), as the engine deps hand them.
 const { withoutRootOwned } = require('../host/engine-build-deps.js');

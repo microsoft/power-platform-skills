@@ -27,7 +27,7 @@ const BASELINE = Object.freeze({
   'scripts/lib/maker-sdk.js': 1, // the loader behind the SDK option `themeReads` (engine/transport/sdk-session.js)
   // The ambient route's theme run, handed the build by its composition (nodeWriterDefaults themeRun): the writer's own part
   // (engine/build/writer/run-notes.js themeRunOf) asks the default and names no ambient route of its own.
-  'scripts/lib/sdk-build.js': 1,
+  'scripts/host/sdk-build.js': 1,
   // verify's theme reader, split from its command (scripts/verify-model-app.js, 3): the request for its SDK, in the engine's reader rules;
   // the SDK made with the guard, in the command's Node environment; the theme run's module, loaded through the command's own require at
   // the read, as the command always loaded it.

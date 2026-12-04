@@ -54,12 +54,12 @@ test('today\'s route makes its protected hookup in one place, and only the engin
   // library's maker handed in, forwarded as written here: it is what the build asks through, not a second ask, so its one
   // forwarding line is not counted (a second call anywhere in that file still is).
   const SUPPLIER = "protectedConfigurationFor: (...args) => require('./managed-create-context.js').protectedConfigurationFor(";
-  const asked = (file, text) => (file === 'scripts/lib/sdk-build.js' ? text.split(SUPPLIER).join('') : text);
+  const asked = (file, text) => (file === 'scripts/host/sdk-build.js' ? text.split(SUPPLIER).join('') : text);
   const calls = modules.map(([file, text]) => [file, asked(file, text)]).filter(([, text]) => /protectedConfigurationFor\(/.test(text)).map(([file, text]) => [file, text.match(/protectedConfigurationFor\(/g).length]);
   // The build writer is lib/sdk-build.js and the parts it was cut into (lib/build-writer/, and engine/build/writer/ for the parts
   // moved on into the engine): across all of it, the hookup is asked for
   // once, by the run's feature state.
-  const writer = calls.filter(([file]) => file === 'scripts/lib/sdk-build.js' || file.startsWith('scripts/lib/build-writer/') || file.startsWith('engine/build/writer/'));
+  const writer = calls.filter(([file]) => file === 'scripts/host/sdk-build.js' || file.startsWith('scripts/lib/build-writer/') || file.startsWith('engine/build/writer/'));
   assert.deepEqual(writer, [['engine/build/writer/run-feature-state.js', 1]], 'the build asks for its hookup once');
   // The parts reach only through `require('./engine-build-parts.js')`, which only the engine host's `make` writes; with the build
   // command's one selection edge cut, nothing on today's route reaches that module, so a member the parts add reaches no build that

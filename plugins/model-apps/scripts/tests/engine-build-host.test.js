@@ -13,7 +13,7 @@ const path = require('node:path');
 const { engineEntryOver, tokenFor, ENVIRONMENT } = require('./helpers/engine-entry-route.js');
 const { spec: oracleSpec, makeOrg } = require('./helpers/route-oracle-org.js');
 const { appFolder } = require('./helpers/build-command-harness.js');
-const { openBuildBindingGroups } = require('../lib/sdk-build.js');
+const { openBuildBindingGroups } = require('../host/sdk-build.js');
 const { createPublicationBarrier, describeWithheld } = require('../lib/publication-barrier.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

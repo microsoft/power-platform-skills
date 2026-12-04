@@ -25,7 +25,7 @@ function hostApplyCaptures() {
   const plan = require('./build-plan-ports.js').hostCaptures();
   const { nodeTransport } = require('./node-transport.js');
   const { dataverseRequest, readProvisionedLanguages, readOrgLanguageCode, preflightAuth, dataverseOrigin } = require('../lib/dataverse-auth.js');
-  const { createEngineEntry, protectedConfigurationInPlay, appUniqueName } = lazyFunctions(() => require('../lib/sdk-build.js'));
+  const { createEngineEntry, protectedConfigurationInPlay, appUniqueName } = lazyFunctions(() => require('./sdk-build.js'));
   const { validateAppSpec, normalizeLanguageCode } = lazyFunctions(() => require('./app-spec.js'));
   const { resolveAuthoringLanguage } = lazyFunctions(() => require('./entity-provision.js'));
   const { openJournal } = lazyFunctions(() => require('./build-journal.js'));

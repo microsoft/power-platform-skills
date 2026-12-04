@@ -17,7 +17,7 @@ const { createPageViews } = require('../../engine/features/pages/typescript-view
 const { entriesOver } = require('../../engine/build/entry-pair.js');
 const { takeWriterPorts } = require('../../engine/ports/writer.js');
 const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
-const { nodeWriterPorts, nodeWriterDefaults } = require('../lib/sdk-build.js');
+const { nodeWriterPorts, nodeWriterDefaults } = require('../host/sdk-build.js');
 const { runSdkBuild: writerBody } = require('../../engine/build/writer/entry.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

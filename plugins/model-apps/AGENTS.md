@@ -162,7 +162,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   `--profile` defaults to **`plan`**, not `deploy`, because the authoring flow runs this while pages
   are still intents — a deploy default rejects a normal work-in-progress spec. `plan` relaxes only
   that rule. Gate a final, deployable spec with `--profile deploy`.
-- **`scripts/build-model-app.js` → `scripts/lib/sdk-build.js`** — the deterministic, **idempotent**
+- **`scripts/build-model-app.js` → `scripts/host/sdk-build.js`** — the deterministic, **idempotent**
   build engine, run after approval. Runs in two engine invocations (staged flow): (1) `--stage data
   --apply` materializes tables + columns + relationships (solution·data-model only; sample-data
   deferred) so `genpage.js types` can emit `RuntimeTypes.ts`; (2) a full `--apply` build (re-discovers
@@ -789,7 +789,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   navigation opens a table or it wrote a chart). Phase 8's envelope names only the
   tables the build has artifacts of, so a table the app holds a form of and the build did not change is published
   once, before the app, and not again by the final publish. **Every write of the app asks for the request**
-  (`appWriters`, in `lib/sdk-build.js`: the create, the push, the publish, the publish after the table
+  (`appWriters`, in `host/sdk-build.js`: the create, the push, the publish, the publish after the table
   components are pinned, and the placement of default views; the publish phase and the AI features' re-issue
   publish the app through them too), and each asks for what ITS write needs, so no path can reach the app ahead of
   the tables whose forms its publish ships; the engine makes no call to the SDK for the app anywhere else
@@ -866,7 +866,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   default-view enrichment has the same exposure, and the app-builder skill's recovery guidance says to
   re-run. A default-view push refused by a concurrent edit fails the enrichment step, as any refused
   push does. **A default view whose workspace copy names no table is never edited or sent** (the SDK's `enrichDefaultViews`, its stops answered by `defaultViewStop`,
-  `lib/sdk-build.js`; `default-view-copy-real-bundle.test.js`). Measured live: a view of a table created moments
+  `host/sdk-build.js`; `default-view-copy-real-bundle.test.js`). Measured live: a view of a table created moments
   before, read while the table is not yet in the answering server's metadata cache, comes back with
   `returnedtypecode: "none"`; the SDK's copy records that as its table, the save then carries returnedTypeCode 0 and is
   refused (400 `0x80040203`, "Saved Query cannot have returnedTypeCode of 0 and a non null fetchXml"), and a plain
@@ -934,7 +934,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   this looked unavailable for a long time. Best-effort: the feature rolls out by tenant, so a failure
   warns and records `created.newLook: false` rather than failing an otherwise-good build or reporting
   a silent success.
-  **An existing app's name and description are applied on a rebuild** (`applyAppHeaderText`, `lib/sdk-build.js`).
+  **An existing app's name and description are applied on a rebuild** (`applyAppHeaderText`, `host/sdk-build.js`).
   They were written at create only, so a rebuild with an edited description reported the app step as done and left
   the old text. They are edited on the fetched artifact and ride the push that already writes the app — the
   app-shell's page-less rewrite, the pages finalizer's, or the routing-description push — never a push of their own.
@@ -1067,7 +1067,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   `app-navigation-build.test.js` (dry run and apply for every shape, with every call recorded, the summary line, and the
   order of the destructive gate and the check).
   **A new app whose navigation is pages only is built by creating its pages FIRST** (`pagesFirstRule` and
-  `createAppWithPages`, `scripts/lib/sdk-build.js`). In a run that has the app step and the pages phase, is not a changed-only
+  `createAppWithPages`, `scripts/host/sdk-build.js`). In a run that has the app step and the pages phase, is not a changed-only
   re-upload, and builds every page an entry names, the app step does all it does before a create — the icon, the Main-form
   list, the `app.tables` refs, its existence read, the one pre-app table publish — and, finding no app, leaves the create to
   the pages phase: the step is reported `⊘ app "<name>" (created after its pages: its navigation holds only page entries)`,
@@ -1220,7 +1220,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   no error. That is why the existence probes are narrow keyed reads without labels, and why a probe that
   cannot answer halts, or assumes absent, instead of falling back to the broad read when a label is
   localized (`findExistingTable`, `relationshipExists`). The view-filter **pre-flight**
-  (`preflightViewLabels`, `lib/sdk-build.js`) reads option labels and whole global choices before the
+  (`preflightViewLabels`, `host/sdk-build.js`) reads option labels and whole global choices before the
   first write, and those reads were never measured to be exempt — so a spec that carries ANY localized
   label (`localizedLabelLcidsInSpec`: a map on a table, primary column, column, inline option, alternate
   key or lookup; which of them the environment lacks cannot be known without more reads) does not run it.
@@ -1313,7 +1313,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   a table no label names — and a label matches in any language, an ambiguous alias refused. It is deliberately not
   `fetchEntityMetadata`: that costs about eleven requests, WRITES the workspace (a dry run must not) and keeps
   only the caller's language. The label is judged twice, on purpose:
-  - **Before the build writes anything** (`preflightViewLabels`, `lib/sdk-build.js`, run by any apply that
+  - **Before the build writes anything** (`preflightViewLabels`, `host/sdk-build.js`, run by any apply that
     includes `solution` or `data-model` — so the staged flow's data run too — **unless the spec carries a
     localized label**, see the AB#6686428 note above) through
     `checkViewFilterLabelsBeforeBuild`. Before the build runs the environment cannot hold what the build is
@@ -2353,7 +2353,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   column passes by design, so a column REMOVED from the spec, which the additive `reconcileView` leaves
   in place, is not flagged), plus **relationship** and **command-bar existence** (previously unchecked), and
   each declared **web resource**: it exists and — unless it is `external`, a shared one the build reuses as it finds it —
-  its deployed (published) content is the spec's, byte for byte (`webResourceContentState` in `lib/sdk-build.js`, the comparison
+  its deployed (published) content is the spec's, byte for byte (`webResourceContentState` in `host/sdk-build.js`, the comparison
   the build's reuse line makes): a rebuild never writes the content of a web resource that exists, so an edit that was not
   recreated fails this check (`web-resource`), a spec content this machine cannot read (a missing `contentPath`, read relative to
   the spec's folder) is `unverified`, and a run whose build skipped the web-resources phase reports it as phase-skipped.
@@ -2549,7 +2549,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   working app at `NLGridSearchSetting = 2` with `EnableNLGridSearch` off. Anything still `skipped` after
   the re-issue is reported as an admin action. Verification proves the override ROW, keyed by `appmoduleid`, so the
   build passes the id it already holds rather than have the SDK resolve it by name (an unpublished
-  appmodule is not readable). See the `ai-features` phase in `scripts/lib/sdk-build.js` for the full
+  appmodule is not readable). See the `ai-features` phase in `scripts/host/sdk-build.js` for the full
   sequence and its bounds.
   The flag set is resolved ONCE by `scripts/lib/ai-app-settings.js` and shared by the build and the
   verifier: a spec with an `ai` block but no `ai.appFeatures` still gets defaults written, so
@@ -3163,7 +3163,7 @@ auto-generating the Quick Create form's field layout is the remaining follow-up)
 
 `views[].reconcile: "declared"`, `charts[].reconcile: "declared"` and `entities[].quickFind` (field
 reference: `references/app-spec-schema-advanced.md`) are planned and applied by `engine/managed/view-reconcile.js`,
-`engine/managed/chart-reconcile.js` and `engine/features/views/quick-find.js`; `lib/sdk-build.js` calls them from the views and
+`engine/managed/chart-reconcile.js` and `engine/features/views/quick-find.js`; `host/sdk-build.js` calls them from the views and
 charts phases. A spec that uses none of them takes the legacy paths unchanged. What each owns:
 
 - **View**: the columns (joined-table columns included), base filter, sort, joins and description.
@@ -3255,7 +3255,7 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   or an unreadable sharer makes the scan PARTIAL or UNAVAILABLE with its reason, never a negative. A form is a sharer
   only by the same normalized cell id (never a control, caption or GUID found elsewhere). The answer is display-only:
   a non-enumerable `formCaptionSharingNote` on the stop, carried up onto the halt (`managedStop` in
-  `lib/sdk-build.js`) but never into any message, so the build journal (`build-log.jsonl`, `build-status.json`),
+  `host/sdk-build.js`) but never into any message, so the build journal (`build-log.jsonl`, `build-status.json`),
   which persists the message, never holds it; the CLI prints it after the message (`haltDisplay` in
   `build-model-app.js`, used by `main()`'s failure path); and one maker-text-free barrier label. Every name and caption in it is an
   observation, JSON-quoted with control, separator and bidi characters escaped, cut at 256 code points with the cut
@@ -3916,7 +3916,7 @@ a lost create and its approvals, the whole-build retry, field approvals, the sto
 default build that loads no protected module) in `tests/configuration-build-real-bundle.test.js`.
 **Stable create ids** (`createIdentity: "stable-v1"`, `minimumPluginVersion: "2.21.0"`; new apps only).
 The only place the engine reads the field is one gated `require` of `lib/creates-stable-build.js` in
-`lib/sdk-build.js` (pinned by `creates-port.test.js`: a spec without it loads none of the stable modules
+`host/sdk-build.js` (pinned by `creates-port.test.js`: a spec without it loads none of the stable modules
 and sends the same requests as before). For a declared view or chart, `contract/creates-catalog.js` derives
 the id (`contract/creates-identity.js`), `lib/creates-port.js` creates or finds the row at that id, and
 the managed binding store records the binding in the workspace (`managed-bindings.<hash>.json`: its rules

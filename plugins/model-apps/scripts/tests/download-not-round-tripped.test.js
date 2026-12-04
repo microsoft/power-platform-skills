@@ -149,7 +149,7 @@ test("the note's promise is TRUE: a downloaded spec plans no form/view/chart mut
   // whose spec declares an EXPLICIT layout (unreachable with `forms: []`), and the views phase
   // enriches a table's stock Active/Inactive views (skipped because download flags every recovered
   // table `existing: true`).
-  const { planFor, enrichesDefaultViews } = require('../lib/sdk-build.js');
+  const { planFor, enrichesDefaultViews } = require('../host/sdk-build.js');
   const downloaded = {
     solution: { uniqueName: 's', publisherPrefix: 'p' },
     app: { name: 'A' },

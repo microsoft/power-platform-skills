@@ -10,7 +10,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { runSdkBuild, createEngineEntry } = require('../lib/sdk-build.js');
+const { runSdkBuild, createEngineEntry } = require('../host/sdk-build.js');
 const { configuration, configurationView, leaseCreates } = require('./helpers/plain-configuration-lease.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { runManagedFeature, createAttemptSendObserver } = require('../lib/managed-feature-contract.js');

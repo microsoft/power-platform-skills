@@ -20,7 +20,7 @@ commands.commandsPhase = (callInputs, attemptState) => realCommandsPhase(swap.co
 
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
-const { runSdkBuild } = require('../lib/sdk-build.js');
+const { runSdkBuild } = require('../host/sdk-build.js');
 const { HTTP_SEND_HISTORY } = require('../lib/sdk-http-client.js');
 
 const runBuild = inOwnFolder(runSdkBuild);

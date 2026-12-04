@@ -16,7 +16,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 
 const { validateAppSpec } = require('../host/app-spec.js');
-const { businessRuleDef } = require('../lib/sdk-build.js');
+const { businessRuleDef } = require('../host/sdk-build.js');
 
 const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
 const BUNDLE_TEXT = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs');
@@ -529,7 +529,7 @@ test('verify fails CLOSED when the workflow read itself errors', async () => {
 // does not prove another definition was created by this run, so rebuild must not delete it.
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runBuildInPlace } = require('../lib/sdk-build.js');
+const { runSdkBuild: runBuildInPlace } = require('../host/sdk-build.js');
 const runBuild = inOwnFolder(runBuildInPlace);
 
 function ruleOnlySpec() {
@@ -735,7 +735,7 @@ test('a single existing rule is left completely alone', async () => {
 // Every business-rule query must therefore filter `type eq 1`. Without it the build tried to delete
 // the activated copy (405), warned about a "duplicate" that did not exist, and verify would have
 // failed EVERY active rule. The vendored SDK's own orphan probe filters the same way.
-const { businessRuleFilter } = require('../lib/sdk-build.js');
+const { businessRuleFilter } = require('../host/sdk-build.js');
 
 test('businessRuleFilter selects the definition only', () => {
   const f = businessRuleFilter("O'Brien rule", 'CFO_WorkOrder');

@@ -4,7 +4,7 @@
 // `runBuild` of its own is given the build body's two-argument entry here (lib/sdk-build.js runSdkBuild), the runner these tests were
 // written against. A test that names its own `runBuild` keeps it. Every other export is the module's own.
 const product = require('../../build-model-app.js');
-const { runSdkBuild } = require('../../lib/sdk-build.js');
+const { runSdkBuild } = require('../../host/sdk-build.js');
 
 // The runner is found with `in`, never by reading the deps, and the deps stay the prototype of what is handed on: a test that hands
 // deps which throw on any read (to prove a refusal comes before any dependency is touched) still sees every read the build makes.

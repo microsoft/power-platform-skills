@@ -13,7 +13,7 @@ const { PHASES } = require('../../engine/support/stages.js');
 const { entriesOver } = require('../../engine/build/entry-pair.js');
 const { runSdkBuild: body } = require('../../engine/build/writer/entry.js');
 const { MANAGED_BINDINGS_STORE_METHODS } = require('../../engine/ports/managed-bindings-store.js');
-const sdkBuild = require('../lib/sdk-build.js');
+const sdkBuild = require('../host/sdk-build.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { configuration, configurationView } = require('./helpers/plain-configuration-lease.js');
 

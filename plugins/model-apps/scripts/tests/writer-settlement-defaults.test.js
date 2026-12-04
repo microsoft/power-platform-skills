@@ -112,7 +112,7 @@ const TAKEN_AT_LOAD = new Set(['reconcileDeclaredForm', ...Object.keys(SUPPLIED.
 
 test('each settlement the Node composition hands is the library binding\'s export as the old part took it: at load, or when called', () => {
   const { WRITER_DEFAULTS } = require('../../engine/ports/writer.js');
-  const { nodeWriterDefaults } = require('../lib/sdk-build.js');
+  const { nodeWriterDefaults } = require('../host/sdk-build.js');
   for (const [group, methods] of Object.entries(SUPPLIED)) {
     assert.deepEqual(Object.keys(methods), [...WRITER_DEFAULTS[group]], group);
     for (const [method, file] of Object.entries(methods)) {
@@ -156,7 +156,7 @@ const FORWARDERS = [
 ];
 
 test('every other forwarder of the Node composition passes every argument on, as many as it was given', () => {
-  const { nodeWriterDefaults, nodeWriterPorts } = require('../lib/sdk-build.js');
+  const { nodeWriterDefaults, nodeWriterPorts } = require('../host/sdk-build.js');
   const of = { defaults: nodeWriterDefaults, ports: nodeWriterPorts() };
   for (const [where, at, file, name] of FORWARDERS) {
     const binding = require(`../lib/${file}.js`);
@@ -204,7 +204,7 @@ test('calling a settlement first loads its binding then, over the process\'s one
 test('a composition that does not hand a settlement builds what does not use it, and refuses at the entry, before any request, what will', async () => {
   const { entriesOver } = require('../../engine/build/entry-pair.js');
   const { runSdkBuild: body } = require('../../engine/build/writer/entry.js');
-  const { nodeWriterPorts, nodeWriterDefaults } = require('../lib/sdk-build.js');
+  const { nodeWriterPorts, nodeWriterDefaults } = require('../host/sdk-build.js');
   const { PHASES } = require('../../engine/support/stages.js');
   const { RETRY, retryPolicyFor } = require('../../engine/transport/retry-policy.js');
   const base = {
@@ -259,7 +259,7 @@ test('a composition that does not hand a settlement builds what does not use it,
 test('the entry and the phases read the declarations through one view: a family that answers nothing at the check is built as nothing', async () => {
   const { entriesOver } = require('../../engine/build/entry-pair.js');
   const { runSdkBuild: body } = require('../../engine/build/writer/entry.js');
-  const { nodeWriterPorts, nodeWriterDefaults } = require('../lib/sdk-build.js');
+  const { nodeWriterPorts, nodeWriterDefaults } = require('../host/sdk-build.js');
   const { AS, SPEC, chain, engineBuild } = require('./helpers/workflow-reclaim-cut.js');
   const { workflowSettlement: _, ...without } = nodeWriterDefaults;
   const entry = () => entriesOver(body, { portsOf: nodeWriterPorts, defaults: Object.freeze(without) }).createEngineEntry();
@@ -277,7 +277,7 @@ test('the stable creates\' refusal of a createIdentity is the making\'s own: a m
   const Module = require('node:module');
   const { entriesOver } = require('../../engine/build/entry-pair.js');
   const { runSdkBuild: body } = require('../../engine/build/writer/entry.js');
-  const { nodeWriterPorts, nodeWriterDefaults } = require('../lib/sdk-build.js');
+  const { nodeWriterPorts, nodeWriterDefaults } = require('../host/sdk-build.js');
   const { PHASES } = require('../../engine/support/stages.js');
   const spec = Object.freeze({
     schemaVersion: 2, minimumPluginVersion: '2.21.0', createIdentity: 'stable-v1', solution: { uniqueName: 'contoso', publisherPrefix: 'contoso' }, app: { name: 'Defaults Probe' },
@@ -324,7 +324,7 @@ test('the stable creates\' refusal of a createIdentity is the making\'s own: a m
 test('an apply needs the view recovery, the configuration runtime and the protected hookup only where their parts will call them', async () => {
   const { entriesOver } = require('../../engine/build/entry-pair.js');
   const { runSdkBuild: body } = require('../../engine/build/writer/entry.js');
-  const { nodeWriterPorts, nodeWriterDefaults } = require('../lib/sdk-build.js');
+  const { nodeWriterPorts, nodeWriterDefaults } = require('../host/sdk-build.js');
   const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
   const base = {
     schemaVersion: 2, minimumPluginVersion: '2.21.0', solution: { uniqueName: 'contoso', publisherPrefix: 'contoso' }, app: { name: 'Defaults Probe' },

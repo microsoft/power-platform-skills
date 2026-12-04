@@ -44,7 +44,7 @@ const { WRITER_DEFAULTS } = require('../../engine/ports/writer.js');
 const { PHASES } = require('../../engine/support/stages.js');
 const { entriesOver } = require('../../engine/build/entry-pair.js');
 const { runSdkBuild: body } = require('../../engine/build/writer/entry.js');
-const sdkBuild = require('../lib/sdk-build.js');
+const sdkBuild = require('../host/sdk-build.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
 const spec = Object.freeze({

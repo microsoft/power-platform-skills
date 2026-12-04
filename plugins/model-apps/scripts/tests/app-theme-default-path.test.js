@@ -11,7 +11,7 @@ const LIB = path.join(__dirname, '..', 'lib');
 const themeModules = () => Object.keys(require.cache).filter((file) => /[\\/]lib[\\/]app-theme(-reads)?\.js$/.test(file));
 
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace } = require(path.join(LIB, 'sdk-build.js'));
+const { runSdkBuild: runSdkBuildInPlace } = require(path.join(LIB, '..', 'host', 'sdk-build.js'));
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { membershipSpec, membershipSdk } = require('./helpers/app-membership-sdk.js');
 

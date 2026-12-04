@@ -19,7 +19,7 @@ const { inMemoryHttps } = require('./in-memory-https.js');
 const { engineHostOver } = require('./engine-host-fixture.js');
 const { installDouble } = require('./scoped-double.js');
 
-const realSdkBuild = require('../../lib/sdk-build.js');
+const realSdkBuild = require('../../host/sdk-build.js');
 const { entriesOver } = require('../../../engine/build/entry-pair.js');
 
 const POWER_APPS = 'https://service.powerapps.com/';

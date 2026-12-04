@@ -324,7 +324,7 @@ test('a preview reports the items it did not evaluate, with why, and is never al
 
 test('a schema item whose live state the dry run could not read (or did not read) is not evaluated; only a known schema reuse is left out', async () => {
   // The real dry-run annotation: a schema read that fails leaves the item `unknown`, never create or reuse.
-  const { annotateLivePlan } = require('../lib/sdk-build.js');
+  const { annotateLivePlan } = require('../host/sdk-build.js');
   const plan = [{ key: { kind: 'relationship', entity: 'contoso_ticket', name: 'contoso_parent_ticket', relType: 'OneToMany' } }];
   await annotateLivePlan(plan, { spec: {}, provision: { dataverse: { get: async () => { throw Object.assign(new Error('unreadable'), { statusCode: 403 }); } } } });
   assert.equal(plan[0].state, 'unknown');
@@ -419,7 +419,7 @@ test('real transport: a failed fetch and an SDK finding reach the result as code
 
 async function dryRunPreview(e, s) {
   const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
-  const { runSdkBuild } = require('../lib/sdk-build.js');
+  const { runSdkBuild } = require('../host/sdk-build.js');
   const dir = makeTempDir('push-preview-build-');
   const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(path.join(dir, 'sdk')), instanceUrl: e.org.origin, httpClient: e.client, solutionUniqueName: s.solution.uniqueName, languageCode: 1033 });
   await sdk.initWorkspace();

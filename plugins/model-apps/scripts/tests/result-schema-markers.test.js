@@ -2,7 +2,7 @@
 // Safe answers are assembled from each operation's declared result schema (engine/result-schema.js). This test plants a distinct
 // marker in every DIAGNOSTIC source the producers have — what a service, the SDK, a reader, a port or an exception said — and asserts
 // that no marker reaches the serialized safe envelope, while the authored parts of the answer stay. It runs the real producers where
-// the diagnostic comes from them: the plan's `stateWhy` from a failed read through the real dry run (scripts/lib/sdk-build.js), the
+// the diagnostic comes from them: the plan's `stateWhy` from a failed read through the real dry run (scripts/host/sdk-build.js), the
 // validator's and the guardrails' own lines, and the design document drawn by the real renderer from an unreadable read's `reason` and
 // a read's role names. The rest (a verify report, a push preview, a command-state plan, a configuration-create note) are fixtures of
 // the shapes those producers document, each field planted. app.read's producer is the engine's own read: two of its diagnostic
@@ -19,7 +19,7 @@ const { createEngine, CAPABILITIES } = require('../../engine/index.js');
 const { OPERATIONS } = require('../../engine/operations/registry.js');
 const { leaves, undeclared } = require('../../engine/contract/result-schema.js');
 const { safeAppAccess } = require('../../engine/operations/spec-render.js');
-const { runSdkBuild, appUniqueName } = require('../lib/sdk-build.js');
+const { runSdkBuild, appUniqueName } = require('../host/sdk-build.js');
 const { validateAppSpec, migrateAppSpec, pluginVersion } = require('../host/app-spec.js');
 const { lintSpec } = require('../lint-app-spec.js');
 const { renderAppSpecDoc } = require('../../engine/features/app/spec-doc.js');

@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { entriesOver } = require('../../engine/build/entry-pair.js');
 const { runSdkBuild: body } = require('../../engine/build/writer/entry.js');
-const { nodeWriterDefaults } = require('../lib/sdk-build.js');
+const { nodeWriterDefaults } = require('../host/sdk-build.js');
 const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
 const { AS, chain, engineBuild } = require('./helpers/workflow-reclaim-cut.js');
 

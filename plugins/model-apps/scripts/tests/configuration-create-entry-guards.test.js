@@ -17,7 +17,7 @@ const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
 const A = require('../lib/configuration-artifacts.js');
 const P = require('../lib/configuration-create-plan.js');
 const S = require('../lib/configuration-create-state.js');
-const { runSdkBuild } = require('../lib/sdk-build.js');
+const { runSdkBuild } = require('../host/sdk-build.js');
 const flow = require('../lib/changed-only-flow.js');
 const { RETRY } = require('../host/retry-policy.js');
 

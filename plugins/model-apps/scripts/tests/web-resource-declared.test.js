@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { runSdkBuild } = require('../lib/sdk-build.js');
+const { runSdkBuild } = require('../host/sdk-build.js');
 const { writeUnconfirmedWebResources, readUnconfirmedWebResources } = require('../lib/web-resource-records.js');
 const { RETRY } = require('../host/retry-policy.js');
 const { validateAppSpec } = require('../host/app-spec.js');
@@ -414,7 +414,7 @@ test('the CLI hands the engine a web resource\'s approvals in their own sets, ne
   const engines = [];
   // A plan runs on the plan host (host/build-plan-host.js): the engine is the invocation's entry runner, and the SDKs are made where
   // loadCli's `requires` do not reach (helpers/plan-host-maker-sdk.js puts the stand-in there).
-  const sdkBuild = require('../lib/sdk-build.js');
+  const sdkBuild = require('../host/sdk-build.js');
   const cli = loadCli(path.join(scriptsDir, 'build-model-app.js'), {
     argv: ['--env', ENV, '--spec', `@${path.join(dir, 'app-spec.json')}`, '--no-live-plan', '--authorize', 'adopt:webresource:new_/scripts/case.js', '--authorize=overwrite:webresource:NEW_/scripts/Case.js'],
     env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },

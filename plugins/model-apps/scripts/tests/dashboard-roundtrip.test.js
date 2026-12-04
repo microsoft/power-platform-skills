@@ -102,7 +102,7 @@ const CHART = '{55555555-5555-5555-5555-555555555555}';
 // Pushes a dashboard of the given spec tiles the way the build's dashboards phase does. Returns the stored FormXML's
 // rows, each a list of [rowspan, colspan] per tile cell, and the same pair for each tile the SDK reads back.
 async function pushTiles(specTiles) {
-  const { dashboardTileOpts, dashboardComponent } = require(path.resolve(__dirname, '..', 'lib', 'sdk-build.js'));
+  const { dashboardTileOpts, dashboardComponent } = require(path.resolve(__dirname, '..', 'host', 'sdk-build.js'));
   const spec = { views: [{ name: 'Open', entity: 'cfo_workorder' }], charts: [{ name: 'By Status', entity: 'cfo_workorder' }] };
   const created = { views: { 'cfo_workorder|Open': VIEW }, charts: { 'cfo_workorder|By Status': CHART } };
   const { sdk, store } = await harness();
@@ -153,7 +153,7 @@ test('REAL BUNDLE: tiles fill a two-column grid left to right, and a tile too wi
 });
 
 test('dashboardComponent: every tile kind defaults to 12 rows by 1 column, and an authored size wins', () => {
-  const { dashboardComponent } = require(path.resolve(__dirname, '..', 'lib', 'sdk-build.js'));
+  const { dashboardComponent } = require(path.resolve(__dirname, '..', 'host', 'sdk-build.js'));
   for (const tile of [{ type: 'chart' }, { type: 'list' }, { type: 'iframe', url: 'https://contoso.com/map' }, { type: 'webresource', webResourceName: 'new_widget.html' }]) {
     const c = dashboardComponent(tile, 0);
     assert.deepStrictEqual([c.rowspan, c.colspan], [12, 1], `${tile.type} tile default size`);
@@ -168,7 +168,7 @@ test('dashboardComponent: every tile kind defaults to 12 rows by 1 column, and a
 });
 
 test('dashboardComponent: a list tile\'s payload carries its class, its place in the grid, its size and its parameters', () => {
-  const { dashboardComponent } = require(path.resolve(__dirname, '..', 'lib', 'sdk-build.js'));
+  const { dashboardComponent } = require(path.resolve(__dirname, '..', 'host', 'sdk-build.js'));
   assert.deepStrictEqual(dashboardComponent({ type: 'list', name: 'Open', targetEntity: 'cfo_workorder', viewId: VIEW }, 2), {
     type: 'list', name: 'Open', classId: 'E7A81278-8635-4D9E-8D4D-59480B391C5B',
     position: { tabIndex: 0, columnIndex: 0, sectionIndex: 0, rowIndex: 2, cellIndex: 0 },

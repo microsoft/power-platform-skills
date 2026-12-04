@@ -139,7 +139,7 @@ const MANAGED_FACETS = Object.freeze([
     ['webResources', isDeclaredWebResource, 'managed web resource content (reconcile: declared)'],
   ].map(([key, isDeclared, summary]) => ({ key: `${key}.declared`, section: key, summary, test: someEntry(key, isDeclared) })),
   // A command bar with a keyed command (commands[].key, or a key on a nested child) takes the managed path: the build asks
-  // isManagedEntity of each table's commands (scripts/lib/sdk-build.js, its commands phase) and plans the bar against the binding
+  // isManagedEntity of each table's commands (scripts/host/sdk-build.js, its commands phase) and plans the bar against the binding
   // store (engine/features/commands/reconcile.js), which refuses without one. A keyed command anywhere in the list makes its table's
   // group keyed, so asking the whole list is the build's question asked once. Unkeyed commands stay the plain `commands` feature.
   { key: 'commands.managed', section: 'commands', summary: 'managed command bars (keyed commands)', test: (spec) => Array.isArray(spec.commands) && isManagedEntity(spec.commands) },

@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { setupPageCreation } = require('../../engine/build/writer/pages-create.js');
-const { nodeWriterPorts } = require('../lib/sdk-build.js');
+const { nodeWriterPorts } = require('../host/sdk-build.js');
 const { takeWriterPorts } = require('../../engine/ports/writer.js');
 
 // The smallest pages-phase state the scan reads: one tsx page and nothing deployed (every page is "new", so the scan runs its checks).

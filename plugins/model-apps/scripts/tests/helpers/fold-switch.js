@@ -29,7 +29,7 @@
 //     ({ "splits": { "<source>": ["<product>", …] } } in its unit's fold-moves record), carries its source's findings to those
 //     products only.
 //   - a module cut into parts in a folder of their own, its old file staying as the facade that re-exports them (FOLD_SPLITS:
-//     scripts/lib/sdk-build.js into scripts/lib/build-writer/), is no move either: the old file still runs. An operation that ran the
+//     scripts/host/sdk-build.js into scripts/lib/build-writer/), is no move either: the old file still runs. An operation that ran the
 //     old file now runs its parts, and takes data from them that was the old file's own; op-closure-baseline.js comparison passes a part
 //     as carried by the split when the operation's recorded closure holds the file it was cut from. relaxed() only, like one-route.
 //     Likewise, relaxed() only: a presence ratchet (architecture.js `presence`: ambient-use, leaf-aliases) carries a part's new key
@@ -57,7 +57,7 @@ const STRICT_ENV = 'MODEL_APPS_FOLD_STRICT';
 const MOVES_DIR = path.resolve(__dirname, '..', 'fold-moves');
 
 // [the file a module was cut from, the parts it was cut into]. Read by foldSplitOrigin.
-const FOLD_SPLITS = Object.freeze([['scripts/lib/sdk-build.js', /^scripts\/lib\/build-writer\/[^/]+\.js$/]]);
+const FOLD_SPLITS = Object.freeze([['scripts/host/sdk-build.js', /^scripts\/lib\/build-writer\/[^/]+\.js$/]]);
 
 /** While folding: the file a module (plugin-relative) was cut out of, when it is a part of a FOLD_SPLITS cut; else null. */
 function foldSplitOrigin(rel, folding = relaxed()) {
