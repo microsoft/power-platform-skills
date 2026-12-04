@@ -26,7 +26,6 @@ const { isThenable } = require('../support/thenable.js');
 const { readAppPages } = require('./app-pages.js');
 const { readDashboards } = require('./dashboards.js');
 const { readRelationships, relationshipsSkippedWarning } = require('./relationships.js');
-
 // The download without its host: every remote read (the app, its sitemap, pages, tables, solution, icons, dashboards, relationships,
 // membership) and all the assembly, answering the download's result plus `warnings`, each WARNING or NOTE line in the order it arose.
 // It writes no file, prints nothing and reads no process state; what it needs of the host it is handed, and calls when it needs it:

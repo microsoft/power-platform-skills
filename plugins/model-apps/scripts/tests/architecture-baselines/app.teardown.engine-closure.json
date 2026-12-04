@@ -9,6 +9,7 @@
     "scripts/host/node/cancel.js",
     "scripts/host/node/clock.js",
     "scripts/host/node/entropy.js",
+    "scripts/host/node/http-headers.js",
     "scripts/host/node/http.js",
     "scripts/host/node/records-names.js",
     "scripts/host/node/records-owner.js",
@@ -40,7 +41,8 @@
     "scripts/lib/sdk-teardown.js",
     "scripts/lib/teardown-arguments.js",
     "scripts/lib/temp-workspace.js",
-    "scripts/teardown-model-app.js"
+    "scripts/teardown-model-app.js",
+    "scripts/vendor/cds-maker-sdk.v2.core.cjs"
   ],
   "constants": [
     "scripts/host/node-command-run.js",
