@@ -2,7 +2,7 @@
 // The table publication of a build with commandStates, end to end through the build's own entry (build-model-app.js) and its journal: the
 // before-app envelope's plain PublishXml, the managed publisher's PublishXml of a table a managed group routes
 // (lib/managed-scope-publisher.js), and the SDK's publication of a reconciled table after the envelope is refused. Three things are pinned here:
-//   - a refused publication is said by its checked facts only (lib/command-state-contract.js serviceAnswerText), never by the platform's
+//   - a refused publication is said by its checked facts only (host/command-state-contract.js serviceAnswerText), never by the platform's
 //     text, while a build without commandStates keeps quoting that text as it always did;
 //   - a table the managed publisher confirmed is reported confirmed even when a later table's publish halts the build, and the table whose
 //     publish failed is reported `failed`, never as unsent; the halt itself is the one the build always threw;

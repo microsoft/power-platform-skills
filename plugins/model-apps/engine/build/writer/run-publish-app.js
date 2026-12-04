@@ -331,7 +331,7 @@ function setupPublishAndApp(run) {
       await publishReconciledTables();
       const unprotected = tables.filter((logical) => !reconciled.has(logical));
       if (unprotected.length && typeof opts.warn === 'function') {
-        // A build with commandStates says the refusal by its checked facts only (lib/command-state-contract.js serviceAnswerText): the
+        // A build with commandStates says the refusal by its checked facts only (host/command-state-contract.js serviceAnswerText): the
         // platform's text can carry a row version or anything else, and this feature lets none of it into what the build prints.
         // Without commandStates the warning quotes the reason as it always did.
         const reason = commandStateObserver ? serviceAnswerText({ problem: 'publish-refused', ...(outcome.facts || {}) }) : outcome.reason;

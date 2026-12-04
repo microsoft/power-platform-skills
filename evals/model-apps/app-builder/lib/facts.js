@@ -11,6 +11,8 @@ function pluginLib(name) { return require(path.join(__dirname, '..', '..', '..',
 function pluginLib2(name) { return require(path.join(__dirname, '..', '..', '..', '..', 'plugins', 'model-apps', 'scripts', name)); }
 // Same, for a module of the plugin's engine folder, given by its path inside that folder.
 function pluginEngine(rel) { return require(path.join(__dirname, '..', '..', '..', '..', 'plugins', 'model-apps', 'engine', ...rel.split('/'))); }
+// Same, for a Node host module (scripts/host), which hands an engine module this process's pieces.
+function pluginHost(name) { return require(path.join(__dirname, '..', '..', '..', '..', 'plugins', 'model-apps', 'scripts', 'host', name)); }
 
 const { migrateAppSpec, validateAppSpec, lookupColumnsFor, normalizePageSource, SDK_ROLE_MARKER, FORM_TYPE_CODE, formLayoutNames, subgridRelationshipName, choiceValueMap } = pluginLib('app-spec.js');
 const { lintAppSpec } = pluginEngine('contract/spec-lint.js');
@@ -43,7 +45,7 @@ const { makeEnvelope, markEligible, parseEnvelope, serializeEnvelope, isFastPath
 // Retain the legacy optional resolver path for older plugin checkouts. The current verifier also
 // requires this module, so its absence is already a required-plugin load error on current versions.
 let pagerefResolver = null;
-try { pagerefResolver = pluginLib('pageref-resolver.js'); } catch { pagerefResolver = null; }
+try { pagerefResolver = pluginHost('pageref-resolver.js'); } catch { pagerefResolver = null; }
 
 const lc = (s) => String(s || '').toLowerCase();
 

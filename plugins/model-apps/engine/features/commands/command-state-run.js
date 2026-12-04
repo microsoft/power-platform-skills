@@ -375,7 +375,7 @@ function withApprovalDisplay(error, text) {
 }
 
 /**
- * The offline check of the spec's commandStates (lib/command-state-contract.js validateCommandStates), as the build halt the engine throws
+ * The offline check of the spec's commandStates (host/command-state-contract.js validateCommandStates), as the build halt the engine throws
  * before it does anything else, or null when the declaration is absent, empty or valid. The engine runs it itself because a direct caller
  * (or the CLI with a structural profile, where these findings are only warnings) never passed through the App Spec validator: a supplied
  * value that is not valid (null, an object, an entry with a commands[] field or app scope) is refused, never treated as absent. Any

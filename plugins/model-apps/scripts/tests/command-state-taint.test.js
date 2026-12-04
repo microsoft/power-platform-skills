@@ -4,7 +4,7 @@
 // any field of a row. Each case below plants ONE marker that looks like a row version into ONE string position of ONE answer the feature reads,
 // in one phase, and proves the marker reaches none of: the halt, the console lines (warnings and log, the result lines among them), a
 // verify detail, the listing's output, build-log.jsonl, build-status.json. Every message about an answer is worded by one formatter
-// (lib/command-state-contract.js serviceAnswerText) from checked values only, so the gate holds for any position; a path that copies service
+// (host/command-state-contract.js serviceAnswerText) from checked values only, so the gate holds for any position; a path that copies service
 // text again fails the case that reaches it.
 //
 // The phases:

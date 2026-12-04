@@ -2,7 +2,7 @@
 // A TypeScript compiler a caller hands in, in the shape the SDK takes one. The SDK is given its compiler as a FUNCTION that answers the namespace
 // (`createMakerSdk({ typescript: () => ts })`: lib/maker-sdk.js, withVendoredCompiler), so a caller may hand that function — the one it gives the SDK — or the
 // namespace itself, and both are read here the same way. One reader, so the page preparation (lib/prepare-genpage.js), the structure gate it runs
-// (lib/page-structure.js) and the SDK the page backend makes (lib/genpage-sdk.js) take the same caller's compiler, and none of them falls back to the vendored one
+// (host/page-structure.js) and the SDK the page backend makes (lib/genpage-sdk.js) take the same caller's compiler, and none of them falls back to the vendored one
 // behind the caller's back.
 //
 // What is checked is only what the plugin calls: the parse (`createSourceFile`, with the `ScriptTarget` and `ScriptKind` enums it is called with) and the transpile
@@ -33,7 +33,7 @@ function resolveTypescriptProvider(provider) {
 
 // The options one caller's compiler is handed on with, in the two shapes its consumers take — so an orchestration resolves it ONCE and cannot mix
 // them up:
-//   parse    the page parsers (lib/page-structure.js pageStructure / pageStructureProblems, lib/typescript-views.js) read the NAMESPACE, as `ts`;
+//   parse    the page parsers (host/page-structure.js pageStructure / pageStructureProblems, lib/typescript-views.js) read the NAMESPACE, as `ts`;
 //            a function handed there is not a compiler, and the parse would fall back to the lexer's guess and report a valid page as cut off.
 //   backend  makeGenpageSdk(env, deps) reads the provider as `typescript` (either shape: it resolves it lazily, when the SDK first compiles);
 //            a `ts` key there is ignored, and the page would be compiled by the vendored compiler instead.

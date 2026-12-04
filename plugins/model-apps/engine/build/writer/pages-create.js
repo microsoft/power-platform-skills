@@ -11,7 +11,7 @@ const { suppliedButBlank, sourceText } = require('../../features/app/genpage-sdk
 // Structural nav oracle — used in the §9 PAGEREF_ scan/parity/resolve pipeline. `extractNavTargets`
 // classifies every generative navigateTo pageId at a REAL call site (never a decoy string / comment GUID).
 // The engine's oracle, handed the page readers from the writer's `pageViews` port: on Node that is lib/typescript-views.js's set, the one
-// lib/pageref-resolver.js injected before, so every page is read the same way.
+// host/pageref-resolver.js injected before, so every page is read the same way.
 const {
   extractNavTargets,
   navReferencedKeys,

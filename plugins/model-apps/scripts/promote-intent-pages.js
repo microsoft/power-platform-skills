@@ -29,7 +29,7 @@ const { migrateAppSpec } = require('./lib/app-spec.js');
 const hostPageViews = require('./lib/host-page-views.js');
 const navigationViews = hostPageViews.navigationViews();
 // The structural gate (empty, truncated, prose, elided) is shared with genpage-worker-output.js, so a page one gate refuses the other
-// refuses too. See lib/page-structure.js for each check and why.
+// refuses too. See host/page-structure.js for each check and why.
 const { pageStructureProblems: structuralProblems } = require('./host/page-structure.js');
 
 // What the promotion's host works with, taken now, when this script is loaded, as the promotion always took them: the `fs` and `path`

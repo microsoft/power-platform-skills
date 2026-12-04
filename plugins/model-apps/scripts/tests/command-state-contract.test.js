@@ -1,5 +1,5 @@
 'use strict';
-// The offline contract of commandStates (lib/command-state-contract.js): what a spec may say, the one form the build uses, and the exact
+// The offline contract of commandStates (host/command-state-contract.js): what a spec may say, the one form the build uses, and the exact
 // approvals that let a build change a row or publish its table.
 
 const test = require('node:test');

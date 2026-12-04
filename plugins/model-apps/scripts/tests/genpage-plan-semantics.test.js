@@ -1,6 +1,6 @@
 'use strict';
 // The plan's semantic contract (references/plan-schema.md: ## Assumptions, per-page Data semantics and Lookup metadata), read
-// by the pure readers of lib/genpage-plan-semantics.js: the written plan at its levels, the approval preview at its own, every
+// by the pure readers of host/genpage-plan-semantics.js: the written plan at its levels, the approval preview at its own, every
 // entry rule, the cross-references, the comparison of the approved against the written records, and the check of observed
 // lookups against get-lookup-metadata.js evidence. Plans without any of it are older plans: "not recorded", never "none".
 const { test } = require('node:test');

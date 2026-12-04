@@ -98,7 +98,7 @@ function authorizationKeys(argv, spec) {
   const hasNul = (k) => typeof k === 'string' && k.includes('\u0000');
   const nulKeys = raw.filter(hasNul);
   // commandStates' tokens (overwrite:command-state:..., publish:command-state-table:...) are claimed before them, and a token in either
-  // family that names no declared row or table is refused (lib/command-state-contract.js); the rest go on exactly as before.
+  // family that names no declared row or table is refused (host/command-state-contract.js); the rest go on exactly as before.
   const commandStates = commandStateAuthorizationKeys(raw.filter((k) => !hasNul(k)), spec);
   const configuration = configurationAuthorizationKeys(commandStates.rest, spec);
   const keys = new Set(configuration.keys);

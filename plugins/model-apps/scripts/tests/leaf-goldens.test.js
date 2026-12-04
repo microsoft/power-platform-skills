@@ -20,6 +20,7 @@ const PLUGIN = path.resolve(__dirname, '..', '..');
 const FIXTURE = path.join(__dirname, 'fixtures', 'leaf-goldens.json');
 const MANIFESTS = [path.join(PLUGIN, '.plugin', 'plugin.json'), path.join(PLUGIN, '.claude-plugin', 'plugin.json')];
 const lib = (name) => require(`../lib/${name}.js`);
+const host = (name) => require(`../host/${name}.js`);
 
 // The library App Spec binding as it answers with a manifest that holds `version` (null: no readable manifest). The binding reads
 // the manifest through fs.readFileSync, looked up at call time, once per load, so it is loaded afresh with the read stubbed.
@@ -64,13 +65,13 @@ async function nodeAnswers() {
     hash: V.hashVectors(require('../../engine/support/hash.js')),
     contentHash: V.contentHashVectors(lib('content-hash')),
     appSpecVersions: await withManifest((hostFor) => V.appSpecVersionVectors(hostFor, require('../../engine/contract/app-spec.js'))),
-    commandState: V.commandStateVectors(lib('command-state-contract')),
+    commandState: V.commandStateVectors(host('command-state-contract')),
     aiProof: await nodeProof(),
-    cultures: V.cultureVectors(lib('lcid-cultures')),
+    cultures: V.cultureVectors(host('lcid-cultures')),
     featureFlags: V.featureFlagVectors(lib('feature-flags')),
     node: V.nodeVectors({
-      hash: require('../../engine/support/hash.js'), contentHash: lib('content-hash'), appSpec: lib('app-spec'), commandState: lib('command-state-contract'), featureFlags: lib('feature-flags'),
-      appComponents: lib('app-components'), aiAppSettings: lib('ai-app-settings'), lcidCultures: lib('lcid-cultures'),
+      hash: require('../../engine/support/hash.js'), contentHash: lib('content-hash'), appSpec: lib('app-spec'), commandState: host('command-state-contract'), featureFlags: lib('feature-flags'),
+      appComponents: lib('app-components'), aiAppSettings: lib('ai-app-settings'), lcidCultures: host('lcid-cultures'),
     }),
   };
 }

@@ -2,7 +2,7 @@
 'use strict';
 // list-command-states: the modern command buttons (`appaction` rows) of an app's tables, each with its row id, its bar, its scope, its stored
 // `hidden` / `isdisabled` state, and whether it is a candidate for a row-state edit — and, when it is not, every reason why, in a fixed
-// vocabulary (lib/command-state-contract.js, REASONS). Read-only: it sends GET requests and nothing else, and it accepts no write flag.
+// vocabulary (host/command-state-contract.js, REASONS). Read-only: it sends GET requests and nothing else, and it accepts no write flag.
 //
 // What it reads (the engine read operation app.commandStates: engine/features/commands/command-state-read.js, through the read-only
 // feature transport engine/features/commands/command-state-transport.js):

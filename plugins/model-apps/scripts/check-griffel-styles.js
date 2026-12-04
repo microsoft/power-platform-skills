@@ -9,7 +9,7 @@
 //
 // It runs a second check on a file that is a page (one with a default export): does the page establish its own scroll context? The host shows a page in a
 // container of fixed height and never scrolls it, so a page in which nothing both has a bounded height and scrolls is cut off below the fold, silently. That
-// rule lives in lib/page-scroll.js (AB#6793599). One command runs both, so no flow that checks a page can skip one of them.
+// rule lives in host/page-scroll.js (AB#6793599). One command runs both, so no flow that checks a page can skip one of them.
 //
 // Usage:
 //   node check-griffel-styles.js --file <page.tsx> [--existing]

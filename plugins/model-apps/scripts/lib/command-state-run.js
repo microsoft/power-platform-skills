@@ -4,7 +4,7 @@
 // order and each the engine's very value — but createCommandStateRun.
 //
 // The one thing the engine takes that it cannot have: the URL parser the approval keys read the environment's origin with. It is Node's
-// WHATWG parser through contract-host.js parseUrlFacts, the parse lib/command-state-contract.js gave the run before the split, so every
+// WHATWG parser through contract-host.js parseUrlFacts, the parse host/command-state-contract.js gave the run before the split, so every
 // approval key a maker was shown still names the same row; the callers keep the one-argument factory.
 const engine = require('../../engine/features/commands/command-state-run.js');
 const { parseUrlFacts } = require('./contract-host.js');

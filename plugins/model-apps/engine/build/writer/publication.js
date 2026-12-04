@@ -131,7 +131,7 @@ function targetLabel([type, id, label]) {
   return (Array.isArray(label) ? label.join(', ') : label) || `${type} ${id}`;
 }
 
-// The checked facts of a publication the SDK refused, for a build with commandStates (lib/command-state-contract.js serviceAnswerText). The
+// The checked facts of a publication the SDK refused, for a build with commandStates (host/command-state-contract.js serviceAnswerText). The
 // SDK answers a refused PublishXml BY VALUE ({ kind: 'failed', error }), its error made by the vendored SDK as, e.g.:
 //   { name: 'ConnectionError', code: 'CONNECTION_ERROR', statusCode: 503, url: 'https://contoso.crm.dynamics.com/api/data/v9.2/PublishXml',
 //     message: 'HTTP 503 from https://contoso.crm.dynamics.com/api/data/v9.2/PublishXml: <the service's text>',
@@ -183,7 +183,7 @@ function reportTablePush(result, label, warn, checked) {
 //
 // `observer` is null for a build without commandStates (and for a dry run): then nothing is told, and every request and every line is the
 // one 2.23.0 made. With it (or with `checked`, which settleOwedPublishes passes after the build's proof is over), every line about a failed
-// publication is said by its checked facts (lib/command-state-contract.js
+// publication is said by its checked facts (host/command-state-contract.js
 // serviceAnswerText), never the service's text. `observed` names the call site in the observer's snapshot (`path`). The observer only
 // records; what it does or throws never changes a publication or a halt.
 function createTablePublication({ observer = null, checked = !!observer, provision, runner, concurrency = 1, managedTables = null, warn } = {}) {

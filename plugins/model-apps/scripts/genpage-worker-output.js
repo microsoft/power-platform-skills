@@ -11,7 +11,7 @@
 // prints the result and sets the exit code, and composes the gate's Node ports (scripts/host/worker-output-node.js) at the call.
 const fs = require('node:fs');
 const path = require('node:path');
-// The structural gate is shared with promote-intent-pages.js (see lib/page-structure.js).
+// The structural gate is shared with promote-intent-pages.js (see host/page-structure.js).
 const { pageStructureProblems: structuralProblems } = require('./host/page-structure.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 
@@ -19,7 +19,7 @@ const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { STAMP_SUFFIX } = require('../engine/features/pages/worker-output.js');
 
 // What the gate's host works with, taken now, when this script is loaded, as the gate always took them: the `fs` and `path` modules
-// (their methods are looked up at each call) and the page readers lib/page-structure.js fixed as it loaded (lib/host-page-views.js).
+// (their methods are looked up at each call) and the page readers host/page-structure.js fixed as it loaded (lib/host-page-views.js).
 const NODE = Object.freeze({ fs, path, pageViews: require('./lib/host-page-views.js').structureViews() });
 const host = () => require('./host/worker-output-node.js').workerOutputHost(NODE);
 

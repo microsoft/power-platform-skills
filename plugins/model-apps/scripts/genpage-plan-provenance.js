@@ -11,7 +11,7 @@
 //   2. `verify` proves the written file targets exactly what the approved plan named and,
 //      for an edit, contains the same ordered change list.
 //   3. For a create plan, `verify` also compares the semantic records both documents carry — what was assumed, each page's
-//      relationship and filter decisions, the lookups it uses (lib/genpage-plan-semantics.js) — and, with
+//      relationship and filter decisions, the lookups it uses (host/genpage-plan-semantics.js) — and, with
 //      `--require-assumptions`, requires them of a newly authored plan; with `--lookup-metadata <file>` it checks the observed
 //      lookups against the saved metadata read, and with `--require-observed-lookups` no lookup may still be planned.
 //

@@ -1,7 +1,7 @@
 'use strict';
 // Moved to engine/contract/command-state-contract.js (the fixed vocabulary of a modern command button's row state, the checked wording
-// of a service answer) and engine/contract/command-state-approvals.js (the approval keys). This path binds both for the library callers
-// that still require it here, every export in the same order.
+// of a service answer) and engine/contract/command-state-approvals.js (the approval keys). This Node host module composes both for the callers
+// that require it, every export in the same order.
 //
 // The one thing the engine takes that it cannot have: the URL parser the approval keys read the environment's origin with. It is
 // Node's WHATWG parser through contract-host.js parseUrlFacts, the same parse the engine's url port answers (and the one `new URL`

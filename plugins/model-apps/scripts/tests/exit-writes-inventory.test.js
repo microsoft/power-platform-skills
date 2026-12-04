@@ -145,7 +145,7 @@ function productionFiles() {
 
 const label = (file) => path.relative(PLUGIN_ROOT, file).split(path.sep).join('/');
 
-// Each exit left unprotected, per file: how many, and the bound that makes it safe. The USAGE constants are at most 425 bytes (teardown's, in lib/teardown-arguments.js,
+// Each exit left unprotected, per file: how many, and the bound that makes it safe. The USAGE constants are at most 425 bytes (teardown's, in host/teardown-arguments.js,
 // the longest of either plugin, measured) and are the first thing the process writes, so an empty pipe takes them at once: a pipe takes at least 4 KiB
 // at once on either system, one page when Linux has shrunk it for a user over their pipe quota, and normally 64 KiB (Linux) or 16 KiB (macOS).
 const NOTHING = 'writes nothing before it ends';

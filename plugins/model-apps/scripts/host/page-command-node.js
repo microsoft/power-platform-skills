@@ -16,7 +16,7 @@ function backendPort(genpage, prepareCompilerRefresh) {
     placeInApp: (...args) => genpage.placeInApp(...args),
     removeFromApp: (...args) => genpage.removeFromApp(...args),
     delete: (...args) => genpage.delete(...args),
-    // The vendored compiler parses the source: the CLI takes no compiler of its own, and only syntax is checked (lib/compiler-refresh.js).
+    // The vendored compiler parses the source: the CLI takes no compiler of its own, and only syntax is checked (host/compiler-refresh.js).
     compilerRefresh: (input) => prepareCompilerRefresh(input, { genpage }),
   };
 }

@@ -1,7 +1,7 @@
 'use strict';
 // The three Markdown primitives every reader of a genpage plan shares: one `## <heading>` section, the first table that has
 // the named columns, and that table's rows. They lived in the eval harness (evals/model-apps/genpage/lib/plan-evidence.js,
-// which re-exports them from here unchanged); the plugin's own plan readers need them too (lib/genpage-plan-semantics.js),
+// which re-exports them from here unchanged); the plugin's own plan readers need them too (host/genpage-plan-semantics.js),
 // and shipped code must not import an eval module.
 //
 // The shapes they read, from references/plan-schema.md:

@@ -3543,7 +3543,7 @@ function validateAppSpec(spec, opts = {}, facts = {}) {
       checkCmdAction(`command '${c.label}' on ${c.entity}`, c.library, c.function);
     }
   }
-  // commandStates (2.24.0): the hidden / disabled state of existing modern command rows, by row id (lib/command-state-contract.js). Loaded only for a
+  // commandStates (2.24.0): the hidden / disabled state of existing modern command rows, by row id (host/command-state-contract.js). Loaded only for a
   // spec that has the key, so every other spec validates exactly as before. Nothing here touches commands[] above: the two never share an entry.
   // The structural profile (teardown, preview) reads a spec only for what it names, so there the findings are warnings, as for configuration.
   if (Object.prototype.hasOwnProperty.call(spec, 'commandStates')) {

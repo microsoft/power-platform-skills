@@ -159,7 +159,7 @@ test('parser check: the shapes the lexer refused after a guess resolve their nav
 
 // The page readers hold no compiler and no switch of their own (engine/features/pages/typescript-views.js createPageViews): a set parses with the parser it is
 // handed, keeps its own parses, and asks its check before each; the navigation oracle in the engine reads a page only with readers its caller hands it — the
-// host wrappers hand this process's set (lib/typescript-views.js, lib/pageref-resolver.js), the download's read one of its own per read.
+// host wrappers hand this process's set (lib/typescript-views.js, host/pageref-resolver.js), the download's read one of its own per read.
 test('parser check: a set of page readers parses with the parser it is handed and keeps its own parses; the engine oracle reads a page only with readers handed in', () => {
   const { createPageViews } = require('../../engine/features/pages/typescript-views.js');
   const engineResolver = require('../../engine/features/pages/pageref-resolver.js');

@@ -1535,6 +1535,7 @@ test('check-griffel-styles CLI: a vendored compiler that is missing or corrupt i
       fs.mkdirSync(path.dirname(cli));
       fs.copyFileSync(SCRIPT, cli);
       fs.cpSync(path.join(scripts, 'lib'), path.join(dir, 'scripts', 'lib'), { recursive: true });
+      fs.cpSync(path.join(scripts, 'host'), path.join(dir, 'scripts', 'host'), { recursive: true });
       fs.cpSync(path.join(scripts, '..', 'engine'), path.join(dir, 'engine'), { recursive: true });
       fs.cpSync(path.join(scripts, 'vendor', 'typescript'), path.join(dir, 'scripts', 'vendor', 'typescript'), { recursive: true });
       breakIt(path.join(dir, 'scripts', 'vendor', 'typescript', 'typescript.min.js.br'));

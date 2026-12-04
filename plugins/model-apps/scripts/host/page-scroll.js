@@ -1,5 +1,5 @@
 'use strict';
-// The Node binding of the scroll-context check: its logic, and why a page must establish its own scroll context, is
+// The Node host module of the scroll-context check: its logic, and why a page must establish its own scroll context, is
 // engine/features/pages/page-scroll.js. This file hands it the vendored TypeScript compiler's loader (lib/typescript-compiler.js),
 // loaded only for a page with a default export, so every caller keeps the API it had: `ts`, a compiler to use instead (tests).
 const engine = require('../../engine/features/pages/page-scroll.js');
