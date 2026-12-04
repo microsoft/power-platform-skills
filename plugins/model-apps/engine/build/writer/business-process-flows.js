@@ -400,7 +400,7 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
         // the match is made here. It runs ONLY on the create path (never on reuse), and the SDK
         // caches the metadata read, so this does not add a per-build enumeration.
         //
-        // The list is read through lib/maker-sdk.js, which refuses an answer that is no list of tables (a sign-in or proxy
+        // The list is read through host/maker-sdk.js, which refuses an answer that is no list of tables (a sign-in or proxy
         // page, `{}`, `null`) instead of reading it as "no table owns this name" — the one answer of the three ("owns it",
         // "owns nothing", "could not be asked") the check must not draw a conclusion from. The check stays a diagnostic: the
         // create below goes ahead, and the platform rejects a real collision itself. What changes is that it says so when it

@@ -16,7 +16,7 @@ const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 
-// A stand-in for lib/maker-sdk.js and the az-token client that records what they are asked.
+// A stand-in for host/maker-sdk.js and the az-token client that records what they are asked.
 function stubs() {
   const made = [];
   const clients = [];
@@ -126,7 +126,7 @@ test('apps.js, list-tables.js and list-languages.js make their SDK through the h
   assert.ok(!ownFolders.includes('host/throwaway-sdk.js'), 'the binding takes the scratch port and makes no folder itself');
 });
 
-test('with nothing replaced it makes the real SDK through lib/maker-sdk.js and the az-token client for the origin: an origin that is not Dataverse\u2019s is refused, and the folder is gone', async () => {
+test('with nothing replaced it makes the real SDK through host/maker-sdk.js and the az-token client for the origin: an origin that is not Dataverse\u2019s is refused, and the folder is gone', async () => {
   const folders = await trackingFolders(async () => {
     await withThrowawaySdk({ env: ENV, prefix: 'real-', httpClient: createAzHttpClient(ENV, { getToken: () => 'test-token', request: async () => { throw new Error('this read makes no request'); } }) }, async (make) => {
       const sdk = make();

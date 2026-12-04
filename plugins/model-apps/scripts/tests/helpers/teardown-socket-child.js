@@ -23,7 +23,7 @@
 //      route is handed the agent as the command line hands it — Node's global agent, which this child makes the in-memory
 //      one (host/node-transport.js processSocket reads it at the call) — and the SDK-client senders it must not reach
 //      (nodeTransport, createAzHttpClient) are denied. Above the socket, the HTTP client the entry hands the SDK
-//      (lib/maker-sdk.js createMakerSdk's `httpClient`) is watched as the recorder watches it: each call (`offer`) and how it
+//      (host/maker-sdk.js createMakerSdk's `httpClient`) is watched as the recorder watches it: each call (`offer`) and how it
 //      settled (`settle`);
 //   4. the entry, behind the production guard: main(), what the command line runs.
 // The scenario's `answer(req, shared)` answers each request as the route-oracle recorder's port asks it (route-oracle-recorder.js),

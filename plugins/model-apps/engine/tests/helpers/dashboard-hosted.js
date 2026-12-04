@@ -2,7 +2,7 @@
 // Runs the dashboard scenarios (dashboard-vectors.js) on the engine's own dashboard modules inside the bare-V8 realm
 // (helpers/hosted-realm.js), each factory handed what a host without Node hands it:
 //   recovery workspace  `scratch` the scenarios' memory folder (make / remove, the world's own log of both) and `makerSdk` the
-//                       world's maker SDK double, where Node hands in temp-workspace.js, fs.rmSync and lib/maker-sdk.js; and the
+//                       world's maker SDK double, where Node hands in temp-workspace.js, fs.rmSync and host/maker-sdk.js; and the
 //                       engine's own approval flag, create reopen words and receipt fact, where Node hands in its library's;
 //   plain publication   the engine's own instance of the managed feature contract (managed-contract-hosted.js), its settle wait
 //                       on the hosted clock, and a dashboard journal no scenario opens (one that does is a scenario's mistake);

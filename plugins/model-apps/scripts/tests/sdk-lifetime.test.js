@@ -15,7 +15,7 @@ const { sdkFirst } = require('../host/sdk-first.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 
-// A stand-in for lib/maker-sdk.js whose instances record whether they were disposed, and whether their folder was still there then.
+// A stand-in for host/maker-sdk.js whose instances record whether they were disposed, and whether their folder was still there then.
 function recordingModule() {
   const made = [];
   return {
@@ -109,8 +109,8 @@ test('sdkFirst ends its instance before its folder goes — after an answer and 
   }
 });
 
-// The claim itself, in the real bundle (host/sdk-bundle.js, the compatibility entry lib/maker-sdk.js wraps): a second instance over the SAME
-// storage object is refused until the first is disposed. lib/maker-sdk.js hands each instance a storage wrapper of its own, so the plugin
+// The claim itself, in the real bundle (host/sdk-bundle.js, the compatibility entry host/maker-sdk.js wraps): a second instance over the SAME
+// storage object is refused until the first is disposed. host/maker-sdk.js hands each instance a storage wrapper of its own, so the plugin
 // never meets that refusal — what disposal releases there is the claim and the write subscription an instance would otherwise hold for the
 // life of the process, and a disposed instance then refuses every call.
 test('the bundled SDK holds its storage until disposed, and a disposed instance refuses work', async () => {
@@ -151,7 +151,7 @@ test('every production file that makes an SDK instance also ends it', () => {
   walk(path.join(root, '..', 'engine'));
   // Comments name the call too (`createMakerSdk({ typescript })`); only code counts.
   const code = (file) => fs.readFileSync(file, 'utf8').split(/\r?\n/).filter((line) => !/^\s*(\/\/|\*)/.test(line)).join('\n');
-  // lib/maker-sdk.js is the factory itself (its `createMakerSdk(` calls are the bundle's): it makes no instance it keeps.
+  // host/maker-sdk.js is the factory itself (its `createMakerSdk(` calls are the bundle's): it makes no instance it keeps.
   const makers = files.filter((file) => path.basename(file) !== 'maker-sdk.js' && /\bcreateMakerSdk\(\s*\{/.test(code(file)));
   assert.ok(makers.length >= 10, `expected the known creation sites, found ${makers.length}`);
   // Ended by disposeSdk, by the instance's own dispose(), or held by the sdkWorkspace that ends it where its folder goes (holdSdk).

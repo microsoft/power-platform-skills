@@ -176,7 +176,7 @@ test('call, module: a page id is minted by node:crypto randomUUID as it stands w
   assert.ok(seen.every((self) => self === crypto), 'called as a method of node:crypto');
 });
 
-test('call, bare: the SDK is made by lib/maker-sdk.js createMakerSdk as it stands when the first operation runs, called with no receiver', async () => {
+test('call, bare: the SDK is made by host/maker-sdk.js createMakerSdk as it stands when the first operation runs, called with no receiver', async () => {
   const seen = [];
   const genpage = genpageSdk.makeGenpageSdk(INSTANCE, { httpClient: server().http() });
   try {
@@ -214,7 +214,7 @@ test('call, bare: a workspace folder is removed by node:fs rmSync as it stands w
   assert.deepStrictEqual(seen, [undefined]);
 });
 
-test('app limit — call, bare: a refusal is made with lib/maker-sdk.js SdkError as it stands when the request is refused', async () => {
+test('app limit — call, bare: a refusal is made with host/maker-sdk.js SdkError as it stands when the request is refused', async () => {
   const scope = makeAppComponentScope();
   const wrapped = scope.wrap({ post: async () => ({ status: 204 }), postRaw: async () => ({ status: 204 }) });
   class Probe extends makerSdk.SdkError {}

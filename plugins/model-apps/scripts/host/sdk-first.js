@@ -8,7 +8,7 @@
 //   createAzHttpClient  lib/sdk-http-client.js's az-token client
 //   scratch             the `scratch` key of the Node ports (scripts/host/node/ports/scratch.js): a folder from host/temp-workspace.js,
 //                       removed with fs.rmSync (read from `fs` at call time)
-//   loadMakerSdk        lib/maker-sdk.js, required only when it is called: the bundle is large
+//   loadMakerSdk        host/maker-sdk.js, required only when it is called: the bundle is large
 // The scratch port comes from its own key module, not from the composed factory: the folder's access rule reaches child_process
 // (temp-workspace makes the folder private with icacls on Windows), which that factory does not compose so its other importers do not
 // reach it.

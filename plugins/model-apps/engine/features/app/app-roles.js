@@ -98,7 +98,7 @@ async function appRoleIdsComplete(sdk, appUnique) {
  *   { state: 'unreadable', appUnique, reason }                                the app or its roles could not be read: nothing is known about them
  * `reason` is `HTTP <status>` for a refusal and the error's own words otherwise. A role with no name is listed with the empty one; a row with no role id is not a
  * role, and an answer that holds one is unreadable.
- * @param {object} sdk the bundled SDK (lib/maker-sdk.js)
+ * @param {object} sdk the bundled SDK (host/maker-sdk.js)
  * @param {string} appUnique the app's unique name
  */
 async function appRolesOf(sdk, appUnique) {

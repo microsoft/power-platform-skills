@@ -26,7 +26,7 @@ function makeServer() {
   return server;
 }
 
-// A backend on the default path — the real bundle through lib/maker-sdk.js, on a throwaway workspace folder — whose folders are
+// A backend on the default path — the real bundle through host/maker-sdk.js, on a throwaway workspace folder — whose folders are
 // recorded, so a test can prove they exist while it works and are gone after dispose().
 function harness(server, deps = {}) {
   const made = [];

@@ -22,7 +22,7 @@
 //   genpage.dispose({ waitMs })             close the backend and remove its throwaway workspaces -> a promise of { left } (await it before the process ends)
 //   genpage.discardWorkspaces({ waitMs })   the same for the workspaces made so far, leaving the backend open for the next operation
 //
-// The SDK is made through lib/maker-sdk.js — which carries the vendored page compiler — on a THROWAWAY workspace folder that dispose()
+// The SDK is made through host/maker-sdk.js — which carries the vendored page compiler — on a THROWAWAY workspace folder that dispose()
 // removes: a page is read from the server at the start of every operation (`fetchArtifact(…, { overwrite: true })`), so nothing in
 // a workspace could answer it, and a copy left holding an unpushed edit by an operation that failed could only get in the way of the
 // next. `deps.sdk` is a seam: a caller that already holds an SDK on its own throwaway workspace (verify, download) lends it, and
@@ -140,7 +140,7 @@ function createGenpageBackend(host) {
     'ARTIFACT_NOT_FOUND', 'ARTIFACT_LANGUAGE_MISMATCH', 'ARTIFACT_PROJECTION_STALE',
   ]);
 
-  // A typed error of the SDK itself. The class is the bundle's own (through lib/maker-sdk.js, which every script makes its SDK by), loaded
+  // A typed error of the SDK itself. The class is the bundle's own (through host/maker-sdk.js, which every script makes its SDK by), loaded
   // when the first error is classified so a caller that never has one never parses the bundle for it.
   function isSdkError(error) {
     const { SdkError } = modules.makerSdk();
@@ -719,8 +719,8 @@ function createGenpageBackend(host) {
               readConcurrency: 4,
               ...(options.languageCode ? { languageCode: options.languageCode } : {}),
               // A caller's compiler (`deps.typescript`, in the SDK's shape: engine/features/pages/typescript-provider.js), the one it prepared the page with (lib/prepare-genpage.js), behind the
-              // same nesting guard the vendored one is given (lib/maker-sdk.js): the SDK would otherwise be handed it bare, and a page nested too deeply would surface as a
-              // RangeError. Given none, lib/maker-sdk.js gives the vendored compiler, as before.
+              // same nesting guard the vendored one is given (host/maker-sdk.js): the SDK would otherwise be handed it bare, and a page nested too deeply would surface as a
+              // RangeError. Given none, host/maker-sdk.js gives the vendored compiler, as before.
               ...(deps.typescript ? { typescript: () => guardPageNesting(resolveTypescriptProvider(deps.typescript), (code, message) => new SdkError(code, message)) } : {}),
             });
             // Ended when its workspace is retired (retire, below; engine/transport/sdk-lifetime.js).

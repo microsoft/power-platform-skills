@@ -633,7 +633,7 @@ function installDraftEvidence({ evidence, written, pluginFile, fold, Module }) {
 //     plugin frames on the stack that called it) and `reach-end` when it settles (`returned`, or `threw` with the error's
 //     code). Wrapped in Module._load before the load returns, so an importer that destructures at load gets the scope too; a call
 //     of the function from inside its own module does not (it never reads the export).
-//   - sdk: [method] — the same, for the named methods of every SDK the entry builds (lib/maker-sdk.js createMakerSdk), whose
+//   - sdk: [method] — the same, for the named methods of every SDK the entry builds (host/maker-sdk.js createMakerSdk), whose
 //     `by` frames name the producer that called the SDK: the one way to see a producer the module does not export.
 //   - sends: [pattern] — a send whose `METHOD url` matches carries `from`, the plugin frames on the stack when it reached the
 //     port (an await chain keeps its `async` frames; a callback queue does not, and then the scope stamp is the witness).

@@ -407,7 +407,7 @@ async function probeWorkspaceBindingNote(createMakerSdk, storage, { env, workspa
 // when the folder is fine for this run, holds no workspace yet, or cannot be asked. Asked only by a build that stops before it opens the
 // folder — at the base-language read, which the SDK is made with (engine/features/tables/language-code.js refusedFirst) — so that a folder of another
 // environment is still the stop it reports. Over the read-only view of the folder and an HTTP client that refuses every request, so
-// asking writes nothing and sends nothing. The two makers are lib/maker-sdk.js's.
+// asking writes nothing and sends nothing. The two makers are host/maker-sdk.js's.
 async function probeWorkspaceBindingError({ createMakerSdk, createNodeWorkspaceStorage }, { env, workspaceDir }) {
   const refuse = async () => { throw new Error('the workspace probe sends no request'); };
   const httpClient = { get: refuse, post: refuse, patch: refuse, delete: refuse, put: refuse, postRaw: refuse };

@@ -141,7 +141,7 @@ function kitchenSinkSpec() {
 
 // The commands of the lifecycle against one fake environment. `root` is a temporary folder the caller removes; the app folder in it
 // holds the page's source, and its `.maker-workspace` is the build's, as the CLI makes it next to app-spec.json.
-// `createMakerSdk` is the factory every command makes its SDK with: the vendored bundle's (lib/maker-sdk.js) unless a test hands in
+// `createMakerSdk` is the factory every command makes its SDK with: the vendored bundle's (host/maker-sdk.js) unless a test hands in
 // another — workspace-upgrade-real-bundle.test.js makes the workspace with the PREVIOUS release's bundle and reads it with this one.
 // `observer` lets a schedule replay (schedule-replay.js) watch and hold what the commands do; without one nothing changes:
 //   transport(request)  wraps the fake's transport once, for every client the commands make (below a gated build's publication barrier);

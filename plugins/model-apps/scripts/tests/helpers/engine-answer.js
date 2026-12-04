@@ -38,7 +38,7 @@ const tokenFor = (audience) => `token-for-${String(audience).replace(/[^a-z0-9.]
 /**
  * @param {(req: { url: string, method: string, headers: object, body: string|undefined }, text: string|undefined) => (object|Promise<object>)} answer
  * @param {{ trace?: string[], makerSdk?: object }} [options] `trace`: handed to the engine host fixture, which notes `parts`, `root` and
- *   the bases in it; `makerSdk`: the lib/maker-sdk.js module the host's bases part makes its SDKs with (engine-host-fixture.js)
+ *   the bases in it; `makerSdk`: the host/maker-sdk.js module the host's bases part makes its SDKs with (engine-host-fixture.js)
  */
 function engineAnswer(answer, { trace, makerSdk } = {}) {
   const wire = [];

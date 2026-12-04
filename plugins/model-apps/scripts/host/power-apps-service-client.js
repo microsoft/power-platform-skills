@@ -6,7 +6,7 @@
 //
 // The parser is lib/contract-host.js `parseUrlFacts` rather than the shared factory's (scripts/host/node/ports.js `url`): the two are the
 // same function of the same facts, held to one corpus by tests/host-node-conformance.test.js, and loading the factory would add its lease
-// helpers to every reach of lib/maker-sdk.js, which loads this module lazily.
+// helpers to every reach of host/maker-sdk.js, which loads this module lazily.
 const { makeRequest, getPowerAppsToken, powerAppsTokenFailureMessage } = require('../lib/dataverse-auth.js');
 const { parseUrlFacts } = require('../lib/contract-host.js');
 const client = require('../../engine/transport/power-apps-service-client.js');

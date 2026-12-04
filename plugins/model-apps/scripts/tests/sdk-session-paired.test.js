@@ -1,5 +1,5 @@
 'use strict'; // @test area=hosts layer=unit kind=transition
-// The decorations every SDK a script makes is given moved out of lib/maker-sdk.js into the engine (engine/transport/sdk-session.js),
+// The decorations every SDK a script makes is given moved out of host/maker-sdk.js into the engine (engine/transport/sdk-session.js),
 // which takes what only the host has — the error type, the compiler, the url port, the token redaction, the leftover lister, where a
 // warning goes — as arguments. This pins that nothing a script can see changed: the factory as it was (inlined below, verbatim but for
 // its warned-folder set, which was one per process and is one per factory here so each comparison starts clean) and the factory as it
@@ -25,7 +25,7 @@ const guardAppHeaderWrites = (client, makeError) => require('../../engine/transp
 const { keepSensitiveConfigurationInMemory, legacyCopyFolders, legacyCopyWarning } = require('../host/workspace-configuration-memory.js');
 const { isThemeReadGuarded } = require('../host/app-theme-reads.js');
 
-// ---- the factory before the move (lib/maker-sdk.js withVendoredCompiler at the commit before it) ------------------------------
+// ---- the factory before the move (host/maker-sdk.js withVendoredCompiler at the commit before it) ------------------------------
 function oldFactory(write) {
   const warnedLegacyFolders = new Set();
   function warnLegacyCopies(storage) {
@@ -68,7 +68,7 @@ function oldFactory(write) {
   };
 }
 
-// ---- the factory now: the engine decorator, with the host lib/maker-sdk.js gives it (its warning written where the test reads it) --
+// ---- the factory now: the engine decorator, with the host host/maker-sdk.js gives it (its warning written where the test reads it) --
 function newFactory(write) {
   const session = createSessionDecorator({
     makeError: (code, message) => new bundle.SdkError(code, message),
@@ -167,7 +167,7 @@ test('old and new factory: the same options handed to create, the same client (m
   assert.ok(withTheme.answers.some((a) => a.error && a.error.code === 'APP_HEADER_NOT_PLAIN_TEXT'), 'the header guard answered');
 });
 
-test('lib/maker-sdk.js is the new factory: the same observations through its own withVendoredCompiler', async () => {
+test('host/maker-sdk.js is the new factory: the same observations through its own withVendoredCompiler', async () => {
   for (const [name, options] of Object.entries(CASES)) {
     if (/connectivity|no options|null|plain/.test(name)) continue;
     assert.deepEqual(await observe(makerSdk.withVendoredCompiler, options), await observe(newFactory(() => {}), options), name);
@@ -175,7 +175,7 @@ test('lib/maker-sdk.js is the new factory: the same observations through its own
 });
 
 // What the factory before the move read from a caller's client while it made an SDK with theme reads, recorded by running the
-// lib/maker-sdk.js of that commit over the strict client below: `get` once (is it a client?), the theme guard's marker, then the
+// host/maker-sdk.js of that commit over the strict client below: `get` once (is it a client?), the theme guard's marker, then the
 // table-list and header guards reading through the theme guard. The same trace whether or not a second read of `get` would answer.
 const CLIENT_READS_BEFORE_THE_MOVE = [
   ['get', 'get'],
@@ -202,7 +202,7 @@ function strictClient(log, flaky) {
   });
 }
 
-test('lib/maker-sdk.js with theme reads reads the caller\'s client exactly as before the move: `get` once, so an answer that changes cannot unmake the SDK', () => {
+test('host/maker-sdk.js with theme reads reads the caller\'s client exactly as before the move: `get` once, so an answer that changes cannot unmake the SDK', () => {
   for (const flaky of [false, true]) {
     for (const factory of [makerSdk.withVendoredCompiler, oldFactory(() => {}), newFactory(() => {})]) {
       const log = [];

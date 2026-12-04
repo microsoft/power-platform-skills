@@ -6,7 +6,7 @@
 // with TOKEN_BOUNDARY_DIR (an existing folder: everything the scenario writes goes there) and TOKEN_BOUNDARY_FACTS (a file for what the scenario KNOWS — booleans and counts, never the token's text — written with the
 // plain `fs`, outside anything the plugin guards). It requires no test runner: a test runner prints its own report on stdout when the process ends.
 //
-// Only the plugin's own code is used to make, send and print: the production SDK factory (lib/maker-sdk.js) over the real vendored bundle and the production az-token client, `emitResult`, the journal, the baseline writer
+// Only the plugin's own code is used to make, send and print: the production SDK factory (host/maker-sdk.js) over the real vendored bundle and the production az-token client, `emitResult`, the journal, the baseline writer
 // and the safe file writer. Nothing here names the code that keeps a token out of them, so the same scenarios run against a tree that has none.
 const fs = require('node:fs');
 const path = require('node:path');

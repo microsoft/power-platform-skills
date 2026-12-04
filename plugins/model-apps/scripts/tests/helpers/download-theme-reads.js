@@ -25,7 +25,7 @@ function openDownloadThemeReads(transport, makeClient) {
     socket,
     makeClient,
     workflowEffectGate: createRunWorkflowEffectGate({ store: noEffectStore() }),
-    // The SDK's own error, as the ambient guard's is (lib/maker-sdk.js makeError): the bundle rethrows it as it is.
+    // The SDK's own error, as the ambient guard's is (host/maker-sdk.js makeError): the bundle rethrows it as it is.
     makeError: (code, message) => new SdkError(code, message),
   });
 }

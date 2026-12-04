@@ -48,7 +48,7 @@ const { workspaceParent } = require('../host/temp-workspace.js');
 const scriptsDir = path.join(__dirname, '..');
 const BUNDLE = path.join(scriptsDir, 'host', 'sdk-bundle.js');
 const V1_BUNDLE = path.join(scriptsDir, 'vendor', 'cds-maker-sdk.cjs');
-// What the scripts make their SDK with: the bundle, given the vendored compiler (lib/maker-sdk.js).
+// What the scripts make their SDK with: the bundle, given the vendored compiler (host/maker-sdk.js).
 const FACTORY = path.join(scriptsDir, 'host', 'maker-sdk.js');
 const WORKSPACE_ENV = 'https://contoso.crm.dynamics.com';
 const RUN_ENV = 'https://fabrikam.crm.dynamics.com';
@@ -607,7 +607,7 @@ function readOnlyAnswer(requests = []) {
 function loadBuild(argv, { requests = [], sdkTempDirs = [], answer = null } = {}) {
   const authCli = loadCli(path.join(scriptsDir, 'lib', 'dataverse-auth.js'));
   const real = require(FACTORY);
-  // Taken now: withPlanHostMakerSdk puts this very module's functions on lib/maker-sdk.js for the run, so a later read of `real` is this one.
+  // Taken now: withPlanHostMakerSdk puts this very module's functions on host/maker-sdk.js for the run, so a later read of `real` is this one.
   const { createMakerSdk, createNodeWorkspaceStorage } = real;
   const makerSdk = {
     ...real,

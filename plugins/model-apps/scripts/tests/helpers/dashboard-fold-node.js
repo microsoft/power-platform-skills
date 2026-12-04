@@ -1,7 +1,7 @@
 'use strict';
 // Runs the dashboard scenarios (engine/tests/helpers/dashboard-vectors.js) on the library's Node modules, in a process of its own:
 // the recovery workspace's folder (temp-workspace.js makeTempWorkspace, taken when the module loads, and fs.rmSync, read when it
-// removes) and the maker SDK module (lib/maker-sdk.js, read when an isolate is made) are replaced, before anything loads them, by
+// removes) and the maker SDK module (host/maker-sdk.js, read when an isolate is made) are replaced, before anything loads them, by
 // the scenarios' memory world, so no folder is made and no SDK is built. A process of its own because those replacements are
 // process-wide. Prints the answers as JSON; `--write <file>` writes them there instead.
 const fs = require('node:fs');

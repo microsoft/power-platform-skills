@@ -1,5 +1,5 @@
 'use strict';
-// lib/maker-sdk.js is how every script makes the bundled SDK: with the vendored TypeScript compiler as its page compiler. Without one the SDK
+// host/maker-sdk.js is how every script makes the bundled SDK: with the vendored TypeScript compiler as its page compiler. Without one the SDK
 // refuses to push a page whose source changed (GENPAGE_COMPILER_UNAVAILABLE), so a script that required the bundle directly would make an
 // instance that fails only when a page is first pushed. This pins the wiring and that no production script goes around it — and the one
 // option the factory adds, `connectivity`, which hands a caller that asks the plugin's Power Apps service client.
@@ -12,7 +12,7 @@ const assert = require('node:assert');
 const path = require('node:path');
 const { scriptsMatching } = require('./helpers/production-scripts.js');
 
-test('an SDK made through lib/maker-sdk.js is given the vendored compiler, lazily; an explicit one wins', () => {
+test('an SDK made through host/maker-sdk.js is given the vendored compiler, lazily; an explicit one wins', () => {
   const { withVendoredCompiler } = require('../host/maker-sdk.js');
   const seen = [];
   const create = withVendoredCompiler((options) => { seen.push(options); return options; });
@@ -26,7 +26,7 @@ test('an SDK made through lib/maker-sdk.js is given the vendored compiler, lazil
   assert.strictEqual(create({ typescript: fake }).typescript, fake, 'a caller\'s own compiler wins');
 });
 
-test('lib/maker-sdk.js exports the bundle\'s surface, with createMakerSdk wired', () => {
+test('host/maker-sdk.js exports the bundle\'s surface, with createMakerSdk wired', () => {
   const sdk = require('../host/maker-sdk.js');
   const bundle = require('../host/sdk-bundle.js');
   for (const name of Object.keys(bundle)) assert.ok(name in sdk, `${name} is exported`);
@@ -34,7 +34,7 @@ test('lib/maker-sdk.js exports the bundle\'s surface, with createMakerSdk wired'
   assert.strictEqual(sdk.createNodeWorkspaceStorage, bundle.createNodeWorkspaceStorage);
 });
 
-test('no production script requires the SDK bundle itself — only lib/maker-sdk.js does, through host/sdk-bundle.js', () => {
+test('no production script requires the SDK bundle itself — only host/maker-sdk.js does, through host/sdk-bundle.js', () => {
   // But for the hosted core handed to the engine: the Node host's command lines (host/node-command-run.js vendoredSdk) give a read-only
   // operation the core itself as its SDK port, attested by its bytes, and the engine makes its own SDK from it. Those runs only read —
   // they never push a page — so the compiler this factory wires is not one they need.

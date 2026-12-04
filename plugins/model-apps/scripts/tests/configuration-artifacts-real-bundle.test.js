@@ -1,6 +1,6 @@
 'use strict';
 
-// host/configuration-artifacts.js against the REAL maker-SDK bundle (lib/maker-sdk.js) and a strict
+// host/configuration-artifacts.js against the REAL maker-SDK bundle (host/maker-sdk.js) and a strict
 // in-memory org (tests/helpers/fake-config-org.js) that answers every request the SDK sends and
 // records it. These tests pin the wire: what each plan decision actually sends, that an unchanged
 // spec sends nothing, and that refusals happen before the first write.

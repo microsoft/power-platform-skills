@@ -1,6 +1,6 @@
 'use strict';
 // REAL BUNDLE + REAL CLIENT: the app header's guard (engine/transport/app-header-writes.js) at the boundary that matters — the bundled SDK, made the way every script makes it
-// (lib/maker-sdk.js), over the plugin's own HTTP client (createAzHttpClient) with only its two outside dependencies faked: the token and the HTTP request.
+// (host/maker-sdk.js), over the plugin's own HTTP client (createAzHttpClient) with only its two outside dependencies faked: the token and the HTTP request.
 //
 // The guard was first built for the SDK's own `patch`. The SDK writes through two more doors a caller can reach — `dataverse.postBatch(body, boundary)`, which sends a change set the
 // caller rendered through the client's `postRaw`, and `dataverse.patchRaw` — and `dataverse.post` sends the same text a `postRaw` would, so a PATCH of an app module row whose name or

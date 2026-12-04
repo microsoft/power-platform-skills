@@ -948,7 +948,7 @@ async function until(done, what) {
 }
 
 // One page apply from main() on the engine route whose page work is watched; `result` settles with the run:
-//   made       each page workspace this process made, in order (host/genpage-sdk.js takes its storage from lib/maker-sdk.js);
+//   made       each page workspace this process made, in order (host/genpage-sdk.js takes its storage from host/maker-sdk.js);
 //   storage    `storage(name, args, call)` answers each of their storage calls (`call()` makes the real one);
 //   seen       at each request the run sends: whether the pages lock is held, which page workspaces are on disk and hold the page, and stderr by then;
 //   face       ace(genpage): operations that stand in for the backend's own in the body's view of it;

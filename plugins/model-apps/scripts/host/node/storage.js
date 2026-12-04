@@ -281,7 +281,7 @@ function createNodeStorage({ profile = 'local', workspaceDir, maxTemporary = DEF
   // Strict: a temporary folder is made in the plugin's own temp folder, recorded before it exists, or not at all — never the
   // plain-temp fallback, which no later run's sweep would find (host/temp-workspace.js, STRICT ALLOCATION).
   const makeFolder = deps.makeTempWorkspace || ((prefix) => makeTempWorkspace(prefix, { strict: true }));
-  // The SDK's store, loaded on the first open: lib/maker-sdk.js loads the whole bundle, which a port that is never opened should
+  // The SDK's store, loaded on the first open: host/maker-sdk.js loads the whole bundle, which a port that is never opened should
   // not pay for.
   const createWorkspaceStorage = deps.createWorkspaceStorage || ((dir) => require('../maker-sdk.js').createNodeWorkspaceStorage(dir));
   // removeTempWorkspace takes the owner record LAST and forgets the folder (for the end of the process) only once it is gone, so

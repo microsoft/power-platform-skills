@@ -5,7 +5,7 @@
 // keeps live as long as the process, as they did when they were this module's own.
 //   scratch   the isolate's folder: made by host/temp-workspace.js, removed whole (`fs.rmSync` looked up at the call, recursive
 //             and forced, so a folder already gone is not an error)
-//   makerSdk  lib/maker-sdk.js, required only when an isolate is made
+//   makerSdk  host/maker-sdk.js, required only when an isolate is made
 //   flags, reopen, facts  cli-failure.js authorizeFlag, dashboard-create-reopen.js rateLimitedWords and managed-bindings.js
 //             dashboardCreateAcknowledged, each looked up on its module at the call, as this module did before (a replacement of
 //             one of those exports after this module loaded is the one called)

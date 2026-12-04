@@ -14,7 +14,7 @@ const err = (code, message = `${code} message`, extra = {}) => Object.assign(new
 // What the SDK itself throws: an `SdkError` of the bundle, carrying a code.
 const sdkError = (code, message = `${code} message`) => new SdkError(code, message);
 
-// A stand-in for lib/maker-sdk.js that records every SDK it makes and whether its workspace directory existed when it was made.
+// A stand-in for host/maker-sdk.js that records every SDK it makes and whether its workspace directory existed when it was made.
 function stubSdkModule({ throwOnCreate } = {}) {
   const made = [];
   return {

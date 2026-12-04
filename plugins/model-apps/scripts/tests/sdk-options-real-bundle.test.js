@@ -9,7 +9,7 @@
 //   1. Factory options. Every option a script passes to createMakerSdk — found by scanning the call sites, so a new one is forced into
 //      SKILL_FACTORY_OPTIONS — is READ by the bundle's own createMakerSdk (an options object that records the keys read of it). The
 //      bundle reads each option by name at construction (measured: it never spreads or enumerates the object, so an option it does not
-//      know is never read — the meta test proves an unknown key is not reported as read). lib/maker-sdk.js adds two (the compiler, the
+//      know is never read — the meta test proves an unknown key is not reported as read). host/maker-sdk.js adds two (the compiler, the
 //      Power Apps service client) and keeps the plugin's own (`connectivity`, `themeReads`) from reaching the SDK.
 //   2. Per-call options with no trace on a fault-free request: `overwrite` (fetchArtifact discards a dirty local copy), `publish:false` and
 //      `excludeViewIds` (enrichDefaultViews defers its publish and leaves the author's views alone), and the read options of queryRecords
@@ -56,12 +56,12 @@ const SKILL_FACTORY_OPTIONS = {
   solutionUniqueName: 'table-columns-in-create.test.js — each column request carries MSCRM.SolutionUniqueName; form-create-recovery-real-bundle.test.js — which instance carries it',
   workspaceStorage: 'workspace-projection-real-bundle.test.js — where the workspace copies are kept',
 };
-// What lib/maker-sdk.js adds to every instance (and which a caller may name to override).
+// What host/maker-sdk.js adds to every instance (and which a caller may name to override).
 const FACTORY_ADDED_OPTIONS = {
   powerAppsServiceClient: 'connectivity-real-bundle.test.js — the client of the connection and connector reads, for a caller that asks for `connectivity`',
   typescript: 'genpage-sdk-real-bundle.test.js — every page create the backend makes is compiled through it',
 };
-// The plugin's own requests to lib/maker-sdk.js, and where what each asks for is pinned; they must never reach the SDK.
+// The plugin's own requests to host/maker-sdk.js, and where what each asks for is pinned; they must never reach the SDK.
 const PLUGIN_ONLY_OPTIONS = {
   connectivity: 'connectivity-real-bundle.test.js — the Power Apps service client the connection and connector reads use',
   themeReads: 'app-theme-wiring.test.js — the strict theme read policy wraps the client innermost, only when asked; app-theme-real-bundle.test.js — what it judges',
@@ -163,7 +163,7 @@ test('SDK options: the bundled SDK\'s createMakerSdk reads every option the skil
   assert.deepEqual(ignored, [], `The bundled SDK no longer reads these options, so what each asked for is silently lost: ${ignored.map((k) => `${k} (${SKILL_FACTORY_OPTIONS[k] || FACTORY_ADDED_OPTIONS[k]})`).join('; ')}`);
 });
 
-test('SDK options: lib/maker-sdk.js gives the SDK its compiler and keeps the plugin\'s own options (`connectivity`, `themeReads`) from reaching it', () => {
+test('SDK options: host/maker-sdk.js gives the SDK its compiler and keeps the plugin\'s own options (`connectivity`, `themeReads`) from reaching it', () => {
   let given;
   const create = makerSdk.withVendoredCompiler((options) => { given = options; return {}; });
   // Every plugin-only option is passed, with a transport, so each one's own handling runs (themeReads wraps the client).

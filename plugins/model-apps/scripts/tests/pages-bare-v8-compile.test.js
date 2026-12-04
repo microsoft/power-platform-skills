@@ -2,7 +2,7 @@
 // The compile: the vendored SDK bundle compiles every committed page in a bare V8 realm (helpers/bare-sdk.js lists what it needed there and
 // why), and what it writes for the page — the compiled module above all — is what the plugin's own Node path writes, byte for byte.
 //
-// Node side: lib/maker-sdk.js `createMakerSdk` (the vendored compiler behind the nesting guard, every transport guard) — the production path, with an
+// Node side: host/maker-sdk.js `createMakerSdk` (the vendored compiler behind the nesting guard, every transport guard) — the production path, with an
 // in-memory workspace. Bare side: the bundle's own createMakerSdk in the realm, handed the compiler the realm made from the script text the host
 // unpacked. Both push to a fake of the Dataverse tables (helpers/fake-genpage-server.js), so nothing leaves the process.
 const test = require('node:test');

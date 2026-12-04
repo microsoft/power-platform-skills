@@ -4,7 +4,7 @@
 // The listings read folder names through a `files` port, and Node's is the call they made before the split, `fs.readdirSync(dir,
 // { withFileTypes: true })` with `fs` read at call time (so a test's mock of it still applies) — the same call as the shared factory's
 // `files.readdirEntries` (scripts/host/node/state-files.js). It is made here rather than taken from scripts/host/node/ports.js because
-// loading that factory would add its lease helpers to the plan's closure, which reaches this module through lib/maker-sdk.js.
+// loading that factory would add its lease helpers to the plan's closure, which reaches this module through host/maker-sdk.js.
 const fs = require('node:fs');
 const memory = require('../../engine/transport/workspace-configuration-memory.js');
 

@@ -98,7 +98,7 @@ function faultyStore(bundle, dir) {
 }
 
 // A compat SDK made by `bundle` over `org`, with a store whose fault the scenario arms. `httpClient` replaces the scripted org's
-// (a stateful fake server's transport), and `pageCompiler` gives the SDK the vendored TypeScript compiler as lib/maker-sdk.js
+// (a stateful fake server's transport), and `pageCompiler` gives the SDK the vendored TypeScript compiler as host/maker-sdk.js
 // does, which a generative page's push needs.
 async function sdkOver(bundle, org, options = {}) {
   const { httpClient: given, pageCompiler = false, ...rest } = options;

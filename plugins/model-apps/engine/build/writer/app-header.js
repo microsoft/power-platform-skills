@@ -162,7 +162,7 @@ async function applyAppAiDescription(provision, spec, appId) {
 //     here, and not earlier: a copy holding an edit that no push follows is refused by the next run (refuseUnpushedAppCopy), and the routing description
 //     of a page-backed app is pushed only when it changed.
 //   * The client every SDK is made with still refuses a write of a text that is not plain (engine/transport/app-header-writes.js, APP_HEADER_NOT_PLAIN_TEXT, wired in
-//     lib/maker-sdk.js), whatever the copy holds: the last line of defence for a push of a copy the build did not clean (the page backend's, say).
+//     host/maker-sdk.js), whatever the copy holds: the last line of defence for a push of a copy the build did not clean (the page backend's, say).
 // name holds at most 100 characters and description 2,000 (validateDescription).
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/appmodule
 async function applyAppHeaderText(provision, spec, appId, warn) {

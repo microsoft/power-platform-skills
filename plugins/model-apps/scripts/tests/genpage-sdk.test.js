@@ -681,7 +681,7 @@ test('watchThrottles: a COMPLETE refusal inside an HTTP 200 — every part a 400
 });
 
 // The transport the page backend gives the SDK is the app-component scope's limit over this watch (host/genpage-sdk.js), and the SDK factory puts the table-list and app header guards over that
-// (lib/maker-sdk.js). Every layer but the watch delegates to the client it is given — reads each member from it and runs a method ON it — so a client whose methods keep private state (`#fields`)
+// (host/maker-sdk.js). Every layer but the watch delegates to the client it is given — reads each member from it and runs a method ON it — so a client whose methods keep private state (`#fields`)
 // and a frozen client work through them. The watch must do the same: it listens to `postRaw` and to nothing else, and it neither runs another member with itself as the receiver ("Cannot read
 // private member") nor writes `postRaw` over the client's own ("Cannot assign to read only property"). Called detached from their receiver, as the SDK may hold them.
 const SEVEN = ['get', 'post', 'patch', 'put', 'delete', 'postRaw', 'patchRaw'];

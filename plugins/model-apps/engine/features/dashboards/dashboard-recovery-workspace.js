@@ -7,7 +7,7 @@
 // copy is, whole, exactly the draft the receipt was recorded for, the next run may recover the create. It must not do that by
 // reading the copy's hash and then fetching over it (`fetchArtifact(..., { overwrite: true })`): another local writer can edit
 // the copy between the two, and the build's lease does not exclude it. So the copy is never written: the settle (its reads,
-// proof and any later write) and the publish run in a fresh workspace of their own, made through the maker SDK handed in (makerSdk; on Node, lib/maker-sdk.js) over the
+// proof and any later write) and the publish run in a fresh workspace of their own, made through the maker SDK handed in (makerSdk; on Node, host/maker-sdk.js) over the
 // SAME already-gated HTTP client, instance and language (and the solution header only if the source has one). No second
 // auth client, retry budget, send observer or barrier is made. The isolated folder is removed when the callback ends; the
 // maker's copy stays as it was, and refreshing it is left to the maker.
