@@ -105,6 +105,7 @@ const FORM_EVENTS = new Set(['onload', 'onsave', 'onchange']);
 //   __repaired  a timeline host replaced whole by the repair (its old cells are not obstacles)
 const MARKERS = ['__fresh', '__track', '__skey', '__repaired'];
 const { lc, isDeclaredForm, tableOf, formTypeOf, formLayoutKey } = require('../../contract/form-layout-reconcile.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const idText = (v) => normalizeGuid(v) || lc(v);
 const sameId = (a, b) => !!idText(a) && idText(a) === idText(b);
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -1801,7 +1802,7 @@ async function reconcileDeclaredForm(input, ctx, runFeature) {
     if (!live) throw codeError('form-unreadable', 'the form could not be read');
     // Both layers must be readable before anything is written: a publication this write will owe can be judged
     // only against a published layer that can be read (a failed read is managed-publication-unverified).
-    await readSystemFormPublication(sdk.dataverse, formId);
+    await readSystemFormPublication(requestClientOf(sdk), formId);
     return { formId, create: false, live };
   };
 
@@ -1948,7 +1949,7 @@ async function reconcileDeclaredForm(input, ctx, runFeature) {
       throw codeError('form-layout-identity-mismatch', 'the stored form is not of the type and table the spec declares');
     }
     proveFormComposite(back, expected);
-    const layers = await readSystemFormPublication(sdk.dataverse, formId);
+    const layers = await readSystemFormPublication(requestClientOf(sdk), formId);
     const { committed, pending } = store.readGroup(FAMILY, key);
     const differs = layers.state !== 'equal';
     let publication;
@@ -2026,10 +2027,10 @@ async function reconcileDeclaredForm(input, ctx, runFeature) {
     // changed over it: with the client, the wrapper first confirms that publish read-only by the shared form layer
     // reader, so the new generation owes its own publish. Without one, or when the read cannot confirm it, the run stops
     // (managed-publication-unconfirmed) before anything is prepared or sent.
-    client: sdk && sdk.dataverse,
+    client: sdk && requestClientOf(sdk),
     // A create no answer acknowledged: is its row there, in either layer, under the id it was sent with? A read that
     // fails is managed-publication-unverified, left to the wrapper to quarantine.
-    resumeCreate: async ({ pending }) => ({ root: await readSystemFormRootPresence(sdk && sdk.dataverse, pending.root.id) }),
+    resumeCreate: async ({ pending }) => ({ root: await readSystemFormRootPresence(sdk && requestClientOf(sdk), pending.root.id) }),
     // A form whose create this run never had acknowledged (a lost answer, or a row found by resolveExisting) is bound
     // only under the form family's own typed adoption approval, `form:<key>` (ctx.authorizedAdoption: true, or a Set
     // or array of typed keys); a fresh read that proves it is no approval, and neither is an approval of another family.
@@ -2105,8 +2106,8 @@ async function publishDeclaredFormTable({ store, barrier, sdk, table, keys = [],
     return await publishManagedScope({
       // Every committed group on the table, of any family, is read by its own family's shared reader
       // (managed-layer-readers.js LAYER_READERS, the default); this helper supplies none and replaces none.
-      store, barrier, scope, groups, client: sdk && sdk.dataverse, path: `declared forms of ${t}`, settle,
-      publish: (facet, view) => publishTableOnce(view ? view(sdk.dataverse) : sdk && sdk.dataverse, t),
+      store, barrier, scope, groups, client: sdk && requestClientOf(sdk), path: `declared forms of ${t}`, settle,
+      publish: (facet, view) => publishTableOnce(view ? view(requestClientOf(sdk)) : sdk && requestClientOf(sdk), t),
     });
   } catch (err) {
     const code = (err && err.code) || 'managed-not-settled';
