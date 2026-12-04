@@ -9,7 +9,7 @@ const { workbookXml, exportZip, exportAnswer } = require('./helpers/translation-
 const { OBJECT_DIVISION_PAGE, MISREAD_PAGES, TEMPLATE_LINE_PAGE, JSX_TEXT_PAGE, ELEMENT_AFTER_OPERATOR_PAGES, ELEMENT_LOOKALIKE_PAGES, ELEMENT_PAGE_TOKEN_LINE, FUNCTION_TYPE_PAGES } = require('./helpers/misread-page.js');
 // What a guess costs a page where the TypeScript parser does not settle it (lib/typescript-views.js): these tests read the page with the lexer alone.
 // parser-check.test.js holds what the parser settles.
-const { setParserCheck } = require('../lib/typescript-views.js');
+const { setParserCheck } = require('../host/typescript-views.js');
 const lexerAlone = (t) => { setParserCheck(false); t.after(() => setParserCheck(true)); };
 
 const idFor = (set) => ({ savedquery: 'savedqueryid', savedqueryvisualization: 'savedqueryvisualizationid', systemform: 'formid' }[set] || 'id');

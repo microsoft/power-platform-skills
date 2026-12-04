@@ -10,7 +10,7 @@
 //                     the lexer's guesses stand (engine/features/pages/typescript-views.js parseViews).
 const { readServices } = require('../../engine/services.js');
 const { createNodeUrl } = require('./node/url.js');
-const { loadVendoredParser, parserCheckEnabled } = require('../lib/typescript-views.js');
+const { loadVendoredParser, parserCheckEnabled } = require('./typescript-views.js');
 
 function nodeReadServices() {
   return Object.freeze({ parseUrl: readServices({ url: createNodeUrl() }).facts.parseUrl });

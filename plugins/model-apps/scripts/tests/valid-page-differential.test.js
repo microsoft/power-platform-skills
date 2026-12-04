@@ -25,7 +25,7 @@ const { validPages, heldOpenLinePages, NAVIGATION_CALL, SIGNATURE_MEMBERS, HIDDE
 const next = require('../host/pageref-resolver.js');
 // These tests hold the lexer to its own rules — what it reads for certain, what it reports as a guess, and what a guess costs a page — so they read pages with
 // the lexer alone. Where the lexer guesses, the gates ask the TypeScript parser (typescript-views.js), which parser-check.test.js tests.
-require('../lib/typescript-views.js').setParserCheck(false);
+require('../host/typescript-views.js').setParserCheck(false);
 
 const SKIP = 'no TypeScript parser oracle: set TYPESCRIPT_ORACLE_PATH to a typescript package to run it';
 const ID = '11111111-1111-4111-8111-111111111111';

@@ -11,7 +11,7 @@ const { pageStructureProblems } = require(path.join(__dirname, '..', 'host', 'pa
 const { extractNavTargets, navReferencedKeys, navMalformedRefs, navigationFrontier, resolvePageRefs, strayPageRefs } = require(path.join(__dirname, '..', 'host', 'pageref-resolver.js'));
 // These tests hold the lexer to its own rules — what it reads for certain, what it reports as a guess, and what a guess costs a page — so they read pages with
 // the lexer alone. Where the lexer guesses, the gates ask the TypeScript parser (typescript-views.js), which parser-check.test.js tests.
-require(path.join(__dirname, '..', 'lib', 'typescript-views.js')).setParserCheck(false);
+require(path.join(__dirname, '..', 'host', 'typescript-views.js')).setParserCheck(false);
 const { OBJECT_DIVISION_PAGE_RUNNABLE, MISREAD_PAGES, runnable } = require('./helpers/misread-page.js');
 
 function runNavigationSnippet(code) {

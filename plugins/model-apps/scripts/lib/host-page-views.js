@@ -14,7 +14,7 @@ let navigation = null;
 
 function structureViews() {
   if (structure === null) {
-    const { guessedPageViews } = require('./typescript-views.js');
+    const { guessedPageViews } = require('../host/typescript-views.js');
     structure = Object.freeze({ guessedPageViews });
   }
   return structure;
@@ -22,7 +22,7 @@ function structureViews() {
 
 function navigationViews() {
   if (navigation === null) {
-    const { typescriptViews, parseViews, guessedPageViews } = require('./typescript-views.js');
+    const { typescriptViews, parseViews, guessedPageViews } = require('../host/typescript-views.js');
     navigation = Object.freeze({ typescriptViews, parseViews, guessedPageViews });
   }
   return navigation;

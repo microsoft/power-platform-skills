@@ -10,7 +10,7 @@ const path = require('node:path');
 
 const { loadBare } = require('./helpers/bare-vm.js');
 const nodeRealm = require('../features/pages/intent-promotion.js');
-const { guessedPageViews } = require('../../scripts/lib/typescript-views.js');
+const { guessedPageViews } = require('../../scripts/host/typescript-views.js');
 
 const RULE = 'features/pages/intent-promotion.js';
 const pageViews = { guessedPageViews };

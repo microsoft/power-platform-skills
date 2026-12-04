@@ -16,7 +16,7 @@ const { AMBIGUITY_KINDS } = require('../../engine/features/pages/source-literals
 const { pageStructureProblems } = require('../host/page-structure.js');
 // These tests hold the lexer to its own rules — what it reads for certain, what it reports as a guess, and what a guess costs a page — so they read pages with
 // the lexer alone. Where the lexer guesses, the gates ask the TypeScript parser (typescript-views.js), which parser-check.test.js tests.
-require('../lib/typescript-views.js').setParserCheck(false);
+require('../host/typescript-views.js').setParserCheck(false);
 const {
   extractNavTargets,
   navReferencedKeys,

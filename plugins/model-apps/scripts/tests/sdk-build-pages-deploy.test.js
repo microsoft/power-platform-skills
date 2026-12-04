@@ -28,7 +28,7 @@ const { withPageType, PAGE_TYPE } = require('./helpers/page-component-type.js');
 const { loadWriterFresh } = require('./helpers/fresh-writer.js');
 // What a guess costs a page where the TypeScript parser does not settle it (lib/typescript-views.js): these tests read the page with the lexer alone.
 // parser-check.test.js holds what the parser settles.
-const { setParserCheck } = require('../lib/typescript-views.js');
+const { setParserCheck } = require('../host/typescript-views.js');
 const lexerAlone = (t) => { setParserCheck(false); t.after(() => setParserCheck(true)); };
 
 // Real GUIDs for the three-authority sitemap mock. SELF_* resolve THIS app's appmodule + sitemap so

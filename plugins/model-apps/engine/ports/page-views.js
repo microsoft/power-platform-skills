@@ -21,7 +21,7 @@
 //   where a parse is needed (and only there), and keeps nothing for the text: that is the caller's to answer, not a page the parser
 //   vouches nothing for.
 //
-// Implementations: the Node host's one set per process (scripts/lib/typescript-views.js: the vendored compiler, read and checked
+// Implementations: the Node host's one set per process (scripts/host/typescript-views.js: the vendored compiler, read and checked
 // from the plugin's files, and the lexer-alone switch), a read's own set over the parser its host hands it
 // (engine/read/model-app.js), and the in-memory set over a compiler handed in (scripts/tests/helpers/memory-page-views.js). The
 // contract cases are scripts/tests/helpers/page-views-contract.js, run on both by scripts/tests/page-views-port.test.js.

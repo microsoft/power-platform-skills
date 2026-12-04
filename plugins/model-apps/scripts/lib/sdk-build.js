@@ -96,7 +96,7 @@ const dashboardCreationRecords = require('./dashboard-creation-records.js');
 // Loaded with the facade already (the pages part and the binding-group openers load them), so handed by identity: what the page readers
 // guess, and the binding store of record's file store (scripts/host/node/ports/managedBindings.js), with the old path of its rules
 // (lib/managed-bindings.js) loaded where it always was.
-const typescriptViews = require('./typescript-views.js');
+const typescriptViews = require('../host/typescript-views.js');
 require('./managed-bindings.js');
 const { managedBindingsPort } = require('../host/node/ports/managedBindings.js');
 const managedBindingsStore = managedBindingsPort();

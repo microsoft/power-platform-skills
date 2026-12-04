@@ -5461,8 +5461,8 @@ there throws away a good page or blocks a pattern the page builder was told to c
 Residual limits, accepted deliberately — **of the lexer alone**. Where the lexer guesses, the gates now ask the TypeScript parser, which settles
 every guess it can vouch for (the parser check, below), so what follows is what a page costs where the parser does not answer: a page TypeScript does not
 parse, a page another reader reads differently or refuses (a JSX attribute string after trivia, grammar only TypeScript's parser takes), and the lexer's
-own tests, which run without the parser (`MODEL_APPS_LEXER_ALONE=1`, or `setParserCheck(false)` in `lib/typescript-views.js`).
-- **The parser check (`engine/features/pages/typescript-views.js`; the process's set: `lib/typescript-views.js`).** Where the lexer reported a guess (`onAmbiguity`), the navigation oracle
+own tests, which run without the parser (`MODEL_APPS_LEXER_ALONE=1`, or `setParserCheck(false)` in `host/typescript-views.js`).
+- **The parser check (`engine/features/pages/typescript-views.js`; the process's set: `host/typescript-views.js`).** Where the lexer reported a guess (`onAmbiguity`), the navigation oracle
   (`pageref-resolver.js`, `lexNavigation`) and the structure gate (`page-structure.js`) ask the TypeScript compiler the pages are compiled with
   (`lib/typescript-compiler.js`, 5.8.3, loaded lazily: ~200 ms and ~20 MB once per process, paid only by a page that hit a guess; the views of the last
   few texts are kept, since a build reads one page several times). Where it parses the page with no diagnostic, the page is read from the views built
