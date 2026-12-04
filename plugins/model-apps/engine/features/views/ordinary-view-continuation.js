@@ -30,6 +30,7 @@ const { canonicalJson, normalizeGuid } = require('../../contract/canonical.js');
 const { takePorts } = require('../../support/required-ports.js');
 const { createPageOwnershipRecords } = require('../../state/page-ownership-records.js');
 const outcome = require('../../managed/push-outcome.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 const PREFIX = 'ordinary-view-create.';
 const RECORD_FILE = /^ordinary-view-create\.[0-9a-f]{64}\.json$/;
@@ -139,7 +140,7 @@ function createViewContinuations(ports) {
       }
       if (!found) {
         const unconfirmed = (reason) => outcome.viewUnconfirmed(def.name, id, reason);
-        const client = sdk && sdk.dataverse && sdk.dataverse.httpClient;
+        const client = sdk && requestClientOf(sdk) && requestClientOf(sdk).httpClient;
         if (!client || typeof client.get !== 'function') throw unconfirmed('the build has no client to read that ID with');
         const base = `${String(env).replace(/\/+$/, '')}/api/data/v9.2/savedqueries(${id})`;
         const saved = await layerOf(client, `${base}/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid`, id);
@@ -243,7 +244,7 @@ function createViewContinuations(ports) {
     // view is written: a push answered `{ id }` with no `saved` leaves the build only its membership and publication.
     async function confirm(def, at) {
       const { viewId: id, revision, draftSha256 } = at.kept;
-      const why = await prove({ client: sdk && sdk.dataverse && sdk.dataverse.httpClient, env, def, id, draftSha256 });
+      const why = await prove({ client: sdk && requestClientOf(sdk) && requestClientOf(sdk).httpClient, env, def, id, draftSha256 });
       if (why) throw outcome.viewUnconfirmed(def.name, id, why);
       const local = await localOf(id).catch(() => null);
       if (!local || local.state !== 'synced' || local.dirty) throw outcome.viewUnconfirmed(def.name, id, `the local copy views/${id}.json changed while the build checked it`);
