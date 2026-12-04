@@ -136,18 +136,66 @@ test('app.build refuses a spec it cannot name the app of before the lease: INVAL
   }
 });
 
-test('app.build refuses the plan options an apply never runs with at admission: the structural profile and a push preview', async () => {
-  for (const options of [{ apply: true, profile: 'structural' }, { apply: true, previewPush: true }, { apply: true, livePlan: false, previewPush: true }]) {
+// Every member of app.build's options (app.plan's PLAN_OPTIONS: app.build's list is the same names), each with values an apply admits
+// and values it refuses. The plan-only members — livePlan (a dry run's choice to read the environment) and previewPush (a dry run's push
+// preview) — are refused in ANY value; the structural profile is refused; a value of the wrong type is refused. A refusal is
+// INVALID_INPUT with nothing done and no port reached; an admitted value reaches the lease and the sign-in check.
+const OPTION_VALUES = {
+  apply: { admit: [true], refuse: [false, 'yes'] },
+  sampleData: { admit: [true, false], refuse: ['yes'] },
+  publish: { admit: [true, false], refuse: [1] },
+  livePlan: { admit: [], refuse: [true, false, 'yes'] },
+  verify: { admit: [true, false], refuse: [null] },
+  allowDestructive: { admit: [true, false], refuse: ['yes'] },
+  nonInteractive: { admit: [true, false], refuse: [0] },
+  previewPush: { admit: [], refuse: [true, false, 'yes'] },
+  phases: { admit: [null, ['solution', 'data-model']], refuse: ['solution', [1]] },
+  profile: { admit: ['plan', 'deploy'], refuse: ['structural', 'strict'] },
+  languageCode: { admit: [1033, '1033'], refuse: [true] },
+  appDir: { admit: ['app'], refuse: [1] },
+  env: { admit: [ENV], refuse: [1] },
+  workspaceDir: { admit: ['w'], refuse: [null] },
+  authorizedDestructive: { admit: [[], ['contoso_task']], refuse: ['contoso_task'] },
+  authorizedAdoption: { admit: [[], ['contoso_task']], refuse: [[1]] },
+  authorizedOverwrite: { admit: [[], ['contoso_task']], refuse: [{}] },
+  authorizedWebResourceAdoption: { admit: [[], ['contoso_/x.js']], refuse: [true] },
+  authorizedWebResourceOverwrite: { admit: [[], ['contoso_/x.js']], refuse: [true] },
+  publicationRisk: { admit: [[], ['forms']], refuse: ['forms'] },
+  configurationApprovals: { admit: [[], ['k']], refuse: ['k'] },
+  configurationRetirements: { admit: [[], ['k']], refuse: ['k'] },
+  commandStateApprovals: { admit: [{ rows: [], tables: [] }, { rows: ['r'], tables: ['t'] }], refuse: [{ rows: [] }, { rows: [], tables: [], x: [] }] },
+  configurationBindings: {
+    admit: [{ environmentVariables: [], connectionReferences: [], errors: [] }, { environmentVariables: [['contoso_v', { value: 'a' }]], connectionReferences: [['contoso_c', { connectionId: null }]], errors: [] }],
+    refuse: [{}, { environmentVariables: [], connectionReferences: [] }],
+  },
+};
+
+test('app.build admits or refuses every member of its options at admission: the plan-only ones in any value, with no port reached', async () => {
+  const { PLAN_OPTIONS } = require('../operations/app-plan.js');
+  assert.deepEqual(Object.keys(OPTION_VALUES).sort(), Object.keys(PLAN_OPTIONS).sort(), 'the table covers every member of the options');
+  for (const [name, { admit, refuse }] of Object.entries(OPTION_VALUES)) {
+    for (const value of refuse) {
+      const options = name === 'apply' ? { apply: value } : { apply: true, [name]: value };
+      const { envelope, reached } = await refusedBeforeLease(planSpec(), options);
+      const label = JSON.stringify(options);
+      assert.equal(envelope.error && envelope.error.code, 'INVALID_INPUT', `${label}: ${JSON.stringify(envelope.error)}`);
+      assert.equal(envelope.error.outcome, 'nothing', label);
+      assert.deepEqual(reached, [], `${label}: neither the lease nor the sign-in check is reached`);
+    }
+    for (const value of admit) {
+      const options = name === 'apply' ? { apply: value } : { apply: true, [name]: value };
+      const { envelope, reached } = await refusedBeforeLease(planSpec(), options);
+      const label = JSON.stringify(options);
+      assert.notEqual(envelope.error && envelope.error.code, 'INVALID_INPUT', `${label}: ${JSON.stringify(envelope.error)}`);
+      assert.deepEqual(reached.slice(0, 1), ['files.appLease'], label);
+      assert.ok(reached.includes('environment.preflightAuth'), label);
+    }
+  }
+  // Not a member, and the member an apply cannot go without.
+  for (const options of [{ apply: true, buildLease: {} }, {}]) {
     const { envelope, reached } = await refusedBeforeLease(planSpec(), options);
     assert.equal(envelope.error && envelope.error.code, 'INVALID_INPUT', JSON.stringify(options));
-    assert.equal(envelope.error.outcome, 'nothing');
-    assert.deepEqual(reached, [], `${JSON.stringify(options)}: neither the lease nor the sign-in check is reached`);
-  }
-  // What the command line accepts beside --apply is admitted: --no-live-plan, a plan or deploy profile, previewPush false.
-  for (const options of [{ apply: true, livePlan: false }, { apply: true, profile: 'deploy' }, { apply: true, profile: 'plan', previewPush: false }]) {
-    const { envelope, reached } = await refusedBeforeLease(planSpec(), options);
-    assert.equal(envelope.ok, true, `${JSON.stringify(options)}: ${JSON.stringify(envelope.error)}`);
-    assert.ok(reached.includes('environment.preflightAuth'));
+    assert.deepEqual(reached, [], JSON.stringify(options));
   }
 });
 

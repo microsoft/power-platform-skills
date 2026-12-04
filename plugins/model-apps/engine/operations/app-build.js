@@ -5,7 +5,8 @@
 // apply (scripts/build-model-app.js prints the payload and exits 1 when `ok` is false).
 //
 // The options are app.plan's closed list (app-plan.js PLAN_OPTIONS), each with the same check and the same rebuild into the Set and
-// Map objects the command line makes, except `apply`, which must be the Boolean true: an apply never plans. The build lease is not an
+// Map objects the command line makes, except `apply`, which must be the Boolean true: an apply never plans. The members only a dry run
+// honours (PLAN_ONLY below: livePlan, previewPush) are refused in any value, as is the 'structural' profile. The build lease is not an
 // option (it is a live object, not data): the run is held under the app's lease through `files.appLease`, from before the identity
 // read to the answer, as the command line holds it (lib/app-operation-lease.js), so a second apply of the same app in the workspace is
 // refused before it sends anything.
@@ -23,6 +24,16 @@ const { R } = require('../contract/result-schema.js');
 
 const BUILD_OPTIONS = Object.freeze({ ...PLAN_OPTIONS, apply: { check: (v) => v === true } });
 const ADMIT_TOKENS = Object.freeze([...Object.keys(BUILD_OPTIONS), 'rows', 'tables', 'environmentVariables', 'connectionReferences', 'errors']);
+
+// The members of the options only a dry run honours, refused in ANY value (true, false or anything else): a host that sends one is
+// asking for a plan, and an apply that took it would silently do something else. Every other member is something an apply acts on.
+//   livePlan     a dry run's choice to read the environment for its plan (--no-live-plan). An apply reads the environment whatever it
+//                says: the command line hands it beside --apply and the apply's requests are the same either way.
+//   previewPush  a dry run's preview of the push (--preview-push), which the command line refuses beside --apply.
+const PLAN_ONLY = Object.freeze({
+  livePlan: 'livePlan is a dry run\'s option (app.plan): an apply always reads the environment, so app.build takes no livePlan',
+  previewPush: 'a push preview runs on a dry run with the live plan (app.plan), never on an apply',
+});
 
 // The lease is the operation's, not the apply run's: runApplyCommand is handed the lease the operation holds, as the command line
 // hands it the one it took.
@@ -73,21 +84,17 @@ module.exports = {
     for (const [name, value] of Object.entries(input.options)) {
       const option = Object.prototype.hasOwnProperty.call(BUILD_OPTIONS, name) ? BUILD_OPTIONS[name] : null;
       if (!option) findings.push({ code: 'unknown-property', path: ['options', name], problem: `options.${name} is not a build option` });
+      else if (Object.prototype.hasOwnProperty.call(PLAN_ONLY, name)) findings.push({ code: 'not-applicable', path: ['options', name], problem: PLAN_ONLY[name] });
       else if (!option.check(value)) {
         findings.push(name === 'apply'
           ? { code: 'not-in-enum', path: ['options', 'apply'], problem: 'app.build always applies: options.apply must be true (a dry run is app.plan)' }
           : { code: 'wrong-type', path: ['options', name], problem: `options.${name} has the wrong type` });
       }
     }
-    // The plan's options that an apply refuses, as the command line refuses them before it builds: the 'structural' profile reads a spec
-    // to tear it down or preview it, and lets through findings a build must refuse (scripts/build-model-app.js validateForBuild); a push
-    // preview runs on a dry run only (its --preview-push refuses --apply). An apply's livePlan is accepted, as the command line accepts
-    // --no-live-plan beside --apply: an apply reads the environment whatever it says.
+    // The 'structural' profile reads a spec to tear it down or preview it, and lets through findings a build must refuse
+    // (scripts/build-model-app.js validateForBuild), so an apply refuses it as the command line does; 'plan' and 'deploy' are admitted.
     if (input.options.profile === 'structural') {
       findings.push({ code: 'not-in-enum', path: ['options', 'profile'], problem: "app.build cannot validate under the 'structural' profile, which lets through findings a build must refuse: use 'plan' or 'deploy'" });
-    }
-    if (input.options.previewPush === true) {
-      findings.push({ code: 'not-applicable', path: ['options', 'previewPush'], problem: 'a push preview runs on a dry run with the live plan (app.plan), never on an apply' });
     }
     if (!Object.prototype.hasOwnProperty.call(input.options, 'apply')) {
       findings.push({ code: 'missing-property', path: ['options', 'apply'], problem: 'app.build always applies: options.apply must be true (a dry run is app.plan)' });
