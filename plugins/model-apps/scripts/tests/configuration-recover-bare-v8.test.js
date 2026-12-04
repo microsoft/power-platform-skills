@@ -10,7 +10,10 @@
 // - The recovery pins (every fault position and kind, every argument form, the quarantine, a second process holding the lease, the
 //   redaction) and the dispatcher's pins run again, unchanged, with these modules loaded with every global a fresh V8 context lacks
 //   shadowed (helpers/bare-engine-swap.js), and pass; with a `process` read planted in the rule they fail, so it is the swapped code
-//   they ran.
+//   they ran. The pins are dealt over files by group (helpers/configuration-recover-cases.js GROUPS), and each group runs bare in a
+//   child and a test file of its own: configuration-recover-bare-v8-sample, -redaction and -switches. In one child, the dispatcher's
+//   pins took more than the 60 s the child gives a file on a slow Windows runner and were cut off. This file holds the planted
+//   failure and the guard that the split lost no pin file, test or case table.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -23,9 +26,9 @@ const { createConfigOrg } = require('./helpers/fake-config-org.js');
 const { CODES } = require('../../engine/errors.js');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const MOVED = ['features/configuration/configuration-recovery-run.js', 'features/configuration/configuration-recovery-arguments.js',
-  'contract/configuration-recover-ports.js', 'operations/configuration-recover.js'];
-const MODULES = MOVED;
+const { MODULES, splitGuard } = require('./helpers/configuration-recover-cases.js');
+
+const MOVED = MODULES;
 const RULE = 'features/configuration/configuration-recovery-run.js';
 const RUN_ANCHOR = 'async function run(ports, deps, defaults, track, parse) {';
 
@@ -108,11 +111,11 @@ test('the operation in a bare V8 context calls the same ports, sends the same re
   }
 });
 
-test('the recovery pins and the dispatcher pins pass over the swapped modules, and fail with a Node global planted in the rule', () => {
-  const run = runSwapped({ modules: MODULES, suites: ['configuration-recovery-pins', 'configuration-recover-dispatch'] });
-  assert.equal(run.status, 0, run.out.slice(-4000));
-  assert.ok(run.tests >= 2 && run.fail === 0, `${run.tests} tests, ${run.fail} failed`);
-  const mutant = runSwapped({ modules: MODULES, suites: ['configuration-recovery-pins'], mutant: { file: RULE, anchor: RUN_ANCHOR } });
+splitGuard();
+
+test('the recovery pins fail over the swapped modules with a Node global planted in the rule', () => {
+  // The pins' passing runs over the same swap are the group files' (configuration-recover-bare-v8-<group>.test.js).
+  const mutant = runSwapped({ modules: MODULES, suites: ['configuration-recovery-pins', 'configuration-recovery-pins-redaction'], mutant: { file: RULE, anchor: RUN_ANCHOR } });
   assert.notEqual(mutant.status, 0, mutant.out.slice(-2000));
   assert.ok(mutant.fail > 0, mutant.out.slice(-2000));
   // The pins run the command in a child of their own, whose stderr they compare rather than print: the cause is shown on one such
