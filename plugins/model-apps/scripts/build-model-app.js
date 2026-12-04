@@ -85,6 +85,8 @@ const { assertConfigurationCreatesClear, acknowledgeQuarantines } = require('./l
 const bare = (fn) => (...args) => fn(...args);
 // The dry run's half of this command (engine/build/plan-run.js and plan-body.js) and the Node ports it reads this machine through.
 const { planPortsOver, legacyCopiesCheck, planModuleLoader } = require('./host/build-plan-ports.js');
+// The apply's half: its Node ports and the dry run's Node supplies (host/build-apply-ports.js).
+const { nodePlanOver, applyHostOver, applyPortsOver } = require('./host/build-apply-ports.js');
 const { runPlanCommand } = lazyFunctions(() => require('../engine/build/plan-run.js'));
 const { planBody } = lazyFunctions(() => require('../engine/build/plan-body.js'));
 const { publicationRiskApproval } = lazyFunctions(() => require('./lib/managed-bindings.js'));
@@ -209,71 +211,40 @@ async function buildModelApp(spec, opts, deps) {
 }
 
 // The cut between the command's two halves. A dry run (no --apply) is the engine's plan body (engine/build/plan-body.js), over the
-// caller's own `deps` and, where they have none, what this process holds (NODE_PLAN): the run's id, the wait, the clock and the draw
-// of a retry's backoff, and — for a caller with no root, as buildModelAppHeld makes them — the create port, the connection inventory
-// and a publication barrier, each through this entry's own binding at the moment the body asks. An apply is buildModelAppHeld below.
+// caller's own `deps` and, where they have none, what this process holds (NODE_PLAN, host/build-apply-ports.js nodePlanOver): the run's
+// id, the wait, the clock and the draw of a retry's backoff, and — for a caller with no root, as buildModelAppHeld makes them — the create
+// port, the connection inventory and a publication barrier, each through this entry's own binding at the moment the body asks. An apply
+// is buildModelAppHeld below.
 const NODE_URL = Object.freeze({ parse: (text) => require('./lib/contract-host.js').parseUrlFacts(text) });
-const NODE_PLAN = Object.freeze({
-  runId: () => randomUUID(),
-  sleep: (ms) => new Promise((res) => setTimeout(res, ms)),
-  clock: () => Date.now, // the clock itself: the body takes it where it resolves its dependencies and calls it bare, as an apply takes Date.now
-  random: () => Math.random(),
-  creates: () => createPassthroughCreates(),
-  connections: (env) => async () => (await readConnections(env)).value,
-  publicationBarrier: () => createPublicationBarrier(),
-  url: NODE_URL,
+const NODE_PLAN = nodePlanOver(entryCaptures, NODE_URL);
+
+// The bindings an apply's body and its run call (host/build-apply-ports.js applyHostOver, applyPortsOver): this entry's own, taken above
+// as it loaded (or in their lazy groups, at the first call of any), so an apply calls each as this entry always called it.
+const applyCaptures = () => ({
+  ...entryCaptures(),
+  readApprovalRecord, approvalFingerprint, writeApprovalRecord, deleteApprovalRecord, applySnapshotStore, discoverOpDiffState, describeWithheld,
+  openBuildBindingGroups, collectOwedPublishes, settleOwedPublishes, settleOwedLengths, appUniqueName, normalizePageSource, readVerifyManifest,
+  applyWorkspaceOf, normalizeFormId, openJournal, readBaseline, baselineForBuild, persistAppliedBaseline, protectedConfigurationFull,
+  assertSnapshotInvalidated, transport: nodeTransport, readOrgLanguageCode, preflightAuth, resolveAuthoringLanguage, dataverseOrigin,
+  gates: gatePredicates, makeGenpageSdk, verifySpec, inlineVerifyReader, engineBuildDeps, validateForBuild, runChangedOnlyApply, resolveLiveIdentity,
+  probeWorkspaceBindingError, makerSdk: () => entryRequire('./lib/maker-sdk.js'), buildModelApp,
 });
 
-// The body of an apply (engine/build/apply-body.js), made over this entry's host the first time an apply runs. Each member calls this
-// entry's own binding as the body called it before it moved: a function taken at import, or in its lazy group at the first call of
-// any, called bare; the apply-snapshot store's lease through the module object, read at the call. `wait`, `clock` and `random` are
-// what the body took where `deps` has none: a timer wait, the clock function itself (called bare, as Date.now was) and the draw
-// function itself (handed to a retry's backoff at each wait).
-const APPLY_HOST = Object.freeze({
-  readApprovalRecord: bare(readApprovalRecord), approvalFingerprint: bare(approvalFingerprint), writeApprovalRecord: bare(writeApprovalRecord), deleteApprovalRecord: bare(deleteApprovalRecord),
-  applySnapshotStore: Object.freeze({ acquireLease: (...args) => applySnapshotStore.acquireLease(...args), releaseLease: (...args) => applySnapshotStore.releaseLease(...args) }),
-  randomUUID: bare(randomUUID), wait: NODE_PLAN.sleep, clock: NODE_PLAN.clock, random: () => Math.random, url: NODE_URL,
-  discoverOpDiffState: bare(discoverOpDiffState), createPassthroughCreates: bare(createPassthroughCreates), readConnections: bare(readConnections), createPublicationBarrier: bare(createPublicationBarrier),
-  describeWithheld: bare(describeWithheld), openBuildBindingGroups: bare(openBuildBindingGroups), collectOwedPublishes: bare(collectOwedPublishes), settleOwedPublishes: bare(settleOwedPublishes),
-  settleOwedLengths: bare(settleOwedLengths), appUniqueName: bare(appUniqueName), normalizePageSource: bare(normalizePageSource), readVerifyManifest: bare(readVerifyManifest),
-  applyWorkspaceOf: bare(applyWorkspaceOf), openerPorts: OPENER_PORTS, normalizeFormId: bare(normalizeFormId),
-});
+// The body of an apply (engine/build/apply-body.js), made over this entry's host the first time an apply runs.
+const APPLY_HOST = applyHostOver(applyCaptures, NODE_PLAN, OPENER_PORTS);
 const { buildModelAppHeld } = lazyFunctions(() => require('../engine/build/apply-body.js').createApplyBody(APPLY_HOST));
 
-// The ports of an apply (engine/contract/app-apply-ports.js) over the make of the host runBuildCommand chose. Each member calls this entry's own
-// binding, taken at import or in its lazy group at the first call of any, bare and with the caller's arguments, as runBuildCommand
-// called it before the apply moved; `report` reads process.stderr and its writer at each write, before it makes the line, as
-// `process.stderr.write(…)` read them before it evaluated its argument, and `resolvePath` reads path.resolve before the folder. The build
-// and its preflight read are this entry's own functions, handed on as they are.
+// The ports of an apply (engine/contract/app-apply-ports.js) over the make of the host runBuildCommand chose: progress goes to this
+// process's stderr, read here — `process` is this entry's own binding, which a host that loads the entry may give it — the stream and
+// its writer at each write, before the line is made; the build and its preflight read are this entry's own functions, handed on as
+// they are.
 const { runApplyCommand } = lazyFunctions(() => require('../engine/build/apply-run.js'));
-const applyPortsOf = (make) => ({
-  files: {
-    report: (line) => {
-      const stream = process.stderr;
-      const write = stream.write;
-      return Reflect.apply(write, stream, [line()]);
-    },
-    acknowledgeQuarantines: bare(acknowledgeQuarantines), assertConfigurationCreatesClear: bare(assertConfigurationCreatesClear),
-    assertLegacyConfigurationCopiesClean: bare(assertLegacyConfigurationCopiesClean),
-    resolvePath: (dir) => {
-      const resolve = path.resolve;
-      return Reflect.apply(resolve, path, [dir()]);
-    },
-    confinedReader: bare(confinedReader),
-    openJournal: bare(openJournal), readBaseline: bare(readBaseline), baselineForBuild: bare(baselineForBuild),
-    invalidateSnapshot: (workspaceDir) => assertSnapshotInvalidated(applySnapshotStore, workspaceDir), persistAppliedBaseline: bare(persistAppliedBaseline),
-    protectedConfigurationFull: () => protectedConfigurationFull(),
-  },
-  environment: {
-    openEntry: () => createEngineEntry(), transport: bare(nodeTransport), dataverseRequest: bare(dataverseRequest), readProvisionedLanguages: bare(readProvisionedLanguages),
-    readOrgLanguageCode: bare(readOrgLanguageCode), preflightAuth: bare(preflightAuth), resolveAuthoringLanguage: bare(resolveAuthoringLanguage),
-    probeWorkspaceBinding: ({ env, workspaceDir }) => probeWorkspaceBindingError(require('./lib/maker-sdk.js'), { env, workspaceDir }),
-    dataverseOrigin: bare(dataverseOrigin), appUniqueName: bare(appUniqueName), gates: bare(gatePredicates), make: (made) => make(made),
-    makeGenpageSdk: bare(makeGenpageSdk), verifySpec: bare(verifySpec), inlineVerifyReader: bare(inlineVerifyReader), engineBuildDeps: bare(engineBuildDeps),
-    validateForBuild: bare(validateForBuild), runChangedOnlyApply: bare(runChangedOnlyApply), resolveLiveIdentity: bare(resolveLiveIdentity),
-    buildModelApp, discoverOpDiffState,
-  },
-});
+const progressReport = (line) => {
+  const stream = process.stderr;
+  const write = stream.write;
+  return Reflect.apply(write, stream, [line()]);
+};
+const applyPortsOf = (make) => applyPortsOver(applyCaptures, progressReport, make);
 
 function list(v) {
   return typeof v === 'string' ? v.split(',').map((s) => s.trim()).filter(Boolean) : undefined;

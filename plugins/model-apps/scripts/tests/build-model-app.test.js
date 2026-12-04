@@ -3932,7 +3932,7 @@ test('#587 the snapshot guard refuses every outcome that is not a definite succe
 // …and the WIRING, which a behavioural test of the function alone cannot cover: main() must
 // actually call it, and only when applying (a dry run has already returned, to the engine's plan, above it).
 test('#587 a plain --apply calls the snapshot guard before building', () => {
-  // The apply runs in the engine (engine/build/apply-run.js); its `invalidateSnapshot` port is the entry's assertSnapshotInvalidated.
+  // The apply runs in the engine (engine/build/apply-run.js); its `invalidateSnapshot` port (host/build-apply-ports.js) is assertSnapshotInvalidated.
   const run = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'build', 'apply-run.js'), 'utf8');
   const i = run.indexOf('r = await buildModelApp(spec, opts, deps);');
   assert.ok(i > -1, 'the build call must still be findable for this check to mean anything');
@@ -3940,7 +3940,8 @@ test('#587 a plain --apply calls the snapshot guard before building', () => {
   assert.match(before, /\n\s*files\.invalidateSnapshot\(workspaceDir\);/,
     'the guard must run immediately before the mutation engine');
   const src = fs.readFileSync(path.join(__dirname, '..', 'build-model-app.js'), 'utf8');
-  assert.match(src, /invalidateSnapshot: \(workspaceDir\) => assertSnapshotInvalidated\(applySnapshotStore, workspaceDir\)/, 'the port is the fail-closed guard');
+  const ports = fs.readFileSync(path.join(__dirname, '..', 'host', 'build-apply-ports.js'), 'utf8');
+  assert.match(ports, /invalidateSnapshot: \(workspaceDir\) => \{\s*const \{ assertSnapshotInvalidated, applySnapshotStore \} = take\(\);\s*return assertSnapshotInvalidated\(applySnapshotStore, workspaceDir\);/, 'the port is the fail-closed guard');
   const command = src.slice(src.indexOf('async function runBuildCommand('));
   assert.ok(command.indexOf('if (!opts.apply) {') > -1 && command.indexOf('if (!opts.apply) {') < command.indexOf('return runApplyCommand('), 'a dry run returns before the apply');
 });
