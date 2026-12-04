@@ -39,20 +39,60 @@ const rawApiUrl = (instanceUrl) => (relativePath) => `${instanceUrl.replace(/\/+
 // and tells the session's owner of every write and publication (its caches would drop and read again).
 // A client with a call entry (a gate run's, `callEntryOf`) is opened at that entry inside each transport call, as the raw client's
 // gated members open it: the door's `send` runs the client's verb, `close` ends it, `refuse(url)` answers a refused call.
-// `kept` is the raw client itself, for the calls the SDK's request call cannot carry (a $batch change set's own bytes, a binary PATCH).
+// `kept` is the raw client itself, for the calls the SDK's request call does not make as it made them (a next-page link, a $batch
+// change set's own bytes, a binary PATCH) and for a request the request call refuses before sending it.
 const REQUEST_PORT = Symbol.for('power-platform-skills.model-apps.dataverse-request-port');
 // `worded(client)` is the compat entry's v1WordedClient over the v2 bundle.
-function createRequestPort(v2, { instanceUrl, httpClient, solutionUniqueName, readConcurrency, parseUrl, callEntryOf, kept, worded }) {
+//
+// A request the SDK's request call REFUSES before it reaches the transport (its own validation of a path, a header or a body,
+// stricter than the raw client's) is sent by the raw client instead, as the raw client sent it before there was a request call:
+// the request call is a new way to send the same requests, never a new rule about which ones are sent. Whether a request reached
+// the transport is known by construction, not by reading the SDK's rules or its error: the request call hands a request to its
+// transport synchronously, inside the call (no view of this connection has a `beforeSend`, the one await before a send), so the
+// port's own transport (`noting`, below) marks the call that is open while it is handed one. A call that returns unmarked was
+// refused before sending and can never send later; a marked one has reached the transport, and whatever it answers — a failure
+// included — is its answer, never sent again. So a request is sent once: by the request call, or else by the raw client.
+function createRequestPort(v2, { instanceUrl, httpClient, solutionUniqueName, readConcurrency, callEntryOf, kept, worded }) {
   let base;
   let solutionView;
   let remembered;
+  // The request call that is being made now, between its start and its return (synchronous; null between calls).
+  let open = null;
   const connection = () => {
     if (base === undefined) {
       const entry = callEntryOf ? callEntryOf(httpClient) : undefined;
       const transport = worded(entry !== undefined ? gatedTransport(entry, httpClient) : httpClient);
-      base = v2.createDataverseConnection({ instanceUrl, httpClient: transport, deadlockResend: false, readConcurrency });
+      base = v2.createDataverseConnection({ instanceUrl, httpClient: noting(transport, () => { if (open !== null) open.reached = true; }), deadlockResend: false, readConcurrency });
     }
     return base;
+  };
+  const raw = (withSolution) => (withSolution ? kept : kept.withoutSolution());
+  // `request` is what the request call sends on `target`; `verb` and `args` are the raw client's member and the caller's own
+  // arguments, for the raw client to send them as it did if the request call refuses the request before sending it.
+  const send = (target, request, withSolution, verb, args) => {
+    const call = { reached: false };
+    const outer = open;
+    open = call;
+    let answer;
+    let threw = false;
+    let error;
+    try {
+      answer = v2.sendRequest(target, request);
+    } catch (err) {
+      threw = true;
+      error = err;
+    } finally {
+      open = outer;
+    }
+    if (call.reached) {
+      if (threw) throw error;
+      return answer;
+    }
+    // Refused before sending: its rejection is not the caller's answer (the raw client's is), so it is observed here, not left
+    // unhandled.
+    if (!threw && answer !== null && typeof answer === 'object' && typeof answer.then === 'function') answer.then(undefined, () => undefined);
+    const client = raw(withSolution);
+    return client[verb](...args);
   };
   const view = (withSolution) => {
     if (!withSolution || !solutionUniqueName) return connection();
@@ -62,24 +102,46 @@ function createRequestPort(v2, { instanceUrl, httpClient, solutionUniqueName, re
   return Object.freeze({
     instanceUrl, solutionUniqueName, readConcurrency, httpClient, kept,
     apiUrl: rawApiUrl(instanceUrl),
-    sameOrigin: sameOriginCheck(v2, parseUrl, instanceUrl),
-    missing: missingVerb(v2),
     view,
     // The engine's request client of this facade, made once by the seam: one object per facade, as its raw client was, so a
     // reader that keys what it proved on the client's identity finds it again.
     remember: (make) => (remembered === undefined ? (remembered = make()) : remembered),
-    send: v2.sendRequest,
+    send,
     withTransport: v2.withTransport,
     carry: carrying,
-    // The calls the SDK's request call cannot carry, on the raw client (the solution-less view of it for a client without the
-    // solution): a $batch change set (the SDK writes its own boundary and parts) and a binary PATCH (the request call takes a JSON
-    // body only). They are made here, by the port the facade attaches, and not in the seam: a read-only operation's static send walk
-    // (scripts/tests/teardown-plan-read-inventory.test.js) follows the seam, and a write it reaches there is a write the preview could send.
-    keptWrites: (withSolution) => {
-      const raw = () => (withSolution ? kept : kept.withoutSolution());
-      return Object.freeze({ postBatch: (...args) => raw().postBatch(...args), patchRaw: (...args) => raw().patchRaw(...args) });
-    },
+    // The calls the raw client keeps (the solution-less view of it for a client without the solution): a $batch change set (the
+    // SDK writes its own boundary and parts), a binary PATCH (the request call takes a JSON body only) and a next-page link the
+    // service handed back (`getAbsolute`: the raw client's own same-origin check and words, and the link sent as written — a
+    // default port written out, a fragment, a trailing space, a path outside the Web API root — where the request call checks a
+    // link more strictly). They are made here, by the port the facade attaches, and not in the seam: a read-only operation's static
+    // send walk (scripts/tests/teardown-plan-read-inventory.test.js) follows the seam, and a send of a value it cannot trace, or a
+    // write, that it reaches there fails it.
+    keptCalls: (withSolution) => Object.freeze({
+      getAbsolute: (...args) => raw(withSolution).getAbsolute(...args),
+      postBatch: (...args) => raw(withSolution).postBatch(...args),
+      patchRaw: (...args) => raw(withSolution).patchRaw(...args),
+    }),
   });
+}
+
+// The port's connection's transport: each verb of `transport`, read when the SDK reads it (an optional verb the transport lacks
+// stays absent), that calls `reached()` as the SDK hands it a request and then hands the request on unchanged, with `transport`
+// as its receiver.
+function noting(transport, reached) {
+  const out = {};
+  for (const verb of HTTP_VERBS) {
+    Object.defineProperty(out, verb, {
+      get: () => {
+        const fn = transport[verb];
+        return typeof fn !== 'function' ? fn : (...args) => {
+          reached();
+          return Reflect.apply(fn, transport, args);
+        };
+      },
+      enumerable: true,
+    });
+  }
+  return out;
 }
 
 // A transport that hands each verb the caller's options under the SDK's (its headers over the caller's), in the caller's scope: the
@@ -96,7 +158,7 @@ function carrying(transport, options) {
   return out;
 }
 
-// The host client's verbs, each opened at a call entry (see gatedMembers below for the door's contract). An optional verb the client
+// The host client's verbs, each opened at a call entry (see gatedMembers in engine/compat/sdk-v1-over-v2.js for the door's contract). An optional verb the client
 // lacks stays absent, read when the SDK reads it.
 function gatedTransport(entry, httpClient) {
   const gated = {};

@@ -14,12 +14,16 @@
 //   - a request scope (engine/context/request-scope.js) rides on the caller's options object, which the SDK copies: a request whose
 //     options carry one, or carry an option other than `headers`, is sent through a transport view (the port's `carry`) that hands the transport the
 //     caller's options with the SDK's headers over them, in the caller's scope — what the raw client handed it;
-//   - a next-page link is checked for the instance's origin by the raw client's own check first, so it is refused in the same words
-//     and in the caller's turn (the SDK's check, which also refuses credentials or a port, runs after it);
-//   - a client without `put` is refused in the caller's turn, as the raw client refused it;
-//   - a path written without its leading '/' is given one, as the raw client's URL builder gave it.
-// The calls the SDK's request call cannot carry stay on the raw client (the port's `keptWrites`): a $batch change set (postBatch:
-// the SDK writes its own boundary and parts) and a binary PATCH (patchRaw: the request call takes a JSON body only). The workflow
+//   - a path written without its leading '/' is given one, as the raw client's URL builder gave it;
+//   - a request the request call refuses before sending it (its own rules for a path, a header or a body are stricter than the
+//     raw client's: a '#' or a line break in a path, '//', a '.' segment, a header it sets itself, a body that is not one JSON
+//     value, a client without `put`) is sent by the raw client, with the caller's own arguments, as it was sent before (the
+//     port's `send`, which tells such a refusal from a failure by whether the request reached the transport). The seam never
+//     refuses or changes a request the raw client would have sent.
+// The calls the SDK's request call does not make as the raw client made them stay on the raw client (the port's `keptCalls`): a
+// next-page link (getAbsolute: the raw client's own same-origin check and words, and the link sent as written), a $batch change
+// set (postBatch: the SDK writes its own boundary and parts) and a binary PATCH (patchRaw: the request call takes a JSON body
+// only). The workflow
 // state PATCH is sent on the client's `httpClient` (the transport) to an absolute `/api/data/v9.2/` URL, which the request call never writes to and whose
 // version it does not build (build/apply-lease-ports.js createLeaseWorkflow, features/process-flows/workflow-drive.js).
 //
@@ -42,17 +46,20 @@ const ownsOptions = (options) => options !== null && typeof options === 'object'
 
 function clientOver(port, withSolution) {
   const solutionUniqueName = withSolution ? port.solutionUniqueName : undefined;
-  const send = (method, path, body, options) => {
+  // `verb` and `args` are the raw client's member and the caller's arguments, for the port to send the request on the raw client
+  // if the request call refuses it before sending.
+  const send = (verb, args, method, path, body, options) => {
     const headers = options !== null && typeof options === 'object' ? options.headers : undefined;
     const request = { method, path };
     if (body !== undefined) request.body = body;
     if (headers !== undefined) request.headers = headers;
     const view = port.view(withSolution);
-    return port.send(ownsOptions(options) ? port.withTransport(view, (transport) => port.carry(transport, options)) : view, request);
+    return port.send(ownsOptions(options) ? port.withTransport(view, (transport) => port.carry(transport, options)) : view, request, withSolution, verb, args);
   };
   // (Not a template literal: a static reader of request paths (read-policy-inventory.test.js) would take it for a request path.)
-  const relative = (path) => (path.startsWith('/') ? path : '/'.concat(path));
-  const { postBatch, patchRaw } = port.keptWrites(withSolution);
+  // A path that is not a string is handed on as it is: the request call refuses it before sending, and the raw client sends it.
+  const relative = (path) => (typeof path !== 'string' || path.startsWith('/') ? path : '/'.concat(path));
+  const { getAbsolute, postBatch, patchRaw } = port.keptCalls(withSolution);
   let plain;
   const client = {
     instanceUrl: port.instanceUrl,
@@ -65,18 +72,12 @@ function clientOver(port, withSolution) {
     get supportsPut() { return typeof port.httpClient.put === 'function'; },
     get supportsBinaryPatch() { return typeof port.httpClient.patchRaw === 'function'; },
     withoutSolution: () => (withSolution && port.solutionUniqueName ? (plain === undefined ? (plain = clientOver(port, false)) : plain) : client),
-    get: (path, options) => send('GET', relative(path), undefined, options),
-    getAbsolute: (url, options) => {
-      port.sameOrigin(url);
-      return send('GET', url, undefined, options);
-    },
-    post: (path, body, options) => send('POST', relative(path), body, options),
-    patch: (path, body, options) => send('PATCH', relative(path), body, options),
-    put: (path, body, options) => {
-      if (typeof port.httpClient.put !== 'function') throw port.missing('put', 'for metadata replace operations (e.g. updateColumn)');
-      return send('PUT', relative(path), body, options);
-    },
-    delete: (path, options) => send('DELETE', relative(path), undefined, options),
+    get: (...args) => send('get', args, 'GET', relative(args[0]), undefined, args[1]),
+    getAbsolute,
+    post: (...args) => send('post', args, 'POST', relative(args[0]), args[1], args[2]),
+    patch: (...args) => send('patch', args, 'PATCH', relative(args[0]), args[1], args[2]),
+    put: (...args) => send('put', args, 'PUT', relative(args[0]), args[1], args[2]),
+    delete: (...args) => send('delete', args, 'DELETE', relative(args[0]), undefined, args[1]),
     postBatch,
     patchRaw,
   };

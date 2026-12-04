@@ -520,7 +520,7 @@ function createCompatMakerSdkFactory(v2, { parseUrl } = {}) {
         dataverse,
         withTransport: (wrap) => transportView(sessionLike, over, client, clients, wrap),
       };
-      Object.defineProperty(sdk, REQUEST_PORT, { value: createRequestPort(v2, { instanceUrl, httpClient: client, solutionUniqueName, readConcurrency: settings.readConcurrency, parseUrl, callEntryOf, kept: dataverse, worded: (transport) => v1WordedClient(v2, transport) }) });
+      Object.defineProperty(sdk, REQUEST_PORT, { value: createRequestPort(v2, { instanceUrl, httpClient: client, solutionUniqueName, readConcurrency: settings.readConcurrency, callEntryOf, kept: dataverse, worded: (transport) => v1WordedClient(v2, transport) }) });
       for (const [family, members] of Object.entries(PLACEMENT)) {
         const api = families[family];
         for (const member of members) {
