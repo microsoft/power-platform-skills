@@ -15,7 +15,7 @@ const path = require('node:path');
 const { because } = require('./records-reasons.js');
 const dashboards = require('../../host/dashboard-creation-records.js');
 const webResources = require('../../host/web-resource-records.js');
-const { environmentFingerprint } = require('../../lib/page-ownership-records.js');
+const { environmentFingerprint } = require('../../host/page-ownership-records.js');
 const { dashboardNameKey } = require('../../host/app-spec.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

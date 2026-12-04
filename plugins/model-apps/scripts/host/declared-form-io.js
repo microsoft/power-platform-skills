@@ -5,7 +5,7 @@
 // the API it had. What each reads, and why, is said there.
 const path = require('node:path');
 const { discoverManagedStore, managedManifestView, readManagedManifest, isStoreEnvironment, storeFileName, CODES } = require('./managed-bindings.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+const { environmentFingerprint } = require('./page-ownership-records.js');
 const { createDeclaredStoreRead } = require('../../engine/managed/declared-store-read.js');
 const { readLiveForm, createDeclaredFormIo } = require('../../engine/features/forms/declared-form-io.js');
 

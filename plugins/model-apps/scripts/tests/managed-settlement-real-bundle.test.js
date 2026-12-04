@@ -18,7 +18,7 @@ const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { readSystemFormPublication, systemFormLayerSha256 } = require('../../engine/managed/systemform-published.js');
 const { BuildHalt } = require('../host/entity-provision.js');
 const { RETRY, retryPolicyFor } = require('../host/retry-policy.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
 
 const APP = 'contoso_app';
 const SOL = 'contoso_solution';

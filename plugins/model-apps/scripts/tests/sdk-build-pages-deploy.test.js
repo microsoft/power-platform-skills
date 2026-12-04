@@ -20,7 +20,7 @@ const { FakeSdk, connectionError, sdkError } = require('./helpers/fake-genpage-s
 const runSdkBuild = (spec, opts) => runBuild(spec, { ...opts, ...(opts.genpageCli ? { genpage: opts.genpageCli } : {}) });
 const { writeBaseline, readBaseline } = require('../host/deployed-baseline.js');
 const { sha256 } = require('../../engine/support/hash.js');
-const { readPageOwnership, readPendingCreations, recordPagePending, recordPageCreation } = require('../lib/page-ownership-records.js');
+const { readPageOwnership, readPendingCreations, recordPagePending, recordPageCreation } = require('../host/page-ownership-records.js');
 const { currentReadSdk } = require('./helpers/app-membership-sdk.js');
 const { shortRenameWait } = require('./helpers/short-rename-wait.js');
 const { OBJECT_DIVISION_PAGE, MISREAD_PAGES, HIDDEN_CALL_PAGE, PREFIX_INCREMENT_PAGE, TEMPLATE_LINE_PAGE, JSX_TEXT_PAGE, ELEMENT_AFTER_OPERATOR_PAGES, ELEMENT_LOOKALIKE_PAGES, ELEMENT_PAGE_TOKEN_LINE, FUNCTION_TYPE_PAGES } = require('./helpers/misread-page.js');
@@ -1983,7 +1983,7 @@ test('deploy: a transient failure BEFORE the create was sent is still retried by
 // The one other place a create is left unrecorded: the page was made, and the receipt that lets a later build find it could not be written. The halt quotes the page's name too.
 test('deploy: a page that was created but whose local receipt cannot be saved halts, and the build does not retry it into a second page — whatever the page is called', async () => {
   const { buildModelApp, isTransientHalt } = require('./helpers/build-host-for-test.js');
-  const { recordPageCreation } = require('../lib/page-ownership-records.js');
+  const { recordPageCreation } = require('../host/page-ownership-records.js');
   const { appDir, spec } = onePageApp('SQL Timeouts');
   try {
     const workspaceDir = path.join(appDir, '.maker-workspace');
@@ -2141,7 +2141,7 @@ const receiptsOf = (spec, appDir) => readPageOwnership(path.join(appDir, '.maker
 // ended before the answer came. Its send can still land, and the record carries no final verdict, so the next build resumes the create under
 // the same id. On the newer bundle a send that ENDS without a usable answer is recorded final (finalStop above), so this is how a resumable
 // create comes about: build 1's stranded send stands for the request in flight, and the verdict that build wrote is taken off its record.
-const { PREFIX: OWNERSHIP_PREFIX } = require('../lib/page-ownership-records.js');
+const { PREFIX: OWNERSHIP_PREFIX } = require('../host/page-ownership-records.js');
 async function killedInFlight(server, spec, appDir) {
   server.strandBatch = () => true;
   await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), finalStop);
@@ -4812,7 +4812,7 @@ test('deploy: a record the earlier proof wrote (schema 2) does not skip a publis
     for (const id of Object.values(ids)) {
       pages[id] = { fingerprint: publishedOf(spec, appDir).get(id).fingerprint, files: Object.fromEntries(server.filesOf(id).map((f) => [f.id, String(f.version)])) };
     }
-    const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+    const { environmentFingerprint } = require('../host/page-ownership-records.js');
     const workspace = path.join(appDir, '.maker-workspace');
     fs.writeFileSync(publishedRecordPath(workspace, appUniqueName(spec), BUILD_ENV), `${JSON.stringify({ schemaVersion: 2, environmentFingerprint: environmentFingerprint(BUILD_ENV), appUniqueName: appUniqueName(spec).toLowerCase(), pages })}\n`);
     assert.ok([...publishedOf(spec, appDir).values()].every((entry) => entry.files === null), 'a schema 2 record is read as one with no versions');

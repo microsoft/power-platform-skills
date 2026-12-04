@@ -22,7 +22,7 @@ const {
 } = require('../../engine/teardown/delete-outcomes.js');
 const { createRunGuard, planFor, guardedFlags } = require('../../engine/teardown/run-guard.js');
 const { concreteVersion } = require('../../engine/contract/row-version.js');
-const records = require('../lib/page-ownership-records.js');
+const records = require('../host/page-ownership-records.js');
 const { SDK_ROLE_MARKER } = require('../../engine/contract/app-spec.js');
 const { commandBarScope, commandBarPreview, FOREIGN_BAR_REASON } = require('../../engine/features/commands/bar-scope.js');
 

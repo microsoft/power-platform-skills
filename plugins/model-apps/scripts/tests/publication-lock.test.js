@@ -17,7 +17,7 @@ const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { readSystemFormPublication, systemFormLayerSha256 } = require('../../engine/managed/systemform-published.js');
 const { publishTablesXml } = require('../../engine/managed/table-publish.js');
 const { publishDeclaredFormTable } = require('../host/form-layout-reconcile.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
 const { APP, SOL, catalogFor, declared, settle } = require('./helpers/dashboard-maker-run.js');
 
 const FP = environmentFingerprint(ORIGIN);

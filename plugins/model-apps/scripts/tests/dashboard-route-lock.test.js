@@ -33,7 +33,7 @@ const { createIntentCatalog } = require('../../engine/contract/creates-catalog.j
 const { compileFormIntent } = require('../../engine/features/forms/artifact-intent.js');
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
 const { sha256 } = require('../../engine/support/hash.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
 const { dashboardNameKey } = require('../host/app-spec.js');
 const { requestClientOf } = require('../../engine/transport/dataverse-requests.js'); // the client the engine sends its Dataverse requests through
 

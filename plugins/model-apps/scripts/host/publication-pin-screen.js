@@ -6,7 +6,7 @@
 // shared the module's own record before it was split. The publication barrier no longer screens through this one: each barrier
 // makes its own screen in the engine (engine/gates/publication-barrier.js), over the same two adapters. What the screen does, and
 // why, is said there.
-const { url, hostBytes } = require('../lib/publication-pin-screen-ports.js');
+const { url, hostBytes } = require('./publication-pin-screen-ports.js');
 const { makePublicationPinScreen } = require('../../engine/gates/publication-pin-screen.js');
 
 const screen = makePublicationPinScreen({ url, hostBytes });

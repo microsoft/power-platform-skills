@@ -15,7 +15,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { environmentFingerprint, workspaceRoot } = require('../../lib/page-ownership-records.js');
+const { environmentFingerprint, workspaceRoot } = require('../page-ownership-records.js');
 const { writeFileAtomic } = require('../apply-snapshot-store.js');
 const { redactOutput } = require('../../lib/output-redaction.js');
 // The lease is the one host/record-lease.js made when it loaded (its release helper taken then), not a second one: a lease wrapper an

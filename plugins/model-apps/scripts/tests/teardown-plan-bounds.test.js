@@ -17,7 +17,7 @@ const path = require('node:path');
 const { recordPlan, runPlanInNode } = require('./helpers/teardown-plan-replay.js');
 const { hostAnswering } = require('./helpers/app-read-replay.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const pages = require('../lib/page-ownership-records.js');
+const pages = require('../host/page-ownership-records.js');
 
 const MiB = 1024 * 1024;
 const LIST_MAX = 256;

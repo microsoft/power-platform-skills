@@ -42,7 +42,7 @@ const { withPlanHostMakerSdk, withPlanHostSocket } = require('./helpers/plan-hos
 const { scriptsMatching } = require('./helpers/production-scripts.js');
 const { pastTransientRefusal } = require('./helpers/transient-fs.js');
 const { isWorkspaceOrgMismatch, workspaceBindingError, workspaceBindingNote } = require('../host/workspace-binding.js');
-const { recordPageCreation } = require('../lib/page-ownership-records.js');
+const { recordPageCreation } = require('../host/page-ownership-records.js');
 const { workspaceParent } = require('../host/temp-workspace.js');
 
 const scriptsDir = path.join(__dirname, '..');

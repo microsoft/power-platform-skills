@@ -11,7 +11,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { openManagedBindings } = require('../host/managed-bindings.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const LIVE = require('../../engine/context/workflow-effect-gate.js');
 

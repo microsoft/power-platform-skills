@@ -681,7 +681,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   Off-sitemap ids require a local CREATE receipt for this app/key/id plus an exact decoded stored-name
   match, including when the spec and remote manifest agree. Otherwise `unproven-manifest-id` causes
   `pages-identity-conflict`, never a replacement CREATE. Names corroborate identity, never establish it.
-  `scripts/lib/page-ownership-records.js` writes receipts immediately after an acknowledged create,
+  `scripts/host/page-ownership-records.js` writes receipts immediately after an acknowledged create,
   before remote manifest persistence or sitemap placement. Version-2 records bind the target's
   normalized HTTPS origin with a SHA-256 fingerprint, never a stored environment URL. This is the only
   receipt format. Unknown versions, malformed data and unreadable files halt with the record's full

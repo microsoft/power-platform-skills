@@ -1,6 +1,6 @@
 'use strict'; // @test area=engine-core layer=unit kind=transition
 // The engine's page-ownership reader (engine/features/pages/ownership-records.js) against the command line's
-// (scripts/lib/page-ownership-records.js): the same identity for every record kind, and fail-closed on evidence it cannot fully see.
+// (scripts/host/page-ownership-records.js): the same identity for every record kind, and fail-closed on evidence it cannot fully see.
 // The view here is an in-memory one, answering exactly what the records view hands on; the Node adapter over a real folder is
 // exercised through the registered operation (scripts/tests/teardown-plan-native.test.js).
 
@@ -8,7 +8,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
-const legacy = require('../../scripts/lib/page-ownership-records.js');
+const legacy = require('../../scripts/host/page-ownership-records.js');
 const records = require('../features/pages/ownership-records.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';

@@ -4,7 +4,7 @@
 // same adapter — the withhold-all screen's (host/withhold-all-batch.js) and the publication barrier's (host/publication-barrier.js),
 // whose withhold-all screen was that binding's before the barrier moved into the engine — so whichever of them a process loads
 // first makes it, at that moment, and the other takes the same one. The module cache keeps it: nothing here changes after load.
-const { urlPort } = require('../host/node/ports/url.js');
+const { urlPort } = require('./node/ports/url.js');
 
 const url = urlPort();
 

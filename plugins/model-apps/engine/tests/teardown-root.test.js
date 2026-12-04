@@ -498,7 +498,7 @@ test('a barrier that withholds everything walks at most its element bound per sc
 test('a barrier that withholds everything stops reading a nested publish at its fourth level: the strict reader refuses it there, not after reading it whole', () => {
   const strict = require.cache[require.resolve('../codec/strict-xml.js')];
   // The screen's own module too: it holds the reference to publish-request.js the spy replaces. The screen is made from it as its Node
-  // binding (scripts/host/withhold-all-batch.js) makes it, over the library's URL port (scripts/lib/withhold-all-batch-ports.js).
+  // binding (scripts/host/withhold-all-batch.js) makes it, over the library's URL port (scripts/host/withhold-all-batch-ports.js).
   const fresh = [require.resolve('../gates/publish-request.js'), require.resolve('../gates/withhold-all-batch.js')];
   const kept = fresh.map((p) => require.cache[p]);
   const real = strict.exports;
@@ -507,7 +507,7 @@ test('a barrier that withholds everything stops reading a nested publish at its 
   try {
     strict.exports = { ...real, readXmlElements: (...args) => { const r = real.readXmlElements(...args); reads.push(r.ok ? 'read whole' : r.detail); return r; } };
     for (const p of fresh) delete require.cache[p];
-    ({ screenWithheldAll: screen } = require('../gates/withhold-all-batch.js').makeWithholdAllBatch({ url: require('../../scripts/lib/withhold-all-batch-ports.js').url }));
+    ({ screenWithheldAll: screen } = require('../gates/withhold-all-batch.js').makeWithholdAllBatch({ url: require('../../scripts/host/withhold-all-batch-ports.js').url }));
   } finally {
     strict.exports = real;
     fresh.forEach((p, i) => { require.cache[p] = kept[i]; });

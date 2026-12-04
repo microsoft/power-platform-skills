@@ -15,7 +15,7 @@ function workspace(t) {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
-const lib = () => require('../lib/page-ownership-records.js');
+const lib = () => require('../host/page-ownership-records.js');
 
 // The reset remedy must preserve every non-reconstructible store, not only SDK cache. Page receipts
 // retain pending creates and deletion progress; resource receipts retain the id needed to rewrite an

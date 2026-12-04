@@ -14,9 +14,9 @@ const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
 const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { storeFileName } = require('../host/managed-bindings.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
-const pinScreenPorts = require('../lib/publication-pin-screen-ports.js');
-const withholdAllPorts = require('../lib/withhold-all-batch-ports.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
+const pinScreenPorts = require('../host/publication-pin-screen-ports.js');
+const withholdAllPorts = require('../host/withhold-all-batch-ports.js');
 const node = require('../host/managed-standalone-fence.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

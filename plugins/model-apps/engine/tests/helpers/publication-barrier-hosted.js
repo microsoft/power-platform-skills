@@ -17,7 +17,7 @@ function hostedBarrierMatrix(parse) {
   const url = { parse: (text, base) => (base !== undefined ? parse(text, base) : parse(text) || { pathname: text }) };
   const defaultTransport = () => { throw new Error('the matrix hands each barrier its transport'); };
   // The withhold-all screen reads each part with the parse as it is, as the Node binding hands it the parser its withhold-all
-  // binding made (scripts/lib/withhold-all-batch-ports.js).
+  // binding made (scripts/host/withhold-all-batch-ports.js).
   const batchUrl = { parse: (text, base) => parse(text, base) };
   const barriers = makePublicationBarriers({ url, batchUrl, hostBytes: engineHostBytes(), defaultTransport });
   const same = (u8) => u8;

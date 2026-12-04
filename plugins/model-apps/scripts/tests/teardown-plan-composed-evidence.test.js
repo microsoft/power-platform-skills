@@ -5,7 +5,7 @@
 // The preview reads the folder TWICE: one scan for the receipts (created, teardown), then one for the pending creations
 // (engine/features/pages/ownership-records.js). Each scan is one observation; the two are not one, so what a writer does between them
 // is composed — the receipts as the first scan saw them, the pending creations as the second did. Each case writes its records with
-// the command line's own writers (scripts/lib/page-ownership-records.js), changes the folder between the two scans, and is held to:
+// the command line's own writers (scripts/host/page-ownership-records.js), changes the folder between the two scans, and is held to:
 //   - the command line's dry run over a folder that holds exactly that composition (the receipts of the first state, the pending
 //     creations of the second), the operation's requests in its global order (app-read-replay.js hostAnswering); and
 //   - the page step's lines written out here, independently of either implementation: which pages, in which order, kept or deleted.
@@ -20,7 +20,7 @@ const { recordPlan, planBuilds, runPlanInNode } = require('./helpers/teardown-pl
 const { hostAnswering } = require('./helpers/app-read-replay.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { cliEmit } = require('../teardown-model-app.js');
-const writers = require('../lib/page-ownership-records.js');
+const writers = require('../host/page-ownership-records.js');
 const engineRecords = require('../../engine/features/pages/ownership-records.js');
 const { createNodeRecordReader } = require('../host/node/records-reader.js');
 const { createNodeClock } = require('../host/node/clock.js');

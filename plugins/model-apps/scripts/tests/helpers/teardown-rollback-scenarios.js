@@ -21,7 +21,7 @@ const empty = () => ({ status: 204 });
 function setup({ runDir, environment }) {
   // Required here, not at the top: the child loads this module before the plugin's own modules, and the record writer loads the
   // snapshot store, which takes its liveness check at load (host/apply-snapshot-store.js). preload must be first to it.
-  const { recordPageCreation, recordPagePending } = require('../../lib/page-ownership-records.js');
+  const { recordPageCreation, recordPagePending } = require('../../host/page-ownership-records.js');
   base().setup({ runDir, environment });
   const ws = path.join(runDir, 'app', '.maker-workspace');
   recordPageCreation(ws, APP, 'overview', PAGE, PAGE_NAME, environment);
@@ -110,7 +110,7 @@ function scenario(point, { ownerAlive = false } = {}) {
         if (shared.state.gone.has(APP_ROW) && shared.state.gone.has(PAGE_ROW)) shared.stop();
         return read(...args);
       };
-      const local = require(plugin('scripts/lib/page-ownership-records.js'));
+      const local = require(plugin('scripts/host/page-ownership-records.js'));
       local.readPageOwnership = atScan(local.readPageOwnership);
       const host = require(plugin('scripts/host/teardown-records.js'));
       const readers = host.teardownPageReaders;

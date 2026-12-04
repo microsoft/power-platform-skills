@@ -3,7 +3,7 @@
 // `rowProtocol`), its request boundary (host/managed-create-transport.js) and its lifecycle (host/managed-create-context.js):
 // one Custom API with one request parameter, every id a fixed GUID, every hash a fixed digit run.
 const { openManagedBindings } = require('../../host/managed-bindings.js');
-const { environmentFingerprint } = require('../../lib/page-ownership-records.js');
+const { environmentFingerprint } = require('../../host/page-ownership-records.js');
 const { apiPath } = require('../../host/workflow-effect-context.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

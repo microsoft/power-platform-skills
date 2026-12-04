@@ -32,7 +32,7 @@ const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
 const { isTransientHalt } = require('../build-model-app.js');
 const { sha256 } = require('../../engine/support/hash.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
 const { dashboardNameKey } = require('../host/app-spec.js');
 const { leaveLocksOfKilledBuild } = require('./helpers/killed-build-locks.js');
 

@@ -196,7 +196,7 @@ test('the Node leases and stores are the library bindings\' own, one instance pe
   assert.equal(a.leases.acquirePages, lease.acquireAppPagesLease);
   assert.equal(a.leases.isBuildActive, lease.isBuildLeaseActive);
   assert.equal(a.leases.workspaceOf, lease.applyWorkspaceOf);
-  assert.equal(a.stores.pageOwnership, require('../lib/page-ownership-records.js'));
+  assert.equal(a.stores.pageOwnership, require('../host/page-ownership-records.js'));
   assert.equal(a.stores.pagePublish, require('../host/page-publish-records.js'));
   assert.equal(a.stores.webResources, require('../host/web-resource-records.js'));
   assert.equal(a.stores.dashboardCreations, require('../host/dashboard-creation-records.js'));

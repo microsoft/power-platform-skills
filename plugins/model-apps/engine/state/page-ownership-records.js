@@ -8,7 +8,7 @@ const FINGERPRINT = /^[0-9a-f]{64}$/;
 const nonempty = (s) => typeof s === 'string' && s.trim().length > 0;
 
 // The records' logic over the workspace's files (`files`), the host's URL parser (`url`), its token scrub (`redact.text`: every text is scrubbed
-// before ANY store sees it, so every store keeps the same bytes) and its SHA-256 (`hash`, optional: hashing.js); scripts/lib/page-ownership-records.js binds it to Node.
+// before ANY store sees it, so every store keeps the same bytes) and its SHA-256 (`hash`, optional: hashing.js); scripts/host/page-ownership-records.js binds it to Node.
 function createPageOwnershipRecords(ports) {
   const { files, url: urls, redact } = ports;
   const sha256 = sha256Of(ports);

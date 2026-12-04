@@ -30,7 +30,7 @@ const { execFile } = require('node:child_process');
 const { createLifecycleOrg } = require('./fake-lifecycle-org.js');
 const { createLifecycleHarness, kitchenSinkSpec, appUniqueName } = require('./lifecycle-harness.js');
 const { installFakePac, envWithOnlyOnPath } = require('./fake-pac.js');
-const pages = require('../../lib/page-ownership-records.js');
+const pages = require('../../host/page-ownership-records.js');
 const { install } = require('./stub-listing.js');
 
 const { ORG, TOKEN, requestRecord, bytesRecord, filesOf, assertConsistent, restartGuids, serve, normalizer, socketRecord } = download;

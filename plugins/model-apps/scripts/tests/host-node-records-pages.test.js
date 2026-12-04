@@ -28,7 +28,7 @@ const { acquireAppPagesLease, withAppBuildLease, buildLockName, canonicalPagesLo
 const store = require('../host/apply-snapshot-store.js');
 const { LEASE_FILE } = store;
 const { ownerStamp } = require('../host/process-owner.js');
-const { readPageOwnership, readPendingCreations } = require('../lib/page-ownership-records.js');
+const { readPageOwnership, readPendingCreations } = require('../host/page-ownership-records.js');
 const { readPublishedPages } = require('../host/page-publish-records.js');
 const { readBaseline } = require('../host/deployed-baseline.js');
 const { createNodeRecords } = require('../host/node/records.js');

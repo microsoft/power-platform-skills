@@ -25,7 +25,7 @@ const { processSocket } = require('./host/node-transport.js');
 const { openStandaloneManagedFence, rereadManagedFence } = lazyFunctions(() => require('./host/managed-standalone-fence.js'));
 const { parseArgs, validateFlags, readJsonArg, emitResult } = require('./lib/dataverse-auth.js');
 const snapStore = require('./host/apply-snapshot-store.js');
-const { checkPageOwnershipClearable } = require('./lib/page-ownership-records.js');
+const { checkPageOwnershipClearable } = require('./host/page-ownership-records.js');
 const { makeTempWorkspace, sdkWorkspace } = require('./host/temp-workspace.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { withAppBuildLease } = require('./host/app-operation-lease.js');

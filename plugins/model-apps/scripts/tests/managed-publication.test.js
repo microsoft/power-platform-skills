@@ -18,7 +18,7 @@ const { readSystemFormPublication, readSystemFormLayers, readSystemFormRootPrese
 const { publishTablesXml } = require('../../engine/managed/table-publish.js');
 const { createWorkflowEffectGate, requestBodySha256 } = require('../host/workflow-effect-context.js');
 const { postPublishXml } = require('../../engine/codec/publish-xml.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

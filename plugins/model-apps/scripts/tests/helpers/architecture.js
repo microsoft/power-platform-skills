@@ -1195,7 +1195,7 @@ function nodePortsFactoryShape(pluginRoot) {
 }
 
 // The engine tests allowed by name, while the fold is relaxed, to reach the Node ports through a shared test helper and a
-// split binding (a helper recording page ownership through scripts/lib/page-ownership-records.js, which takes its ports from
+// split binding (a helper recording page ownership through scripts/host/page-ownership-records.js, which takes its ports from
 // scripts/host/node/ports.js). It is EMPTY: no engine test reaches the Node ports through a test helper any more, and the cases
 // that drive the managed binding store moved beside it under scripts/tests. (This list measures that route only: an engine test
 // that requires a scripts/lib module directly, such as engine/tests/ownership-records.test.js, is outside what it counts.) Shrink-only: a file or helper not listed is reported, an entry whose
@@ -1206,7 +1206,7 @@ const HOST_NODE_FOLD_ALLOWED = Object.freeze([
 ].map(([file, helpers]) => Object.freeze({
   file,
   helpers: Object.freeze(helpers.map((h) => `scripts/tests/helpers/${h}`)),
-  binding: 'scripts/lib/page-ownership-records.js',
+  binding: 'scripts/host/page-ownership-records.js',
 })));
 // The splits recorded beside a plugin tree (its own scripts/tests/fold-moves/), so a fixture tree is read with its own records.
 const splitsOf = (root) => fold.readSplits(path.join(root, 'scripts', 'tests', 'fold-moves'));

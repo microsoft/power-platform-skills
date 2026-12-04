@@ -19,7 +19,7 @@ const { createManagedWire, sdkOver, ORIGIN } = require('./helpers/managed-wire.j
 const { openManagedContext } = require('../host/managed-bindings.js');
 const { publishManagedScope } = require('../host/managed-feature-contract.js');
 const { createPublicationBarrier, describeWithheld } = require('../host/publication-barrier.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
 const D = require('./helpers/gate-pairs-dispatch.js');
 const S = require('./helpers/request-scope-scenarios.js');
 

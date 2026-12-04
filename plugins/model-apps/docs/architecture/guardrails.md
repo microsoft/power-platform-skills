@@ -1205,7 +1205,7 @@ stops naming every view it cannot vouch for.
 Closed earlier, each by a test in the same file that runs on the vendored bundle: the limiter reports a final outcome in
 flight over a first-in-time failure that would run the attempt again (`engine/support/map-limit.js`); a failed app-pin
 repair answers the repair push's final error; a page create answered final keeps that verdict in its pending record
-(`final: true`, `scripts/lib/page-ownership-records.js` `recordPageVerdict`), so no later build sends it again — the
+(`final: true`, `scripts/host/page-ownership-records.js` `recordPageVerdict`), so no later build sends it again — the
 page backend refuses a resumed create that carries it (`GENPAGE_CREATE_FINAL`) until the page is reviewed and the
 record removed; a form or view create answered final holds its table on the invocation's publication barrier before
 the attempt's error is chosen, so neither the halt's settle nor a later attempt publishes that table; and the default

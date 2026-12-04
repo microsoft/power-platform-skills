@@ -7125,7 +7125,7 @@ test('pages: crash-after-create convergence — a manifest id in EXISTENCE but N
   const appUnique = appUniqueName(spec);
   const appDir = stagePages(spec.pages);
   const workspaceDir = path.join(appDir, '.maker-workspace');
-  require('../lib/page-ownership-records.js').recordPageCreation(workspaceDir, appUnique, 'overview', GP_O, 'Overview', 'https://x');
+  require('../host/page-ownership-records.js').recordPageCreation(workspaceDir, appUnique, 'overview', GP_O, 'Overview', 'https://x');
   try {
     const existing = Buffer.from(JSON.stringify({ schemaVersion: 1, pages: [{ key: 'overview', name: 'Overview', pageId: GP_O }] }), 'utf8').toString('base64');
     // EXISTENCE has GP_O (created + manifested); the SITEMAP is empty (the finalizer died before the subarea).

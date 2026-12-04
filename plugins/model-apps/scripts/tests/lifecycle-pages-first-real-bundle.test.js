@@ -26,7 +26,7 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, seedForeignWork, diffContents } = require('./helpers/lifecycle-harness.js');
-const { readPageOwnership } = require('../lib/page-ownership-records.js');
+const { readPageOwnership } = require('../host/page-ownership-records.js');
 
 const APP_UNIQUE = 'contoso_pagesfirst';
 const PAGE_NAME = 'Kitchen Page';

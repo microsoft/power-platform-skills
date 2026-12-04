@@ -1,5 +1,5 @@
 'use strict';
-// The names of the page-ownership records a build keeps in its workspace (scripts/lib/page-ownership-records.js writes them; the
+// The names of the page-ownership records a build keeps in its workspace (scripts/host/page-ownership-records.js writes them; the
 // engine's reader is features/pages/ownership-records.js): the one prefix they share, the grammar of a record's name, and the most
 // names one listing of the prefix may answer. The engine's read-only records view (native-views.js) admits exactly these names.
 //   page-ownership.<created|teardown|pending>.<64 lower-case hex>.json

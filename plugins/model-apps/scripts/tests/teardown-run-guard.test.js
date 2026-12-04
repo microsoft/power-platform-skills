@@ -14,7 +14,7 @@ const path = require('node:path');
 const { planTeardown, runTeardown, KIND_HANDLERS } = require('../host/sdk-teardown.js');
 const runGuard = require('../../engine/teardown/run-guard.js');
 const { CAUSES } = require('../../engine/teardown/delete-outcomes.js');
-const records = require('../lib/page-ownership-records.js');
+const records = require('../host/page-ownership-records.js');
 const { widgetSpec, APP, widgetWorld, ENV } = require('./helpers/teardown-world.js');
 const { unguardedEffects, missingEffectModules, RUNNERS } = require('./helpers/teardown-effects.js');
 

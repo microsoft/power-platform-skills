@@ -237,7 +237,7 @@ test('sameFileVersions: only the very same rows with the very same versions are 
 
 test('the page-ownership readers do not see it: a record of what was published is not a receipt, and blocks nothing', (t) => {
   const dir = workspace(t);
-  const { readPageOwnership, checkPageOwnershipClearable } = require('../lib/page-ownership-records.js');
+  const { readPageOwnership, checkPageOwnershipClearable } = require('../host/page-ownership-records.js');
   writePublishedPages(dir, APP, ENV, new Map([[ONE, entry(HASH_A)]]));
   assert.deepStrictEqual(readPageOwnership(dir, APP, ENV), { created: [], teardown: [] });
   assert.deepStrictEqual(checkPageOwnershipClearable(dir), { ok: true }, 'it keeps --clear-workspace from clearing nothing');

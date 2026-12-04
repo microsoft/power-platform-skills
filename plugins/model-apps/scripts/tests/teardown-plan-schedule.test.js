@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { runTeardown } = require('../host/sdk-teardown.js');
-const { recordPageCreation } = require('../lib/page-ownership-records.js');
+const { recordPageCreation } = require('../host/page-ownership-records.js');
 const { isFormScan, noFormRows } = require('./helpers/form-scan.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

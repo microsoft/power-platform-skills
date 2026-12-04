@@ -13,7 +13,7 @@ const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
 const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { storeFileName } = require('../host/managed-bindings.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
 const node = require('../host/build-writer/binding-groups.js');
 const { MANAGED_BINDINGS_STORE_METHODS } = require('../../engine/ports/managed-bindings-store.js');
 

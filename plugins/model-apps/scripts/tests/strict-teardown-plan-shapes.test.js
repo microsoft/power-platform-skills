@@ -20,7 +20,7 @@ const { hostAnswering } = require('./helpers/app-read-replay.js');
 const { ORG } = require('./helpers/teardown-plan-oracle.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { cliEmit } = require('../teardown-model-app.js');
-const writers = require('../lib/page-ownership-records.js');
+const writers = require('../host/page-ownership-records.js');
 
 const ROOT = makeTempDir('strict-teardown-plan-shapes-');
 test.after(() => { disposeSdkRealm(); fs.rmSync(ROOT, { recursive: true, force: true }); });

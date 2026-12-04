@@ -11,7 +11,7 @@ const { shortRenameWait } = require('./helpers/short-rename-wait.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 const { withPageType } = require('./helpers/page-component-type.js');
 const { isFormScan, noFormRows } = require('./helpers/form-scan.js');
-const { recordPageCreation, readPageOwnership, recordPagePending, readPendingCreations, checkPageOwnershipClearable, recordPageTeardown } = require('../lib/page-ownership-records.js');
+const { recordPageCreation, readPageOwnership, recordPagePending, readPendingCreations, checkPageOwnershipClearable, recordPageTeardown } = require('../host/page-ownership-records.js');
 const { sha256 } = require('../../engine/support/hash.js');
 
 // What the page backend was asked to write: a build that must not touch a page leaves this empty.
@@ -355,7 +355,7 @@ test('an environment A receipt cannot authorize or be consumed by teardown in B'
 test('confirmed absence in B leaves A creation and pending teardown records intact', async () => {
   const workspaceDir = workspace();
   recordPageCreation(workspaceDir, 'contoso_pages', 'overview', OWN, 'Overview', ENV);
-  require('../lib/page-ownership-records.js').recordPageTeardown(workspaceDir, 'contoso_pages', [{ id: OWN, key: 'overview', name: 'Overview' }], ENV);
+  require('../host/page-ownership-records.js').recordPageTeardown(workspaceDir, 'contoso_pages', [{ id: OWN, key: 'overview', name: 'Overview' }], ENV);
   const before = new Map(fs.readdirSync(workspaceDir).map((f) => [f, fs.readFileSync(path.join(workspaceDir, f), 'utf8')]));
   const { sdk, state } = sdkForPages({ candidates: manifest(OWN).pages, membership: [], rows: [] });
   await runTeardown(spec(), { apply: true, workspaceDir, env: OTHER_ENV }, { sdk });

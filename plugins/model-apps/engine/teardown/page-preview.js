@@ -6,7 +6,7 @@
 //   dryRunFormBlockers      the pages a form embeds, which the apply would refuse to delete, read with the caller's form scan
 //   previewLines            the preview's lines and errors
 // The page-ownership records are the caller's: `readers.ownership()` answers { created, teardown } and `readers.pendingCreations()` a Map of
-// key -> pending entries (scripts/lib/page-ownership-records.js says what each record is), each at once or as a promise. The command line reads them
+// key -> pending entries (scripts/host/page-ownership-records.js says what each record is), each at once or as a promise. The command line reads them
 // from the disk at once; the engine reads them through a read-only records view (features/pages/ownership-records.js).
 const { errMsg } = require('../support/err-msg.js');
 const { isThenable } = require('../support/thenable.js');

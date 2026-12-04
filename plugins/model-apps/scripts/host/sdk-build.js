@@ -89,7 +89,7 @@ const { reportToStderr } = require('./keep-primary.js');
 const appOperationLease = require('./app-operation-lease.js');
 // Loaded with the facade, as the parts that read them used to load them: a plan makes the writer ports, and a store first loaded there would be
 // one more module the operation runs (op-closure.test.js).
-const pageOwnershipRecords = require('../lib/page-ownership-records.js');
+const pageOwnershipRecords = require('./page-ownership-records.js');
 const pagePublishRecords = require('./page-publish-records.js');
 const webResourceRecords = require('./web-resource-records.js');
 const dashboardCreationRecords = require('./dashboard-creation-records.js');

@@ -8,8 +8,8 @@
 // gateRequest() that is handed no transport, as it was). Each barrier they make has its own create-pin and withhold-all screens.
 // What the barrier does, and why, is said there.
 const { makePublicationBarriers, describeWithheld, describeWithheldApp, READER_FAULTS } = require('../../engine/gates/publication-barrier.js');
-const pinScreenPorts = require('../lib/publication-pin-screen-ports.js');
-const withholdAllPorts = require('../lib/withhold-all-batch-ports.js');
+const pinScreenPorts = require('./publication-pin-screen-ports.js');
+const withholdAllPorts = require('./withhold-all-batch-ports.js');
 
 // A byte reader that throws (only for a value that is no plain body on Node), or a request whose own `body` property throws, is
 // read as a body that could not be read where the barrier read it so before its fold: the hold's 409 and a refused permit

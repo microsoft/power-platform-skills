@@ -34,7 +34,7 @@ const { readerFor, isolatedReaderFor } = require('../verify-model-app.js');
 const { verifySpec } = require('../host/verify-spec.js');
 const { readVerifyManifest } = require('../host/declared-form-io.js');
 const { storeFileName } = require('../host/managed-bindings.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
 
 const SOLUTION = 'BR';
 const APP = 'new_brapp';

@@ -482,7 +482,7 @@ function loadTeardownCli({
         },
       };
     }
-    if (id === './lib/page-ownership-records.js') {
+    if (id === './host/page-ownership-records.js') {
       return { checkPageOwnershipClearable: () => ({ ok: true }) };
     }
     if (id === './lib/sdk-http-client.js') {

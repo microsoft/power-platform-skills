@@ -1,7 +1,7 @@
 'use strict';
 // The page-ownership records a build leaves in its workspace, read through a READ-ONLY records view (engine/ports/records-reader.js),
 // for the engine's teardown preview (engine/teardown/page-preview.js `readers`). The grammar and the identity of a record are the
-// command line's (scripts/lib/page-ownership-records.js, which writes them): this module never writes one.
+// command line's (scripts/host/page-ownership-records.js, which writes them): this module never writes one.
 //
 // A record, one file each, named by what it identifies:
 //   page-ownership.<kind>.<sha256 of JSON [fingerprint, app, key, pageId(, name, sourceSha256 when pending)]>.json
@@ -55,7 +55,7 @@ function environmentFingerprint(origin) {
   return sha256Hex(origin.toLowerCase());
 }
 
-// The command line's record check, field for field (scripts/lib/page-ownership-records.js validRecord): schema 2, the exact members,
+// The command line's record check, field for field (scripts/host/page-ownership-records.js validRecord): schema 2, the exact members,
 // a lower-case app, a lower-case page GUID, a name, a key (null only for a teardown record) and, pending, the source hash.
 function validRecord(r) {
   return !!r && typeof r === 'object' && !Array.isArray(r) && r.schemaVersion === 2 && typeof r.environmentFingerprint === 'string' && SHA256.test(r.environmentFingerprint)

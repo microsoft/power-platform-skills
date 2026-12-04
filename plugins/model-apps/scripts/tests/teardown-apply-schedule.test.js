@@ -10,7 +10,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { runTeardown, KIND_HANDLERS } = require('../host/sdk-teardown.js');
-const { recordPageCreation, recordPagePending } = require('../lib/page-ownership-records.js');
+const { recordPageCreation, recordPagePending } = require('../host/page-ownership-records.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { ENV, APP_UNIQUE, pageSpec, pageWorld, ticking } = require('./helpers/page-teardown-world.js');
 

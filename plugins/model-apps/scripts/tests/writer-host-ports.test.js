@@ -99,7 +99,7 @@ registerWriterFilesConformance('memory writer ports', async () => {
 registerManagedBindingsConformance('node writer ports', async () => {
   const root = makeTempDir('writer-bindings');
   const { storeFileName } = require('../host/managed-bindings.js');
-  const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+  const { environmentFingerprint } = require('../host/page-ownership-records.js');
   const fileOf = (s) => path.join(s.workspaceDir, storeFileName(environmentFingerprint(s.environment), s.appUniqueName, s.solutionUniqueName));
   let n = 0;
   return {

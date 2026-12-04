@@ -27,7 +27,7 @@ const { verifySpec } = require('../host/verify-spec.js');
 const { readSystemFormRootPresence } = require('../../engine/managed/systemform-published.js');
 const { readVerifyManifest } = require('../host/declared-form-io.js');
 const { storeFileName } = require('../host/managed-bindings.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
 const { ORIGIN, createManagedWire: createWire, clientOver, sdkOver } = require('./helpers/managed-wire.js');
 // These cases use the wire's default, the worst-case model of the window after a dashboard's create (helpers/managed-wire.js header;
 // blank published captions seen for a period on 9.2.26115.1): its identity and token are published, its captions read blank on the

@@ -5,8 +5,8 @@
 // whose every address and body went through the pin screen's before the barrier moved into the engine — so whichever of them a
 // process loads first makes them, at that moment, and the other takes the same ones. The module cache keeps them: nothing here
 // changes after load.
-const { urlPort } = require('../host/node/ports/url.js');
-const { hostBytesPort } = require('../host/node/ports/hostBytes.js');
+const { urlPort } = require('./node/ports/url.js');
+const { hostBytesPort } = require('./node/ports/hostBytes.js');
 
 // The parser an address is read with: Node's, and, for an address read with no base (the screen's pathnameOf, the publish
 // screen's classifier), the address's own text where Node's URL cannot parse it — a relative or malformed address — as the

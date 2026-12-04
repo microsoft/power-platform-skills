@@ -41,7 +41,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { lease, halt, errorOf, codesOf, H, APP, FP } = require('./helpers/bound-runner-lease.js');
 const { compileViewIntent } = require('../../engine/contract/view-reconcile.js');
 const G = require('./helpers/epoch-grant-lease.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
 const { configuration, configurationView, leaseCreates } = require('./helpers/plain-configuration-lease.js');
 const { standInTablePublication } = require('./helpers/stand-in-table-publication.js');
 

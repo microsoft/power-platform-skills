@@ -15,7 +15,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { openManagedContext, CODES } = require('../host/managed-bindings.js');
 const { runManagedFeature, createAttemptSendObserver } = require('../host/managed-feature-contract.js');
 const { createPublicationBarrier } = require('../host/publication-barrier.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
 const D = require('./helpers/gate-pairs-dispatch.js');
 const S = require('./helpers/request-scope-scenarios.js');
 
