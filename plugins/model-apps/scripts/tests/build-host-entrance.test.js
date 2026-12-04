@@ -1148,17 +1148,17 @@ test('on the engine route a sign-in check that could not reach the environment s
 });
 
 // The organization's languages as the command reads them (lib/dataverse-auth.js readProvisionedLanguages, logged as 'provisioned languages':
-// 1033 and 3082), and its own language (1033); the authoring language is resolved by the real resolver (lib/entity-provision.js
+// 1033 and 3082), and its own language (1033); the authoring language is resolved by the real resolver (host/entity-provision.js
 // resolveAuthoringLanguage), not the harness's double. The sign-in check is the one of signInOverRequest.
 function languagesOverRequest(log) {
   const auth = signInOverRequest(log, [])['./lib/dataverse-auth.js'];
   return {
     './lib/dataverse-auth.js': { ...auth, readOrgLanguageCode: async () => 1033, readProvisionedLanguages: async () => { log.push('provisioned languages'); return [1033, 3082]; } },
-    './lib/entity-provision.js': require('../host/entity-provision.js'),
+    './host/entity-provision.js': require('../host/entity-provision.js'),
   };
 }
 // The body's readers of the languages, as the body calls them with what it is handed (`provisionedLanguages`): the localized-label check
-// before anything is written (lib/entity-provision.js checkLocalizedLabelLanguages), and a dashboard write that adds a tile, which reads
+// before anything is written (host/entity-provision.js checkLocalizedLabelLanguages), and a dashboard write that adds a tile, which reads
 // them for its settle (lib/dashboard-reconcile.js tileCaptionLanguages).
 const languageReaders = (spec, tile) => async (o) => {
   await require('../host/entity-provision.js').checkLocalizedLabelLanguages(spec, o.provisionedLanguages);

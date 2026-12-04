@@ -37,7 +37,7 @@ the architecture ratchet tests are in [`architecture/`](architecture/README.md).
             │      │  provision-entities.js │                 │
             │      │ provision-solution.js  │                 │
             │      │  dataverse-request.js  │                 │
-            │      │  lib/entity-provision  │                 │
+            │      │  host/entity-provision │                 │
             │      │  engine provision-input│                 │
             │      └─────────────┬──────────┘                 │
             │                    │                            │

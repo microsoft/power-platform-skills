@@ -96,7 +96,7 @@ test('the floor never throws: a key, an entity or a column that is not what it s
 
 // A column is judged by the length the build creates it with, which is not always the length the spec writes. The build sends a column's
 // `maxLength` only when the column names its type Text (or Memo, which a key cannot hold) — maxLengthSent, the one rule what the build sends
-// (columnOptions, lib/entity-provision.js) and the floor both follow — so an auto-number column and a column that gives no type, which the build
+// (columnOptions, host/entity-provision.js) and the floor both follow — so an auto-number column and a column that gives no type, which the build
 // creates as text all the same, are the 100 characters the SDK gives a text column, whatever maxLength they carry. What the real bundle makes of
 // each column is pinned where it runs (table-columns-in-create.test.js).
 

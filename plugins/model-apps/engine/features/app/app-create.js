@@ -139,7 +139,7 @@ async function assertUniqueNameFree(sdk, uniqueName) {
 
 // The environment's base language: the one language it is certain to have provisioned. Its answer
 //   { "value": [ { "organizationid": "…", "languagecode": 1033 } ] }
-// is read as the build reads it (lib/entity-provision.js resolveLanguageCode); unlike the build, an answer that does not say stops the run
+// is read as the build reads it (host/entity-provision.js resolveLanguageCode); unlike the build, an answer that does not say stops the run
 // before any write, because falling back to 1033 would label the navigation in a language that may not exist there.
 async function readBaseLanguage(sdk) {
   const rows = await sdk.queryRecords('organization', { select: ['languagecode'], top: 1 });

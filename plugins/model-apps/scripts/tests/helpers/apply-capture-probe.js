@@ -22,7 +22,7 @@ const OBSERVED = Object.freeze([
   'lib/sdk-build.js',
   'host/node-transport.js',
   'lib/dataverse-auth.js',
-  'lib/entity-provision.js',
+  'host/entity-provision.js',
   'host/build-journal.js',
   'lib/publication-barrier.js',
   'lib/genpage-sdk.js',

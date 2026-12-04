@@ -5,7 +5,7 @@
 // From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { FORM_TYPE_CODE, labelText } = require('../../contract/app-spec.js');
 const { entityByLogical } = require('../../contract/_graph.js');
-// From the engine half directly: the library binding (lib/entity-provision.js) re-exports these unchanged and binds Node defaults only to
+// From the engine half directly: the library binding (host/entity-provision.js) re-exports these unchanged and binds Node defaults only to
 // the provisioning calls, which this module does not make.
 const { RESET_WORKSPACE, localizedLabelLcidsInSpec } = require('../../features/tables/entity-provision.js');
 const { hasLabelUses, viewsForLabels, makeChoiceReader, makeGlobalChoiceReader, resolveViewFilterLabels, checkViewFilterLabelsBeforeBuild, describeProblems } = require('../../features/tables/filter-labels.js');

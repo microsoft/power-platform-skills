@@ -148,7 +148,7 @@ function planFor(spec, opts) {
     // apply cannot disagree about it). The plan lists it
     // where a table the build creates has it; a table that already exists is not written to, and
     // its keys are made with the table — the same steps, in another place, so the count holds. The same goes for a key labelled in several
-    // languages that the environment made the name column too long to fit beside (keyMustWaitForShorterNameColumn, lib/entity-provision.js):
+    // languages that the environment made the name column too long to fit beside (keyMustWaitForShorterNameColumn, host/entity-provision.js):
     // only the environment can say, so the plan lists such a key with its table, and the apply makes it after the length step.
     for (const e of spec.entities) {
       for (const k of e.alternateKeys || []) {

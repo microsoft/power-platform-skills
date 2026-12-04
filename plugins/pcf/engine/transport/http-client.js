@@ -683,7 +683,7 @@ function createHttpClient(orgUrl, deps, options) {
   // flow), the re-send meets the row the first attempt already created or bumped, so the outcome
   // comes back as a definitive-looking 412 — a version conflict, or "already exists" — for a write
   // that succeeded. That is a spurious FAILURE, never a lost write, and it halts the build with the
-  // remedy for that code (`requireSuccessfulPush`, lib/entity-provision.js). Note "already exists" is
+  // remedy for that code (`requireSuccessfulPush`, host/entity-provision.js). Note "already exists" is
   // NOT cleared by simply re-running: the workspace keeps the copy it never recorded as pushed, which
   // is why that halt names a workspace reset. Without the retry the same commit would still fail (as
   // a bare 502), while an attempt that genuinely did not commit would no longer recover. So the

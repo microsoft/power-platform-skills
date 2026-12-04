@@ -136,7 +136,7 @@ const OUTCOME_UNKNOWN_CODES = Object.freeze(new Set(['UPSERT_OUTCOME_UNKNOWN', '
 
 // An error the plugin words around a failure of the service: `status` is the HTTP status the service answered, `words` its own words about it (the only text the decision reads of this
 // error), `cause` the failure itself. What the message quotes of the maker's is the plugin's, and does not decide.
-// `answered` is the OData `error` of the answer itself, for a failure of a request the plugin sent and read on its own (lib/entity-provision.js statusError): the answer
+// `answered` is the OData `error` of the answer itself, for a failure of a request the plugin sent and read on its own (host/entity-provision.js statusError): the answer
 //   { "error": { "code": "0x80044151", "message": "SQL timeout expired." } }
 // is recorded as its `code` and its `message` — the only two members the rule ever reads (answeredErrorOf, isDeadlockVictimAnswer), each kept only when it is a string — so the code decides here exactly as it
 // does for the same answer reaching the build as the SDK's ConnectionError, which keeps the body as its cause. An `answered` that is not an object (a string, a list) records nothing, and a code that is only
@@ -559,7 +559,7 @@ module.exports = {
   CUSTOMIZATION_LOCK_CODES, publishLockRefusalOf, lockRefusalText, withPublishAnswer,
   // The code of the build's stop before a default view whose copy names no table, and the error it stops with (the SDK's enrichDefaultViews, answered by sdk-build.js defaultViewStop).
   DEFAULT_VIEW_NO_TABLE_CODE, unsentDefaultView,
-  // Also the reader of an answer's code for lib/entity-provision.js, which recognises an "already exists" refusal by it (isAlreadyExists).
+  // Also the reader of an answer's code for host/entity-provision.js, which recognises an "already exists" refusal by it (isAlreadyExists).
   serviceCodeOf,
   // The readers of an SDK ConnectionError that transport/unanswered-create.js judges a create sent once by.
   isObject, isConnectionError, isTransportBlip, typedCode, answerOf,

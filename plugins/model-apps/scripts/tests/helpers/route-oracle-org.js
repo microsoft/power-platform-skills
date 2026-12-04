@@ -548,7 +548,7 @@ function priorStubs() {
   const lib = (name) => path.join(__dirname, '..', '..', 'lib', name);
   return {
     './lib/changed-only-flow.js': { ...require(lib('changed-only-flow.js')), resolveLiveIdentity: async () => null },
-    './lib/entity-provision.js': { ...require(lib('entity-provision.js')), resolveAuthoringLanguage: async () => 1033 },
+    './host/entity-provision.js': { ...require(path.join(__dirname, '..', '..', 'host', 'entity-provision.js')), resolveAuthoringLanguage: async () => 1033 },
     './lib/genpage-sdk.js': { ...require(lib('genpage-sdk.js')), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
     './lib/telemetry/skill-completed.js': { ...require(lib(path.join('telemetry', 'skill-completed.js'))), emitSkillCompleted: async () => {} },
   };

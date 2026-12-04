@@ -626,7 +626,7 @@ function loadBuild(argv, { requests = [], sdkTempDirs = [], answer = null } = {}
     env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
     requires: {
       './lib/dataverse-auth.js': { ...authCli.exports, preflightAuth: async () => ({ ok: true }) },
-      './lib/entity-provision.js': { resolveAuthoringLanguage: async () => 1033 },
+      './host/entity-provision.js': { resolveAuthoringLanguage: async () => 1033 },
       './lib/sdk-http-client.js': { createAzHttpClient: () => inertClient(requests), SQL_DEADLOCK_VICTIM: /Sql Number: 1205/ },
       './lib/maker-sdk.js': makerSdk,
       ...answered.host().modules,

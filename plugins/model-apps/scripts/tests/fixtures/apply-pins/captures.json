@@ -75,7 +75,7 @@
     1
    ],
    [
-    "lib/entity-provision.js#resolveAuthoringLanguage",
+    "host/entity-provision.js#resolveAuthoringLanguage",
     "import",
     "bare",
     1
@@ -291,7 +291,7 @@
     1
    ],
    [
-    "lib/entity-provision.js#entityHasLocalizedLabels",
+    "host/entity-provision.js#entityHasLocalizedLabels",
     "import",
     "bare",
     1
@@ -1126,7 +1126,7 @@
     1
    ],
    [
-    "lib/entity-provision.js#resolveAuthoringLanguage",
+    "host/entity-provision.js#resolveAuthoringLanguage",
     "import",
     "bare",
     1
@@ -1336,7 +1336,7 @@
     1
    ],
    [
-    "lib/entity-provision.js#entityHasLocalizedLabels",
+    "host/entity-provision.js#entityHasLocalizedLabels",
     "import",
     "bare",
     1
@@ -1919,7 +1919,7 @@
     1
    ],
    [
-    "lib/entity-provision.js#resolveAuthoringLanguage",
+    "host/entity-provision.js#resolveAuthoringLanguage",
     "import",
     "bare",
     1
@@ -2262,7 +2262,7 @@
     1
    ],
    [
-    "lib/entity-provision.js#resolveAuthoringLanguage",
+    "host/entity-provision.js#resolveAuthoringLanguage",
     "import",
     "bare",
     1
@@ -2923,7 +2923,7 @@
     1
    ],
    [
-    "lib/entity-provision.js#resolveAuthoringLanguage",
+    "host/entity-provision.js#resolveAuthoringLanguage",
     "import",
     "bare",
     1
@@ -3374,7 +3374,7 @@
     1
    ],
    [
-    "lib/entity-provision.js#resolveAuthoringLanguage",
+    "host/entity-provision.js#resolveAuthoringLanguage",
     "import",
     "bare",
     1
@@ -3975,7 +3975,7 @@
     1
    ],
    [
-    "lib/entity-provision.js#resolveAuthoringLanguage",
+    "host/entity-provision.js#resolveAuthoringLanguage",
     "import",
     "bare",
     1

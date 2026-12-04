@@ -9,7 +9,7 @@
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/behavior-format-date-time-attribute
 //
 // Why THIS read. `DateTimeBehavior` is a property of the derived DateTimeAttributeMetadata type, so it is not on the base Attributes
-// collection the build already reads (findExistingColumns in lib/entity-provision.js, which selects LogicalName and RequiredLevel).
+// collection the build already reads (findExistingColumns in host/entity-provision.js, which selects LogicalName and RequiredLevel).
 // Adding it there is not possible, and a broad metadata read before a labelled create is what strips every non-base-language label.
 // So this is one extra, typed, label-free GET per existing table that is about to receive a column, and nothing else:
 //   /EntityDefinitions(LogicalName='new_ticket')/Attributes/Microsoft.Dynamics.CRM.DateTimeAttributeMetadata

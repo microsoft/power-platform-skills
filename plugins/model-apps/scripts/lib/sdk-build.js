@@ -208,7 +208,7 @@ function nodeWriterPorts() {
     files: Object.freeze({ join: files.join, resolve: files.resolve, readBytes: files.readBytes, appSource: files.appSource, readText: files.readText }),
     diagnostics: Object.freeze({ line: reportToStderr }),
     // The table provisioning's waits for a table just made (engine/features/tables/entity-provision.js provisionDataModel): what the
-    // library binding (lib/entity-provision.js) hands it — Date.now, a plain setTimeout and Math.random — each looked up when called,
+    // library binding (host/entity-provision.js) hands it — Date.now, a plain setTimeout and Math.random — each looked up when called,
     // since the build's replay and frozen-clock helpers patch exactly these three after this module loads. Not `clock` and `entropy`:
     // the clock's sleep needs a cancel and re-arms until its own now() passes, which a frozen Date.now never lets happen, and taking the
     // jitter from `entropy` would draw from the crypto stream and shift every id and nonce after it.

@@ -353,7 +353,7 @@ function fail(code, message, detail) {
 function commandStateHalt(error, phase) {
   if (!(error instanceof CommandStateError)) return error;
   // Loaded only when a halt is made, so a dry run or a run that succeeds never loads them (the transport's halt and retry policy, which
-  // lib/entity-provision.js and host/retry-policy.js re-export as these very values).
+  // host/entity-provision.js and host/retry-policy.js re-export as these very values).
   const { BuildHalt } = require('../../transport/halt.js');
   const { RETRY } = require('../../transport/retry-policy.js');
   const halt = new BuildHalt(`${error.code}: ${error.message}`, { phase, code: error.code, recoverable: false, retry: RETRY.NEVER, cause: error });

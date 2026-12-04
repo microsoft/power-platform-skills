@@ -37,7 +37,7 @@ const RECORD = process.env.CONFIGURATION_FOLDB_CAPTURES_RECORD === '1';
 const LIBRARY = [
   'scripts/lib/configuration-create-bindings', 'scripts/lib/configuration-artifacts', 'scripts/lib/managed-create-context', 'scripts/lib/managed-bindings',
   'scripts/lib/configuration-transport', 'scripts/host/workspace-configuration-memory', 'scripts/lib/configuration-protected-sets',
-  'scripts/lib/configuration-create-plan', 'scripts/lib/configuration-create-state', 'scripts/lib/configuration-create-bridge', 'scripts/lib/entity-provision',
+  'scripts/lib/configuration-create-plan', 'scripts/lib/configuration-create-state', 'scripts/lib/configuration-create-bridge', 'scripts/host/entity-provision',
   'scripts/host/retry-policy', 'scripts/lib/configuration-body-creates', 'scripts/lib/configuration-create-recovery', 'scripts/host/page-bindings',
   'scripts/lib/declared-form-io', 'scripts/lib/managed-restore-report', 'scripts/host/app-spec',
   'engine/contract/declared-reconcile', 'engine/support/unsynced-edits', 'engine/managed/system-solutions', 'engine/contract/app-unique-name',

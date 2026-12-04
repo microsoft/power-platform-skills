@@ -76,7 +76,7 @@ function errorMessage(res) {
   return `HTTP ${res && res.status}`;
 }
 
-// A failed read is reported by value — `{ ok: false, status, error }`, `{ found: null, status, error }` — and the halt the relationship step raises around it (lib/entity-provision.js) hands the
+// A failed read is reported by value — `{ ok: false, status, error }`, `{ found: null, status, error }` — and the halt the relationship step raises around it (host/entity-provision.js) hands the
 // service's code to the build's retry, as the SDK's ConnectionError does (host/retry-policy.js, serviceFailure's `answered`). So the OData `error` of the answer rides along:
 //   HTTP 500  { "error": { "code": "0x80044151", "message": "SQL timeout expired." } }
 // on the result as `answered`, NOT enumerable, so a result prints, caches and compares as it did; only an `error` that is an object is one, and the rule reads nothing of it but its code and message.

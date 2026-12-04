@@ -197,7 +197,7 @@ async function readRelationships(sdk, logicals, publisherPrefix, warn, { prefixU
   // without its language, as before, so the text comparison alone decides, as before.
   const authoring = normalizeLanguageCode(languageCode);
   // What a rebuild writes on a lookup that sets no label, as { LCID: text } — the label the build sends (lookupLabelFor) in the language
-  // it sends it in (lib/entity-provision.js, relationships): a parent in the app gives its downloaded displayName, a map as it is and a
+  // it sends it in (host/entity-provision.js, relationships): a parent in the app gives its downloaded displayName, a map as it is and a
   // plain string in the authoring language (the language a rebuild of this spec resolves, labelFromDataverse); a stock parent gives the
   // label the build reads for it in that language (pickLabel, as engine/features/tables/lookup-labels.js makeTableLabelReader reads it), written in that
   // language — assuming, as the text comparison always has, that the target labels its stock tables as this environment does. Undefined

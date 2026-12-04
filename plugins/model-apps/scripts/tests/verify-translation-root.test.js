@@ -27,7 +27,7 @@ const EXPORT = /ExportTranslation/;
 // names no role, so it is noted where the root reaches the two SDK bases: each lease scope's `sdk` and `provisionSdk` are views the
 // root derives with `withTransport` (build-root-leases.js derive), and every request either view sends passes the transport the
 // wrapper is handed. `noting` hands each verb on as it is (looked up at call time) and notes it first, the way
-// lib/entity-provision.js countingWrites does: a plain object over the transport, so the SDK's own guard can wrap it.
+// host/entity-provision.js countingWrites does: a plain object over the transport, so the SDK's own guard can wrap it.
 const VERBS = ['get', 'post', 'patch', 'delete', 'put', 'postRaw', 'patchRaw'];
 const noting = (who, into) => (transport) => {
   const view = Object.create(transport);

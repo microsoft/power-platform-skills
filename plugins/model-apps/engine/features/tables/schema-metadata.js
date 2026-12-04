@@ -95,7 +95,7 @@ function alternateKeyMatches(keys, key) {
 
 // The key of `keys` — the `Keys` a read of the table answers, `[{ SchemaName, KeyAttributes }]` — that is over exactly the columns `key`
 // declares, whatever its name, or null. The platform allows one key per set of columns, so there is at most one; it is the key the platform
-// means when it refuses the create of `key` because a key with the selected attributes already exists (lib/entity-provision.js,
+// means when it refuses the create of `key` because a key with the selected attributes already exists (host/entity-provision.js,
 // KEY_OVER_SAME_COLUMNS).
 function alternateKeyOverColumns(keys, key) {
   const wanted = keyColumnSet(key.columns);

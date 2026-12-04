@@ -1,5 +1,5 @@
 'use strict';
-// The lag of a table the build has just created (lib/entity-provision.js, "The lag of a table this attempt just created").
+// The lag of a table the build has just created (host/entity-provision.js, "The lag of a table this attempt just created").
 //
 // Right after a table is created, a create of one of its columns — in the change set, or on its own — or the insert of one of its status reasons is
 // intermittently refused with HTTP 400 and a generic code (`0x80040216` "An unexpected error occurred.", `0x80090457` "Component of type Entity …

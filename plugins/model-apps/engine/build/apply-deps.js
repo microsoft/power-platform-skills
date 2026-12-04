@@ -99,7 +99,7 @@ async function withGenpage(keepPrimary, lease, wanted, disposed, fn, { handOver 
 // Whether a final halt's settlement has anything to send (build-model-app.js, the halt after the last attempt): an owed publish the
 // barrier let through (a target is `[type, id, names]`, lib/sdk-build.js settleOwedPublishes), the saved-layer reads that say what a
 // build that stopped before its publish phase still holds unpublished (`tables`, read only when there is a warning to say it with), or
-// a name column length no attempt tried (lib/entity-provision.js settleOwedLengths; a halt records a length debt only for a table
+// a name column length no attempt tried (host/entity-provision.js settleOwedLengths; a halt records a length debt only for a table
 // whose spec asks a length). Zero owed publishes is not nothing to send: the saved-layer reads are sent all the same.
 const owes = ({ owed, tables, lengths, warn }) => (Array.isArray(owed) && owed.some((t) => Array.isArray(t) && t[0] && t[1]))
   || (typeof warn === 'function' && Array.isArray(tables) && tables.length > 0)

@@ -8,7 +8,7 @@
 // build can come through: validateAppSpec (/app-builder) and the provision-entities input validator (/genpage and /app-builder). Teardown validates under the
 // structural profile and must keep accepting a spec an earlier release built from such a value, so that profile does not apply it.
 //
-// What else reads a column's `required` is held to the same set: the build (REQUIRED, lib/entity-provision.js), the plan document, the forms and the schema facts.
+// What else reads a column's `required` is held to the same set: the build (REQUIRED, host/entity-provision.js), the plan document, the forms and the schema facts.
 
 const { test } = require('node:test');
 const assert = require('node:assert');

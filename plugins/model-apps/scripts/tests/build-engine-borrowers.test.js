@@ -3,7 +3,7 @@
 // downloaded persona — share readers and projections with the build (the dashboard, form and role lookups, the view projection, the
 // business-rule and BPF filters, the BPF and persona-role mappings, mapLimit). They take them from the modules those live in, never
 // from lib/sdk-build.js: a reader that loads the build engine for a filter is tied to the whole build and sits in its require cycle.
-// verify-spec does not load the table provisioning (lib/entity-provision.js) either: the two answers it reads from there (whether a
+// verify-spec does not load the table provisioning (host/entity-provision.js) either: the two answers it reads from there (whether a
 // column's visualization is unsupported, and the language code) live in modules of their own.
 // Held by the require graph of helpers/architecture.js, where every require counts: one inside a function like one at the top of a
 // file, under any name, beside any other.

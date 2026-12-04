@@ -276,7 +276,7 @@ test('on the engine route the page placement\'s app write is checked by checkApp
       argv: ['--env', ENVIRONMENT, '--spec', '@app-spec.json', '--apply', '--non-interactive'],
       request,
       auth: { preflightAuth: async () => ({ ok: true }) },
-      requires: { './lib/entity-provision.js': { ...require('../host/entity-provision.js'), resolveAuthoringLanguage: async () => 1033 } },
+      requires: { './host/entity-provision.js': { ...require('../host/entity-provision.js'), resolveAuthoringLanguage: async () => 1033 } },
     });
   } finally {
     process.chdir(cwd);

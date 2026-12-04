@@ -465,7 +465,7 @@ test('judgeFailure: a SQL deadlock victim — the generic SQL error code and the
   assert.strictEqual(isTransientHalt(new Error(quoting(2627))), false, 'the words of an error with no status: a unique key that quotes the deadlock\'s number is not one');
 });
 
-// The build's engine reads some answers with requests of its own (lib/entity-provision.js: a column's length, which table answers to a name, the update of a column by its ids) and words the
+// The build's engine reads some answers with requests of its own (host/entity-provision.js: a column's length, which table answers to a name, the update of a column by its ids) and words the
 // failure itself (statusError, made by serviceFailure). The OData `error` of such an answer rides on that failure (`answered`), and the rule reads it as it reads the body the SDK's
 // ConnectionError keeps: its `code`, and — for a deadlock's signature — its own `message`; never the plugin's sentence around it, which quotes what the maker named, and never a code that is
 // merely MENTIONED. Raw, and as statusError words it:
