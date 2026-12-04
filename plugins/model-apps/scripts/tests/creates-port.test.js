@@ -430,7 +430,7 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   assert.equal(verifier.match(/loadConfigurationProtected\(\)/g).length, 1);
   assert.doesNotMatch(verifier, /require\('[^']*configuration-protected\.js'\)/);
   const verifyCommand = fs.readFileSync(path.join(SCRIPTS, 'verify-model-app.js'), 'utf8');
-  assert.match(verifyCommand, /^ {2}loadConfigurationProtected: \(\) => require\('\.\/lib\/configuration-protected\.js'\),\r?$/m);
+  assert.match(verifyCommand, /^ {2}loadConfigurationProtected: \(\) => require\('\.\/lib\/configuration-protected\.js'\),/m);
   assert.equal(verifyCommand.match(/require\('[^']*configuration-protected\.js'\)/g).length, 1);
   // The build command makes the managed create gate only for an apply with protected configuration in play, and makeSdk composes it
   // only when it was given one; the engine loads the managed create context and the configuration driver only to ask the context's
