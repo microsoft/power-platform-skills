@@ -203,6 +203,13 @@
       "fs",
       "path"
     ],
+    "scripts/host/page-operations-node.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/host/page-upload-node.js": [
+      "fs"
+    ],
     "scripts/host/plan-request.js": [
       "path"
     ],
@@ -882,6 +889,18 @@
     "scripts/host/node/workspace-upgrade.js": [
       "fs",
       "os"
+    ],
+    "scripts/host/page-operations-node.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/host/page-upload-node.js": [
+      "fs"
     ],
     "scripts/host/plan-request.js": [
       "child_process",

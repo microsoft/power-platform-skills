@@ -11,12 +11,12 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-642 stamped files; 488 older files carry no stamp yet.
+647 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 3 | 0 | 29 | 3 | 0 | 35 |
-| build | 120 | 35 | 8 | 18 | 23 | 204 |
+| build | 122 | 38 | 8 | 18 | 23 | 209 |
 | cli | 9 | 16 | 6 | 5 | 0 | 36 |
 | download | 19 | 8 | 0 | 3 | 3 | 33 |
 | engine-core | 60 | 10 | 4 | 1 | 7 | 82 |
@@ -98,7 +98,9 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build-producer-calls.test.js`
     - `scripts/tests/compat-push-result.test.js`
     - `scripts/tests/configuration-fold-bare-v8.test.js`
+    - `scripts/tests/configuration-foldb-bare-v8-faults.test.js`
     - `scripts/tests/configuration-foldb-bare-v8-mutants.test.js`
+    - `scripts/tests/configuration-foldb-bare-v8-recovery.test.js`
     - `scripts/tests/configuration-foldb-bare-v8.test.js`
     - `scripts/tests/configuration-foldb-host-ports.test.js`
     - `scripts/tests/configuration-host-ports.test.js`
@@ -151,8 +153,11 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/configuration-fold-faults.test.js`
     - `scripts/tests/configuration-fold-pins.test.js`
     - `scripts/tests/configuration-fold-runtime-faults.test.js`
+    - `scripts/tests/configuration-foldb-faults-400-401.test.js`
+    - `scripts/tests/configuration-foldb-faults-412-500.test.js`
     - `scripts/tests/configuration-foldb-faults.test.js`
     - `scripts/tests/configuration-foldb-pins.test.js`
+    - `scripts/tests/configuration-foldb-recovery-defer-500.test.js`
     - `scripts/tests/configuration-foldb-recovery.test.js`
     - `scripts/tests/configuration-recover-dispatch.test.js`
     - `scripts/tests/configuration-recovery-pins.test.js`

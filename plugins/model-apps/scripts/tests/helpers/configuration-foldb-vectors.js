@@ -6,9 +6,9 @@
 // "stable-v1"` makes them: each kind created, unchanged, updated, refused and adopted; a fault at each write in turn (an answer lost
 // after the org committed it, 401, 412, 429, 500, a reset connection) and the next build after it; the read-only recovery command after a fault at each
 // write of the default create writer; the receipt guards over each workspace those leave; and the restore of a download from the
-// binding store a protected build wrote. configuration-foldb-pins.test.js and configuration-foldb-faults.test.js compare these records
-// with the ones taken from the code before it moved into the engine; configuration-foldb-captures.test.js runs the same scenarios to
-// see which library functions they reach.
+// binding store a protected build wrote. configuration-foldb-pins.test.js, configuration-foldb-faults*.test.js and
+// configuration-foldb-recovery*.test.js compare these records with the ones taken from the code before it moved into the engine;
+// configuration-foldb-captures.test.js runs the same scenarios to see which library functions they reach.
 //
 // Records are made comparable across runs and platforms by helpers/configuration-fold-vectors.js caseNormaliser: ids become <g1>,
 // <g2>, ... in the order a case first meets them, clock times <time>, the case's temporary folders <tmp>, with forward slashes.
