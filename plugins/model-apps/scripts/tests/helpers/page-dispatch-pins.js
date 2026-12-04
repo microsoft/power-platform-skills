@@ -14,7 +14,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { APP_ID, APP_EXISTING_PAGE_ID } = require('./fake-genpage-server.js');
-const { runFolderNormaliser } = require('./run-folder.js');
+const { runFolderNormaliser, slashRunPaths, withoutUid, workspacesLeftIn } = require('./run-folder.js');
 
 const GOLDEN = path.resolve(__dirname, '..', 'golden', 'page-dispatch-pins.json');
 const CHILD = path.join(__dirname, 'page-dispatch-pin-child.js');
@@ -169,13 +169,16 @@ async function runCase(c, route, scratch) {
   const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
   const names = new Map();
   const fixed = new Set(FIXED);
-  const slashed = (text) => text.replace(/<RUN>(?:\\\\|\\|\/|[\w.@$-])*/g, (p) => p.replace(/\\\\|\\/g, '/'));
-  const norm = (text) => slashed(toRun(String(text))).replace(/(power-platform-skills-model-apps)-\d+/g, '$1').replace(/\r\n/g, '\n')
+  const norm = (text) => withoutUid(slashRunPaths(toRun(String(text)))).replace(/\r\n/g, '\n')
     .replace(GUID, (id) => (fixed.has(id.toLowerCase()) ? id : (names.has(id.toLowerCase()) || names.set(id.toLowerCase(), `<new-${names.size + 1}>`), names.get(id.toLowerCase()))));
   // An interrupt with no listener ends the process as the platform does: a SIGINT on POSIX, exit status 1 on Windows. Either is `interrupted`.
   const interrupted = c.sigintAtWrite && (run.signal === 'SIGINT' || (process.platform === 'win32' && run.status === 1 && !run.stdout));
   const result = resultOf(route, norm(run.stdout).trim());
-  const left = fs.existsSync(path.join(tmp, 'power-platform-skills-model-apps')) ? fs.readdirSync(path.join(tmp, 'power-platform-skills-model-apps')).length : 0;
+  // What the run left in the plugin's temp folder, found by its name on either platform: `power-platform-skills-model-apps-<uid>` on POSIX
+  // (helpers/run-folder.js). The count is the same on every platform: lib/temp-workspace.js removes a run's workspaces at its `exit` event,
+  // and the interrupt has no listener, so its default action ends the process with no `exit` event on POSIX (a SIGINT) and on Windows (the
+  // process is terminated, status 1) alike — each workspace the run made is left, for a later run's sweep.
+  const left = workspacesLeftIn(tmp);
   return {
     exit: interrupted ? 'interrupted' : run.signal ? `signal ${run.signal}` : run.status,
     result: typeof result === 'object' && result ? JSON.parse(steady(JSON.stringify(result))) : result,

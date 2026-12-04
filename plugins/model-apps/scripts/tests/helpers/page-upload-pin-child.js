@@ -35,7 +35,7 @@ const LOG = process.argv[3];
 const SCRIPTS = path.resolve(__dirname, '..', '..');
 const client = require(path.join(SCRIPTS, 'lib', 'sdk-http-client.js'));
 const { fakeWorld } = require('./fake-genpage-server.js');
-const { runFolderNormaliser } = require('./run-folder.js');
+const { runFolderNormaliser, runFolderRelative, slashRunPaths, withoutUid } = require('./run-folder.js');
 
 const trace = [];
 let phase = 'import';
@@ -56,8 +56,7 @@ const dashed = (h) => `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h
 const toRun = runFolderNormaliser(spec.root);
 // The plugin's temp folder carries `-<uid>` on POSIX (lib/temp-workspace.js); the name is the same without it on every platform.
 // A path under the run's folder is written with forward slashes, whatever the platform's separator (as it is and JSON-escaped).
-const slashed = (text) => text.replace(/<RUN>(?:\\\\|\\|\/|[\w.@$-])*/g, (p) => p.replace(/\\\\|\\/g, '/'));
-const norm = (text) => slashed(toRun(String(text))).replace(/(power-platform-skills-model-apps)-\d+/g, '$1')
+const norm = (text) => withoutUid(slashRunPaths(toRun(String(text))))
   .replace(GUID, nameOf).replace(/(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])/gi, (hex) => nameOf(dashed(hex)));
 const bodyText = (body) => (body === undefined ? '' : Buffer.isBuffer(body) ? body.toString('utf8') : typeof body === 'string' ? body : JSON.stringify(body));
 const hashOf = (text) => (text ? `${crypto.createHash('sha256').update(text).digest('hex').slice(0, 16)}:${Buffer.byteLength(text)}` : '');
@@ -125,9 +124,10 @@ instrument('lib/telemetry/skill-completed.js', ['emitSkillCompleted'], { record:
 const base = require(path.join(SCRIPTS, 'lib', 'genpage-base.js'));
 instrument('lib/genpage-base.js', Object.keys(base).filter((k) => typeof base[k] === 'function').sort());
 
-// fs reads of the case's own files: the getter is not replaced (every module in the process reads fs), the call is.
-const WORK = [spec.root, (() => { try { return fs.realpathSync.native(spec.root); } catch { return spec.root; } })()];
-const inCase = (p) => typeof p === 'string' && WORK.some((w) => path.resolve(p).toLowerCase().startsWith(w.toLowerCase()));
+// fs reads of the case's own files: the getter is not replaced (every module in the process reads fs), the call is. A path is recorded
+// relative to the case's folder in the spelling the script named it by — the folder as made or its real path (a short name, a link) — so
+// that what is recorded does not depend on how the machine spells its temp folder (helpers/run-folder.js).
+const inCaseAs = runFolderRelative(spec.root);
 // A call from Node's own code is that primitive's work, not the script's, and differs between Node versions (fs.rmSync of a lock file
 // calls the exported fs.lstatSync as fs.lstatSync(p, options) on one version, lstatSync(p) on another, not at all on a third): only a
 // caller outside node: internals is recorded.
@@ -139,7 +139,8 @@ const fromNodeInternals = () => {
 for (const name of ['readFileSync', 'lstatSync']) {
   const orig = fs[name];
   fs[name] = function recordedFs(...args) {
-    if (inCase(args[0]) && !fromNodeInternals()) trace.push(['file', `fs:${name}`, phase === 'import' ? 'import' : 'run', receiverOf(this, fs), args.length, norm(path.relative(spec.root, path.resolve(args[0])).split(path.sep).join('/')).replace(/[0-9a-f]{64}/g, '<hash>')]);
+    const rel = inCaseAs(args[0]);
+    if (rel !== null && !fromNodeInternals()) trace.push(['file', `fs:${name}`, phase === 'import' ? 'import' : 'run', receiverOf(this, fs), args.length, norm(rel).replace(/[0-9a-f]{64}/g, '<hash>')]);
     return orig.apply(this, args);
   };
 }

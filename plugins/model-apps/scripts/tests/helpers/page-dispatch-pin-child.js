@@ -23,7 +23,7 @@ const LOG = process.argv[3];
 const SCRIPTS = path.resolve(__dirname, '..', '..');
 const client = require(path.join(SCRIPTS, 'lib', 'sdk-http-client.js'));
 const { fakeWorld } = require('./fake-genpage-server.js');
-const { runFolderNormaliser } = require('./run-folder.js');
+const { runFolderNormaliser, runFolderRelative, slashRunPaths, withoutUid } = require('./run-folder.js');
 
 const trace = [];
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
@@ -39,8 +39,7 @@ const dashed = (h) => `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h
 const toRun = runFolderNormaliser(spec.root);
 // The plugin's temp folder carries `-<uid>` on POSIX (lib/temp-workspace.js); a path under the run's folder is written with forward
 // slashes, whatever the platform's separator (as it is and JSON-escaped).
-const slashed = (text) => text.replace(/<RUN>(?:\\\\|\\|\/|[\w.@$-])*/g, (p) => p.replace(/\\\\|\\/g, '/'));
-const norm = (text) => slashed(toRun(String(text))).replace(/(power-platform-skills-model-apps)-\d+/g, '$1').replace(/\r\n/g, '\n')
+const norm = (text) => withoutUid(slashRunPaths(toRun(String(text)))).replace(/\r\n/g, '\n')
   .replace(GUID, nameOf).replace(/(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])/gi, (hex) => nameOf(dashed(hex)));
 const bodyText = (body) => (body === undefined ? '' : Buffer.isBuffer(body) ? body.toString('utf8') : typeof body === 'string' ? body : JSON.stringify(body));
 const hashOf = (text) => (text ? `${crypto.createHash('sha256').update(text).digest('hex').slice(0, 16)}:${Buffer.byteLength(text)}` : '');
@@ -70,13 +69,16 @@ for (const [name, fn] of Object.entries(world.http)) {
 client.createAzHttpClient = () => recorded;
 
 // ---- the file effects in the case's folder -----------------------------------------------------------------------------------------
-const WORK = [spec.root, (() => { try { return fs.realpathSync.native(spec.root); } catch { return spec.root; } })()];
-const inCase = (p) => typeof p === 'string' && WORK.some((w) => path.resolve(p).toLowerCase().startsWith(w.toLowerCase()));
+// A path is recorded relative to the case's folder in the spelling the run named it by — the folder as made or its real path (a short
+// name, a link) — so that what is recorded does not depend on how the machine spells its temp folder (helpers/run-folder.js).
+const inCaseAs = runFolderRelative(spec.root);
+const inCase = (p) => inCaseAs(p) !== null;
 const relOf = (p) => {
-  const abs = path.resolve(p);
-  const base = WORK.find((w) => abs.toLowerCase().startsWith(w.toLowerCase()));
+  const rel = inCaseAs(p);
+  // The second path of a rename, a link or a copy can be outside the case: its place is all that is recorded of it.
+  if (rel === null) return '<outside the case>';
   // A safe write's temporary sibling is named `.<name>.<pid>.<random hex>.tmp` (lib/safe-fs.js): the pid and the hex differ every run.
-  return norm(path.relative(base, abs).split(path.sep).join('/')).replace(/[0-9a-f]{64}/g, '<hash>').replace(/\.\d+\.[0-9a-f]{8}\.tmp$/, '.<pid>.<random>.tmp');
+  return norm(rel).replace(/[0-9a-f]{64}/g, '<hash>').replace(/\.\d+\.[0-9a-f]{8}\.tmp$/, '.<pid>.<random>.tmp');
 };
 const fromNodeInternals = () => {
   const frames = String(new Error().stack).split('\n');
