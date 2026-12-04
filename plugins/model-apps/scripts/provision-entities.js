@@ -26,7 +26,7 @@ const { makeWritesBlocking } = require('./lib/output-redaction.js');
 //   provision    — header-less; used for discovery reads (findTables/findColumns/
 //                  fetchEntityMetadata/queryRecords).
 async function makeSdk(env, input) {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('./lib/maker-sdk.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('./host/maker-sdk.js');
   const httpClient = createAzHttpClient(env, nodeTransport(env));
   const sdkTempDir = makeTempWorkspace('provision-');
   const provisionTempDir = makeTempWorkspace('provision-');

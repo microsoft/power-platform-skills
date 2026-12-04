@@ -12,7 +12,7 @@ const path = require('node:path');
 
 const { runTeardown, KIND_HANDLERS } = require('../host/sdk-teardown.js');
 const { teardownModelApp: engineTeardownModelApp } = require('../teardown-model-app.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

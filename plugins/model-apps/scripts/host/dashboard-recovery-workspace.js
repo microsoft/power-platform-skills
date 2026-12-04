@@ -18,7 +18,7 @@ const {
   retainedAdoption, unsentCopyMessage, requestRetainedDigest, requireRetainedPresent, unknownWriteMessage, unknownWrite, unknownWriteStop,
 } = createDashboardRecoveryWorkspace({
   scratch: { make: (prefix) => makeTempWorkspace(prefix), remove: (dir) => fs.rmSync(dir, { recursive: true, force: true }) },
-  makerSdk: { load: () => require('../lib/maker-sdk.js') },
+  makerSdk: { load: () => require('./maker-sdk.js') },
   flags: { authorizeFlag(...args) { return require('../lib/cli-failure.js').authorizeFlag(...args); } },
   reopen: { rateLimitedWords(...args) { return require('../../engine/features/dashboards/dashboard-create-reopen.js').rateLimitedWords(...args); } },
   facts: { dashboardCreateAcknowledged(...args) { return require('./managed-bindings.js').dashboardCreateAcknowledged(...args); } },

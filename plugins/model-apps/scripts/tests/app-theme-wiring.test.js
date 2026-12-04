@@ -174,7 +174,7 @@ test('a dry run lists the theme as one app step and applies nothing', async (t) 
 });
 
 test('the SDK factory guards theme reads only when asked (themeReads), innermost, and does not pass the option on', () => {
-  const { withVendoredCompiler } = require('../lib/maker-sdk.js');
+  const { withVendoredCompiler } = require('../host/maker-sdk.js');
   const { isThemeReadGuarded } = require('../host/app-theme-reads.js');
   const passed = [];
   const factory = withVendoredCompiler((options) => { passed.push(options); return {}; });

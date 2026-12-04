@@ -466,7 +466,7 @@ test('the error the client throws for a failed request carries Node\'s code besi
 // The client and the build's policy are written apart (the client is copied into the pcf plugin, which has no policy), so these hold them together for the code, as the test above holds the words: a failure either calls a blip is a blip for both.
 test('the client and host/retry-policy.js decide a failure alike by its code — with the words beside it, whatever they quote', () => {
   const { judgeFailure, TRANSPORT_CODES } = require('../host/retry-policy.js');
-  const { ConnectionError } = require('../lib/maker-sdk.js');
+  const { ConnectionError } = require('../host/maker-sdk.js');
   const { isTransientTransportFailure, TRANSIENT_TRANSPORT_CODES } = require('../lib/sdk-http-client.js');
   const url = 'https://org.crm.dynamics.com/api/data/v9.0/x';
   // What the SDK does with the error the client throws: a ConnectionError of status 0 that keeps it as its cause (cds-maker-sdk DataverseClient.send).

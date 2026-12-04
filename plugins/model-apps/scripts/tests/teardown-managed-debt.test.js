@@ -39,7 +39,7 @@ const { runEntry, TOKEN } = require('./helpers/reach-cli.js');
 const { engineRoute, removeAz } = require('./helpers/teardown-engine-route.js');
 const { seededNames, named } = require('./helpers/reach-ids.js');
 const { onRoute } = require('./helpers/guarded-route.js');
-const bundledSdk = require('../lib/maker-sdk.js');
+const bundledSdk = require('../host/maker-sdk.js');
 
 after(() => probe.restore());
 after(() => removeAz());
@@ -230,7 +230,7 @@ async function teardown(env, { sdk, requires = {} } = {}) {
     measured = await probe.measure(() => runEntry('teardown-model-app.js', {
       argv: ['--env', env.org.origin, '--spec', `@${env.specPath}`, '--apply', '--allow-destructive'],
       request,
-      requires: { ...(sdk ? { './lib/maker-sdk.js': sdk } : {}), ...requires, ...engine.requires },
+      requires: { ...(sdk ? { './host/maker-sdk.js': sdk } : {}), ...requires, ...engine.requires },
       enter: engine.enter,
     }));
   } finally {

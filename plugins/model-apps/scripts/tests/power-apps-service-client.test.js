@@ -373,7 +373,7 @@ test('a body nested deeper than any real answer is replaced rather than walked, 
 });
 
 test('the SDK\'s error built from such an answer holds no token: it prints the body\'s message, and the message has been cleaned', async () => {
-  const { ConnectionError } = require('../lib/maker-sdk.js');
+  const { ConnectionError } = require('../host/maker-sdk.js');
   const { client } = harness({ token: JWT, answer: { statusCode: 403, headers: {}, body: JSON.stringify({ error: { code: 'InvalidAuthenticationToken', message: `Authorization rejected: ${JWT}` } }) } });
   const answered = await client.get(BAP_URL);
   const error = new ConnectionError(BAP_URL, answered.status, answered.body.error.message, answered.body);

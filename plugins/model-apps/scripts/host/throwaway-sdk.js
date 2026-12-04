@@ -15,7 +15,7 @@ const lifecycle = require('../../engine/transport/throwaway-sdk.js');
 
 const NODE_PORTS = Object.freeze({
   scratch: scratchPort(),
-  loadMakerSdk: () => require('../lib/maker-sdk.js'),
+  loadMakerSdk: () => require('./maker-sdk.js'),
   createAzHttpClient,
 });
 

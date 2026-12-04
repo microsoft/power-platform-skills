@@ -1,6 +1,6 @@
 'use strict';
 // What every SDK this plugin makes is given on top of what its caller names: the decorations of one SDK session, with no host API.
-// The host (scripts/lib/maker-sdk.js on Node) injects what only it has — the error type, the compiler, the url port, the token redaction,
+// The host (scripts/host/maker-sdk.js on Node) injects what only it has — the error type, the compiler, the url port, the token redaction,
 // the lister of a workspace's leftover files, where a warning goes — and gets back `decorate(create)`: `create` with every decoration
 // applied, in the order below. Nothing here adds or changes a request; each decoration looks at one kind of request or write and leaves
 // every other one as it is.

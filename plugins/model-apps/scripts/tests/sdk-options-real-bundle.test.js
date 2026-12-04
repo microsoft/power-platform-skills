@@ -41,7 +41,7 @@ const { productionScripts, scriptLabel, withoutComments } = require('./helpers/p
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { seedForeignWork, FOREIGN } = require('./helpers/lifecycle-harness.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const makerSdk = require('../lib/maker-sdk.js');
+const makerSdk = require('../host/maker-sdk.js');
 
 const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 

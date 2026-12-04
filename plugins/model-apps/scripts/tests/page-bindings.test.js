@@ -1310,7 +1310,7 @@ test('a dry run whose read of the references fails says so, and halts nothing', 
 // step's requests go to the real maker-SDK bundle over the strict configuration org (tests/helpers/fake-config-org.js).
 const configurationRouted = (() => {
   const { createConfigOrg } = require('./helpers/fake-config-org.js');
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
   const { configurationSendOnce } = require('../lib/configuration-transport.js');
   const { createPassthroughCreates } = require('../host/creates-passthrough.js');
   const { attachConfigurationCreateBridge } = require('../host/configuration-create-writer.js');

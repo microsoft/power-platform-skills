@@ -61,7 +61,7 @@ test('loading every shipped library module and making each plugin\'s SDK loads t
     const child = `
       const fs = require('fs'); const path = require('path');
       const [modelApps, pcf, workspace] = process.argv.slice(1);
-      const libs = [path.join(modelApps, 'scripts', 'lib'), path.join(modelApps, 'engine'), path.join(pcf, 'scripts', 'lib')];
+      const libs = [path.join(modelApps, 'scripts', 'lib'), path.join(modelApps, 'scripts', 'host'), path.join(modelApps, 'engine'), path.join(pcf, 'scripts', 'lib')];
       const failed = []; let loaded = 0;
       const exit = process.exit; process.exit = (code) => { throw new Error('process.exit(' + code + ') while loading'); };
       const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) {
@@ -76,7 +76,7 @@ test('loading every shipped library module and making each plugin\'s SDK loads t
       const httpClient = { get: async () => ({ status: 200, headers: {}, body: { value: [] } }), post: async () => ({ status: 204, headers: {}, body: {} }),
         patch: async () => ({ status: 204, headers: {}, body: {} }), put: async () => ({ status: 204, headers: {}, body: {} }), delete: async () => ({ status: 204, headers: {}, body: {} }) };
       (async () => {
-        const { createMakerSdk, createNodeWorkspaceStorage } = require(path.join(modelApps, 'scripts', 'lib', 'maker-sdk.js'));
+        const { createMakerSdk, createNodeWorkspaceStorage } = require(path.join(modelApps, 'scripts', 'host', 'maker-sdk.js'));
         const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(workspace), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient });
         const pcfSdk = await require(path.join(pcf, 'scripts', 'lib', 'pcf-dataverse.js')).makePcfSdk('https://contoso.crm.dynamics.com', workspace, httpClient);
         if (sdk && typeof sdk.dispose === 'function') await sdk.dispose();

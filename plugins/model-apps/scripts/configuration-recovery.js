@@ -64,7 +64,7 @@ const azHttpClient = (origin) => require('./lib/sdk-http-client.js').createAzHtt
 // calls the rules directly, not the engine operation configuration.recover (scripts/modelapps.js serves that, over the host registered
 // here), so starting the command loads no more than it did.
 const host = recoveryHost({
-  fs, path, makerSdk: () => require('./lib/maker-sdk.js'), workspaceUpgrade: () => require('./host/node/workspace-upgrade.js'), azHttpClient,
+  fs, path, makerSdk: () => require('./host/maker-sdk.js'), workspaceUpgrade: () => require('./host/node/workspace-upgrade.js'), azHttpClient,
   readJsonArg, dataverseOrigin, migrateAppSpec, appUniqueName, withAppBuildLease, buildLockName,
   readOnlyHttpClient, isRestrictedSolution, A, B, P, S, R, createDeclarationsOf, legacyConfigurationArtifacts, checkLegacyConfigurationPair,
   isLegacyCopyRefusal, hasUnsyncedEdits, disposeSdk, KT, RECEIPT_KT, halt, DRAFT_TYPE_OF,

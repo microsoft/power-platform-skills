@@ -418,7 +418,7 @@ test('real transport: a failed fetch and an SDK finding reach the result as code
 // --- the dry run's own preview (host/sdk-build.js previewTargetOf): what the BUILD would push, not the live row as it stands ---
 
 async function dryRunPreview(e, s) {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
   const { runSdkBuild } = require('../host/sdk-build.js');
   const dir = makeTempDir('push-preview-build-');
   const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(path.join(dir, 'sdk')), instanceUrl: e.org.origin, httpClient: e.client, solutionUniqueName: s.solution.uniqueName, languageCode: 1033 });

@@ -11,7 +11,7 @@ const assert = require('node:assert/strict');
 require('../vendor/cds-maker-sdk.v2.node.cjs');
 const V2 = require('../vendor/cds-maker-sdk.v2.core.cjs');
 const { createPushResultAdapter } = require('../../engine/compat/push-result.js');
-const { ConnectionError } = require('../lib/maker-sdk.js');
+const { ConnectionError } = require('../host/maker-sdk.js');
 const { retryPolicyFor, RETRY } = require('../host/retry-policy.js');
 const { unansweredCreateHalt, lostViewAnswer, viewRerunHalt, requireSuccessfulPush, viewCreatesIn } = require('../host/push-outcome.js');
 

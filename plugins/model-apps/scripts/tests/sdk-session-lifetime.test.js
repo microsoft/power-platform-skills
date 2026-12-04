@@ -13,7 +13,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const bundle = require('../host/sdk-bundle.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const httpClient = {

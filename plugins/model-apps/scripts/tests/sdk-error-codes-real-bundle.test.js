@@ -50,7 +50,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { judgeFailure } = require('../host/retry-policy.js');
 const { writeOutcome } = require('../host/genpage-sdk.js');
-const { SdkError, ConnectionError } = require('../lib/maker-sdk.js');
+const { SdkError, ConnectionError } = require('../host/maker-sdk.js');
 
 const SCRIPTS = path.resolve(__dirname, '..');
 const BUNDLE = path.join(SCRIPTS, 'host', 'sdk-bundle.js');

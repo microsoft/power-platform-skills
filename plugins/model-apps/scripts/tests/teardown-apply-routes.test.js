@@ -27,7 +27,7 @@ const { seededNames, named } = require('./helpers/reach-ids.js');
 const { engineRoute, removeAz } = require('./helpers/teardown-engine-route.js');
 const { createNodeCancel } = require('../host/node/cancel.js');
 const realTempWorkspace = require('../host/temp-workspace.js');
-const realSdk = require('../lib/maker-sdk.js');
+const realSdk = require('../host/maker-sdk.js');
 const { withAppBuildLease } = require('../host/app-operation-lease.js');
 const snapStore = require('../host/apply-snapshot-store.js');
 const { getAuthToken } = require('../lib/dataverse-auth.js');
@@ -286,7 +286,7 @@ describe('teardown apply on the engine route: one owner from the client to the e
 
   test('a startup failure whose quiet clean-up also fails: the startup error alone is printed, exit 1', async () => {
     const failingStart = { ...realSdk, createMakerSdk: (o) => new Proxy(realSdk.createMakerSdk(o), { get: (sdk, key, receiver) => (key === 'initWorkspace' ? async () => { throw new Error('planted: the SDK could not start'); } : Reflect.get(sdk, key, receiver)) }) };
-    const engine = await withBusyFolders({ requires: { './lib/maker-sdk.js': failingStart } });
+    const engine = await withBusyFolders({ requires: { './host/maker-sdk.js': failingStart } });
     // printed from main(), not by the entry's failure handler: nothing is thrown
     assert.equal(engine.thrown, null);
     assert.equal(engine.exitCode, 1);
@@ -421,7 +421,7 @@ describe('the entry: main() is the engine route over the process socket, whateve
           argv: ['--env', env.org.origin, '--spec', `@${env.specPath}`, '--apply', '--allow-destructive'],
           request: trap('request'),
           auth: { getAuthToken: trap('token'), preflightAuth: trap('preflight') },
-          requires: { './lib/maker-sdk.js': { ...realSdk, createMakerSdk: trap('sdk') }, ...entered.requires },
+          requires: { './host/maker-sdk.js': { ...realSdk, createMakerSdk: trap('sdk') }, ...entered.requires },
           ...(entered.enter ? { enter: entered.enter } : {}),
         });
         assert.ok(run.thrown instanceof TypeError && REFUSED.test(run.thrown.message), String(run.thrown));
@@ -632,7 +632,7 @@ describe('the engine route keeps the run\'s first failure, and ends the run insi
       const busy = busyFolders();
       let run;
       try {
-        run = await teardownOn({ cancel: sticky.signal, around: sticky.around, requires: { './lib/maker-sdk.js': startingWith(thrown), './host/temp-workspace.js': busy.module } });
+        run = await teardownOn({ cancel: sticky.signal, around: sticky.around, requires: { './host/maker-sdk.js': startingWith(thrown), './host/temp-workspace.js': busy.module } });
       } finally {
         busy.remove();
       }
@@ -693,7 +693,7 @@ describe('the engine route\'s end is awaited under the lease while a request is 
     const detached = detachedCall('deleteWebResource', 1);
     let dir = null;
     const running = teardownOn({
-      requires: { './lib/maker-sdk.js': detached.module },
+      requires: { './host/maker-sdk.js': detached.module },
       around: (env, go) => { dir = env.workspaceDir; return go(); },
       answer: async (req, ask) => { if (isIconDelete(req)) { held += 1; await hold.opened; } if (isSolutionDelete(req)) solutionSent = true; return ask(); },
     });
@@ -719,7 +719,7 @@ describe('the engine route\'s end is awaited under the lease while a request is 
     const running = teardownOn({
       cancel: sticky.signal,
       around: sticky.around,
-      requires: { './lib/maker-sdk.js': detached.module },
+      requires: { './host/maker-sdk.js': detached.module },
       answer: async (req, ask) => { if (isIconDelete(req)) await hold.opened; return isSolutionDelete(req) ? BAD : ask(); },
     });
     const run = await running;
@@ -745,7 +745,7 @@ describe('the engine route\'s end is awaited under the lease while a request is 
     let dir = null;
     const run = await teardownOn({
       argv: ['--clear-workspace'],
-      requires: { './lib/maker-sdk.js': detached.module },
+      requires: { './host/maker-sdk.js': detached.module },
       // The icon's delete is never connected: it waits as a request whose TCP connect has not finished, nothing of it handed over.
       holdConnection: ({ method, path: at }) => (method === 'DELETE' && /\/webresourceset\(/.test(at) ? (asked.push(at), new Promise(() => {})) : null),
       around: (env, go) => { dir = env.workspaceDir; return go(); },
@@ -780,7 +780,7 @@ describe('the engine route\'s end is awaited under the lease while a request is 
       const detached = startLeavingAReadInFlight(reached.opened);
       let dir = null;
       const run = await teardownOn({
-        requires: { ...requires, './lib/maker-sdk.js': detached.module },
+        requires: { ...requires, './host/maker-sdk.js': detached.module },
         around: (env, go) => { dir = env.workspaceDir; return go(); },
         answer: async (req, ask) => { seen += 1; reached.open(); await hold.opened; return ask(); },
       });
@@ -805,7 +805,7 @@ describe('a run that threw, and whose end failed twice', () => {
     const run = await teardownOn({
       cancel: sticky.signal,
       around: sticky.around,
-      requires: { './host/apply-snapshot-store.js': store, './lib/maker-sdk.js': detached.module },
+      requires: { './host/apply-snapshot-store.js': store, './host/maker-sdk.js': detached.module },
       answer: async (req, ask) => { reached.open(); await hold.opened; return ask(); },
     });
     hold.open();
@@ -837,7 +837,7 @@ describe('the lease\'s take-over warning is said inside the engine route\'s held
     };
     const run = await teardownOn({
       cancel,
-      requires: { './lib/maker-sdk.js': detached.module, './host/teardown-apply-end.js': end },
+      requires: { './host/maker-sdk.js': detached.module, './host/teardown-apply-end.js': end },
       // A lock whose owner is gone: the lease takes it over, and says so.
       around: (env, go) => {
         seen.dir = env.workspaceDir;
@@ -904,7 +904,7 @@ describe('named cases', () => {
       },
       requires: {
         './host/teardown-apply.js': { openTeardownApply: denied('openTeardownApply') },
-        './lib/maker-sdk.js': { ...require('../lib/maker-sdk.js'), createMakerSdk: denied('createMakerSdk') },
+        './host/maker-sdk.js': { ...require('../host/maker-sdk.js'), createMakerSdk: denied('createMakerSdk') },
         './lib/sdk-http-client.js': { ...require('../lib/sdk-http-client.js'), createAzHttpClient: denied('createAzHttpClient') },
         './host/node-transport.js': { ...require('../host/node-transport.js'), nodeTransport: denied('nodeTransport') },
         './host/sdk-teardown.js': { ...require('../host/sdk-teardown.js'), runTeardown: denied('runTeardown') },
@@ -1075,7 +1075,7 @@ describe('the engine route\'s SDK over the root\'s frozen client', () => {
     }
     SpyProxy.revocable = (target, handler) => { seen.targets.push(target); return RealProxy.revocable(target, handler); };
     const run = await teardownOn({
-      requires: { './host/teardown-apply.js': host, './lib/maker-sdk.js': sdk },
+      requires: { './host/teardown-apply.js': host, './host/maker-sdk.js': sdk },
       answer: (req, ask) => { sent.push(req.method); return ask(); },
       around: async (_env, go) => { globalThis.Proxy = SpyProxy; try { return await go(); } finally { globalThis.Proxy = RealProxy; } },
     });

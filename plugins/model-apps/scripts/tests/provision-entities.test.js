@@ -344,7 +344,7 @@ function provisionHarness({ initThrows = null, constructThrows = null, provision
         return { env };
       },
     },
-    './lib/maker-sdk.js': {
+    './host/maker-sdk.js': {
       createNodeWorkspaceStorage: (root) => ({ root }),
       createMakerSdk: (opts) => {
         seen.envs.push(opts.instanceUrl);

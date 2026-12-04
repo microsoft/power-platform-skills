@@ -23,7 +23,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { seedForeignWork, FOREIGN } = require('./helpers/lifecycle-harness.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
 
 const PAGE_ID = '33333333-0000-4000-8000-000000000001';
 const SOURCE = "import * as React from 'react';\nexport default function WidgetPage() { return <div>Widgets</div>; }\n";

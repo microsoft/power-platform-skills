@@ -14,7 +14,7 @@ const { fork, spawn } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { runCommand } = require('./helpers/configuration-command.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
 const { keepSensitiveConfigurationInMemory } = require('../host/workspace-configuration-memory.js');
 const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
 // The SDK as an earlier plugin version made it: the bundle with no overlay, so its copies land on disk (as 2.26's verify left them).

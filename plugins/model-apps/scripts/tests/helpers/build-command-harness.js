@@ -57,7 +57,7 @@ function command(folder, { argv = [], apply = true, auth, language, makeSdk, ope
   const calls = [];
   const note = (what) => { calls.push(what); return held(); };
   const sdk = { initWorkspace: async () => {}, queryRecords: async () => [] };
-  // On the engine route the SDK is made by the engine host's bases part (host/build-root-bases.js), not by the command's './lib/maker-sdk.js':
+  // On the engine route the SDK is made by the engine host's bases part (host/build-root-bases.js), not by the command's './host/maker-sdk.js':
   // the host fixture names each preparation 'bases' as it starts, so the `sdk` double is called there and a throw from it is the bases' failure.
   // The host's root parts send on their own socket (helpers/engine-answer.js), answered by an empty environment of the stateful fake
   // (helpers/route-oracle-org.js makeOrg): the reads the root makes before the build body (the destructive-apply probe, the solution's
@@ -96,7 +96,7 @@ function command(folder, { argv = [], apply = true, auth, language, makeSdk, ope
       }),
       SQL_DEADLOCK_VICTIM: /Sql Number: 1205/,
     },
-    './lib/maker-sdk.js': {
+    './host/maker-sdk.js': {
       createNodeWorkspaceStorage: (dir) => ({ dir }),
       createMakerSdk: () => { note('sdk'); if (makeSdk) makeSdk(held); return sdk; },
     },

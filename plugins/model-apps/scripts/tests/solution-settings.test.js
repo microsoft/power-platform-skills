@@ -653,7 +653,7 @@ test('a secret with white space in it is found whatever white space the text hol
 });
 
 test('the status line the SDK writes is built from the error\'s own statusCode and url — never found by looking at how a text begins', () => {
-  const { ConnectionError } = require('../lib/maker-sdk.js');
+  const { ConnectionError } = require('../host/maker-sdk.js');
   const url = `${ENV}/api/data/v9.0/ImportSolution`;
   assert.strictEqual(ss.sdkLead(new ConnectionError(url, 400, 'bad')), `HTTP 400 from ${url}: `);
   assert.strictEqual(ss.sdkLead(new ConnectionError(url, 504, 'bad')), `HTTP 504 from ${url}: `);
@@ -1867,7 +1867,7 @@ test('a package that did not stage is NOT imported by pac: the failure is the SD
 // --- what an import's failure tells, and what it never does ----------------------------------------------------------------------------------
 
 // What the SDK throws for an answer that is not a success: a ConnectionError of the real bundle, naming the URL it reached.
-const { ConnectionError } = require('../lib/maker-sdk.js');
+const { ConnectionError } = require('../host/maker-sdk.js');
 const importFailureOf = (status, message, url = `${ENV}/api/data/v9.0/ImportSolution`) => new ConnectionError(url, status, message);
 // The SDK attaches the cleanup warnings of a failed staging to its error under a symbol (errors/index.ts withCleanupWarnings), where readCleanupWarnings finds them.
 const withWarnings = (error, warnings) => Object.defineProperty(error, Symbol.for('cds-maker-sdk.cleanupWarnings'), { value: warnings, enumerable: false });
@@ -3343,7 +3343,7 @@ async function runCli(argv, { readCleanupWarnings = () => undefined } = {}) {
         throw exit;
       },
     },
-    './lib/maker-sdk.js': { readCleanupWarnings },
+    './host/maker-sdk.js': { readCleanupWarnings },
     './host/sdk-first.js': { sdkFirst: async () => { throw new Error('unexpected SDK read'); } },
   };
   const cli = loadCli(SCRIPT, { requires, argv });

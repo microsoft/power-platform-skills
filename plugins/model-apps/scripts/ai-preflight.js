@@ -44,7 +44,7 @@ async function main() {
   let report;
   const workspace = sdkWorkspace(workspaceDir);
   try {
-    const { createMakerSdk, createNodeWorkspaceStorage } = require('./lib/maker-sdk.js');
+    const { createMakerSdk, createNodeWorkspaceStorage } = require('./host/maker-sdk.js');
     const httpClient = createAzHttpClient(env, nodeTransport(env));
     const sdk = workspace.holdSdk(createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(workspaceDir), instanceUrl: env, httpClient }));
     // Keep SDK construction inside the protected region too: a constructor failure happens after the

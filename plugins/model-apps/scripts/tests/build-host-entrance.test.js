@@ -43,10 +43,10 @@ test('a host that is not the frozen engine host by identity is refused at the en
 
 // The three modules a test replaces at the build's entry, each given as a getter that logs when the command requires it, into the same log as the
 // sign-in and language doubles: the order in which a maker's run loads them, and how often.
-const ENTRY_LOADED = ['./host/workspace-binding.js', './verify-model-app.js', './lib/maker-sdk.js'];
+const ENTRY_LOADED = ['./host/workspace-binding.js', './verify-model-app.js', './host/maker-sdk.js'];
 function tracedEntry(log, { failing } = {}) {
   const sdk = { initWorkspace: async () => {}, findArtifact: async () => null, queryRecords: async () => [] };
-  const stand = { './lib/maker-sdk.js': { createNodeWorkspaceStorage: (dir) => ({ dir }), createMakerSdk: () => { log.push('sdk'); return sdk; } } };
+  const stand = { './host/maker-sdk.js': { createNodeWorkspaceStorage: (dir) => ({ dir }), createMakerSdk: () => { log.push('sdk'); return sdk; } } };
   const modules = {};
   for (const id of ENTRY_LOADED) {
     Object.defineProperty(modules, id, { enumerable: true, get() {
@@ -65,7 +65,7 @@ test('the binding and verifier modules load once, with the command and before si
   assert.deepStrictEqual(await settle(run), { exitCode: 0 });
   // The legacy-copy check takes the maker SDK as it reaches it, after sign-in and the language read; the engine host makes the run's SDKs
   // over its own lease, so the entry's maker SDK constructs none.
-  assert.deepStrictEqual(log, [...ENTRY_LOADED.slice(0, 2).map((id) => `load ${id}`), 'auth', 'language', 'load ./lib/maker-sdk.js'],
+  assert.deepStrictEqual(log, [...ENTRY_LOADED.slice(0, 2).map((id) => `load ${id}`), 'auth', 'language', 'load ./host/maker-sdk.js'],
     'nothing loaded a second time as the host is made; the maker SDK only after sign-in and the language read');
 });
 

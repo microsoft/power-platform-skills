@@ -467,7 +467,7 @@ test('endPageReads waits for the backend to close its workspace only for a bound
 // process with the source left behind.
 test('the final dispose() joins the cleanup a bounded endPageReads left draining — it answers only once the workspace, and the page source in it, are gone', { timeout: 30000 }, async () => {
   const { makeGenpageSdk } = require('../host/genpage-sdk.js');
-  const { createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+  const { createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
   const { FakeGenPageServer, INSTANCE } = require('./helpers/fake-genpage-server.js');
   const server = new FakeGenPageServer();
   server.seedPage(PAGE_OVERVIEW, { name: 'Overview', source: 'export default function Overview() { return null; }\n' });

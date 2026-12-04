@@ -71,7 +71,7 @@ test('REAL BUNDLE: list asks the platform for the current layer of every app, dr
 // The script reads the collection itself because the SDK's list keeps only id and name. If the SDK's own list request ever stops being this one
 // (another endpoint, so apps with no published row go missing) or the SDK's list starts to carry the unique name, this says so.
 test('REAL BUNDLE: the list is the collection the SDK\u2019s own fetchArtifactList(\'app\') reads, with the one column it would need added — and the same apps', async () => {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
   const apps = [row('00000000-0000-4000-8000-000000000001', 'Alpha', 'alpha', 0), row('00000000-0000-4000-8000-000000000002', 'Draft', 'draft', 1)];
   const sdkOrg = createFakeAppsOrg({ apps });
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apps-list-parity-'));
@@ -298,7 +298,7 @@ test('REAL BUNDLE: the navigation\u2019s titles are in the environment\u2019s ba
 // What `host/sdk-build.js` appDef writes for the same navigation, through the same SDK: so a change to the build's sub-area shape (a vector
 // icon, the ids) is a change this script is told about.
 test('REAL BUNDLE: the sitemap written is byte for byte the one the build\u2019s appDef gives the same navigation', async () => {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
   const org = orgWithPages();
   const result = await createApp(args({ pageIds: [PAGE_A, PAGE_B] }), client(org), seams);
   const spec = {
@@ -885,7 +885,7 @@ test('REAL BUNDLE: a draft app made by the script has its setting only in the un
   const result = await createApp(args(), client(org), seams);
   assert.strictEqual(result.ok, true, JSON.stringify(result));
   assert.deepStrictEqual(org.state.appSettings.map((s) => [s.parentappmoduleid, s.value, s.published]), [[result.appId, '2', false]]);
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apps-setting-'));
   try {
     const c = client(org);

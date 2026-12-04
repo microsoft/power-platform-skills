@@ -14,7 +14,7 @@ const { chain, engineBuild, todayBuild, REFUSED_412, isActivation, asOf } = requ
 const { createWorkflowWire, ORIGIN } = require('./helpers/workflow-wire.js');
 const { clientOver } = require('./helpers/managed-wire.js');
 const { engineBuildParts } = require('../host/engine-build-parts.js');
-const makerSdk = require('../lib/maker-sdk.js');
+const makerSdk = require('../host/maker-sdk.js');
 
 const { refusedActivation, expectedOf, FAMILIES, VERSION, ROW: MAIN, H } = require('./helpers/refused-activation.js');
 

@@ -215,7 +215,7 @@ test('REAL BUNDLE: and beside the failure of a run that did not — pac refuses 
   const held = holdingWorkFolders(t);
   const { http } = world(MISSING_BASE);
   const f = files();
-  const { readCleanupWarnings } = require('../lib/maker-sdk.js');
+  const { readCleanupWarnings } = require('../host/maker-sdk.js');
   await assert.rejects(ss.runTemplate(templateRequest(f, { solution: 'ContosoDemo' }), { http, pac: pacWritesTemplate(1) }), (err) => {
     const [left] = held.dirs;
     assert.strictEqual(err.code, 'PAC_FAILED');
@@ -302,7 +302,7 @@ for (const command of ['template', 'import']) {
       const deps = { http, pac: { spawn } };
       const outcome = await settledAs(command === 'template' ? ss.runTemplate(templateRequest(f, { packagePath: f.pkg }), deps) : ss.runImport(importRequest(f), deps));
       assert.strictEqual(Boolean(outcome.error), pacFails, 'a pac run that succeeded is a success, and one that failed a failure');
-      const shown = outcome.result || ss.describeFailure(outcome.error, require('../lib/maker-sdk.js').readCleanupWarnings);
+      const shown = outcome.result || ss.describeFailure(outcome.error, require('../host/maker-sdk.js').readCleanupWarnings);
       assert.strictEqual(shown.fallback.code, 'SOLUTION_STAGING_UNREADABLE', 'pac was asked because the SDK refused');
       assert.strictEqual(shown.warnings.length, 1, JSON.stringify(shown));
       assert.match(shown.warnings[0], new RegExp(`The staged copy of the package \\(stagesolutionupload ${STAGING_UPLOAD}\\) could not be deleted \\(CONNECTION_ERROR, HTTP 403: The request failed\\)\\. It stays until it is deleted`));
@@ -321,7 +321,7 @@ test('REAL BUNDLE: the warning that survives the fallback is the SDK\'s own line
     const f = files();
     const spawn = () => (pacFails ? { status: 1, stdout: '', stderr: 'Error: refused' } : { status: 0, stdout: 'ok', stderr: '' });
     const outcome = await settledAs(ss.runImport(importRequest(f), { http, pac: { spawn } }));
-    const shown = outcome.result || ss.describeFailure(outcome.error, require('../lib/maker-sdk.js').readCleanupWarnings);
+    const shown = outcome.result || ss.describeFailure(outcome.error, require('../host/maker-sdk.js').readCleanupWarnings);
     // The newer SDK's warning quotes nothing of the platform's answer, so there is nothing in it to withhold: it is shown whole.
     assert.deepStrictEqual(shown.warnings, [STAGING_KEPT(403)], `pac ${pacFails ? 'failed' : 'succeeded'}`);
     assert.ok(!JSON.stringify(shown).includes(SECRET) && !JSON.stringify(shown).includes(CONNECTION_ID), JSON.stringify(shown));
@@ -920,7 +920,7 @@ test('REAL BUNDLE: a Retry-After that does not fit the five minutes ends the ret
 // --- what a final write that fails must not make the run forget -------------------------------------------------------------------------------------
 // A template that is complete is installed as the LAST step, after the SDK has staged, refused and cleaned up (or not) and pac has made its folder: by then the run knows what it has left behind. The name `--out`
 // can be taken while all that runs — the exclusive install refuses to replace what a maker saved — and the failure that is then reported must still say the staged copy and the folder that stayed.
-const { readCleanupWarnings } = require('../lib/maker-sdk.js');
+const { readCleanupWarnings } = require('../host/maker-sdk.js');
 const UPLOAD = '33333333-3333-4333-8333-333333333333';
 
 test('REAL BUNDLE: a template whose --out is taken while the SDK refuses and pac makes it fails OUT_EXISTS — and the staged copy the SDK could not delete is still said, with its upload id', async () => {

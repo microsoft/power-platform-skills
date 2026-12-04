@@ -20,7 +20,7 @@ const SCRIPTS = path.join(__dirname, '..', '..');
 // (an object, or a function returning one), none by default.
 function runCommand(spec, { org, appDir, apply = true, argv = ['--stage', 'data', '--allow-destructive'], liveIdentity, onStorage } = {}) {
   const realHttp = require('../../lib/sdk-http-client.js');
-  const realMakerSdk = require('../../lib/maker-sdk.js');
+  const realMakerSdk = require('../../host/maker-sdk.js');
   fs.mkdirSync(appDir, { recursive: true });
   const specPath = path.join(appDir, 'app-spec.json');
   fs.writeFileSync(specPath, JSON.stringify(spec));
@@ -86,7 +86,7 @@ function runCommand(spec, { org, appDir, apply = true, argv = ['--stage', 'data'
         ...realHttp,
         createAzHttpClient: (env, o = {}) => realHttp.createAzHttpClient(env, { ...o, getToken: () => 'test-token-0123456789abcdef', request: (req) => org.request(req), sleep: async () => {} }),
       },
-      './lib/maker-sdk.js': makerSdk,
+      './host/maker-sdk.js': makerSdk,
 
       './host/genpage-sdk.js': { ...require('../../host/genpage-sdk.js'), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
       './lib/telemetry/skill-completed.js': { ...require('../../lib/telemetry/skill-completed.js'), emitSkillCompleted: async () => {} },

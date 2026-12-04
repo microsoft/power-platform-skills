@@ -518,7 +518,7 @@ test('REAL BUNDLE ENGINE: a whole-build retry with the same SDK keeps the theme\
   const { buildModelApp: buildInPlace } = require('./helpers/build-host-for-test.js');
   const { inOwnWorkspace } = require('./helpers/own-app-folder.js');
   const { fakeGenpage } = require('./helpers/fake-genpage.js');
-  const { ConnectionError } = require('../lib/maker-sdk.js');
+  const { ConnectionError } = require('../host/maker-sdk.js');
   const KEYS = "GET /EntityDefinitions(LogicalName='appsetting')/Keys";
   const server = appThemeServer(t, { engine: true });
   await server.sdk.initWorkspace();

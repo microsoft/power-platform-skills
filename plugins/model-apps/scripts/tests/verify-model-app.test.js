@@ -393,7 +393,7 @@ function loadVerifyCli({ parseResult, verifyResult = { ok: true, checks: [], mis
         parseManifestBase64: () => null,
       };
     }
-    if (id === './lib/maker-sdk.js') {
+    if (id === './host/maker-sdk.js') {
         return {
           // The CLI builds its store explicitly via the /node adapter now, so the mocked bundle
           // must expose it too. The marker carries the root so the assertions below can still

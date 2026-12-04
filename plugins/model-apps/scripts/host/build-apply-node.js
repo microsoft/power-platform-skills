@@ -60,7 +60,7 @@ function hostApplyCaptures() {
     createEngineEntry, transport, nodeTransport, dataverseRequest, readProvisionedLanguages, readOrgLanguageCode, preflightAuth: signedPreflight,
     resolveAuthoringLanguage, dataverseOrigin, appUniqueName, gates: gatePredicates, makeGenpageSdk, verifySpec,
     inlineVerifyReader: entry.inlineVerifyReader, engineBuildDeps, validateForBuild, runChangedOnlyApply, resolveLiveIdentity,
-    probeWorkspaceBindingError, makerSdk: () => require('../lib/maker-sdk.js'),
+    probeWorkspaceBindingError, makerSdk: () => require('./maker-sdk.js'),
     buildModelApp: entry.buildModelApp, discoverOpDiffState: entry.discoverOpDiffState,
   });
   return hostBindings;

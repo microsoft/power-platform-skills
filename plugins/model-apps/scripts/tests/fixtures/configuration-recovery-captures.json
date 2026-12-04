@@ -435,9 +435,9 @@
     },
     "loads": {
       "specifiers": [
+        "./host/maker-sdk.js",
         "./host/node-transport.js",
         "./host/node/workspace-upgrade.js",
-        "./lib/maker-sdk.js",
         "./lib/sdk-http-client.js"
       ],
       "unseamed": "ok"

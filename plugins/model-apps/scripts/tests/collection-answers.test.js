@@ -9,7 +9,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { requireCollectionAnswers, unreadableAnswer, isCollection, describeAnswer, guardTableLists, TABLES_UNREADABLE } = require('../../engine/transport/collection-answers.js');
 const bundle = require('../host/sdk-bundle.js');
-const { createMakerSdk, createNodeWorkspaceStorage, SdkError, ConnectionError } = require('../lib/maker-sdk.js');
+const { createMakerSdk, createNodeWorkspaceStorage, SdkError, ConnectionError } = require('../host/maker-sdk.js');
 
 const TABLE_LIST = /\/EntityDefinitions\?/;
 const URL_LIST = 'https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName';
@@ -266,7 +266,7 @@ test('REAL BUNDLE: a list — an empty one too — is read as before, with the s
 });
 
 test('lib/maker-sdk.js hands the SDK a guarded client — once — and options with no HTTP client, or one with no `get`, are what they were', () => {
-  const { withVendoredCompiler } = require('../lib/maker-sdk.js');
+  const { withVendoredCompiler } = require('../host/maker-sdk.js');
   const seen = [];
   const create = withVendoredCompiler((options) => { seen.push(options); return options; });
   const client = fakeClient(answerHtml);

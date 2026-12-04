@@ -523,7 +523,7 @@ test('a token is noted once, the first time installs the guards, and a value sho
 test('a process that never notes a token is untouched: no stream is wrapped, no listener is added — loading the plugin\'s auth and client modules does not note one', () => {
   const run = inChild(`
     const before = [process.stdout.write, process.stderr.write, process.listenerCount('uncaughtException')];
-    require('./lib/dataverse-auth.js'); require('./lib/sdk-http-client.js'); require('./lib/maker-sdk.js'); require('./host/safe-fs.js');
+    require('./lib/dataverse-auth.js'); require('./lib/sdk-http-client.js'); require('./host/maker-sdk.js'); require('./host/safe-fs.js');
     const { getAuthToken } = require('./lib/dataverse-auth.js');
     const missing = getAuthToken('https://contoso.crm.dynamics.com', { exec: () => { throw new Error('az is not here'); } });
     const r = require('./lib/output-redaction.js');
@@ -695,7 +695,7 @@ test('a guarded workspace storage whose methods keep private state still works �
 });
 
 test('REAL BUNDLE: the SDK made by the factory works over a storage whose methods keep private state — as it does made by the bundle — and writes its manifest through it', async () => {
-  const { createMakerSdk } = require('../lib/maker-sdk.js');
+  const { createMakerSdk } = require('../host/maker-sdk.js');
   // Every verb a real HttpClient has: the v2 SDK refuses, when it is made, a client without get, post, patch and delete.
   const none = async () => { throw new Error('no service call is expected'); };
   const httpClient = { get: none, post: none, patch: none, delete: none };

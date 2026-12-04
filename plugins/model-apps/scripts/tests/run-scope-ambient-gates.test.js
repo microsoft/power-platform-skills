@@ -479,7 +479,7 @@ test('dashboard create receipt over a view: a create through a solution-bound SD
     };
     const unused = async () => { throw new Error('not used'); };
     const httpClient = { post, get: unused, delete: unused, patch: unused, put: unused, postRaw: unused, patchRaw: unused };
-    const sdk = require('../lib/maker-sdk.js').createMakerSdk({ workspaceStorage: require('./helpers/bare-sdk.js').nodeMemoryStorage()('/ws'), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient, solutionUniqueName: 'Contoso' });
+    const sdk = require('../host/maker-sdk.js').createMakerSdk({ workspaceStorage: require('./helpers/bare-sdk.js').nodeMemoryStorage()('/ws'), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient, solutionUniqueName: 'Contoso' });
     const store = { noteDashboardCreateDispatch(token) { notes.push(['dispatch', token]); return { dispatchToken: `d-${token}` }; }, noteDashboardCreateAnswer(token) { notes.push(['answer', token]); } };
     const receipt = (token) => ({ store, token, sendEpoch: 1, rootId: FORM.A, bodySha256: sha('A') });
     return { notes, socket, observer, sdk, receipt };
@@ -517,7 +517,7 @@ test('workflow effect over a view: a write through a solution-bound SDK, and eve
     const socket = [];
     const request = async (req) => { socket.push([req.method, req.url.slice(API.length), (req.headers || {})['MSCRM.SolutionUniqueName'] || null]); return { statusCode: 204, headers: {}, body: '' }; };
     const httpClient = createAzHttpClient('https://contoso.crm.dynamics.com', { getToken: () => 'test-token-0123456789abcdef', request, sleep: async () => {}, workflowEffectGate: W.createWorkflowEffectGate({ store: WORKFLOW_STORE }) });
-    const sdk = require('../lib/maker-sdk.js').createMakerSdk({ workspaceStorage: require('./helpers/bare-sdk.js').nodeMemoryStorage()('/ws'), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient, solutionUniqueName: 'Contoso' });
+    const sdk = require('../host/maker-sdk.js').createMakerSdk({ workspaceStorage: require('./helpers/bare-sdk.js').nodeMemoryStorage()('/ws'), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient, solutionUniqueName: 'Contoso' });
     return { socket, httpClient, sdk };
   };
   const derived = {
@@ -560,7 +560,7 @@ test('configuration write and managed create set over views: a write through a s
     const gate = M.createDeferredManagedCreateGate();
     gate.bind(SET_STORE);
     const httpClient = createAzHttpClient('https://contoso.crm.dynamics.com', { getToken: () => 'test-token-0123456789abcdef', request, sleep: async () => {}, sendOnce: CT.configurationSendOnce, workflowEffectGate: gate });
-    const sdk = require('../lib/maker-sdk.js').createMakerSdk({ workspaceStorage: require('./helpers/bare-sdk.js').nodeMemoryStorage()('/ws'), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient, solutionUniqueName: 'Contoso' });
+    const sdk = require('../host/maker-sdk.js').createMakerSdk({ workspaceStorage: require('./helpers/bare-sdk.js').nodeMemoryStorage()('/ws'), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient, solutionUniqueName: 'Contoso' });
     return { socket, httpClient, sdk };
   };
   const derived = {
@@ -614,7 +614,7 @@ test('theme read over a view: a write through a guarded, solution-bound SDK, and
       return { status: 204, headers: {}, body: undefined };
     }]));
     const guarded = themeReads.guardAppThemeReads(raw);
-    const sdk = require('../lib/maker-sdk.js').createMakerSdk({ workspaceStorage: require('./helpers/bare-sdk.js').nodeMemoryStorage()('/ws'), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient: guarded, solutionUniqueName: 'Contoso' });
+    const sdk = require('../host/maker-sdk.js').createMakerSdk({ workspaceStorage: require('./helpers/bare-sdk.js').nodeMemoryStorage()('/ws'), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient: guarded, solutionUniqueName: 'Contoso' });
     return { socket, sdk: themeReads.markThemeReadGuarded(sdk, guarded) };
   };
   const derived = {
@@ -1158,7 +1158,7 @@ each('stable create: two admitted pushes that share one pending completion are e
 // the header; a copy that dropped it would send the request as ordinary traffic, and its gate would withhold or misjudge it.
 // Every SDK derived from one is the same: a child view, a view of `withoutSolution()`, and a `withTransport` view below it.
 const SDK_REALMS = {
-  node: () => ({ create: require('../lib/maker-sdk.js').createMakerSdk, storage: require('./helpers/bare-sdk.js').nodeMemoryStorage(), scope: require(RS) }),
+  node: () => ({ create: require('../host/maker-sdk.js').createMakerSdk, storage: require('./helpers/bare-sdk.js').nodeMemoryStorage(), scope: require(RS) }),
   bare: () => {
     const { realm, sdk, memoryStorage } = require('./helpers/bare-sdk.js').bareSdkRealm();
     return { create: sdk.createMakerSdk, storage: memoryStorage, scope: realm.require('engine/context/request-scope.js') };
@@ -1220,7 +1220,7 @@ test('scopedView: a view of a guarded, solution-bound SDK keeps the theme read g
     return { status: 204, headers: {}, body: undefined };
   }]));
   const guarded = themeReads.guardAppThemeReads(raw);
-  const make = (httpClient, extra = {}) => require('../lib/maker-sdk.js').createMakerSdk({ workspaceStorage: require('./helpers/bare-sdk.js').nodeMemoryStorage()('/ws'), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient, ...extra });
+  const make = (httpClient, extra = {}) => require('../host/maker-sdk.js').createMakerSdk({ workspaceStorage: require('./helpers/bare-sdk.js').nodeMemoryStorage()('/ws'), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient, ...extra });
   const sdk = themeReads.markThemeReadGuarded(make(guarded, { solutionUniqueName: 'Contoso' }), guarded);
   const A = { permit: 'A' };
   const view = scopedView(sdk, A);

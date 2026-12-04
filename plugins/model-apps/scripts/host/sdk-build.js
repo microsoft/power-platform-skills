@@ -225,7 +225,7 @@ function nodeWriterPorts() {
     }),
     // `parser: true`: host/typescript-views.js loads the vendored compiler from the plugin's files (engine/ports/page-views.js).
     pageViews: Object.freeze({ guessedPageViews: typescriptViews.guessedPageViews, parser: true }),
-    makerSdk: Object.freeze({ load: () => require('../lib/maker-sdk.js') }),
+    makerSdk: Object.freeze({ load: () => require('./maker-sdk.js') }),
     scratch: Object.freeze({
       make: (...args) => scratch().make(...args),
       remove: (...args) => scratch().remove(...args),

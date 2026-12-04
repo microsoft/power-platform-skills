@@ -9,7 +9,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { spawnSync } = require('node:child_process');
 const bundle = require('../host/sdk-bundle.js');
-const { createMakerSdk } = require('../lib/maker-sdk.js');
+const { createMakerSdk } = require('../host/maker-sdk.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { writeFileSafe, appendFileSafe } = require('../host/safe-fs.js');
 const { writeFileAtomic } = require('../host/apply-snapshot-store.js');
@@ -575,7 +575,7 @@ test('the writer pin catches a planted unguarded writer that obtains a token —
   // The factories of modules that are not sources are seen through: what they take from a source is what the writer would run.
   const through = [
     ['host/engine-node-host.js', 'createNodeEngine', /host\/engine-node-host\.js: takes (?:createAzTokenSource|legacyTokenGetter) from host\/node\/engine-node-tokens\.js/],
-    ['lib/maker-sdk.js', 'createMakerSdk', /from lib\/dataverse-auth\.js, which obtains a token/],
+    ['host/maker-sdk.js', 'createMakerSdk', /from lib\/dataverse-auth\.js, which obtains a token/],
     ['lib/sdk-http-client.js', 'createAzHttpClient', /lib\/sdk-http-client\.js: takes getAuthToken from lib\/dataverse-auth\.js/],
     ['host/genpage-sdk.js', 'makeGenpageSdk', /from lib\/dataverse-auth\.js, which obtains a token/],
     ['host/sdk-first.js', 'sdkFirst', /from lib\/dataverse-auth\.js, which obtains a token/],

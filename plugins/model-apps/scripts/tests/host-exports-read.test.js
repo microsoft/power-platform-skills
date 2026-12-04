@@ -36,6 +36,7 @@ const BINDING_SHAPED = new Set([
   'scripts/host/app-components.js',
   'scripts/host/app-spec.js',
   'scripts/host/content-hash.js',
+  'scripts/host/maker-sdk.js',
   'scripts/host/page-bindings.js',
   'scripts/host/power-apps-service-client.js',
   'scripts/host/retry-policy.js',

@@ -320,7 +320,7 @@ test('protected configuration restored by a managed download rebuilds completely
 // one read, and the connection id is in nothing the download writes or prints, even in a failed read's message.
 async function withDefaultReader(origin, run) {
   const auth = require('../lib/dataverse-auth.js');
-  const makerSdk = require('../lib/maker-sdk.js');
+  const makerSdk = require('../host/maker-sdk.js');
   const saved = { getAuthTokenAsync: auth.getAuthTokenAsync, getPowerAppsTokenAsync: auth.getPowerAppsTokenAsync, createMakerSdk: makerSdk.createMakerSdk };
   const reader = { mode: 'sdk', listed: [], sdk: 0, pac: [] };
   auth.getAuthTokenAsync = async () => 'synthetic-dataverse-token';

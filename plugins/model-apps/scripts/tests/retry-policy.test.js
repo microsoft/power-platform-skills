@@ -9,7 +9,7 @@ const {
 } = require('../host/retry-policy.js');
 const { BuildHalt } = require('../host/entity-provision.js');
 const { isTransientHalt } = require('../build-model-app.js');
-const { SdkError, ConnectionError } = require('../lib/maker-sdk.js');
+const { SdkError, ConnectionError } = require('../host/maker-sdk.js');
 
 const LABEL = 'SQL Timeout 503 try again later';
 const URL_WITH_LABEL = `https://contoso.crm.dynamics.com/api/data/v9.2/roles?$filter=name eq '${LABEL}'`;

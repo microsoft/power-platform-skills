@@ -22,7 +22,7 @@ const {
   recovery,
   expectedCreateBody,
   reopen: { reopenedDraft(...args) { return require('../../engine/features/dashboards/dashboard-create-reopen.js').reopenedDraft(...args); } },
-  makerSdk: { load: () => require('../lib/maker-sdk.js') },
+  makerSdk: { load: () => require('./maker-sdk.js') },
 });
 
 module.exports = {

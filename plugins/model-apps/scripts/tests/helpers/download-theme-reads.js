@@ -20,7 +20,7 @@ const noEffectStore = () => ({ snapshot: () => NO_EFFECTS });
  */
 function openDownloadThemeReads(transport, makeClient) {
   const socket = transport && transport.request;
-  const { SdkError } = require('../../lib/maker-sdk.js');
+  const { SdkError } = require('../../host/maker-sdk.js');
   return createThemeReadSession({
     socket,
     makeClient,

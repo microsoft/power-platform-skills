@@ -8,7 +8,7 @@
 //   - the request port (scripts/host/node-transport.js `nodeTransport`) with a strict fake service: every physical send is
 //     recorded and answered from the scenario's answers (recording) or from the completions the oracle carries (checking);
 //     a request nothing answers gets 501 and an `unexpected` event. Sockets are refused outright, so nothing reaches a network;
-//   - the SDK's HTTP client (scripts/lib/maker-sdk.js `createMakerSdk` options.httpClient) with one that records each logical
+//   - the SDK's HTTP client (scripts/host/maker-sdk.js `createMakerSdk` options.httpClient) with one that records each logical
 //     call (an `offer`) and how it settled, and runs the call inside the recorder's own AsyncLocalStorage so the port can tell
 //     which offer each physical send belongs to — out of band: nothing is added to, or taken from, what the request carries;
 //   - the clock, randomness, host and user names (FIXED below), so a run is repeatable at its source rather than masked after;
@@ -1010,7 +1010,7 @@ function installChild(configFile) {
     if (facets.createDispatchFacets === made && evidence) evidence({ ev: 'view-unobserved', base: 'publish-permit' });
   }
   const scoped = (sdk) => (reach && sdk ? reach.sdk(sdk) : sdk);
-  const makerSdk = require(pluginFile('scripts/lib/maker-sdk.js'));
+  const makerSdk = require(pluginFile('scripts/host/maker-sdk.js'));
   const createMakerSdk = makerSdk.createMakerSdk;
   // The engine route's derived views (engine parity child only). A lease's SDKs are views of the build's two SDKs made by
   // `withTransport(wrap)` (host/build-root-leases.js derive), and a fork of a reader SDK likewise: each view sends through what

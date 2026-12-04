@@ -19,7 +19,7 @@ async function main() {
     if (JSON.stringify(options) !== JSON.stringify({ recursive: true, force: true })) world.log.push(`scratch.remove-options ${JSON.stringify(options)}`);
     return world.remove(dir);
   };
-  Object.assign(require(path.join(lib, 'maker-sdk.js')), world.maker);
+  Object.assign(require(path.join(lib, '..', 'host', 'maker-sdk.js')), world.maker);
   const answers = await V.dashboardAnswers({
     recovery: require(path.join(lib, '..', 'host', 'dashboard-recovery-workspace.js')),
     reopen: require(path.join(lib, '..', '..', 'engine', 'features', 'dashboards', 'dashboard-create-reopen.js')),

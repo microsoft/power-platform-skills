@@ -17,7 +17,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const bundle = require('../host/sdk-bundle.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
 const { runTeardown } = require('../host/sdk-teardown.js');
 const { findExistingTable, provisionDataModel, BuildHalt } = require('../host/entity-provision.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).

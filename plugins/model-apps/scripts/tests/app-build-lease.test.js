@@ -23,7 +23,7 @@ const flow = require('../host/changed-only-flow.js');
 const store = require('../host/apply-snapshot-store.js');
 const { sha256 } = require('../../engine/support/hash.js');
 const { ownerStamp } = require('../host/process-owner.js');
-const { ConnectionError } = require('../lib/maker-sdk.js');
+const { ConnectionError } = require('../host/maker-sdk.js');
 const { deadPid } = require('./helpers/kill-target-client.js');
 const { deletedWhileOpen, deletedNamesLinger } = require('./helpers/delete-pending.js');
 

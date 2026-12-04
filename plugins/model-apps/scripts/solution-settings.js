@@ -292,7 +292,7 @@ async function main() {
     failure = err;
   }
   if (failure) {
-    const { readCleanupWarnings } = require('./lib/maker-sdk.js');
+    const { readCleanupWarnings } = require('./host/maker-sdk.js');
     emitResult(false, describeFailure(failure, readCleanupWarnings), { ascii: true });
     return;
   }

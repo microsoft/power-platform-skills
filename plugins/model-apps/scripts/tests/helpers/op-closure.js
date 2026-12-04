@@ -460,7 +460,7 @@ const OPS_PROFILE = {
   keepSources: process.env.OP_CLOSURE_COVERAGE === '1',
   outEnv: 'OP_CLOSURE_OUT',
   factories: {
-    'scripts/lib/maker-sdk.js': ['createMakerSdk', 'createNodeWorkspaceStorage'],
+    'scripts/host/maker-sdk.js': ['createMakerSdk', 'createNodeWorkspaceStorage'],
     'scripts/lib/sdk-http-client.js': ['createAzHttpClient'],
     'scripts/host/genpage-sdk.js': ['makeGenpageSdk'],
     'scripts/host/node-transport.js': ['nodeTransport'],

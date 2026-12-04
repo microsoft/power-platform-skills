@@ -245,7 +245,7 @@ test('a recorded publish settled over a solution-bound SDK: the same requests as
   assert.deepEqual([recorded(env).state, recorded(env).pub, recorded(env).mem], ['created', 'may-have-been-applied', 'done']);
   const { createAzHttpClient } = require('../lib/sdk-http-client.js');
   const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
   const wire = [];
   const transport = async (req) => {
     const where = decodeURIComponent(new URL(req.url).pathname).replace(/^\/api\/data\/v9\.\d/, '');

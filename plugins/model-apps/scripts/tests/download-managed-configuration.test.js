@@ -16,7 +16,7 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { runCommand } = require('./helpers/configuration-command.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 
 const SOLUTION = 'ContosoSol';

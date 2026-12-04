@@ -131,7 +131,7 @@ test('the engine route of create-connection-reference.js loads little more than 
       'scripts/host/standalone-read.js',
       'scripts/host/node-transport.js',
       'scripts/lib/configuration-transport.js',
-      'scripts/lib/maker-sdk.js',
+      'scripts/host/maker-sdk.js',
       'engine/features/configuration/connection-reference-create.js',
       // What the run loads before its first request whatever route it takes: the spec rules the reference's validation reads, the
       // throwaway workspace and the configuration helper's default create port.
@@ -154,7 +154,7 @@ test('the engine route of provision-entities.js --apply loads little more than t
       'scripts/host/entities-provision-node.js',
       'scripts/host/node-transport.js',
       'scripts/host/entity-provision.js',
-      'scripts/lib/maker-sdk.js',
+      'scripts/host/maker-sdk.js',
       'scripts/host/temp-workspace.js',
       'engine/features/tables/entities-provision.js',
     ],
@@ -174,7 +174,7 @@ test('the engine route of apps.js create loads little more than the create itsel
       'scripts/host/app-create-node.js',
       'scripts/host/node-transport.js',
       'scripts/host/throwaway-sdk.js',
-      'scripts/lib/maker-sdk.js',
+      'scripts/host/maker-sdk.js',
       'scripts/host/temp-workspace.js',
       'engine/features/app/app-create.js',
     ],

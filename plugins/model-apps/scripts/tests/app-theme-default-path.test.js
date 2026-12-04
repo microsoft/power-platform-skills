@@ -16,7 +16,7 @@ const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { membershipSpec, membershipSdk } = require('./helpers/app-membership-sdk.js');
 
 test('loading the default build, verify, download and teardown entry points loads no theme module', () => {
-  require(path.join(LIB, 'maker-sdk.js'));
+  require(path.join(LIB, '..', 'host', 'maker-sdk.js'));
   require(path.join(LIB, '..', 'host', 'sdk-teardown.js'));
   require(path.join(__dirname, '..', 'verify-model-app.js'));
   require(path.join(__dirname, '..', 'download-model-app.js'));

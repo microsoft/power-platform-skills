@@ -12,7 +12,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage, SdkError } = require('../lib/maker-sdk.js');
+const { createMakerSdk, createNodeWorkspaceStorage, SdkError } = require('../host/maker-sdk.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { API, APP, renderChangeSet } = require('./helpers/batch-bodies.js');
 
@@ -210,7 +210,7 @@ const withoutIds = (text) => String(text).replace(/batch_[0-9a-f-]{36}/g, 'batch
 test('REAL BUNDLE + REAL CLIENT: the SDK\'s own app delete — a change set that names the app module table — goes out exactly as the bare bundle sends it, and is read as two conditional deletes', async () => {
   const { readBatchRequest } = require('../../engine/codec/batch.js');
   const bare = await deleteAppOver(require(BUNDLE));
-  const guarded = await deleteAppOver(require('../lib/maker-sdk.js'));
+  const guarded = await deleteAppOver(require('../host/maker-sdk.js'));
   assert.strictEqual(bare.result.success, true, JSON.stringify(bare.result.failures));
   assert.strictEqual(guarded.result.success, true, JSON.stringify(guarded.result.failures));
   const traffic = ({ wire }) => wire.map((req) => [req.method, req.url, withoutIds(req.body), withoutIds(req.headers['Content-Type'])]);

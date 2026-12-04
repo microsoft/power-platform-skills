@@ -80,7 +80,7 @@ const readerHost = verifyReaderHost({ readTranslationLabels, readLiveForm, readL
 // comparison pass. The maker SDK is loaded through this command's own require, at the first SDK it opens, as it always was.
 const { environment: verifyEnvironment, isWorkspaceRefusal, throwawayReaderFor } = nodeVerifyEnvironment(module, {
   fs, path, createAzHttpClient, nodeTransport, standaloneClient, isTranslationExport, dataverseOrigin, readBaseline, readVerifyManifest, makeGenpageSdk, verifySpec,
-  makeTempWorkspace, sdkWorkspace, assertSafeOutputDir, loadMakerSdk: () => require('./lib/maker-sdk.js'), readerHost,
+  makeTempWorkspace, sdkWorkspace, assertSafeOutputDir, loadMakerSdk: () => require('./host/maker-sdk.js'), readerHost,
 });
 
 // The reader verifySpec reads the deployed app through, and the app's sitemap XML, are engine/verify/verify-reader.js's; this command hands the reader the Node work it cannot do itself (readerHost,

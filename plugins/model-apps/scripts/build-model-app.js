@@ -106,7 +106,7 @@ const buildSendOnce = (method, url, scope) => isTranslationExport(method, url) |
 // literal requires, not `require` handed on: the build route's lock keeps `require` from being a value, and the graph follows only a
 // literal path.
 const PLAN_MODULES = Object.freeze({
-  './lib/maker-sdk.js': () => require('./lib/maker-sdk.js'),
+  './host/maker-sdk.js': () => require('./host/maker-sdk.js'),
   './host/workspace-configuration-memory.js': () => require('./host/workspace-configuration-memory.js'),
 });
 const entryRequire = planModuleLoader(PLAN_MODULES);
@@ -227,7 +227,7 @@ const applyCaptures = () => ({
   applyWorkspaceOf, normalizeFormId, openJournal, readBaseline, baselineForBuild, persistAppliedBaseline, protectedConfigurationFull,
   assertSnapshotInvalidated, transport: nodeTransport, readOrgLanguageCode, preflightAuth, resolveAuthoringLanguage, dataverseOrigin,
   gates: gatePredicates, makeGenpageSdk, verifySpec, inlineVerifyReader, engineBuildDeps, validateForBuild, runChangedOnlyApply, resolveLiveIdentity,
-  probeWorkspaceBindingError, makerSdk: () => entryRequire('./lib/maker-sdk.js'), buildModelApp,
+  probeWorkspaceBindingError, makerSdk: () => entryRequire('./host/maker-sdk.js'), buildModelApp,
 });
 
 // The body of an apply (engine/build/apply-body.js), made over this entry's host the first time an apply runs.

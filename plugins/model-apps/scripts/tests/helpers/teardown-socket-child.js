@@ -266,7 +266,7 @@ async function offer(name, args, call) {
     throw error;
   }
 }
-const makerSdk = require(plugin('scripts/lib/maker-sdk.js'));
+const makerSdk = require(plugin('scripts/host/maker-sdk.js'));
 const createMakerSdk = makerSdk.createMakerSdk;
 makerSdk.createMakerSdk = function watchingOffers(options, ...rest) {
   const client = options && options.httpClient;

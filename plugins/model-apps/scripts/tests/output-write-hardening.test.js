@@ -734,7 +734,7 @@ test('verify refuses a junction workspace before the SDK factory is called', asy
           throw err;
         },
       },
-      './lib/maker-sdk.js': {
+      './host/maker-sdk.js': {
         createMakerSdk: () => { factoryCalls += 1; return { initWorkspace: async () => {} }; },
         createNodeWorkspaceStorage: () => ({}),
       },

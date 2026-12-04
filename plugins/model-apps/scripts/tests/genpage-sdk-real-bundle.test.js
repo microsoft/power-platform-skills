@@ -455,7 +455,7 @@ test('REAL BUNDLE: the backend never touches the app folder: nothing is written 
 // ── What a failed send proves, and what a read proves ───────────────────────────────────────────────────────────────────────────
 // A workspace storage the test can fill up or stop: what the SDK's disk does. `control.full` is how many of the next writes fail with ENOSPC
 // (Infinity: all of them); `control.hold(method)` returns a promise to await first, to stop a call part-way.
-const { createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+const { createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
 function flakyStorage(dir, control) {
   const inner = createNodeWorkspaceStorage(dir);
   const storage = {};

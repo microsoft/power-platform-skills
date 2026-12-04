@@ -17,7 +17,7 @@ const HOST_MODULES = Object.freeze(['build-root-bases.js', 'build-plan-host.js']
  * @returns {Promise<T>}
  */
 async function withPlanHostMakerSdk(stub, run) {
-  const makerSdk = require(path.join(SCRIPTS, 'lib', 'maker-sdk.js'));
+  const makerSdk = require(path.join(SCRIPTS, 'host', 'maker-sdk.js'));
   const real = { createMakerSdk: makerSdk.createMakerSdk, createNodeWorkspaceStorage: makerSdk.createNodeWorkspaceStorage };
   const forget = () => { for (const f of HOST_MODULES) delete require.cache[f]; };
   forget();

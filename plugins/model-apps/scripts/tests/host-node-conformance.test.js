@@ -177,10 +177,10 @@ registerLanguagesConformance('node languages (through nodePorts)', nodeLanguages
 
 // The sdkErrors port (engine/support/sdk-errors.js) over the vendored bundle lib/maker-sdk.js loads: the class every SDK the plugin
 // makes throws. Its refusals of a missing loader and of a core without the class are held in engine/tests/support-sdk-errors.test.js.
-registerSdkErrorsConformance('node sdkErrors (the vendored bundle)', async () => ({ port: sdkErrorsOf(() => require('../lib/maker-sdk.js')) }));
+registerSdkErrorsConformance('node sdkErrors (the vendored bundle)', async () => ({ port: sdkErrorsOf(() => require('../host/maker-sdk.js')) }));
 
 test('node sdkErrors: the bundle is loaded at the first error made or classified, each time, and is the class lib/maker-sdk.js exports', () => {
-  const makerSdk = require('../lib/maker-sdk.js');
+  const makerSdk = require('../host/maker-sdk.js');
   let loads = 0;
   const port = sdkErrorsOf(() => { loads += 1; return makerSdk; });
   assert.equal(loads, 0, 'nothing is loaded until an error is made or classified');

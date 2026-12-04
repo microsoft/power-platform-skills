@@ -105,7 +105,7 @@ async function sdkOver(bundle, org, options = {}) {
   const dir = makeTempDir('push-result-diff-');
   const { store, fault } = faultyStore(bundle, dir);
   const httpClient = given || createAzHttpClient(ORIGIN, { getToken: async () => 'token', request: org.request, sleep: async () => {} });
-  const make = pageCompiler ? require('../../lib/maker-sdk.js').withVendoredCompiler(bundle.createMakerSdk) : bundle.createMakerSdk;
+  const make = pageCompiler ? require('../../host/maker-sdk.js').withVendoredCompiler(bundle.createMakerSdk) : bundle.createMakerSdk;
   const sdk = make({ workspaceStorage: store, instanceUrl: ORIGIN, httpClient, ...rest });
   await sdk.initWorkspace();
   return { sdk, fault };

@@ -282,7 +282,7 @@ async function cutChild(jobFile) {
   };
   // The reclaim's private SDK is made through this module's factory when it is asked for (engine-build-parts), so its create plan's
   // `createArtifact` is observed here; the lease's own SDKs are observed by `engineBuild` itself.
-  const makerSdk = require('../../lib/maker-sdk.js');
+  const makerSdk = require('../../host/maker-sdk.js');
   const make = makerSdk.createMakerSdk;
   makerSdk.createMakerSdk = (options) => new Proxy(make(options), { get: (t, key) => {
     const v = Reflect.get(t, key);

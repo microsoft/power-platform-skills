@@ -10,7 +10,7 @@
 // and the safe file writer. Nothing here names the code that keeps a token out of them, so the same scenarios run against a tree that has none.
 const fs = require('node:fs');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../../lib/maker-sdk.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../host/maker-sdk.js');
 const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
 const { emitResult, getAuthToken } = require('../../lib/dataverse-auth.js');
 const { requireSuccessfulPush } = require('../../host/entity-provision.js');

@@ -700,7 +700,7 @@ class PrivateStateClient {
 function composedTransport(client, record = () => {}, refused) {
   const { watchThrottles } = require('../host/genpage-sdk.js');
   const { makeAppComponentScope } = require('../host/app-component-scope.js');
-  const { withVendoredCompiler } = require('../lib/maker-sdk.js');
+  const { withVendoredCompiler } = require('../host/maker-sdk.js');
   const guarded = withVendoredCompiler((options) => options)({ httpClient: makeAppComponentScope().wrap(watchThrottles(client, record, () => Date.parse('2026-09-30T10:00:00Z'), refused)) });
   return guarded.httpClient;
 }

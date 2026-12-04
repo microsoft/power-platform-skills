@@ -31,7 +31,7 @@ const { readOnlyHttpClient } = require('../../engine/support/readonly-operations
 // Called through the module at each call, not destructured, so a test watching a token read sees each one (as build-write-parts.js).
 const auth = require('../lib/dataverse-auth.js');
 // The SDK and its store are made through the host's one factory (node/maker-ports.js), never constructed here.
-const makerPorts = require('./node/maker-ports.js').nodeMakerPorts(() => require('../lib/maker-sdk.js'));
+const makerPorts = require('./node/maker-ports.js').nodeMakerPorts(() => require('./maker-sdk.js'));
 const { probeWorkspaceBindingNote } = require('./workspace-binding.js');
 const { usesCommandStates } = require('./command-state-contract.js');
 

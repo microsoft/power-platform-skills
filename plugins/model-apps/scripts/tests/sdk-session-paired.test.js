@@ -13,7 +13,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const { createSessionDecorator } = require('../../engine/transport/sdk-session.js');
-const makerSdk = require('../lib/maker-sdk.js');
+const makerSdk = require('../host/maker-sdk.js');
 const bundle = require('../host/sdk-bundle.js');
 const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
 const { parseUrlFacts } = require('../lib/contract-host.js');
@@ -260,7 +260,7 @@ test('old and new factory: a token the process obtained is taken out of a stored
   const probe = `
     const TOKEN = 'eyJ0eXAiOiJKV1QiLCJhbGciOi.sdk-session-paired.token';
     require('./lib/output-redaction.js').noteToken(TOKEN);
-    const { withVendoredCompiler, SdkError } = require('./lib/maker-sdk.js');
+    const { withVendoredCompiler, SdkError } = require('./host/maker-sdk.js');
     const { guardWorkspaceStorage } = require('./lib/output-redaction.js');
     const { keepSensitiveConfigurationInMemory } = require('./host/workspace-configuration-memory.js');
     const run = async (wrap) => {

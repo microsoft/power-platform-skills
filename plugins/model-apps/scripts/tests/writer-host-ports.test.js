@@ -172,7 +172,7 @@ test('the Node pageViews are the library binding\'s own functions, and the bindi
 
 test('the Node makerSdk, scratch, view continuation records and refused view create companions forward to their modules at each call', (t) => {
   const { stores, makerSdk, scratch } = nodeWriterPorts();
-  assert.equal(makerSdk.load(), require('../lib/maker-sdk.js'));
+  assert.equal(makerSdk.load(), require('../host/maker-sdk.js'));
 
   const scratchKey = require('../host/node/ports/scratch.js');
   const seen = [];
@@ -218,7 +218,7 @@ test('making and taking the Node writer ports loads none of the SDK bundle, the 
     "const sdkBuild = require('./scripts/host/sdk-build.js')",
     "require('./engine/ports/writer.js').takeWriterPorts('probe', sdkBuild.nodeWriterPorts())",
   ]);
-  for (const gated of ['scripts/lib/maker-sdk.js', 'scripts/host/sdk-bundle.js', 'scripts/host/node/ports/scratch.js', 'scripts/host/node/scratch.js', 'scripts/host/ordinary-view-continuation.js', 'scripts/host/default-view-holds.js', 'scripts/host/stable-view-refusal.js']) {
+  for (const gated of ['scripts/host/maker-sdk.js', 'scripts/host/sdk-bundle.js', 'scripts/host/node/ports/scratch.js', 'scripts/host/node/scratch.js', 'scripts/host/ordinary-view-continuation.js', 'scripts/host/default-view-holds.js', 'scripts/host/stable-view-refusal.js']) {
     assert.equal(facade.includes(gated) || taken.includes(gated), false, gated);
   }
 });

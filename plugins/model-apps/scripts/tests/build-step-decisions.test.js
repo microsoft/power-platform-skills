@@ -296,7 +296,7 @@ test('a halt\'s debts are settled once: the barrier is asked once for each table
 test('a retried build halting twice on the same error object owes the second attempt\'s publishes, and its settlement publishes them', async () => {
   const { buildModelApp: buildModelAppInPlace } = require('./helpers/build-host-for-test.js');
   const { inOwnWorkspace } = require('./helpers/own-app-folder.js');
-  const { ConnectionError } = require('../lib/maker-sdk.js');
+  const { ConnectionError } = require('../host/maker-sdk.js');
   const buildModelApp = inOwnWorkspace(buildModelAppInPlace);
   const { sdk, calls } = loggedMockSdk([]);
   const unavailable = new ConnectionError('https://contoso.crm.dynamics.com/api/data/v9.2/savedqueryvisualizations', 503, 'Service Unavailable', {});

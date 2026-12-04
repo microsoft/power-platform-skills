@@ -72,7 +72,7 @@ async function runClear(dir, { sdk, spec = SPEC, realEngine = false, store } = {
       // The teardown root (host/teardown-apply.js) with no Dataverse role behind it: the owner is run as the root runs it, and its end
       // is clean. The SDK below is the run's whole service, so the clear step is what these cases measure.
       './host/teardown-apply.js': { openTeardownApply: () => ({ own: settledOwner }) },
-      './lib/maker-sdk.js': {
+      './host/maker-sdk.js': {
         createNodeWorkspaceStorage: () => ({}),
         createMakerSdk: () => sdk || ({ initWorkspace: async () => {} }),
       },

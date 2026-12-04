@@ -930,7 +930,7 @@ test('on the engine route a journal that cannot be opened ends the root once and
 // The attempt's page backend is its lease's, and its throwaway workspace (host/genpage-sdk.js: `genpage-<pid>-<random>` in the plugin's temp
 // folder, holding every page's source) is removed by the pages phase as it ends, before it releases the app's pages lock, as today's route
 // removes the backend it makes itself: a failure in a later phase must find no page source left behind.
-const makerSdk = require('../lib/maker-sdk.js');
+const makerSdk = require('../host/maker-sdk.js');
 const STORAGE_CALLS = ['readText', 'writeTextAtomic', 'deleteFile', 'deleteByPrefix', 'ensureContainer', 'exists'];
 // The app's pages lock (host/sdk-build.js acquireAppPagesLease: `app-pages.<hash>.lock` in the app's workspace) is held.
 const pagesLocked = (folder) => fs.existsSync(folder.workspaceDir) && fs.readdirSync(folder.workspaceDir).some((n) => n.startsWith('app-pages.'));

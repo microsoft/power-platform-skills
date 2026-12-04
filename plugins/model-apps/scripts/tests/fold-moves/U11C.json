@@ -383,6 +383,10 @@
     [
       "scripts/lib/exclusive-file.js",
       "scripts/host/exclusive-file.js"
+    ],
+    [
+      "scripts/lib/maker-sdk.js",
+      "scripts/host/maker-sdk.js"
     ]
   ]
 }

@@ -18,7 +18,7 @@ const { registerStorageConformance } = require('../../engine/tests/port-conforma
 const { checkStorage, checkStorageOpened } = require('../../engine/ports/storage.js');
 const { createCancelController } = require('../../engine/ports/cancel.js');
 const { createNodeStorage, withStorageSession, budgeted, TEMPORARY_PREFIX } = require('../host/node/storage.js');
-const { createNodeWorkspaceStorage, createMakerSdk } = require('../lib/maker-sdk.js');
+const { createNodeWorkspaceStorage, createMakerSdk } = require('../host/maker-sdk.js');
 
 const ADAPTER = path.join(__dirname, '..', 'host', 'node', 'storage.js');
 const KEY = Object.freeze(['apply', 'kept.json']);

@@ -96,7 +96,7 @@ async function main() {
   let error;
   const workspace = sdkWorkspace(sdkTempDir);
   try {
-    const { createMakerSdk, createNodeWorkspaceStorage } = require('./lib/maker-sdk.js');
+    const { createMakerSdk, createNodeWorkspaceStorage } = require('./host/maker-sdk.js');
     const httpClient = createAzHttpClient(envUrl, nodeTransport(envUrl));
     const sdk = workspace.holdSdk(createMakerSdk({
       workspaceStorage: createNodeWorkspaceStorage(sdkTempDir), // unused workspace (no metadata persistence needed)

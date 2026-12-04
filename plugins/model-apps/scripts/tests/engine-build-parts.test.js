@@ -304,7 +304,7 @@ test('the local draft check answers true only for a pending create whose draft h
 // The private reader of an engine-route activation reclaim (engine/features/process-flows/workflow-reclaim-workspace.js, composed here). Every SDK and storage
 // it makes, and every disposal, is seen through the modules the part calls at each use; every file, socket and process call made
 // while an operation runs is recorded, so a scratch SDK that touched a disk, opened its own transport or ran a process is caught.
-const makerSdk = require('../lib/maker-sdk.js');
+const makerSdk = require('../host/maker-sdk.js');
 const memoryStorage = require('../../engine/support/memory-storage.js');
 const lifetime = require('../../engine/transport/sdk-lifetime.js');
 const { createWorkflowWire, ORIGIN: WF_ORIGIN } = require('./helpers/workflow-wire.js');

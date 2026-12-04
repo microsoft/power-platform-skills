@@ -24,7 +24,7 @@ const BASELINE = Object.freeze({
   // opened only by base name and only for the lease being worked, so a family never looks a run up ambiently. It loads the module
   // for that binding and the base names alone; the count is of lines, so this entry cannot narrow the use further than that.
   'engine/build/apply-lease-ports.js': 1,
-  'scripts/lib/maker-sdk.js': 1, // the loader behind the SDK option `themeReads` (engine/transport/sdk-session.js)
+  'scripts/host/maker-sdk.js': 1, // the loader behind the SDK option `themeReads` (engine/transport/sdk-session.js)
   // The ambient route's theme run, handed the build by its composition (nodeWriterDefaults themeRun): the writer's own part
   // (engine/build/writer/run-notes.js themeRunOf) asks the default and names no ambient route of its own.
   'scripts/host/sdk-build.js': 1,

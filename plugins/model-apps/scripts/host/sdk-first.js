@@ -23,5 +23,5 @@ module.exports = createSdkFirst(Object.freeze({
   auth,
   createAzHttpClient,
   scratch: scratchPort(),
-  loadMakerSdk: () => require('../lib/maker-sdk.js'),
+  loadMakerSdk: () => require('./maker-sdk.js'),
 }));

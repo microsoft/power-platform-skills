@@ -14,7 +14,7 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { TERMINAL_CODES, LEASE_CODES } = require('../../engine/gates/build-ports.js');
-const makerSdk = require('../lib/maker-sdk.js');
+const makerSdk = require('../host/maker-sdk.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { expectedCreateBody } = require('../host/create-request-body.js');
 const { engineBuildParts } = require('../host/engine-build-parts.js');

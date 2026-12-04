@@ -15,7 +15,7 @@ const core = require('../../engine/build/push-preview.js');
 const { PREVIEW_TYPES, DISCLAIMER, validatePreviewItems, previewPreparedArtifacts, summarizePreview, previewItemsFromPlan } = core;
 const { preparePushPreview, runPushPreview } = core.createPushPreview({
   scratch: scratchPort(),
-  loadMakerSdk: () => require('../lib/maker-sdk.js'),
+  loadMakerSdk: () => require('./maker-sdk.js'),
 });
 
 module.exports = {

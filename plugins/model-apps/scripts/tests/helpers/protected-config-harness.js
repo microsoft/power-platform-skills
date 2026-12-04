@@ -7,7 +7,7 @@
 const { makeTempDir } = require('./temp-dirs.js');
 const { createConfigOrg } = require('./fake-config-org.js');
 const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../../lib/maker-sdk.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../host/maker-sdk.js');
 const { configurationSendOnce } = require('../../lib/configuration-transport.js');
 const { createDeferredManagedCreateGate } = require('../../host/managed-create-transport.js');
 const { createManagedCreateContext } = require('../../host/managed-create-context.js');

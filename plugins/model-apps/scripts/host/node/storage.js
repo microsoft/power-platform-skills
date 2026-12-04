@@ -283,7 +283,7 @@ function createNodeStorage({ profile = 'local', workspaceDir, maxTemporary = DEF
   const makeFolder = deps.makeTempWorkspace || ((prefix) => makeTempWorkspace(prefix, { strict: true }));
   // The SDK's store, loaded on the first open: lib/maker-sdk.js loads the whole bundle, which a port that is never opened should
   // not pay for.
-  const createWorkspaceStorage = deps.createWorkspaceStorage || ((dir) => require('../../lib/maker-sdk.js').createNodeWorkspaceStorage(dir));
+  const createWorkspaceStorage = deps.createWorkspaceStorage || ((dir) => require('../maker-sdk.js').createNodeWorkspaceStorage(dir));
   // removeTempWorkspace takes the owner record LAST and forgets the folder (for the end of the process) only once it is gone, so
   // a removal that fails leaves a folder the end of the process and a later sweep still know as this run's.
   const removeFolder = deps.rmSync ? (dir) => deps.rmSync(dir, { recursive: true, force: true }) : (dir) => removeTempWorkspace(dir);

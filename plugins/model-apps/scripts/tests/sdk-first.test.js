@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const { sdkFirst, connectivity, connectivityRefusal, connectivityCloudOf, connectivityRouteRefusal, connectivityPreflight, powerAppsPreflight, CONNECTIVITY_REFUSALS } = require('../host/sdk-first.js');
-const { SdkError, ConnectionError, InvalidArgumentError, withCleanupWarnings, readCleanupWarnings } = require('../lib/maker-sdk.js');
+const { SdkError, ConnectionError, InvalidArgumentError, withCleanupWarnings, readCleanupWarnings } = require('../host/maker-sdk.js');
 const { PowerAppsClientError, TOKEN_UNAVAILABLE, URL_REFUSED } = require('../host/power-apps-service-client.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

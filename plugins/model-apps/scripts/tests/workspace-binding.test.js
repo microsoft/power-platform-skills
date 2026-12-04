@@ -49,7 +49,7 @@ const scriptsDir = path.join(__dirname, '..');
 const BUNDLE = path.join(scriptsDir, 'host', 'sdk-bundle.js');
 const V1_BUNDLE = path.join(scriptsDir, 'vendor', 'cds-maker-sdk.cjs');
 // What the scripts make their SDK with: the bundle, given the vendored compiler (lib/maker-sdk.js).
-const FACTORY = path.join(scriptsDir, 'lib', 'maker-sdk.js');
+const FACTORY = path.join(scriptsDir, 'host', 'maker-sdk.js');
 const WORKSPACE_ENV = 'https://contoso.crm.dynamics.com';
 const RUN_ENV = 'https://fabrikam.crm.dynamics.com';
 // A folder that does not exist, for halts built from a hand-made error: nothing in the plugin looks inside it.
@@ -628,7 +628,7 @@ function loadBuild(argv, { requests = [], sdkTempDirs = [], answer = null } = {}
       './lib/dataverse-auth.js': { ...authCli.exports, preflightAuth: async () => ({ ok: true }) },
       './host/entity-provision.js': { resolveAuthoringLanguage: async () => 1033 },
       './lib/sdk-http-client.js': { createAzHttpClient: () => inertClient(requests), SQL_DEADLOCK_VICTIM: /Sql Number: 1205/ },
-      './lib/maker-sdk.js': makerSdk,
+      './host/maker-sdk.js': makerSdk,
       ...answered.host().modules,
     },
   });
@@ -677,7 +677,7 @@ function loadUnreachableBuild(argv, { requests = [], languageReads = [] }) {
         readOrgLanguageCode: (url, _request, failed) => auth.readOrgLanguageCode(url, async () => { languageReads.push(url); throw new Error(UNREACHABLE); }, failed),
       },
       './lib/sdk-http-client.js': { createAzHttpClient: () => inertClient(requests), SQL_DEADLOCK_VICTIM: /Sql Number: 1205/ },
-      './lib/maker-sdk.js': { ...real, createMakerSdk: (options) => real.createMakerSdk({ ...options, httpClient: inertClient(requests) }) },
+      './host/maker-sdk.js': { ...real, createMakerSdk: (options) => real.createMakerSdk({ ...options, httpClient: inertClient(requests) }) },
     },
   });
 }
@@ -1085,7 +1085,7 @@ function loadVerify(argv, { requests = [], sdkDirs = [], verifySpec = null } = {
   const requires = {
     './lib/dataverse-auth.js': authCli.exports,
     './lib/sdk-http-client.js': { createAzHttpClient: () => inertClient(requests) },
-    './lib/maker-sdk.js': {
+    './host/maker-sdk.js': {
       createMakerSdk: real.createMakerSdk,
       createNodeWorkspaceStorage: (dir) => { sdkDirs.push(dir); return real.createNodeWorkspaceStorage(dir); },
     },

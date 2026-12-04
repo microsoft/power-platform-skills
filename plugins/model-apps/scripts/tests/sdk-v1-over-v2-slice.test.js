@@ -17,7 +17,7 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { withVendoredCompiler } = require('../lib/maker-sdk.js');
+const { withVendoredCompiler } = require('../host/maker-sdk.js');
 const { compileViewIntent, viewCreateArtifact } = require('../../engine/managed/view-reconcile.js');
 const { createCompatMakerSdkFactory } = require('../../engine/compat/sdk-v1-over-v2.js');
 

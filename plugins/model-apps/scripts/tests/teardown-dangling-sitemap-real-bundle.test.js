@@ -36,7 +36,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, diffContents } = require('./helpers/lifecycle-harness.js');
 const { onRoute } = require('./helpers/guarded-route.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
 const { KIND_HANDLERS } = require('../host/sdk-teardown.js');
 const { RETRY, retryPolicyFor } = require('../host/retry-policy.js');
 

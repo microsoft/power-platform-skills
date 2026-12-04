@@ -150,7 +150,7 @@ test('a dry run reads none of the store\'s members: an inspect getter that write
 // what it sends over a store whose getters never changed. Over a Dataverse the whole build runs against (fake-app-build-org.js) and the
 // real maker SDK; the app shell only, unpublished.
 test('a dry run then an apply on the same sealed pair: the apply takes the store as if no dry run had come first, and sends the same', async () => {
-  const makerSdk = require('../lib/maker-sdk.js');
+  const makerSdk = require('../host/maker-sdk.js');
   const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
   const { leaseCreates } = require('./helpers/plain-configuration-lease.js');
   const shell = { ...spec, appShell: { areas: [{ label: 'Main', groups: [{ label: 'Main', subAreas: [{ entity: 'contoso_order' }] }] }] } };

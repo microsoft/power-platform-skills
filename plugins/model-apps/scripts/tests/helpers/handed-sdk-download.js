@@ -39,7 +39,7 @@ async function makeDownloadSdk(env, deps = {}) {
   try {
     const { createMakerSdk, createNodeWorkspaceStorage } = (deps.createMakerSdk && deps.createNodeWorkspaceStorage)
       ? deps
-      : require('../../lib/maker-sdk.js');
+      : require('../../host/maker-sdk.js');
     const transport = deps.transport || nodeTransport(env);
     // A theme capture goes through the explicit theme read session (helpers/download-theme-reads.js), every request sent through its run;
     // a client made elsewhere (`deps.httpClient`) cannot be put under its fence, so there the capture is refused (no port).

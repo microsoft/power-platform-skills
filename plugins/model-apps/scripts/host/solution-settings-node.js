@@ -354,7 +354,7 @@ function settingsPorts(given = {}) {
       sdkFirst: (env, plan) => { const deps = seams(); return (deps.sdkFirst || sdkFirst)(env, plan, deps); },
       httpClient: (env, observe) => solutionHttpClient(env, seams().http, observe),
       readJobLogFailure: (env, importJobId) => readImportJobFailure(env, importJobId, seams()),
-      readCleanupWarnings: (error) => (seams().readCleanupWarnings || require('../lib/maker-sdk.js').readCleanupWarnings)(error),
+      readCleanupWarnings: (error) => (seams().readCleanupWarnings || require('./maker-sdk.js').readCleanupWarnings)(error),
       // pac reads a file: a package the SDK exported reaches it as the base64 the SDK answered, and is written into pac's work folder.
       templateThroughPac: (source, refusal) => templateThroughPac(source.packageBase64 === undefined ? { packagePath: source.packagePath } : { packageBytes: Buffer.from(source.packageBase64, 'base64') }, refusal, seams()),
       importThroughPac: (request, sanitize, refusal) => importThroughPac(request, sanitize, refusal, seams()),

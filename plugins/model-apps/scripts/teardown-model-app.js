@@ -76,7 +76,7 @@ function runOnEngine(host) {
 // The engine route's SDK in a throwaway folder: a failed construction (it builds the filesystem adapter) removes the folder quietly,
 // so its own error is the one emitted; a made one's folder goes to `keep`, retired by the owner (host/teardown-apply-end.js applyOnEngine).
 function sdkOver(env, client, keep) {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('./lib/maker-sdk.js'), sdkTempDir = makeTempWorkspace('teardown-'), workspace = sdkWorkspace(sdkTempDir);
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('./host/maker-sdk.js'), sdkTempDir = makeTempWorkspace('teardown-'), workspace = sdkWorkspace(sdkTempDir);
   let sdk;
   try { sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(sdkTempDir), instanceUrl: env, httpClient: client }); } catch (error) { workspace.cleanup({ quietly: true }); throw error; }
   return keep(workspace).holdSdk(sdk);

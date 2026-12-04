@@ -59,7 +59,7 @@ const backend = createGenpageBackend({
   pageView: { enumerateGenPages: bare(enumerateGenPages), readServerPage: bare(readServerPage), presentServerPage: bare(presentServerPage), readGenPage: bare(readGenPage) },
   compiler: { vendoredCompiler: () => require('./genpage-compiler-identity.js').vendoredCompiler(readVendorJson) },
   modules: {
-    makerSdk: () => require('../lib/maker-sdk.js'),
+    makerSdk: () => require('./maker-sdk.js'),
     // These two answer an object of accessors, each reading its member of the module when the engine reads it: the engine destructures
     // what an operation needs where the base destructured the module (`const { collectionRows } = …`), so the module is loaded, and its
     // members read, at the same statement, the same ones in the same order — a member the operation does not use is never read. The

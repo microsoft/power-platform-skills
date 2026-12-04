@@ -222,7 +222,7 @@ test('a managed-create run keeps its direct opener, gives the send no child and 
 test('configuration artifacts look up four write scopes at call time without giving them a receiver', async (t) => {
   const { createConfigOrg } = require('./helpers/fake-config-org.js');
   const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
   const membership = require('../../engine/managed/membership.js');
   const solution = 'ContosoSetup';
   const org = createConfigOrg({ solution: { uniqueName: solution, version: '1.0.0.0', prefix: 'contoso' } });

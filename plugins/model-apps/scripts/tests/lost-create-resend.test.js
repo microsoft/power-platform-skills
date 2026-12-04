@@ -629,7 +629,7 @@ test('neighbours: another view, a healthy build, a form and a declared view keep
 // proved never dispatched; a stop for a refusal) still applies. A 429 — whatever it carries — is final at the create, worded by what its sends proved.
 test('only an answer that says nothing of whether the create ran, at the ordinary create\'s own POST, is made final', () => {
   const { unansweredCreateHalt } = require('../host/push-outcome.js');
-  const { ConnectionError } = require('../lib/maker-sdk.js');
+  const { ConnectionError } = require('../host/maker-sdk.js');
   const { stampAnswerEvidence, markRowCreateFailure, rateLimitedCreate } = require('../../engine/transport/answer-evidence.js');
   const ID = '403fbe3d-1271-4358-9d6e-19aa3438ec94';
   const ENV = 'https://contoso.crm.dynamics.com/api/data/v9.0';

@@ -173,5 +173,5 @@ test('the contract\'s posix path normalization is Node\'s path.posix.normalize',
 });
 
 test('the contract\'s theme palette slots are the vendored SDK\'s', () => {
-  assert.deepStrictEqual([...require('../../engine/contract/app-theme.js').THEME_PALETTE_SLOTS], [...require('../lib/maker-sdk.js').THEME_PALETTE_SLOTS]);
+  assert.deepStrictEqual([...require('../../engine/contract/app-theme.js').THEME_PALETTE_SLOTS], [...require('../host/maker-sdk.js').THEME_PALETTE_SLOTS]);
 });

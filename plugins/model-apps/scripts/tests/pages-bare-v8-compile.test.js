@@ -76,7 +76,7 @@ test('the SDK compiles every committed page in a bare V8 realm into what the Nod
   const tsLoadMs = performance.now() - start;
   const heapLoaded = heapUsed();
 
-  const { createMakerSdk } = require('../lib/maker-sdk.js');
+  const { createMakerSdk } = require('../host/maker-sdk.js');
   const nodeTiming = [];
   const bareTiming = [];
   const fromNode = await compileAll((httpClient) => createMakerSdk({ workspaceStorage: nodeMemoryStorage()('/ws'), instanceUrl: INSTANCE, httpClient }), pages, nodeTiming);
