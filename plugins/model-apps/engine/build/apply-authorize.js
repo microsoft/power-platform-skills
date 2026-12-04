@@ -92,7 +92,7 @@ function authorizationKeys(argv, spec) {
   }
   const lower = (s) => String(s || '').toLowerCase();
   // The configuration kinds' tokens, <kind>:<declared key>:<field> (e.g. connectionReference:contoso_sp:connectionId, environmentVariableValue:contoso_ApiKey:value),
-  // are claimed first and checked against the spec by their own grammar (lib/configuration-artifacts.js); every other token is read below exactly as before.
+  // are claimed first and checked against the spec by their own grammar (host/configuration-artifacts.js); every other token is read below exactly as before.
   // No operating system can pass NUL in a process argument (Node's spawnSync throws ERR_INVALID_ARG_VALUE), so a key holding one can never be pasted
   // back as the one argument a hint asks for; it is refused by name here rather than read as a view or chart name by the patterns below.
   const hasNul = (k) => typeof k === 'string' && k.includes('\u0000');

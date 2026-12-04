@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=unit kind=golden
-// The configuration plan and create modules (lib/configuration-artifacts.js, -create-plan.js, -create-bindings.js,
+// The configuration plan and create modules (host/configuration-artifacts.js, -create-plan.js, -create-bindings.js,
 // -protected-sets.js, and the bindings -body-creates.js and -create-bridge.js), pinned at their old paths against answers recorded
 // from the code before it moved into the engine (fixtures/configuration-fold-pins.json): the shape of every export, all the way into
 // the tables, the hashes over awkward text, and every plan and apply of each kind (created, unchanged, updated, refused, adopted, the

@@ -1,6 +1,6 @@
 'use strict';
 // Shared fixtures for the configuration row families of the managed binding store (lib/managed-bindings.js
-// `rowProtocol`), its request boundary (lib/managed-create-transport.js) and its lifecycle (lib/managed-create-context.js):
+// `rowProtocol`), its request boundary (lib/managed-create-transport.js) and its lifecycle (host/managed-create-context.js):
 // one Custom API with one request parameter, every id a fixed GUID, every hash a fixed digit run.
 const { openManagedBindings } = require('../../lib/managed-bindings.js');
 const { environmentFingerprint } = require('../../lib/page-ownership-records.js');

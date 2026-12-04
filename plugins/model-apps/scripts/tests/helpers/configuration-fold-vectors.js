@@ -1,6 +1,6 @@
 'use strict';
 
-// The configuration plan and create modules (lib/configuration-artifacts.js, -create-plan.js, -create-bindings.js,
+// The configuration plan and create modules (host/configuration-artifacts.js, -create-plan.js, -create-bindings.js,
 // -protected-sets.js) driven end to end against the REAL maker-SDK bundle and the strict in-memory org (helpers/fake-config-org.js):
 // what each plan and apply decides, every request it sends (in order, with a hash of its body), the files it leaves, and what a
 // fault at each write in turn leaves behind and what the next build does after it. configuration-fold-pins.test.js compares these
@@ -120,7 +120,7 @@ const FAULTS = {
 };
 const faultAnswer = (f) => ({ statusCode: f.statusCode, headers: { 'content-type': 'application/json', ...(f.headers || {}) }, body: JSON.stringify(f.body) });
 
-// One org, one SDK and one create port for a case: `C` is the configuration module to drive (lib/configuration-artifacts.js, or
+// One org, one SDK and one create port for a case: `C` is the configuration module to drive (host/configuration-artifacts.js, or
 // whatever stands at that path), `makeTemp` makes the case's folders.
 async function harness({ C, makeTemp, norm, fault = null, ...orgOptions }) {
   const org = createConfigOrg({

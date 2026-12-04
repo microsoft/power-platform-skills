@@ -1220,7 +1220,7 @@ function succeeded(out, what) {
   assert.equal(out.exitCode, 0, `${what}: ${out.stderr.slice(-900)}`);
 }
 // The configuration rows of `spec`, made as an earlier plugin version's build made them: the configuration step with no create
-// capability (lib/configuration-artifacts.js runConfigurationStep over a plain configurationContext), which creates each row by
+// capability (host/configuration-artifacts.js runConfigurationStep over a plain configurationContext), which creates each row by
 // name at an id the service picks.
 async function madeByEarlierVersion(org, spec) {
   const httpClient = createAzHttpClient(org.origin, { getToken: () => 'test-token-0123456789abcdef', request: (req) => org.request(req), sleep: async () => {}, sendOnce: (m, u, s) => configurationSendOnce(m, u, s) });

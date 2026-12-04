@@ -25,7 +25,7 @@ function verifyReaderHost(captured) {
     readLiveDashboard: bare(readLiveDashboard),
     readLiveRule: bare(readLiveRule),
     readLiveBpf: bare(readLiveBpf),
-    // The reader's `configuration` member over the reader's SDK: the configuration kinds (lib/configuration-artifacts.js verifyConfiguration), read
+    // The reader's `configuration` member over the reader's SDK: the configuration kinds (host/configuration-artifacts.js verifyConfiguration), read
     // through that SDK — each declared item's definition, its binding when the build was given one (--deployment-settings), a required
     // variable's value, a Custom API's implementation, a rule's publication and the solution's version. Reads only. Under
     // `configurationIdentity: "stable-v1"` the workspace's binding store (`managedManifest`, readVerifyManifest) names the one row each item

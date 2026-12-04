@@ -1,5 +1,5 @@
 'use strict';
-// Send-once scope for the configuration writes (lib/configuration-artifacts.js): environment variables,
+// Send-once scope for the configuration writes (host/configuration-artifacts.js): environment variables,
 // connection references, Custom APIs, duplicate-detection rules, their solution membership and the solution's
 // version number.
 //
@@ -19,7 +19,7 @@
 // A run that sends through its own view carries the scope on every request: it builds the view with
 // `maker.withTransport((t) => scopedClient(t, configurationWriteFacets()))` (engine/context/request-scope.js), and the client
 // hands each request's scope to `configurationSendOnce` as its third argument. The command line sends every configuration write
-// through such a view (`withConfigurationWriteView`, from lib/configuration-artifacts.js writeScopeOf), so a scope is only ever
+// through such a view (`withConfigurationWriteView`, from host/configuration-artifacts.js writeScopeOf), so a scope is only ever
 // one a request carries. There is NO ambient scope (run-scope-gates.js NO_AMBIENT_SLOT): a request that carries none is outside
 // every scope, as the command line's always were, and `withConfigurationWrite` keeps its export and refuses RUN_SCOPE_MISSING
 // before `fn` runs, as it did on a host without async context.

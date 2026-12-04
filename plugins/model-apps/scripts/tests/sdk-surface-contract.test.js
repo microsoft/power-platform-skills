@@ -162,7 +162,7 @@ const SKILL_SDK_SURFACE = [
   // the SDK's connection and so forgets the metadata the SDK cached for the table itself. That the cache is forgotten is pinned on the
   // real bundle by table-columns-in-create.test.js ("a debt's update ... the metadata the SDK cached for the table is forgotten").
   'setEntityIcon',
-  // App Spec `solution.version` (lib/configuration-artifacts.js): the SDK writes the solution row's version, so a bundle
+  // App Spec `solution.version` (host/configuration-artifacts.js): the SDK writes the solution row's version, so a bundle
   // that drops it would turn a declared version into a silent no-op.
   'setSolutionVersion',
   // Wave 2 header/navigation refresh (`app.headerNavigationRefresh`). Used instead of a raw setting

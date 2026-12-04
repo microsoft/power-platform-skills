@@ -1,6 +1,6 @@
 'use strict';
 
-// Unit tests for lib/configuration-artifacts.js: validation, deployment-settings bindings, failure
+// Unit tests for host/configuration-artifacts.js: validation, deployment-settings bindings, failure
 // classification and the plan/apply decisions, against a recording stub of the maker SDK. The wire
 // itself (what the real SDK bundle sends for each decision) is covered by
 // configuration-artifacts-real-bundle.test.js.

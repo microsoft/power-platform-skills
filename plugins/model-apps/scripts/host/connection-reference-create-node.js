@@ -1,7 +1,7 @@
 'use strict';
 // The Node side of the `connectionReference.create` operation (engine/operations/connection-reference-create.js): its environment
 // port as scripts/create-connection-reference.js composes it for one run (engine/contract/connection-reference-create-ports.js) —
-// the client, the established refusal line, the throwaway SDK workspace and the configuration helper (lib/configuration-artifacts.js) the
+// the client, the established refusal line, the throwaway SDK workspace and the configuration helper (host/configuration-artifacts.js) the
 // App Spec build writes `connectionReferences` through, all handed over by the entry, which destructured them when it was required (so an
 // export replaced afterwards is not the one used, and a stub at the entry is), and each called bare.
 //
@@ -16,7 +16,7 @@
  *   pass-through (lib/creates-passthrough.js)
  * @param {object} entry - what the entry captured: makeClient (env) => the command's own client; ensureOk the established refusal line
  *   (lib/dataverse-auth.js); withThrowawaySdk (host/throwaway-sdk.js); readDeploymentBindings, configurationContext, planConfiguration
- *   and applyConfiguration (lib/configuration-artifacts.js)
+ *   and applyConfiguration (host/configuration-artifacts.js)
  * @returns {object} the environment port
  */
 function connectionReferencePorts(httpClient, deps, {

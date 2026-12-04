@@ -6,7 +6,7 @@
 // every exit a transport failure leaves it by, as the SDK's typed `GATE_SCOPE_REFUSED` with the marker; any other non-SDK
 // rejection is still worded as a ConnectionError of status 0 with the rejection as its `cause`. These tests pin, with the real
 // bundle, (1) how many times the SDK sends a refused call (2) what the build's retry rule (host/retry-policy.js,
-// build-model-app.js isTransientHalt) and the configuration classifier (lib/configuration-artifacts.js classifyFailure) decide
+// build-model-app.js isTransientHalt) and the configuration classifier (host/configuration-artifacts.js classifyFailure) decide
 // on the error the caller receives (3) the words a maker sees.
 //
 // A refused write is classed `nothing` ONLY when its marker proves that its scope had handed off no mutation — so no earlier

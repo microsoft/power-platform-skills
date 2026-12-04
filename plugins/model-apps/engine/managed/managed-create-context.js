@@ -55,7 +55,7 @@ const HOST = Object.freeze({ sealCheckedRun: null, withManagedCreateSetView: nul
  */
 function createManagedCreateContextKit(host) {
   // portsOnUse binds each handed function to the host object; a host that must call one with no receiver hands an arrow over it
-  // (lib/managed-create-context.js does).
+  // (host/managed-create-context.js does).
   const take = portsOnUse('createManagedCreateContextKit', host, HOST);
 
   /**

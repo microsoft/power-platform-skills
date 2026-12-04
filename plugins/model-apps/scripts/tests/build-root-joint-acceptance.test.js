@@ -128,7 +128,7 @@ function askedOf(h) {
 
 // The lease's operations with its creation entrance watched, never replaced: the body's own adapter (lib/configuration-body-creates.js,
 // bound by the runtime the carried scope makes) still calls the lease's entrance, and the work the lease's driver runs is still the
-// body's own (lib/configuration-artifacts.js applyCreate), after `during(entry)` sees the pair the driver hands it. `runs` keeps each descriptor.
+// body's own (host/configuration-artifacts.js applyCreate), after `during(entry)` sees the pair the driver hands it. `runs` keeps each descriptor.
 const watchedOps = (ops, { during = null, after = null, runs = [] } = {}) => {
   const C = ops.configuration;
   const creates = Object.freeze({ run: (desc, work) => {
@@ -276,7 +276,7 @@ test('C→M in one lease: after another root\'s pair, a foreign or copied half a
 });
 
 // A stale-epoch pair (the same value claimed twice in one lease) cannot arise on the root: the root's context admits one claim of a
-// value per run (lib/managed-create-context.js claimValue), so the second claim is refused before the authority records it. The
+// value per run (host/managed-create-context.js claimValue), so the second claim is refused before the authority records it. The
 // authority's own stale-epoch refusal is pinned per component (build-root-terminals.test.js).
 test('C→M epoch: a value claimed again in the same lease is refused by the root\'s context, unsent, before a second pair is made', async () => {
   const h = await owedValue();

@@ -45,7 +45,7 @@ function ownValue(given, name) {
 // as frozen entries keyed by lower-case name, e.g.
 //   { environmentVariables: [['contoso_apibase', { value: 'https://value.contoso.example' }]],
 //     connectionReferences: [['contoso_sp', { connectionId: '<connection id>' }]] }
-// while lib/configuration-artifacts.js and host/configuration-protected.js read a binding with `.get` / `.has` on a Map: handed the list,
+// while host/configuration-artifacts.js and host/configuration-protected.js read a binding with `.get` / `.has` on a Map: handed the list,
 // the first throws a TypeError and the second reads every item as unbound. So each lookup is rebuilt into its own Map here, the one
 // place the carrier reaches a lease's port; null (no deployment settings) stays null. The command refuses a duplicate or malformed
 // entry before it signs in (configuration-artifacts.js readDeploymentBindings), so one here is a composition fault: refused before the

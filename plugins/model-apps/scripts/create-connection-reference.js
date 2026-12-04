@@ -7,7 +7,7 @@
 //
 // The run is the engine's connectionReference.create (engine/operations/connection-reference-create.js); this script parses
 // the arguments, refuses a usage error, composes the run's Node port (host/connection-reference-create-node.js) and prints.
-// The write goes through the vendored SDK and the plugin's configuration helper (lib/configuration-artifacts.js), the
+// The write goes through the vendored SDK and the plugin's configuration helper (host/configuration-artifacts.js), the
 // same path the App Spec build takes for `connectionReferences`, never a raw POST:
 //   - the logical name is the identity, so a reference that already exists is reused (its display name updated when
 //     one is given), never duplicated;

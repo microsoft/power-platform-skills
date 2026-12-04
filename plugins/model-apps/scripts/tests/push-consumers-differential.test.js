@@ -4,7 +4,7 @@
 // compat-push-result-differential.test.js proves what the push-result adapter (engine/compat/push-result.js) answers for each
 // scripted service answer and local fault on the vendored bundle. This file runs the code that READS those answers over the same scenarios
 // (helpers/push-result-scenarios.js): the build's halt for a failed push (host/push-outcome.js), the create port's reading of a
-// push (lib/creates-port.js), the declared reconcile's checked push (engine/contract/declared-reconcile.js pushChecked), the page
+// push (host/creates-port.js), the declared reconcile's checked push (engine/contract/declared-reconcile.js pushChecked), the page
 // backend (host/genpage-sdk.js), and the publish the build and the teardown owe for a deferred default-view enrichment.
 //
 // Each consumer reads the facts: a write that may stand unknown to the workspace is never sent again and is reconciled by reading
@@ -103,7 +103,7 @@ S.both('push-outcome: an existing row adopted after a lost create goes on with o
   assert.deepEqual(direct, decision.warnings);
 });
 
-// --- the create port's reading of a push (lib/creates-port.js) and the declared reconcile's (declared-reconcile.js pushChecked) ---
+// --- the create port's reading of a push (host/creates-port.js) and the declared reconcile's (declared-reconcile.js pushChecked) ---
 
 const NATIVE = { native: true };
 const PLAIN = { native: false };

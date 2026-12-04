@@ -262,7 +262,7 @@ const HOST = Object.freeze({ createPassthroughCreates: null });
  */
 function createCreatesPorts(host) {
   // portsOnUse binds each handed function to the host object; a host that must call one with no receiver hands an arrow over it
-  // (lib/creates-port.js does).
+  // (host/creates-port.js does).
   const take = portsOnUse('createCreatesPorts', host, HOST);
 
   // mode: 'passthrough' — every kind is the plain pass-through (the build without createIdentity and without new feature declarations);

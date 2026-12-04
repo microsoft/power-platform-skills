@@ -228,7 +228,7 @@ function createPushResultAdapter(v2, { typed = answersTypedOutcomes(v2) } = {}) 
   // `uncertain`, since a transport has no way to tell it the request never left, so it answers `unknown`. Such a refusal is handed on as
   // itself instead: it is as final (`transient:false`, never run again), and the maker reads the refusal, which says what to change,
   // rather than a lost answer that never happened. The compat facade's GATE_SCOPE_REFUSED keeps the gate run's marker, which the
-  // configuration classifier (lib/configuration-artifacts.js classifyFailure) reads to call it `nothing` ONLY when no mutation of its
+  // configuration classifier (host/configuration-artifacts.js classifyFailure) reads to call it `nothing` ONLY when no mutation of its
   // scope was handed off, and `unknown` otherwise (an unmarked one included) — so it claims nothing the SDK's `unknown` did not.
   function outcomeUnknown(result) {
     if (typeof v2.SdkError === 'function' && result.error instanceof v2.SdkError && REFUSED_BEFORE_SEND.has(codeOf(result.error))) return withFacts(result.error, result, { final: true });

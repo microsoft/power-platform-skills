@@ -2478,7 +2478,7 @@ const TOKEN_ROOTS = Object.freeze({
 // approve nothing. It lands in `overwrite` as `<kind>:<port key>` (the flag minus its verb, reconcile-common.js approvalKey).
 const OVERWRITE_TOKEN = /^overwrite:(environmentVariable|connectionReference|customApi|duplicateRule):([\s\S]+)$/;
 // `adopt:<kind>:<declared key>` and `adopt:<child kind>:<root key>/<slot>` approve binding ONE row that an earlier,
-// unfinished protected create may have made and whose answer was lost (lib/managed-create-context.js judgeRows). The
+// unfinished protected create may have made and whose answer was lost (host/managed-create-context.js judgeRows). The
 // preflight prints them in the context's spelling (defaultApprovalToken): a root as adopt:<kind>:<port key>, a child as
 // adopt:<child kind>:<encodeURIComponent(port key)>/<encodeURIComponent(slot)>, e.g.
 //   adopt:duplicateRule:email

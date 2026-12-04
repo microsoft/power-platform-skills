@@ -53,7 +53,7 @@ test('today\'s route makes its protected hookup in one place, and only the engin
   // The Node host's supplier of the writer's configuration default (host/sdk-build.js nodeWriterDefaults.configuration) is the
   // library's maker handed in, forwarded as written here: it is what the build asks through, not a second ask, so its one
   // forwarding line is not counted (a second call anywhere in that file still is).
-  const SUPPLIER = "protectedConfigurationFor: (...args) => require('../lib/managed-create-context.js').protectedConfigurationFor(";
+  const SUPPLIER = "protectedConfigurationFor: (...args) => require('../host/managed-create-context.js').protectedConfigurationFor(";
   const asked = (file, text) => (file === 'scripts/host/sdk-build.js' ? text.split(SUPPLIER).join('') : text);
   const calls = modules.map(([file, text]) => [file, asked(file, text)]).filter(([, text]) => /protectedConfigurationFor\(/.test(text)).map(([file, text]) => [file, text.match(/protectedConfigurationFor\(/g).length]);
   // The build writer is host/sdk-build.js and the parts it was cut into (lib/build-writer/, and engine/build/writer/ for the parts

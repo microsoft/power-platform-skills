@@ -1,5 +1,5 @@
 'use strict';
-// The build's runtime for the configuration kinds (lib/configuration-artifacts.js): environment variables, connection
+// The build's runtime for the configuration kinds (host/configuration-artifacts.js): environment variables, connection
 // references, Custom APIs, duplicate-detection rules and the solution's version. sdk-build.js constructs ONE runtime
 // per build, only when the App Spec uses these fields, and calls it at three points:
 //   apply('solution')        right after the solution step: the solution's version

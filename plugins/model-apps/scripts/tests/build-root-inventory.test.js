@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=root kind=behaviour
-// The connection inventory a build proves a connection reference's binding against (lib/configuration-artifacts.js
+// The connection inventory a build proves a connection reference's binding against (host/configuration-artifacts.js
 // connectionInventory), read through `opts.connections`.
 //
 // Today's route (no build root): the caller hands the body its reader, read at most once per run, and a read that fails for any

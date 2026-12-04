@@ -214,7 +214,7 @@ function setupFeatureState(run) {
   // store every attempt shares, and the hookup is made over both before the build's first service change: its debt sweep, preflight and
   // opt-in-removed stop run ahead of every write. Without a store nothing is bound and no hookup is made (create-identity-unverified).
   // A hookup the caller handed over (opts.protectedConfiguration) is used as it is. The hookup factory is the host's (engine/ports/writer.js
-  // WRITER_DEFAULTS configuration; on Node lib/managed-create-context.js over the host's not-found code and protected maker); the latch that keeps one hookup per gate across a whole-build retry (`run.invocation.protectedHookups`,
+  // WRITER_DEFAULTS configuration; on Node host/managed-create-context.js over the host's not-found code and protected maker); the latch that keeps one hookup per gate across a whole-build retry (`run.invocation.protectedHookups`,
   // made by the entry once per invocation: engine/build/entry-pair.js) is read here, ahead of every lookup. The caller's options are copied first and every module is looked up after them, and only past the latch:
   // a retry over the same gate and store looks up and reads nothing, a new gate looks the context module up again (none is kept across
   // gates), and a build without that gate loads none of these modules.

@@ -21,7 +21,7 @@ const PHASE_SLICES = {
   // data-model owns the whole schema; a change here can ripple into everything downstream (views,
   // charts, forms reference columns; app-shell references entities), so callers treat a data-model
   // change as "recommend a full build", not "run only data-model".
-  // The configuration kinds (lib/configuration-artifacts.js FIELDS) are written in the solution and data-model phases, and the protected
+  // The configuration kinds (host/configuration-artifacts.js FIELDS) are written in the solution and data-model phases, and the protected
   // opt-in decides how. They were missing here, so a spec whose only change was one of them diffed as "nothing changed" and
   // `--changed-only` applied nothing; as part of this slice a change to any of them is a full build (FULL_BUILD_PHASES). An absent field
   // compares as null on both sides, so a spec that declares none of them compares exactly as it did.

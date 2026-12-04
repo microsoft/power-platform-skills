@@ -215,7 +215,7 @@ async function make(composed, input, prepared, { createProtectedHookup, createRo
     // build, or a protected one with no store, claims nothing.
     const terminals = createTerminalAuthority({ postValue: composed.terminal.postValue, deleteCode: composed.terminal.deleteCode });
     terminals.bindValueEntrance({ classifierFor: composed.terminal.classifierFor, acceptValueResult: composed.terminal.acceptValueResult });
-    // The build body's connection inventory (lib/configuration-artifacts.js connectionInventory), handed to each lease's seal over
+    // The build body's connection inventory (host/configuration-artifacts.js connectionInventory), handed to each lease's seal over
     // that lease's own task runner and state (build-root-leases.js). It reads only when the body asks, as one task of the asking
     // attempt: its end joins the read and its cancel reaches it; the SDK's Power Apps reads go through the task's GET-only compat
     // client and pac only as that lease's second task. A kept reader is refused by its own lease's state (opening, finishing,

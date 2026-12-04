@@ -1,7 +1,7 @@
 'use strict';
 // The connection inventory's own refusals (host/build-root.js marks them): its lease was not ready, ended, was cancelled, or the root has
 // no part, role or client to read with. Such a refusal is no read at all, so the body fails the step on it rather than keep a
-// binding 'unknown' (lib/configuration-artifacts.js connectionInventory); any other failure of the read stays advisory, whatever
+// binding 'unknown' (host/configuration-artifacts.js connectionInventory); any other failure of the read stays advisory, whatever
 // its message or code says, as a service's error body can spell a lease's code. Told by identity: a WeakSet private to this module.
 //
 // Kept apart from the build's entry pair (engine/build/entry-pair.js), where it was: it is an identity brand shared by the root that

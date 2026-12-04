@@ -27,7 +27,7 @@
 //   - a mutation the classifier does not recognise, a token outside the set, a row the protocol does not name under
 //     that id and parent, or a row or effect already sent once in this scope or by an earlier run.
 // Response facts are kept in memory only, per row and effect (see answerOf); they are evidence a driver turns into
-// receipts after a fresh read (lib/managed-create-context.js), never a binding by themselves. One answer also writes the
+// receipts after a fresh read (host/managed-create-context.js), never a binding by themselves. One answer also writes the
 // store: a row request the service refused with an answer that says it was never carried out is un-sealed again
 // (managed-bindings.js noteRowsNotStarted), so the run can release an attempt nothing of which exists (#847).
 // Every local refusal or store failure is also recorded in the scope: the SDK may catch the thrown error and report its

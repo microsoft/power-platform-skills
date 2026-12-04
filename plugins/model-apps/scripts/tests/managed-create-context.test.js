@@ -1,5 +1,5 @@
 'use strict';
-// The generic lifecycle of a protected create set (lib/managed-create-context.js) over the real binding store and the
+// The generic lifecycle of a protected create set (host/managed-create-context.js) over the real binding store and the
 // real request boundary: prepare -> send in scope -> fresh read -> receipts -> commit, and the read-only recovery of an
 // attempt an earlier run left pending. A "new process" is a new context over a freshly opened store: it shares the
 // persisted attempt, never the earlier process's in-memory answers.
