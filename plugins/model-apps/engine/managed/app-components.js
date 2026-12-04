@@ -725,7 +725,7 @@ async function readAppComponentInventory(sdk, appId, { componentTypes, requireId
 }
 
 // The tables the app's components name, each note that kept one from being read handed to `warn` (required: the module has no
-// stderr of its own; scripts/lib/app-components.js gives Node callers the WARNING line on stderr they had before).
+// stderr of its own; scripts/host/app-components.js gives Node callers the WARNING line on stderr they had before).
 async function appComponentEntities(sdk, appId, warn) {
   if (typeof warn !== 'function') throw new TypeError('appComponentEntities needs warn(message), the place its notes go');
   const inventory = await readAppComponentInventory(sdk, appId);

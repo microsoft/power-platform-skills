@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const {
   RETRY, TRANSIENT_STATUSES, TRANSIENT_SERVICE_CODES, isTransientStatus, refusal, serviceFailure, retryFrom, retryPolicyFor, judgeFailure, throttleAskOf,
-} = require('../lib/retry-policy.js');
+} = require('../host/retry-policy.js');
 const { BuildHalt } = require('../lib/entity-provision.js');
 const { isTransientHalt } = require('../build-model-app.js');
 const { SdkError, ConnectionError } = require('../lib/maker-sdk.js');
@@ -562,7 +562,7 @@ test('throttleAskOf: what a throttled failure asks of the next send — the long
 // (a web resource written and not confirmed) — not a generative page saved and not published, whose next run does not compare the compiled runtime it publishes.
 test('a publish the lock refused: the client records the Retry-After the answer gave, invisibly, and the rule finds the refusal only for a 429 with a lock code to a publish the next run proves by id', async () => {
   const { createAzHttpClient, HTTP_RETRY_AFTER } = require('../lib/sdk-http-client.js');
-  const { publishLockRefusalOf } = require('../lib/retry-policy.js');
+  const { publishLockRefusalOf } = require('../host/retry-policy.js');
   const LOCKED = { error: { code: '0x80071151', message: 'Cannot start the requested operation [Publish] because there is another [Import] running at this moment.' } };
   const answers = [];
   const at = 1800000000000;

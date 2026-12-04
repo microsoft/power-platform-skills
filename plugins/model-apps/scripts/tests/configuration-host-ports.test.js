@@ -35,7 +35,7 @@ const SUPPLIERS = {
   writeTransport: () => require('../lib/configuration-transport.js'),
   bodyCreates: () => require('../lib/configuration-body-creates.js'),
   passthroughCreates: () => require('../lib/creates-passthrough.js'),
-  copyMemory: () => require('../lib/workspace-configuration-memory.js'),
+  copyMemory: () => require('../host/workspace-configuration-memory.js'),
   inventoryRefusals: () => require('../lib/connection-inventory-refusals.js'),
 };
 const PLAN_ONLY = ['createPlan', 'createState', 'writeTransport', 'bodyCreates', 'inventoryRefusals'];

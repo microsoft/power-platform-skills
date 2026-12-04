@@ -21,7 +21,7 @@ const constructors = {
   'scripts/lib/creates-stable-build.js': ['createStableCreates'],
   'scripts/lib/managed-create-context.js': ['createManagedCreateContext'],
   'scripts/lib/workflow-drive.js': ['createWorkflowDriver'],
-  'scripts/lib/command-state-run.js': ['createCommandStatePublicationObserver'],
+  'scripts/host/command-state-run.js': ['createCommandStatePublicationObserver'],
   'scripts/lib/maker-sdk.js': ['createMakerSdk', 'createNodeWorkspaceStorage'],
   'scripts/vendor/cds-maker-sdk.cjs': ['createMakerSdk', 'createNodeWorkspaceStorage'],
   'scripts/lib/genpage-sdk.js': ['makeGenpageSdk'],

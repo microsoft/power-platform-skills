@@ -24,7 +24,7 @@ const NODE_CAPABILITIES = Object.freeze({
   // 'files' also carries the one method an engine operation calls on it: spec.lint asks which page and web resource source files
   // the spec names are missing from the app folder (content-hash.js, the check the build runs). Loaded on the call, so a command
   // that never lints an app folder never loads the hashing module.
-  files: Object.freeze({ kind: 'node-fs', appSourceFileErrors: (spec, appDir) => require('../lib/content-hash.js').appSourceFileErrors(spec, appDir) }),
+  files: Object.freeze({ kind: 'node-fs', appSourceFileErrors: (spec, appDir) => require('./content-hash.js').appSourceFileErrors(spec, appDir) }),
   environment: Object.freeze({ kind: 'az-cli' }),
   external: Object.freeze({ kind: 'pac-az' }),
   browser: Object.freeze({ kind: 'playwright' }),

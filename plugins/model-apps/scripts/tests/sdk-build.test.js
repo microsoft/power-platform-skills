@@ -9,7 +9,7 @@ const { validateAppSpec } = require('../lib/app-spec.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createGatedDashboards } = require('./helpers/gated-dashboards.js');
 const { withPageType } = require('./helpers/page-component-type.js');
-const { RETRY } = require('../lib/retry-policy.js');
+const { RETRY } = require('../host/retry-policy.js');
 // The AI phase's proof after a publish waits 500 ms between reads of an override row that is not there yet, as --verify
 // does. No test below is about that wait (it is pinned through `proofBudget`), and every one that leaves a row absent
 // would otherwise sleep a second for it.

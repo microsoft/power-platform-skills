@@ -794,7 +794,7 @@ test('transient auto-retry: the same answers for a table the build did not creat
 });
 
 test('isTransientHalt: the lag of a created table is read only where the build marked the table, and the answer names no other', () => {
-  const { markFreshTable } = require('../lib/retry-policy.js');
+  const { markFreshTable } = require('../host/retry-policy.js');
   const answers = [noTable(), lagAnswer(notInCache('new_ticket'), '0x80041102')];
   for (const answer of answers) {
     assert.strictEqual(isTransientHalt(answer, { spec: desk }), false, 'no mark: the answer alone decides nothing');
@@ -1219,12 +1219,12 @@ const secondsOf = (sleeps) => sleeps.map((ms) => Math.floor(ms / 1000));
 // the ordinary wait. Each carries the publish's answer as its cause.
 const pageRefused = (opts) => {
   const { BuildHalt } = require('../lib/entity-provision.js');
-  const { retryFrom } = require('../lib/retry-policy.js');
+  const { retryFrom } = require('../host/retry-policy.js');
   const cause = publishAnswerError(opts);
   return new BuildHalt(`page "Overview" was updated as p1 and saved, but publishing it failed (${cause.message})`, { phase: 'pages', code: 'pages-publish-failed', recoverable: true, ...retryFrom(cause) });
 };
 const resourceRefused = (opts) => {
-  const { serviceFailure } = require('../lib/retry-policy.js');
+  const { serviceFailure } = require('../host/retry-policy.js');
   const cause = publishAnswerError(opts);
   return Object.assign(serviceFailure(`Web resource 'contoso_/app.js' (wr-1): ${cause.message}`, { cause }), { code: 'WEB_RESOURCE_UNVERIFIED', id: 'wr-1' });
 };
@@ -1305,7 +1305,7 @@ test('retry loop: only a 429 that names the lock by its code, answered to a web-
 // shown to write or read the target first, so a longer wait would only make a blind re-publish likelier to land.
 test('retry loop: a lock-refused publish whose next run is not proven to write or read its target first — a table, an app, the plugin\'s own app publish — keeps the ordinary 3, 6, 12 s', async () => {
   const { BuildHalt } = require('../lib/entity-provision.js');
-  const { retryFrom } = require('../lib/retry-policy.js');
+  const { retryFrom } = require('../host/retry-policy.js');
   const bare = await throttleDriver({ failures: () => publishAnswerError() });
   assert.strictEqual(bare.attempts, 4);
   assert.deepStrictEqual(secondsOf(bare.sleeps), [3, 6, 12], `the SDK's table or app publish, refused by the lock: ${bare.sleeps}`);
@@ -1603,7 +1603,7 @@ test('a build that succeeds after a retry settles nothing: what the retry owed i
 // name column length, because nothing may be sent after it. It says what is left instead, and the halt says which attempt stopped.
 // Every other halt settles as before (the control).
 const { BuildHalt: StopHalt } = require(path.join(__dirname, '..', 'lib', 'entity-provision.js'));
-const { RETRY: STOP_RETRY } = require(path.join(__dirname, '..', 'lib', 'retry-policy.js'));
+const { RETRY: STOP_RETRY } = require(path.join(__dirname, '..', 'host', 'retry-policy.js'));
 const STOP_FINDINGS = [{ key: 'contoso_item/main/declared item', code: 'managed-not-settled', message: 'managed form "contoso_item/main/declared item" (its retirement could not be confirmed: busy); the build stopped before writing anything, and the next build reads it again' }];
 function retirementStop({ signal = true } = {}) {
   const halt = new StopHalt('retirement of form "contoso_item/main/declared item": managed-not-settled — the build stopped before writing anything, and the next build reads it again', { phase: 'preflight', code: 'managed-not-settled', recoverable: false, retry: STOP_RETRY.NEVER });

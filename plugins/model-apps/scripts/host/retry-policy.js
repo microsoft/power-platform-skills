@@ -5,7 +5,7 @@
 // split, so every caller keeps the one-argument function and the same answers. (The shared factory's `url` port is the same parse,
 // host-node-conformance.test.js, but loading the factory here would add its lease helpers to every operation that judges a failure.)
 const policy = require('../../engine/transport/retry-policy.js');
-const { parseUrlFacts } = require('./contract-host.js');
+const { parseUrlFacts } = require('../lib/contract-host.js');
 
 const NODE_URL = Object.freeze({ parse: parseUrlFacts });
 

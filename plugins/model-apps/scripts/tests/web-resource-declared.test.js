@@ -11,7 +11,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { runSdkBuild } = require('../lib/sdk-build.js');
 const { writeUnconfirmedWebResources, readUnconfirmedWebResources } = require('../lib/web-resource-records.js');
-const { RETRY } = require('../lib/retry-policy.js');
+const { RETRY } = require('../host/retry-policy.js');
 const { validateAppSpec } = require('../lib/app-spec.js');
 const { verifySpec } = require('../lib/verify-spec.js');
 

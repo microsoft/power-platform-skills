@@ -75,7 +75,7 @@ const isLabel = (value) => typeof value === 'string' && LABEL.test(value) && !to
 // text is a segment of the parsed path, and each one is checked below.
 // See: https://url.spec.whatwg.org/#double-dot-path-segment
 // That parser is the host's, passed in as `parseUrl` (text -> URL, throwing when the text is no URL): this module runs where no `URL` global
-// exists, and a pattern would decide differently from the parser. With no parser, no URL is a value (fail closed); scripts/lib/page-bindings.js
+// exists, and a pattern would decide differently from the parser. With no parser, no URL is a value (fail closed); scripts/host/page-bindings.js
 // passes Node's.
 function isSafeUrl(value, parseUrl) {
   if (typeof value !== 'string' || value.length > 2048 || /[?#@\\\s]/.test(value) || typeof parseUrl !== 'function') return false;

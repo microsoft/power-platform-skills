@@ -112,7 +112,7 @@ test('every corpus spec gets the same verdict under every validation profile fro
 // The read hands the same parser to the two places it judges a URL (download-model-app.js readModelApp `services`): a URL subarea's
 // link (hydrate-spec.js subAreaToSpec, the contract's isSafeHttpUrl) and a connector binding's dataset (parseDownloadedPages, the
 // contract's statableBindings). Each is held to what the Node binding decided there before the read was handed its parser.
-const readContract = { appSpec: require('../lib/app-spec.js'), pageBindings: require('../lib/page-bindings.js') };
+const readContract = { appSpec: require('../lib/app-spec.js'), pageBindings: require('../host/page-bindings.js') };
 const enginePageBindings = require('../../engine/contract/page-bindings.js');
 const { subAreaToSpec } = require('../../engine/features/app/hydrate-spec.js');
 const { readModelApp, nodeReadServices } = require('../download-model-app.js');

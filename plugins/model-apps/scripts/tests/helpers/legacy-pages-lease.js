@@ -7,7 +7,7 @@ const path = require('node:path');
 const { acquireLease, releaseLease } = require('../../lib/apply-snapshot-store.js');
 const { ownerStamp, ownerState, describeOwner } = require('../../lib/process-owner.js');
 const { BuildHalt } = require('../../lib/entity-provision.js');
-const { RETRY } = require('../../lib/retry-policy.js');
+const { RETRY } = require('../../host/retry-policy.js');
 
 function acquireLegacyPagesLease(wsDir, appUnique, deps = {}) {
   const now = deps.now || (() => Date.now());

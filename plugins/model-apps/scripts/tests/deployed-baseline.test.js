@@ -8,7 +8,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { baselinePath, confinedReader, deployedIdsFor, writeBaseline, readBaseline, baselineForBuild } = require('../host/deployed-baseline.js');
 const { chromeByTargetKey } = require('../../engine/features/app/sitemap-merge.js');
-const { recordedContentSha } = require('../lib/content-hash.js');
+const { recordedContentSha } = require('../host/content-hash.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const spec = () => ({ solution: { uniqueName: 'S', publisherPrefix: 'new' }, app: { name: 'A', uniqueName: 'new_a' }, pages: [{ key: 'home', name: 'Home', source: { kind: 'tsx', codeFile: 'pages/home.tsx' } }] });

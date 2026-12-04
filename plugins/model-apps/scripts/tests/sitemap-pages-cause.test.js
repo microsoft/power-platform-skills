@@ -6,7 +6,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { fetchSitemap, fetchAppsForPages } = require('../../engine/features/app/sitemap-pages.js');
-const { judgeFailure } = require('../lib/retry-policy.js');
+const { judgeFailure } = require('../host/retry-policy.js');
 const { connectionError } = require('./helpers/fake-genpage-sdk.js');
 
 const LAYER = 'c0ffee00-0000-4000-8000-00000000dddd';

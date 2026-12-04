@@ -17,7 +17,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { appFolder: folderFor, command, settle } = require('./helpers/build-command-harness.js');
 const realEntityProvision = require('../lib/entity-provision.js');
-const { RETRY } = require('../lib/retry-policy.js');
+const { RETRY } = require('../host/retry-policy.js');
 
 const SPEC = {
   schemaVersion: 2,

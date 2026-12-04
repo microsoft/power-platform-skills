@@ -2201,7 +2201,7 @@ test('deploy: a page create the SDK answered final is never sent again — its p
     assert.deepStrictEqual(pendingOf(spec, appDir).get('p')[0].sent, [{ name: 'Overview', sourceSha256: sha256(PAGE_SOURCE), final: true }], 'the verdict is in the record of that create');
 
     // Build 2: the page is not there, and the create is not sent again under its id.
-    const { RETRY, retryPolicyFor } = require('../lib/retry-policy.js');
+    const { RETRY, retryPolicyFor } = require('../host/retry-policy.js');
     await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), (e) => e.phase === 'pages' && e.cause && e.cause.code === 'GENPAGE_CREATE_FINAL' && retryPolicyFor(e) === RETRY.NEVER);
     assert.deepStrictEqual([server.batches.length, server.state.projects.size], [0, 0], 'nothing was sent');
     assert.strictEqual(pendingOf(spec, appDir).size, 1, 'and the record stays until the page is reviewed');
@@ -2247,7 +2247,7 @@ test('deploy: a create that never arrived is not sent again by the next build �
     // Build 2 finds no such page, and the record says the create's outcome was final: it is not sent again, under any id, because the send
     // build 1 gave up on can still land.
     server.strandBatch = undefined;
-    const { RETRY, retryPolicyFor } = require('../lib/retry-policy.js');
+    const { RETRY, retryPolicyFor } = require('../host/retry-policy.js');
     await assert.rejects(buildPages(spec, appDir, realPageBackend(server)), (e) => e.phase === 'pages' && e.cause && e.cause.code === 'GENPAGE_CREATE_FINAL' && e.cause.pageId === pending.pageId && retryPolicyFor(e) === RETRY.NEVER);
     assert.deepStrictEqual([server.batches.length, server.state.projects.size], [1, 0], 'nothing was sent');
     assert.deepStrictEqual([...pendingOf(spec, appDir).keys()], ['p'], 'and the record is kept');
@@ -4621,7 +4621,7 @@ test('deploy: the scan for pages shared across apps that fails is run again for 
 });
 
 test('deploy: a listing of the environment\'s pages that fails is judged by the error the backend caught, not by the words it printed — a 503 behind innocent words is run again, a typed refusal behind "try again later" is not', async () => {
-  const { withCause } = require('../lib/retry-policy.js');
+  const { withCause } = require('../host/retry-policy.js');
   for (const { what, failure, runs } of retriedFailures()) {
     const { appDir, spec } = onePageApp('SQL Timeout Report');
     const genpage = mockGenpageCli();

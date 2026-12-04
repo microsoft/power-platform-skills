@@ -12,7 +12,7 @@ const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
 const { appFolder, command, settle, ENV } = require('./helpers/build-command-harness.js');
 const { migrateAppSpec } = require('../lib/app-spec.js');
 const { appUniqueName } = require('../lib/sdk-build.js');
-const { annotateContentHashes } = require('../lib/content-hash.js');
+const { annotateContentHashes } = require('../host/content-hash.js');
 const flow = require('../lib/changed-only-flow.js');
 const store = require('../lib/apply-snapshot-store.js');
 

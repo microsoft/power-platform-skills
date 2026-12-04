@@ -170,7 +170,7 @@ test('an alternate key refused in another language with a code that does not say
 // build naming it, the columns and what to do; and a read that fails, or shows no key over exactly those columns, stops it with the
 // platform's own error. The Spanish text is written for these tests; the English one is the reference's.
 const { isTransientHalt } = require('../build-model-app.js');
-const { retryPolicyFor, RETRY } = require('../lib/retry-policy.js');
+const { retryPolicyFor, RETRY } = require('../host/retry-policy.js');
 
 const KEYS_PROBE = `${PROBE}&$expand=Keys($select=SchemaName,KeyAttributes)`;
 const TABLE_LIST = '/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity';

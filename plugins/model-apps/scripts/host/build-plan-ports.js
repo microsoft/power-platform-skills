@@ -42,7 +42,7 @@ function planModuleLoader(table) {
 // The same modules from this folder, for a host that is not the entry (host/engine-node-host.js, the dispatcher's default files port).
 const HOST_REQUIRE = planModuleLoader({
   './lib/maker-sdk.js': () => require('../lib/maker-sdk.js'),
-  './lib/workspace-configuration-memory.js': () => require('../lib/workspace-configuration-memory.js'),
+  './lib/workspace-configuration-memory.js': () => require('./workspace-configuration-memory.js'),
 });
 
 /**
@@ -74,7 +74,7 @@ function hostCaptures() {
   const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
   const { createEngineEntry } = lazyFunctions(() => require('../lib/sdk-build.js'));
   const { createPublicationBarrier } = lazyFunctions(() => require('../lib/publication-barrier.js'));
-  const { annotateContentHashes } = lazyFunctions(() => require('../lib/content-hash.js'));
+  const { annotateContentHashes } = lazyFunctions(() => require('./content-hash.js'));
   const { baselinePath, confinedReader } = lazyFunctions(() => require('./deployed-baseline.js'));
   const { readConnections } = lazyFunctions(() => require('../list-connections.js'));
   hostBindings = Object.freeze({

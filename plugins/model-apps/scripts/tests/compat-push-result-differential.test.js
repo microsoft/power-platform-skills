@@ -23,7 +23,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const H = require('./helpers/push-result-bundles.js');
-const { retryPolicyFor, RETRY } = require('../lib/retry-policy.js');
+const { retryPolicyFor, RETRY } = require('../host/retry-policy.js');
 const { pushFailed, requireSuccessfulPush, unansweredCreateHalt } = require('../host/push-outcome.js');
 const {
   A, B, NO_CONTENT, both, VIEWS, viewOrg, patchesOf, editViews, pushRuleUpdate, adoptionOrg, afterLostCreate, ENTITY, pushTwoButtons, pushPublishedApp,

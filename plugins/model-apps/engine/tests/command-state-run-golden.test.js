@@ -4,7 +4,7 @@
 // run's plan and for every step of an apply, and so is every decision: an approval missing or no longer matching the row, a row changed after
 // it was read, a write refused, unanswered or answered without the flags, a row that drifts after its write or by the end, a publication not
 // seen, a retry with the same observer. Every case of helpers/command-state-run-cases.js gives the answer recorded in
-// fixtures/command-state-run.json, which was captured from scripts/lib/command-state-run.js over scripts/lib/command-state-transport.js
+// fixtures/command-state-run.json, which was captured from scripts/host/command-state-run.js over scripts/lib/command-state-transport.js
 // before either moved (the helper's 'lib' mode: neither module was handed a port). The transport's library binding is gone; the run's
 // stays, for the build's callers that hand it no url port.
 const test = require('node:test');
@@ -52,7 +52,7 @@ test('engine/features/commands/command-state-run.js over a url port and the engi
 
 test('the library binds the engine run to Node\'s parser and re-exports every other value of it, in the same order', async () => {
   const engine = require('../features/commands/command-state-run.js');
-  const lib = require('../../scripts/lib/command-state-run.js');
+  const lib = require('../../scripts/host/command-state-run.js');
   assert.deepEqual(Object.keys(lib), Object.keys(engine));
   for (const name of Object.keys(engine).filter((n) => n !== 'createCommandStateRun')) assert.equal(lib[name], engine[name], name);
   assert.equal(lib.createCommandStateRun.length, 1, 'its callers keep the one-argument factory');
@@ -64,13 +64,13 @@ test('the library binds the engine run to Node\'s parser and re-exports every ot
 // identifiers. The list is what the same import found in the released module before it moved.
 test('an ES-module importer of the library path finds every named export it found before the move', async () => {
   const { pathToFileURL } = require('node:url');
-  const namespace = await import(pathToFileURL(path.join(__dirname, '..', '..', 'scripts', 'lib', 'command-state-run.js')).href);
+  const namespace = await import(pathToFileURL(path.join(__dirname, '..', '..', 'scripts', 'host', 'command-state-run.js')).href);
   assert.deepEqual(Object.keys(namespace).filter((k) => k !== 'default' && k !== 'module.exports').sort(), [
     'CODES', 'DRIFT_BEFORE', 'KIND_WHOLE', 'READ_PHASES', 'REMEDY', 'ROW_MESSAGES', 'ROW_OUTCOMES', 'ROW_PHRASES', 'checkRowRecord', 'commandStateHalt',
     'commandStateMode', 'commandStateSpecHalt', 'createCommandStatePublicationObserver', 'createCommandStateRowStore', 'createCommandStateRun',
     'renderRowHistory', 'rowKind',
   ]);
-  const lib = require('../../scripts/lib/command-state-run.js');
+  const lib = require('../../scripts/host/command-state-run.js');
   for (const name of Object.keys(lib)) assert.equal(namespace[name], lib[name], name);
 });
 

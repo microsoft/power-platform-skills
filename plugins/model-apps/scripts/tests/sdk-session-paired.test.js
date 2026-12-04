@@ -22,7 +22,7 @@ const { guardPageNesting } = require('../../engine/support/page-nesting.js');
 const { guardTableLists } = require('../../engine/transport/collection-answers.js');
 // lib/app-header-text.js, the wrapper the old factory required (removed with this move: nothing else in production used it).
 const guardAppHeaderWrites = (client, makeError) => require('../../engine/transport/app-header-writes.js').guardAppHeaderWrites(client, makeError, { parseUrl: parseUrlFacts });
-const { keepSensitiveConfigurationInMemory, legacyCopyFolders, legacyCopyWarning } = require('../lib/workspace-configuration-memory.js');
+const { keepSensitiveConfigurationInMemory, legacyCopyFolders, legacyCopyWarning } = require('../host/workspace-configuration-memory.js');
 const { isThemeReadGuarded } = require('../lib/app-theme-reads.js');
 
 // ---- the factory before the move (lib/maker-sdk.js withVendoredCompiler at the commit before it) ------------------------------

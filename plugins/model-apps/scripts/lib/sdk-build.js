@@ -24,7 +24,7 @@ const { settleOwedLengths } = require('./entity-provision.js');
 const { compileFormIntent, formFieldLogicals } = require('../../engine/features/forms/artifact-intent.js');
 const { dashboardsInSolution, findDashboardsByName, findPinnedDashboard } = require('../../engine/features/dashboards/dashboard-lookup.js');
 const { commandsByEntity } = require('../../engine/features/commands/commands-by-entity.js');
-const { webResourceOpts, webResourceContentState } = require('./web-resource-content.js');
+const { webResourceOpts, webResourceContentState } = require('../host/web-resource-content.js');
 const { viewDef } = require('../../engine/features/views/view-def.js');
 const { defaultViewColumns, enrichesDefaultViews, partialEnrichment } = require('../../engine/features/views/default-view-enrichment.js');
 const { resolveExistingFormId, normalizeFormId } = require('../../engine/features/forms/form-lookup.js');
@@ -72,7 +72,7 @@ require('./genpage-sdk.js');
 const { takeAtLoad } = require('./build-writer/taken-at-load.js');
 const assertConfigurationCreatesClear = takeAtLoad('assertConfigurationCreatesClear', require('./configuration-create-guard.js').assertConfigurationCreatesClear);
 require('./publication-barrier.js');
-require('./command-state-run.js');
+require('../host/command-state-run.js');
 require('./ai-app-settings.js');
 // Its members by name (protected-operation-seam.test.js: a requirer that keeps the whole module could reach its entry unnamed).
 const { createConfigurationRuntime: runtimeAtLoad, sweepPendingConfiguration: sweepAtLoad } = require('./configuration-build.js');
@@ -106,7 +106,7 @@ const managedBindingsStore = managedBindingsPort();
 // ambient theme run look lib/genpage-sdk.js makeGenpageSdk and lib/app-theme-reads.js ambientThemeRunFor up when they are called (each
 // module loaded then, as the pages and theme parts loaded them before), so a test that stubs one reaches it.
 const { createPublicationBarrier } = require('./publication-barrier.js');
-const { createCommandStatePublicationObserver } = require('./command-state-run.js');
+const { createCommandStatePublicationObserver } = require('../host/command-state-run.js');
 // The managed settlements (WRITER_DEFAULTS managedContract … stableCreates) are the library bindings' own, each made once per process
 // over the one managed feature contract (lib/managed-feature-contract.js) and the one workflow effect context. Each is taken when the
 // old part took it. One the part required where it used it is a forwarder that looks its module's export up when it is called, so naming

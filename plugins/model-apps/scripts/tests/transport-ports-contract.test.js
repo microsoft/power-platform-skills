@@ -71,7 +71,7 @@ const LEGACY_TREE = Object.freeze({
 
 test('workspace-configuration-memory: the pure listings over memory answer what the Node binding answers over the disk', (t) => {
   const pure = require('../../engine/transport/workspace-configuration-memory.js');
-  const bound = require('../lib/workspace-configuration-memory.js');
+  const bound = require('../host/workspace-configuration-memory.js');
   const root = diskRoot(t);
   layOut(root, LEGACY_TREE);
   const onDisk = { pathFor: (key) => path.join(root, ...key) };

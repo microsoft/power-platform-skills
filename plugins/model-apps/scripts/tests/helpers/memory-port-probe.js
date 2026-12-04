@@ -12,7 +12,7 @@ const vm = require('node:vm');
 v8.setFlagsFromString('--expose-gc');
 const gc = vm.runInNewContext('gc');
 const live = () => { gc(); gc(); return process.memoryUsage().heapUsed; };
-const hash = require(path.join(__dirname, '..', '..', 'lib', 'content-hash.js'));
+const hash = require(path.join(__dirname, '..', '..', 'host', 'content-hash.js'));
 const own = hash.appSourceFileErrors;
 hash.appSourceFileErrors = function appSourceFileErrors(spec, appDir) {
   const held = live();

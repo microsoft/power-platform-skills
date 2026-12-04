@@ -488,7 +488,7 @@ test('a table publish the customization lock refused names the lock in its stop;
     const publisher = require('../lib/managed-scope-publisher.js').createManagedTablePublisher({ store: s.store, barrier: s.barrier, client: s.sdk.dataverse, halt });
     s.barrier.route('account', 'test');
     const halted = await publisher.flush(['account']).then(() => null, (e) => e);
-    const stop = require('../lib/retry-policy.js').causeChain(halted).filter((e) => e.code === 'managed-publication-unconfirmed').pop();
+    const stop = require('../host/retry-policy.js').causeChain(halted).filter((e) => e.code === 'managed-publication-unconfirmed').pop();
     assert.ok(stop, String(halted && halted.message));
     assert.match(stop.message, says);
     assert.equal(s.wire.publishes('account').length, 1, 'sent once');

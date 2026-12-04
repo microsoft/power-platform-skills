@@ -39,7 +39,7 @@ const rows = {
   'scripts/lib/publication-barrier.js': [],
   'scripts/lib/app-theme-reads.js': [],
   'scripts/lib/genpage-sdk.js': [],
-  'scripts/lib/command-state-run.js': [],
+  'scripts/host/command-state-run.js': [],
   'scripts/host/sdk-first.js': [],
   'engine/features/app/app-theme.js': [],
 };

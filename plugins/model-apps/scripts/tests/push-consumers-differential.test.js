@@ -14,7 +14,7 @@
 const assert = require('node:assert/strict');
 const H = require('./helpers/push-result-bundles.js');
 const S = require('./helpers/push-result-scenarios.js');
-const { RETRY, retryPolicyFor } = require('../lib/retry-policy.js');
+const { RETRY, retryPolicyFor } = require('../host/retry-policy.js');
 const { requireSuccessfulPush, reportPartialPush } = require('../host/push-outcome.js');
 const { interpretPushResult, interpretCompositePush } = require('../lib/creates-port.js');
 const { pushChecked, createThroughPort } = require('../../engine/contract/declared-reconcile.js');

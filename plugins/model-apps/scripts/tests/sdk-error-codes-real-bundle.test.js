@@ -48,7 +48,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { judgeFailure } = require('../lib/retry-policy.js');
+const { judgeFailure } = require('../host/retry-policy.js');
 const { writeOutcome } = require('../lib/genpage-sdk.js');
 const { SdkError, ConnectionError } = require('../lib/maker-sdk.js');
 

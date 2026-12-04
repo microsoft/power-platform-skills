@@ -33,7 +33,7 @@ const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { BuildHalt, makeRunner, requireSuccessfulPush, findExistingTable, resolveLanguageCode, checkLocalizedLabelLanguages } = require('../lib/entity-provision.js');
 const { buildModelApp, isTransientHalt } = require('./helpers/build-host-for-test.js');
 const { SdkError, ConnectionError, createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
-const { serviceFailure } = require('../lib/retry-policy.js');
+const { serviceFailure } = require('../host/retry-policy.js');
 const { acquireLease } = require('../lib/apply-snapshot-store.js');
 const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
 
@@ -520,7 +520,7 @@ test('halt policy: the runner\'s halt follows the failure it wraps — typed ref
     assert.strictEqual(isTransientHalt(halt), false, what);
     assert.ok(halt instanceof BuildHalt);
   }
-  const refused = await wrap(require('../lib/retry-policy.js').refusal(`could not find "${LABEL}"`));
+  const refused = await wrap(require('../host/retry-policy.js').refusal(`could not find "${LABEL}"`));
   assert.strictEqual(isTransientHalt(refused), false, 'an error the engine itself marks as a refusal');
   for (const [what, failureOf] of GENUINE) assert.strictEqual(isTransientHalt(await wrap(failureOf())), true, what);
   assert.strictEqual(isTransientHalt(await wrap(new Error('Microsoft.Crm.ObjectModel.CustomizationLockException: try again later'))), true, 'the service\'s words, in an error with no status');

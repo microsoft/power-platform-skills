@@ -15,7 +15,7 @@ const S = require('../lib/configuration-create-state.js');
 const G = require('../lib/configuration-create-guard.js');
 const { runSdkBuild } = require('../lib/sdk-build.js');
 const { runRecoveryCommand } = require('../configuration-recovery.js');
-const { RETRY } = require('../lib/retry-policy.js');
+const { RETRY } = require('../host/retry-policy.js');
 
 const SOL = 'contoso';
 const SP = '/providers/Microsoft.PowerApps/apis/shared_sharepointonline';

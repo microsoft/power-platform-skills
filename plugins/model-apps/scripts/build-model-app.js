@@ -49,7 +49,7 @@ const { workspaceBindingError, probeWorkspaceBindingError } = require('./host/wo
 const { parseArgs, validateFlags, readAliasedFlag, readJsonArg, emitResult, dataverseRequest, readProvisionedLanguages, readOrgLanguageCode, preflightAuth, dataverseOrigin } = require('./lib/dataverse-auth.js');
 const { openJournal } = lazyFunctions(() => require('./host/build-journal.js'));
 const { assertSafeOutputDir, writeFileSafe, assertBuildWorkspace } = require('./lib/safe-fs.js');
-const { annotateContentHashes, appSourceFileErrors } = lazyFunctions(() => require('./lib/content-hash.js'));
+const { annotateContentHashes, appSourceFileErrors } = lazyFunctions(() => require('./host/content-hash.js'));
 const { baselinePath, confinedReader, writeBaseline, readBaseline, baselineForBuild } = lazyFunctions(() => require('./host/deployed-baseline.js'));
 const { runChangedOnlyApply, resolveLiveIdentity } = lazyFunctions(() => require('./lib/changed-only-flow.js')); const protectedConfigurationFull = () => require('./lib/changed-only-flow.js').PROTECTED_CONFIGURATION_FULL;
 const applySnapshotStore = require('./lib/apply-snapshot-store.js');
@@ -107,7 +107,7 @@ const buildSendOnce = (method, url, scope) => isTranslationExport(method, url) |
 // literal path.
 const PLAN_MODULES = Object.freeze({
   './lib/maker-sdk.js': () => require('./lib/maker-sdk.js'),
-  './lib/workspace-configuration-memory.js': () => require('./lib/workspace-configuration-memory.js'),
+  './lib/workspace-configuration-memory.js': () => require('./host/workspace-configuration-memory.js'),
 });
 const entryRequire = planModuleLoader(PLAN_MODULES);
 // #807: the check of the configuration copies an earlier plugin version left in the workspace (host/build-plan-ports.js

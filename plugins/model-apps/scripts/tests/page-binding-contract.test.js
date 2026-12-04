@@ -19,7 +19,7 @@ const {
   statableBindings,
   bindingProblemText,
   mergeBindings,
-} = require('../lib/page-bindings.js');
+} = require('../host/page-bindings.js');
 const { PARAMETER_KIND_BY_TYPE } = require('../list-custom-apis.js');
 
 const WEATHER = { logicalName: 'contoso_msnweather', connectorId: '/providers/Microsoft.PowerApps/apis/shared_msnweather', dataset: '', operations: ['CurrentWeather'] };
@@ -83,7 +83,7 @@ test('declared Custom API kinds: discovery and validation use one immutable pure
     visited.add(module.id);
     for (const child of module.children) visit(child);
   }
-  visit(require.cache[require.resolve('../lib/page-bindings.js')]);
+  visit(require.cache[require.resolve('../host/page-bindings.js')]);
   assert.ok(!visited.has(require.resolve('../list-custom-apis.js')), 'production statability never loads the CLI entry point');
   assert.deepStrictEqual(require.cache[require.resolve('../../engine/contract/custom-api-kinds.js')].children, []);
 });

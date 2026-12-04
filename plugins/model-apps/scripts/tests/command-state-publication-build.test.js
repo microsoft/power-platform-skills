@@ -20,7 +20,7 @@ const { commandRow, ORIGIN } = require('./helpers/command-state-org.js');
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { openManagedContext } = require('../lib/managed-bindings.js');
 const { createManagedTablePublisher } = require('../lib/managed-scope-publisher.js');
-const { RETRY } = require('../lib/retry-policy.js');
+const { RETRY } = require('../host/retry-policy.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { transferRequestScope } = require('../../engine/context/request-scope.js');
 

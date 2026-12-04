@@ -19,7 +19,7 @@ const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
 const { createIntentCatalog } = require('../../engine/contract/creates-catalog.js');
 const { BuildHalt } = require('../lib/entity-provision.js');
-const { RETRY } = require('../lib/retry-policy.js');
+const { RETRY } = require('../host/retry-policy.js');
 const { businessRuleDef } = require('../lib/sdk-build.js');
 const { settleDeclaredRule, compileRuleIntent, validateDeclaredRule } = require('../lib/rule-settlement.js');
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
@@ -177,7 +177,7 @@ test('a new declared rule is created Draft, proved by a read, then activated by 
 // #796: the rule's identity read on a table the build has only just created can meet the table's metadata-cache lag (HTTP 400 0x80041102 "…was not found in the MetadataCache…"). With the caller's `freshTable`
 // the stop is one the build's bounded retry may ride out and the next settlement creates the rule once; without it, for another table's answer or any other answer, it stays final. Nothing is sent either way.
 test('an identity read that meets the metadata-cache lag of a table the build just created stops as the retry may ride out; any other unread answer stays final (#796)', async () => {
-  const { retryPolicyFor } = require('../lib/retry-policy.js');
+  const { retryPolicyFor } = require('../host/retry-policy.js');
   const notInCache = (t) => `The entity with a name = '${t}' with namemapping = 'Logical' was not found in the MetadataCache.LazyDynamicMetadataCache with version 1 and timestamp 1`;
   const nameRead = (e) => e.method === 'GET' && e.path === 'workflows';
   const answer400 = (code, message) => ({ statusCode: 400, body: { error: { code, message } } });

@@ -24,7 +24,7 @@ const { readDeploymentBindings, configurationAuthorizationKeys, authorizeFlags, 
 const C = require('../lib/configuration-artifacts.js');
 const { runSdkBuild } = require('../lib/sdk-build.js');
 const { STAGES } = require('../../engine/support/stages.js');
-const { RETRY } = require('../lib/retry-policy.js');
+const { RETRY } = require('../host/retry-policy.js');
 const B = require('../lib/configuration-create-bindings.js');
 const P = require('../lib/configuration-protected.js');
 const { attachConfigurationCreateBridge } = require('../lib/configuration-create-writer.js');
@@ -945,7 +945,7 @@ test('a workspace copy an earlier version left, which the SDK refuses, stops the
   const spec = apiSpec();
   await created(h, spec);
   const bundle = require('../lib/sdk-bundle.js');
-  const { LEGACY_COPY_CODE } = require('../lib/workspace-configuration-memory.js');
+  const { LEGACY_COPY_CODE } = require('../host/workspace-configuration-memory.js');
   // The refusal the workspace overlay raises at the SDK's first touch of a legacy copy it cannot prove clean
   // (lib/workspace-configuration-memory.js): an overwrite fetch is refused the same way, so an overwrite approval
   // could never clear it; only the maker's removal of the two files does.

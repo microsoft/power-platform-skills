@@ -49,7 +49,7 @@ async function nodeAnswers() {
     return readFileSync.call(this, file, ...rest);
   };
   try {
-    const content = require('../lib/web-resource-content.js');
+    const content = require('../host/web-resource-content.js');
     const answers = await createWebResourceVectors({ reconcile: require('../../engine/features/web-resources/web-resource-reconcile.js'), content, appDir });
     return asText(answers, appDir);
   } finally {

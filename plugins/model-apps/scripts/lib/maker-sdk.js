@@ -37,7 +37,7 @@ const { loadVendoredTypeScript } = require('./typescript-compiler.js');
 const { parseUrlFacts } = require('./contract-host.js');
 const { createSessionDecorator } = require('../../engine/transport/sdk-session.js');
 const { redactOutput } = require('./output-redaction.js');
-const { legacyCopyFolders } = require('./workspace-configuration-memory.js');
+const { legacyCopyFolders } = require('../host/workspace-configuration-memory.js');
 
 const session = createSessionDecorator({
   makeError: (code, message) => new bundle.SdkError(code, message),

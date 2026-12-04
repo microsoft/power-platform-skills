@@ -7,7 +7,7 @@
 // WHATWG parser through contract-host.js parseUrlFacts, the parse host/command-state-contract.js gave the run before the split, so every
 // approval key a maker was shown still names the same row; the callers keep the one-argument factory.
 const engine = require('../../engine/features/commands/command-state-run.js');
-const { parseUrlFacts } = require('./contract-host.js');
+const { parseUrlFacts } = require('../lib/contract-host.js');
 
 const NODE_PORTS = Object.freeze({ url: Object.freeze({ parse: parseUrlFacts }) });
 

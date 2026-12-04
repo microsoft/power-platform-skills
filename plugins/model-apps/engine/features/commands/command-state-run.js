@@ -16,7 +16,7 @@
 //
 // Pure: it reads and writes only through the transport it is handed, and the one thing it takes from the host is a URL parser, the `url`
 // port (engine/ports/url.js) the environment's origin is read with for the approval keys (engine/contract/command-state-approvals.js).
-// A host that hands no url port is refused by name before anything is read. scripts/lib/command-state-run.js is this module bound to
+// A host that hands no url port is refused by name before anything is read. scripts/host/command-state-run.js is this module bound to
 // Node's parser, with the one-argument createCommandStateRun its callers use.
 
 const {

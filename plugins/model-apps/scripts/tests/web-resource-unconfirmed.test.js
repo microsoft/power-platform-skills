@@ -26,7 +26,7 @@ const { runSdkBuild, appUniqueName } = require('../lib/sdk-build.js');
 const { withAppBuildLease } = require('../lib/app-operation-lease.js');
 const { requireSuccessfulPush } = require('../lib/entity-provision.js');
 const { buildModelApp, isTransientHalt } = require('./helpers/build-host-for-test.js');
-const { retryPolicyFor, judgeFailure, RETRY } = require('../lib/retry-policy.js');
+const { retryPolicyFor, judgeFailure, RETRY } = require('../host/retry-policy.js');
 const { openUnconfirmedWebResources, readUnconfirmedWebResources, unconfirmedRecordPath, PREFIX } = require('../lib/web-resource-records.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 

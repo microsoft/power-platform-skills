@@ -17,7 +17,7 @@ const { createWorkflowEffectGate, requestBodySha256, MISMATCH } = require('../li
 const { createPublicationBarrier } = require('../lib/publication-barrier.js');
 const { readSystemFormPublication, systemFormLayerSha256 } = require('../../engine/managed/systemform-published.js');
 const { BuildHalt } = require('../lib/entity-provision.js');
-const { RETRY, retryPolicyFor } = require('../lib/retry-policy.js');
+const { RETRY, retryPolicyFor } = require('../host/retry-policy.js');
 const { environmentFingerprint } = require('../lib/page-ownership-records.js');
 
 const APP = 'contoso_app';

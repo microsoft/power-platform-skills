@@ -38,7 +38,7 @@ const { createLifecycleHarness, diffContents } = require('./helpers/lifecycle-ha
 const { onRoute } = require('./helpers/guarded-route.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
 const { KIND_HANDLERS } = require('../host/sdk-teardown.js');
-const { RETRY, retryPolicyFor } = require('../lib/retry-policy.js');
+const { RETRY, retryPolicyFor } = require('../host/retry-policy.js');
 
 // Loaded where it is used, so that a test fails on its own assertion when the module is not there.
 const dangling = () => require('../../engine/features/app/app-sitemap-dangling.js');
