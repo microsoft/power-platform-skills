@@ -435,9 +435,12 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   // The build command makes the managed create gate only for an apply with protected configuration in play, and makeSdk composes it
   // only when it was given one; the engine loads the managed create context and the configuration driver only to ask the context's
   // hookup factory for the hookup, behind that gate.
-  // The command states the predicate; the engine host takes it in its input (EngineInput `managed`).
+  // The command's rule states the predicate (engine/build/apply-rules.js gatePredicates), over the command's own opener ports; the
+  // engine host takes it in its input (EngineInput `managed`).
   const command = fs.readFileSync(path.join(SCRIPTS, 'build-model-app.js'), 'utf8');
-  assert.match(command, /managed: \(\) => opts\.apply && protectedConfigurationInPlay\(spec, \{ apply: true, env, workspaceDir, appDir: opts\.appDir, ports: OPENER_PORTS \}\),/);
+  const commandRules = fs.readFileSync(path.join(PLUGIN, 'engine', 'build', 'apply-rules.js'), 'utf8');
+  assert.match(commandRules, /managed: \(\) => opts\.apply && protectedConfigurationInPlay\(spec, \{ apply: true, env, workspaceDir, appDir: opts\.appDir, ports: openerPorts \}\),/);
+  assert.match(command, /createApplyRules\(\{\s*protectedConfigurationInPlay: bare\(protectedConfigurationInPlay\), openerPorts: OPENER_PORTS,/);
   assert.equal(command.match(/managed-create-transport\.js/g), null, 'the command no longer requires it itself');
   const featureState = part('run-feature-state.js');
   // The guard is the one the writer's entry asks too (engine/build/writer/when-used.js), so the entry requires the hookup factory only where this calls it.
