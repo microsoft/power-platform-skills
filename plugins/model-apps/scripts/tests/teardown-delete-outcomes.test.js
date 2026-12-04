@@ -2,7 +2,7 @@
 // What a teardown delete that did not go through means, and where it stops the teardown: the outcome classes of a conditional
 // (`guarded`) delete and the stop rule (engine/teardown/delete-outcomes.js) — a protected or unresolved row this teardown owns ends the
 // run at the step that met it, nothing about it is persisted, and a re-run reads it again — as the runner applies them
-// (lib/sdk-teardown.js runTeardownSteps), the row versions a conditional delete may carry (engine/contract/row-version.js), and the
+// (host/sdk-teardown.js runTeardownSteps), the row versions a conditional delete may carry (engine/contract/row-version.js), and the
 // command bar's scope check and dry-run line (engine/features/commands/bar-scope.js).
 //
 // The integration cases below mark a stand-in handler `guarded: true` and feed it the errors the SDK throws. The guarded handlers
@@ -894,7 +894,7 @@ test('the vendored SDK\'s error classes and refusal words are classed as the sta
 
 // --- the guarded handlers: fetch, then one guarded delete -------------------------------------------------------------------------
 
-// An SDK whose remote deletes are guarded deletes a row only on the version its workspace holds (lib/sdk-teardown.js teardownHandlers):
+// An SDK whose remote deletes are guarded deletes a row only on the version its workspace holds (host/sdk-teardown.js teardownHandlers):
 // each such handler fetches the row, then sends one delete. A stand-in SDK answers each call from its queue, in order.
 const GUARDED_KINDS = ['chart', 'commands', 'dashboard', 'form', 'genpage', 'role', 'view'];
 function heldSdk({ fetch = [], del = [], rows = [], saved = [] } = {}) {

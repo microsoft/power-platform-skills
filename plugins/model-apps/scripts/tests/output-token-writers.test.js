@@ -67,7 +67,7 @@ test('lib/apply-snapshot-store.js writes the snapshot, the baseline and the reco
   // host/node/managed-bindings-store.js the managed binding store's file store (the writer's `stores.managedBindings`), which writes
   // the store's records through the same writer the store module did before its rules moved into the engine.
   const writers = scriptsMatching(/\bwriteFileAtomic\s*\(/);
-  const WRITERS = ['host/node/managed-bindings-store.js', 'host/node/records-install.js', 'host/node/records-unguarded.js', 'host/node/records.js', 'host/node/state-files.js', 'lib/apply-snapshot-store.js', 'lib/dashboard-create-journal.js', 'lib/dashboard-creation-records.js', 'lib/default-view-holds.js', 'lib/deployed-baseline.js', 'lib/ordinary-view-continuation.js', 'lib/page-ownership-records.js', 'lib/page-publish-records.js', 'lib/stable-view-refusal.js', 'lib/web-resource-records.js'];
+  const WRITERS = ['host/node/managed-bindings-store.js', 'host/node/records-install.js', 'host/node/records-unguarded.js', 'host/node/records.js', 'host/node/state-files.js', 'lib/apply-snapshot-store.js', 'lib/dashboard-create-journal.js', 'lib/dashboard-creation-records.js', 'lib/default-view-holds.js', 'host/deployed-baseline.js', 'lib/ordinary-view-continuation.js', 'lib/page-ownership-records.js', 'lib/page-publish-records.js', 'lib/stable-view-refusal.js', 'lib/web-resource-records.js'];
   // While the fold moves record families into engine/state (their writes go through the file port), each unit drops writers from
   // this list: relaxed, no NEW writer may appear except a Node adapter of the shared ports; the integrator's strict run holds the
   // exact list and updates it once per merge.
@@ -578,7 +578,7 @@ test('the writer pin catches a planted unguarded writer that obtains a token —
     ['lib/maker-sdk.js', 'createMakerSdk', /from lib\/dataverse-auth\.js, which obtains a token/],
     ['lib/sdk-http-client.js', 'createAzHttpClient', /lib\/sdk-http-client\.js: takes getAuthToken from lib\/dataverse-auth\.js/],
     ['lib/genpage-sdk.js', 'makeGenpageSdk', /from lib\/dataverse-auth\.js, which obtains a token/],
-    ['lib/sdk-first.js', 'sdkFirst', /from lib\/dataverse-auth\.js, which obtains a token/],
+    ['host/sdk-first.js', 'sdkFirst', /from lib\/dataverse-auth\.js, which obtains a token/],
   ];
   for (const [label, name, expected] of through) {
     const findings = tokenReach(plant('factory.js', `const made = require(${real(label)}).${name};`));

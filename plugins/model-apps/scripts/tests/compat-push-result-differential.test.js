@@ -4,7 +4,7 @@
 // Scripted service answers and local faults are given to the vendored SDK bundle behind the compat entry. The SDK answers a push
 // with a typed outcome; the adapter maps it back to the result the plugin reads. Each scenario pins what the entry point resolves
 // with or throws, how many times the write went on the wire (the plugin's own HTTP client decides re-sends), what the build would
-// do with it (lib/push-outcome.js and lib/retry-policy.js), and the richer facts carried beside it.
+// do with it (host/push-outcome.js and lib/retry-policy.js), and the richer facts carried beside it.
 //
 // Until 2.30.0 every scenario also ran on the bundle vendored before it, which answered no typed outcome. A test named "deliberate
 // change — … today …; newer …" records a change the adapter's table made against that bundle; the newer side is what it pins now.
@@ -213,7 +213,7 @@ both('a rule the failed write left deactivated is a BUSINESS_RULE_LEFT_DEACTIVAT
 
 // --- a form create whose answer was lost, stopped with its id ------------------------------------------------------------------
 
-// The build's own advice for a form whose create may stand (lib/push-outcome.js unansweredCreateHalt), whichever SDK worded the stop:
+// The build's own advice for a form whose create may stand (host/push-outcome.js unansweredCreateHalt), whichever SDK worded the stop:
 // the id it sent, that nothing was sent again, and the spec field that binds to that row — once.
 const PIN_ADVICE = 'If it is your form, set `forms[].formId` to this ID and run the build again.';
 const advisesPin = (message, id) => message.includes(`The form may exist at ${id}; no second create was sent.`) && message.split(PIN_ADVICE).length === 2;

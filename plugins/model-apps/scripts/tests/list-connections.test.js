@@ -682,7 +682,7 @@ test('table cells that are not ids are not a connection', () => {
 // result. Parser unit tests never see a zero exit with a warning turned into `{ ok: true, connections: [] }`,
 // which is the answer that sends connection setup on to create a duplicate.
 //
-// The script reads through the SDK first and falls back to PAC where the SDK refuses (lib/sdk-first.js). The tests of PAC's output below
+// The script reads through the SDK first and falls back to PAC where the SDK refuses (host/sdk-first.js). The tests of PAC's output below
 // are about the FALLBACK, so the SDK is stood in for by one that refuses — its refusal is what makes `main` run the PAC path — and the two
 // fields that say so (`connectionsSource`, `connectionsFallback`) are checked here, once, for every successful run of every test, then taken off
 // the payload so each test keeps comparing the payload it always compared. tests/list-connections-sdk.test.js drives the SDK's own listing.
@@ -706,7 +706,7 @@ function driveDiscovery({ pac, refs, refsError }) {
           return Promise.resolve(pac);
         },
       },
-      './lib/sdk-first.js': {
+      './host/sdk-first.js': {
         connectivity: {},
         sdkFirst: async (env, plan) => {
           sdkAsked.push(env);

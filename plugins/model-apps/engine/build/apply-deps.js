@@ -44,7 +44,7 @@ const take = portsOnUse('createApplyDeps', host, HOST);
 //                            live theme readers the lease handed the verify; a lease without it (not a post lease) hands none, so the
 //                            theme check says the theme is unknown before it reads any of the theme;
 //   translationExportClient  the lease's translation export reader (build-root-leases.js translationExport, which a lease has when its
-//                            root reserved the role), shaped as the one request lib/translation-labels.js reads: the reader answers the
+//                            root reserved the role), shaped as the one request host/translation-labels.js reads: the reader answers the
 //                            export's archive bytes, the action answers that archive in base64. A lease without the reader hands none, and
 //                            the captions it would check stay unverified; they are never exported through the provision SDK instead;
 //   isolateOnly(reader)      a dashboard's tiles are read only through the lease's isolate: over a lease with none, the verify reader's

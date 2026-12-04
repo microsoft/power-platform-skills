@@ -2,7 +2,7 @@
 // The ports of the `solution.settings` operation (engine/operations/solution-settings.js), by port and method: data only, so the
 // descriptor reads them without loading the run (engine/features/solution/settings-run.js, which takes the same lists).
 //   environment — the platform and pac, as the host holds them:
-//     sdkFirst(env, plan) — the SDK first and pac on its refusal (the host's lib/sdk-first.js, with the run's own seams);
+//     sdkFirst(env, plan) — the SDK first and pac on its refusal (the host's host/sdk-first.js, with the run's own seams);
 //     httpClient(env, observe?) — the run's client for `env`: the three solution actions sent once (settings-transport.js longActionHandlers);
 //     readJobLogFailure(env, importJobId) — the reason a failed import's job log gives, or null (read once, never a failure of its own);
 //     readCleanupWarnings(error) — the SDK's warnings of what it could not clean up, carried on its error;

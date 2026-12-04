@@ -133,7 +133,7 @@ test('REAL BUNDLE: while a build of the same app holds its pages lease, add-to-a
   });
 });
 
-// The app's unique name names its lease, and is read before the edit (lib/standalone-page-lease.js). A read that fails — the service unavailable, or an answer that is
+// The app's unique name names its lease, and is read before the edit (host/standalone-page-lease.js). A read that fails — the service unavailable, or an answer that is
 // not the collection asked for — leaves the lease unresolvable: each command is refused with one JSON result, GENPAGE_APP_LEASE_UNRESOLVED and outcome "nothing", the
 // read's own failure in its message, nothing written, and the backend's throwaway workspace removed (inWorld). The command is never left to throw with nothing on stdout.
 const NAME_READ = /RetrieveUnpublishedMultiple\(\)\?\$select=appmoduleid,uniquename&/;

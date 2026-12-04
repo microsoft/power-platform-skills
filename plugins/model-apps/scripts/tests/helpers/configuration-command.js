@@ -56,7 +56,7 @@ function runCommand(spec, { org, appDir, apply = true, argv = ['--stage', 'data'
   //   GET <origin>/api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default'
   // which the strict org does not model. That read is refused here, as `readConnections` below fails on the command's own read: the
   // binding stays unproven, and the org sees no request it was never asked to model. A 403 from Dataverse is the SDK's failure, not
-  // a connectivity refusal (lib/sdk-first.js), so pac is never asked, and it is not retried as a 5xx would be.
+  // a connectivity refusal (host/sdk-first.js), so pac is never asked, and it is not retried as a 5xx would be.
   const engine = engineAnswer((req) => (/\/RetrieveCurrentOrganization\(/.test(req.url)
     ? { statusCode: 403, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040220', message: 'the connections are not read in this test' } }) }
     : org.request(req)), { makerSdk });

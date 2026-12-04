@@ -695,7 +695,7 @@ function createHttpClient(orgUrl, deps, options) {
   // `$batch` change set of PATCHes on `/workflows(<id>)` under `If-Match`, which this client sends once
   // (a `$batch`, below) and the SDK re-sends itself while the customization lock refuses it, bound by
   // the same `If-Match`; a Draft flow's one PATCH under `If-Match` — and teardown deactivates and deletes a
-  // flow's row through the record surface (lib/sdk-teardown.js). Exempt such writes from the retry before anything issues them.
+  // flow's row through the record surface (host/sdk-teardown.js). Exempt such writes from the retry before anything issues them.
   const TRANSIENT = new Set([429, 500, 502, 503, 504]);
   // How long to wait for an answer before giving up. A WRITE gets far longer than a read, because a
   // write we stop waiting for is not a failed write — the server may still be executing it, so its

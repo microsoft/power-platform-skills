@@ -1,5 +1,5 @@
 'use strict';
-// lib/translation-labels.js: the captions of a solution's forms, read from ONE translation export.
+// host/translation-labels.js: the captions of a solution's forms, read from ONE translation export.
 //
 // The platform's form reads carry the labels of some languages only (a form built with Spanish captions in an English-language organization reads back
 // in English alone), and a translation export is the one read that carries every provisioned language. This module turns the export into an answer to

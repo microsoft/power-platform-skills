@@ -13,7 +13,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { FILES_CASES, SCRATCH_CASES } = require('./helpers/transport-ports-contract.js');
 const { createMemoryFiles, createMemoryScratch } = require('./helpers/memory-transport-ports.js');
 const { nodePorts } = require('../host/node/ports.js');
-// The scratch port the bindings make (lib/throwaway-sdk.js, lib/sdk-first.js): its own key module, which the composed factory does
+// The scratch port the bindings make (lib/throwaway-sdk.js, host/sdk-first.js): its own key module, which the composed factory does
 // not hold (it would reach child_process through the folder's access rule).
 const { scratchPort } = require('../host/node/ports/scratch.js');
 

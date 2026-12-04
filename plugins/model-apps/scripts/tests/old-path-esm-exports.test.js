@@ -1,6 +1,6 @@
 'use strict'; // @test area=architecture layer=entry kind=pin
 // A module that moved into engine/ keeps a Node binding at its old path, and an ES-module importer of that path
-// (`import { planTeardown } from '…/scripts/lib/sdk-teardown.js'`) must find the same named exports it found before the move. Node
+// (`import { planTeardown } from '…/scripts/host/sdk-teardown.js'`) must find the same named exports it found before the move. Node
 // learns the names of a CommonJS module by reading its source (it does not run it first), so a binding that builds `module.exports`
 // by spreading or re-exporting another module hides the names; the binding writes them out. The lists below were read, the same way,
 // from each released module before it moved; `default` and `module.exports` are what Node adds to every CommonJS module.

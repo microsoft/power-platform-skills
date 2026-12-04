@@ -1,6 +1,6 @@
 'use strict'; // @test area=build layer=unit kind=golden
 // The captions `--verify` compares in a language a form's own read does not carry come from ONE translation export of the app's
-// solution (lib/translation-labels.js): the export is asked for once, its base64 archive opened, its workbook decoded as UTF-8 and
+// solution (host/translation-labels.js): the export is asked for once, its base64 archive opened, its workbook decoded as UTF-8 and
 // read; anything it cannot read with certainty is a reason, never an answer. Pinned here as a golden of plain data, captured from
 // the module before it took its URL parser and archive codec as ports and before it stopped using Buffer and TextDecoder, so a change
 // that alters one reason, one request, one caption or which request is sent once fails: every refusal on the way (the client, the

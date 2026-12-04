@@ -267,7 +267,7 @@ function joinRule(env, r, path_, res) {
 // The solution's translation export (the bound ExportTranslation action), which the organisation does not model: the captions of
 // the tabs and sections of the forms it holds, each keyed by the id the element has in the form's FormXML, in the base language as
 // the build wrote them, and in every other language `translations` gives — `{ <lcid>: { <base-language caption>: <caption> } }`, the
-// translations a maker imported, which the platform keeps beside the form and a form read does not carry (lib/translation-labels.js).
+// translations a maker imported, which the platform keeps beside the form and a form read does not carry (host/translation-labels.js).
 //   POST /solutions/Microsoft.Dynamics.CRM.ExportTranslation  { "SolutionName": "<uniquename>" }
 //   -> 200 { "@odata.context": "…#Microsoft.Dynamics.CRM.ExportTranslationResponse", "ExportTranslationFile": "<base64 of a zip>" }
 // The zip is STORED, not deflated as the platform's is: a deflated entry's bytes are zlib's choice and may change with the Node

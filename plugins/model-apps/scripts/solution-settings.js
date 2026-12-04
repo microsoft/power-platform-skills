@@ -21,7 +21,7 @@
 // (--force-overwrite off), activates no plug-ins or workflows (--activate-plugins off), skips no dependency check, is not a holding
 // solution or an upgrade, does not publish the changes afterwards, and skips nothing for a lower version. None of them is a flag here.
 //
-// SDK first, pac as the fallback — only where the SDK REFUSES (lib/sdk-first.js is the rule):
+// SDK first, pac as the fallback — only where the SDK REFUSES (host/sdk-first.js is the rule):
 //   template  SOLUTION_STAGING_FAILED, SOLUTION_STAGING_UNREADABLE: the platform's staging would not take, or answered what the SDK cannot
 //             read with certainty. pac reads the zip itself, offline.
 //   import    SOLUTION_STAGING_UNREADABLE, and a settings file with a feature pac applies and the SDK does not (a non-empty Workflows,

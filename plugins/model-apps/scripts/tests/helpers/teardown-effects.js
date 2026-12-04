@@ -2,7 +2,7 @@
 // The effectful calls of the teardown runner that the run guard does not mediate, derived from the source rather than listed from
 // memory (the technique of engine/tests/helpers/hand-off-points.js). scripts/tests/teardown-run-guard.test.js requires this to find
 // none, so an edit that adds a raw send, read, publish or workspace write outside `guard.effect(…)` fails it. The runner is three files
-// (RUNNERS): the Node binding (lib/sdk-teardown.js), which hands the pure halves their Node ports; the steps (engine/teardown/apply.js),
+// (RUNNERS): the Node binding (host/sdk-teardown.js), which hands the pure halves their Node ports; the steps (engine/teardown/apply.js),
 // which make their handlers and step loop in a factory; and the run around them (engine/teardown/run.js, runTeardown), made in a factory
 // over the steps, the managed fence and the held default views as ports (FACTORY names both factories). Each is scanned on its own.
 //

@@ -226,7 +226,7 @@ test('neighbour: a reopen that reads the reserved row as absent creates it once,
 // then decides. A form stops with the id it sent and the draft kept, reading nothing (an unpublished form's read cannot prove the row
 // is the one sent); a view is read once at its id and adopted only when the read proves it exactly the view sent, else it stops the
 // same way. Either way exactly one create reached the organisation.
-// The build's own advice for a form whose create may stand (lib/push-outcome.js unansweredCreateHalt), whichever SDK worded the stop:
+// The build's own advice for a form whose create may stand (host/push-outcome.js unansweredCreateHalt), whichever SDK worded the stop:
 // the id it sent, that nothing was sent again, and the spec field that binds to that row — once on each line that tells the stop (the
 // command line says it at the form's step and again in its summary).
 const PIN_ADVICE = 'If it is your form, set `forms[].formId` to this ID and run the build again.';

@@ -101,7 +101,7 @@ const CASES = [
 function settle(fn, result) {
   try { return { row: fn(result) }; } catch (error) { return { error }; }
 }
-// What the build does with a row (lib/push-outcome.js): goes on, or halts with a retry decision.
+// What the build does with a row (host/push-outcome.js): goes on, or halts with a retry decision.
 function buildDecision(row) {
   try {
     requireSuccessfulPush(row, `view ${row.id}`, () => {});

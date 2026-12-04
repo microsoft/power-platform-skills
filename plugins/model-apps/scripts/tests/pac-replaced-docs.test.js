@@ -178,7 +178,7 @@ test('of the `pac org` family only `pac org who` stays: `pac org list`, `select`
 //
 // What AGENTS.md may name besides what stays:
 //   replaced    the commands the scripts replaced, named in the sentence that says what replaced them or what the old command did
-//   fallbacks   run by a script only where the SDK refuses (lib/sdk-first.js), or by its pac-only path: described, never given to the agent
+//   fallbacks   run by a script only where the SDK refuses (host/sdk-first.js), or by its pac-only path: described, never given to the agent
 const AGENTS_MD = path.join(PLUGIN, 'AGENTS.md');
 const AGENTS_MAY_NAME = new Set([
   // replaced
@@ -717,7 +717,7 @@ test('the genpage skill generates the types with genpage.js, and a failure of it
 });
 
 // What the edit flow says the download writes is what genpage.js writes — the folder's files come from pageFolderFiles (genpage.test.js reads the bytes it puts on disk) — and what it says the
-// base marker does with those bytes is what lib/genpage-base.js does.
+// base marker does with those bytes is what host/genpage-base.js does.
 test('the edit flow lists, downloads and types with genpage.js, and what it says the download writes and the marker reads is what the script and the marker do', () => {
   const edit = squash(doc('skills', 'genpage', 'edit-flow.md'));
   assert.match(edit, /`node "\$\{PLUGIN_ROOT\}\/scripts\/genpage\.js" list --env '<envUrl>' --app-id '<id>'`/);

@@ -98,7 +98,7 @@ const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const 
 //   { "app": { "uniqueName": "contoso_app" }, "pages": [ { "key": "work-order", "pageId": "10000000-0000-4000-8000-000000000001", ... }, ... ] }
 // A page id does not say which app a key belongs to — a page can be in several apps, each with its own page manifest and so its own keys — so the file is
 // this app's only when it SAYS so: `app.uniqueName` is a text and is this app's unique name. The name is read as the build reads an app's identity
-// (appUniqueName, engine/contract/app-unique-name.js) and compared without case, as Dataverse compares unique names (lib/deployed-baseline.js readBaseline does the same).
+// (appUniqueName, engine/contract/app-unique-name.js) and compared without case, as Dataverse compares unique names (host/deployed-baseline.js readBaseline does the same).
 // A gap is never a wildcard. A spec that names another app is skipped. One that names none is skipped too — an authored spec derives its identity from its
 // publisher prefix and name and writes none, and a hand edit can leave a null, a blank or a number — and is reported (`unidentified`) when it held keys that
 // could have been used. (The identity appUniqueName derives for such a spec is a guess at what the build would create, not something the file says.)

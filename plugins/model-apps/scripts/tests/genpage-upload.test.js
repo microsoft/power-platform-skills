@@ -1280,7 +1280,7 @@ function appWithPublishedLayer({ publishTakesEffect = true } = {}) {
       appmodulecomponent: () => [{ objectid: 'dddddddd-4444-4444-8444-dddddddddddd', componenttype: 62 }],
       sitemap: () => [{ sitemapxml: published.xml }],
     },
-    // The app's unique name, which names the pages lease the upload takes (lib/standalone-page-lease.js), read from the saved layer.
+    // The app's unique name, which names the pages lease the upload takes (host/standalone-page-lease.js), read from the saved layer.
     onGet: async (url) => (url.startsWith('/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()')
       ? { status: 200, body: { value: [{ appmoduleid: APP, uniquename: 'contoso_review' }] } }
       : { status: 404, body: null }),
@@ -2060,7 +2060,7 @@ function realBackend(server, { navigation = {}, made = [], deps = {} } = {}) {
     const genpage = makeGenpageSdk(env, { httpClient: server.http(), mkdtempSync: (prefix) => { const dir = fs.mkdtempSync(prefix); made.push(dir); return dir; }, ...deps, ...fromScript });
     genpage.enumeratePages = async (appId) => { const pages = navigation[appId] || []; return { ok: true, pages, empty: pages.length === 0 }; };
     genpage.placeInApp = async () => ({ added: [], alreadyPlaced: [], pinnedViews: [], warnings: [], appEdited: false });
-    // The name of the app's pages lease an upload with --app-id takes (lib/standalone-page-lease.js): one more app read.
+    // The name of the app's pages lease an upload with --app-id takes (host/standalone-page-lease.js): one more app read.
     genpage.appUniqueName = async () => 'contoso_review';
     return genpage;
   };

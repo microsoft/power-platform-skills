@@ -1,5 +1,5 @@
 'use strict';
-// The Node binding of deployed-baseline: its logic is engine/state/deployed-baseline.js, which takes its files as a
+// The Node host module of deployed-baseline: its logic is engine/state/deployed-baseline.js, which takes its files as a
 // port; this file hands it Node's (scripts/host/node/ports.js), so every caller keeps the API it had. What the baseline is, and why,
 // is said there.
 const { nodePorts } = require('./node/ports.js');
@@ -7,7 +7,7 @@ const { annotateContentHashes, recordedContentSha } = require('../lib/content-ha
 const pure = require('../../engine/state/deployed-baseline.js');
 
 const { deployedIdsFor, baselineForBuild } = pure;
-// The spread reads every key of the set, so this binding loads every composed adapter when it loads, as it did before the factory
+// The spread reads every key of the set, so this module loads every composed adapter when it loads, as it did before the factory
 // made its keys lazily: accepted, because the set is handed to the baseline's logic whole and narrowing it to the keys that logic
 // reads is a change of its own, with its own proof.
 const ports = Object.freeze({ ...nodePorts(), contentHashes: Object.freeze({ annotateContentHashes, recordedContentSha }) });

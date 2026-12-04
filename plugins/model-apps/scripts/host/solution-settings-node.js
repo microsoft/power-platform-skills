@@ -6,7 +6,7 @@
 // tokens the run sends (recordingTokens) and the guard on the streams that takes them out of what the script prints (guardOutput).
 //
 // The test seams are the script's, unchanged — a run's `deps`: `http` (getToken, request, sleep, now), `pac`, `process`, `privateFile`,
-// `sdkFirst`, `sdkModule` and the SDK's other seams (lib/sdk-first.js), `readCleanupWarnings`, `readJobLog`, `jobLogTimeoutMs`,
+// `sdkFirst`, `sdkModule` and the SDK's other seams (host/sdk-first.js), `readCleanupWarnings`, `readJobLog`, `jobLogTimeoutMs`,
 // `importJobId` and `tokens`.
 const crypto = require('node:crypto');
 const fs = require('node:fs');

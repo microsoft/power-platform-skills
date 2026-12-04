@@ -21,7 +21,7 @@
 // return fewer than the form stores (live: a form built with Spanish captions in an English-language organization, the Spanish captions stored, reads
 // back with every label in English). When no label of the form's FormXML is in the language a label is compared in, that label is not missing — the read
 // cannot show it — so it is read from a TRANSLATION EXPORT of the app's solution instead: one `ExportTranslation` request (readerFor's translationLabels,
-// lib/translation-labels.js), made only when such a caption is there to check and shared by the whole run, which carries every provisioned language — the
+// host/translation-labels.js), made only when such a caption is there to check and shared by the whole run, which carries every provisioned language — the
 // published layer — keyed by the id of each tab and section. A caption it shows right passes and one it shows different, or not at all, is a mismatch.
 // What it cannot settle (the export fails or cannot be read, or has no row for the element) is listed under `unverified` as before, with the reason, the
 // languages the read does carry and what to do (check it in Power Apps with that language, or, for a label written as a string, verify in a language the

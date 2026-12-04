@@ -1045,7 +1045,7 @@ test('the same environment spelled differently is not a mismatch', async () => {
 
 test('build --apply opens a folder that belongs to its environment although a saved copy in it is corrupt: that is no halt for a manifest', async () => {
   // Opening a workspace parses its manifest and nothing else, so a corrupt saved copy is not met here — which is what makes the
-  // parser's error name enough to recognize a corrupt MANIFEST (lib/workspace-binding.js): nothing asked of a workspace at this
+  // parser's error name enough to recognize a corrupt MANIFEST (host/workspace-binding.js): nothing asked of a workspace at this
   // point can throw it for a copy. The SDK meets the copy when it first reads it, later in the build.
   for (const damage of [{ copy: '{"name": "Support' }, { meta: '{"etag":' }]) {
     const app = appFolder();

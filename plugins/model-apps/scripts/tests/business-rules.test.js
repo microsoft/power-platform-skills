@@ -763,7 +763,7 @@ test('every business-rule query constrains workflow type intentionally', () => {
     // ...and the source read is the one that queries rules: a scan of a file with no rule query would pass whatever the queries did.
     assert.match(src, /\bbusinessRuleFilter\(/, `${file} queries business rules through businessRuleFilter`);
   }
-  // The teardown's handlers are its pure half (engine/teardown/apply.js), which lib/sdk-teardown.js binds to the Node ports.
+  // The teardown's handlers are its pure half (engine/teardown/apply.js), which host/sdk-teardown.js binds to the Node ports.
   const teardown = fs.readFileSync(path.resolve(__dirname, '..', '..', 'engine', 'teardown', 'apply.js'), 'utf8');
   assert.match(teardown, /type eq 1 or type eq 2/, 'teardown must include the activated-copy row it is responsible for deleting');
 });

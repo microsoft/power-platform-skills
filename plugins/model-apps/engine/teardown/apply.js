@@ -58,7 +58,7 @@
 //  11. solution      — the (now-empty) solution container, deleted last.
 //
 // planTeardown(spec) is pure (no I/O) — the dry-run plan + the unit-test surface (engine/teardown/plan.js, re-exported here).
-// runTeardown (lib/sdk-teardown.js, the command line's binding of this module) executes it via an injected SDK client and emits
+// runTeardown (host/sdk-teardown.js, the command line's binding of this module) executes it via an injected SDK client and emits
 // the same { phase, status, label, n, total, detail? } progress events the build engine does, so the orchestrator narrates teardown
 // with the identical phase-grouped, status-marked log.
 //
@@ -1243,7 +1243,7 @@ function createTeardownApply(ports) {
   };
 
   // The handler table of one run: KIND_HANDLERS itself unless the SDK's deletes are guarded — which the caller reads once from the SDK
-  // before the run begins (lib/sdk-teardown.js teardownHandlers: a symbol read, no request) and hands in, so a test can drive the guarded
+  // before the run begins (host/sdk-teardown.js teardownHandlers: a symbol read, no request) and hands in, so a test can drive the guarded
   // table with a stand-in SDK.
   function handlersFor(guarded) {
     if (!guarded) return KIND_HANDLERS;

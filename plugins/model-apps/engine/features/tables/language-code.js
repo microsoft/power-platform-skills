@@ -105,7 +105,7 @@ async function resolveLanguageCode({ provision, spec, languageCode, warn, provis
   //
   // `refusedFirst()`: the build's halt for a workspace folder of another environment comes when its SDK opens the folder, and the SDK is
   // made with the language, so after this read. Asked here, on the refusal's path only, so that halt is still the stop a build reports
-  // (lib/workspace-binding.js probeWorkspaceBindingError); an error it answers is thrown in place of the refusal.
+  // (host/workspace-binding.js probeWorkspaceBindingError); an error it answers is thrown in place of the refusal.
   const fallback = (reason, unread, forbidden) => {
     if (typeof undetermined === 'function') return undetermined(reason);
     if (forbidden) {

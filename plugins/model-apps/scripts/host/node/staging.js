@@ -1,7 +1,7 @@
 'use strict';
 // The Node host's `staging` port (engine/ports/staging.js): the local sink a read of an app writes into, over the maker's app
 // folder `outDir`. It publishes what the download script (scripts/download-model-app.js) publishes, in the same steps and with the
-// same code (page-tree-swap.js, lib/safe-fs.js, lib/deployed-baseline.js), so a read through the engine leaves the folder as a
+// same code (page-tree-swap.js, lib/safe-fs.js, host/deployed-baseline.js), so a read through the engine leaves the folder as a
 // download does:
 //
 //   write('pages/<id>/<file>')  the file is written into a hidden staging folder inside <out> (makePageStage), made at the first

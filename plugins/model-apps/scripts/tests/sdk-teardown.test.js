@@ -3081,8 +3081,8 @@ test('the teardown filter does NOT depend on businessRuleFilter\'s spelling', as
   // COMMENTS ARE STRIPPED FIRST. The fix's own comment quotes the old pattern verbatim to explain
   // what changed, and a naive source scan matched that prose — a test that fails on its own
   // documentation is worse than no test.
-  // The runner is its Node binding and the pure half the binding hands the Node ports (engine/teardown/apply.js): both are read.
-  const raw = [['scripts', 'lib', 'sdk-teardown.js'], ['engine', 'teardown', 'apply.js']].map((file) => fs.readFileSync(path.join(__dirname, '..', '..', ...file), 'utf8')).join('\n');
+  // The runner is its Node host module and the pure half the host module hands the Node ports (engine/teardown/apply.js): both are read.
+  const raw = [['scripts', 'host', 'sdk-teardown.js'], ['engine', 'teardown', 'apply.js']].map((file) => fs.readFileSync(path.join(__dirname, '..', '..', ...file), 'utf8')).join('\n');
   const code = raw
     .split(/\r?\n/)
     // No `$` anchor: this file is CRLF, and in JS `.` does not match `\r`, so `.*$` never reached the

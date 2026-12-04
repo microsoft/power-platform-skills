@@ -119,7 +119,7 @@ const MAX_CHAIN = 8;
 //                                a form or view create whose answer was lost (its cause the transport's reset): the row may exist at the
 //                                id the create sent, so a rerun must compare that id first — a whole-build retry would mint a new one. The build
 //                                raises the same code itself for an ordinary create answered 502/503/504 or ended by a timeout or a reset
-//                                that the SDK cannot see as lost (lib/push-outcome.js unansweredCreateHalt; unansweredCreateOf below)
+//                                that the SDK cannot see as lost (host/push-outcome.js unansweredCreateHalt; unansweredCreateOf below)
 //   PUSH_SAVED_NOT_RECORDED      a push the service SAVED whose workspace record could not be written: the write committed, so a run again
 //                                would send it a second time over a stale baseline; fetch the artifact again instead
 //   WORKSPACE_MANIFEST_NOT_RECORDED
@@ -563,6 +563,6 @@ module.exports = {
   serviceCodeOf,
   // The readers of an SDK ConnectionError that transport/unanswered-create.js judges a create sent once by.
   isObject, isConnectionError, isTransportBlip, typedCode, answerOf,
-  // And of its whole OData error ({ code, message }), for the teardown of a business process flow, which reads the message of the one answer it re-sends (lib/sdk-teardown.js).
+  // And of its whole OData error ({ code, message }), for the teardown of a business process flow, which reads the message of the one answer it re-sends (host/sdk-teardown.js).
   answeredErrorOf,
 };

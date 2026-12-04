@@ -171,7 +171,7 @@ function makeStandaloneFence(host) {
    * Discover the managed debt of one app's workspace into a publication barrier.
    * opts: { environment, appDir?, workspaceDir?, spec?, barrier?, appUniqueName? } — `spec` names the app and solution (else the
    * app folder's app-spec.json); `appUniqueName` is the app's name as the service gives it (the pages lease is keyed by it,
-   * lib/standalone-page-lease.js), discovered beside the spec's own name when the two differ; `barrier` is filled (a new one
+   * host/standalone-page-lease.js), discovered beside the spec's own name when the two differ; `barrier` is filled (a new one
    * when omitted). Answers { barrier, absent, debt }. Throws `managed-binding-store-unreadable` for a store it cannot trust or
    * a workspace with a store whose app or solution cannot be named.
    */
@@ -217,7 +217,7 @@ function makeStandaloneFence(host) {
    * genpage-upload.js). Two reads, and only the second one decides:
    *   - now, before the backend exists: an early refusal (thrown, as assertStandaloneAppWrite) that saves building a backend for
    *     an edit that cannot run. Its barrier is thrown away;
-   *   - `underLease({ appUniqueName })`, inside the app's build and pages leases (lib/standalone-page-lease.js) and before the
+   *   - `underLease({ appUniqueName })`, inside the app's build and pages leases (host/standalone-page-lease.js) and before the
    *     edit's first read or write: the store is discovered again into `barrier`, by the spec's app name and by the name the
    *     leases are keyed by, and the app write is refused if anything is withheld. A build holds the build lease for its whole
    *     apply, so debt it left after the first read — while this entry read the app's name, before it took the leases — is
@@ -248,7 +248,7 @@ function makeStandaloneFence(host) {
    * of this workspace can add debt, so the store is discovered again into the barrier the transport is already bound to — the second
    * read a standalone page write makes under its leases (openStandaloneAppWriteFence). A store that cannot be read now widens
    * that barrier to withhold every table and dashboard (the transport cannot be handed another), and the failure is named on the
-   * answer so the resets' publish is withheld with it (lib/sdk-teardown.js).
+   * answer so the resets' publish is withheld with it (host/sdk-teardown.js).
    * It lives with the fence rather than in host/teardown-apply.js: the teardown's command-line route runs this read too, and requiring
    * the host module for it would load the engine route's socket and transport into that route (the app.teardown closure ratchet).
    * @param {object} opts the teardown's options: `publicationBarrier` or `managedFenceError` as the entry read them, `env`, `workspaceDir`

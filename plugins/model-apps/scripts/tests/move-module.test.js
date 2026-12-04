@@ -712,3 +712,21 @@ test('a route into the Node factory through a library binding is found, relaxed 
   assert.match(strict, /scripts\/lib\/binding\.js: requires '\.\.\/host\/node\/ports\.js'/);
   assert.match(strict, route);
 });
+
+test('relaxed, a split\'s binding moved unchanged into scripts/host/ is measured as before the move; another host module and strict follow the factory', () => {
+  const { L } = tree({
+    'plugins/model-apps/scripts/host/node/ports.js': "const fs = require('node:fs');\nmodule.exports = { files: () => fs };\n",
+    'plugins/model-apps/scripts/host/binding.js': "module.exports = require('./node/ports.js').files();\n",
+    'plugins/model-apps/scripts/host/other.js': "module.exports = require('./node/ports.js').files();\n",
+  });
+  fs.mkdirSync(path.join(L.pluginRoot, 'scripts', 'tests', 'fold-moves'), { recursive: true });
+  fs.writeFileSync(path.join(L.pluginRoot, 'scripts', 'tests', 'fold-moves', 'U99.json'), JSON.stringify({
+    moves: [['scripts/lib/binding.js', 'scripts/host/binding.js']],
+    splits: { 'scripts/lib/binding.js': ['engine/state/binding.js'], 'scripts/host/other-source.js': ['scripts/host/other.js'] },
+  }));
+  const reach = (folding) => arch.measures['import-graph'](L.pluginRoot, { folding }).groups.hardIoKinds;
+  assert.equal(reach(true)['scripts/host/binding.js'], 0, 'the moved binding\'s require of the factory is not followed while relaxed');
+  assert.equal(reach(true)['scripts/host/other.js'], 1, 'a host module that was never a library binding is charged with the factory');
+  assert.equal(reach(false)['scripts/host/binding.js'], 1, 'strict follows the edge');
+  assert.equal(arch.measureFoldSets(L.pluginRoot, { folding: true }).hardIo['scripts/host/binding.js'], undefined);
+});

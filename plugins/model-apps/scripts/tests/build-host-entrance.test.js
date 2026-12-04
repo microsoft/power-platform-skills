@@ -43,7 +43,7 @@ test('a host that is not the frozen engine host by identity is refused at the en
 
 // The three modules a test replaces at the build's entry, each given as a getter that logs when the command requires it, into the same log as the
 // sign-in and language doubles: the order in which a maker's run loads them, and how often.
-const ENTRY_LOADED = ['./lib/workspace-binding.js', './verify-model-app.js', './lib/maker-sdk.js'];
+const ENTRY_LOADED = ['./host/workspace-binding.js', './verify-model-app.js', './lib/maker-sdk.js'];
 function tracedEntry(log, { failing } = {}) {
   const sdk = { initWorkspace: async () => {}, findArtifact: async () => null, queryRecords: async () => [] };
   const stand = { './lib/maker-sdk.js': { createNodeWorkspaceStorage: (dir) => ({ dir }), createMakerSdk: () => { log.push('sdk'); return sdk; } } };
@@ -71,7 +71,7 @@ test('the binding and verifier modules load once, with the command and before si
 
 test('a workspace-binding module that cannot be loaded stops the command as it loads: no sign-in, no language read', () => {
   const log = [];
-  assert.throws(() => command(folderFor(SPEC), tracedEntry(log, { failing: './lib/workspace-binding.js' })), /workspace-binding\.js could not be loaded/);
+  assert.throws(() => command(folderFor(SPEC), tracedEntry(log, { failing: './host/workspace-binding.js' })), /workspace-binding\.js could not be loaded/);
   assert.deepStrictEqual(log.filter((l) => !l.startsWith('load ')), [], 'neither sign-in nor the language read ran');
 });
 
@@ -493,7 +493,7 @@ test('on the engine route a final halt ends a real root once, after its leases\'
   const { host, ends, server } = await realRootHost(log);
   try {
     const closed = [];
-    const { run, input } = engineCommand(log, SPEC, { host, fails: true, modules: { ...identityOverLeases(log), './lib/build-journal.js': { ...require('../host/build-journal.js'), openJournal: loggedJournal(log, closed) } } });
+    const { run, input } = engineCommand(log, SPEC, { host, fails: true, modules: { ...identityOverLeases(log), './host/build-journal.js': { ...require('../host/build-journal.js'), openJournal: loggedJournal(log, closed) } } });
     // As the command line makes them: the options name the environment, so the build's binding groups are opened for it and latched on the root.
     input.opts.env = input.env;
     await assert.rejects(run.cli.exports.runBuildCommand(input), (e) => e.message === 'refused', 'the body\'s halt is what the command throws');
@@ -775,7 +775,7 @@ test('on the engine route the journal closes once, after the run\'s root has end
   for (const [what, extraOpts, options, entry, thrown] of cases) {
     const log = [];
     const closed = [];
-    const { run, input } = engineCommand(log, SPEC, { ...options, modules: { './lib/build-journal.js': { ...require('../host/build-journal.js'), openJournal: loggedJournal(log, closed) } } });
+    const { run, input } = engineCommand(log, SPEC, { ...options, modules: { './host/build-journal.js': { ...require('../host/build-journal.js'), openJournal: loggedJournal(log, closed) } } });
     Object.assign(input.opts, extraOpts);
     const out = await run.cli.exports.runBuildCommand(input).then((r) => r, (e) => e);
     if (thrown) assert.match(out.message, new RegExp(thrown), what);

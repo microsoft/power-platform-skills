@@ -60,7 +60,7 @@ module.exports = {
     const records = { list: (prefix) => ports.records.list(prefix), read: (name) => ports.records.read(name) };
     const pageNames = pageNamesOf(spec);
     // `sdkFacts.guardedDeletes`: whether the SDK this session reads with deletes guarded (native-views.js). The command line's dry run
-    // judges its plan by its guarded handlers (lib/sdk-teardown.js teardownHandlers); this preview, handed no handlers, by the same
+    // judges its plan by its guarded handlers (host/sdk-teardown.js teardownHandlers); this preview, handed no handlers, by the same
     // kinds' flags (run-guard.js guardedFlags), so both plan one order — on such an SDK the page manifest moves after the last step.
     const use = async (sessions, themes, bindApp, origin, sdkFacts) => {
       if (!bindApp({ uniqueName })) return { refusal: nothing(`app '${uniqueName}' is not the app the host opened this preview for, so nothing was read`) };

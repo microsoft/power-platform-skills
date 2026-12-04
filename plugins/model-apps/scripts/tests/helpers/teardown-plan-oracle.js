@@ -293,7 +293,7 @@ async function runCase(def, options) {
 
 // ---- what the preview says it would delete, against what the apply would ------------------------------------------------------------
 // A preview that may refuse but must never under-report: when the run's plan SUCCEEDED, the pages it marks "(would delete)" are
-// exactly the pages the apply's own candidate resolver selects (lib/sdk-teardown.js KIND_HANDLERS.genpage.resolve, which the apply
+// exactly the pages the apply's own candidate resolver selects (host/sdk-teardown.js KIND_HANDLERS.genpage.resolve, which the apply
 // freezes its page step's deletions by) over the same environment, spec and workspace — run here in-process, read-only: any request
 // other than a GET is refused before the fake sees it, so it can delete nothing. The fake is asked directly: a case's `answers` change
 // only how the environment answers (throttles, resets, refusals, the account), never what it holds — what it holds beyond the fake is

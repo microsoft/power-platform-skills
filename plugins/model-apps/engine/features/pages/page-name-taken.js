@@ -25,7 +25,7 @@ const { requirePorts } = require('../../support/required-ports.js');
 // A title as it is compared: "  stock   Levels " and "Stock levels" are one title.
 const titleKey = (text) => String(text).trim().replace(/\s+/g, ' ').toLowerCase();
 
-// The base marker beside the code file when it says THIS upload created `pageId` and did not finish it (lib/genpage-base.js `unfinished`), or null. A marker that
+// The base marker beside the code file when it says THIS upload created `pageId` and did not finish it (host/genpage-base.js `unfinished`), or null. A marker that
 // cannot be read is "not known to be ours": the remedy then is the general one, which is never wrong, only less exact.
 function unfinishedCreateOf(base, codeFile, pageId) {
   try {
@@ -41,7 +41,7 @@ function unfinishedCreateOf(base, codeFile, pageId) {
  * is free — the base language the titles were read in, which the caller titles the new entry in, so the environment is asked for it once.
  * @param {object} args
  * @param {object} args.genpage - the page backend (lib/genpage-sdk.js); only `baseLanguage` and `enumeratePages` are called
- * @param {object} args.base - the base-marker store (lib/genpage-base.js); only `readMarker` is called
+ * @param {object} args.base - the base-marker store (host/genpage-base.js); only `readMarker` is called
  * @param {string} args.appId - the app the page is placed in
  * @param {string} args.title - the title the new entry would carry: the page's name
  * @param {string} args.codeFile - the page's code file, beside which a base marker may say the page with that title is this upload's own unfinished create

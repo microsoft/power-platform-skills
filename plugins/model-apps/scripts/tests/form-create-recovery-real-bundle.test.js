@@ -126,7 +126,7 @@ test('the build asks for the recovery on the SDK that creates forms, and on no o
 
 // --- a lost answer: one create, a typed stop, the id kept -------------------------------------------------------------
 
-// The build's own advice for a form whose create may stand (lib/push-outcome.js unansweredCreateHalt), whichever SDK worded the stop:
+// The build's own advice for a form whose create may stand (host/push-outcome.js unansweredCreateHalt), whichever SDK worded the stop:
 // the id it sent, that nothing was sent again, and the spec field that binds to that row — once.
 const PIN_ADVICE = 'If it is your form, set `forms[].formId` to this ID and run the build again.';
 const advisesPin = (message, id) => message.includes(`The form may exist at ${id}; no second create was sent.`) && message.split(PIN_ADVICE).length === 2;

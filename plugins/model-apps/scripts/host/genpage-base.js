@@ -1,5 +1,5 @@
 'use strict';
-// The Node binding of genpage-base: its logic is engine/state/genpage-base.js, which takes its files and clock as
+// The Node host module of genpage-base: its logic is engine/state/genpage-base.js, which takes its files and clock as
 // ports; this file hands it Node's (scripts/host/node/ports.js), so every caller keeps the API it had. What the marker is, and why,
 // is said there.
 const { nodePorts } = require('./node/ports.js');

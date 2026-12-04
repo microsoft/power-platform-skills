@@ -29,7 +29,7 @@ const { formOrderSpecOf, isMainForm, plannedMainFormSequence } = pluginEngine('c
 // Round-trip (edit/download) + teardown oracles: both plugin primitives are PURE — planTeardown does
 // no I/O, and hydrateSpec takes an injected `read`, so we can grade the compared hydration subset
 // and the reverse-of-build teardown plan offline. This does not execute a rebuild. See EVAL_GUIDE.md.
-const { planTeardown } = pluginLib('sdk-teardown.js');
+const { planTeardown } = pluginHost('sdk-teardown.js');
 const { hydrateSpec: hydrateWith } = pluginEngine('features/app/hydrate-spec.js');
 // entityFromMetadata is the PURE metadata->spec projection the downloader uses for a table's
 // `columns[]`. Grading it here (rather than only in the plugin's unit tests) puts the download

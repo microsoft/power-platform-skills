@@ -1745,7 +1745,7 @@ function createGenpageBackend(host) {
       },
 
       // The unique name of an app, read from its SAVED layer (RetrieveUnpublishedMultiple), so an app that was never published is found too: what names the
-      // app's pages lease (lib/app-operation-lease.js) for a page edit made outside a build (lib/standalone-page-lease.js). null when no app has that id.
+      // app's pages lease (lib/app-operation-lease.js) for a page edit made outside a build (host/standalone-page-lease.js). null when no app has that id.
       //   GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename&$filter=appmoduleid eq <id>
       //   -> { value: [{ appmoduleid: '<id>', uniquename: 'contoso_sales' }] }
       // Only the row whose id is the one asked for is read, so an answer that ignored the filter cannot name another app's lease.

@@ -2,7 +2,7 @@
 // THE TYPED-OUTCOME MARK OF AN SDK. One capability, read under two names: a compat SDK made over a bundle that answers typed push
 // outcomes (engine/compat/push-result.js answersTypedOutcomes) deletes a view, chart, form, dashboard, generative page or command bar
 // only on the version its workspace HOLDS (If-Match, or a refusal `ARTIFACT_DELETE_NO_ETAG` with nothing sent), so a teardown must fetch
-// each row first and read each answer as a conditional delete's (lib/sdk-teardown.js teardownHandlers) — `guardedDeletesOf`; and the
+// each row first and read each answer as a conditional delete's (host/sdk-teardown.js teardownHandlers) — `guardedDeletesOf`; and the
 // same SDK answers typed push outcomes, which a caller that must inspect every write it answers reads — `typedOutcomesOf` (the build's
 // default-view enrichment, engine/features/views/default-view-enrich-step.js, and its final-outcome veto, engine/managed/final-outcome-veto.js).
 //

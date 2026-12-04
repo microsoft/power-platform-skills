@@ -17,7 +17,7 @@
 // CLI call and only those reads use it: an instance made without it is exactly what it was, and the SDK then refuses those three
 // reads before any request (`CONNECTIVITY_NOT_CONFIGURED`). A `powerAppsServiceClient` the caller names wins, as `typescript` does. This is the only
 // client the factory gives: the SDK's reads through the Power Platform API (a Test org's, and a connector's tables) need a `powerPlatformApiClient`, and the
-// tables a `connectorRuntimeClient` too, which an Azure CLI token cannot back (lib/sdk-first.js, "No Power Platform API client").
+// tables a `connectorRuntimeClient` too, which an Azure CLI token cannot back (host/sdk-first.js, "No Power Platform API client").
 //
 // What the Node host hands the decorator:
 //   - the error: the bundle's SdkError, which the bundle rethrows as it is;

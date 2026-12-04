@@ -53,7 +53,7 @@ const POLICY = {
   'language-not-provisioned': { kinds: ['never'] },
   'localized-label-language-not-provisioned': { kinds: ['never'] },
   'already-exists': { kinds: ['never'] },
-  // An ordinary form or view create answered 408/425/429/502/503/504 or ended by a timeout once it could have left (lib/push-outcome.js unansweredCreateHalt): it may have landed, and a run
+  // An ordinary form or view create answered 408/425/429/502/503/504 or ended by a timeout once it could have left (host/push-outcome.js unansweredCreateHalt): it may have landed, and a run
   // again drafts it under a new id, so it is final whatever the answer would say. The SDK raises the same code for a create whose answer it sees was lost.
   'ARTIFACT_CREATE_OUTCOME_UNKNOWN': { kinds: ['never'] },
   // A rerun that found the record of a view create an earlier run stopped, and cannot prove it may send that create again at its id (lib/ordinary-view-continuation.js):

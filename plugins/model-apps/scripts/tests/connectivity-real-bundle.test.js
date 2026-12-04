@@ -173,7 +173,7 @@ test('REAL BUNDLE: through the plugin\'s rule an org in the Test cloud is answer
 // --- the host rule: what the plugin decides from an org's host is what the bundle does with it ------------------------------------------
 
 // What the real bundle does with an org at `instanceUrl`, given the clients the plugin gives it, when every client fails the moment it is used: whether it reached for a
-// client at all (`sent`) and the code it ended with. It refuses before any request, or it sends one — nothing in between — and the plugin's rule (lib/sdk-first.js
+// client at all (`sent`) and the code it ended with. It refuses before any request, or it sends one — nothing in between — and the plugin's rule (host/sdk-first.js
 // connectivityCloudOf) is a copy of the bundle's own, which the bundle does not export, so this is what keeps the copy honest.
 async function bundleOutcome(instanceUrl) {
   const attempts = [];

@@ -1,5 +1,5 @@
 'use strict';
-// lib/deployed-baseline.js: the last-applied/downloaded spec is a sitemap baseline ONLY for the app and
+// host/deployed-baseline.js: the last-applied/downloaded spec is a sitemap baseline ONLY for the app and
 // environment it describes (AB#6726727).
 const { test } = require('node:test');
 const assert = require('node:assert');

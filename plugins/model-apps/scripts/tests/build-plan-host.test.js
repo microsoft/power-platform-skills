@@ -2,7 +2,7 @@
 // The plan host's own refusals (host/build-plan-host.js), driven through `planBuildHost.make` as the build command calls it
 // (build-model-app.js runBuildCommand: the invocation's real engine entry pair, engine/build/entry-pair.js), over an in-memory socket
 // (helpers/in-memory-https.js) handed in place of the process socket. What is replaced is only what a maker's machine supplies — the
-// socket and the token — and the two readers of the workspace (host/build-root-bases.js makeBuildBases, lib/workspace-binding.js
+// socket and the token — and the two readers of the workspace (host/build-root-bases.js makeBuildBases, host/workspace-binding.js
 // probeWorkspaceBindingNote), which here hand back the session's client instead of making SDKs over it. The send policy, the session,
 // the create port and the seal are the host's own. Each case counts what reached the socket: a refusal must leave it at nothing.
 //   (a) the session admits a bodyless GET and nothing else: every write method of the client, and any other method or a GET with a

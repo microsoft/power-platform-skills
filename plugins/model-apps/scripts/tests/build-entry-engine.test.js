@@ -818,7 +818,7 @@ function treeOf(dir) {
 const throwaways = () => (fs.existsSync(workspaceParent()) ? fs.readdirSync(workspaceParent()).filter((n) => n.startsWith(`model-app-${process.pid}-`)) : []);
 const journalEvents = (tree, folder) => (tree['build-log.jsonl'] ? fs.readFileSync(path.join(folder.workspaceDir, 'build-log.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l).event) : []);
 // One run from main() on the engine route over the real engine host, whose bases are heard: at each of the host's steps ('parts', 'root',
-// 'bases', 'bases made', 'bases released') and immediately before and after the journal's run-start (lib/build-journal.js openJournal,
+// 'bases', 'bases made', 'bases released') and immediately before and after the journal's run-start (host/build-journal.js openJournal,
 // the command's own, made to throw when `journalFails`), the app's workspace files and the throwaways made since the run began are taken.
 async function cutRun(t, spec, { folder, argv = RESUME_ARGV, orgOf = org.makeOrg(), answer = null, journalFails = false }) {
   const route = engineEntryOver(t, { org: orgOf, answer });
@@ -836,7 +836,7 @@ async function cutRun(t, spec, { folder, argv = RESUME_ARGV, orgOf = org.makeOrg
     cut('after run-start');
     return opened;
   } };
-  const started = route.main(spec, { argv, folder, modules: { './host/engine-build-host.js': mine.exports, './lib/build-journal.js': journal } });
+  const started = route.main(spec, { argv, folder, modules: { './host/engine-build-host.js': mine.exports, './host/build-journal.js': journal } });
   const settled = await started.result;
   return { route, ...started, settled, cuts, at: (name) => cuts.find((c) => c.at === name), log: mine.log, order: cuts.map((c) => c.at), left: throwaways().filter((n) => !already.includes(n)) };
 }

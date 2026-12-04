@@ -376,7 +376,7 @@ test('table.lookupMetadata in a bare V8 host makes the port calls and answers wh
   await realms.realm.drain();
   assert.deepEqual(realms.realm.leaks(), [], 'the run left something behind in the engine realm');
 });
-// connector.describe: the SDK-first read with its pac fallback is the command line's (lib/sdk-first.js and lib/pac-fallback.js, a local
+// connector.describe: the SDK-first read with its pac fallback is the command line's (host/sdk-first.js and lib/pac-fallback.js, a local
 // tool), so the proof is at the port, as table.lookupMetadata's: in the bare realm, over an in-memory reader, the operation asks the
 // same normalized questions and answers the same envelope as on Node for the same input, under both profiles (a refused one too).
 function composeConnector(engineApi, outer) {
