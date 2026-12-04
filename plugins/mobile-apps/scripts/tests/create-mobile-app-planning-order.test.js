@@ -1,10 +1,13 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 const { createSkillPhaseA, createSkillPhaseB, createSkillWorkflow } = require('./helpers/create-skill');
+const { shellBlocks } = require('./helpers/markdown-shell-blocks');
 
 const pluginRoot = path.resolve(__dirname, '..', '..');
 const createSkill = createSkillWorkflow();
@@ -240,6 +243,23 @@ test('the first screen reaches the phone while the rest are still building', () 
   const live = phaseA.indexOf('phone --stage live');
   assert.ok(live > phaseA.indexOf('#### 6.3') && live < phaseA.indexOf('#### 6.4'));
   assert.ok(phaseA.indexOf('#### 6.4') < phaseA.indexOf('### Step 7 —'));
+});
+
+test('the preview waits for a scheduled Home, not a kept Home with no builder', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'preview-home-wait-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const [block] = shellBlocks(section(createSkillPhaseA(), '#### 6.3', '#### 6.4'));
+  const wait = block.slice(block.indexOf('\n') + 1, block.indexOf('node "${PLUGIN_ROOT}/scripts/check-web-preview.js"'))
+    .replaceAll('<entry>', 'home');
+  const home = 'app/(app)/home.tsx';
+  fs.mkdirSync(path.join(dir, '.tmp/built'), { recursive: true });
+  for (const scheduled of [false, true]) {
+    fs.writeFileSync(path.join(dir, '.tmp/scaffold.json'), JSON.stringify({ entry: { file: home }, placeholders: scheduled ? [home] : [] }));
+    if (scheduled) fs.writeFileSync(path.join(dir, '.tmp/built/home.done'), 'DONE\n');
+    const result = spawnSync('bash', ['-c', `sleep() { exit 53; }\n${wait}`], { cwd: dir, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout.trim(), scheduled ? 'DONE' : '');
+  }
 });
 
 test('SKILL.md stays small enough to keep Phase A fast', () => {

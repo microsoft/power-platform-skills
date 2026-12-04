@@ -27,3 +27,6 @@ existing absolute `working_dir` through the same reference before project reads
 or commands, and a missing root remains `BLOCKED`.
 
 For a new/empty target, offer **Acquire reviewed template** or **Cancel**. After explicit approval, run `mobile-template-lifecycle.js acquire --template-version "<exact-template-version>" --destination '<working_dir>'`. It verifies the immutable package and metadata before using the package's creation CLI. Separately approve dependency installation with the shipped lockfile (`npm ci`); use existing registry authentication, never print/provision credentials here. Do not fall back to `degit` or copy a bundled template on failure.
+
+Carry the returned `starterHomeSha256` in this app's creation context. It identifies
+the original Home **inside the verified template package**, not the editable app.

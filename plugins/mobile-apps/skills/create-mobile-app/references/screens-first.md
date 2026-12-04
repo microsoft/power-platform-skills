@@ -309,7 +309,7 @@ node "${PLUGIN_ROOT}/scripts/app-docs.js" --working-dir '<working_dir>' step --i
 `render-screen-graph.js` checks routes, params, and the Data Contract, then writes the plan's `## Screens` section from the JSON.
 On `status: "blocked"`, fix every problem it lists in one edit of `screens.json` and rerun the block; address any `warnings`.
 
-Print the navigation pattern, each screen with its purpose, and the Data Contract (each entity with its fields, plus device actions), then ask with `AskUserQuestion`:
+Print the navigation pattern, screen purposes and Data Contract. Apply [Home review](screen-graph.md#review-home-at-the-screen-graph-gate) in this `AskUserQuestion`:
 
 > **Question header:** `Screen graph`
 >
@@ -327,24 +327,23 @@ Nothing outside `<working_dir>` changes until the architecture gate.
 
 **Telemetry checkpoint: `wire_app_navigation`**
 
-Layouts and placeholders follow mechanically from the approved graph, so a script writes them.
-Run this in the same message as Step 6.1's spawns: it finishes in a second, long before any builder writes a file.
+Run the scaffold first; Step 6.1 needs its actual list of screens to build.
 
 ```bash
 node "${PLUGIN_ROOT}/scripts/app-docs.js" --working-dir '<working_dir>' set --section screens --json-file '<working_dir>/.tmp/screens.json' --state approved
 node "${PLUGIN_ROOT}/scripts/app-docs.js" --working-dir '<working_dir>' step --id screen-plan --status done --note "Screen graph approved - <n> screens"
 node "${PLUGIN_ROOT}/scripts/app-docs.js" --working-dir '<working_dir>' step --id screens --status active --note "Building <n> screens"
-node "${PLUGIN_ROOT}/scripts/scaffold-preview-screens.js" --working-dir '<working_dir>' --screens-file '<working_dir>/.tmp/screens.json'
+set -o pipefail
+home_args=()
+digest='<authorized SHA-256 or keep>'
+if [ "$digest" != keep ]; then home_args=(--replace-home-if-sha256 "$digest"); fi
+node "${PLUGIN_ROOT}/scripts/scaffold-preview-screens.js" --working-dir '<working_dir>' --screens-file '<working_dir>/.tmp/screens.json' "${home_args[@]}" | tee '<working_dir>/.tmp/scaffold.json'
 ```
 
-It writes the outer Tabs layout (or Drawer, in an app that installs `@react-navigation/drawer`) from the template's protected layout, one inner `Stack` per folder with each child's presentation, and a placeholder at every planned screen's **File**, leaving `template (keep)` routes alone.
-It prints one line of JSON:
+The script writes layouts and placeholders, leaving finished screens and `template (keep)` routes alone.
 
-- `status: "ok"`: keep `writtenFiles` for Step 7 and `entry`, the screen the preview opens on, for Step 6.
-  Address any `warnings` it names.
-- `status: "blocked"`: `reason` names what Expo Router cannot serve (a folder without `index.tsx`, a duplicate route, a missing `home.tsx`). Fix `screens.json`, rerun Step 4.2's block, and present the screen graph gate again.
-
-Rerunning it after a graph change rewrites only its own files: a finished screen is never overwritten.
+- `ok`: dispatch only `placeholders`. Use `entry` for Step 6 and `writtenFiles` for Step 7. Surface warnings; if an approved Home replacement was kept, review the changed file, not just its new digest.
+- `blocked`: fix the reported graph problem, rerun Step 4.2, and present the gate again.
 
 ### Step 6 — Build the screens
 
@@ -358,7 +357,7 @@ The phone goes live when the entry screen and data layer are ready (6.3). Phase 
 **Print before starting:**
 > "→ [Step 6/17] Building <N> screens in parallel, <entry screen> first. Each one appears in the phone in your build plan as soon as it is ready."
 
-Spawn one `mobile-app:preview-screen-builder` per screen the shell gave a placeholder, in the Step 5 message, in the background (`run_in_background: true` in Claude Code, `mode: "background"` in GitHub Copilot CLI), at most 5 at once with `entry` in the first group; start the next as a slot frees.
+Spawn one `mobile-app:preview-screen-builder` per returned placeholder, in the background (`run_in_background: true` in Claude Code, `mode: "background"` in GitHub Copilot CLI), at most 5 at once with `entry` in the first group if scheduled. Clear stale done files only for scheduled builders. Never dispatch a kept file; surface its warning.
 In a host whose `Task` only runs in the foreground, write the data layer (6.2) first, then spawn the builders.
 
 ```
@@ -416,12 +415,15 @@ Once the data layer is done, run 6.3's command at once.
 
 **Telemetry checkpoint: `launch_web_preview`**
 
-Wait for the entry screen's builder, then put the app in the phone, in one command:
+Wait only if the entry has a builder, then put the app in the phone:
 
 ```bash
 cd -- '<working_dir>' || exit 1
-for i in $(seq 1 150); do [ -f '.tmp/built/<entry>.done' ] && break; sleep 2; done
-cat '.tmp/built/<entry>.done' || { echo "the entry screen is still building"; exit 1; }
+build_entry=$(node -p "const s=require('./.tmp/scaffold.json'); s.placeholders.includes(s.entry.file)") || exit 1
+if [ "$build_entry" = true ]; then
+  for i in $(seq 1 150); do [ -f '.tmp/built/<entry>.done' ] && break; sleep 2; done
+  cat '.tmp/built/<entry>.done' || { echo "the entry screen is still building"; exit 1; }
+fi
 node "${PLUGIN_ROOT}/scripts/check-web-preview.js" --url "http://localhost:<port>" || exit 1
 node "${PLUGIN_ROOT}/scripts/app-docs.js" --working-dir '<working_dir>' phone --stage live --preview-url "http://localhost:<port>"
 node "${PLUGIN_ROOT}/scripts/app-docs.js" --working-dir '<working_dir>' step --id screens --status active --note "<entry screen> is ready - building the rest"
@@ -429,7 +431,7 @@ node "${PLUGIN_ROOT}/scripts/app-docs.js" --working-dir '<working_dir>' step --i
 
 `<entry>` is the entry screen's kebab-case name, as in its `done_file`; the file holds the builder's status line.
 On `bundle-error`, fix the module it names and rerun the check before going live; on `unreachable`, read Expo's output and restart it per Step 3.5.
-Then print:
+For a kept Home, report that the existing screen is being previewed, not that a new one was built. Otherwise print:
 
 > "✓ <entry screen> is running in the phone in your build plan, on sample data. The other screens replace their 'Building this screen' placeholders as they finish."
 

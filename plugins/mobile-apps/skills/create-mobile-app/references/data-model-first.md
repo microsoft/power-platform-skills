@@ -14,6 +14,11 @@ sample data → Mobile Offline Profile offer for Dataverse apps → native
 capabilities and connectors → navigation and screens → validation, preview,
 and summary.
 
+If the proposed Screen Map replaces an existing Home, bind that decision at
+the screen-plan gate. Use the `starterHomeSha256` from this app's acquisition;
+if unavailable or different, show the current Home and offer **Keep** or
+**Replace this Home**. Record the SHA-256 of the bytes actually approved.
+
 ---
 
 ## TypeScript Gate Policy — no quality compromise
@@ -1868,7 +1873,7 @@ export default function <ScreenName>() {
 - If a service is NOT in the Generated Services table, still write the import but add `// TODO(connector-not-yet-added)` above it.
 - Profile skeletons may also include generated service/model imports when the Profile spec's `Profile content` or `Data` fields require persisted app-specific user context. Keep the sign-out helper regardless of whether Profile also loads data.
 - The skeleton is a **valid TypeScript file** (compiles with `return null`) — builders replace the `return null` with real JSX.
-- Do NOT write skeletons for screens that already exist in the template (e.g. `home.tsx` if it's already present).
+- Skip existing template screens except a new app's explicitly assigned Home. Immediately before writing its skeleton, compare the current Home's SHA-256 with the gate's approved digest. If they differ, or the maker chose Keep, preserve the file and do not schedule its builder. Never apply this creation exception in `/edit-app`.
 - The Profile skeleton must keep the `handleSignOut` helper and wire the planned `Sign out` button to it. Do not inline a second auth/logout path, and do not make Profile a sign-out-only screen.
 - Do not merge sign-out imports or helpers into non-Profile screen skeletons. The Profile screen is the only sign-out owner.
 - **Never destructure `user`, `account`, `profile`, or `claims` from `useAuth()`** — those fields do not exist on `AuthState`. The only fields are `isLoading`, `isAuthReady`, `isSignedIn`, `error`, `acquireToken`, `signIn`, `signOut`. If the screen needs the signed-in user's name/email, add a `// TODO: decode ID token claim` comment — do not invent a field.
@@ -1916,7 +1921,7 @@ Before the first wave, do a one-shot probe to confirm `Task` can spawn `mobile-a
 > "→ [Step 11/13] Building <N> screens in <W> wave(s) of up to 5 concurrent.
 > Wave 1/<W> starting: <comma-separated screen names in this wave>."
 
-Read the `## Screens` section's per-screen specs. For each screen the plan marks as new (skip baseline screens already in template), spawn a `mobile-app:screen-builder` agent via `Task` **in a single message** so they run in parallel. The `mobile-app:` plugin-name prefix is required.
+Read the `## Screens` section's per-screen specs. For each assigned screen with a skeleton (including a replaced starter Home, never a kept screen), spawn a `mobile-app:screen-builder` agent via `Task` **in a single message** so they run in parallel. The `mobile-app:` plugin-name prefix is required.
 
 ```
 Spawn N agents (parallel): mobile-app:screen-builder

@@ -13,6 +13,25 @@ The user approves it at the screen graph gate, `preview-screen-builder` builds e
    On `status: "blocked"`, fix every listed problem in one edit and rerun.
    Done when it prints `status: "ok"`; address any `warnings` it names.
 
+### Review Home at the screen graph gate
+
+The renderer reports `existingHomeSha256` for the Home on disk. When the graph
+assigns Home for replacement, use this decision at Step 5:
+
+- If it matches `starterHomeSha256` from this app's template acquisition, use
+  that digest. The normal graph approval covers the untouched starter.
+- For a fresh preinstalled template without that receipt, or a mismatch, show the
+  maker what Home currently contains. In the **same screen graph gate**, offer
+  **Keep my Home** or **Replace this Home with [planned screen]**. Only explicit
+  replacement authorizes the `existingHomeSha256` from that review.
+- For a missing Home, a kept Home, or an already built Home on a rerun, use
+  `keep` (no replacement approval). Never substitute a newly computed digest after approval.
+  An intact generated placeholder can be refreshed without another approval.
+
+Record Keep or the authorized digest alongside the screen graph approval so a
+resumed creation keeps the same decision. Do not send a kept Home to later
+quality or wiring passes without a newly approved edit.
+
 ## The JSON
 
 ```json

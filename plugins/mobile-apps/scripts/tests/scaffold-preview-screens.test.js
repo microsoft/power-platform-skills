@@ -2,6 +2,7 @@
 
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
+const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -9,18 +10,23 @@ const test = require('node:test');
 
 const {
   LAYOUT_MARKER,
+  ENTRY_FILE,
   PLACEHOLDER_MARKER,
   expoRoute,
   scaffoldPreviewScreens,
 } = require('../scaffold-preview-screens');
+const { renderScreenGraph } = require('../render-screen-graph');
 
 const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
 const SCRIPT = path.join(PLUGIN_ROOT, 'scripts', 'scaffold-preview-screens.js');
 const TEMPLATE_APP = path.join(PLUGIN_ROOT, 'template', 'app');
+const starterHome = "import { Text } from '@tamagui/tailwind';\r\nexport default function Home() { return <Text className=\"text-text0\">Starter</Text>; }\r\n";
+const starterHomeSha256 = createHash('sha256').update(starterHome).digest('hex');
 
 function freshApp(dependencies = { tamagui: '3.3.3', '@tamagui/core': '3.3.3', '@tamagui/tailwind': '3.3.3' }) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'scaffold-preview-'));
   fs.cpSync(TEMPLATE_APP, path.join(root, 'app'), { recursive: true });
+  fs.writeFileSync(path.join(root, ENTRY_FILE), starterHome);
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ dependencies }));
   for (const [name, version] of Object.entries(dependencies)) {
     const directory = path.join(root, 'node_modules', name);
@@ -48,7 +54,7 @@ const INSPECTIONS = {
 test('every generated preview screen styles its layout and text with Tamagui Tailwind', t => {
   const root = freshApp();
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const result = scaffoldPreviewScreens({ workingDir: root, graph: INSPECTIONS });
+  const result = scaffoldPreviewScreens({ workingDir: root, graph: INSPECTIONS, replaceHomeIfSha256: starterHomeSha256 });
   assert.ok(result.placeholders.includes('app/(app)/home.tsx'));
   for (const file of result.placeholders) {
     const source = read(root, file);
@@ -76,7 +82,7 @@ test('new preview screens are not written for a starter without aligned Tailwind
 test('the screen graph becomes a navigation shell with a placeholder per planned screen', () => {
   const root = freshApp();
   const templateLogin = read(root, 'app/login.tsx');
-  const result = scaffoldPreviewScreens({ workingDir: root, graph: INSPECTIONS });
+  const result = scaffoldPreviewScreens({ workingDir: root, graph: INSPECTIONS, replaceHomeIfSha256: starterHomeSha256 });
 
   assert.equal(result.status, 'ok');
   assert.equal(result.navigation, 'Tabs');
@@ -108,17 +114,19 @@ test('the screen graph becomes a navigation shell with a placeholder per planned
 
 test('a rerun after the graph changes rewrites its own files and never a built screen', () => {
   const root = freshApp();
-  scaffoldPreviewScreens({ workingDir: root, graph: INSPECTIONS });
+  scaffoldPreviewScreens({ workingDir: root, graph: INSPECTIONS, replaceHomeIfSha256: starterHomeSha256 });
   // A builder has finished Today.
   const built = "export default function Today() { return null; }\n";
   fs.writeFileSync(path.join(root, 'app/(app)/home.tsx'), built);
 
   const renamed = structuredClone(INSPECTIONS);
   renamed.list.find((s) => s.name === 'Profile').name = 'Account';
-  const again = scaffoldPreviewScreens({ workingDir: root, graph: renamed });
+  const again = scaffoldPreviewScreens({ workingDir: root, graph: renamed, replaceHomeIfSha256: starterHomeSha256 });
 
   assert.equal(read(root, 'app/(app)/home.tsx'), built);
   assert.ok(again.kept.includes('app/(app)/home.tsx'));
+  assert.ok(!again.placeholders.includes(ENTRY_FILE));
+  assert.match(again.warnings.join('\n'), /No Home builder was scheduled/);
   assert.match(read(root, 'app/(app)/_layout.tsx'), /title: "Account"/, 'tabs regenerate from the template');
   assert.equal((read(root, 'app/(app)/_layout.tsx').match(/useThemeTokens\(\);/g) || []).length, 1);
   assert.match(read(root, 'app/(app)/profile.tsx'), /AccountPlaceholder/);
@@ -132,10 +140,54 @@ test('a Stack app keeps the template layout and still gets placeholders', () => 
   const outer = read(root, 'app/(app)/_layout.tsx');
   const result = scaffoldPreviewScreens({
     workingDir: root,
+    replaceHomeIfSha256: starterHomeSha256,
     graph: { navigation: 'Stack', list: [{ name: 'Home', file: 'app/(app)/home.tsx' }, { name: 'Notes', file: 'app/(app)/notes.tsx' }] },
   });
   assert.equal(read(root, 'app/(app)/_layout.tsx'), outer);
   assert.deepEqual(result.placeholders, ['app/(app)/home.tsx', 'app/(app)/notes.tsx']);
+});
+
+test('a preinstalled Home is preserved unless the exact version reviewed at the graph gate is approved', t => {
+  const root = freshApp();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const graph = { navigation: 'Stack', list: [{
+    name: 'Inspections', file: ENTRY_FILE, source: 'replace template', archetype: 'List',
+    purpose: 'View inspections', data: 'None', layout: 'List the equipment',
+  }] };
+  const screensFile = path.join(root, 'screens.json');
+  fs.writeFileSync(screensFile, JSON.stringify(graph));
+  const review = () => renderScreenGraph({ workingDir: root, screensFile }).existingHomeSha256;
+  const run = (...args) => {
+    const r = spawnSync(process.execPath, [SCRIPT, '--working-dir', root, '--screens-file', screensFile, ...args], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr || r.stdout);
+    return JSON.parse(r.stdout);
+  };
+  const reviewed = review();
+  assert.equal(reviewed, starterHomeSha256);
+  assert.deepEqual(run().kept, [ENTRY_FILE], 'graph intent alone is not consent');
+  const edit = starterHome.replace('Starter', 'Custom equipment');
+  fs.writeFileSync(path.join(root, ENTRY_FILE), edit);
+  assert.deepEqual(run('--replace-home-if-sha256', reviewed).placeholders, [], 'an edit after approval must survive');
+  assert.equal(read(root, ENTRY_FILE), edit);
+  assert.deepEqual(run('--replace-home-if-sha256', review()).placeholders, [ENTRY_FILE]);
+  const beforeRemoval = review();
+  fs.unlinkSync(path.join(root, ENTRY_FILE));
+  assert.throws(() => scaffoldPreviewScreens({ workingDir: root, graph, replaceHomeIfSha256: beforeRemoval }), /removed after review/);
+  assert.equal(fs.existsSync(path.join(root, ENTRY_FILE)), false);
+  assert.deepEqual(run().placeholders, [ENTRY_FILE], 'a graph for a genuinely missing Home can create it');
+});
+
+test('only an intact Home placeholder is rebuilt after the graph changes', t => {
+  const root = freshApp();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  scaffoldPreviewScreens({ workingDir: root, graph: INSPECTIONS, replaceHomeIfSha256: starterHomeSha256 });
+  const graph = structuredClone(INSPECTIONS);
+  graph.list.find(s => s.file === ENTRY_FILE).name = 'Schedule';
+  assert.ok(scaffoldPreviewScreens({ workingDir: root, graph }).placeholders.includes(ENTRY_FILE));
+  const edited = read(root, ENTRY_FILE).replace('Building this screen.', 'My custom screen.');
+  fs.writeFileSync(path.join(root, ENTRY_FILE), edited);
+  assert.ok(scaffoldPreviewScreens({ workingDir: root, graph }).kept.includes(ENTRY_FILE));
+  assert.equal(read(root, ENTRY_FILE), edited, 'keeping the marker does not make an edited placeholder disposable');
 });
 
 test('a rerun that changes Tabs to Stack puts the template stack and its auth guard back', () => {
