@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=entry kind=pin
-// The workspace checks the build command makes before it takes the app's lease (lib/app-operation-lease.js assertBuildWorkspace) are made
+// The workspace checks the build command makes before it takes the app's lease (lib/safe-fs.js assertBuildWorkspace) are made
 // by a direct request to the Node engine host's app.build before its lease too: a build journal (`build-log.jsonl`) with a second hard
 // link, a journal that is a link and a workspace that is a link are each refused in the command's words, with no request sent and nothing
 // in the workspace changed. A journal that is a folder is not refused by either (the journal is then left off with a warning, and the

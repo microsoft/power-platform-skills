@@ -250,6 +250,29 @@ function assertPlainFileTarget(filePath, opts) {
   return resolved;
 }
 
+// The workspace checks a build makes BEFORE its lease (an apply) or its first read (a dry run), shared by every host that runs one: the build command
+// line (build-model-app.js, before it takes the lease) and the Node engine host's app.build (host/build-apply-node.js, at its lease port, before the
+// lease) call this one function, so a direct engine request is refused at the same moment, in the same words, with nothing sent and nothing written.
+// It throws the refusal; the caller says it (the command line prints it and exits 1, the engine answers it). It lives here, beside the two checks it
+// makes, rather than in lib/app-operation-lease.js: the command line's recorded captures name every member it imports from that module, and this
+// rule must not add one.
+//
+// Before auth, language resolution, and SDK construction. A link planted as the workspace root is refused here so the factory is never called; a
+// real directory is allowed. Only an apply creates it: a dry run never opens this workspace (see makeSdk).
+//
+// The journal is apply-only and best-effort. A LINK at its log name must still be refused before auth and before the SDK factory, or the throwaway
+// SDK directory is created and then stranded when the journal later refuses the write. Any other reason the log cannot be used — a folder at that
+// name, an unreadable entry — is the journal's ordinary best-effort case: openJournal disables journaling with a warning, and the build goes on.
+function assertBuildWorkspace(workspaceDir, { apply }) {
+  assertWorkspaceDir(workspaceDir, { create: apply === true });
+  if (apply !== true) return;
+  try {
+    assertPlainFileTarget(path.join(workspaceDir, 'build-log.jsonl'));
+  } catch (err) {
+    if (err && (err.reason === 'link' || err.reason === 'hard-link')) throw err;
+  }
+}
+
 // Inspect only, for a caller that must know BEFORE other work whether writeFileSafe(filePath) would be refused: it makes the same
 // refusals writeFileSafe makes before it writes (a folder that is a link, a target that is a link, a folder, a hard link or read-only),
 // and one more that writeFileSafe only meets as a failed write: a folder in which no new file can be made, so that its temporary
@@ -588,6 +611,7 @@ module.exports = {
   assertSafeOutputDir,
   assertWorkspaceDir,
   assertPlainFileTarget,
+  assertBuildWorkspace,
   assertFileReplaceable,
   writeFileSafe,
   appendFileSafe,
