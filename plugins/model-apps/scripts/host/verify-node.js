@@ -66,7 +66,7 @@ const commandLoads = [];
 
 /**
  * The environment port of the engine's app.verify (engine/contract/app-verify-ports.js), over what the command took from its modules:
- * { environment, isWorkspaceRefusal, isolatedReaderFor }.
+ * { environment, isWorkspaceRefusal, throwawayReaderFor }.
  * Each capture is destructured here, once, and called bare, as the command called it; a lazy group's forwarder is handed on unread.
  * @param {object} entry the module that hands its captures (the command's own, as it loads)
  * @param {object} captured fs, path, createAzHttpClient, nodeTransport, standaloneClient, isTranslationExport, dataverseOrigin, readBaseline,
@@ -105,7 +105,10 @@ function nodeVerifyEnvironment(entry, captured) {
   // The reader for ONE dashboard read: a throwaway SDK (throwawaySdk), deleted after it. The HTTP client — and with it
   // the Azure CLI token — is shared: `opts.httpClient` (the run's own), else one made on the first read. A client per
   // read ran `az account get-access-token` once per dashboard. `opts.makeClient` is a test seam.
-  function isolatedReaderFor(env, opts = {}) {
+  // The command exports this as its own isolatedReaderFor (verify-model-app.js), a function of its own that calls this one. It is named
+  // apart so that the code a build runs (scripts/host) names that export at one place only: host/engine-build-parts.js, which makes the
+  // build's one reader over its lease's own client. A second place there would be a second reader, and with it a second client.
+  function throwawayReaderFor(env, opts = {}) {
     let client = opts.httpClient || null;
     const makeClient = opts.makeClient || createAzHttpClient;
     // sdkOptions.themeReads: the theme's read (the reader's appTheme), strict theme policy (lib/app-theme-reads.js), `verify-theme-` folder, read where it always was. Without it, `throwawayPrefix` names the folder ALONE (the engine's lease judges its own theme reads): one of the two names, else refused before a folder is made.
@@ -155,7 +158,7 @@ function nodeVerifyEnvironment(entry, captured) {
     readVerifyManifest: (key) => readVerifyManifest(key),
     // The command's own path module, its dirname read at the call.
     specFolder: (specPath) => path.dirname(specPath),
-    isolatedReader: isolatedReaderFor,
+    isolatedReader: throwawayReaderFor,
     readerHost: () => readerHost,
     verifySpec: (spec, reader, options) => verifySpec(spec, reader, options),
   };
@@ -163,8 +166,8 @@ function nodeVerifyEnvironment(entry, captured) {
     commandEnvironments.set(entry, environment);
     commandLoads.push(new WeakRef(entry));
   }
-  // Beside the port: how the command recognises a refusal of its own among the envelope's errors, and its exported dashboard reader.
-  return { environment, isWorkspaceRefusal: (err) => workspaceRefusals.has(err), isolatedReaderFor };
+  // Beside the port: how the command recognises a refusal of its own among the envelope's errors, and the maker of its exported dashboard reader.
+  return { environment, isWorkspaceRefusal: (err) => workspaceRefusals.has(err), throwawayReaderFor };
 }
 
 // The environment of the command whose exports are `commandExports` — what a require of the command answers now (the dispatcher,
