@@ -1,6 +1,6 @@
 'use strict'; // @test area=genpage layer=unit kind=behaviour
 // The `pageViews` port (engine/ports/page-views.js), held to one contract (helpers/page-views-contract.js) on the Node host's set
-// (lib/typescript-views.js: the vendored compiler, read from the plugin's files) and on the in-memory one (helpers/memory-page-views.js:
+// (host/typescript-views.js: the vendored compiler, read from the plugin's files) and on the in-memory one (helpers/memory-page-views.js:
 // the engine's readers over a compiler handed in); the two answer alike; and every reader of the navigation oracle refuses, by name and
 // having asked nothing, options that hand in no page readers.
 

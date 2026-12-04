@@ -19,7 +19,7 @@ const { manifestResourceName, reconcilePageIds } = require('../../features/pages
 const { fetchSitemap, navigationProof } = require('../../features/app/sitemap-pages.js');
 // Structural nav oracle — used in the §9 PAGEREF_ scan/parity/resolve pipeline. `extractNavTargets`
 // classifies every generative navigateTo pageId at a REAL call site (never a decoy string / comment GUID). The engine's oracle: the resolve is
-// handed the page readers from the writer's `pageViews` port, the set host/pageref-resolver.js injected before (lib/typescript-views.js on Node).
+// handed the page readers from the writer's `pageViews` port, the set host/pageref-resolver.js injected before (host/typescript-views.js on Node).
 const { resolvePageRefs, describePageRefLocations, pageRefAdvice } = require('../../features/pages/pageref-resolver.js');
 const { isRestrictedSolution } = require('../../managed/system-solutions.js');
 const { noteAppPublishLock } = require('../../features/app/app-publication-policy.js');

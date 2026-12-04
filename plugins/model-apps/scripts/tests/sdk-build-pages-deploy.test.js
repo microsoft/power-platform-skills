@@ -26,7 +26,7 @@ const { shortRenameWait } = require('./helpers/short-rename-wait.js');
 const { OBJECT_DIVISION_PAGE, MISREAD_PAGES, HIDDEN_CALL_PAGE, PREFIX_INCREMENT_PAGE, TEMPLATE_LINE_PAGE, JSX_TEXT_PAGE, ELEMENT_AFTER_OPERATOR_PAGES, ELEMENT_LOOKALIKE_PAGES, ELEMENT_PAGE_TOKEN_LINE, FUNCTION_TYPE_PAGES } = require('./helpers/misread-page.js');
 const { withPageType, PAGE_TYPE } = require('./helpers/page-component-type.js');
 const { loadWriterFresh } = require('./helpers/fresh-writer.js');
-// What a guess costs a page where the TypeScript parser does not settle it (lib/typescript-views.js): these tests read the page with the lexer alone.
+// What a guess costs a page where the TypeScript parser does not settle it (host/typescript-views.js): these tests read the page with the lexer alone.
 // parser-check.test.js holds what the parser settles.
 const { setParserCheck } = require('../host/typescript-views.js');
 const lexerAlone = (t) => { setParserCheck(false); t.after(() => setParserCheck(true)); };
@@ -361,7 +361,7 @@ test('deploy: each misread page HALTs before any upload, naming the token and th
   }
 });
 
-// The same pages, read as the TypeScript parser reads them where the lexer guessed (lib/typescript-views.js): the `/` after the object literal is the division it is,
+// The same pages, read as the TypeScript parser reads them where the lexer guessed (host/typescript-views.js): the `/` after the object literal is the division it is,
 // and so is `of/2`, so every call is seen, resolved and deployed — where the lexer alone halts the build.
 test('deploy: a page the lexer misreads is read as TypeScript parses it, and every call in it deploys resolved', async () => {
   for (const [what, code, calls] of [['the object-division page', OBJECT_DIVISION_PAGE, 2], ['the page whose call the lexer hid', HIDDEN_CALL_PAGE.code, 1]]) {

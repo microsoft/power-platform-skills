@@ -78,7 +78,7 @@ const NODE_UTF8 = require('./node/ports/utf8.js').utf8Port();
 
 const SPEC = 'app-spec.json';
 const PROVENANCE = path.join(__dirname, '..', 'vendor', 'typescript', 'PROVENANCE.json');
-// A parser with nothing in it: the page views (lib/typescript-views.js) cannot be built from it, so the lexer's reading stands.
+// A parser with nothing in it: the page views (host/typescript-views.js) cannot be built from it, so the lexer's reading stands.
 const LEXER_ALONE = Object.freeze({});
 
 // The largest earlier spec the command line read whole: its readFileSync with 'utf8' refuses a file whose byte length is AT or

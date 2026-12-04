@@ -1,5 +1,5 @@
 'use strict';
-// This process's page readers (lib/typescript-views.js — the vendored compiler and the lexer-alone switch), as the two objects the engine's
+// This process's page readers (host/typescript-views.js — the vendored compiler and the lexer-alone switch), as the two objects the engine's
 // page modules are handed: `structureViews()` for the structural gate (engine/features/pages/page-structure.js, through
 // host/page-structure.js) and `navigationViews()` for the navigation readers (engine/features/pages/pageref-resolver.js, through
 // host/pageref-resolver.js).

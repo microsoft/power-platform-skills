@@ -5,7 +5,7 @@
 //                     as createEngine reads it (engine-node-core.js), so the read judges a URL on the same checked facts the engine's own
 //                     operations are given. A new frozen object per call: it holds no state, and the read takes `parseUrl` from it once.
 //   loadPageParser    its `parser`: the vendored TypeScript compiler, loaded (and its provenance checked) the first time a page needs it. With the
-//                     lexer-alone switch off (lib/typescript-views.js setParserCheck, MODEL_APPS_LEXER_ALONE) it has no parser to give, and the page
+//                     lexer-alone switch off (host/typescript-views.js setParserCheck, MODEL_APPS_LEXER_ALONE) it has no parser to give, and the page
 //                     is read as the lexer reads it, as every other reader in this process reads it then: a loader that fails gives no views, and
 //                     the lexer's guesses stand (engine/features/pages/typescript-views.js parseViews).
 const { readServices } = require('../../engine/services.js');

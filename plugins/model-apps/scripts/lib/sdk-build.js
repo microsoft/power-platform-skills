@@ -223,7 +223,7 @@ function nodeWriterPorts() {
       acquirePages: appOperationLease.acquireAppPagesLease,
       isBuildActive: appOperationLease.isBuildLeaseActive,
     }),
-    // `parser: true`: lib/typescript-views.js loads the vendored compiler from the plugin's files (engine/ports/page-views.js).
+    // `parser: true`: host/typescript-views.js loads the vendored compiler from the plugin's files (engine/ports/page-views.js).
     pageViews: Object.freeze({ guessedPageViews: typescriptViews.guessedPageViews, parser: true }),
     makerSdk: Object.freeze({ load: () => require('./maker-sdk.js') }),
     scratch: Object.freeze({

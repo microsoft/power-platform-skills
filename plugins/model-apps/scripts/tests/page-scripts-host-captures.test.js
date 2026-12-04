@@ -39,7 +39,7 @@ const withFiles = (prefix, files) => {
 test('the worker gate uses the page reader it took at start-up, on the object it always used, and a stamp reads none', () => {
   const dir = makeTempDir('captures-worker-');
   const r = child(dir, `
-const views = require(path.join(S, 'lib', 'typescript-views.js'));
+const views = require(path.join(S, 'host', 'typescript-views.js'));
 const original = views.guessedPageViews;
 const receivers = [];
 // Installed before the script is loaded, so the script takes this reader: it records what it is called on.
@@ -67,7 +67,7 @@ say({ stamp: stamp.ok, validate: validate.ok, receivers });`);
 test('the promotion calls the structural reader and the navigation reader each on the object it always used, read once at start-up', () => {
   const dir = withFiles('captures-promote-', { 'one.tsx': GOOD });
   const r = child(dir, `
-const views = require(path.join(S, 'lib', 'typescript-views.js'));
+const views = require(path.join(S, 'host', 'typescript-views.js'));
 const original = views.guessedPageViews;
 const receivers = [];
 views.guessedPageViews = function (...args) {
