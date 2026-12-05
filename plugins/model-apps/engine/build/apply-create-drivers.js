@@ -24,7 +24,7 @@
 // - open(fn): the same scope beneath the bound view, the family's unary open, which names no parent.
 //
 // The set drivers (createSetDrivers) run every managed set of a lease through the lease's managed create context's ONE checked run
-// (lib/managed-checked-run.js checkedRunOf), its executor the run's own set (engine/gates/create-facets.js runManagedCreateSet)
+// (host/managed-checked-run.js checkedRunOf), its executor the run's own set (engine/gates/create-facets.js runManagedCreateSet)
 // opened from a view the opener holds: the lease's bound parent view, a configuration scope it opened, or the child of a set it
 // is running. A caller never hands that view, and the context's ambient `ctx.run` (today's executor) is never called. The checked
 // run is taken when a checked driver is first used, not when the drivers are composed: without a context they compose, and each
@@ -55,7 +55,7 @@
 // another. The Node host makes ONE instance per process (scripts/host/build-create-drivers.js), so every build root of a process
 // shares it, as every root shared the module's registries before; a host that composes an instance per root keeps its roots apart.
 // What it reads through its host, each a brand of a process-wide registry the host keeps:
-//   checkedRunOf(ctx)                     the one checked run of a managed create context (lib/managed-checked-run.js on Node)
+//   checkedRunOf(ctx)                     the one checked run of a managed create context (host/managed-checked-run.js on Node)
 //   protectedOperationSeam(port)          a protected configuration port's operation seam (host/configuration-protected-sets.js)
 //   protectedLeasePort(hookup, args, b)   a lease's protected port made from the hookup it holds (the same module)
 // taken by the function that uses it, before it reads its own arguments (engine/support/required-ports.js portsOnUse): a host that

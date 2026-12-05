@@ -4,5 +4,11 @@
       "scripts/lib/managed-checked-run.js",
       "scripts/host/managed-checked-run.js"
     ]
-  ]
+  ],
+  "splits": {
+    "scripts/lib/managed-checked-run.js": [
+      "engine/managed/checked-run.js",
+      "scripts/host/managed-checked-run.js"
+    ]
+  }
 }

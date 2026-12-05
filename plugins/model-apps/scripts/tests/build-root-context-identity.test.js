@@ -2,7 +2,7 @@
 
 // The managed create context a real build root hands each lease's set drivers (scripts/host/build-root.js `protectedContext`) is
 // the hookup's own context, the very object the hookup cell verified when it was made — not a copy, a wrapper or one made per
-// lease. A checked run is found by that object's identity (lib/managed-checked-run.js checkedRunOf), so any other object leaves a
+// lease. A checked run is found by that object's identity (host/managed-checked-run.js checkedRunOf), so any other object leaves a
 // lease's ordinary sets uncomposed; and the claim the cell bound is that same context's.
 //
 // Both module members are wrapped BEFORE anything requires them: the create drivers and the hookup cell destructure them at load,

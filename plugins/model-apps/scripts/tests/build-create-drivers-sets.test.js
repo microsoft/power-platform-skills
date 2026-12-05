@@ -1,6 +1,6 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
 // The set drivers of the build root (scripts/host/build-create-drivers.js createSetDrivers) under the terminal authority
-// (engine/gates/build-ports.js): every managed set of a lease is the lease context's one checked run (lib/managed-checked-run.js)
+// (engine/gates/build-ports.js): every managed set of a lease is the lease context's one checked run (host/managed-checked-run.js)
 // over the run's own set, opened from a view the drivers hold — never a view a caller hands, never the context's ambient `ctx.run`.
 // C→M, the value path: claimed, judged, then the one value POST in a checked set beneath the lease's own configuration scope,
 // handed only the private fixed send (`withoutSolution().post` over the set child's headerless connection), pinned at the wire.

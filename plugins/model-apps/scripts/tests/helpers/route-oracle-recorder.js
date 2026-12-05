@@ -942,7 +942,7 @@ function installChild(configFile) {
   if (!config.nodeBridge && evidence) installDraftEvidence({ evidence, written: () => written, pluginFile, fold, Module });
   // The engine's managed-create window (engine parity child only). Today's configuration driver runs each managed set through
   // its context's `run` member, which the reach witness scopes (createManagedCreateContext.run); the engine's create drivers run
-  // the same body through the context's sealed checked run instead (lib/managed-checked-run.js checkedRunOf, called by
+  // the same body through the context's sealed checked run instead (host/managed-checked-run.js checkedRunOf, called by
   // host/build-create-drivers.js), which is no member of the context, so no reach opens for it. Each such run is told to the
   // evidence sidecar only (`checked-run`: where in the stream it began and ended, how it settled), and each reach opened in its
   // async context (`reach-in`), so the comparison can hold the window and what it owned to today's — no reach is made for it.
