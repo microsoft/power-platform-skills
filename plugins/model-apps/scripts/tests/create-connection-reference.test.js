@@ -48,7 +48,7 @@ function harness({ org = createConfigOrg({ solution: { uniqueName: 'ContosoSol',
     createAzHttpClient: (env, deps = {}) => realHttp.createAzHttpClient(org.origin, { ...deps, getToken: () => 'test-token-0123456789abcdef', request, sleep: async () => {} }),
   };
   const run = async (...argv) => {
-    const cli = loadCli(scriptPath, { requires: { './lib/dataverse-auth.js': authStub, './lib/sdk-http-client.js': httpStub }, argv: [org.origin, ...argv] });
+    const cli = loadCli(scriptPath, { requires: { './host/dataverse-auth.js': authStub, './host/sdk-http-client.js': httpStub }, argv: [org.origin, ...argv] });
     const mark = org.requests.length;
     const before = emitted.length;
     try {

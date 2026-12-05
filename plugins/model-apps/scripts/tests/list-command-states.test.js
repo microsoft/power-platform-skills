@@ -31,7 +31,7 @@ const clientFor = (org) => realHttp.createAzHttpClient(ORIGIN, { getToken: () =>
 async function run(argv, org = createCommandStateOrg({ tables: TABLES, rows: ROWS })) {
   const emitted = [];
   const requires = {
-    './lib/dataverse-auth.js': {
+    './host/dataverse-auth.js': {
       ...realAuth,
       emitResult: (ok, payload) => {
         emitted.push({ ok, payload });
@@ -40,7 +40,7 @@ async function run(argv, org = createCommandStateOrg({ tables: TABLES, rows: ROW
         throw exit;
       },
     },
-    './lib/sdk-http-client.js': { ...realHttp, createAzHttpClient: (env) => realHttp.createAzHttpClient(env, { getToken: () => 'test-token', request: org.request, sleep: async () => {} }) },
+    './host/sdk-http-client.js': { ...realHttp, createAzHttpClient: (env) => realHttp.createAzHttpClient(env, { getToken: () => 'test-token', request: org.request, sleep: async () => {} }) },
   };
   const cli = loadCli(SCRIPT, { requires, argv });
   let exitCode = 0;

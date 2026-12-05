@@ -69,7 +69,7 @@ function command(folder, { argv = [], apply = true, auth, language, makeSdk, ope
   const org = () => (made || (made = emptyOrg()));
   const answered = onEngine ? engineAnswer((req) => org().request(req), { trace: hostTrace }) : null;
   const requires = {
-    './lib/dataverse-auth.js': {
+    './host/dataverse-auth.js': {
       ...authCli.exports,
       preflightAuth: async (env, opts = {}) => {
         note('auth');
@@ -89,7 +89,7 @@ function command(folder, { argv = [], apply = true, auth, language, makeSdk, ope
     // The build command attaches the configuration create bridge (host/configuration-create-bridge.js) to the SDK of every apply
     // that declares configuration, and the bridge requires a client with `post`. This harness mocks the engine, so no request is
     // ever sent; both methods throw to prove that.
-    './lib/sdk-http-client.js': {
+    './host/sdk-http-client.js': {
       createAzHttpClient: () => ({
         get: async () => { throw new Error('the build-command harness sends no request'); },
         post: async () => { throw new Error('the build-command harness sends no request'); },

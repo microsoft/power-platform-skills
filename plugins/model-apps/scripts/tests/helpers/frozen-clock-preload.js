@@ -25,7 +25,7 @@ crypto.randomBytes = function fixedJitter(size, ...rest) {
   return realRandomBytes.call(this, size, ...rest);
 };
 
-const WAITERS = ['/scripts/lib/sdk-http-client.js', '/scripts/host/node/clock.js'];
+const WAITERS = ['/scripts/host/sdk-http-client.js', '/scripts/host/node/clock.js'];
 const realSetTimeout = global.setTimeout;
 global.setTimeout = function frozenSetTimeout(callback, delay, ...args) {
   const stack = String(new Error().stack).replace(/\\/g, '/');

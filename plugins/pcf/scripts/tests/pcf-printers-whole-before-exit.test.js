@@ -1,5 +1,5 @@
 'use strict';
-// A pcf script that writes and then ends the process at once must make its writes blocking first (lib/output-redaction.js makeWritesBlocking), or a
+// A pcf script that writes and then ends the process at once must make its writes blocking first (host/output-redaction.js makeWritesBlocking), or a
 // pipe on Linux and macOS takes only what fits at once. pcf-result-whole-before-exit.test.js holds emitResult and the result printers of
 // pcf-inventory.js, verify-pcf.js and lint-pcf.js; this file holds check-auth.js (this plugin's copy of model-apps' script), every script's usage
 // error, and the write-safety hook's message. pcf-exit-writes-inventory.test.js is a syntactic tripwire for a new exit.

@@ -1,6 +1,6 @@
 'use strict';
 // An in-memory Dataverse TRANSPORT for the managed-settlement tests: the `request(opts)` that the plugin's real HTTP
-// client (lib/sdk-http-client.js createAzHttpClient) sends through, so a test exercises the real client, the real
+// client (host/sdk-http-client.js createAzHttpClient) sends through, so a test exercises the real client, the real
 // publication barrier gate (gateRequest) and the real vendored SDK, and counts what reached the wire.
 //
 // It keeps two layers for each systemform row (a form or a dashboard), as the platform does:

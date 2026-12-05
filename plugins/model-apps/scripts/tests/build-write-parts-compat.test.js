@@ -1,7 +1,7 @@
 'use strict'; // @test area=hosts layer=unit kind=transition
 // The compat connection's GETs — the SDK's connection reads on the Power Apps service — on both routes of a build.
 // Today's route sends them through the Power Apps service client's own request path (host/power-apps-service-client.js over
-// lib/dataverse-auth.js makeRequest). The route oracle records them, and record-route-oracle.js --check replays today's command
+// host/dataverse-auth.js makeRequest). The route oracle records them, and record-route-oracle.js --check replays today's command
 // line against that recording. So the recording is what today's route sends, and this file locks the part of it that the
 // engine route must equal: how many GETs, in what order, to which URLs, with which headers and request policy.
 
@@ -230,10 +230,10 @@ test('engine route: the compat adapter hands the idle timeout to the socket, a p
 //
 // On the engine route the compat GET's token is read the way today's route reads it (host/sdk-first.js: getPowerAppsTokenAsync), so
 // the event loop keeps running while the Azure CLI does, and an interrupt is not deferred until the CLI's own timeout. These tests run
-// the REAL helper (lib/dataverse-auth.js) against a stand-in `az` on PATH: a node program that records its pid, starts a child of its
+// the REAL helper (host/dataverse-auth.js) against a stand-in `az` on PATH: a node program that records its pid, starts a child of its
 // own that holds its output pipe (as the Azure CLI's Python does under az.cmd), waits `hold` ms — its own bounded watchdog, so a run
 // that fails leaves nothing running for long — then prints the token (or fails). A stand-in `pac` records any start. Every pid the
-// tests stop is one the stand-in recorded. The memo of lib/dataverse-auth.js is the process's and has no reset, so the tests run in
+// tests stop is one the stand-in recorded. The memo of host/dataverse-auth.js is the process's and has no reset, so the tests run in
 // order: the cold ones first, then those that warm it.
 
 const AZ_ARGV = ['account', 'get-access-token', '--resource', 'https://service.powerapps.com/', '--query', 'accessToken', '-o', 'tsv'];

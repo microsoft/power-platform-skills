@@ -7,6 +7,9 @@
   "fs:readFileSync | run | bare | 2",
   "fs:readFileSync | run | module | 1",
   "fs:readFileSync | run | module | 2",
+  "host/dataverse-auth.js:emitResult | import | bare | 2",
+  "host/dataverse-auth.js:parseArgs | import | bare | 1",
+  "host/dataverse-auth.js:validateFlags | import | bare | 2",
   "host/genpage-base.js:compareWithMarker | run | module | 2",
   "host/genpage-base.js:deployedCopyPath | run | module | 1",
   "host/genpage-base.js:lineDelta | run | module | 2",
@@ -18,14 +21,11 @@
   "host/genpage-sdk.js:readTurnRecord | import | bare | 2",
   "host/managed-standalone-fence.js:openStandaloneAppWriteFence | import | bare | 1",
   "host/node-transport.js:nodeTransport | import | bare | 1",
+  "host/output-redaction.js:makeWritesBlocking | run | module | 2",
   "host/page-turn-store.js:appTurnStore | import | bare | 1",
   "host/safe-fs.js:writeFileSafe | import | bare | 3",
   "host/safe-fs.js:writeFileSafe | run | module | 3",
   "host/standalone-page-lease.js:withStandalonePagesLease | import | bare | 2",
-  "lib/dataverse-auth.js:emitResult | import | bare | 2",
-  "lib/dataverse-auth.js:parseArgs | import | bare | 1",
-  "lib/dataverse-auth.js:validateFlags | import | bare | 2",
-  "lib/output-redaction.js:makeWritesBlocking | run | module | 2",
   "lib/telemetry/skill-completed.js:emitSkillCompleted | import | bare | 1"
  ],
  "cases": {
@@ -45,21 +45,21 @@
    "trace": [
     [
      "call",
-     "lib/dataverse-auth.js:validateFlags",
+     "host/dataverse-auth.js:validateFlags",
      "import",
      "bare",
      2
     ],
     [
      "call",
-     "lib/dataverse-auth.js:parseArgs",
+     "host/dataverse-auth.js:parseArgs",
      "import",
      "bare",
      1
     ],
     [
      "call",
-     "lib/dataverse-auth.js:emitResult",
+     "host/dataverse-auth.js:emitResult",
      "import",
      "bare",
      2,
@@ -70,7 +70,7 @@
     ],
     [
      "call",
-     "lib/output-redaction.js:makeWritesBlocking",
+     "host/output-redaction.js:makeWritesBlocking",
      "run+3",
      "module",
      2
@@ -118,14 +118,14 @@
    "trace": [
     [
      "call",
-     "lib/dataverse-auth.js:validateFlags",
+     "host/dataverse-auth.js:validateFlags",
      "import",
      "bare",
      2
     ],
     [
      "call",
-     "lib/dataverse-auth.js:emitResult",
+     "host/dataverse-auth.js:emitResult",
      "import",
      "bare",
      2,
@@ -136,7 +136,7 @@
     ],
     [
      "call",
-     "lib/output-redaction.js:makeWritesBlocking",
+     "host/output-redaction.js:makeWritesBlocking",
      "run+2",
      "module",
      2
@@ -174,14 +174,14 @@
    "trace": [
     [
      "call",
-     "lib/dataverse-auth.js:validateFlags",
+     "host/dataverse-auth.js:validateFlags",
      "import",
      "bare",
      2
     ],
     [
      "call",
-     "lib/dataverse-auth.js:emitResult",
+     "host/dataverse-auth.js:emitResult",
      "import",
      "bare",
      2,
@@ -192,7 +192,7 @@
     ],
     [
      "call",
-     "lib/output-redaction.js:makeWritesBlocking",
+     "host/output-redaction.js:makeWritesBlocking",
      "run+2",
      "module",
      2
@@ -240,21 +240,21 @@
    "trace": [
     [
      "call",
-     "lib/dataverse-auth.js:validateFlags",
+     "host/dataverse-auth.js:validateFlags",
      "import",
      "bare",
      2
     ],
     [
      "call",
-     "lib/dataverse-auth.js:parseArgs",
+     "host/dataverse-auth.js:parseArgs",
      "import",
      "bare",
      1
     ],
     [
      "call",
-     "lib/dataverse-auth.js:emitResult",
+     "host/dataverse-auth.js:emitResult",
      "import",
      "bare",
      2,
@@ -265,7 +265,7 @@
     ],
     [
      "call",
-     "lib/output-redaction.js:makeWritesBlocking",
+     "host/output-redaction.js:makeWritesBlocking",
      "run+3",
      "module",
      2
@@ -312,14 +312,14 @@
    "trace": [
     [
      "call",
-     "lib/dataverse-auth.js:validateFlags",
+     "host/dataverse-auth.js:validateFlags",
      "import",
      "bare",
      2
     ],
     [
      "call",
-     "lib/dataverse-auth.js:parseArgs",
+     "host/dataverse-auth.js:parseArgs",
      "import",
      "bare",
      1
@@ -731,7 +731,7 @@
     ],
     [
      "call",
-     "lib/dataverse-auth.js:emitResult",
+     "host/dataverse-auth.js:emitResult",
      "import",
      "bare",
      2,
@@ -744,7 +744,7 @@
     ],
     [
      "call",
-     "lib/output-redaction.js:makeWritesBlocking",
+     "host/output-redaction.js:makeWritesBlocking",
      "run+64",
      "module",
      2
@@ -797,14 +797,14 @@
    "trace": [
     [
      "call",
-     "lib/dataverse-auth.js:validateFlags",
+     "host/dataverse-auth.js:validateFlags",
      "import",
      "bare",
      2
     ],
     [
      "call",
-     "lib/dataverse-auth.js:parseArgs",
+     "host/dataverse-auth.js:parseArgs",
      "import",
      "bare",
      1
@@ -1216,7 +1216,7 @@
     ],
     [
      "call",
-     "lib/dataverse-auth.js:emitResult",
+     "host/dataverse-auth.js:emitResult",
      "import",
      "bare",
      2,
@@ -1229,7 +1229,7 @@
     ],
     [
      "call",
-     "lib/output-redaction.js:makeWritesBlocking",
+     "host/output-redaction.js:makeWritesBlocking",
      "run+64",
      "module",
      2
@@ -1285,14 +1285,14 @@
    "trace": [
     [
      "call",
-     "lib/dataverse-auth.js:validateFlags",
+     "host/dataverse-auth.js:validateFlags",
      "import",
      "bare",
      2
     ],
     [
      "call",
-     "lib/dataverse-auth.js:parseArgs",
+     "host/dataverse-auth.js:parseArgs",
      "import",
      "bare",
      1
@@ -1331,7 +1331,7 @@
     ],
     [
      "call",
-     "lib/dataverse-auth.js:emitResult",
+     "host/dataverse-auth.js:emitResult",
      "import",
      "bare",
      2,
@@ -1342,7 +1342,7 @@
     ],
     [
      "call",
-     "lib/output-redaction.js:makeWritesBlocking",
+     "host/output-redaction.js:makeWritesBlocking",
      "run+7",
      "module",
      2
@@ -1392,14 +1392,14 @@
    "trace": [
     [
      "call",
-     "lib/dataverse-auth.js:validateFlags",
+     "host/dataverse-auth.js:validateFlags",
      "import",
      "bare",
      2
     ],
     [
      "call",
-     "lib/dataverse-auth.js:parseArgs",
+     "host/dataverse-auth.js:parseArgs",
      "import",
      "bare",
      1
@@ -2125,7 +2125,7 @@
     ],
     [
      "call",
-     "lib/dataverse-auth.js:emitResult",
+     "host/dataverse-auth.js:emitResult",
      "import",
      "bare",
      2,
@@ -2139,7 +2139,7 @@
     ],
     [
      "call",
-     "lib/output-redaction.js:makeWritesBlocking",
+     "host/output-redaction.js:makeWritesBlocking",
      "run+110",
      "module",
      2
@@ -2208,21 +2208,21 @@
    "trace": [
     [
      "call",
-     "lib/dataverse-auth.js:validateFlags",
+     "host/dataverse-auth.js:validateFlags",
      "import",
      "bare",
      2
     ],
     [
      "call",
-     "lib/dataverse-auth.js:parseArgs",
+     "host/dataverse-auth.js:parseArgs",
      "import",
      "bare",
      1
     ],
     [
      "call",
-     "lib/dataverse-auth.js:emitResult",
+     "host/dataverse-auth.js:emitResult",
      "import",
      "bare",
      2,
@@ -2233,7 +2233,7 @@
     ],
     [
      "call",
-     "lib/output-redaction.js:makeWritesBlocking",
+     "host/output-redaction.js:makeWritesBlocking",
      "run+3",
      "module",
      2
@@ -2280,14 +2280,14 @@
    "trace": [
     [
      "call",
-     "lib/dataverse-auth.js:validateFlags",
+     "host/dataverse-auth.js:validateFlags",
      "import",
      "bare",
      2
     ],
     [
      "call",
-     "lib/dataverse-auth.js:parseArgs",
+     "host/dataverse-auth.js:parseArgs",
      "import",
      "bare",
      1
@@ -2326,7 +2326,7 @@
     ],
     [
      "call",
-     "lib/dataverse-auth.js:emitResult",
+     "host/dataverse-auth.js:emitResult",
      "import",
      "bare",
      2,
@@ -2337,7 +2337,7 @@
     ],
     [
      "call",
-     "lib/output-redaction.js:makeWritesBlocking",
+     "host/output-redaction.js:makeWritesBlocking",
      "run+7",
      "module",
      2
@@ -2385,21 +2385,21 @@
    "trace": [
     [
      "call",
-     "lib/dataverse-auth.js:validateFlags",
+     "host/dataverse-auth.js:validateFlags",
      "import",
      "bare",
      2
     ],
     [
      "call",
-     "lib/dataverse-auth.js:parseArgs",
+     "host/dataverse-auth.js:parseArgs",
      "import",
      "bare",
      1
     ],
     [
      "call",
-     "lib/dataverse-auth.js:emitResult",
+     "host/dataverse-auth.js:emitResult",
      "import",
      "bare",
      2,
@@ -2410,7 +2410,7 @@
     ],
     [
      "call",
-     "lib/output-redaction.js:makeWritesBlocking",
+     "host/output-redaction.js:makeWritesBlocking",
      "run+3",
      "module",
      2
@@ -2459,21 +2459,21 @@
    "trace": [
     [
      "call",
-     "lib/dataverse-auth.js:validateFlags",
+     "host/dataverse-auth.js:validateFlags",
      "import",
      "bare",
      2
     ],
     [
      "call",
-     "lib/dataverse-auth.js:parseArgs",
+     "host/dataverse-auth.js:parseArgs",
      "import",
      "bare",
      1
     ],
     [
      "call",
-     "lib/dataverse-auth.js:emitResult",
+     "host/dataverse-auth.js:emitResult",
      "import",
      "bare",
      2,
@@ -2484,7 +2484,7 @@
     ],
     [
      "call",
-     "lib/output-redaction.js:makeWritesBlocking",
+     "host/output-redaction.js:makeWritesBlocking",
      "run+3",
      "module",
      2
@@ -2536,21 +2536,21 @@
    "trace": [
     [
      "call",
-     "lib/dataverse-auth.js:validateFlags",
+     "host/dataverse-auth.js:validateFlags",
      "import",
      "bare",
      2
     ],
     [
      "call",
-     "lib/dataverse-auth.js:parseArgs",
+     "host/dataverse-auth.js:parseArgs",
      "import",
      "bare",
      1
     ],
     [
      "call",
-     "lib/dataverse-auth.js:emitResult",
+     "host/dataverse-auth.js:emitResult",
      "import",
      "bare",
      2,
@@ -2563,7 +2563,7 @@
     ],
     [
      "call",
-     "lib/output-redaction.js:makeWritesBlocking",
+     "host/output-redaction.js:makeWritesBlocking",
      "run+3",
      "module",
      2
@@ -2611,14 +2611,14 @@
    "trace": [
     [
      "call",
-     "lib/dataverse-auth.js:validateFlags",
+     "host/dataverse-auth.js:validateFlags",
      "import",
      "bare",
      2
     ],
     [
      "call",
-     "lib/dataverse-auth.js:parseArgs",
+     "host/dataverse-auth.js:parseArgs",
      "import",
      "bare",
      1
@@ -3062,7 +3062,7 @@
     ],
     [
      "call",
-     "lib/dataverse-auth.js:emitResult",
+     "host/dataverse-auth.js:emitResult",
      "import",
      "bare",
      2,
@@ -3075,7 +3075,7 @@
     ],
     [
      "call",
-     "lib/output-redaction.js:makeWritesBlocking",
+     "host/output-redaction.js:makeWritesBlocking",
      "run+68",
      "module",
      2
@@ -3155,14 +3155,14 @@
    "trace": [
     [
      "call",
-     "lib/dataverse-auth.js:validateFlags",
+     "host/dataverse-auth.js:validateFlags",
      "import",
      "bare",
      2
     ],
     [
      "call",
-     "lib/dataverse-auth.js:parseArgs",
+     "host/dataverse-auth.js:parseArgs",
      "import",
      "bare",
      1
@@ -3209,7 +3209,7 @@
     ],
     [
      "call",
-     "lib/dataverse-auth.js:emitResult",
+     "host/dataverse-auth.js:emitResult",
      "import",
      "bare",
      2,
@@ -3246,7 +3246,7 @@
     ],
     [
      "call",
-     "lib/output-redaction.js:makeWritesBlocking",
+     "host/output-redaction.js:makeWritesBlocking",
      "run+8",
      "module",
      2
@@ -3313,14 +3313,14 @@
    "trace": [
     [
      "call",
-     "lib/dataverse-auth.js:validateFlags",
+     "host/dataverse-auth.js:validateFlags",
      "import",
      "bare",
      2
     ],
     [
      "call",
-     "lib/dataverse-auth.js:parseArgs",
+     "host/dataverse-auth.js:parseArgs",
      "import",
      "bare",
      1
@@ -4016,7 +4016,7 @@
     ],
     [
      "call",
-     "lib/dataverse-auth.js:emitResult",
+     "host/dataverse-auth.js:emitResult",
      "import",
      "bare",
      2,
@@ -4044,7 +4044,7 @@
     ],
     [
      "call",
-     "lib/output-redaction.js:makeWritesBlocking",
+     "host/output-redaction.js:makeWritesBlocking",
      "run+105",
      "module",
      2
@@ -4123,14 +4123,14 @@
    "trace": [
     [
      "call",
-     "lib/dataverse-auth.js:validateFlags",
+     "host/dataverse-auth.js:validateFlags",
      "import",
      "bare",
      2
     ],
     [
      "call",
-     "lib/dataverse-auth.js:parseArgs",
+     "host/dataverse-auth.js:parseArgs",
      "import",
      "bare",
      1
@@ -5042,7 +5042,7 @@
     ],
     [
      "call",
-     "lib/dataverse-auth.js:emitResult",
+     "host/dataverse-auth.js:emitResult",
      "import",
      "bare",
      2,
@@ -5062,7 +5062,7 @@
     ],
     [
      "call",
-     "lib/output-redaction.js:makeWritesBlocking",
+     "host/output-redaction.js:makeWritesBlocking",
      "run+137",
      "module",
      2
@@ -5136,14 +5136,14 @@
    "trace": [
     [
      "call",
-     "lib/dataverse-auth.js:validateFlags",
+     "host/dataverse-auth.js:validateFlags",
      "import",
      "bare",
      2
     ],
     [
      "call",
-     "lib/dataverse-auth.js:parseArgs",
+     "host/dataverse-auth.js:parseArgs",
      "import",
      "bare",
      1
@@ -6060,7 +6060,7 @@
     ],
     [
      "call",
-     "lib/dataverse-auth.js:emitResult",
+     "host/dataverse-auth.js:emitResult",
      "import",
      "bare",
      2,
@@ -6074,7 +6074,7 @@
     ],
     [
      "call",
-     "lib/output-redaction.js:makeWritesBlocking",
+     "host/output-redaction.js:makeWritesBlocking",
      "run+140",
      "module",
      2
@@ -6150,14 +6150,14 @@
    "trace": [
     [
      "call",
-     "lib/dataverse-auth.js:validateFlags",
+     "host/dataverse-auth.js:validateFlags",
      "import",
      "bare",
      2
     ],
     [
      "call",
-     "lib/dataverse-auth.js:parseArgs",
+     "host/dataverse-auth.js:parseArgs",
      "import",
      "bare",
      1
@@ -6593,7 +6593,7 @@
     ],
     [
      "call",
-     "lib/dataverse-auth.js:emitResult",
+     "host/dataverse-auth.js:emitResult",
      "import",
      "bare",
      2,
@@ -6613,7 +6613,7 @@
     ],
     [
      "call",
-     "lib/output-redaction.js:makeWritesBlocking",
+     "host/output-redaction.js:makeWritesBlocking",
      "run+61",
      "module",
      2
@@ -6682,14 +6682,14 @@
    "trace": [
     [
      "call",
-     "lib/dataverse-auth.js:validateFlags",
+     "host/dataverse-auth.js:validateFlags",
      "import",
      "bare",
      2
     ],
     [
      "call",
-     "lib/dataverse-auth.js:parseArgs",
+     "host/dataverse-auth.js:parseArgs",
      "import",
      "bare",
      1
@@ -7576,7 +7576,7 @@
     ],
     [
      "call",
-     "lib/dataverse-auth.js:emitResult",
+     "host/dataverse-auth.js:emitResult",
      "import",
      "bare",
      2,
@@ -7591,7 +7591,7 @@
     ],
     [
      "call",
-     "lib/output-redaction.js:makeWritesBlocking",
+     "host/output-redaction.js:makeWritesBlocking",
      "run+136",
      "module",
      2
@@ -7663,14 +7663,14 @@
    "trace": [
     [
      "call",
-     "lib/dataverse-auth.js:validateFlags",
+     "host/dataverse-auth.js:validateFlags",
      "import",
      "bare",
      2
     ],
     [
      "call",
-     "lib/dataverse-auth.js:parseArgs",
+     "host/dataverse-auth.js:parseArgs",
      "import",
      "bare",
      1
@@ -7878,7 +7878,7 @@
     ],
     [
      "call",
-     "lib/dataverse-auth.js:emitResult",
+     "host/dataverse-auth.js:emitResult",
      "import",
      "bare",
      2,
@@ -7893,7 +7893,7 @@
     ],
     [
      "call",
-     "lib/output-redaction.js:makeWritesBlocking",
+     "host/output-redaction.js:makeWritesBlocking",
      "run+28",
      "module",
      2
@@ -7962,14 +7962,14 @@
    "trace": [
     [
      "call",
-     "lib/dataverse-auth.js:validateFlags",
+     "host/dataverse-auth.js:validateFlags",
      "import",
      "bare",
      2
     ],
     [
      "call",
-     "lib/dataverse-auth.js:parseArgs",
+     "host/dataverse-auth.js:parseArgs",
      "import",
      "bare",
      1
@@ -8095,7 +8095,7 @@
     ],
     [
      "call",
-     "lib/dataverse-auth.js:emitResult",
+     "host/dataverse-auth.js:emitResult",
      "import",
      "bare",
      2,
@@ -8110,7 +8110,7 @@
     ],
     [
      "call",
-     "lib/output-redaction.js:makeWritesBlocking",
+     "host/output-redaction.js:makeWritesBlocking",
      "run+18",
      "module",
      2
@@ -8168,14 +8168,14 @@
    "trace": [
     [
      "call",
-     "lib/dataverse-auth.js:validateFlags",
+     "host/dataverse-auth.js:validateFlags",
      "import",
      "bare",
      2
     ],
     [
      "call",
-     "lib/dataverse-auth.js:parseArgs",
+     "host/dataverse-auth.js:parseArgs",
      "import",
      "bare",
      1
@@ -8359,14 +8359,14 @@
    "trace": [
     [
      "call",
-     "lib/dataverse-auth.js:validateFlags",
+     "host/dataverse-auth.js:validateFlags",
      "import",
      "bare",
      2
     ],
     [
      "call",
-     "lib/dataverse-auth.js:parseArgs",
+     "host/dataverse-auth.js:parseArgs",
      "import",
      "bare",
      1

@@ -34,7 +34,7 @@ function socketOf(stack) {
   for (const line of lines) {
     const at = line.replace(/\\/g, '/');
     if (at.includes('/scripts/host/node/http.js')) return 'adapter';
-    if (at.includes('/scripts/lib/dataverse-auth.js')) return 'builtin';
+    if (at.includes('/scripts/host/dataverse-auth.js')) return 'builtin';
   }
   return 'other';
 }

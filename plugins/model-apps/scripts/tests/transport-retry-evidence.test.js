@@ -1,6 +1,6 @@
 'use strict'; // @test area=hosts layer=unit kind=behaviour
 // What a failed send proves about its dispatch reaches both retry loops the command line runs on the Node socket: the HTTP client
-// policy's (engine/transport/http-client.js, through lib/sdk-http-client.js) and the raw loop of lib/dataverse-auth.js
+// policy's (engine/transport/http-client.js, through host/sdk-http-client.js) and the raw loop of host/dataverse-auth.js
 // dataverseRequest. A failure Node reported is re-sent exactly as when the older socket (makeRequest) reported it; a failure the
 // port alone decided once dispatch was possible is never re-sent (engine/transport/answer-evidence.js) — except a SAFE read by a
 // client made to re-send one (`resendSafeReads`, the teardown preview's sessions), which is judged by its words as before.

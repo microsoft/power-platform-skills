@@ -43,6 +43,7 @@ const BINDING_SHAPED = new Set([
   'scripts/host/sdk-build.js',
   'scripts/host/sdk-bundle.js',
   'scripts/host/sdk-first.js',
+  'scripts/host/sdk-http-client.js',
   'scripts/host/workspace-configuration-memory.js',
 ]);
 

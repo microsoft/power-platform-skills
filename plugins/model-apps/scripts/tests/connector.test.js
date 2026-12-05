@@ -218,7 +218,7 @@ test('each form accepts only the JSON that is its own answer', async () => {
 async function runCli(argv, { sdkFirst, runPac } = {}) {
   const emitted = [];
   const requires = {
-    './lib/dataverse-auth.js': {
+    './host/dataverse-auth.js': {
       ...realAuth,
       emitResult: (ok, payload, options) => {
         emitted.push({ ok, payload, options });

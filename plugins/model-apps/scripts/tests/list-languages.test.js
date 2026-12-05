@@ -24,7 +24,7 @@ async function run(argv, answer = { baseLanguage: 1033, provisioned: [1033], ava
   const emitted = [];
   const emitOptions = [];
   const requires = {
-    './lib/dataverse-auth.js': {
+    './host/dataverse-auth.js': {
       ...realAuth,
       emitResult: (ok, payload, options) => {
         emitted.push({ ok, payload });

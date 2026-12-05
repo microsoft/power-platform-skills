@@ -6,7 +6,7 @@
 //     `request({ url, method, headers, body })`, the transport shape reach-cli's own stub is given — so a ClientRequest, its
 //     framing and the adapter's evidence are all the product's;
 //   - the Azure CLI: a fake `az` (helpers/fake-pac.js) first on this process's PATH, answering `account get-access-token` with
-//     reach-cli's TOKEN, so the token is read by lib/dataverse-auth.js getAuthToken exactly as on a maker's machine (its memo, its
+//     reach-cli's TOKEN, so the token is read by host/dataverse-auth.js getAuthToken exactly as on a maker's machine (its memo, its
 //     `{ fresh: true }` re-read after a 401, the note that keeps it out of what is printed).
 // The entry's own Node transport (`nodeTransport`, beside the processSocket it does use) is denied by CALL, not by module: it
 // throws, and says so in `denied`, so an apply that reached it fails the case that drove it.
@@ -20,7 +20,7 @@ const { TOKEN } = require('./reach-cli.js');
 const realTransport = require('../../host/node-transport.js');
 
 let az = null;
-// Once per process: the fake az is put first on PATH (process.env, which lib/process-runner.js resolves `az` against), with the
+// Once per process: the fake az is put first on PATH (process.env, which host/process-runner.js resolves `az` against), with the
 // configuration its program reads. Removed with the process's other leftovers by the caller's `after`.
 function installAz() {
   if (az) return az;

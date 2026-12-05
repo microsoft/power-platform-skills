@@ -1,7 +1,7 @@
 'use strict';
 // A SYNTACTIC TRIPWIRE on the exits of pcf's own code — the same reader as model-apps' tests/exit-writes-inventory.test.js, kept here because this
 // plugin's suite runs on its own. A script that writes and then ends the process at once must make its writes blocking first
-// (lib/output-redaction.js makeWritesBlocking), or a pipe on Linux and macOS takes only what fits at once. This scan of the source fails when
+// (host/output-redaction.js makeWritesBlocking), or a pipe on Linux and macOS takes only what fits at once. This scan of the source fails when
 //   - an exit — `process.exit(…)`, an injectable `io.exit(…)` / `proc.exit(…)`, an `exit(<status>)`, or a call of a name bound to process.exit — has
 //     no makeWritesBlocking call before it in a block that also holds it, and is not listed in ALLOWED with the bound that makes it safe without one:
 //     it writes nothing, or only a constant text, or a value from a closed set;
@@ -175,7 +175,7 @@ test('the inventory reader: what protects an exit, what does not, and a call tha
     'const { exit: quit } = process; quit(9);',
     'function fatal(text) { try { makeWritesBlocking(process.stderr); process.stderr.write(text); } catch {} process.exit(1); }',
     'function notFirst(text) { try { prepare(); makeWritesBlocking(process.stderr); process.stderr.write(text); } catch {} process.exit(1); }',
-    'function member(text) { require("./lib/output-redaction.js").makeWritesBlocking(process.stdout, process.stderr); console.log(text); process.exit(0); }',
+    'function member(text) { require("./host/output-redaction.js").makeWritesBlocking(process.stdout, process.stderr); console.log(text); process.exit(0); }',
     'function wrongStream(text) { makeWritesBlocking(process.stderr); process.stdout.write(text); process.exit(0); }',
     'function lateGuard(text) { process.stdout.write(text); makeWritesBlocking(process.stdout); process.exit(0); }',
     'function viaConsole(text) { makeWritesBlocking(process.stdout); console.error(text); process.exit(1); }',

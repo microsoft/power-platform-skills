@@ -218,7 +218,7 @@ class FakeGenPageServer {
   }
 
   // The raw transport — what `createMakerSdk({ httpClient })` takes. Reads return file content as bytes, as the plugin's own
-  // client does (lib/sdk-http-client.js `get` for a `$value` URL).
+  // client does (host/sdk-http-client.js `get` for a `$value` URL).
   http(transport = {}) {
     return {
       get: (url, o) => this.receive('GET', url, undefined, o, false, transport),
@@ -298,7 +298,7 @@ class FakeGenPageServer {
   }
 
   receiveBatch(url, body) {
-    // A fault hook that throws models a transport that failed: the plugin's client rejects (lib/sdk-http-client.js, `Request
+    // A fault hook that throws models a transport that failed: the plugin's client rejects (host/sdk-http-client.js, `Request
     // failed: …`), it never throws synchronously.
     try {
       return this.receiveBatchNow(url, body);

@@ -247,7 +247,7 @@ async function run(argv, sdk = fakeSdk()) {
   const events = [];
   const emitted = [];
   const requires = {
-    './lib/dataverse-auth.js': {
+    './host/dataverse-auth.js': {
       ...realAuth,
       emitResult: (ok, payload, options) => {
         emitted.push({ ok, payload, options });

@@ -93,7 +93,7 @@ function inventoryPart({ held = false, pacFails = null } = {}) {
 // A root over the oracle's org on a loopback socket (helpers/secure-build-root.js) with the production configuration maker, the
 // real build body sealed on each lease, and each lease's sealed record kept (`refs`; `handed(ref, refs)` is what the body is sealed with). `hold(request)` may park a request (a promise
 // for its answer). The Power Apps token is the oracle's fake, the Dataverse one the helper's `token`: the two audiences differ. `rootToken`
-// answers the root's own Power Apps reads instead (`(options) => token`); `null` leaves them to the real helper (lib/dataverse-auth.js),
+// answers the root's own Power Apps reads instead (`(options) => token`); `null` leaves them to the real helper (host/dataverse-auth.js),
 // over whatever Azure CLI is on PATH. `cancel` is the invocation's cancel port; `extra` more write parts, `reshape` as the witness takes it.
 async function inventoryRoot(t, { spec = specWith([REFERENCE]), compat = true, connections, hold = () => null, platform = { connections: [rowOf(CONNECTION)] }, handed = (ref) => ref, rootToken: answerToken = () => Promise.resolve(FAKE_TOKEN), cancel, extra = {}, reshape } = {}) {
   // The root's Power Apps reads pass its own abort signal (host/build-write-parts.js) and are answered with the oracle's fake; a read
@@ -323,7 +323,7 @@ test('the process ending while the root\'s Power Apps credential is read fails t
     const below = auth.getPowerAppsTokenAsync;
     const asked = signal();
     let byWatchdog = false;
-    // As lib/dataverse-auth.js answers the root's read: null once aborted (the CLI's tree stopped), or null at once from a CLI that failed.
+    // As host/dataverse-auth.js answers the root's read: null once aborted (the CLI's tree stopped), or null at once from a CLI that failed.
     // An independent watchdog answers a read nothing aborted after 5 s, so a regression that drops the process-end cleanup fails here in
     // bounded time instead of leaving the read held for ever.
     const held = (options, ...rest) => {
@@ -664,7 +664,7 @@ test('a check kept past its read is refused as a cancellation and starts no Azur
     }
     assert.equal(fake.launches().length, 0, `${when}: no Azure CLI was started`);
   };
-  // The write parts' own check over the real helper (lib/dataverse-auth.js) and the stand-in Azure CLI, which has no credential.
+  // The write parts' own check over the real helper (host/dataverse-auth.js) and the stand-in Azure CLI, which has no credential.
   const r = await inventoryRoot(t, { rootToken: null, connections: async (_t, _task, availability) => { kept.push(availability); return []; } });
   try {
     await r.built.withAttempt('attempt', async () => r.lastRef().connections());
@@ -791,7 +791,7 @@ const PAC_ARGV = JSON.stringify(['connection', 'list', '--environment', ORG]);
 const NOT_PROVEN = 'CONNECTION_REFERENCE_BINDING_UNVERIFIED';
 const pacRow = (connectorId = SHAREPOINT) => ({ connectionId: CONNECTION, connectorId, displayName: 'SharePoint' });
 
-// A build over the production connections part, the real credential helper (lib/dataverse-auth.js) and the stand-in Azure CLI and
+// A build over the production connections part, the real credential helper (host/dataverse-auth.js) and the stand-in Azure CLI and
 // pac on PATH (helpers/secure-build-root.js fakeCli): `az` and `pac` configure them, `org(n)` may answer the n-th organisation
 // lookup (500 by default, every time), `answer` any other request. `meanwhile(r, building)` runs while it builds; `after(r)` once it
 // built, before the root ends. Measured: the Azure CLIs started, the root's credential reads, the lookups, pac's argv per launch,

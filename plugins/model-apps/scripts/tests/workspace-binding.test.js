@@ -625,9 +625,9 @@ function loadBuild(argv, { requests = [], sdkTempDirs = [], answer = null } = {}
     argv,
     env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
     requires: {
-      './lib/dataverse-auth.js': { ...authCli.exports, preflightAuth: async () => ({ ok: true }) },
+      './host/dataverse-auth.js': { ...authCli.exports, preflightAuth: async () => ({ ok: true }) },
       './host/entity-provision.js': { resolveAuthoringLanguage: async () => 1033 },
-      './lib/sdk-http-client.js': { createAzHttpClient: () => inertClient(requests), SQL_DEADLOCK_VICTIM: /Sql Number: 1205/ },
+      './host/sdk-http-client.js': { createAzHttpClient: () => inertClient(requests), SQL_DEADLOCK_VICTIM: /Sql Number: 1205/ },
       './host/maker-sdk.js': makerSdk,
       ...answered.host().modules,
     },
@@ -671,12 +671,12 @@ function loadUnreachableBuild(argv, { requests = [], languageReads = [] }) {
     argv,
     env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
     requires: {
-      './lib/dataverse-auth.js': {
+      './host/dataverse-auth.js': {
         ...auth,
         preflightAuth: async () => ({ ok: false, inconclusive: true, error: `the identity check could not reach ${RUN_ENV}: ${UNREACHABLE}` }),
         readOrgLanguageCode: (url, _request, failed) => auth.readOrgLanguageCode(url, async () => { languageReads.push(url); throw new Error(UNREACHABLE); }, failed),
       },
-      './lib/sdk-http-client.js': { createAzHttpClient: () => inertClient(requests), SQL_DEADLOCK_VICTIM: /Sql Number: 1205/ },
+      './host/sdk-http-client.js': { createAzHttpClient: () => inertClient(requests), SQL_DEADLOCK_VICTIM: /Sql Number: 1205/ },
       './host/maker-sdk.js': { ...real, createMakerSdk: (options) => real.createMakerSdk({ ...options, httpClient: inertClient(requests) }) },
     },
   });
@@ -1083,8 +1083,8 @@ function loadVerify(argv, { requests = [], sdkDirs = [], verifySpec = null } = {
   const authCli = loadCli(path.join(scriptsDir, 'host', 'dataverse-auth.js'));
   const real = require(FACTORY);
   const requires = {
-    './lib/dataverse-auth.js': authCli.exports,
-    './lib/sdk-http-client.js': { createAzHttpClient: () => inertClient(requests) },
+    './host/dataverse-auth.js': authCli.exports,
+    './host/sdk-http-client.js': { createAzHttpClient: () => inertClient(requests) },
     './host/maker-sdk.js': {
       createMakerSdk: real.createMakerSdk,
       createNodeWorkspaceStorage: (dir) => { sdkDirs.push(dir); return real.createNodeWorkspaceStorage(dir); },

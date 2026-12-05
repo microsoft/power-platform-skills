@@ -1,10 +1,10 @@
 'use strict'; // @test area=hosts layer=unit kind=transition
 // The command line's Dataverse socket (host/node-transport.js: the Node http adapter under engine/transport/legacy-request.js)
-// held against the helper it replaces (lib/dataverse-auth.js makeRequest) on a real loopback socket: the same requests, the same
+// held against the helper it replaces (host/dataverse-auth.js makeRequest) on a real loopback socket: the same requests, the same
 // bytes on the wire, the same answers and the same words for a failure — except for the differences listed in WIRE_DIFFERENCES,
 // each pinned to the requests it touches, so a new one fails here.
 //
-// The requests are the ones the HTTP client policy builds (lib/sdk-http-client.js createAzHttpClient), recorded from the policy
+// The requests are the ones the HTTP client policy builds (host/sdk-http-client.js createAzHttpClient), recorded from the policy
 // itself and then sent by both sockets to a server that reads the raw bytes. What Node chooses by itself — its agent and
 // connection reuse, the proxy routing NODE_USE_ENV_PROXY sets up, the CA store with NODE_EXTRA_CA_CERTS, SNI, the address family,
 // no Accept-Encoding or User-Agent, no retry when a reused connection is reset — is compared in child processes, so the variables
@@ -347,7 +347,7 @@ test('what Node refuses before sending, the adapter\'s socket refuses with the s
 
 const CHILD = `
 const [modules, label, cfgText] = process.argv.slice(1);
-const { makeRequest } = require(modules + '/lib/dataverse-auth.js');
+const { makeRequest } = require(modules + '/host/dataverse-auth.js');
 const { nodeTransport } = require(modules + '/host/node-transport.js');
 const cfg = JSON.parse(cfgText);
 const send = (url, o = {}) => (label === 'makeRequest' ? makeRequest : nodeTransport(new URL(url).origin).request)({ url, method: 'GET', headers: { 'X-Who': label }, includeHeaders: true, ...o });
@@ -483,7 +483,7 @@ test('a URL with a #fragment is sent as makeRequest sent it: the path and query,
   }
 });
 
-// lib/dataverse-origin.js trims Unicode white space (String.prototype.trim: NBSP, U+FEFF and the rest) from an environment URL
+// host/dataverse-origin.js trims Unicode white space (String.prototype.trim: NBSP, U+FEFF and the rest) from an environment URL
 // before it checks it, and every request URL is built on that canonical origin — so the socket allow-lists that origin too.
 test('an environment URL the command line accepts with white space around it is the origin the socket sends to', async () => {
   const lookups = [];
@@ -634,7 +634,7 @@ test('a protocol switch is never settled, as makeRequest never settled it; a 101
 // (Node shortens it to the longest one, with a TimeoutOverflowWarning on stderr).
 const PROCESS_CHILD = `
 const [modules, label, url, optionsText] = process.argv.slice(1);
-const { makeRequest } = require(modules + '/lib/dataverse-auth.js');
+const { makeRequest } = require(modules + '/host/dataverse-auth.js');
 const { nodeTransport } = require(modules + '/host/node-transport.js');
 const send = label === 'makeRequest' ? makeRequest : nodeTransport(new URL(url).origin).request;
 process.on('exit', (code) => process.stdout.write('exit ' + code + '\\n'));

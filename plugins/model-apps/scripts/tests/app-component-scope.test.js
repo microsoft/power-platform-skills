@@ -641,7 +641,7 @@ test('with no edit open a raw request is not read at all — whatever its addres
   calls.forEach((call, i) => assert.ok(call[0] === sent[i][0] && call[1] === sent[i][1], `sent as it was: ${i}`));
 });
 
-// Over the plugin's own transport (lib/sdk-http-client.js), with only the token and the network replaced: what reaches `request` is what would go on the wire.
+// Over the plugin's own transport (host/sdk-http-client.js), with only the token and the network replaced: what reaches `request` is what would go on the wire.
 function overTheWire() {
   const wire = [];
   const scope = makeAppComponentScope();
@@ -688,7 +688,7 @@ test('over the plugin\'s own transport what cannot be limited stays off the wire
 });
 
 // ── What is decided on is what the transport sends ───────────────────────────────────────────────────────────────────────────────────────────────────
-// A request is put into its CANONICAL form before anything is read from it, and what goes on is that form — never the object, text or bytes the caller handed over. lib/sdk-http-client.js sends text as it is and
+// A request is put into its CANONICAL form before anything is read from it, and what goes on is that form — never the object, text or bytes the caller handed over. host/sdk-http-client.js sends text as it is and
 // JSON-serializes every other body, and JSON.stringify runs a `toJSON` (own, inherited, on a component or on the list) and every getter, so the object a limit inspected need not be the one the transport serializes;
 // a Buffer is sent as `{"type":"Buffer","data":[…]}`. A request that cannot be put into the form the transport will send is refused, never forwarded and never answered as done.
 
@@ -1086,7 +1086,7 @@ test('over the plugin\'s own transport a batch that hides the action in an escap
 
 // ── Every request is read ONCE, and what goes on is what was read ───────────────────────────────────────────────────────────────────────────────────
 // While an edit is open the limit reads each POST — its address and its body — exactly once, decides on that reading and sends THAT, in every branch: the action it cuts, another app's request, a request to another
-// address, a `$batch`. It never sends the object, the array or the address the caller holds, because the transport reads what it is given again — lib/sdk-http-client.js serializes an object with JSON.stringify and
+// address, a `$batch`. It never sends the object, the array or the address the caller holds, because the transport reads what it is given again — host/sdk-http-client.js serializes an object with JSON.stringify and
 // turns an address that is an object into text each time it needs the text — so something that answers differently the second time would show the limit one request and put another on the wire.
 
 // What the transport of a recorder is given when `request` is sent through `method` to `address` while an edit of APP is open.
@@ -1334,7 +1334,7 @@ test('requests that are no concern of the limit go through post as they were rea
 });
 
 // ── A $batch is classified in one way, whichever method carries it and whichever way it is written ─────────────────────────────────────────────────────────────────────
-// lib/sdk-http-client.js sends `post` and `postRaw` as the same POST — `postRaw` only reads the answer as text — so a batch that may carry the action is refused through both, and its requests are decoded in
+// host/sdk-http-client.js sends `post` and `postRaw` as the same POST — `postRaw` only reads the answer as text — so a batch that may carry the action is refused through both, and its requests are decoded in
 // one way: a multipart request line and an entry of a JSON batch are each an address, read as any address is.
 const jsonBatchOf = (url, body = derived()) => ({ requests: [{ id: '1', method: 'POST', url, body }] });
 const asText = (batch) => (typeof batch === 'string' ? [['text', batch], ['a Buffer', Buffer.from(batch)], ['a Uint8Array', new Uint8Array(Buffer.from(batch))]] : [['an object', batch]]);

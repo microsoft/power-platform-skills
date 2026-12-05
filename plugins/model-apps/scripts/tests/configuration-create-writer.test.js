@@ -3,7 +3,7 @@
 // the id host/configuration-create-plan.js compiled, sent once through the build's raw client with a header set the writer
 // decides alone, a durable receipt (host/configuration-create-state.js) sealed before each send, an exact-row GET proof after
 // it, and one header-free publication action for a new published rule. Every request here reaches a fake org through the
-// real createAzHttpClient (lib/sdk-http-client.js), so a retry the transport would make is visible as a second request.
+// real createAzHttpClient (host/sdk-http-client.js), so a retry the transport would make is visible as a second request.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');

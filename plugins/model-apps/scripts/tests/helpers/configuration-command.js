@@ -74,7 +74,7 @@ function runCommand(spec, { org, appDir, apply = true, argv = ['--stage', 'data'
     argv: ['--env', org.origin, '--spec', `@${specPath}`, ...(apply ? ['--apply'] : []), '--non-interactive', ...argv],
     env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
     requires: {
-      './lib/dataverse-auth.js': { ...authCli.exports, ...signIn },
+      './host/dataverse-auth.js': { ...authCli.exports, ...signIn },
       // The changed-only flow's live identity (a WhoAmI and an app lookup the org does not model).
       './host/changed-only-flow.js': { ...require('../../host/changed-only-flow.js'), resolveLiveIdentity: async () => (typeof liveIdentity === 'function' ? liveIdentity() : liveIdentity || null) },
       './host/entity-provision.js': { ...require('../../host/entity-provision.js'), resolveAuthoringLanguage: async () => 1033 },
@@ -82,7 +82,7 @@ function runCommand(spec, { org, appDir, apply = true, argv = ['--stage', 'data'
       // two tokens and then falls back to `pac connection list`: on a signed-in machine that is a real token and a real pac call, on a
       // CI runner a failure. A failed read is what the build already meets there (the binding stays unproven), so it is answered here.
       './list-connections.js': { ...require('../../list-connections.js'), readConnections: async () => { throw new Error('the connections are not read in this test'); } },
-      './lib/sdk-http-client.js': {
+      './host/sdk-http-client.js': {
         ...realHttp,
         createAzHttpClient: (env, o = {}) => realHttp.createAzHttpClient(env, { ...o, getToken: () => 'test-token-0123456789abcdef', request: (req) => org.request(req), sleep: async () => {} }),
       },

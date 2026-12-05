@@ -113,7 +113,7 @@ for (const [name, mod] of [['net', require('node:net')], ['tls', require('node:t
     };
   }
 }
-// Each token the run asks the Azure CLI for (`az account get-access-token …`, lib/dataverse-auth.js and
+// Each token the run asks the Azure CLI for (`az account get-access-token …`, host/dataverse-auth.js and
 // host/node/engine-node-tokens.js), written down where it happens among the requests: the liveness facts read re-authentication
 // between two sends from it. Patched before any plugin module is loaded, as those modules destructure child_process at load.
 const childProcess = require('node:child_process');

@@ -54,7 +54,7 @@ function harness({ rows = [commandRow(ROW, T, MD)], publishStatus = 204, onPubli
     const answer = publishAnswer ? await publishAnswer(tablesOf(body)) : undefined;
     return answer || { status: publishStatus, body: null };
   };
-  // The gate reads a request in the transport's shape (lib/dataverse-auth.js makeRequest: { method, url, body } with the body as text,
+  // The gate reads a request in the transport's shape (host/dataverse-auth.js makeRequest: { method, url, body } with the body as text,
   // answered { statusCode, headers, body }); the SDK's Dataverse client answers { status, headers, body } with the body parsed.
   const gated = barrier ? barrier.gateRequest(async (req) => {
     const answer = await send(JSON.parse(req.body));

@@ -298,7 +298,7 @@ async function inListing(name, plant, position) {
   const emitted = [];
   const requires = {
     // emitResult ends the process; here it ends main() instead, as list-command-states.test.js does.
-    './lib/dataverse-auth.js': {
+    './host/dataverse-auth.js': {
       ...realAuth,
       emitResult: (ok, payload) => {
         emitted.push({ ok, payload });
@@ -307,7 +307,7 @@ async function inListing(name, plant, position) {
         throw exit;
       },
     },
-    './lib/sdk-http-client.js': { ...realHttp, createAzHttpClient: (env) => realHttp.createAzHttpClient(env, { getToken: () => 'test-token', request: org.request, sleep: async () => {} }) },
+    './host/sdk-http-client.js': { ...realHttp, createAzHttpClient: (env) => realHttp.createAzHttpClient(env, { getToken: () => 'test-token', request: org.request, sleep: async () => {} }) },
   };
   // Without --entity the listing resolves the app's tables by metadata id; with it, by logical name.
   const cli = loadCli(LISTING, { requires, argv: ['--env', ORIGIN, '--app', 'contoso_Support', ...(name === 'tableById' ? [] : ['--entity', T])] });

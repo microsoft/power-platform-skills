@@ -1351,7 +1351,7 @@ test('a failed solution add on the reuse path WARNS — it never fails an otherw
 // after a rule of this build was created, or any other failure, is not.
 const MEMBER_URL = 'https://contoso.crm.dynamics.com/api/data/v9.0/workflows(00000000-0000-0000-0000-000000000000)/Microsoft.Dynamics.CRM.CreateProcessWithWfomJson';
 const { HTTP_SEND_HISTORY } = require('../host/sdk-http-client.js');
-// `history` is what the plugin's HTTP client says of the sends that led to the answer (lib/sdk-http-client.js): the one send of a first attempt by default;
+// `history` is what the plugin's HTTP client says of the sends that led to the answer (host/sdk-http-client.js): the one send of a first attempt by default;
 // null is an answer from a transport that says nothing.
 function memberRefusal({ status = 400, code = '0x80040216', url = MEMBER_URL, message = 'An unexpected error occurred.', history = { sends: 1, earlierAmbiguous: false } } = {}) {
   const body = { error: { code, message } };
@@ -1597,7 +1597,7 @@ test('only the answer the gate could accept is followed by a read: another refus
 //
 // The first member create answers 503 from a gateway that may sit in front of a create that ran; the plugin's HTTP client sends it again; the second answer
 // is the 400. That 400 says nothing of the first send, so "rules are switched off here" would hide a rule that may exist and say none was created.
-// The history of the sends comes from the plugin's own HTTP client (lib/sdk-http-client.js), and is checked WITHOUT relying on anything else sending the create once.
+// The history of the sends comes from the plugin's own HTTP client (host/sdk-http-client.js), and is checked WITHOUT relying on anything else sending the create once.
 const LATER_PHASES = ['business-rules', 'dashboards', 'app-shell'];
 async function buildThroughAdapter(answerMember, spec = threeRules(), workflowRows = () => []) {
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);

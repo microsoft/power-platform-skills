@@ -18,7 +18,7 @@ function transportCycles(root) {
   return arch.cycleStats(arch.buildGraph(root)).groups.filter((group) => group.some((key) => WATCHED.includes(key)));
 }
 
-/** Writes { 'scripts/lib/a.js': 'source' } under a new temp plugin root. */
+/** Writes { 'scripts/host/a.js': 'source' } under a new temp plugin root. */
 function tree(files) {
   const root = makeTempDir('arch-transport-');
   for (const [rel, text] of Object.entries(files)) {
@@ -49,7 +49,7 @@ test('the layered shape has no cycle, and a planted require back up is found, la
     'scripts/host/dataverse-auth.js': "require('./dataverse-origin.js'); function later() { return require('./sdk-http-client.js'); }",
   });
   assert.deepEqual(transportCycles(lazyBack), [['scripts/host/dataverse-auth.js', 'scripts/host/sdk-http-client.js']]);
-  const helperBack = tree({ ...LAYERED, 'engine/support/token-scrub.js': "require('../../scripts/lib/sdk-http-client.js');" });
+  const helperBack = tree({ ...LAYERED, 'engine/support/token-scrub.js': "require('../../scripts/host/sdk-http-client.js');" });
   assert.deepEqual(transportCycles(helperBack), [['engine/support/token-scrub.js', 'scripts/host/dataverse-auth.js', 'scripts/host/sdk-http-client.js']]);
   const originBack = tree({ ...LAYERED, 'scripts/host/dataverse-origin.js': "require('./dataverse-auth.js');" });
   assert.deepEqual(transportCycles(originBack), [['scripts/host/dataverse-auth.js', 'scripts/host/dataverse-origin.js']]);

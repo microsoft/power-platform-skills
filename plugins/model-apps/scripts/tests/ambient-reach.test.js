@@ -212,8 +212,8 @@ async function driveCommandLine(census, dir) {
   const commandLine = (script, org, argv, over = {}) => {
     const emitted = [];
     const requires = {
-      './lib/dataverse-auth.js': { ...realAuth, dataverseRequest: async () => { throw new Error('no raw Dataverse request is expected'); }, emitResult: (good, payload) => { emitted.push({ ok: good, payload }); throw EXITED; } },
-      './lib/sdk-http-client.js': { ...realHttp, createAzHttpClient: (env, deps = {}) => realHttp.createAzHttpClient(org.origin, { ...deps, getToken: () => TOKEN, request: deps.request || org.request, sleep: async () => {} }) },
+      './host/dataverse-auth.js': { ...realAuth, dataverseRequest: async () => { throw new Error('no raw Dataverse request is expected'); }, emitResult: (good, payload) => { emitted.push({ ok: good, payload }); throw EXITED; } },
+      './host/sdk-http-client.js': { ...realHttp, createAzHttpClient: (env, deps = {}) => realHttp.createAzHttpClient(org.origin, { ...deps, getToken: () => TOKEN, request: deps.request || org.request, sleep: async () => {} }) },
       // A preview takes the process socket and reads nothing of it; nothing else here sends on it.
       './host/node-transport.js': { nodeTransport: () => ({ request: org.request }), processSocket: () => ({ get agents() { throw new Error('no process socket is read here'); } }) },
       // The plan (no --apply) is the engine's registered operation, sent over its own socket: here, over the fake org, as the client above

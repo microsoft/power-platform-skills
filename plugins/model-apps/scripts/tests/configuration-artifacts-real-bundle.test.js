@@ -854,7 +854,7 @@ test('build wiring: one step per phase; authority is the normalized token Set; a
 // A rule key is an identity kept byte for byte, so it may hold white space or quote characters, and the consent flag a halt prints carries it. Pasted into a
 // shell the skill's commands are written for (PowerShell, or a POSIX shell), the printed flag must reach the CLI as ONE argument the CLI's own parser accepts:
 // a plain token is written bare, as before; one that needs quoting is single-quoted; one no spelling carries unchanged through both shells (a quote
-// character) is a placeholder whose value the message gives as data (lib/cli-failure.js commandArg). The halt item keeps the raw token either way.
+// character) is a placeholder whose value the message gives as data (host/cli-failure.js commandArg). The halt item keeps the raw token either way.
 test('a consent halt for a rule key with spaces or quotes prints a flag that reaches the CLI as one argument, and that flag lets the next step apply', async () => {
   const fs = require('node:fs');
   const path = require('node:path');

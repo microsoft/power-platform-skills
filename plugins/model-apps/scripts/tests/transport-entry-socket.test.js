@@ -2,7 +2,7 @@
 // The command line's Dataverse requests go out on the Node http adapter (scripts/host/node-transport.js), which each entry
 // script hands to the clients it makes. This holds that for every entry script a recorded run exercises — the script-output
 // recordings (golden/cli-*.json) and the lifecycle trails (helpers/lifecycle-harness.js) — so such a run does not send
-// some requests on one socket and the rest on the other. What still uses the built-in socket (lib/dataverse-auth.js
+// some requests on one socket and the rest on the other. What still uses the built-in socket (host/dataverse-auth.js
 // makeRequest) is the shrink-only list in architecture-baselines/builtin-socket.json, every entry of it in scripts/lib.
 const test = require('node:test');
 const assert = require('node:assert/strict');

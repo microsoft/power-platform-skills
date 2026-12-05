@@ -36,7 +36,7 @@ async function run(argv, find = async (term, options) => findTables(term, option
   const emitted = [];
   const emitOptions = [];
   const requires = {
-    './lib/dataverse-auth.js': {
+    './host/dataverse-auth.js': {
       ...realAuth,
       emitResult: (ok, payload, options) => {
         emitted.push({ ok, payload });

@@ -2,7 +2,7 @@
 // A script prints its result and ends at once — `emitResult` exits right after its writes, and so do the output guard's printer of an error that ends the process and dataverse-request.js — and an agent reads that
 // result through a pipe. Node writes to a pipe asynchronously on Linux and macOS, and `process.exit` does not wait for what is still queued (https://nodejs.org/api/process.html#a-note-on-process-io), so a large result
 // reached its reader cut short there: the Linux and macOS CI jobs read the 3.5 MB result of output-token-boundary.test.js as a JSON text that ended mid-string. Windows makes a pipe on stdout and stderr synchronous,
-// so that test passes there whatever the code does. lib/output-redaction.js → makeWritesBlocking is the fix: the last writes are made blocking first.
+// so that test passes there whatever the code does. host/output-redaction.js → makeWritesBlocking is the fix: the last writes are made blocking first.
 //
 // These tests check it on every platform:
 //   - THE ORDER, in real processes (helpers/write-order-preload.js): each process records when it makes stdout or stderr blocking and when it writes
@@ -164,7 +164,7 @@ test('the 3.5 MB result of output-token-boundary.test.js — the token in one ro
 // ── dataverse-request.js prints its answer itself ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 // The real script, with the request replaced by an answer of `rows` rows (or a failure whose message is that long), run as a process. The request is the one thing replaced: every other export of
-// lib/dataverse-auth.js is the real one, and lib/output-redaction.js is loaded as it is.
+// host/dataverse-auth.js is the real one, and host/output-redaction.js is loaded as it is.
 function runDataverseRequest(rows, { fail = false, mode = 'queued' } = {}) {
   const code = `
     const Module = require('node:module');

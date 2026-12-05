@@ -22,7 +22,7 @@ const { registerRefusedViewCreatesConformance, recordOf: refusalOf } = require('
 const { registerWriterFilesConformance } = require('../../engine/tests/port-conformance/writer-files.js');
 const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
 const { nodeWriterPorts } = require('../host/sdk-build.js');
-// A write masks only the tokens this process obtained (lib/output-redaction.js redactFileData), so the conformance names one.
+// A write masks only the tokens this process obtained (host/output-redaction.js redactFileData), so the conformance names one.
 const { noteToken } = require('../host/output-redaction.js');
 
 const fakeSdk = () => Object.freeze({ createMakerSdk: () => ({}), createNodeWorkspaceStorage: () => ({}), SdkError: class SdkError extends Error {} });

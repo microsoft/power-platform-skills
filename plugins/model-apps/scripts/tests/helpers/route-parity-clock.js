@@ -3,7 +3,7 @@
 // the engine route a logical clock that lets the wait elapse without the wall-clock time.
 //
 // THE BOUNDARY. Both routes send through one client, engine/transport/http-client.js createHttpClient (today's through
-// lib/sdk-http-client.js, the engine's through engine/transport/run-transport.js clientOver), and every backoff of that client —
+// host/sdk-http-client.js, the engine's through engine/transport/run-transport.js clientOver), and every backoff of that client —
 // a throttle's Retry-After, a 5xx, a reset connection, a deadlock victim — is one call of its host's `sleep(ms)`. Each such call is
 // recorded before the wait starts, in order: `{ owner: 'http', op: 'METHOD /path', call, attempt, ms }`, `op` being the request the
 // wait retries (each client call runs in its own async context, so a sibling in flight never lends it its request), `call` which

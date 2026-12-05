@@ -100,7 +100,7 @@ const MC_KIT = Object.freeze({
 
 // The engine modules the explicit side is made of, each with every module it requires: the gates, the workflow effect kit,
 // the HTTP client policy and the compat SDK factory. Together they are its whole closure (explicitClosure), all of it in
-// engine/: the Node wrapper lib/sdk-http-client.js is NOT used here — the explicit side makes its client with the engine's
+// engine/: the Node wrapper host/sdk-http-client.js is NOT used here — the explicit side makes its client with the engine's
 // createHttpClient and the same host values that wrapper gives it (NODE_HOST), so no plugin code outside engine/ runs on it.
 const ENTRIES = Object.freeze({
   gates: 'gates/gate-run.js',
@@ -110,7 +110,7 @@ const ENTRIES = Object.freeze({
 });
 const ENTRY = 'gate-pairs-entry.js';
 const BUNDLE_FILE = 'gate-pairs-explicit.bundle.js';
-// What lib/sdk-http-client.js createAzHttpClient gives the engine's client besides a caller's deps — the host's side of it,
+// What host/sdk-http-client.js createAzHttpClient gives the engine's client besides a caller's deps — the host's side of it,
 // which stays outside the realm and crosses in through the bridge. Bytes cross the bridge as a plain Uint8Array, so the
 // body is turned into the Buffer it would be for a Node caller here, as that wrapper does.
 const NODE_HOST = Object.freeze({
@@ -385,7 +385,7 @@ function explicitMode({ marks = 'plain', sdk = 'fake', plant = null, changes = [
       if (deps.pinBarrier) run.bindPinBarrier(deps.pinBarrier);
       const request = sent;
       const workflowEffectGate = deps.workflowEffectGate || X.kit.createWorkflowEffectGate({ store: S.emptyEffectStore() });
-      // The engine's client, made as lib/sdk-http-client.js makes it for a Node caller (NODE_HOST), with the run's decisions.
+      // The engine's client, made as host/sdk-http-client.js makes it for a Node caller (NODE_HOST), with the run's decisions.
       const client = X.createHttpClient(org, {
         request, getToken: deps.getToken, now: deps.now, random: deps.random, sleep: deps.sleep, ...NODE_HOST,
         ...connection.decisions({ workflowEffectGate, themeReads }),

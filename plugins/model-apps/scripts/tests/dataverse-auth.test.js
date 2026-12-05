@@ -222,7 +222,7 @@ test('makeRequest keeps a timeout with no answer as a plain request failure', as
 });
 
 // A request that fails comes with Node's own CODE beside the message. The message cannot say what the failure was — a certificate that does not verify quotes the host and the certificate's names, and a name can spell anything — so a
-// caller that decides whether the request is worth sending again (lib/sdk-http-client.js) reads the code. Only what Node raised for the request has one: the failures this module words itself have none.
+// caller that decides whether the request is worth sending again (host/sdk-http-client.js) reads the code. Only what Node raised for the request has one: the failures this module words itself have none.
 test('makeRequest reports Node\'s own error code beside the message of a request that failed — a refused connection, and a connection reset before any answer', async () => {
   const { makeRequest } = require('../host/dataverse-auth.js');
   const probe = http.createServer();
@@ -310,7 +310,7 @@ test('dataverseRequest does not replay a POST whose response was cut off, but re
 // `dataverseRequest` hands back what the service answered — `{ status, data }` — and a caller that fails prints it (`ensureOk` quotes `data.error.message`; list-connections.js reads the connection
 // references with it, and prints what failed). An authorization layer, or a gateway, that rejects a token may repeat it — whole, or one part of it — in the body or in a header, and a transport failure's
 // text can repeat the request it was sending. So an answer that is not a success is handed back with the token taken out of it, and so is the text of a transport failure, by the scrubber the plugin's
-// Dataverse HttpClient uses (lib/sdk-http-client.js: one scrubber). A SUCCESS is the caller's data and is never touched, whatever it holds.
+// Dataverse HttpClient uses (host/sdk-http-client.js: one scrubber). A SUCCESS is the caller's data and is never touched, whatever it holds.
 const ECHOED = ['syntheticHeaderPartOfTheEchoedToken', 'syntheticPayloadPartOfTheEchoedToken', 'syntheticSignaturePartOfTheEchoedToken'].join('.');
 const ORG_URL = 'https://contoso.crm.dynamics.com';
 

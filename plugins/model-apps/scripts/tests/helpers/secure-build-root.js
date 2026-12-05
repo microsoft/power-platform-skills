@@ -202,7 +202,7 @@ function fakeCli(t) {
   const system = process.platform === 'win32' ? [path.join(process.env.SystemRoot || 'C:\\Windows', 'System32')] : ['/usr/bin', '/bin'];
   // A machine with no Azure CLI and no pac, but the system's own tools. On Linux /usr/bin may hold a real `az` (GitHub's Ubuntu images
   // install one there), so PATH cannot simply be the system folders: it is a folder of links to the one system tool the stopping of a
-  // process tree runs by name (lib/process-runner.js: `ps`). Windows' System32 has neither CLI.
+  // process tree runs by name (host/process-runner.js: `ps`). Windows' System32 has neither CLI.
   const withoutCliPath = () => {
     if (process.platform === 'win32') return system.join(path.delimiter);
     const tools = path.join(dir, 'system');

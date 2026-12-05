@@ -1,5 +1,5 @@
 'use strict';
-// A script that writes and then ends the process at once must make its writes blocking first (lib/output-redaction.js makeWritesBlocking), or a pipe
+// A script that writes and then ends the process at once must make its writes blocking first (host/output-redaction.js makeWritesBlocking), or a pipe
 // on Linux and macOS takes only what fits at once. result-whole-before-exit.test.js holds emitResult, the printer of an error that ends the process
 // and dataverse-request.js; this file holds every printer a script has of its OWN — check-auth.js, genpage-plan-provenance.js,
 // promote-intent-pages.js, check-page-files.js, genpage-worker-output.js — every usage error and last-resort handler of the scripts, the "last

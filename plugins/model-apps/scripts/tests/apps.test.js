@@ -188,7 +188,7 @@ async function run(argv, w = world(), hooks = {}, deps = {}) {
         };
       },
     },
-    './lib/dataverse-auth.js': {
+    './host/dataverse-auth.js': {
       ...realAuth,
       emitResult: (ok, payload, options) => {
         emitted.push({ ok, payload });

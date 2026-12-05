@@ -1018,7 +1018,7 @@ each('a child of a protected view, or a request it sends, naming the run\'s face
 // client's next step. The client sends as engine/transport/http-client.js does, with the send hooks it uses
 // (engine/transport/send-hooks.js): wait for the joined mark, check the handle once more in the same turn, hand over. The run
 // is ended after `n` further turns of the job queue, for every `n` until the request leaves while live; it is never handed
-// over after the end. Node also runs the plugin's real client (lib/sdk-http-client.js) over the same schedule.
+// over after the end. Node also runs the plugin's real client (host/sdk-http-client.js) over the same schedule.
 const SEND_HOOKS = path.join(PLUGIN, 'engine', 'transport', 'send-hooks.js');
 const yieldTurns = async (n) => { for (let i = 0; i < n; i += 1) await Promise.resolve(); };
 async function sweepEnd(attempt) {

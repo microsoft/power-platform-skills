@@ -1,6 +1,6 @@
 'use strict'; // @test area=gates layer=unit kind=pin
 // What the Node host hands the publication barrier, and when it is read: the default transport `gateRequest()` wraps when handed
-// none is Node's makeRequest (lib/dataverse-auth.js), read off that module at EACH such call — never when the barrier loads, never
+// none is Node's makeRequest (host/dataverse-auth.js), read off that module at EACH such call — never when the barrier loads, never
 // cached — and called bare; Node's Buffer and URL are read when a request is screened, not when a barrier is made. Pinned from the
 // barrier before it moved into the engine, so the binding left at its old path hands the same values at the same moments.
 const test = require('node:test');

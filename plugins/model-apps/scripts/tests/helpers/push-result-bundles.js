@@ -5,7 +5,7 @@
 // `today`  the vendored bundle (scripts/vendor/cds-maker-sdk.v2.*.cjs), as host/sdk-bundle.js runs it, loaded once per process.
 // Until 2.30.0 a newer SDK's bundle ran beside it from a folder outside the repository; that bundle is the vendored one now.
 //
-// Requests go through the plugin's own HTTP client (lib/sdk-http-client.js createAzHttpClient), so a send count is what the
+// Requests go through the plugin's own HTTP client (host/sdk-http-client.js createAzHttpClient), so a send count is what the
 // plugin's re-send rules make of an answer, not what a stub would. The scripted org answers each request by the first rule that
 // matches it; a rule may answer a sequence (one entry per send) and may run a side effect (`onSend`), such as arming a store fault.
 const path = require('node:path');

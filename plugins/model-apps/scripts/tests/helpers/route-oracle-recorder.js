@@ -1513,7 +1513,7 @@ function installMarks(emit, underPlatform) {
 }
 
 // Subprocesses: the plugin starts them through scripts/host/process-runner.js, whose exports are wrapped before any module
-// destructures them (lib/dataverse-auth.js takes execFileAsync at load). A child_process call that does not come from the
+// destructures them (host/dataverse-auth.js takes execFileAsync at load). A child_process call that does not come from the
 // runner (or from Node itself) is a raw spawn, recorded by its program name only: its arguments may carry a machine's paths.
 function installSpawns(emit, pluginFile, fold, underPlatform) {
   const childProcess = require('node:child_process');

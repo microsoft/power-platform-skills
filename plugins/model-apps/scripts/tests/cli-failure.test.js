@@ -1,5 +1,5 @@
 'use strict';
-// How a CLI child failed (lib/cli-failure.js), and what the token path makes of it.
+// How a CLI child failed (host/cli-failure.js), and what the token path makes of it.
 //
 // A slow Azure CLI used to come back as `null`, like every other failure: check-auth reported the
 // installed CLI as missing, and every token read said "run az login". The kinds are proven here on

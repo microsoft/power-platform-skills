@@ -5129,7 +5129,7 @@ test('deploy: a throttle that asks for a second keeps the waits it always had �
   }
 });
 
-// The HTTP client draws its waits for a throttled answer from the run's budget when it is given one (lib/sdk-http-client.js); a client that is given none — the pcf plugin's, which has no budget — waits as it always did: at most five re-sends of
+// The HTTP client draws its waits for a throttled answer from the run's budget when it is given one (host/sdk-http-client.js); a client that is given none — the pcf plugin's, which has no budget — waits as it always did: at most five re-sends of
 // a throttled read or publish, each honouring a `Retry-After` of up to a minute. This pins that, with the same ten minutes of throttling the budgeted tests below cannot wait out.
 test('deploy: a client that is given no budget waits as it always did — five reads throttled for a minute are waited out by the client, five page writes by the backend, and the build succeeds', async () => {
   const { createAzHttpClient } = require('../host/sdk-http-client.js');

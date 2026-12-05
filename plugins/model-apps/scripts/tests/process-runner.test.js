@@ -900,12 +900,12 @@ test('execFileAsync with `tree` answers in execFile\'s shape — the output, an 
   const over = await call(['-e', "process.stdout.write('x'.repeat(4096))"], { encoding: 'utf8', timeout: 30000, maxBuffer: 1024 });
   assert.deepStrictEqual([over.error && over.error.code, over.stdout.length >= 1024], ['ENOBUFS', true]);
   const missing = await new Promise((resolve) => runner.execFileAsync('no-such-program-anywhere', [], { encoding: 'utf8', timeout: 30000 }, (error) => resolve(error), { env, tree: true }));
-  assert.strictEqual(missing && missing.code, 'ENOENT', 'a program that is not on PATH reads as missing (lib/cli-failure.js)');
+  assert.strictEqual(missing && missing.code, 'ENOENT', 'a program that is not on PATH reads as missing (host/cli-failure.js)');
   const idle = "process.stdout.write(String(process.pid)); setTimeout(() => {}, 120000)";
   const timedOut = await call(['-e', idle], { encoding: 'utf8', timeout: 1000 });
   const ended = await call(['-e', idle], { encoding: 'utf8', timeout: 60000, end: 1000 });
   try {
-    assert.strictEqual(timedOut.error.code, 'ETIMEDOUT', 'a timeout reads as one (lib/cli-failure.js cliFailureKind)');
+    assert.strictEqual(timedOut.error.code, 'ETIMEDOUT', 'a timeout reads as one (host/cli-failure.js cliFailureKind)');
     assert.strictEqual(ended.error.code, 'ABORT_ERR', 'endCall ended the call, long before its timeout');
     for (const { stdout } of [timedOut, ended]) assert.strictEqual(await goneWithin(Number(stdout), 10000), true, 'the process is gone');
   } finally {
@@ -953,7 +953,7 @@ const path = require('node:path');
 const recorder = require(${JSON.stringify(path.join(__dirname, 'helpers', 'route-oracle-recorder.js'))});
 const lines = [];
 recorder.installSpawns((e) => { if (e.ev === 'spawn' || e.ev === 'kill-tree') lines.push(e.ev === 'spawn' ? e.via : e.ev); }, (rel) => path.join(recorder.PLUGIN_DIR, rel), (f) => f, () => false);
-const runner = require(path.join(recorder.PLUGIN_DIR, 'scripts', 'lib', 'process-runner.js'));
+const runner = require(path.join(recorder.PLUGIN_DIR, 'scripts', 'host', 'process-runner.js'));
 const [name, env] = [${JSON.stringify(NODE_NAME)}, { ...process.env, Path: path.dirname(process.execPath), PATH: path.dirname(process.execPath) }];
 const idle = ['-e', 'setTimeout(() => {}, 120000)'];
 runner.execFileAsync(name, idle, { encoding: 'utf8', timeout: 1000 }, () => {
@@ -968,7 +968,7 @@ runner.execFileAsync(name, idle, { encoding: 'utf8', timeout: 1000 }, () => {
 });
 
 
-// The synchronous twin, for a read that blocks the loop (lib/dataverse-auth.js readAzToken): once it returns there is no later moment to end what
+// The synchronous twin, for a read that blocks the loop (host/dataverse-auth.js readAzToken): once it returns there is no later moment to end what
 // it left, so the tree must already be gone. The call is a node program that starts a child of its own holding the output pipe, as a launcher does.
 test('runSync with `tree` answers in execFileSync\'s shape and, on a timeout, has ended the whole call — descendants included — before it returns', async () => {
   const env = nodeEnv();
@@ -979,7 +979,7 @@ test('runSync with `tree` answers in execFileSync\'s shape and, on a timeout, ha
   assert.match(failed.error.message, /^Command failed: /);
   let notFound;
   try { runner.runSync('no-such-program-anywhere', [], { encoding: 'utf8', timeout: 30000 }, { env, tree: true }); } catch (error) { notFound = error; }
-  assert.strictEqual(notFound.code, 'ENOENT', 'a program that is not on PATH reads as missing (lib/cli-failure.js)');
+  assert.strictEqual(notFound.code, 'ENOENT', 'a program that is not on PATH reads as missing (host/cli-failure.js)');
   const over = call(['-e', "process.stdout.write('x'.repeat(4096))"], { maxBuffer: 1024 });
   assert.strictEqual(over.error.code, 'ENOBUFS', 'an answer past maxBuffer is an error, never a success');
   // The call is a launcher's: on Windows a batch shim, whose program cmd.exe runs as its child (as az.cmd runs Python) — a node program started by
@@ -998,7 +998,7 @@ test('runSync with `tree` answers in execFileSync\'s shape and, on a timeout, ha
   const took = Date.now() - startedAt;
   const pids = String(timedOut.error.stdout || '').split(' ').map(Number);
   try {
-    assert.strictEqual(timedOut.error.code, 'ETIMEDOUT', 'a timeout reads as one (lib/cli-failure.js cliFailureKind)');
+    assert.strictEqual(timedOut.error.code, 'ETIMEDOUT', 'a timeout reads as one (host/cli-failure.js cliFailureKind)');
     assert.strictEqual(pids.length, 2, `the call and its child reported their pids: ${timedOut.error.stdout}`);
     for (const pid of pids) assert.strictEqual(await goneWithin(pid, 1000), true, `${pid} is gone when runSync returns, not left running`);
     assert.ok(took < 1500 + 10000, `returned ${took} ms after the start`);

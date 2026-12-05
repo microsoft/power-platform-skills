@@ -63,7 +63,7 @@ test(`the modelled environment ends an UNPAGED saved-layer read of ${FORMS} form
   const env = largeFormEnvironment({ forms: environmentForms(), origin: ORIGIN });
   const client = createAzHttpClient(ORIGIN, { getToken: () => 'test-token', request: env.wrap(async () => { throw new Error('only forms are read here'); }), sleep: async () => {} });
   await assert.rejects(client.get(`${ORIGIN}/api/data/v9.0/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,objecttypecode,name,type,formxml`), /read ECONNRESET/);
-  // The client's six attempts (lib/sdk-http-client.js): the first and five more, each cut off at the timeout.
+  // The client's six attempts (host/sdk-http-client.js): the first and five more, each cut off at the timeout.
   assert.deepStrictEqual(env.log.map((e) => [e.layer, e.rows, e.ms, e.outcome]), Array.from({ length: 6 }, () => ['saved', FORMS, READ_TIMEOUT_MS, 'ECONNRESET']));
 });
 

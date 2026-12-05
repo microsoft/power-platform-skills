@@ -35,7 +35,7 @@ const ORIGIN = `https://${HOST}`;
 const TOKEN = 'process-socket-token-0123456789';
 const seen = { requests: [], direct: [], routes: [] };
 
-// Before anything reads the token: lib/dataverse-auth.js reads it through its own binding of getAuthToken, so the one place to
+// Before anything reads the token: host/dataverse-auth.js reads it through its own binding of getAuthToken, so the one place to
 // answer it is the Azure CLI call itself. Nothing else this child runs starts `az`.
 const processRunner = require('../../host/process-runner.js');
 const realRunSync = processRunner.runSync;

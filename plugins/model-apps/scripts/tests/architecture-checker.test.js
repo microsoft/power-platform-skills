@@ -192,7 +192,7 @@ test('an improvement fails until --lower records it, and --lower never raises a 
 });
 test('builtin-socket ratchet: a new place that sends on the built-in socket fails; one handed a socket, a definition or an import does not', () => {
   assert.deepEqual(arch.builtinSocketSites([
-    "const { makeRequest, dataverseRequest } = require('./lib/dataverse-auth');",
+    "const { makeRequest, dataverseRequest } = require('./host/dataverse-auth');",
     'function makeRequest(opts) {}',
     'module.exports = { makeRequest, x: 1 };',
     "// createAzHttpClient(env) in a comment, and 'dataverseRequest(env)' in a string",

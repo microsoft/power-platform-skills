@@ -1,10 +1,10 @@
 'use strict';
 // A stand-in `az` that the suite runners (scripts/run-tests.js) put first on the PATH of every test process. Production code whose
-// token falls back to `az account get-access-token` (lib/dataverse-auth.js readAzToken) when a test does not hand it a fake `getToken`
+// token falls back to `az account get-access-token` (host/dataverse-auth.js readAzToken) when a test does not hand it a fake `getToken`
 // fetched a real token on a signed-in developer machine and passed, and failed on a CI runner, where `az` is installed but signed out.
 // With the stand-in found first, both machines see the same thing: a signed-out Azure CLI that exits 1 at once, and every call it
 // answered recorded, so the run fails even when the test caught the failure and passed.
-// What it catches: `az` started by name through a shell (cmd.exe, /bin/sh) or the plugin's process runner (lib/process-runner.js), on
+// What it catches: `az` started by name through a shell (cmd.exe, /bin/sh) or the plugin's process runner (host/process-runner.js), on
 // Windows, Linux and macOS. On Windows the Azure CLI is `az.cmd`, which only a shell can start, so that is every way the real one is
 // reached by name; the runner also makes sure `.CMD` is in PATHEXT, so a shell lookup finds the stand-in (withCmdInPathext).
 // What it does not catch: a test that rebuilds PATH for its child, passes a full path to an `az`, or starts a different native
@@ -13,7 +13,7 @@
 // The same file is in model-apps and in pcf (scripts/validate-plugin-copies.js); each plugin's scripts/run-tests.js installs it.
 //
 // The stand-in is a shim in a folder of its own that starts this file with node (shimFor):
-//   Windows  az.cmd   @"<node>" "<this file>" "<log>" %*      (lib/process-runner.js starts a .cmd through cmd.exe, as it does the real az.cmd)
+//   Windows  az.cmd   @"<node>" "<this file>" "<log>" %*      (host/process-runner.js starts a .cmd through cmd.exe, as it does the real az.cmd)
 //   other    az       #!/bin/sh + exec "<node>" "<this file>" "<log>" "$@"   (mode 0755)
 // Each call appends one JSON line to <log>: { "args": [...], "cwd": "..." }.
 const fs = require('node:fs');
@@ -52,7 +52,7 @@ function shimFor(platform, quoted) {
 }
 
 // The key a child sees for an environment variable: on Windows names are case-insensitive and Node passes the lexicographically first
-// spelling (as lib/process-runner.js envValue reads it); elsewhere the name itself.
+// spelling (as host/process-runner.js envValue reads it); elsewhere the name itself.
 function envKey(env, name, platform) {
   if (platform !== 'win32') return Object.prototype.hasOwnProperty.call(env, name) ? name : undefined;
   return Object.keys(env).filter((k) => k.toUpperCase() === name).sort()[0];

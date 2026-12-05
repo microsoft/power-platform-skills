@@ -611,7 +611,7 @@ async function runCli(argv, stubs) {
   const cli = loadCli(cliPath, {
     argv,
     requires: {
-      './lib/dataverse-auth': {
+      './host/dataverse-auth': {
         parseArgs: realAuth.parseArgs,
         validateFlags: realAuth.validateFlags,
         emitResult: (ok, payload) => {
@@ -690,7 +690,7 @@ test('CLI emits JSON and makes pac optional for build but required for push', as
         return { status: 0, stdout: '10.9.9\n', stderr: '' };
       },
     },
-    './lib/process-runner': processRunner,
+    './host/process-runner': processRunner,
   };
 
   const buildOnly = await withProcessRunnerStub(processRunner, () => runCli(['--needs', 'build', '--npm-cli', 'D:\\tools\\npm-cli.js'], {

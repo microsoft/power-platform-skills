@@ -8,8 +8,8 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const https = require('node:https');
-// Before any part loads: the ambient route's Azure CLI session (lib/sdk-http-client.js createAzHttpClient, the client an ambient
-// makeSdk builds its SDKs over) and the ambient socket it sends on (lib/dataverse-auth.js makeRequest) are counted, and the socket
+// Before any part loads: the ambient route's Azure CLI session (host/sdk-http-client.js createAzHttpClient, the client an ambient
+// makeSdk builds its SDKs over) and the ambient socket it sends on (host/dataverse-auth.js makeRequest) are counted, and the socket
 // refuses, so a part that makes a session beside the root's is seen however it imports it and never reaches the network.
 const auth = require('../host/dataverse-auth.js');
 const ambient = { sessions: 0, requests: 0 };

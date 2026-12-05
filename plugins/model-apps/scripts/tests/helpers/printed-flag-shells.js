@@ -12,7 +12,7 @@ const { commandArg } = require('../../host/cli-failure.js');
 // on Windows, macOS and Linux — and when none can run, skipWithoutShells reports a skip, never a failure.
 //   Windows          powershell.exe (Windows PowerShell 5.1), pwsh (PowerShell 7) and Git for Windows' sh when installed
 //   elsewhere        sh, and bash, zsh and pwsh when installed
-// The printed hint is one spelling for every shell (lib/cli-failure.js authorizeFlag), so the same text is run in all of them.
+// The printed hint is one spelling for every shell (host/cli-failure.js authorizeFlag), so the same text is run in all of them.
 
 function probeShell(shell, powershell) {
   const r = spawnSync(shell, powershell ? ['-NoProfile', '-NonInteractive', '-Command', '$PSVersionTable.PSVersion.ToString()'] : ['-c', 'exit 0'], { encoding: 'utf8' });

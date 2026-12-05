@@ -45,13 +45,13 @@ function command(script, { org, argv, trace, request: onRequest, requires = {}, 
         trace.push('transport');
         return offline;
       } },
-      './lib/sdk-http-client.js': { ...http, createAzHttpClient(env, opts = {}) {
+      './host/sdk-http-client.js': { ...http, createAzHttpClient(env, opts = {}) {
         const client = createClient(env, { ...opts, getToken: offline.getToken, sleep: offline.sleep });
         trace.push('client');
         cliClients.push({ opts, client });
         return client;
       } },
-      './lib/dataverse-auth.js': { ...auth.exports,
+      './host/dataverse-auth.js': { ...auth.exports,
         // On the engine route the sign-in check is handed the bootstrap's `request` (engine/build/host-select.js engineBootstrap), and the
         // identity the changed-only flow reads later is the answer to the WhoAmI that check sent: so the check sends it, as the real one
         // does, before the verdict the test chose. A failed read stays the bootstrap's to report.

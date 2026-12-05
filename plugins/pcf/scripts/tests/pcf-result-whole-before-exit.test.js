@@ -1,7 +1,7 @@
 'use strict';
-// pcf's result printers end the process right after their writes — `emitResult` (lib/dataverse-auth.js), and the printers of pcf-inventory.js, verify-pcf.js and lint-pcf.js — and an agent reads the result through a
+// pcf's result printers end the process right after their writes — `emitResult` (host/dataverse-auth.js), and the printers of pcf-inventory.js, verify-pcf.js and lint-pcf.js — and an agent reads the result through a
 // pipe. Node writes to a pipe asynchronously on Linux and macOS, and `process.exit` does not wait for what is still queued (https://nodejs.org/api/process.html#a-note-on-process-io), so a large result reached its reader
-// cut short there; Windows makes a pipe on stdout and stderr synchronous, so nothing shows it there. Each printer now makes its writes blocking first (makeWritesBlocking, lib/output-redaction.js).
+// cut short there; Windows makes a pipe on stdout and stderr synchronous, so nothing shows it there. Each printer now makes its writes blocking first (makeWritesBlocking, host/output-redaction.js).
 //
 // The tests check it on every platform. THE ORDER: each real process records when it makes stdout or stderr blocking and when it writes to them
 // (helpers/write-order-preload.js), and each stream it wrote to must have been made blocking before its first write — which does not depend on the

@@ -1,6 +1,6 @@
 'use strict';
 // A `node --require` preload for the recovery command pins (helpers/configuration-recovery-pins.js): it puts the org a faulted build
-// left (helpers/fake-config-org.js) back in this process and swaps the az-token HTTP client (lib/sdk-http-client.js, read by the
+// left (helpers/fake-config-org.js) back in this process and swaps the az-token HTTP client (host/sdk-http-client.js, read by the
 // command at use) for one over it, so the command reads the rows the build wrote with no sign-in. At exit it writes every request the
 // command sent to RECOVERY_PIN_REQUESTS as JSON lines [method, path, status, body sha-256 or null].
 //   RECOVERY_PIN_ORG = the file of the org's snapshot: { solutionId, sets: [[set, [[id, row], ...]], ...] }

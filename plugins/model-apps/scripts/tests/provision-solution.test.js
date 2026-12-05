@@ -343,12 +343,12 @@ function solutionHarness({ argv, sdkFactoryThrows = null, initThrows = null, rmT
         makeTempWorkspace: (prefix) => fsStub.mkdtempSync(path.join(require('node:os').tmpdir(), prefix)),
         sdkWorkspace: (dirs) => require('../host/temp-workspace.js').sdkWorkspace(dirs, { rmSync: fsStub.rmSync }),
       },
-      './lib/dataverse-auth': {
+      './host/dataverse-auth': {
         parseArgs: real.parseArgs,
         validateFlags: real.validateFlags,
         emitResult: (ok, payload) => { emitted.push({ ok, payload }); },
       },
-      './lib/sdk-http-client': { createAzHttpClient: () => ({}) },
+      './host/sdk-http-client': { createAzHttpClient: () => ({}) },
       './host/maker-sdk.js': {
         // The CLI builds its store explicitly via the /node adapter, so the mocked bundle must
         // expose it. The marker carries the root so assertions can still check WHERE the throwaway

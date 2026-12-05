@@ -2439,7 +2439,7 @@ test('verify CLI --inspect-components on a spec with no commands inspects nothin
 });
 // --- #845: what the CLI says and exits with for same-named declared views proven only as distinct rows --------------------------------
 // A passing check with a `note` prints it after the line, so `present only` is never read as an attributed row; the verdict is the
-// one the shared result helper exits with (lib/dataverse-auth.js emitResult: 0 when ok, 1 otherwise), run in a child of its own.
+// one the shared result helper exits with (host/dataverse-auth.js emitResult: 0 when ok, 1 otherwise), run in a child of its own.
 const TWIN_ROWS = [
   { savedqueryid: 'aaaaaaaa-0000-4000-8000-000000000001', returnedtypecode: 'new_ticket', name: 'Twin', layoutxml: '<grid><row><cell name="new_name"/></row></grid>' },
   { savedqueryid: 'aaaaaaaa-0000-4000-8000-000000000002', returnedtypecode: 'new_ticket', name: 'Twin', layoutxml: '<grid><row><cell name="new_name"/></row></grid>' },

@@ -78,7 +78,7 @@ const jwt = (claims) => [
 const MAKER = jwt({ tid: TENANT, oid: '00000000-0000-0000-0000-00000000000a' });
 const TESTER = jwt({ tid: TENANT, oid: '00000000-0000-0000-0000-00000000000b' });
 
-// Each test signs in to an environment of its own: the process remembers a token per environment (lib/dataverse-auth.js).
+// Each test signs in to an environment of its own: the process remembers a token per environment (host/dataverse-auth.js).
 test('no Azure CLI on PATH: it says so, with how to install it, and writes nothing', async () => {
   const emptyPath = tmp('dl-sign-in-nopath-');
   await withEnv({ PATH: emptyPath }, async () => {
@@ -169,7 +169,7 @@ test('the command line: another account signed in while it runs, and a 401 asks 
   assert.equal(record.files['out/app-spec.json'].text, EARLIER_SPEC);
 });
 
-// The sign-in check (lib/dataverse-auth.js preflightAuth, a WhoAmI) is the command's first request: its token is the command's first
+// The sign-in check (host/dataverse-auth.js preflightAuth, a WhoAmI) is the command's first request: its token is the command's first
 // token, and a 401 there asks for a fresh one through the same source as every later request. The older read went on as whoever the
 // Azure CLI then named.
 test('the command line: another account signed in before the sign-in check is answered, and its 401 asks for a fresh token — it stops there, sends nothing more, replaces nothing, and says to run it again', async () => {
@@ -328,7 +328,7 @@ test('the command line, an app named by its display name, the Azure CLI gone onc
   assert.equal(JSON.parse(record.stdout).ok, true, record.stdout);
 });
 
-// The older read kept the sign-in's token until the service refused it (lib/dataverse-auth.js authTokenMemo): however near its
+// The older read kept the sign-in's token until the service refused it (host/dataverse-auth.js authTokenMemo): however near its
 // expiry, it never asked the Azure CLI again unless a 401 did. The command line does the same: one CLI call, one bearer on every
 // request, and so the download still finishes when the CLI is gone once the sign-in was checked.
 const authorizations = (record) => [...new Set(Object.values(record.headerSets).flat().filter((pair) => /^authorization:/i.test(pair)))];

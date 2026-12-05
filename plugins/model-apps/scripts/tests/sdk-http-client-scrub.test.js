@@ -1,5 +1,5 @@
 'use strict';
-// lib/sdk-http-client.js — the access token is taken out of what a service or a transport says before it can become an SDK message. The SDK turns an answer that is not
+// host/sdk-http-client.js — the access token is taken out of what a service or a transport says before it can become an SDK message. The SDK turns an answer that is not
 // a success into a `ConnectionError` that QUOTES the body, and the scripts print that message, so an authorization layer or a gateway that repeats the token it rejected — whole
 // or in part — would print it. The Power Apps client has always done this for its own answers (tests/power-apps-service-client.test.js); this is the same, shared, rule for the
 // Dataverse client, with one difference that is the point of its tests: the bytes of a SUCCESS are the caller's data and are never touched.
@@ -91,7 +91,7 @@ test('a transport failure that repeats the token — a socket error that holds t
   await assert.rejects(once.post(`${API}/ImportSolution`, {}), (err) => err.message === 'Request failed: socket hang up while sending Authorization: Bearer <token>');
 });
 
-// Node's own code for a failure of the transport (lib/dataverse-auth.js makeRequest reports it beside the words) decides whether the client sends the request again, and rides on the error
+// Node's own code for a failure of the transport (host/dataverse-auth.js makeRequest reports it beside the words) decides whether the client sends the request again, and rides on the error
 // the client throws (transportError) for the build's retry to read; the words beside it are what a script prints, so they lose the token as every transport failure's words do. One error
 // carries both: the code as Node gave it, and the words without the token.
 test('a transport failure that carries Node\'s code and repeats the token: the code decides and stays on the error, the words lose the token — a reset is sent again, a certificate once', async () => {
@@ -146,7 +146,7 @@ test('a SUCCESS is never touched: its JSON, its raw text and its bytes are retur
   assert.equal((await headed.client.get(`${API}/WhoAmI`)).headers['x-echo'], TOKEN);
 });
 
-test('a change set the service refuses as a whole is a SUCCESS to the client — HTTP 200, the failed part inside — and is returned as it came, token and all: the strict readers count its bytes, and the token is taken out of what the process writes (lib/output-redaction.js)', async () => {
+test('a change set the service refuses as a whole is a SUCCESS to the client — HTTP 200, the failed part inside — and is returned as it came, token and all: the strict readers count its bytes, and the token is taken out of what the process writes (host/output-redaction.js)', async () => {
   const detail = JSON.stringify({ error: { code: '0x80040220', message: `Principal user rejected bearer ${TOKEN} for this write` } });
   const refused = ['--batchresponse_x', 'Content-Type: multipart/mixed; boundary=changesetresponse_x', '', '--changesetresponse_x', 'Content-Type: application/http', 'Content-Transfer-Encoding: binary', 'Content-ID: 1', '',
     'HTTP/1.1 403 Forbidden', 'Content-Type: application/json', `Content-Length: ${Buffer.byteLength(detail)}`, '', detail, '--changesetresponse_x--', '--batchresponse_x--', ''].join('\r\n');
@@ -199,7 +199,7 @@ test('the scrubber is the one the Power Apps client uses — shared, exported, a
   for (let i = 0; i < 300; i += 1) nested = { next: nested };
   assert.match(JSON.stringify(scrubAnswer(nested, TOKEN)), /too deeply nested to scrub/);
   // The client's logic is the pure half (engine/transport/), which takes the scrubber from the engine's
-  // HTTP client — the module lib/sdk-http-client.js re-exports it from.
+  // HTTP client — the module host/sdk-http-client.js re-exports it from.
   const source = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'transport', 'power-apps-service-client.js'), 'utf8');
   assert.match(source, /require\('(?:\.\/|(?:\.\.\/)+(?:engine\/transport\/)?)http-client\.js'\)/, 'the Power Apps client takes the scrubber from the shared module');
   assert.doesNotMatch(source, /function scrub(Answer)?\(/, 'and does not define one of its own');

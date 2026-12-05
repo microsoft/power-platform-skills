@@ -1,7 +1,7 @@
 'use strict';
 // Preloaded (`node --require`) into an entry script by the capability ledger (helpers/capability-ledger.js) to learn which flags the
 // script accepts, without running it. Every entry script that refuses unknown flags hands its own list to `validateFlags`
-// (lib/dataverse-auth.js) before it does any work, so replacing that one function with "write the list down and exit" reads the
+// (host/dataverse-auth.js) before it does any work, so replacing that one function with "write the list down and exit" reads the
 // script's real contract — the list the code enforces, not one copied into a test. The scripts take `validateFlags` by destructuring
 // when they load, so the replacement must be in place before the script is required: hence a preload.
 //

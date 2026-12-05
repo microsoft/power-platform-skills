@@ -1,5 +1,5 @@
 'use strict';
-// The HTTP client draws its waits for a throttled answer from the run's throttle budget (lib/sdk-http-client.js, engine/transport/throttle-budget.js): these tests hold the WIRING that gives every client of a run the one budget — the build's SDK, the
+// The HTTP client draws its waits for a throttled answer from the run's throttle budget (host/sdk-http-client.js, engine/transport/throttle-budget.js): these tests hold the WIRING that gives every client of a run the one budget — the build's SDK, the
 // page backend's, and the upload script's — and nothing else. What the client does with a budget is held in sdk-http-client.test.js, and what the build's loop does with a wait the client was refused is held in build-model-app.test.js;
 // sdk-build-pages-deploy.test.js runs all three together over the real SDK.
 const test = require('node:test');
@@ -122,7 +122,7 @@ test('build-model-app.js makes ONE budget and hands it to the HTTP client of its
     const cli = loadCli(path.join(scriptsDir, 'build-model-app.js'), {
       argv: ['--env', INSTANCE, '--spec', `@${path.join(dir, 'app-spec.json')}`, '--no-live-plan'],
       requires: {
-        './lib/dataverse-auth.js': authCli.exports,
+        './host/dataverse-auth.js': authCli.exports,
         './host/sdk-build.js': { ...sdkBuild, createEngineEntry: () => ({ ...sdkBuild.createEngineEntry(), run: async (spec, options) => { engines.push(options); return { ok: true, dryRun: true, planItems: [] }; } }) },
       },
     });

@@ -259,9 +259,9 @@ test('old and new factory: a token the process obtained is taken out of a stored
   const { spawnSync } = require('node:child_process');
   const probe = `
     const TOKEN = 'eyJ0eXAiOiJKV1QiLCJhbGciOi.sdk-session-paired.token';
-    require('./lib/output-redaction.js').noteToken(TOKEN);
+    require('./host/output-redaction.js').noteToken(TOKEN);
     const { withVendoredCompiler, SdkError } = require('./host/maker-sdk.js');
-    const { guardWorkspaceStorage } = require('./lib/output-redaction.js');
+    const { guardWorkspaceStorage } = require('./host/output-redaction.js');
     const { keepSensitiveConfigurationInMemory } = require('./host/workspace-configuration-memory.js');
     const run = async (wrap) => {
       const written = [];

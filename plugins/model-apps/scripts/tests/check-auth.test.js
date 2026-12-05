@@ -252,8 +252,8 @@ async function run({ argv = [], exec = {}, whoAmI, whoAmIThrows, tokenFailure = 
     argv,
     requires: {
       // check-auth starts every CLI through the process runner; its execFileAsync keeps execFile's shape.
-      './lib/process-runner': { execFileAsync: makeExecFile(exec, calls), runSync: makeExec(exec, calls) },
-      './lib/dataverse-auth': {
+      './host/process-runner': { execFileAsync: makeExecFile(exec, calls), runSync: makeExec(exec, calls) },
+      './host/dataverse-auth': {
         parseArgs: require('../host/dataverse-auth.js').parseArgs,
         validateFlags: require('../host/dataverse-auth.js').validateFlags,
         getAuthToken: (url) => {
@@ -299,11 +299,11 @@ async function runWithAsyncChildren({ argv = [], exec = {}, token, whoAmI } = {}
   const cli = loadCli(scriptPath, {
     argv,
     requires: {
-      './lib/process-runner': {
+      './host/process-runner': {
         runSync: () => { throw new Error('sync child processes must not be used by check-auth'); },
         execFileAsync: makeCancelableExecFile(exec, calls),
       },
-      './lib/dataverse-auth': {
+      './host/dataverse-auth': {
         parseArgs: require('../host/dataverse-auth.js').parseArgs,
         validateFlags: require('../host/dataverse-auth.js').validateFlags,
         getAuthToken: () => { throw new Error('sync token acquisition must not be used by check-auth'); },
@@ -773,8 +773,8 @@ function runGated({ argv = ['--env', ENVURL], requirePac = false, tokenKind = nu
   const cli = loadCli(scriptPath, {
     argv: requirePac ? [...argv, '--require-pac'] : argv,
     requires: {
-      './lib/process-runner': { execFileAsync, runSync: () => { throw new Error('sync child processes must not be used by check-auth'); } },
-      './lib/dataverse-auth': {
+      './host/process-runner': { execFileAsync, runSync: () => { throw new Error('sync child processes must not be used by check-auth'); } },
+      './host/dataverse-auth': {
         parseArgs: require('../host/dataverse-auth.js').parseArgs,
         validateFlags: require('../host/dataverse-auth.js').validateFlags,
         getAuthToken: () => { throw new Error('sync token acquisition must not be used by check-auth'); },

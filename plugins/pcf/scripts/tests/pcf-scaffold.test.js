@@ -424,7 +424,7 @@ test('CLI --list shows recipe status and --recipe output names the recipe', () =
         planScaffold: (request) => { calls.push(request); return { files: [], warnings: [], recipe: { id: 'field-overlay', title: 'Field overlay', status: 'available' } }; },
         writeScaffold: () => ({ written: ['project-file'] }),
       },
-      './lib/dataverse-auth': dataverseAuth,
+      './host/dataverse-auth': dataverseAuth,
       './lib/node-tool': { runNpm: () => ({ status: 0, stdout: '', stderr: '' }) },
     },
   });
@@ -440,7 +440,7 @@ test('CLI --list shows recipe status and --recipe output names the recipe', () =
         planScaffold: (request) => { calls.push(request); return { files: [], warnings: [], recipe: { id: 'field-overlay', title: 'Field overlay', status: 'available' } }; },
         writeScaffold: () => ({ written: ['project-file'] }),
       },
-      './lib/dataverse-auth': dataverseAuth,
+      './host/dataverse-auth': dataverseAuth,
       './lib/node-tool': { runNpm: () => ({ status: 0, stdout: '', stderr: '' }) },
     },
   });
@@ -482,7 +482,7 @@ test('CLI rejects valued boolean scaffold switches before listing or writing', (
             return { written: [] };
           },
         },
-        './lib/dataverse-auth': dataverseAuth,
+        './host/dataverse-auth': dataverseAuth,
         './lib/node-tool': { runNpm: () => ({ status: 0, stdout: '', stderr: '' }) },
       },
     });

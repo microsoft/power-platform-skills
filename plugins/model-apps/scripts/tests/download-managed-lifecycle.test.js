@@ -502,7 +502,7 @@ test('Ctrl+C while the download reads the connections\' tokens stops both Azure 
     const natural = Math.min(...launches.map((l) => l.start + l.hold));
     process.exit = (code) => { ends.push({ code, answered }); };
     // Only the process's own end is recorded instead of carried out. On Linux and macOS the cleanup stops each Azure CLI tree with
-    // process.kill (lib/process-runner.js killProcessTree; Windows runs taskkill), and those must reach the trees.
+    // process.kill (host/process-runner.js killProcessTree; Windows runs taskkill), and those must reach the trees.
     process.kill = (pid, signal) => { if (pid !== process.pid) return saved.kill.call(process, pid, signal); ends.push({ pid, signal, answered }); return true; };
     try {
       process.emit('SIGINT');

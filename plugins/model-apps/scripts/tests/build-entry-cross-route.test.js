@@ -63,7 +63,7 @@ test('a declared view whose create answer was lost on one route is adopted on th
     const folder = appFolder(app);
     const orgOf = org.makeOrg();
     // The view's first create reaches the organisation and its answer is lost: the connection is reset, as Node reports it on either
-    // route (the engine socket destroyed; today's transport answering { error, code } as lib/dataverse-auth.js makeRequest does).
+    // route (the engine socket destroyed; today's transport answering { error, code } as host/dataverse-auth.js makeRequest does).
     let cut = false;
     const loseFirstCreate = async (req, text, route) => {
       if (cut || req.method !== 'POST' || !/\/savedqueries\?/.test(req.url)) return null;

@@ -29,7 +29,7 @@ async function run({ spec = extensionSpec(), argv = ['--env', ENV], sdk, clientE
     const specPath = path.join(dir, 'app-spec.json');
     fs.writeFileSync(specPath, JSON.stringify(spec), 'utf8');
     const requires = {
-      './lib/dataverse-auth.js': {
+      './host/dataverse-auth.js': {
         ...realAuth,
         emitResult: (ok, payload) => {
           emitted.push({ ok, payload });

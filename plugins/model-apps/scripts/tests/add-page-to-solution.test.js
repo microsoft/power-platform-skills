@@ -76,7 +76,7 @@ function harness({ argv, refLookup = defaultLookup }) {
       return { status: 204, data: {} };
     },
   };
-  const cli = loadCli(scriptPath, { requires: { './lib/dataverse-auth': authStub }, argv });
+  const cli = loadCli(scriptPath, { requires: { './host/dataverse-auth': authStub }, argv });
   return { cli, calls, emitted };
 }
 
@@ -279,7 +279,7 @@ test('a failing AddSolutionComponent surfaces as a failure, not a silent partial
     },
   };
   const cli = loadCli(scriptPath, {
-    requires: { './lib/dataverse-auth': authStub },
+    requires: { './host/dataverse-auth': authStub },
     argv: [ENV, 'sol', APP, '--page-ids', P1],
   });
   await cli.main();

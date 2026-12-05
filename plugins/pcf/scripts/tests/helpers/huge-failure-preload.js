@@ -1,7 +1,7 @@
 'use strict';
 // Loaded with `node --require` ahead of a script, for tests/pcf-printers-whole-before-exit.test.js: makes a script's OWN failure printers print a text of
 // HUGE_FAILURE_SIZE characters — with no command line that long (Windows allows 32,767 characters, Linux 128 KiB per argument):
-//   HUGE_FAILURE=flag   validateFlags (lib/dataverse-auth.js) answers every call with a message that long, which each script prints as its usage error
+//   HUGE_FAILURE=flag   validateFlags (host/dataverse-auth.js) answers every call with a message that long, which each script prints as its usage error
 //                       (check-auth.js as the message of its usage blocker, on stdout);
 //   HUGE_FAILURE=throw  parseArgs throws an error with that message.
 // Everything else is the real module, and the code that prints the text and ends the process is the script's own. A test requires this file for

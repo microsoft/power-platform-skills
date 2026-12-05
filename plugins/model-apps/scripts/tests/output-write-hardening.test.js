@@ -620,7 +620,7 @@ function loadBuild(argv, factory) {
     argv,
     env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
     requires: {
-      './lib/dataverse-auth.js': {
+      './host/dataverse-auth.js': {
         ...realAuth,
         emitResult: (ok, payload) => {
           const message = payload instanceof Error
@@ -723,7 +723,7 @@ test('verify refuses a junction workspace before the SDK factory is called', asy
     argv: ['--env', ENV, '--spec', '@' + specPath, '--workspace', ws],
     env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
     requires: {
-      './lib/dataverse-auth.js': {
+      './host/dataverse-auth.js': {
         ...realAuth,
         emitResult: (ok, payload) => {
           const message = payload instanceof Error
@@ -941,7 +941,7 @@ test('a folder at build-log.jsonl is the journal\'s best-effort case, not a refu
     argv: ['--env', ENV, '--spec', '@' + specPath, '--workspace', ws, '--apply', '--no-live-plan'],
     env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
     requires: {
-      './lib/dataverse-auth.js': {
+      './host/dataverse-auth.js': {
         ...realAuth,
         preflightAuth: async () => { authCalls += 1; return { ok: true }; },
         dataverseRequest: async (env, method, endpoint) => {

@@ -988,7 +988,7 @@ test('REAL BUNDLE: a stale local copy is replaced by the environment\'s — the 
 //   {"error":{"code":"0x80071151","message":"Cannot start the requested operation [EntityCustomization] because there is another [WorkflowSetState] running…"}}
 //   --changesetresponse_<id>--
 //   --batchresponse_<id>--
-// The plugin's HTTP client delivers it once — a `$batch` it never sends again but for the two kinds lib/sdk-http-client.js names — and the
+// The plugin's HTTP client delivers it once — a `$batch` it never sends again but for the two kinds host/sdk-http-client.js names — and the
 // SDK sends the IDENTICAL change set again after its first wait (2 s), the guard still under the caller's If-Match, so a flow edited in the
 // meantime would fail it 412 with nothing written. This is the one BPF write the plugin makes that the SDK's lock re-send reaches: a Draft
 // flow's edit is one PATCH, and the plugin never takes the deactivate, edit and activate cycle (its client has postRaw).

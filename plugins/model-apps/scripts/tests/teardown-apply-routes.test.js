@@ -108,7 +108,7 @@ function shapeOfSnapshot(text) {
  * @param {{ answer?: Function, argv?: string[], envArg?: string, requires?: object, cancel?: object, holdConnection?: Function, around?: Function, deps?: object, auth?: object, unauthorized?: boolean }} [options]
  *   `answer(req, ask)`: the socket's answer to each request (`ask()` is the fake organisation's own); `around(env, go)` runs the
  *   teardown inside something the test holds (the app's build lease); `deps` is handed to main(), which reads none of it; `auth` replaces
- *   exports of the entry's lib/dataverse-auth.js (reach-cli.js); `unauthorized`: without --allow-destructive; `host(agents)`: the engine
+ *   exports of the entry's host/dataverse-auth.js (reach-cli.js); `unauthorized`: without --allow-destructive; `host(agents)`: the engine
  *   route's runOnEngine is handed what this makes of the socket's agents
  */
 async function teardownOn(options = {}) {
@@ -116,7 +116,7 @@ async function teardownOn(options = {}) {
   const answer = options.answer || ((req, ask) => ask());
   const socket = engineRoute((req) => answer(req, () => env.org.request(req)), { cancel: options.cancel, holdConnection: options.holdConnection });
   const leftBefore = tempLeftovers();
-  // The process's token memo (lib/dataverse-auth.js) is filled before the run, so the Azure CLI calls it makes are its own re-reads
+  // The process's token memo (host/dataverse-auth.js) is filled before the run, so the Azure CLI calls it makes are its own re-reads
   // (a 401's `{ fresh: true }`), not the first read of whichever case happened to run first.
   getAuthToken(env.org.origin);
   const azBefore = socket.az.calls().length;
@@ -336,7 +336,7 @@ function watched(target = {}) {
   });
   return { proxy, traps };
 }
-// The parsed flags watched: lib/dataverse-auth.js parseArgs as the entry calls it, its `flags` behind traps.
+// The parsed flags watched: host/dataverse-auth.js parseArgs as the entry calls it, its `flags` behind traps.
 function watchedFlags() {
   const { parseArgs } = require('../host/dataverse-auth.js');
   let seen = null;
@@ -905,7 +905,7 @@ describe('named cases', () => {
       requires: {
         './host/teardown-apply.js': { openTeardownApply: denied('openTeardownApply') },
         './host/maker-sdk.js': { ...require('../host/maker-sdk.js'), createMakerSdk: denied('createMakerSdk') },
-        './lib/sdk-http-client.js': { ...require('../host/sdk-http-client.js'), createAzHttpClient: denied('createAzHttpClient') },
+        './host/sdk-http-client.js': { ...require('../host/sdk-http-client.js'), createAzHttpClient: denied('createAzHttpClient') },
         './host/node-transport.js': { ...require('../host/node-transport.js'), nodeTransport: denied('nodeTransport') },
         './host/sdk-teardown.js': { ...require('../host/sdk-teardown.js'), runTeardown: denied('runTeardown') },
         './host/managed-standalone-fence.js': { ...realFence, openStandaloneManagedFence: (...a) => { fences.push(a[0].workspaceDir); return realFence.openStandaloneManagedFence(...a); } },

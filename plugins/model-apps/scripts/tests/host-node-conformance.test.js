@@ -147,7 +147,7 @@ registerEntropyConformance('node entropy', async () => ({ port: createNodeEntrop
 // Node's bytes are a Buffer: a plain Uint8Array is not, and the create pin's screen refuses it as a body it cannot read.
 registerHostBytesConformance('node', () => ({ port: require('../host/node/ports/hostBytes.js').hostBytesPort(), bytesOf: (numbers) => Buffer.from(numbers), others: [['a plain Uint8Array', new Uint8Array([0x7b, 0x7d])]] }));
 
-// The Node languages adapter over lib/dataverse-auth.js's own readers, sent on a request that answers as dataverseRequest does
+// The Node languages adapter over host/dataverse-auth.js's own readers, sent on a request that answers as dataverseRequest does
 // ({ status, data } for every HTTP answer); unreachable, it answers 503 to one read and throws a refused socket for the other, so both
 // of the readers' failure surfaces are crossed. Built directly and through nodePorts, which is how a host composes it.
 function nodeLanguagesFixture(viaPorts) {
@@ -198,7 +198,7 @@ registerCancelConformance('node cancel (from an AbortSignal)', async () => {
 // ---- url ----------------------------------------------------------------------------------------------------------------------
 // Two Node parses answer the url port: the host's (host/node/url.js) and the one code under scripts/lib hands the engine (contract-host.js,
 // which may not require scripts/host/node). Both are held to the corpus, so they cannot drift apart.
-const NODE_URLS = { 'host/node/url.js': createNodeUrl(), 'lib/contract-host.js': Object.freeze({ parse: parseUrlFacts }) };
+const NODE_URLS = { 'host/node/url.js': createNodeUrl(), 'host/contract-host.js': Object.freeze({ parse: parseUrlFacts }) };
 
 for (const [name, url] of Object.entries(NODE_URLS)) {
 test(`node url (${name}): the parse has the url port's shape and answers every case of the url-facts corpus`, () => {

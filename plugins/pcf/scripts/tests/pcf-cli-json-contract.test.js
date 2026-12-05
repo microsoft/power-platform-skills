@@ -23,7 +23,7 @@ async function runCliWithAuth(script, argv, requires = {}) {
   const emitted = { stdout: '', stderr: '', exitCode: null };
   const cli = await runCli(script, argv, {
     ...requires,
-    './lib/dataverse-auth': {
+    './host/dataverse-auth': {
       parseArgs: realAuth.parseArgs,
       validateFlags: realAuth.validateFlags,
       emitResult: (ok, payload) => {

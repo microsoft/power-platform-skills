@@ -122,7 +122,7 @@ const normalizeRequests = (requests) => JSON.parse(JSON.stringify(requests).repl
 
 // The one intended difference from the pins, which keep what the scripts did before they became engine operations. dataverse-request's
 // guards (a Dataverse origin, a path under the Web API root) are now the dataverse.request operation's, checked before its port is
-// called; before, they were checked inside lib/dataverse-auth.js dataverseRequest, so the recorder saw that function entered. Nothing
+// called; before, they were checked inside host/dataverse-auth.js dataverseRequest, so the recorder saw that function entered. Nothing
 // reached the wire or the Azure CLI in either version — the pinned entry is the in-process function call, never an http, client or az
 // one — and what is printed, the exit code and the files are still compared whole. Only for these runs is that one function-call
 // entry left out of what is expected, and the run must then record no request of any kind.

@@ -1125,7 +1125,7 @@ test('retry loop: the budget is the run\'s — the backend\'s waits count, so wh
   assert.ok(own.budgets[0].spentMs() >= 3000, 'and a throttle that asked for nothing still waited the build\'s backoff, which is a throttle wait too');
 });
 
-// The HTTP client draws its waits for a throttled answer from this same budget (lib/sdk-http-client.js). A wait that does not fit is not taken: the answer comes back as the 429 it is — the SDK's error carries none of what the service asked, nor
+// The HTTP client draws its waits for a throttled answer from this same budget (host/sdk-http-client.js). A wait that does not fit is not taken: the answer comes back as the 429 it is — the SDK's error carries none of what the service asked, nor
 // that nothing more was sent — and the client tells the budget (`decline`). The loop reads that, so a request the budget stopped ends the run as the budget's halt does, with what the service asked, and is not run again to be refused again.
 const declinedBy = (askedMs, waitMs = askedMs, spent = 250000) => (n, clock, advance, throttle) => { if (n === 1) { throttle.spend(spent); throttle.decline({ askedMs, waitMs }); } };
 const sdkThrottle = () => throttledFailure(0, 0);
@@ -1204,7 +1204,7 @@ test('retry loop: the waits the loop takes are on stderr — the retry line says
 // same three: only the wait before each is longer, and it is drawn from the same five-minute budget as any other throttle. The SDK raises the refusal as:
 //   { name: 'ConnectionError', code: 'CONNECTION_ERROR', statusCode: 429, url: 'https://x/api/data/v9.2/PublishXml',
 //     cause: { error: { code: '0x8004F064', message: 'Cannot start the requested operation [Publish] because there is another [EntityCustomization] running at this moment.' } } }
-// and the HTTP client records the answer's Retry-After on that body (HTTP_RETRY_AFTER, lib/sdk-http-client.js).
+// and the HTTP client records the answer's Retry-After on that body (HTTP_RETRY_AFTER, host/sdk-http-client.js).
 const HTTP_RETRY_AFTER_KEY = Symbol.for('power-platform-skills.http-retry-after');
 const LOCK_WORDS = 'Cannot start the requested operation [Publish] because there is another [EntityCustomization] running at this moment.';
 const publishAnswerError = ({ status = 429, code = '0x8004F064', url = 'https://x/api/data/v9.2/PublishXml', message = LOCK_WORDS, ask } = {}) => {

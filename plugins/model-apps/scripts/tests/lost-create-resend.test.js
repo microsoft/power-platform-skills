@@ -50,7 +50,7 @@ const FAMILIES = {
   },
 };
 // How the first create's answer is lost, as each route's socket reports it: the connection reset before any answer (the engine
-// socket destroyed; today's transport answering { error, code } as lib/dataverse-auth.js makeRequest does), or a gateway's 502.
+// socket destroyed; today's transport answering { error, code } as host/dataverse-auth.js makeRequest does), or a gateway's 502.
 const CUTS = {
   'reset before headers': { engine: { reset: true }, today: { error: 'socket hang up', code: 'ECONNRESET' } },
   'a gateway 502': { engine: { statusCode: 502, headers: {}, body: 'Bad Gateway' }, today: { statusCode: 502, headers: {}, body: 'Bad Gateway' } },

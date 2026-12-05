@@ -3334,7 +3334,7 @@ test('a failure is described by its message and — each only when there is one 
 async function runCli(argv, { readCleanupWarnings = () => undefined } = {}) {
   const emitted = [];
   const requires = {
-    './lib/dataverse-auth.js': {
+    './host/dataverse-auth.js': {
       ...realAuth,
       emitResult: (ok, payload, options) => {
         emitted.push({ ok, payload, options });

@@ -1307,7 +1307,7 @@ function checkHostNodeImports(pluginRoot = PLUGIN_ROOT, {
 // ---------------------------------------------------------------------------------------------------------
 // The built-in socket
 
-// The constructors that fall back to lib/dataverse-auth.js makeRequest — the socket the command line used before the
+// The constructors that fall back to host/dataverse-auth.js makeRequest — the socket the command line used before the
 // Node http adapter (scripts/host/node-transport.js) — when their caller hands them no request function.
 const SOCKET_DEFAULTING = new Set(['createAzHttpClient', 'dataverseRequest']);
 // The readers that send through dataverseRequest unless their caller hands them a request function as the second argument.
@@ -1797,7 +1797,7 @@ const RATCHETS = {
   },
   'builtin-socket': {
     tolerance: 0,
-    // Every entry is a place that still sends on the built-in socket (lib/dataverse-auth.js makeRequest) instead of the
+    // Every entry is a place that still sends on the built-in socket (host/dataverse-auth.js makeRequest) instead of the
     // Node http adapter. The baseline holds the ones left when the command line moved, so they can only go.
     newKey: () => 'a new place that constructs a client on the built-in socket',
     what: { sites: 'uses of the built-in socket (makeRequest, or a client constructor called without a request function)' },

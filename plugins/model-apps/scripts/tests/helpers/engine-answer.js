@@ -8,7 +8,7 @@
 //     its strict org answer);
 //   - `host()` makes the command's module map entry for the engine host: the production host loaded over that socket
 //     (helpers/engine-host-fixture.js engineHostOver), so a command loaded with it reaches the engine host by the product's own selection;
-//   - `install()` answers the credential reads the parts make (lib/dataverse-auth.js getAuthToken, and getPowerAppsTokenAsync when the
+//   - `install()` answers the credential reads the parts make (host/dataverse-auth.js getAuthToken, and getPowerAppsTokenAsync when the
 //     root asks with its abort signal) with a token named for the audience, and refuses every connection on Node's global agent, so a
 //     send that ignored the socket fails without leaving the machine; `restore()` puts all three back. Each install is undone by its own
 //     restore, in any order: an ended install passes every read on to what answered before it.
@@ -47,7 +47,7 @@ function engineAnswer(answer, { trace, makerSdk } = {}) {
     wire.push({ method: req.method, url: req.url, headers: req.headers, body: text });
     const res = await answer({ url: req.url, method: req.method, headers: req.headers, body: text }, text);
     // The socket's own non-answers (helpers/in-memory-https.js) pass as they are. A transport failure written the way the command's
-    // transport answers one (lib/dataverse-auth.js makeRequest: an `error`, no status) is what Node reports on the socket for it:
+    // transport answers one (host/dataverse-auth.js makeRequest: an `error`, no status) is what Node reports on the socket for it:
     //   { error: 'Response aborted before it completed', code: 'ECONNRESET', incompleteResponse: true, statusCode: 201 }
     //     → the status line and a chunk that never ends (the body cut after the headers);
     //   { error: 'Request timed out' } → no answer, the client's idle timer firing;

@@ -74,7 +74,7 @@ function host(token) {
   const storageTrail = [];
   const api = createStrictWebApi({ origin: ORG });
   // The host's byte transport, as text: the request the engine's client built, sent to the fake's byte face exactly as given,
-  // and its answer in the shape the client takes (lib/dataverse-auth.js makeRequest: { statusCode, headers, body }).
+  // and its answer in the shape the client takes (host/dataverse-auth.js makeRequest: { statusCode, headers, body }).
   const hostSend = (text) => {
     const o = JSON.parse(text);
     return api.send({ method: o.method, url: o.url, headers: o.headers, ...(o.body === null ? {} : { body: new TextEncoder().encode(o.body) }) })

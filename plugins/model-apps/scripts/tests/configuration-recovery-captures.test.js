@@ -8,7 +8,7 @@
 //   - run: every one is replaced after the command and every module below has loaded, just before the first run.
 // A replacement forwards to the export it replaced (a transparent proxy), so the run is the same run whichever is called. The runs are
 // helpers/configuration-foldb-vectors.js's recovery cases (a lost answer, a 500; accepted or deferred), whose runs hand the command an
-// HTTP client and a warning sink, then two with no seams at all: an inspect over the az-token client (lib/sdk-http-client.js, its
+// HTTP client and a warning sink, then two with no seams at all: an inspect over the az-token client (host/sdk-http-client.js, its
 // token and transport swapped for the case's org), and a prepare that takes over a lease left by a process that is gone, so it warns
 // on stderr.
 //
@@ -81,7 +81,7 @@ function probe(moment) {
     const W = require('./scripts/tests/helpers/configuration-foldb-vectors.js');
     // The az-token client the command builds when it is handed none: the case's org answers, with no sign-in and no wait.
     let org = null;
-    const http = require('./scripts/lib/sdk-http-client.js');
+    const http = require('./scripts/host/sdk-http-client.js');
     const realCreate = http.createAzHttpClient;
     http.createAzHttpClient = (env, deps = {}) => realCreate(env, { ...deps, getToken: () => 'test-token-0123456789abcdef', sleep: async () => {}, request: (req) => org.request(req) });
     if (${JSON.stringify(moment)} === 'run') {

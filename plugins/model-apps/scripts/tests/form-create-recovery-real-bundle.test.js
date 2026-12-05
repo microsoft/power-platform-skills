@@ -47,7 +47,7 @@ async function buildOptions() {
   const captured = [];
   const cli = loadCli(path.join(scriptsDir, 'build-model-app.js'), {
     argv: ['--env', ENV, '--spec', `@${path.join(dir, 'app-spec.json')}`, '--no-live-plan'],
-    requires: { './lib/dataverse-auth.js': authCli.exports },
+    requires: { './host/dataverse-auth.js': authCli.exports },
   });
   const factory = { createMakerSdk: (options) => { captured.push(options); return { initWorkspace: async () => { throw SENTINEL; } }; } };
   await withPlanHostMakerSdk(factory, () => assert.rejects(cli.main(), (err) => err === SENTINEL));

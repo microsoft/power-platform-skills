@@ -297,7 +297,7 @@ test('does NOT retry a RECORD delete on a network error either (single delete, n
 
 // ── What a failure of the transport is worth sending a request again for ──
 // A reset or a timeout can be gone on the next send. A failure to VERIFY the server's certificate is a fact about this machine's trust store and the server, and is the same on every send: sending
-// the request again six times only waited 23 s for the same refusal (1 s + 2 s + 4 s + 8 s + 8 s). `makeRequest` (lib/dataverse-auth.js) reports Node's own message, so the family is read from
+// the request again six times only waited 23 s for the same refusal (1 s + 2 s + 4 s + 8 s + 8 s). `makeRequest` (host/dataverse-auth.js) reports Node's own message, so the family is read from
 // the message: OpenSSL's text for each verification result (https://docs.openssl.org/3.0/man1/openssl-verification-flags/ and the Node errors list, https://nodejs.org/api/errors.html), the
 // code that names it, and Node's own wording for a host the certificate does not name.
 const CERTIFICATE_FAILURES = [
@@ -385,7 +385,7 @@ test('the transport failures this client sends again are exactly the ones host/r
 });
 
 // ── What decides a failure of the transport is Node's own CODE when it gave one, and the words only when it gave none ───────────────────────────────────────────────────────────
-// `makeRequest` (lib/dataverse-auth.js) reports `code` beside the message of a request that failed. The code is the fact: a failure to verify a certificate quotes the host and the certificate's names, a name can spell anything
+// `makeRequest` (host/dataverse-auth.js) reports `code` beside the message of a request that failed. The code is the fact: a failure to verify a certificate quotes the host and the certificate's names, a name can spell anything
 // (`DNS:ECONNRESET.example.com` is a valid one), and a transient word found ANYWHERE in such a message sent the request six times — 23 s of waiting for the same refusal. So a code that is not one of the transient ones is final
 // whatever the words say; a failure that arrived with no code (one this module words itself — a timeout, a connection closed — or a transport that reports none) is read by its words, and there the phrases of a certificate that
 // does not verify are read first.
@@ -2071,7 +2071,7 @@ const NEAR_MISSES = [
 const OK = { statusCode: 204, headers: {}, body: '' };
 const VICTIM = { statusCode: 500, headers: {}, body: JSON.stringify({ error: { code: '0x80044150', message: ' Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205' } }) };
 const PROTECTION = { statusCode: 429, headers: { 'retry-after': '1' }, body: JSON.stringify({ error: { code: '0x80072322', message: 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.' } }) };
-// The failures that leave a create possibly applied, as the older socket (lib/dataverse-auth.js makeRequest) and the server answer them.
+// The failures that leave a create possibly applied, as the older socket (host/dataverse-auth.js makeRequest) and the server answer them.
 const MAYBE_APPLIED = [
   ['a reset before any answer', { error: 'socket hang up', code: 'ECONNRESET' }],
   ['a read reset', { error: 'read ECONNRESET', code: 'ECONNRESET' }],
