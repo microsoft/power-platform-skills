@@ -10,7 +10,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { loadBare } = require('./helpers/bare-vm.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
-const { dataverseOrigin } = require('../../scripts/lib/dataverse-origin.js');
+const { dataverseOrigin } = require('../../scripts/host/dataverse-origin.js');
 const S = require('../../scripts/tests/helpers/request-scope-scenarios.js');
 
 const ENTRIES = {

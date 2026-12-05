@@ -3,7 +3,7 @@
 // What the build root's `make` does before it acquires anything: admit the input, then settle the bootstrap.
 //
 // The bootstrap is the build command's own memoised answers to its WhoAmI and to the organization's provisioned languages
-// (lib/dataverse-auth.js preflightAuth and readProvisionedLanguages). The root asks the WhoAmI at most once and never decides whether
+// (host/dataverse-auth.js preflightAuth and readProvisionedLanguages). The root asks the WhoAmI at most once and never decides whether
 // a read is made, so it adds no send. It refuses only where the command halts today, a WhoAmI answered 401; a WhoAmI that throws or
 // answers any other failure is an identity the build does not know, and the build goes on as the command's does (it warns, and
 // proceeds). The root prints nothing: it hands the outcome back and the command words it. The root never reads the languages itself:

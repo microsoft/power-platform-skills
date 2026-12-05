@@ -11,7 +11,7 @@
 //              the token failure kinds, the process's one workflow effect kit's store gates — and the input's shared throttle budget, so this root waits a throttled service out
 //              inside the one budget the command's other clients draw from. The port signs nothing: the run signs each send.
 //   evidence   the adapter's record of each physical attempt, made beside that very port (`covers` answers only for it).
-//   sources    the Dataverse credential (lib/dataverse-auth.js getAuthToken: the process memo, the 401 re-read and the note that
+//   sources    the Dataverse credential (host/dataverse-auth.js getAuthToken: the process memo, the 401 re-read and the note that
 //              keeps a token out of output), and — only when the input reserves the compat connection — the Power Apps service
 //              client's bound GET, which signs with its own credential (host/power-apps-service-client.js) and sends on the socket
 //              above, never on the client's own request path (`compatRequest`). That credential is read as today's route reads it
@@ -36,7 +36,7 @@ const { createNodeCancel } = require('./node/cancel.js');
 const { createNodeUrl } = require('./node/url.js');
 const { UNREACHABLE_DEADLINE_MS } = require('./node/http.js');
 // Called through the modules at each call, not destructured, so a test watching a token read sees each one and when it came.
-const auth = require('../lib/dataverse-auth.js');
+const auth = require('./dataverse-auth.js');
 const { createPowerAppsServiceClient, TOKEN_UNAVAILABLE } = require('./power-apps-service-client.js');
 // Called through the module at each call, not destructured, for the same reason as `auth` above: a watched barrier factory sees each
 // root's barrier, whichever test first loaded this file.
@@ -150,7 +150,7 @@ function compatRequest({ agents, lookup, cancel }) {
 // argv, timeout (azTimeoutMs), memo, failure record and redaction note as the synchronous helper, without blocking the event loop.
 // The synchronous read (execFileSync) froze the process while `az` ran, so an interrupt waited up to the CLI's 60 s timeout.
 // Cancelling: the invocation's `cancel` port and the process ending (host/node/exit-cleanup.js, only while a read is outstanding) abort the
-// read, which stops the CLI's whole process tree (lib/process-runner.js, a tree call) and settles once it is gone. A read that was
+// read, which stops the CLI's whole process tree (host/process-runner.js, a tree call) and settles once it is gone. A read that was
 // cancelled — before it began, while it ran, or after it answered — is refused as a CANCELLATION: not as a missing credential (which
 // host/sdk-first.js would answer by starting pac), with no failure recorded and the memo left as it was. Overlapping GETs of one
 // invocation share one outstanding read, so a cold inventory starts one `az`; a read that settled is not kept here (the helper's memo

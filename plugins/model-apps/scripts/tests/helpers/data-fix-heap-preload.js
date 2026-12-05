@@ -8,7 +8,7 @@
 // paths can be compared by a few megabytes. File: `{ "peakMb": 23.4, "samples": 812 }`.
 const fs = require('node:fs');
 const path = require('node:path');
-const client = require(path.resolve(__dirname, '..', '..', 'lib', 'sdk-http-client.js'));
+const client = require(path.resolve(__dirname, '..', '..', 'host', 'sdk-http-client.js'));
 
 if (typeof global.gc !== 'function') throw new Error('data-fix-heap-preload: run node with --expose-gc');
 let peak = 0;

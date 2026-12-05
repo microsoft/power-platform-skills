@@ -1,6 +1,6 @@
 'use strict';
 // The access token never leaves solution-settings.js — not on stdout, not on stderr, not in a file it writes — whichever path the words that quote it take. The Dataverse HttpClient takes the token
-// out of every answer that is not a success (lib/sdk-http-client.js), and a success is the caller's data. But an answer of HTTP 200 can be a FAILURE all the same: StageSolution answers 200 with
+// out of every answer that is not a success (host/sdk-http-client.js), and a success is the caller's data. But an answer of HTTP 200 can be a FAILURE all the same: StageSolution answers 200 with
 // `StageSolutionStatus: "Failed"` and the SDK turns that into SOLUTION_STAGING_FAILED, quoting the dependencies and validation results it was given — words of the platform, in a message the script prints.
 // So what the script prints is cleaned where it leaves: the text of another party that an import shows is taken out of every token the run sent as it is sanitized, and everything written to stdout or
 // stderr — and the file `template` writes, and the note a process that is ending leaves — goes through the one function that takes the recorded tokens out (guardOutput, leaving). What the script leaves on disk is

@@ -93,7 +93,7 @@ async function buildRun(dir, spec, { inject = [], files = {}, shared = {} } = {}
 
 // The create `apps.js create` runs (its exported createApp, the command line's own call), over the real HTTP client of the plugin.
 async function createRun(args, { inject = [], shared = {} } = {}) {
-  const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../../host/sdk-http-client.js');
   const { createApp } = require('../../apps.js');
   const { request, sent } = wire(org.answerWith({ inject }), shared);
   const client = createAzHttpClient(org.ENVIRONMENT, { getToken: () => 'test-token', request, sleep: async () => {} });

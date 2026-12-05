@@ -75,11 +75,11 @@ const decodeEscapes = (text) => text.replace(/(?:%[0-9a-f]{2})+/gi, (run) => {
   }
 });
 // `undefined` for an address that cannot be turned into text (an object whose `toString` throws): the client refuses such a request itself.
-// The transport sends the path the URL parser makes of it (lib/dataverse-auth.js sends `new URL(address)`), and that resolves dot segments — `/$batch/.`, `/x/..`, and their `%2e` spellings — and reads `\` as `/` in an https
+// The transport sends the path the URL parser makes of it (host/dataverse-auth.js sends `new URL(address)`), and that resolves dot segments — `/$batch/.`, `/x/..`, and their `%2e` spellings — and reads `\` as `/` in an https
 // address. So the address is read the same way here, or a spelling the service takes for the batch endpoint or an app module's row would be classified as something else and go out unread. A
 // relative address (a part of a batch writes one) is resolved against a service root that only serves to resolve it; one the parser cannot read is read as it is written.
 // The parser is the host's `url` port parse (engine/ports/url.js: `parse(text, base)` answers the URL Standard's facts, or null where parsing fails; the
-// Node host passes lib/contract-host.js parseUrlFacts, which is `new URL(text, base)`). A parse that throws is read as one that failed.
+// Node host passes host/contract-host.js parseUrlFacts, which is `new URL(text, base)`). A parse that throws is read as one that failed.
 // See: https://url.spec.whatwg.org/#concept-basic-url-parser (single-dot and double-dot path segments, and `\` in a special scheme's path)
 const RESOLVE_AGAINST = 'https://service-root.invalid/api/data/v9.0/';
 function pathOf(address, parseUrl) {

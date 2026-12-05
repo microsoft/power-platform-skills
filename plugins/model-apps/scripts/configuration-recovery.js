@@ -31,7 +31,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { parseArgs, validateFlags, readJsonArg, emitResult, dataverseOrigin } = require('./lib/dataverse-auth.js');
+const { parseArgs, validateFlags, readJsonArg, emitResult, dataverseOrigin } = require('./host/dataverse-auth.js');
 const { migrateAppSpec } = require('./host/app-spec.js');
 const { appUniqueName } = require('../engine/contract/app-unique-name.js');
 const { withAppBuildLease, buildLockName } = require('./host/app-operation-lease.js');
@@ -57,7 +57,7 @@ const halt = S.configurationCreateHalt;
 const DRAFT_TYPE_OF = Object.freeze({ 'custom-api': KT['custom-api'].bindingKind, 'duplicate-rule': KT['duplicate-rule'].bindingKind });
 
 // The az-token client the command reads the environment with, made at its use as the command always made it.
-const azHttpClient = (origin) => require('./lib/sdk-http-client.js').createAzHttpClient(origin, require('./host/node-transport.js').nodeTransport(origin));
+const azHttpClient = (origin) => require('./host/sdk-http-client.js').createAzHttpClient(origin, require('./host/node-transport.js').nodeTransport(origin));
 
 // The command's rules run in the engine (engine/features/configuration/configuration-recovery-run.js) over a Node host made of what this
 // command took above and its suppliers of what it requires at a use (scripts/host/configuration-recovery-node.js). The command line

@@ -1,7 +1,7 @@
 'use strict';
 
 // How PowerShell and a POSIX shell split a pasted command into arguments, for the quoting a printed `--authorize` hint uses
-// (lib/cli-failure.js authorizeFlag): white space splits, a double or single quote groups, and the quotes themselves are not
+// (host/cli-failure.js authorizeFlag): white space splits, a double or single quote groups, and the quotes themselves are not
 // part of the argument. No escapes are modelled because no spelling the helper writes uses one.
 function shellTokens(text) {
   const out = [];

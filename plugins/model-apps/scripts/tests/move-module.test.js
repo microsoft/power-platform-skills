@@ -528,6 +528,8 @@ test('the COPY_SETS subset entry (dataverse-auth.js) moves with its source, and 
     ...FILES,
     'plugins/model-apps/scripts/lib/dataverse-auth.js': 'module.exports = { full: 1, part: 2 };\n',
     'plugins/pcf/scripts/lib/dataverse-auth.js': 'module.exports = { part: 2 };\n',
+    // A pcf module of its own that requires the hand-kept part: it follows the part.
+    'plugins/pcf/scripts/check.js': "module.exports = require('./lib/dataverse-auth.js');\n",
     // The shape of the real entry: repository-relative paths, one per line.
     'scripts/validate-plugin-copies.js': "const COPY_SETS = [\n  {\n    name: 'pcf-from-model-apps',\n    verbatim: [\n    ].map(([source, copy]) => ({ source, copy })),\n    subset: {\n      source: 'plugins/model-apps/scripts/lib/dataverse-auth.js',\n      copy: 'plugins/pcf/scripts/lib/dataverse-auth.js',\n      exceptExport: 'emitResult',\n    },\n  },\n];\n",
   });
@@ -535,8 +537,24 @@ test('the COPY_SETS subset entry (dataverse-auth.js) moves with its source, and 
   assert.equal(refused.ok, false, 'a subset source is a pcf-copied file too');
   const r = mover.moveBatch(L, [['scripts/lib/dataverse-auth.js', 'engine/data/dataverse-auth.js']], { unit: 'U99', git: false, pcf: true });
   assert.equal(r.ok, true, r.report.join('\n'));
-  assert.match(read(root, 'scripts/validate-plugin-copies.js'), /source: 'plugins\/model-apps\/engine\/data\/dataverse-auth\.js',\n      copy: 'plugins\/pcf\/scripts\/lib\/dataverse-auth\.js'/);
-  assert.equal(read(root, 'plugins/pcf/scripts/lib/dataverse-auth.js'), 'module.exports = { part: 2 };\n', 'the hand-kept part stays where it is, with its own bytes');
+  assert.match(read(root, 'scripts/validate-plugin-copies.js'), /source: 'plugins\/model-apps\/engine\/data\/dataverse-auth\.js',\n      copy: 'plugins\/pcf\/engine\/data\/dataverse-auth\.js'/);
+  // Kept at its source's path, the hand-kept part moves with it as a verbatim copy there does — with its own bytes, never the source's.
+  assert.equal(fs.existsSync(path.join(root, 'plugins/pcf/scripts/lib/dataverse-auth.js')), false);
+  assert.equal(read(root, 'plugins/pcf/engine/data/dataverse-auth.js'), 'module.exports = { part: 2 };\n', 'the hand-kept part keeps its own bytes');
+  assert.equal(read(root, 'plugins/pcf/scripts/check.js'), "module.exports = require('../engine/data/dataverse-auth.js');\n");
+});
+
+test('a COPY_SETS subset copy kept at another path than its source stays there, and only the source path it names changes', () => {
+  const { root, L } = tree({
+    ...FILES,
+    'plugins/model-apps/scripts/lib/dataverse-auth.js': 'module.exports = { full: 1, part: 2 };\n',
+    'plugins/pcf/scripts/auth-part.js': 'module.exports = { part: 2 };\n',
+    'scripts/validate-plugin-copies.js': "const COPY_SETS = [\n  {\n    name: 'pcf-from-model-apps',\n    verbatim: [\n    ].map(([source, copy]) => ({ source, copy })),\n    subset: {\n      source: 'plugins/model-apps/scripts/lib/dataverse-auth.js',\n      copy: 'plugins/pcf/scripts/auth-part.js',\n      exceptExport: 'emitResult',\n    },\n  },\n];\n",
+  });
+  const r = mover.moveBatch(L, [['scripts/lib/dataverse-auth.js', 'scripts/host/dataverse-auth.js']], { unit: 'U99', git: false, pcf: true });
+  assert.equal(r.ok, true, r.report.join('\n'));
+  assert.match(read(root, 'scripts/validate-plugin-copies.js'), /source: 'plugins\/model-apps\/scripts\/host\/dataverse-auth\.js',\n      copy: 'plugins\/pcf\/scripts\/auth-part\.js'/);
+  assert.equal(read(root, 'plugins/pcf/scripts/auth-part.js'), 'module.exports = { part: 2 };\n');
 });
 
 test('the engine checks refuse a folder with no tier rule, a move into engine/tests is not held to the engine rules, and a cycle is found', () => {

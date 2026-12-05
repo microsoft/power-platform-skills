@@ -409,7 +409,7 @@ function loadTeardownCli({
     }
     if (id === 'node:os') return { tmpdir: () => 'D:\\Projects\\power-platform-skills-sdk\\.test-workspace' };
     // The real module: the script makes this sandbox's stand-in streams blocking before a last write, and a stand-in has no handle to change.
-    if (id === './lib/output-redaction.js') return require('../lib/output-redaction.js');
+    if (id === './host/output-redaction.js') return require('../host/output-redaction.js');
     if (id === './host/app-spec.js') {
       return {
         ...require('../host/app-spec.js'),
@@ -485,7 +485,7 @@ function loadTeardownCli({
     if (id === './host/page-ownership-records.js') {
       return { checkPageOwnershipClearable: () => ({ ok: true }) };
     }
-    if (id === './lib/sdk-http-client.js') {
+    if (id === './host/sdk-http-client.js') {
       return { createAzHttpClient: (env) => ({ env }) };
     }
     // The plan mode's engine route has its own tests (app-teardown-plan, teardown-plan-command-pairs): here it only records what main handed it.
@@ -518,7 +518,7 @@ function loadTeardownCli({
         }),
       };
     }
-    if (id === './lib/dataverse-auth.js') {
+    if (id === './host/dataverse-auth.js') {
       return {
         parseArgs: () => parseResult,
         validateFlags: validateFlagsFromParsed(() => parseResult.flags),

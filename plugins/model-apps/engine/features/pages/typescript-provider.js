@@ -1,7 +1,7 @@
 'use strict';
 // A TypeScript compiler a caller hands in, in the shape the SDK takes one. The SDK is given its compiler as a FUNCTION that answers the namespace
 // (`createMakerSdk({ typescript: () => ts })`: host/maker-sdk.js, withVendoredCompiler), so a caller may hand that function — the one it gives the SDK — or the
-// namespace itself, and both are read here the same way. One reader, so the page preparation (lib/prepare-genpage.js), the structure gate it runs
+// namespace itself, and both are read here the same way. One reader, so the page preparation (engine/features/pages/prepare-genpage.js), the structure gate it runs
 // (host/page-structure.js) and the SDK the page backend makes (host/genpage-sdk.js) take the same caller's compiler, and none of them falls back to the vendored one
 // behind the caller's back.
 //

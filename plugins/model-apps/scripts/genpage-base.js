@@ -24,7 +24,7 @@
 // `emit` would never run. A folder it could not remove, which holds the page's source, is a `warnings` entry of the result.
 
 const path = require('node:path');
-const { parseArgs, validateFlags, emitResult } = require('./lib/dataverse-auth.js');
+const { parseArgs, validateFlags, emitResult } = require('./host/dataverse-auth.js');
 const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { makeGenpageSdk } = lazyFunctions(() => require('./host/genpage-sdk.js'));
 const { nodeTransport } = require('./host/node-transport.js');
 const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
@@ -35,7 +35,7 @@ const {
   readPlainText,
   markerPath,
 } = require('./host/genpage-base.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 const { createNodeEngine } = require('./host/engine-node-core.js');
 const { nodePorts } = require('./host/node/ports.js');
 

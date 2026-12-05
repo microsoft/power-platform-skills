@@ -4,11 +4,6 @@
   "groups": {
     "async_hooks": {},
     "process": {
-      "scripts/lib/cli-failure.js": 1,
-      "scripts/lib/dataverse-auth.js": 1,
-      "scripts/lib/interaction-mode.js": 1,
-      "scripts/lib/output-redaction.js": 1,
-      "scripts/lib/process-runner.js": 1,
       "scripts/lib/telemetry/lib/agent-info.js": 1,
       "scripts/lib/telemetry/lib/emit-dispatcher.js": 1,
       "scripts/lib/telemetry/lib/emit-from-prompt.js": 1,
@@ -20,8 +15,6 @@
       "scripts/lib/telemetry/skill-completed.js": 1
     },
     "fs": {
-      "scripts/lib/dataverse-auth.js": 1,
-      "scripts/lib/process-runner.js": 1,
       "scripts/lib/telemetry/lib/agent-info.js": 1,
       "scripts/lib/telemetry/lib/emit-dispatcher.js": 1,
       "scripts/lib/telemetry/lib/emit-from-prompt.js": 1,

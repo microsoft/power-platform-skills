@@ -77,7 +77,7 @@ function onceEach(reads) {
   return Object.freeze(Object.fromEntries(Object.entries(reads).map(([key, read]) => [key, once(read)])));
 }
 
-// The engine route's bootstrap, kept from the sign-in check (lib/dataverse-auth.js preflightAuth): the check sends its WhoAmI through
+// The engine route's bootstrap, kept from the sign-in check (host/dataverse-auth.js preflightAuth): the check sends its WhoAmI through
 // `request`, and `whoAmI()` answers what that request answered, headers included (a claims challenge is worded from them), or rejects
 // with what it rejected with. So the identity is sent for once per build, and a check that could not reach the environment stays failed
 // rather than being retried behind the maker's back. A check that sent nothing leaves nothing to answer from: that is a refusal, never a

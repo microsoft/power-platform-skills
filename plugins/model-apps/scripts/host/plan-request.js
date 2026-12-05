@@ -8,7 +8,7 @@
 // explicitly offline plan (--no-live-plan) over a file that says `livePlan: true` would otherwise run live reads.
 
 const path = require('node:path');
-const { readAliasedFlag } = require('../lib/dataverse-auth.js');
+const { readAliasedFlag } = require('./dataverse-auth.js');
 
 // The option keys `--authorize` fills. A command line that names any authorization replaces the file's whole set, as a fresh command
 // line would: merging the two would keep an approval the command line did not repeat.

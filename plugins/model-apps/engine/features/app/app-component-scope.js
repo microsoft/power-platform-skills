@@ -39,7 +39,7 @@
 // text and for bytes (a Buffer would be sent as `{"type":"Buffer","data":[…]}`, which is not the action's parameters), the plain object for an object. A Content-Length the caller declared — in whatever spelling —
 // becomes one header with the exact length of what is written, or the receiver would wait for bytes that never come.
 //
-// WHY A REQUEST IS READ ONCE. lib/sdk-http-client.js serializes an object with JSON.stringify, which runs a `toJSON` — own, inherited, on a component or on the list — and every getter, and it turns an address that is an
+// WHY A REQUEST IS READ ONCE. host/sdk-http-client.js serializes an object with JSON.stringify, which runs a `toJSON` — own, inherited, on a component or on the list — and every getter, and it turns an address that is an
 // object into text each time it needs the text, so what a limit inspected can read as another request when the transport reads it again. The limit therefore reads every POST it sees while an edit is open ONCE — the address
 // as text, the body as the transport takes it: text as it is, bytes copied, anything else serialized as the transport would and read back as plain data — decides on that reading and sends THAT, in every branch: not only
 // the action it cuts but the request it lets through (another app's, another address's, a batch's). A limit that let those go on as the object it had read would be undone by one that says another app's request, or an empty
@@ -205,7 +205,7 @@ const decodeEscapes = (text) => text.replace(/(?:%[0-9a-f]{2})+/gi, (run) => {
   }
 });
 
-// A request body, READ ONCE as the transport takes it (lib/sdk-http-client.js `call` writes a text as it is and serializes everything else with JSON.stringify). This reading is what the limit decides on and what it sends, so
+// A request body, READ ONCE as the transport takes it (host/sdk-http-client.js `call` writes a text as it is and serializes everything else with JSON.stringify). This reading is what the limit decides on and what it sends, so
 // nothing in it can answer differently when the transport reads it again. `kind` says what the body was and `send` is what goes on in its place:
 //   none        `undefined` or `null`: no body                                  sent as it is
 //   text        a string, which cannot change                                    sent as it is
@@ -451,7 +451,7 @@ function makeAppComponentScope(ports) {
   return {
     // `client` as the SDK is given it: its own requests all go through, and its AddAppComponents for an app with an edit open is limited to what the edit owns. It is made by delegation — every
     // property is read from the client itself, and a method runs on it, so a client whose methods live on a prototype and keep state in `this` is wrapped as well as a plain object of closures
-    // (which is what lib/sdk-http-client.js makes), and a frozen one: the proxy's own target is empty, so no property of the client constrains it.
+    // (which is what host/sdk-http-client.js makes), and a frozen one: the proxy's own target is empty, so no property of the client constrains it.
     wrap(client) {
       if (!client || typeof client.post !== 'function') return client;
       // A POST — `post` with the object the SDK gives it, or `postRaw` with a body the transport does not touch — while some edit is open (`raw` says which). With no edit open nothing is read, below: the build owns

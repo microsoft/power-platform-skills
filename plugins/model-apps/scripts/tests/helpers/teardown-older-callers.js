@@ -113,7 +113,7 @@ const IMPORTED = {
     'gate-replay.test.js', 'schedule-replay-host.test.js', 'schedule-replay-pid.test.js', 'schedule-replay-witnesses.test.js',
   ],
   'helpers/op-closure.js': [
-    'helpers/als-census.js', 'helpers/op-closure-coverage.js', 'helpers/op-closure-preload.js',
+    'architecture-engine-layers.test.js', 'helpers/als-census.js', 'helpers/op-closure-coverage.js', 'helpers/op-closure-preload.js',
     'helpers/read-closure.js',
   ],
   'helpers/read-closure-driver.js': [

@@ -45,7 +45,7 @@
 //     tests/halt-retry-policy.test.js enumerates every halt in the sources and holds each to a table, so a halt added without a policy fails there.
 // An error that carries none of this — an SDK or transport error that reaches the build as it is — is read by the rule above, as it always was.
 // The platform's signature of a SQL deadlock victim, the one the HTTP client already sends requests again on (engine/transport/http-client.js): `Sql Number: 1205`.
-// Taken from the engine's policy itself, not its Node wrapper (lib/sdk-http-client.js): the policy reads nothing of a socket or a token, so neither is loaded for it. Its publish test reads a URL with the parser it is handed (the `url` port).
+// Taken from the engine's policy itself, not its Node wrapper (host/sdk-http-client.js): the policy reads nothing of a socket or a token, so neither is loaded for it. Its publish test reads a URL with the parser it is handed (the `url` port).
 const { SQL_DEADLOCK_VICTIM, HTTP_RETRY_AFTER, isPublishRequest } = require('./http-client.js');
 // The policies themselves are the engine's (an engine feature raises failures that carry one); this is the same frozen object.
 const { RETRY } = require('../support/retry.js');
@@ -64,14 +64,14 @@ const TRANSPORT_CODES = Object.freeze(new Set([
   'ECONNRESET', 'ETIMEDOUT', 'ESOCKETTIMEDOUT', 'ECONNABORTED', 'EPIPE', 'EAI_AGAIN',
   'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT', 'UND_ERR_SOCKET',
 ]));
-// What the plugin's own HTTP layer and Node say when a request is reset or times out (lib/dataverse-auth.js makeRequest, lib/sdk-http-client.js):
+// What the plugin's own HTTP layer and Node say when a request is reset or times out (host/dataverse-auth.js makeRequest, host/sdk-http-client.js):
 //   Request failed: read ECONNRESET          Request failed: connect ETIMEDOUT 10.0.0.1:443        Request timed out        socket hang up
 //   Connection closed before the response completed       Response aborted before it completed       Response failed before it completed: aborted
 //   Client network socket disconnected before secure TLS connection was established       (a reset in the middle of the TLS handshake)
-// The same list lib/sdk-http-client.js (TRANSIENT_TRANSPORT_FAILURE) sends a request again for — that file is copied into the pcf plugin, which has no policy, so the two are kept equal by a test
+// The same list host/sdk-http-client.js (TRANSIENT_TRANSPORT_FAILURE) sends a request again for — that file is copied into the pcf plugin, which has no policy, so the two are kept equal by a test
 // (tests/sdk-http-client.test.js): the build and the client call the same failures a blip, and a certificate that does not verify, a host that does not exist and a refused connection are neither's.
 const TRANSPORT_WORDS = /\b(?:ECONNRESET|ETIMEDOUT|ESOCKETTIMEDOUT|ECONNABORTED|EPIPE|EAI_AGAIN)\b|socket hang up|timed out|Connection closed before the response completed|Response (?:aborted|failed) before it completed|Client network socket disconnected before secure TLS connection was established/i;
-// What Node and OpenSSL say when a certificate does not verify (lib/sdk-http-client.js, CERTIFICATE_FAILURE, which this equals): a failure with no code is read for these before it is read for a reset, because the names a certificate carries
+// What Node and OpenSSL say when a certificate does not verify (host/sdk-http-client.js, CERTIFICATE_FAILURE, which this equals): a failure with no code is read for these before it is read for a reset, because the names a certificate carries
 // — and Node quotes — can be any text. Each phrase has a space or a slash in it, which no host name has.
 const CERTIFICATE_WORDS = new RegExp([
   'unable to verify the (?:first|leaf) certificate',
@@ -250,7 +250,7 @@ const TRANSIENT_SERVICE_CODES = Object.freeze(new Set([
 ]));
 
 // A SQL deadlock victim: SQL Server chose the request's transaction as the victim of a deadlock and rolled it back, so the idempotent build can run again — as it did when the build read the words of a failure, and as the HTTP
-// client and the SDK already send a request again where that is safe (lib/sdk-http-client.js). Deadlocks do happen under concurrent metadata work. Live-captured, an HTTP 500 whose body is
+// client and the SDK already send a request again where that is safe (host/sdk-http-client.js). Deadlocks do happen under concurrent metadata work. Live-captured, an HTTP 500 whose body is
 //   {"error":{"code":"0x80044150","message":" Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205"}}
 // which the SDK words as `HTTP 500 from <url>: Sql error: Generic SQL error. CRM ErrorCode: … Sql Number: 1205`. Two things make it one, and neither does alone:
 //   - the CODE is the generic SQL error's, `0x80044150`, read from the `error.code` of the body (serviceCodeOf), never from text. Every SQL failure carries it, so it says only that SQL failed;
@@ -461,7 +461,7 @@ function throttleAskOf(error) {
 // whose target the next run proves first (reconciledPublish, below) waits longer before the build runs again than the ordinary 3/6/12 s backoff (build-model-app.js, LOCK_WAITS_MS: #848). Each is documented at
 //   https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/web-service-error-codes
 const CUSTOMIZATION_LOCK_CODES = Object.freeze(new Set([
-  '0x80071151', // SolutionConcurrencyFailure — measured live as the answer to a publish the lock refused (lib/sdk-http-client.js, publishOnce)
+  '0x80071151', // SolutionConcurrencyFailure — measured live as the answer to a publish the lock refused (host/sdk-http-client.js, publishOnce)
   '0x80090412', // EntityCustomizationLockException
   '0x8004f061', '0x8004f062', '0x8004f063', '0x8004f064', '0x8004f067', // CustomizationLockEx_*
   '0x8004f077', // RACCannotAcquireCustomizationLock
@@ -481,7 +481,7 @@ function publishAnswerOf(error, url) {
 }
 
 // The publishes the longer wait is for: those whose target the build's next run proves by id before it is published again. A publish the lock refused is not shown to
-// have changed nothing (lib/sdk-http-client.js, publishOnce), and an import that held the lock may have replaced the target's saved layer, so a publish may follow the
+// have changed nothing (host/sdk-http-client.js, publishOnce), and an import that held the lock may have replaced the target's saved layer, so a publish may follow the
 // wait only when the next run has, by then, written the target again by id or read it by id and found it holding the content it is to publish. Only one kind is:
 //   - a web resource written and not confirmed — `WEB_RESOURCE_UNVERIFIED` with the resource's id (lib/sdk-build.js): the next run writes a spec web resource or the
 //     app icon again by id whatever was published, and only then publishes it (writeOwnedWebResource); it reads the page manifest's published copy (the recorded row,

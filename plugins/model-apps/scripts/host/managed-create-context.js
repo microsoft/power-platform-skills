@@ -9,7 +9,7 @@
 // the one it always was.
 const { readOnlyCapture } = require('./managed-bindings.js');
 const { withManagedCreateSetView } = require('./managed-create-transport.js');
-const { sealCheckedRun } = require('../lib/managed-checked-run.js');
+const { sealCheckedRun } = require('./managed-checked-run.js');
 const { CODES, classifyRecovery, acceptSaved, buildRowPlan, expectedOf, defaultApprovalToken, createManagedCreateContextKit } = require('../../engine/managed/managed-create-context.js');
 
 // Each is handed as an arrow over the function this module loaded: the kit's port set calls a port with the host object as its

@@ -3,7 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
 
-const { parseArgs, readJsonArg, label, requiredLevel } = require('../lib/dataverse-auth');
+const { parseArgs, readJsonArg, label, requiredLevel } = require('../host/dataverse-auth');
 
 test('parseArgs: positional only', () => {
   const { positional, flags } = parseArgs(['a', 'b', 'c']);
@@ -94,7 +94,7 @@ test('requiredLevel: respects argument', () => {
 });
 
 test('makeRequest preserves UTF-8 characters split across response chunks', async () => {
-  const { makeRequest } = require('../lib/dataverse-auth.js');
+  const { makeRequest } = require('../host/dataverse-auth.js');
   const body = JSON.stringify({ city: '東京', emoji: '😀', cafe: 'Café' });
   const bodyBytes = Buffer.from(body, 'utf8');
   const server = http.createServer((req, res) => {
@@ -128,7 +128,7 @@ test('makeRequest preserves UTF-8 characters split across response chunks', asyn
 // A file's content is bytes: a generative page's row, an image. Decoded as UTF-8, bytes that are not valid UTF-8 come back changed (each bad byte becomes
 // U+FFFD), so `binary` hands back the Buffer as it arrived — split across chunks or not — and a request body that is a Buffer goes out verbatim.
 test('makeRequest with `binary` returns the body as the bytes that arrived, never decoded; a Buffer body is sent as it is', async () => {
-  const { makeRequest } = require('../lib/dataverse-auth.js');
+  const { makeRequest } = require('../host/dataverse-auth.js');
   const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xff, 0xfe, 0x00, 0xc3, 0x28, 0xe2, 0x82]);
   let received = null;
   const server = http.createServer((req, res) => {
@@ -158,7 +158,7 @@ test('makeRequest with `binary` returns the body as the bytes that arrived, neve
 });
 
 test('makeRequest settles with an error when the connection closes mid-response', async () => {
-  const { makeRequest } = require('../lib/dataverse-auth.js');
+  const { makeRequest } = require('../host/dataverse-auth.js');
   // Headers and part of the body arrive, then the socket closes: no 'end', and the socket timeout
   // cannot fire on a closed socket. The promise must still settle through the { error } contract.
   const server = http.createServer((req, res) => {
@@ -183,7 +183,7 @@ test('makeRequest settles with an error when the connection closes mid-response'
 });
 
 test('makeRequest marks a timeout after the headers arrived as an incomplete response', async () => {
-  const { makeRequest } = require('../lib/dataverse-auth.js');
+  const { makeRequest } = require('../host/dataverse-auth.js');
   // The server answers, sends part of the body, then stalls. The request timeout fires on the
   // request, not the response, but the answer had arrived: a POST may already have been applied.
   const sockets = new Set();
@@ -206,7 +206,7 @@ test('makeRequest marks a timeout after the headers arrived as an incomplete res
 });
 
 test('makeRequest keeps a timeout with no answer as a plain request failure', async () => {
-  const { makeRequest } = require('../lib/dataverse-auth.js');
+  const { makeRequest } = require('../host/dataverse-auth.js');
   const sockets = new Set();
   const server = http.createServer(() => { /* never answers */ });
   server.on('connection', (s) => { sockets.add(s); s.on('close', () => sockets.delete(s)); });
@@ -222,9 +222,9 @@ test('makeRequest keeps a timeout with no answer as a plain request failure', as
 });
 
 // A request that fails comes with Node's own CODE beside the message. The message cannot say what the failure was — a certificate that does not verify quotes the host and the certificate's names, and a name can spell anything — so a
-// caller that decides whether the request is worth sending again (lib/sdk-http-client.js) reads the code. Only what Node raised for the request has one: the failures this module words itself have none.
+// caller that decides whether the request is worth sending again (host/sdk-http-client.js) reads the code. Only what Node raised for the request has one: the failures this module words itself have none.
 test('makeRequest reports Node\'s own error code beside the message of a request that failed — a refused connection, and a connection reset before any answer', async () => {
-  const { makeRequest } = require('../lib/dataverse-auth.js');
+  const { makeRequest } = require('../host/dataverse-auth.js');
   const probe = http.createServer();
   await new Promise((resolve) => probe.listen(0, '127.0.0.1', resolve));
   const { port: closedPort } = probe.address();
@@ -249,7 +249,7 @@ test('makeRequest reports Node\'s own error code beside the message of a request
 test('makeRequest reports the code of a certificate that does not verify — Node raises it for the request, whatever the message quotes', async (t) => {
   const https = require('node:https');
   const { EventEmitter } = require('node:events');
-  const { makeRequest } = require('../lib/dataverse-auth.js');
+  const { makeRequest } = require('../host/dataverse-auth.js');
   const failure = Object.assign(
     new Error("Hostname/IP does not match certificate's altnames: Host: contoso.crm.dynamics.com. is not in the cert's altnames: DNS:ECONNRESET.example.com"),
     { code: 'ERR_TLS_CERT_ALTNAME_INVALID' },
@@ -269,7 +269,7 @@ test('makeRequest reports the code of a certificate that does not verify — Nod
 });
 
 test('the failures makeRequest words itself — a connection closed mid-response — carry no code: they are read by their words', async () => {
-  const { makeRequest } = require('../lib/dataverse-auth.js');
+  const { makeRequest } = require('../host/dataverse-auth.js');
   const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': '100' });
     res.write('{"value":[');
@@ -287,7 +287,7 @@ test('the failures makeRequest words itself — a connection closed mid-response
 });
 
 test('dataverseRequest does not replay a POST whose response was cut off, but retries a GET', async () => {
-  const { dataverseRequest } = require('../lib/dataverse-auth.js');
+  const { dataverseRequest } = require('../host/dataverse-auth.js');
   const cut = (statusCode) => ({ error: 'Connection closed before the response completed', incompleteResponse: true, statusCode });
   let posts = 0;
   await assert.rejects(
@@ -310,12 +310,12 @@ test('dataverseRequest does not replay a POST whose response was cut off, but re
 // `dataverseRequest` hands back what the service answered — `{ status, data }` — and a caller that fails prints it (`ensureOk` quotes `data.error.message`; list-connections.js reads the connection
 // references with it, and prints what failed). An authorization layer, or a gateway, that rejects a token may repeat it — whole, or one part of it — in the body or in a header, and a transport failure's
 // text can repeat the request it was sending. So an answer that is not a success is handed back with the token taken out of it, and so is the text of a transport failure, by the scrubber the plugin's
-// Dataverse HttpClient uses (lib/sdk-http-client.js: one scrubber). A SUCCESS is the caller's data and is never touched, whatever it holds.
+// Dataverse HttpClient uses (host/sdk-http-client.js: one scrubber). A SUCCESS is the caller's data and is never touched, whatever it holds.
 const ECHOED = ['syntheticHeaderPartOfTheEchoedToken', 'syntheticPayloadPartOfTheEchoedToken', 'syntheticSignaturePartOfTheEchoedToken'].join('.');
 const ORG_URL = 'https://contoso.crm.dynamics.com';
 
 test('dataverseRequest takes the token out of the answer to a call that did not succeed — the body, whole or in a part, whatever its shape — and leaves the status and the typed code', async () => {
-  const { dataverseRequest, ensureOk } = require('../lib/dataverse-auth.js');
+  const { dataverseRequest, ensureOk } = require('../host/dataverse-auth.js');
   const [header, payload] = ECHOED.split('.');
   const answers = [
     [400, JSON.stringify({ error: { code: '0x80048d19', message: `Rejected bearer ${ECHOED}` } }), (res) => { assert.equal(res.data.error.message, 'Rejected bearer <token>'); assert.equal(res.data.error.code, '0x80048d19'); }],
@@ -335,7 +335,7 @@ test('dataverseRequest takes the token out of the answer to a call that did not 
 });
 
 test('dataverseRequest takes the token out of an answer\u2019s headers when it hands them back — and out of the answer to the request that was sent with the token a 401 replaced', async () => {
-  const { dataverseRequest } = require('../lib/dataverse-auth.js');
+  const { dataverseRequest } = require('../host/dataverse-auth.js');
   const refreshed = 'syntheticRefreshedTokenOfTheSecondRequest0123456789';
   const reads = [];
   const sent = [];
@@ -355,7 +355,7 @@ test('dataverseRequest takes the token out of an answer\u2019s headers when it h
 });
 
 test('dataverseRequest takes the token out of the text of a transport failure — a GET that never got an answer, and a POST whose answer was cut off', async () => {
-  const { dataverseRequest } = require('../lib/dataverse-auth.js');
+  const { dataverseRequest } = require('../host/dataverse-auth.js');
   await assert.rejects(
     dataverseRequest(ORG_URL, 'GET', 'WhoAmI', null, { getToken: () => ECHOED, request: async () => ({ error: `socket hang up while sending Authorization: Bearer ${ECHOED}` }) }),
     (error) => error.message === 'Request failed: socket hang up while sending Authorization: Bearer <token>',
@@ -367,7 +367,7 @@ test('dataverseRequest takes the token out of the text of a transport failure �
 });
 
 test('dataverseRequest never alters a success — its data and its headers come back exactly as they arrived, token text and all — and a value too short to be a token is never taken out of anything', async () => {
-  const { dataverseRequest } = require('../lib/dataverse-auth.js');
+  const { dataverseRequest } = require('../host/dataverse-auth.js');
   // A record whose field happens to hold the token, a text body, and a header that repeats it: successes are the caller's data.
   const record = JSON.stringify({ value: [{ name: ECHOED, note: ECHOED.split('.')[1] }] });
   const ok = await dataverseRequest(ORG_URL, 'GET', 'accounts', null, { includeHeaders: true, getToken: () => ECHOED, request: async () => ({ statusCode: 200, body: record, headers: { 'x-echo': ECHOED } }) });
@@ -381,7 +381,7 @@ test('dataverseRequest never alters a success — its data and its headers come 
 });
 
 test('getAuthToken reuses a non-empty token per normalized resource URL', () => {
-  const { getAuthToken } = require('../lib/dataverse-auth.js');
+  const { getAuthToken } = require('../host/dataverse-auth.js');
   const calls = [];
   const exec = (_file, args) => {
     calls.push(args[args.indexOf('--resource') + 1]);
@@ -400,7 +400,7 @@ test('getAuthToken reuses a non-empty token per normalized resource URL', () => 
 });
 
 test('peekAuthToken answers only what the memo holds, and never starts the Azure CLI', () => {
-  const { getAuthToken, peekAuthToken } = require('../lib/dataverse-auth.js');
+  const { getAuthToken, peekAuthToken } = require('../host/dataverse-auth.js');
   // A host no other test in this process reads, so the memo cannot already hold it.
   const env = 'https://contoso-peekprobe.crm.dynamics.com';
   const oldPath = process.env.PATH;
@@ -416,7 +416,7 @@ test('peekAuthToken answers only what the memo holds, and never starts the Azure
 });
 
 test('a fresh acquire bypasses the memo and replaces the token it holds', () => {
-  const { getAuthToken } = require('../lib/dataverse-auth.js');
+  const { getAuthToken } = require('../host/dataverse-auth.js');
   const tokens = ['OLD\n', 'NEW\n'];
   let calls = 0;
   const exec = () => tokens[Math.min(calls++, tokens.length - 1)];
@@ -435,7 +435,7 @@ test('a fresh acquire bypasses the memo and replaces the token it holds', () => 
   assert.equal(calls, 2);
 });
 test('getAuthToken does not cache a null token result', () => {
-  const { getAuthToken } = require('../lib/dataverse-auth.js');
+  const { getAuthToken } = require('../host/dataverse-auth.js');
   let calls = 0;
   const exec = () => {
     calls += 1;
@@ -456,7 +456,7 @@ test('getAuthToken does not cache a null token result', () => {
 test('getAuthTokenAsync is served from a memo that getAuthToken filled', async () => {
   // The other direction of sharing: check-auth warms the memo asynchronously, but a synchronous caller
   // may have filled it first, and the async path must then not start the CLI again.
-  const { getAuthToken, getAuthTokenAsync } = require('../lib/dataverse-auth.js');
+  const { getAuthToken, getAuthTokenAsync } = require('../host/dataverse-auth.js');
   let asyncCalls = 0;
   const exec = () => 'SYNC\n';
   const execFile = (_file, _args, _opts, cb) => { asyncCalls += 1; setImmediate(() => cb(null, 'ASYNC\n')); };
@@ -472,7 +472,7 @@ test('getAuthTokenAsync is served from a memo that getAuthToken filled', async (
   assert.equal(asyncCalls, 0);
 });
 test('getAuthTokenAsync shares the token memo with getAuthToken and honors fresh replacement', async () => {
-  const { getAuthToken, getAuthTokenAsync } = require('../lib/dataverse-auth.js');
+  const { getAuthToken, getAuthTokenAsync } = require('../host/dataverse-auth.js');
   const calls = [];
   const exec = (_file, args) => {
     calls.push(`sync:${args[args.indexOf('--resource') + 1]}`);
@@ -504,7 +504,7 @@ test('cancelling a getAuthTokenAsync read ends the child\'s whole process tree, 
   // Python process running after this one exits — the abort is handled here, through killProcessTree, and the signal is not
   // handed to the child's start. The cancellation must also not be recorded as the Azure CLI failing: a later reader of
   // tokenFailureKind would be told the CLI "failed" when it was simply told to stop.
-  const { getAuthTokenAsync, tokenFailureKind } = require('../lib/dataverse-auth.js');
+  const { getAuthTokenAsync, tokenFailureKind } = require('../host/dataverse-auth.js');
   const url = 'https://contoso-abort.crm.dynamics.com';
   const controller = new AbortController();
   const child = { pid: 4242 };
@@ -523,7 +523,7 @@ test('cancelling a getAuthTokenAsync read ends the child\'s whole process tree, 
 });
 
 test('a getAuthTokenAsync read that already finished is not ended by a later abort, and one cancelled before it starts runs nothing', async () => {
-  const { getAuthTokenAsync } = require('../lib/dataverse-auth.js');
+  const { getAuthTokenAsync } = require('../host/dataverse-auth.js');
   const controller = new AbortController();
   const killed = [];
   const execFile = (_file, _args, _options, cb) => { setImmediate(() => cb(null, 'TOKEN\n', '')); return { pid: 7 }; };
@@ -538,7 +538,7 @@ test('a getAuthTokenAsync read that already finished is not ended by a later abo
 });
 
 test('without a signal getAuthTokenAsync starts the CLI with exactly the options it always did, and a real failure is still remembered', async () => {
-  const { getAuthTokenAsync, tokenFailureKind } = require('../lib/dataverse-auth.js');
+  const { getAuthTokenAsync, tokenFailureKind } = require('../host/dataverse-auth.js');
   const url = 'https://contoso-plain.crm.dynamics.com';
   let seen;
   const execFile = (_file, _args, options, cb) => { seen = options; setImmediate(() => cb(Object.assign(new Error('boom'), { killed: true, signal: 'SIGTERM' }), '', '')); return {}; };
@@ -548,7 +548,7 @@ test('without a signal getAuthTokenAsync starts the CLI with exactly the options
 });
 
 test('dataverseRequest hands a 401 back without refreshing the token when refreshOn401 is false — the refresh is a synchronous CLI read', async () => {
-  const { dataverseRequest } = require('../lib/dataverse-auth.js');
+  const { dataverseRequest } = require('../host/dataverse-auth.js');
   const run = async (options) => {
     const tokenCalls = [];
     let sends = 0;
@@ -574,7 +574,7 @@ test('emitResult: partial-failure object writes JSON to stdout (not [object Obje
   // "[object Object]". Regression guard for the bulk-insert failure path.
   const { spawnSync } = require('node:child_process');
   const path = require('node:path');
-  const libPath = path.join(__dirname, '..', 'lib', 'dataverse-auth.js');
+  const libPath = path.join(__dirname, '..', 'host', 'dataverse-auth.js');
   const code = `
     const { emitResult } = require(${JSON.stringify(libPath)});
     emitResult(false, { ok: false, count: 0, ids: [], errors: [{ index: 0, status: 400, message: 'bad row' }] });
@@ -602,7 +602,7 @@ test('emitResult: partial-failure object writes JSON to stdout (not [object Obje
 //
 // The preflight names the identity that will actually supply the token, before any real work.
 
-const { preflightAuth } = require('../lib/dataverse-auth.js');
+const { preflightAuth } = require('../host/dataverse-auth.js');
 
 test('AB#6686427: preflight passes and reports the identity when WhoAmI succeeds', async () => {
   const r = await preflightAuth('https://contoso.crm.dynamics.com', {
@@ -641,7 +641,7 @@ test('preflight: identityOnSuccess:false skips the identity read on success but 
 test('dataverseRequest USES a preset token and skips the CLI entirely', async () => {
   // The receiving half of the preflight optimisation. Passing the token is pointless if this side
   // fetches its own anyway, and that is invisible from the caller.
-  const { dataverseRequest } = require('../lib/dataverse-auth.js');
+  const { dataverseRequest } = require('../host/dataverse-auth.js');
   let cliCalls = 0;
   let sentAuth;
   const res = await dataverseRequest('https://contoso.crm.dynamics.com', 'GET', 'WhoAmI', null, {
@@ -666,7 +666,7 @@ test('dataverseRequest USES a preset token and skips the CLI entirely', async ()
 
 
 test('dataverseRequest bypasses the token memo after a 401 before retrying', async () => {
-  const { dataverseRequest } = require('../lib/dataverse-auth.js');
+  const { dataverseRequest } = require('../host/dataverse-auth.js');
   const tokenCalls = [];
   const sent = [];
   const res = await dataverseRequest('https://contoso.crm.dynamics.com', 'GET', 'WhoAmI', null, {
@@ -746,7 +746,7 @@ test('emitResult prints a single error message instead of "unknown error(s)"', (
   // do>" } and no `errors` array. The old branch printed "Operation completed with unknown error(s)"
   // for every one of them — burying a message written specifically to tell the operator what to do,
   // under boilerplate that is also untrue: nothing completed, and it is not unknown.
-  const { emitResult } = require('../lib/dataverse-auth.js');
+  const { emitResult } = require('../host/dataverse-auth.js');
   const run = (payload) => {
     const out = [];
     const err = [];
@@ -915,7 +915,7 @@ test('AB#6686427: the happy path does not shell out to az for an identity nobody
 // token was refused, so the reader stops looking at Dataverse roles.
 
 test('AB#6686424: a terminal 401 names the identity whose token was refused', () => {
-  const { ensureOk } = require('../lib/dataverse-auth.js');
+  const { ensureOk } = require('../host/dataverse-auth.js');
   assert.throws(
     () => ensureOk({ status: 401, data: { error: { message: 'Unauthorized' } } }, 'read EntityDefinitions',
       { azIdentity: () => ({ user: 'other@fabrikam.onmicrosoft.com', tenantId: 'bbbb-tenant' }) }),
@@ -931,7 +931,7 @@ test('AB#6686424: a terminal 401 names the identity whose token was refused', ()
 test('AB#6686424: a NON-401 error is left exactly as it was', () => {
   // A 403 is a real privilege problem and a 400 is a bad request; attaching identity advice to
   // either would send the reader to `az login` for something az cannot fix.
-  const { ensureOk } = require('../lib/dataverse-auth.js');
+  const { ensureOk } = require('../host/dataverse-auth.js');
   for (const status of [400, 403, 404, 500]) {
     assert.throws(
       () => ensureOk({ status, data: { error: { message: 'boom' } } }, 'ctx', { azIdentity: () => ({ user: 'x', tenantId: 'y' }) }),
@@ -945,7 +945,7 @@ test('AB#6686424: a NON-401 error is left exactly as it was', () => {
 });
 
 test('AB#6686424: an unreadable identity still produces a useful 401, never a crash', () => {
-  const { ensureOk } = require('../lib/dataverse-auth.js');
+  const { ensureOk } = require('../host/dataverse-auth.js');
   assert.throws(
     () => ensureOk({ status: 401, data: {} }, 'ctx', { azIdentity: () => { throw new Error('az gone'); } }),
     (e) => {
@@ -957,7 +957,7 @@ test('AB#6686424: an unreadable identity still produces a useful 401, never a cr
 });
 
 test('AB#6686424: a 2xx is returned untouched (no identity read on the happy path)', () => {
-  const { ensureOk } = require('../lib/dataverse-auth.js');
+  const { ensureOk } = require('../host/dataverse-auth.js');
   let called = 0;
   const res = { status: 200, data: { ok: 1 } };
   assert.strictEqual(ensureOk(res, 'ctx', { azIdentity: () => { called++; return null; } }), res);
@@ -968,7 +968,7 @@ test('AB#6686424: a bodyless error does not print "null" as the server message',
   // Found by LIVE verification, not by the unit fixtures: a real Dataverse 401 often carries no body
   // at all, so `data` is null and the message read "HTTP 401 — null". Every unit fixture supplied a
   // message, so nothing caught it.
-  const { ensureOk } = require('../lib/dataverse-auth.js');
+  const { ensureOk } = require('../host/dataverse-auth.js');
   for (const [status, data] of [[401, null], [500, null], [404, undefined]]) {
     assert.throws(
       () => ensureOk({ status, data }, 'ctx', { azIdentity: () => null }),
@@ -985,7 +985,7 @@ test('AB#6686424: a bodyless error does not print "null" as the server message',
 // The origin is the `--resource` a token is requested for, the base of every request URL, and the
 // only place a token is sent. Anything else is refused before a process starts or a request is sent.
 test('dataverseOrigin accepts a Dataverse origin in any cloud and returns it canonically', () => {
-  const { dataverseOrigin } = require('../lib/dataverse-auth.js');
+  const { dataverseOrigin } = require('../host/dataverse-auth.js');
   for (const [input, expected] of [
     ['https://contoso.crm.dynamics.com', 'https://contoso.crm.dynamics.com'],
     ['https://Contoso.CRM.Dynamics.com/', 'https://contoso.crm.dynamics.com'],
@@ -1001,7 +1001,7 @@ test('dataverseOrigin accepts a Dataverse origin in any cloud and returns it can
 });
 
 test('dataverseOrigin refuses anything that is not exactly an https Dataverse origin', () => {
-  const { dataverseOrigin } = require('../lib/dataverse-auth.js');
+  const { dataverseOrigin } = require('../host/dataverse-auth.js');
   for (const input of [
     'http://contoso.crm.dynamics.com',
     'https://contoso.crm.dynamics.com/main.aspx',
@@ -1026,7 +1026,7 @@ test('dataverseOrigin refuses anything that is not exactly an https Dataverse or
 });
 
 test('a non-origin environment URL starts no Azure CLI process and sends no request', async () => {
-  const { getAuthToken, getAuthTokenAsync, dataverseRequest } = require('../lib/dataverse-auth.js');
+  const { getAuthToken, getAuthTokenAsync, dataverseRequest } = require('../host/dataverse-auth.js');
   let started = 0;
   const exec = () => { started += 1; return 'TOK\n'; };
   const execFile = (_f, _a, _o, cb) => { started += 1; cb(null, 'TOK\n'); };
@@ -1043,7 +1043,7 @@ test('a non-origin environment URL starts no Azure CLI process and sends no requ
 });
 
 test('dataverseRequest builds the request on the validated origin and requests the token for it', async () => {
-  const { dataverseRequest } = require('../lib/dataverse-auth.js');
+  const { dataverseRequest } = require('../host/dataverse-auth.js');
   let resource;
   let url;
   await dataverseRequest('https://Contoso.crm.dynamics.com/', 'GET', 'WhoAmI', null, {
@@ -1055,7 +1055,7 @@ test('dataverseRequest builds the request on the validated origin and requests t
 });
 
 test('a path that leaves the Web API root is refused before a token is read or a request sent', async () => {
-  const { dataverseRequest } = require('../lib/dataverse-auth.js');
+  const { dataverseRequest } = require('../host/dataverse-auth.js');
   // [path, where it resolves]. Each spelling reached an endpoint outside /api/data/v9.2/ on a live
   // environment with the released code. The client resolves the first seven itself; the server decodes
   // %2F / %5C and resolves the next three. The last one leaves the root as the client sends it, although
@@ -1094,7 +1094,7 @@ test('a path that leaves the Web API root is refused before a token is read or a
 });
 
 test('a path inside the Web API root is sent exactly as before', async () => {
-  const { dataverseRequest } = require('../lib/dataverse-auth.js');
+  const { dataverseRequest } = require('../host/dataverse-auth.js');
   const accepted = [
     'WhoAmI',
     "EntityDefinitions(LogicalName='account')/Attributes?$select=LogicalName",
@@ -1120,7 +1120,7 @@ test('a path inside the Web API root is sent exactly as before', async () => {
 });
 
 test('createAzHttpClient requests its token for the validated origin, never the text it was given', async () => {
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
   assert.throws(() => createAzHttpClient('https://contoso.crm.dynamics.com/&whoami', { getToken: () => 'TOK' }), /Invalid Dataverse org URL/);
   let resource;
   const http = createAzHttpClient('https://CONTOSO.crm.dynamics.com/', {
@@ -1132,7 +1132,7 @@ test('createAzHttpClient requests its token for the validated origin, never the 
 });
 
 test('azIdentity reads the identity through the process runner seam', () => {
-  const { azIdentity } = require('../lib/dataverse-auth.js');
+  const { azIdentity } = require('../host/dataverse-auth.js');
   const seen = [];
   const id = azIdentity({ exec: (cmd, args) => { seen.push([cmd, ...args].join(' ')); return '{"user":"maker@contoso.com","tenantId":"t"}'; } });
   assert.deepEqual(id, { user: 'maker@contoso.com', tenantId: 't' });
@@ -1189,7 +1189,7 @@ test('aborting a real getAuthTokenAsync read ends the program the az shim starte
     const url = 'https://contoso.crm.dynamics.com';
     const driver = `
       const fs = require('fs');
-      const { getAuthTokenAsync, tokenFailureKind } = require(${JSON.stringify(path.join(__dirname, '..', 'lib', 'dataverse-auth.js'))});
+      const { getAuthTokenAsync, tokenFailureKind } = require(${JSON.stringify(path.join(__dirname, '..', 'host', 'dataverse-auth.js'))});
       (async () => {
         const controller = new AbortController();
         const read = getAuthTokenAsync(${JSON.stringify(url)}, { signal: controller.signal });
@@ -1223,7 +1223,7 @@ test('aborting a real getAuthTokenAsync read ends the program the az shim starte
 test('emitResult with `ascii` writes every character above U+007E as a \\uXXXX escape, in either outcome, and leaves stderr as written', () => {
   const { spawnSync } = require('node:child_process');
   const path = require('node:path');
-  const libPath = path.join(__dirname, '..', 'lib', 'dataverse-auth.js');
+  const libPath = path.join(__dirname, '..', 'host', 'dataverse-auth.js');
   // An em dash and an accented letter (BMP), an emoji (a surrogate pair, as JSON writes a character outside the BMP),
   // DEL, and the characters JSON.stringify already escapes.
   const message = 'Norwegian Bokm\u00e5l \u2014 \ud83d\ude00 \u007f "quoted" \\ back\nline';
@@ -1245,7 +1245,7 @@ test('emitResult with `ascii` writes every character above U+007E as a \\uXXXX e
 test('emitResult without `ascii` still writes the raw text: no other script\u2019s output changes', () => {
   const { spawnSync } = require('node:child_process');
   const path = require('node:path');
-  const libPath = path.join(__dirname, '..', 'lib', 'dataverse-auth.js');
+  const libPath = path.join(__dirname, '..', 'host', 'dataverse-auth.js');
   const code = `
     const { emitResult } = require(${JSON.stringify(libPath)});
     emitResult(true, { s: '1025 ar-SA \\u2014 RTL: Yes' });

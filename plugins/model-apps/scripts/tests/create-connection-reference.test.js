@@ -30,8 +30,8 @@ const json = (statusCode, body) => ({ statusCode, headers: { 'content-type': 'ap
 
 function harness({ org = createConfigOrg({ solution: { uniqueName: 'ContosoSol', version: '1.0.0.0', prefix: 'contoso' } }), answer } = {}) {
   const emitted = [];
-  const realAuth = require('../lib/dataverse-auth.js');
-  const realHttp = require('../lib/sdk-http-client.js');
+  const realAuth = require('../host/dataverse-auth.js');
+  const realHttp = require('../host/sdk-http-client.js');
   const authStub = {
     ...realAuth,
     dataverseRequest: async () => { throw new Error('the CLI must not send a raw Dataverse request'); },
@@ -48,7 +48,7 @@ function harness({ org = createConfigOrg({ solution: { uniqueName: 'ContosoSol',
     createAzHttpClient: (env, deps = {}) => realHttp.createAzHttpClient(org.origin, { ...deps, getToken: () => 'test-token-0123456789abcdef', request, sleep: async () => {} }),
   };
   const run = async (...argv) => {
-    const cli = loadCli(scriptPath, { requires: { './lib/dataverse-auth.js': authStub, './lib/sdk-http-client.js': httpStub }, argv: [org.origin, ...argv] });
+    const cli = loadCli(scriptPath, { requires: { './host/dataverse-auth.js': authStub, './host/sdk-http-client.js': httpStub }, argv: [org.origin, ...argv] });
     const mark = org.requests.length;
     const before = emitted.length;
     try {
@@ -197,7 +197,7 @@ test('a lookup that cannot be read sends nothing, and says an earlier write may 
 
 test('a lookup stopped at an id it could not read names that id, and sends nothing', async () => {
   const { createConnectionReference } = require('../create-connection-reference.js');
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
   const { configurationSendOnce } = require('../host/configuration-transport.js');
   const { createPassthroughCreates } = require('../host/creates-passthrough.js');
   const org = createConfigOrg();
@@ -218,7 +218,7 @@ test('a lookup stopped at an id it could not read names that id, and sends nothi
 // same command lands on the same row. These tests pin the consuming side only.
 function fenceRun(org) {
   const { createConnectionReference } = require('../create-connection-reference.js');
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
   const { configurationSendOnce } = require('../host/configuration-transport.js');
   const { createFakeFence, readFromOrg } = require('./helpers/stable-create-port.js');
   return async (args, request = org.request) => {
@@ -284,7 +284,7 @@ test('with injected stable-id functions, a reference another tool made under its
   const org = createConfigOrg({ solution: { uniqueName: 'ContosoSol', version: '1.0.0.0', prefix: 'contoso' } });
   // Made on the plain path (the CLI's default, the maker portal, an earlier version): a fresh id, not the planned one.
   const { createConnectionReference } = require('../create-connection-reference.js');
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
   const { configurationSendOnce } = require('../host/configuration-transport.js');
   const plainClient = createAzHttpClient(org.origin, { getToken: () => 'test-token-0123456789abcdef', request: org.request, sleep: async () => {}, sendOnce: configurationSendOnce });
   const made = await createConnectionReference({ env: org.origin, logicalName: 'new_sp', connectorId: SP }, plainClient, { fence: null });
@@ -327,7 +327,7 @@ test('the CLI loads no stable-id module: a create, then the same command again, 
 
 test('on the plain create path a create the server never saved is sent again under a new id: the rerun still makes one row', async () => {
   const { createConnectionReference } = require('../create-connection-reference.js');
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
   const { configurationSendOnce } = require('../host/configuration-transport.js');
   const org = createConfigOrg({ solution: { uniqueName: 'ContosoSol', version: '1.0.0.0', prefix: 'contoso' } });
   // The first create is answered 503 and never reaches the org; every create body is kept to compare the ids.

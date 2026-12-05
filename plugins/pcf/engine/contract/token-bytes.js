@@ -1,5 +1,5 @@
 'use strict';
-// Bytes with a token's needles masked, for the redaction rule of lib/output-redaction.js: the needles as UTF-8, read literally (bytes
+// Bytes with a token's needles masked, for the redaction rule of host/output-redaction.js: the needles as UTF-8, read literally (bytes
 // are not a text a formatter made), with the text rule's failure tables and its reading of an escape cut at the edge of a write
 // (contract/output-redaction.js). Nothing of Node: the masked copy is a plain Uint8Array, which the Node binding hands back as a Buffer.
 const { MIN_TOKEN_PART_LENGTH } = require('../support/token-scrub.js');

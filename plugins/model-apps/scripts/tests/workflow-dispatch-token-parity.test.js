@@ -25,7 +25,7 @@ const { CODES, MAX_BYTES } = require('../host/managed-bindings.js');
 const { uuidV4FromBytes } = require('../../engine/ports/entropy.js');
 const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { createAttemptSendObserver } = require('../host/managed-feature-contract.js');
-const { createDeferredWorkflowGate } = require('../lib/deferred-workflow-gate.js');
+const { createDeferredWorkflowGate } = require('../host/deferred-workflow-gate.js');
 const { runSdkBuild, openBuildBindingGroups, createEngineEntry } = require('../host/sdk-build.js');
 const { configuration, leaseCreates } = require('./helpers/plain-configuration-lease.js');
 

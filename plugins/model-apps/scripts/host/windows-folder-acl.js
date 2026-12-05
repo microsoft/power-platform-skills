@@ -42,7 +42,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawnResultSync, withPathFirst, windowsCmd } = require('../lib/process-runner.js');
+const { spawnResultSync, withPathFirst, windowsCmd } = require('./process-runner.js');
 
 // Access rights (https://learn.microsoft.com/windows/win32/fileio/file-security-and-access-rights): on a FOLDER, FILE_ADD_FILE (0x2) adds a file and FILE_ADD_SUBDIRECTORY (0x4) a folder,
 // FILE_WRITE_EA (0x10) and FILE_WRITE_ATTRIBUTES (0x100) change what is recorded about the folder (and, inherited, about everything in it), FILE_DELETE_CHILD (0x40) removes what is
@@ -191,7 +191,7 @@ function savedDacl(buffer) {
   return null;
 }
 
-// The programs of Windows this module starts, and how. icacls and whoami live in System32, beside cmd.exe, and are looked up with that folder FIRST on PATH, as lib/process-runner.js looks
+// The programs of Windows this module starts, and how. icacls and whoami live in System32, beside cmd.exe, and are looked up with that folder FIRST on PATH, as host/process-runner.js looks
 // up taskkill: a PATH without it (a service, a stripped-down shell) would find nothing, and an earlier folder that the user can write to could stand in for the program — and be believed about
 // who may write to a folder. PowerShell is in a folder of its own below System32.
 function tools(deps) {

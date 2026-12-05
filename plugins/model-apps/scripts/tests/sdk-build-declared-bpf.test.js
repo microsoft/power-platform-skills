@@ -1,7 +1,7 @@
 'use strict';
 // Declared business process flows (businessProcessFlows[].reconcile: "declared") wired into the build: the spec gate, the
 // business-process-flows phase's dispatch to the managed flow helper (host/bpf-settlement.js settleDeclaredBpf), the halt it is
-// given, the workflow effect gate the build binds to its store (lib/deferred-workflow-gate.js), the backing table it hands to the
+// given, the workflow effect gate the build binds to its store (host/deferred-workflow-gate.js), the backing table it hands to the
 // role grants, and a stored attempt whose declaration left the spec. Everything runs through the real engine
 // (host/sdk-build.js runSdkBuild), the real vendored SDK and the plugin's real client over an in-memory workflow table
 // (helpers/workflow-wire.js) that enforces If-Match, with the CLI's transport shape: the publication barrier with the send
@@ -22,7 +22,7 @@ const { withRoles, CHILD_BU, ORG_OWNED } = require('./helpers/role-wire.js');
 const { openManagedBindings, attemptProvenUnsent } = require('../host/managed-bindings.js');
 const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { createAttemptSendObserver } = require('../host/managed-feature-contract.js');
-const { createDeferredWorkflowGate } = require('../lib/deferred-workflow-gate.js');
+const { createDeferredWorkflowGate } = require('../host/deferred-workflow-gate.js');
 const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
 const { RETRY } = require('../host/retry-policy.js');
 const { createWorkflowWire, ORIGIN } = require('./helpers/workflow-wire.js');
@@ -262,7 +262,7 @@ test('a declared flow whose identity read meets the lag of a table this invocati
 // a lag on the flow's identity read is read again in place within the build's one retry allowance, and once that is spent the build stops
 // with the service's own answer in the words the CLI prints (dataverse-auth.js emitResult: redactOutput(err.message)), not only in its cause chain.
 test('a declared flow\'s identity read on a table this invocation created is read again in place; past the build\'s retries the printed stop quotes the service\'s answer (#796)', async () => {
-  const { redactOutput } = require('../lib/output-redaction.js');
+  const { redactOutput } = require('../host/output-redaction.js');
   const MESSAGE = "The entity with a name = 'new_ticket' with namemapping = 'Logical' was not found in the MetadataCache.LazyDynamicMetadataCache with version 1 and timestamp 1";
   const nameRead = (e) => e.method === 'GET' && e.path === 'workflows';
   await withBpf(true, async () => {

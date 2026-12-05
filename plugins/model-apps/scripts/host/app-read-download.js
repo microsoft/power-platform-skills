@@ -54,9 +54,9 @@ const { SOCKET_READING, vendoredSdk, commandTokens, hostPorts, localInvocation }
 const { createNodeSources } = require('./node/sources.js');
 const { createNodeStaging } = require('./node/staging.js');
 const { commandSignIn } = require('./node/engine-node-tokens.js');
-const { dataverseOrigin } = require('../lib/dataverse-auth.js');
+const { dataverseOrigin } = require('./dataverse-auth.js');
 const { writeBaseline } = require('./deployed-baseline.js');
-const { makeWritesBlocking } = require('../lib/output-redaction.js');
+const { makeWritesBlocking } = require('./output-redaction.js');
 const { enginePluginVersion, ownVersionWords, validateAppSpec } = require('./app-spec.js');
 const { restoreManagedForms } = require('./declared-form-io.js');
 const { restoreManagedDashboards } = require('./declared-dashboard-io.js');
@@ -563,7 +563,7 @@ async function engineRoutePrior(deps, outDir, io, { managed = false } = {}) {
 }
 
 /**
- * The download's sign-in check (lib/dataverse-auth.js preflightAuth, a WhoAmI), answering `{ auth, source }`. On the engine route over
+ * The download's sign-in check (host/dataverse-auth.js preflightAuth, a WhoAmI), answering `{ auth, source }`. On the engine route over
  * the Node socket the check reads its token, and the fresh one a 401 asks for, through the command's token source (commandSignIn), made
  * here so the check's token is the command's first and pins the principal every run then signs as: the Azure CLI handing out another
  * account's token on that 401 stops the command here, with nothing more sent — where the check used to accept that token and the
@@ -577,7 +577,7 @@ async function signInCheck({ io, env, transport, engineRoute }) {
   return { auth: changed ? { ok: false, code: 'IDENTITY_CHANGED', error: changed } : auth, source: signIn.source };
 }
 
-/** The engine route's end: read (readForDownload), then the run's last writes, the result and the exit, with no turn of the event loop between them (lib/output-redaction.js). */
+/** The engine route's end: read (readForDownload), then the run's last writes, the result and the exit, with no turn of the event loop between them (host/output-redaction.js). */
 async function downloadThroughEngine({ io, ...read }) {
   const answered = await readForDownload({ ...read, stderr: io.stderr });
   makeWritesBlocking(process.stdout, io.stderr);

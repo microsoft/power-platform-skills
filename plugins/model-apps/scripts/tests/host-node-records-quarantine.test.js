@@ -282,7 +282,7 @@ test('MIXED a quarantine made in one process is read back after a restart by the
 
 // Last in this file: noting a token changes what this process masks from then on.
 test('BYTES the archive keeps the original\'s bytes verbatim, a token this process obtained included; an exclusive create of another record that masking would change is refused', async () => {
-  const { noteToken } = require('../lib/output-redaction.js');
+  const { noteToken } = require('../host/output-redaction.js');
   const token = `eyJ${'q'.repeat(40)}.eyJ${'r'.repeat(40)}.${'s'.repeat(43)}`;
   noteToken(token);
   const holding = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(token, 'utf8'), Buffer.from([0x80])]);

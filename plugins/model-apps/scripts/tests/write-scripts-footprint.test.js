@@ -54,7 +54,7 @@ if (process.env.FOOTPRINT_REFERENCE) {
   // A run over an in-process fake (a preload that swaps the az-token client's transport) sends no https request: its first request is
   // the first call on the client the plugin made.
   if (process.env.FOOTPRINT_AT_CLIENT) {
-    const http = require(path.join(PLUGIN, 'scripts', 'lib', 'sdk-http-client.js'));
+    const http = require(path.join(PLUGIN, 'scripts', 'host', 'sdk-http-client.js'));
     const create = http.createAzHttpClient;
     http.createAzHttpClient = (...args) => {
       const client = create(...args);

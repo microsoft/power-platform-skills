@@ -9,7 +9,7 @@ const {
   currentAppLayer, currentLayerRow, savedPageRows, tableRefs, tableComponentIds, pinAppTables, resolveMainForms,
   readMainFormMembership, appEntityComponentsFor, collectionRows, readAppComponentInventory,
 } = require('../../engine/managed/app-components.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
 const { createFakeAppsOrg } = require('./helpers/fake-apps-org.js');
 

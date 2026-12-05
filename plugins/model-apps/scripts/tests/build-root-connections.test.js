@@ -11,7 +11,7 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const https = require('node:https');
-const auth = require('../lib/dataverse-auth.js');
+const auth = require('../host/dataverse-auth.js');
 const { sdkFirst, connectivity } = require('../host/sdk-first.js');
 const { connectionRowFromSdk } = require('../list-connections.js');
 const { createPowerAppsServiceClient } = require('../host/power-apps-service-client.js');

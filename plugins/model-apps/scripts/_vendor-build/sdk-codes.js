@@ -286,7 +286,7 @@ if (require.main === module) {
   const tableFile = arg('--table');
   const catalogDir = arg('--catalog');
   if (!tableFile || !catalogDir || (check && (!arg('--sdk') || !arg('--commit')))) {
-    require('../lib/output-redaction.js').makeWritesBlocking(process.stderr);
+    require('../host/output-redaction.js').makeWritesBlocking(process.stderr);
     console.error('Usage: node sdk-codes.js --table <the SDK\'s generated safe-error table .ts> --catalog <its error catalog folder> [--pin <pinned-table.json>]');
     console.error('   or: node sdk-codes.js --check --sdk <checkout> --commit <commit> --table <path in the checkout> --catalog <path in the checkout> [--codes <code-table.json>]');
     process.exit(2);
@@ -301,7 +301,7 @@ if (require.main === module) {
     const { pathInside, materialise } = require('./sdk-at-commit.js');
     for (const p of [tableFile, catalogDir]) {
       if (pathInside(root, p) === null) {
-        require('../lib/output-redaction.js').makeWritesBlocking(process.stderr);
+        require('../host/output-redaction.js').makeWritesBlocking(process.stderr);
         console.error(`REFUSING: with --check, ${p} must be a path in the checkout.`);
         process.exit(2);
       }

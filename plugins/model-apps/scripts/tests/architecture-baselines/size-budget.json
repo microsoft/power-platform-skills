@@ -33,11 +33,11 @@
       "engine/transport/http-client.js": 1070,
       "engine/transport/run-transport.js": 631,
       "scripts/host/apply-snapshot-store.js": 773,
+      "scripts/host/dataverse-auth.js": 911,
       "scripts/host/node/http.js": 636,
       "scripts/host/node/records.js": 619,
       "scripts/host/safe-fs.js": 621,
-      "scripts/host/temp-workspace.js": 968,
-      "scripts/lib/dataverse-auth.js": 911
+      "scripts/host/temp-workspace.js": 968
     }
   }
 }

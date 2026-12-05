@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=root kind=transition
-// The Azure CLI token helper (lib/dataverse-auth.js getAuthTokenAsync / getPowerAppsTokenAsync) lives and dies with the call that started
+// The Azure CLI token helper (host/dataverse-auth.js getAuthTokenAsync / getPowerAppsTokenAsync) lives and dies with the call that started
 // it, on both routes of a build: the engine route reads the Power Apps token at its first compat GET (host/build-write-parts.js), the
 // older apply route in the connectivity preflight before an SDK is made (host/sdk-first.js powerAppsPreflight).
 //
@@ -10,7 +10,7 @@
 // the output pipe, then answers after `hold` ms. Every check of "gone" is by the pids the stand-in recorded; nothing is ever looked up
 // or ended by its name, and each launch runs with a temp folder of its own.
 //
-// The Power Apps token memo of lib/dataverse-auth.js is the process's and has no reset, so the tests run in order: the ones that must
+// The Power Apps token memo of host/dataverse-auth.js is the process's and has no reset, so the tests run in order: the ones that must
 // find it cold first, the one that warms it last. Each Dataverse read uses an org of its own, so its memo is its own.
 
 const test = require('node:test');
@@ -19,8 +19,8 @@ const https = require('node:https');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const auth = require('../lib/dataverse-auth.js');
-const outputRedaction = require('../lib/output-redaction.js');
+const auth = require('../host/dataverse-auth.js');
+const outputRedaction = require('../host/output-redaction.js');
 const { sdkFirst, connectivity, powerAppsPreflight } = require('../host/sdk-first.js');
 const { createBuildWriteRoot } = require('../../engine/gates/write-root.js');
 const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
@@ -243,8 +243,8 @@ test('an answer that comes after the read was cancelled is not kept: no memo, no
   assert.equal(outputRedaction.obtainedTokens().includes(late), false);
 });
 
-// The Dataverse token of a build is read SYNCHRONOUSLY (lib/dataverse-auth.js getAuthToken): the engine route's dataverse source and the
-// older apply route's HTTP client (lib/sdk-http-client.js) both take it at their first request, and again after a 401. Such a read
+// The Dataverse token of a build is read SYNCHRONOUSLY (host/dataverse-auth.js getAuthToken): the engine route's dataverse source and the
+// older apply route's HTTP client (host/sdk-http-client.js) both take it at their first request, and again after a 401. Such a read
 // blocks the loop, so the tree must be gone by the time the read returns — there is no later moment for this process to end it in.
 async function syncTimeout(t, read) {
   const fake = fakeCli(t);
@@ -275,7 +275,7 @@ test('engine route: a Dataverse token read that runs out of time ends the Azure 
 });
 
 test('older apply route: the HTTP client\'s timed-out Dataverse token read ends the Azure CLI tree before the request is refused, and sends nothing', async (t) => {
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
   const org = 'https://contoso-lifetime-sync-apply.crm.dynamics.com';
   let sent = 0;
   const client = createAzHttpClient(org, { request: async () => { sent += 1; return { status: 200, headers: {}, body: '{}' }; }, sleep: async () => {} });

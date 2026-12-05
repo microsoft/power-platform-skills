@@ -9,7 +9,7 @@
 // The file is rewritten with the fake's rows as the process exits, so the next verb's child sees what this one wrote.
 const fs = require('node:fs');
 const path = require('node:path');
-const client = require(path.resolve(__dirname, '..', '..', 'lib', 'sdk-http-client.js'));
+const client = require(path.resolve(__dirname, '..', '..', 'host', 'sdk-http-client.js'));
 const { createDataFixOrg } = require('./data-fix-org.js');
 
 const file = process.env.FAKE_DATA_FIX_ORG;

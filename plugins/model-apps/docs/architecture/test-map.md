@@ -11,7 +11,7 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-689 stamped files; 488 older files carry no stamp yet.
+690 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
@@ -22,7 +22,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 | engine-core | 66 | 10 | 4 | 1 | 8 | 89 |
 | features | 28 | 5 | 0 | 7 | 2 | 42 |
 | gates | 20 | 3 | 1 | 5 | 9 | 38 |
-| genpage | 19 | 3 | 0 | 5 | 0 | 27 |
+| genpage | 19 | 3 | 0 | 6 | 0 | 28 |
 | hosts | 57 | 2 | 6 | 3 | 12 | 80 |
 | support | 21 | 4 | 2 | 0 | 3 | 30 |
 | teardown | 18 | 7 | 5 | 2 | 4 | 36 |
@@ -623,6 +623,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/genpage-sdk-goldens.test.js`
   - pin
     - `scripts/tests/pages-create-source-scan.test.js`
+    - `scripts/tests/prepare-genpage-pin.test.js`
 - root
   - behaviour
     - `scripts/tests/command-state-run-refusals.test.js`

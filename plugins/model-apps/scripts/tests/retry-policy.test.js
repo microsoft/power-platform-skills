@@ -116,7 +116,7 @@ test('judgeFailure: a timeout or a reset of the transport is transient; a transp
   assert.strictEqual(isTransientHalt(connectionError(500, 'the request timed out')), false);
 });
 
-// The HTTP client puts Node's own `code` on the error it throws for a request that failed (lib/sdk-http-client.js), and the SDK keeps that error as the cause of its ConnectionError of status 0 (DataverseClient.send). A certificate that
+// The HTTP client puts Node's own `code` on the error it throws for a request that failed (host/sdk-http-client.js), and the SDK keeps that error as the cause of its ConnectionError of status 0 (DataverseClient.send). A certificate that
 // does not verify quotes the host and the certificate's names — a name can spell anything, a transport code included — so the words beside a code are not read: the code decides, and the words only when the error carries none.
 test('judgeFailure: a failure of the transport is decided by Node\'s own code when the error the transport raised carries one — and by its words, a certificate\'s own phrases first, when it carries none', () => {
   const SAN = "Hostname/IP does not match certificate's altnames: Host: contoso.crm.dynamics.com. is not in the cert's altnames: DNS:ECONNRESET.example.com";
@@ -597,7 +597,7 @@ test('throttleAskOf: what a throttled failure asks of the next send — the long
 // when the answer is a 429, its code is one the platform gives the lock, the request was a publish, and that publish is one whose target the next run proves by id first
 // (a web resource written and not confirmed) — not a generative page saved and not published, whose next run does not compare the compiled runtime it publishes.
 test('a publish the lock refused: the client records the Retry-After the answer gave, invisibly, and the rule finds the refusal only for a 429 with a lock code to a publish the next run proves by id', async () => {
-  const { createAzHttpClient, HTTP_RETRY_AFTER } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient, HTTP_RETRY_AFTER } = require('../host/sdk-http-client.js');
   const { publishLockRefusalOf } = require('../host/retry-policy.js');
   const LOCKED = { error: { code: '0x80071151', message: 'Cannot start the requested operation [Publish] because there is another [Import] running at this moment.' } };
   const answers = [];

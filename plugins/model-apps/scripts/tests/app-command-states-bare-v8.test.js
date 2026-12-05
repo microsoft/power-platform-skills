@@ -8,7 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { registeredEngine } = require('../../engine/tests/helpers/registered-engine.js');
 const { engineRealm } = require('../../engine/tests/helpers/strict-sdk-realms.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 
 const { engineDir } = registeredEngine();
 

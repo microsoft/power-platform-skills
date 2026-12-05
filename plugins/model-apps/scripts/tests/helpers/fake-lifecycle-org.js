@@ -1560,7 +1560,7 @@ function createLifecycleOrg(options = {}) {
   }
 
   // ---------------------------------------------------------------------------------------------------------------------------
-  // The transport: `request({ url, method, headers, body })` -> `{ statusCode, headers, body }`, as lib/dataverse-auth.js makeRequest.
+  // The transport: `request({ url, method, headers, body })` -> `{ statusCode, headers, body }`, as host/dataverse-auth.js makeRequest.
   async function request({ url, method, headers, body }) {
     const parsed = new URL(url);
     if (parsed.origin !== origin) throw new Error(`fake-lifecycle-org: a request to another origin: ${url}`);

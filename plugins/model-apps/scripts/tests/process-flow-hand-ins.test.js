@@ -85,7 +85,7 @@ test('one refusal names every missing member, each member is read once, and the 
   const V = require('../../engine/tests/helpers/process-flow-vectors.js');
   const answers = await V.handInAnswers({
     createWorkflowDrive, createRuleSettlement, createBpfSettlement,
-    contract: require('../host/managed-feature-contract.js'), workflowEffect: require('../host/workflow-effect-context.js'), url: { parse: require('../lib/contract-host.js').parseUrlFacts },
+    contract: require('../host/managed-feature-contract.js'), workflowEffect: require('../host/workflow-effect-context.js'), url: { parse: require('../host/contract-host.js').parseUrlFacts },
   });
   const refused = (where, ports) => ({ name: 'TypeError', code: 'PORT_MISSING', ports, message: `${where}: the host must supply ${ports.join(', ')}` });
   assert.deepEqual(answers, {

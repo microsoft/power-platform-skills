@@ -1,5 +1,5 @@
 'use strict';
-// A test double put on a shared global (Node's global agent's createConnection, an export of lib/dataverse-auth.js) for as long as one
+// A test double put on a shared global (Node's global agent's createConnection, an export of host/dataverse-auth.js) for as long as one
 // scope is open. Scopes can overlap — a run left pending beside another, a build route beside an engine answer — and end in either order,
 // so a plain save-and-put-back is wrong both ways: the first to end would put back the original under a scope still open (its guard
 // gone, a send let through to the network), and the last to end would put back a double that has already ended.

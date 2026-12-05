@@ -150,9 +150,9 @@ test('the request recorder records a request once when the transport reaches mak
   const log = path.join(work, 'log.json');
   const script = [
     "const path = require('node:path');",
-    `const LIB = ${JSON.stringify(path.resolve(__dirname, '..', 'lib'))};`,
-    "const auth = require(path.join(LIB, 'dataverse-auth.js'));",
-    "const client = require(path.join(LIB, 'sdk-http-client.js'));",
+    `const HOST = ${JSON.stringify(path.resolve(__dirname, '..', 'host'))};`,
+    "const auth = require(path.join(HOST, 'dataverse-auth.js'));",
+    "const client = require(path.join(HOST, 'sdk-http-client.js'));",
     "const viaAuth = async (req) => { await new Promise((r) => setTimeout(r, 5)); await auth.makeRequest(req); return { statusCode: 200, headers: {}, body: '{}' }; };",
     "const http = client.createAzHttpClient('https://contoso.crm.dynamics.com', { request: viaAuth, getToken: () => 't' });",
     "(async () => { await http.get('https://contoso.crm.dynamics.com/api/data/v9.2/accounts'); await auth.dataverseRequest('https://contoso.crm.dynamics.com', 'GET', 'contacts'); })();",
@@ -172,9 +172,9 @@ test('the request recorder at the socket records a request sent from inside anot
   const log = path.join(work, 'log.json');
   const script = [
     "const path = require('node:path');",
-    `const LIB = ${JSON.stringify(path.resolve(__dirname, '..', 'lib'))};`,
-    "const auth = require(path.join(LIB, 'dataverse-auth.js'));",
-    "const client = require(path.join(LIB, 'sdk-http-client.js'));",
+    `const HOST = ${JSON.stringify(path.resolve(__dirname, '..', 'host'))};`,
+    "const auth = require(path.join(HOST, 'dataverse-auth.js'));",
+    "const client = require(path.join(HOST, 'sdk-http-client.js'));",
     "const job = { method: 'GET', url: 'https://contoso.crm.dynamics.com/api/data/v9.2/asyncoperations(1)', headers: {} };",
     "const withRead = async (req) => { await auth.makeRequest(req); await auth.makeRequest(job); return { statusCode: 200, headers: {}, body: '{}' }; };",
     "const http = client.createAzHttpClient('https://contoso.crm.dynamics.com', { request: withRead, getToken: () => 't' });",

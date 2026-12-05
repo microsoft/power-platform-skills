@@ -1,6 +1,6 @@
 'use strict'; // @test area=build layer=entry kind=transition
 // What the build command does today, on the route it runs on, when the two reads it makes before anything else go wrong: the identity
-// check (a WhoAmI GET, lib/dataverse-auth.js preflightAuth) and the read of the organization's provisioned languages. These pins are
+// check (a WhoAmI GET, host/dataverse-auth.js preflightAuth) and the read of the organization's provisioned languages. These pins are
 // the words and the halts a second route must reproduce byte for byte — and, as much, the failures that must NOT halt a build.
 //
 // The command, its identity check and its language resolution are the real ones; only the request under them, the token and the Azure
@@ -8,7 +8,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { appFolder, command, settle, ENV } = require('./helpers/build-command-harness.js');
-const { preflightAuth, readProvisionedLanguages } = require('../lib/dataverse-auth.js');
+const { preflightAuth, readProvisionedLanguages } = require('../host/dataverse-auth.js');
 const realEntityProvision = require('../host/entity-provision.js');
 
 const SPEC = {

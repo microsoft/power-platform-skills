@@ -15,7 +15,7 @@ async function run({ kind, file, size }) {
     return { length: text.length, sha256: crypto.createHash('sha256').update(text).digest('hex') };
   }
   const { planFromFlags } = require('../../plan-app-promotion.js');
-  const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../../host/sdk-http-client.js');
   const requests = [];
   const request = async ({ url, method }) => { requests.push(`${method} ${url}`); return { statusCode: 200, headers: { 'content-type': 'application/json' }, body: '{}' }; };
   const token = 'x'.repeat(48);

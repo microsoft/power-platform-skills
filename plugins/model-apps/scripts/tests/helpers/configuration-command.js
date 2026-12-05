@@ -19,13 +19,13 @@ const SCRIPTS = path.join(__dirname, '..', '..');
 // `onStorage(dir)` sees each SDK workspace folder the command makes; `liveIdentity` is the changed-only flow's live identity
 // (an object, or a function returning one), none by default.
 function runCommand(spec, { org, appDir, apply = true, argv = ['--stage', 'data', '--allow-destructive'], liveIdentity, onStorage } = {}) {
-  const realHttp = require('../../lib/sdk-http-client.js');
+  const realHttp = require('../../host/sdk-http-client.js');
   const realMakerSdk = require('../../host/maker-sdk.js');
   fs.mkdirSync(appDir, { recursive: true });
   const specPath = path.join(appDir, 'app-spec.json');
   fs.writeFileSync(specPath, JSON.stringify(spec));
   const sdks = [];
-  const authCli = loadCli(path.join(SCRIPTS, 'lib', 'dataverse-auth.js'));
+  const authCli = loadCli(path.join(SCRIPTS, 'host', 'dataverse-auth.js'));
   // Each SDK the build makes is watched: its workspace folder (`onStorage`), and how often its workspace is prepared with how many
   // requests that sent (`sdks`).
   const makerSdk = {
@@ -74,7 +74,7 @@ function runCommand(spec, { org, appDir, apply = true, argv = ['--stage', 'data'
     argv: ['--env', org.origin, '--spec', `@${specPath}`, ...(apply ? ['--apply'] : []), '--non-interactive', ...argv],
     env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
     requires: {
-      './lib/dataverse-auth.js': { ...authCli.exports, ...signIn },
+      './host/dataverse-auth.js': { ...authCli.exports, ...signIn },
       // The changed-only flow's live identity (a WhoAmI and an app lookup the org does not model).
       './host/changed-only-flow.js': { ...require('../../host/changed-only-flow.js'), resolveLiveIdentity: async () => (typeof liveIdentity === 'function' ? liveIdentity() : liveIdentity || null) },
       './host/entity-provision.js': { ...require('../../host/entity-provision.js'), resolveAuthoringLanguage: async () => 1033 },
@@ -82,7 +82,7 @@ function runCommand(spec, { org, appDir, apply = true, argv = ['--stage', 'data'
       // two tokens and then falls back to `pac connection list`: on a signed-in machine that is a real token and a real pac call, on a
       // CI runner a failure. A failed read is what the build already meets there (the binding stays unproven), so it is answered here.
       './list-connections.js': { ...require('../../list-connections.js'), readConnections: async () => { throw new Error('the connections are not read in this test'); } },
-      './lib/sdk-http-client.js': {
+      './host/sdk-http-client.js': {
         ...realHttp,
         createAzHttpClient: (env, o = {}) => realHttp.createAzHttpClient(env, { ...o, getToken: () => 'test-token-0123456789abcdef', request: (req) => org.request(req), sleep: async () => {} }),
       },

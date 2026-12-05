@@ -6,17 +6,17 @@
 //     organisation (helpers/route-oracle-org.js makeOrg), so a ClientRequest, its framing, headers and the adapter's evidence are the
 //     product's own; Node's global agent refuses every connection for the case, so a send that ignored the socket fails without leaving
 //     the machine;
-//   - the tokens: lib/dataverse-auth.js getAuthToken, and getPowerAppsTokenAsync when the root's parts ask for it (with their own
+//   - the tokens: host/dataverse-auth.js getAuthToken, and getPowerAppsTokenAsync when the root's parts ask for it (with their own
 //     abort signal), answer a token named for the audience it was asked for, so a request carrying another audience's token is visible
 //     on the wire;
 //   - the sign-in check sends its WhoAmI through the engine bootstrap's request, answered by the same organisation (as
-//     lib/dataverse-auth.js preflightAuth does over the command's own transport); the provisioned languages are [1033].
+//     host/dataverse-auth.js preflightAuth does over the command's own transport); the provisioned languages are [1033].
 // What the command would make itself (its SDK, its HTTP client) stays the build-command harness's double, which notes or throws.
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert');
 const https = require('node:https');
-const realAuth = require('../../lib/dataverse-auth.js');
+const realAuth = require('../../host/dataverse-auth.js');
 const realSdkBuild = require('../../host/sdk-build.js');
 const { inMemoryHttps } = require('./in-memory-https.js');
 const { engineHostOver } = require('./engine-host-fixture.js');
@@ -52,7 +52,7 @@ function engineEntryOver(t, { org = makeOrg(), answer = null } = {}) {
   const tokens = [];
   const getAuthToken = realAuth.getAuthToken;
   realAuth.getAuthToken = (audience, options) => { tokens.push({ audience, fresh: Boolean(options && options.fresh) }); return tokenFor(audience); };
-  // The Power Apps service's audience (lib/dataverse-auth.js POWER_APPS_RESOURCE), read by the connectivity client the root's parts make.
+  // The Power Apps service's audience (host/dataverse-auth.js POWER_APPS_RESOURCE), read by the connectivity client the root's parts make.
   // Those reads pass the root's own abort signal (host/build-write-parts.js); a read with none — the ambient preflight's shape
   // (host/sdk-first.js) — goes on to whatever answered before, so this double never stands in for the ambient route. Restored only while
   // it is still the module's: todayInventory mocks the same property (t.mock.method), and whichever is put back last must not
@@ -90,7 +90,7 @@ function engineEntryOver(t, { org = makeOrg(), answer = null } = {}) {
     const printed = { ok: null, payload: null };
     const emitResult = (ok, payload) => { printed.ok = ok; printed.payload = payload; throw Object.assign(new Error(`process.exit(${ok ? 0 : 1})`), { exitCode: ok ? 0 : 1 }); };
     // No host is named here: the selection is made from the invocation alone, as a maker's run has it (an apply takes the engine host).
-    const run = command(folder, { ...commandOptions, modules: { './host/sdk-build.js': realSdkBuild, './lib/dataverse-auth.js': { ...authModule, emitResult }, './host/engine-build-host.js': fixture.exports, ...modules } });
+    const run = command(folder, { ...commandOptions, modules: { './host/sdk-build.js': realSdkBuild, './host/dataverse-auth.js': { ...authModule, emitResult }, './host/engine-build-host.js': fixture.exports, ...modules } });
     return { run: Object.assign(run, { printed }), fixture };
   };
   return {

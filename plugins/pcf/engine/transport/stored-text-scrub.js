@@ -9,7 +9,7 @@
 // members would bind what a Proxy may answer — so the SDK still finds the folder (`pathFor`, `getRoot`) and an `instanceof` still
 // holds; a value set through it is set on the storage.
 //
-// `redact(text) => text` is the host's: the Node host passes lib/output-redaction.js `redactOutput`, which knows the tokens this
+// `redact(text) => text` is the host's: the Node host passes host/output-redaction.js `redactOutput`, which knows the tokens this
 // process obtained. A storage without `writeTextAtomic` (or a non-object) is returned as it is.
 
 /**

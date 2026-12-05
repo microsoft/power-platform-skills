@@ -11,8 +11,8 @@ const { assertSafeOutputDir, assertPlainFileTarget, writeFileSafe } = require('.
 const {
   writePageTree, assertPageTreeReplaceable, makePageStage, removePageStage, stagedReadbackRefused,
 } = require('../../host/node/page-tree-swap.js');
-const { requireDataverseOrigin, webApiUrl } = require('../../lib/dataverse-auth.js');
-const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
+const { requireDataverseOrigin, webApiUrl } = require('../../host/dataverse-auth.js');
+const { createAzHttpClient } = require('../../host/sdk-http-client.js');
 const { nodeTransport } = require('../../host/node-transport.js');
 const { nodeReadServices, loadPageParser } = require('../../host/download-read.js');
 const { makeTempWorkspace, sdkWorkspace } = require('../../host/temp-workspace.js');

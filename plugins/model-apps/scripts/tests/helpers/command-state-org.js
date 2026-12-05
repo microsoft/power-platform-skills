@@ -1,6 +1,6 @@
 'use strict';
 // A fake Dataverse that answers the reads of the command-state feature in the platform's shapes, for the real raw client
-// (`createAzHttpClient`, lib/sdk-http-client.js) and the real vendored SDK's API root:
+// (`createAzHttpClient`, host/sdk-http-client.js) and the real vendored SDK's API root:
 //   GET /appmodules?$select=appmoduleid,uniquename&$filter=uniquename eq '<name>'
 //   GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <id>
 //   GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <layer> and componenttype eq 1

@@ -12,7 +12,7 @@
 // "any other group a saved layer equal to its published one or to its desired hash").
 //
 // The two reads (Dataverse Web API, through a client whose `get(path)` answers { status, body } and does not throw on a
-// non-2xx status, like lib/sdk-http-client.js):
+// non-2xx status, like host/sdk-http-client.js):
 //   view   saved      GET /savedqueries(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid,name,description,fetchxml,layoutxml
 //          published  GET /savedqueries(<id>)?$select=savedqueryid,name,description,fetchxml,layoutxml
 //   chart  saved      GET /savedqueryvisualizations(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryvisualizationid,name,description,datadescription,presentationdescription

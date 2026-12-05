@@ -1,7 +1,7 @@
 'use strict';
 // Declared business rules (businessRules[].reconcile: "declared") wired into the build: the spec gate, the business-rules phase's
 // dispatch to the managed rule helper (host/rule-settlement.js settleDeclaredRule), the halt it is given, the workflow effect gate the
-// build binds to its store (lib/deferred-workflow-gate.js), the "cannot host rules" skip, and a stored attempt whose declaration
+// build binds to its store (host/deferred-workflow-gate.js), the "cannot host rules" skip, and a stored attempt whose declaration
 // left the spec. Everything runs through the real engine (host/sdk-build.js runSdkBuild), the real vendored SDK and the plugin's real
 // client over an in-memory workflow table (helpers/workflow-wire.js) that enforces If-Match, with the CLI's transport shape: the
 // publication barrier with the send observer inside it, and the gate on the client.
@@ -19,7 +19,7 @@ const { validateAppSpec } = require('../host/app-spec.js');
 const { openManagedBindings } = require('../host/managed-bindings.js');
 const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { createAttemptSendObserver } = require('../host/managed-feature-contract.js');
-const { createDeferredWorkflowGate } = require('../lib/deferred-workflow-gate.js');
+const { createDeferredWorkflowGate } = require('../host/deferred-workflow-gate.js');
 const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
 const { RETRY } = require('../host/retry-policy.js');
 const { createWorkflowWire, stepNames, ORIGIN } = require('./helpers/workflow-wire.js');
@@ -241,7 +241,7 @@ test('a declared rule whose activation answer was lost: once the maker activates
 // this invocation, a lag on the rule's identity read is read again in place within the build's one retry allowance, and once that is spent the
 // build stops with the service's own answer in the words the CLI prints (dataverse-auth.js emitResult: redactOutput(err.message)).
 test('a declared rule\'s identity read on a table this invocation created is read again in place; past the build\'s retries the printed stop quotes the service\'s answer (#796)', async () => {
-  const { redactOutput } = require('../lib/output-redaction.js');
+  const { redactOutput } = require('../host/output-redaction.js');
   const MESSAGE = "The entity with a name = 'new_ticket' with namemapping = 'Logical' was not found in the MetadataCache.LazyDynamicMetadataCache with version 1 and timestamp 1";
   const nameRead = (e) => e.method === 'GET' && e.path === 'workflows';
   await withRules(true, async () => {

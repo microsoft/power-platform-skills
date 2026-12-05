@@ -696,11 +696,11 @@ function driveDiscovery({ pac, refs, refsError }) {
   const queries = [];
   const emitted = [];
   const sdkAsked = [];
-  const real = require('../lib/dataverse-auth.js');
+  const real = require('../host/dataverse-auth.js');
   const cli = loadCli(scriptPath, {
     argv: [ENV_URL],
     requires: {
-      './lib/process-runner.js': {
+      './host/process-runner.js': {
         spawnResultTree: (cmd, args, opts) => {
           spawned.push({ cmd, args, opts });
           return Promise.resolve(pac);
@@ -716,7 +716,7 @@ function driveDiscovery({ pac, refs, refsError }) {
       // Required without the `.js` suffix. emitResult sits inside main's try, so a throwing stand-in
       // would be caught and re-reported as a discovery failure — hiding the payload under test.
       // The real printer exits instead of throwing, which is what this recording stands in for.
-      './lib/dataverse-auth': {
+      './host/dataverse-auth': {
         parseArgs: real.parseArgs,
         validateFlags: real.validateFlags,
         ensureOk: real.ensureOk,

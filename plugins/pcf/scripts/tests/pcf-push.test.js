@@ -67,9 +67,9 @@ function manifestXml(opts = {}) {
 async function run(argv, overrides = {}) {
   const calls = [];
   const emitted = { stdout: '', stderr: '', exitCode: null };
-  const realAuth = require('../lib/dataverse-auth.js');
+  const realAuth = require('../host/dataverse-auth.js');
   const stubs = {
-    './lib/dataverse-auth': {
+    './host/dataverse-auth': {
       parseArgs: realAuth.parseArgs,
       validateFlags: realAuth.validateFlags,
       emitResult: (ok, payload) => {
@@ -126,7 +126,7 @@ async function run(argv, overrides = {}) {
 
 function withProcessRunnerStub(stub, fn) {
   const pacExecPath = require.resolve('../lib/pac-exec.js');
-  const processRunnerPath = require.resolve('../lib/process-runner.js');
+  const processRunnerPath = require.resolve('../host/process-runner.js');
   const priorPacExec = require.cache[pacExecPath];
   const priorProcessRunner = require.cache[processRunnerPath];
   delete require.cache[pacExecPath];
@@ -327,7 +327,7 @@ const publishDeadlockPac = () => ({
   stdout: ['Importing the temporary solution wrapper into the current org: done.', 'Publishing All Customizations...', DEADLOCK_TEXT].join('\n'),
   stderr: '',
 });
-// What the transport (lib/dataverse-auth.js makeRequest) resolves for a PublishAllXml: a JSON error answer, a deadlock victim, a success.
+// What the transport (host/dataverse-auth.js makeRequest) resolves for a PublishAllXml: a JSON error answer, a deadlock victim, a success.
 const wireJson = (statusCode, error) => ({ statusCode, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error }) });
 const deadlockAnswer = () => wireJson(500, { code: '0x80044150', message: ` ${DEADLOCK_TEXT.replace('Error:  ', '')}` });
 const publishedAnswer = () => ({ statusCode: 204, headers: {}, body: '' });

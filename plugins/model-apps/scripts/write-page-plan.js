@@ -28,12 +28,12 @@
 // are checked, says each refusal where the writer decides it, and prints the result.
 const fs = require('node:fs');
 const path = require('node:path');
-const { parseArgs, validateFlags, readJsonArg, emitResult } = require('./lib/dataverse-auth.js');
+const { parseArgs, validateFlags, readJsonArg, emitResult } = require('./host/dataverse-auth.js');
 // Taken now, when this script is loaded, as the command always took them: the spec migration and the page-file rule are the ones the
 // libraries exported at start-up, whatever replaces them later.
 const { migrateAppSpec } = require('./host/app-spec.js');
 const { pageFileProblems } = require('./host/page-file-targets.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 
 const NODE = Object.freeze({ fs, path, pageFileProblems });
 

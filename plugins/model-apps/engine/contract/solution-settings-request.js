@@ -27,7 +27,7 @@ const SOLUTION_UNIQUE_NAME = /^[A-Za-z][A-Za-z0-9_]{0,64}$/;
  */
 function settingsRequestProblem(command, request, nameOf) {
   // A value that is blank — empty or white space only — is a caller who named an input and did not say what it is: refused as the
-  // command line refuses such a flag (lib/dataverse-auth.js validateFlags: "--<flag> requires a value"), before what is missing.
+  // command line refuses such a flag (host/dataverse-auth.js validateFlags: "--<flag> requires a value"), before what is missing.
   const blank = COMMAND_INPUTS[command].find((key) => typeof request[key] === 'string' && !request[key].trim());
   if (blank) return { message: `${nameOf(blank)} requires a value`, fields: [blank] };
   if (command === 'import') {

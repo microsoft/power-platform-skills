@@ -4,7 +4,7 @@
 // at call time, so the recorder's wrapper is the one called) after an await — the two ways a request reaches makeRequest one
 // layer down.
 const path = require('node:path');
-const auth = require(path.join(__dirname, '..', '..', 'lib', 'dataverse-auth.js'));
+const auth = require(path.join(__dirname, '..', '..', 'host', 'dataverse-auth.js'));
 
 auth.makeRequest = async () => ({ statusCode: 200, headers: {}, body: '{}' });
 auth.dataverseRequest = async (envUrl, method, apiPath) => {

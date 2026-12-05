@@ -212,7 +212,7 @@ async function deleteAppWithoutSitemap(client, { appId, appName, sitemapId, refu
   if (!again.ok) throw unproven(again.why);
   if (again.layer !== link.layer || again.sitemapId !== sitemapId) throw unproven(`the link changed while teardown read it (sitemap ${sitemapId}, then sitemap ${again.sitemapId})`);
 
-  // The one write, conditioned on the version of step 0. A delete that gets no answer is not sent again (lib/sdk-http-client.js never re-sends a
+  // The one write, conditioned on the version of step 0. A delete that gets no answer is not sent again (host/sdk-http-client.js never re-sends a
   // conditional write it has no answer to): the reads below say whether it ran.
   let answer;
   let failure = null;

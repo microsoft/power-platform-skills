@@ -46,8 +46,8 @@ const lease = require('./helpers/plain-configuration-lease.js');
 const { commandStateSendOnce } = require('./helpers/command-state-node-transport.js');
 const { createCommandStateOrg, commandRow, APP_ID } = require('./helpers/command-state-org.js');
 const { T, MD, ROW, API, HIDE } = require('./helpers/command-state-build-harness.js');
-const { redactOutput } = require('../lib/output-redaction.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { redactOutput } = require('../host/output-redaction.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { nodeWriterDefaults: host } = require('../host/sdk-build.js');
 
 const ROOT = path.resolve(__dirname, '..', '..');

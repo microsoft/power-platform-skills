@@ -1,5 +1,5 @@
 'use strict';
-// The managed settlement through the REAL vendored SDK and the plugin's REAL HTTP client (lib/sdk-http-client.js), over
+// The managed settlement through the REAL vendored SDK and the plugin's REAL HTTP client (host/sdk-http-client.js), over
 // an in-memory transport: the wrapper (host/managed-feature-contract.js runManagedFeature) with the build's never-retry
 // halt, the binding store it persists to, the publication barrier's transport gate, and the workflow-effect gate
 // (host/workflow-effect-context.js) that sends a managed business rule's or process flow's one workflow write once and

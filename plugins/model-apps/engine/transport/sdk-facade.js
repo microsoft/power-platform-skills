@@ -175,7 +175,7 @@ function withMetadataConsistency(path, options) {
 //   v1  message            Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/organizations: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.
 //   v2  message            Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/organizations.
 //       diagnosticMessage  (the v1 message)
-// v2 does that because a host's transport text can carry request details. The plugin's transport (scripts/lib/sdk-http-client.js)
+// v2 does that because a host's transport text can carry request details. The plugin's transport (scripts/host/sdk-http-client.js)
 // words its own failures for the maker — "Run 'az login' first", "this conditional PATCH was not re-sent … Re-run to reconcile" —
 // scrubs what it quotes, and the plugin prints `message`: hidden, a maker who must sign in would see a bare URL. So the v2 error is made
 // with the v1 message (class, code, status 0, url and `cause` as v2 sets them — what the plugin's retry policy reads).

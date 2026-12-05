@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { planForTeardown, answerOf, WHOLE_PLAN } = require('../host/app-teardown-plan.js');
 const { cliEmit } = require('../teardown-model-app.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 
 const SPEC = { publisher: { prefix: 'contoso' }, app: { name: 'Kitchen Sink', uniqueName: 'contoso_kitchensink' } };
 

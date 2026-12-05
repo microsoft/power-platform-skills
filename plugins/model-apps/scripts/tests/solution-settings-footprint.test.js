@@ -45,7 +45,7 @@ if (process.env.FOOTPRINT_REFERENCE) {
   for (const m of JSON.parse(process.env.FOOTPRINT_REFERENCE)) require(path.join(PLUGIN, m));
   snap();
 } else {
-  const auth = require(path.join(PLUGIN, 'scripts', 'lib', 'dataverse-auth.js'));
+  const auth = require(path.join(PLUGIN, 'scripts', 'host', 'dataverse-auth.js'));
   const real = auth.makeRequest;
   auth.makeRequest = function (...args) { snap(); return real.apply(this, args); };
 }

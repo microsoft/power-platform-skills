@@ -40,9 +40,9 @@ const notSent = (cause) => ({ kind: 'not-sent', cause });
 
 // The words Node's own request client gives a failure, kept OUTSIDE the outcome: an outcome never carries free text (a message
 // can quote a host name or a certificate's names, and the engine must not read meaning into it), but the command line has
-// always printed these words, and its retry policy reads the code beside them (lib/sdk-http-client.js). Keyed by the outcome
+// always printed these words, and its retry policy reads the code beside them (host/sdk-http-client.js). Keyed by the outcome
 // object the adapter answered, weakly, so nothing is kept once the caller drops the outcome; only the Node composition
-// (scripts/host/node-transport.js) reads it, through failureWords. The words are those lib/dataverse-auth.js makeRequest
+// (scripts/host/node-transport.js) reads it, through failureWords. The words are those host/dataverse-auth.js makeRequest
 // reports for the same event, so the command line prints the same text whichever client sent the request:
 //   req 'error'                 Node's error message, and its code
 //   socket inactivity           'Request timed out' / 'Request timed out before the response completed' (status seen)

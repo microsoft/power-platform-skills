@@ -19,7 +19,7 @@
 // proves nothing. The reads are made only when there is a page to delete — none on any other path — and they are shared by every page of one delete.
 //
 // WHY 100 FORMS AT A TIME. With no page size Dataverse answers up to 5000 rows at once, and the saved layer costs about 22 ms per form with its formxml
-// (measured on an environment of 3700 forms: one unpaged saved-layer answer took 80 s, above the 60 s read timeout of lib/sdk-http-client.js, so it was cut
+// (measured on an environment of 3700 forms: one unpaged saved-layer answer took 80 s, above the 60 s read timeout of host/sdk-http-client.js, so it was cut
 // off with ECONNRESET on every attempt and the guard could never finish). `Prefer: odata.maxpagesize` asks for smaller pages, and Dataverse follows it on both
 // layers (measured: `Preference-Applied` in each answer, an `@odata.nextLink` on each page, no form twice, the same first page when it is read again). A page
 // of 100 took 2.2 to 3.8 s in the saved layer and under 0.3 s in the published one once warm. The paging rule says to send the same preference on every

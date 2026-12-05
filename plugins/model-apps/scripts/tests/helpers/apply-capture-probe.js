@@ -21,7 +21,7 @@ const OBSERVED = Object.freeze([
   'host/content-hash.js',
   'host/sdk-build.js',
   'host/node-transport.js',
-  'lib/dataverse-auth.js',
+  'host/dataverse-auth.js',
   'host/entity-provision.js',
   'host/build-journal.js',
   'host/publication-barrier.js',

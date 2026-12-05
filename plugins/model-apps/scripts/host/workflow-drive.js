@@ -27,7 +27,7 @@ const {
   ACTIVE,
   DRAFT,
 } = require('../../engine/features/process-flows/workflow-drive.js');
-const { parseUrlFacts } = require('../lib/contract-host.js');
+const { parseUrlFacts } = require('./contract-host.js');
 const contract = require('./managed-feature-contract.js');
 
 const { createWorkflowDriver } = createWorkflowDrive({

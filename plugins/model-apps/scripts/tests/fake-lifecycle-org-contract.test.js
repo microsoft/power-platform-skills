@@ -746,7 +746,7 @@ test('function routes: each test organisation answers a parameterless function w
   }
 
   // The list-languages preload replaces the client's factory for the process it loads in; it is put back once read.
-  const client = require('../lib/sdk-http-client.js');
+  const client = require('../host/sdk-http-client.js');
   const factory = client.createAzHttpClient;
   const previous = process.env.FAKE_ORG_LANGUAGES;
   process.env.FAKE_ORG_LANGUAGES = JSON.stringify({ base: 1033, provisioned: [1033, 1025], available: [1033, 1025] });

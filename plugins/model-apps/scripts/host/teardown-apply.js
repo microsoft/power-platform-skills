@@ -6,10 +6,10 @@
 //   the socket   host/node-transport.js `evidencedEngineHttp`: the command line's own port (its allow-list, byte limits and
 //                answer limits), with the adapter's record of each physical attempt the write root requires. The port given to
 //                it signs nothing ('engine' credentials with no token of its own): the run signs each send itself;
-//   the token    lib/dataverse-auth.js `getAuthToken`, as createAzHttpClient's default (lib/sdk-http-client.js): the process
+//   the token    host/dataverse-auth.js `getAuthToken`, as createAzHttpClient's default (host/sdk-http-client.js): the process
 //                memo, the 401 re-read (`{ fresh: true }`), the failure record whose kind words a slow or missing Azure CLI as
 //                the command line did (host/node-command-run.js SOCKET_READING), and the note that keeps every token out of
-//                what the process writes (lib/output-redaction.js);
+//                what the process writes (host/output-redaction.js);
 //   the frame    the local profile's (host/node-command-run.js localInvocation): no deadline a clock reaches, the Node socket's
 //                byte limit and its reading, so the client waits, re-sends and words its failures as the older one did;
 //   the barrier  the persisted holds' barrier the managed fence opened (host/managed-standalone-fence.js), or — when the app's
@@ -32,7 +32,7 @@ const { createNodeUrl } = require('./node/url.js');
 const { UNREACHABLE_DEADLINE_MS } = require('./node/http.js');
 const { createTeardownRoot } = require('../../engine/gates/teardown-root.js');
 const { createUnreadableStoreBarrier } = require('./managed-standalone-fence.js');
-const { dataverseOrigin, getAuthToken, tokenFailureKind } = require('../lib/dataverse-auth.js');
+const { dataverseOrigin, getAuthToken, tokenFailureKind } = require('./dataverse-auth.js');
 
 // The 'engine' credential shape needs a tokens port; this one answers no token, because the write root's run signs each send with
 // the Dataverse source below (write-root.js `sources`) and never asks the port's.

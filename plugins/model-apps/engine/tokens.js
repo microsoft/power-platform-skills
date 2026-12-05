@@ -19,7 +19,7 @@
 // What is cached, and for how long:
 //   - a token, under identity + resource, until `refreshBeforeMs` before its expiry (or for the engine's life when the host cannot
 //     tell the expiry: the service's 401 then asks for a fresh one, as the per-process memo has always relied on);
-//   - never a failure as an answer: a failed read is read again on the next ask, as lib/dataverse-auth.js readAzToken does. The kind
+//   - never a failure as an answer: a failed read is read again on the next ask, as host/dataverse-auth.js readAzToken does. The kind
 //     of the last failure is kept only to word the error, and is cleared by the next success.
 //   - an identity the host cannot name gets no reuse at all beyond the operation that asked (a cache of its own per call), because
 //     nothing would then tell the next operation that the account had changed;

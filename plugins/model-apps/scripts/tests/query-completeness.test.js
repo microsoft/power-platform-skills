@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 
 const { withThrowawaySdk } = require(path.join(__dirname, '..', 'host', 'throwaway-sdk.js'));
-const { createAzHttpClient } = require(path.join(__dirname, '..', 'lib', 'sdk-http-client.js'));
+const { createAzHttpClient } = require(path.join(__dirname, '..', 'host', 'sdk-http-client.js'));
 const { hasMoreOf, distinctRows, exactOne, requireComplete } = require(path.join(__dirname, '..', '..', 'engine', 'support', 'query-completeness.js'));
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';

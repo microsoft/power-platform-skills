@@ -79,7 +79,7 @@
 // that jumps back makes the wait longer, which is what an absolute deadline means. A deadline no clock reaches
 // (UNREACHABLE_DEADLINE_MS or later) arms no timer at all.
 //
-// Deliberately not reproduced from the plugin's older request helper (lib/dataverse-auth.js makeRequest): merged headers (an
+// Deliberately not reproduced from the plugin's older request helper (host/dataverse-auth.js makeRequest): merged headers (an
 // outcome keeps repeated values apart; engine/transport/legacy-request.js merges them for the policy as Node does), scrubbing a
 // token out of error text (nothing here formats one), and retries (the engine's retry policy decides those). Its idle socket
 // timeout is the advisory `idleMs`. This adapter adds no proxy handling of its own, and owns no agent
@@ -88,7 +88,7 @@
 // certificate; waiting for a socket happens in that agent's queue, which Node owns.
 //
 // As Node's request client (`asNodeRequestClient: true`, set by the command line's composition, host/node-transport.js, and by
-// nothing that hosts): the command line's scripts have always run on Node's request client as lib/dataverse-auth.js makeRequest
+// nothing that hosts): the command line's scripts have always run on Node's request client as host/dataverse-auth.js makeRequest
 // drove it, and their results — what a script prints, which request a retry loop sends again — are kept exactly. So, in that
 // mode only, the adapter does what that client did where this port's hosted rules would decide otherwise:
 //   - a body goes to Node in ONE write, never in pieces: the socket's inactivity timer is reset once for it, so an upload that

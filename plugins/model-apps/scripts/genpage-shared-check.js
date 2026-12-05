@@ -27,10 +27,10 @@
 //
 // Like every script here it emits no telemetry of its own (the plugin's hooks do), and it never prints a token.
 
-const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
+const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./host/dataverse-auth.js');
 const { GUID_RE } = require('../engine/read/genpage-view.js'); const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { makeGenpageSdk } = lazyFunctions(() => require('./host/genpage-sdk.js')); // the page backend loads when a check runs
 const { nodeTransport } = require('./host/node-transport.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
 const { createNodeEngine } = require('./host/engine-node-core.js');
 const { decide, unconfirmedMessage } = require('../engine/features/app/page-shared-check.js');

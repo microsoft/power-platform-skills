@@ -15,7 +15,7 @@ const crb = require('../../host/create-request-body.js');
 
 crb.expectedCreateBody = (sdk, family, id, artifact) => sdk.expected(family, id, artifact);
 
-const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../../host/sdk-http-client.js');
 
 const ORG = 'https://contoso.crm.dynamics.com';
 const API = `${ORG}/api/data/v9.2`;

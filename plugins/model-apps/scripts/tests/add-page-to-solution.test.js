@@ -64,8 +64,8 @@ function harness({ argv, refLookup = defaultLookup }) {
   const calls = [];
   const emitted = [];
   const authStub = {
-    parseArgs: require('../lib/dataverse-auth.js').parseArgs,
-    validateFlags: require('../lib/dataverse-auth.js').validateFlags,
+    parseArgs: require('../host/dataverse-auth.js').parseArgs,
+    validateFlags: require('../host/dataverse-auth.js').validateFlags,
     ensureOk: (res, what) => {
       if (!res || res.status < 200 || res.status >= 300) throw new Error(`${what} failed: ${res && res.status}`);
     },
@@ -76,7 +76,7 @@ function harness({ argv, refLookup = defaultLookup }) {
       return { status: 204, data: {} };
     },
   };
-  const cli = loadCli(scriptPath, { requires: { './lib/dataverse-auth': authStub }, argv });
+  const cli = loadCli(scriptPath, { requires: { './host/dataverse-auth': authStub }, argv });
   return { cli, calls, emitted };
 }
 
@@ -264,8 +264,8 @@ test('a failing AddSolutionComponent surfaces as a failure, not a silent partial
   const emitted = [];
   let addCalls = 0;
   const authStub = {
-    parseArgs: require('../lib/dataverse-auth.js').parseArgs,
-    validateFlags: require('../lib/dataverse-auth.js').validateFlags,
+    parseArgs: require('../host/dataverse-auth.js').parseArgs,
+    validateFlags: require('../host/dataverse-auth.js').validateFlags,
     ensureOk: (res, what) => {
       if (!res || res.status < 200 || res.status >= 300) throw new Error(`${what} failed: ${res && res.status}`);
     },
@@ -279,7 +279,7 @@ test('a failing AddSolutionComponent surfaces as a failure, not a silent partial
     },
   };
   const cli = loadCli(scriptPath, {
-    requires: { './lib/dataverse-auth': authStub },
+    requires: { './host/dataverse-auth': authStub },
     argv: [ENV, 'sol', APP, '--page-ids', P1],
   });
   await cli.main();

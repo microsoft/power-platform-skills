@@ -284,7 +284,7 @@ const ROLE_2 = '6f3c1b2a-0000-4000-8000-00000000c002';
 // Runs `use(sdk)` on a real-bundle SDK whose fake service answers `sets` (see below); a throw is answered as { threw: message }.
 async function withRealSdk(sets, use) {
   const { withThrowawaySdk } = require('../host/throwaway-sdk.js');
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
   const sent = [];
   // Each entity set answers its pages in turn; a page is addressed by `$skiptoken=pN` in the next link the previous one named. A set
   // given as a function answers (url, page) itself — a query whose answer depends on its filter.

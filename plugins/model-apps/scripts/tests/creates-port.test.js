@@ -329,7 +329,7 @@ function requireGraph(entry, { gated = false, cut = false } = {}) {
 // module. 449 with host/node/workspace-upgrade.js: every apply wraps its app-folder store in it, and on a bundle that writes format 1 that
 // wrapper passes every call through unchanged. 446 since the old build host left the product (its test copy has
 // since gone too, with the test seam): host/ambient-build-host.js and the two modules only it loaded, host/configuration-create-bridge.js
-// and lib/deferred-workflow-gate.js, left the reach. 447 with engine/features/views/default-view-enrich-step.js, where the default views' enrichment
+// and host/deferred-workflow-gate.js (then under lib/), left the reach. 447 with engine/features/views/default-view-enrich-step.js, where the default views' enrichment
 // step moved out of host/sdk-build.js — no stable-identity module. 448 with engine/features/security/role-refusal-words.js, which words
 // the SDK's refusal of a security role the build may not change — no stable-identity module. 449 with host/genpage-compiler-identity.js,
 // which binds a page turn to the SDK core that compiles it (host/genpage-sdk.js) — no stable-identity module. 450 with engine/transport/insert-outcome.js,

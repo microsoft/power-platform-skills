@@ -1,6 +1,6 @@
 'use strict';
 // Conformance cases for the `environment` port of the operations that send one Web API request at a time (solution.addPage,
-// dataverse.request), for any host: what each request puts on the wire, and the retry policy every host keeps — lib/dataverse-auth.js
+// dataverse.request), for any host: what each request puts on the wire, and the retry policy every host keeps — host/dataverse-auth.js
 // dataverseRequest's, which is what the command line has always run.
 //
 //   registerEnvironmentConformance(label, ({ origin, answers, token, refreshedToken }) => ({ port, wire(), waits() }))

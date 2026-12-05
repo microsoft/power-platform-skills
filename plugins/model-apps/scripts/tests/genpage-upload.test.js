@@ -22,7 +22,7 @@ const { notPlainFile } = uploadMod;
 const realBase = require('../host/genpage-base.js');
 const { pageHash, writeMarker, readMarker, markerPath, deployedCopyPath } = realBase;
 // How a path appears in a command a message suggests: bare when plain, single-quoted otherwise (a Windows temp path has backslashes).
-const { commandArg } = require('../lib/cli-failure.js');
+const { commandArg } = require('../host/cli-failure.js');
 const { makeGenpageSdk } = require('../host/genpage-sdk.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 const { FakeSdk } = require('./helpers/fake-genpage-sdk.js');
@@ -2326,7 +2326,7 @@ function serverTransport(server, refuse = () => undefined) {
 // A publish the budget has no room to wait for comes AFTER the create has committed, so a run of the same command again would create a second page. The HTTP client's line on stderr is the fact alone — what the service asked, and that the
 // request was not sent again — and the way to finish is the result's: the same command with the page that was saved named. These run it as a caller would, against the service once it answers.
 test('REAL SDK: a publish the budget has no room to wait for is said on stderr with no advice — the result names the page that was saved, and its advice, run as given, finishes that page and makes no second', async (t) => {
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
   const server = serverWithAccount();
   let throttled = true;
   const slept = [];
@@ -2335,7 +2335,7 @@ test('REAL SDK: a publish the budget has no room to wait for is said on stderr w
   const refusePublish = (method, requestPath) => {
     if (!(throttled && method === 'POST' && /\/PublishXml$/.test(requestPath))) return undefined;
     throttled = false;
-    // A throttle of the service protection limits, by its documented code: the one 429 a publish is waited out for. A publish the customization lock refused is sent once (lib/sdk-http-client.js, publishOnce).
+    // A throttle of the service protection limits, by its documented code: the one 429 a publish is waited out for. A publish the customization lock refused is sent once (host/sdk-http-client.js, publishOnce).
     return { statusCode: 429, headers: { 'retry-after': '600' }, body: '{"error":{"code":"0x80072322","message":"Number of requests exceeded the limit of 6000 over time window of 300 seconds."}}' };
   };
   const backend = (env, fromScript = {}) => {

@@ -5,7 +5,7 @@
 // Dataverse that answers in the platform's shapes (helpers/command-state-org.js), so the requests counted are the ones that reach the wire.
 const test = require('node:test');
 const assert = require('node:assert');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { createCommandStateTransport } = require('./helpers/command-state-node-transport.js');
 const { resolveCommandStateContext, readCommandStateRow, decodeCommandStateRow, listCommandStateRows, verifyCommandStates } = require('../../engine/features/commands/command-state-read.js');
 const { REASONS, codeForReasons, canonicalRowId, ROW_SELECT } = require('../host/command-state-contract.js');

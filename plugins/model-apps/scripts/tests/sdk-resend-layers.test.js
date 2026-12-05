@@ -1,6 +1,6 @@
 'use strict';
 // Two layers could re-send a request that failed for a reason the platform says is transient: the plugin's HTTP client
-// (lib/sdk-http-client.js) and the vendored SDK itself. They sit one above the other, so with both on, what a request cost was the
+// (host/sdk-http-client.js) and the vendored SDK itself. They sit one above the other, so with both on, what a request cost was the
 // product of their attempts. The plugin makes its SDK connection with `deadlockResend: false` (engine/transport/sdk-facade.js), so
 // the CLIENT is the one layer that re-sends a SQL deadlock victim, and these tests count the sends to prove it: one deadlock costs one
 // re-send, and one that never clears costs the client's own bound — never a product. Each is driven through the plugin's real client
@@ -20,7 +20,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { deleteStep, runTeardown, teardownHandlers } = require('../host/sdk-teardown.js');
 const { appSitemapLinkRows } = require('./helpers/app-sitemap-link-rows.js');
 const { answersTypedOutcomes } = require('../../engine/transport/push-result.js');
@@ -335,7 +335,7 @@ test('a view create that deadlocks every time is sent six times — the client\u
 
 // --- a publish ----------------------------------------------------------------------------------------------------
 //
-// A publish is sent ONCE by the client (lib/sdk-http-client.js, `publishOnce`) for every failure but a deadlock victim, which the client
+// A publish is sent ONCE by the client (host/sdk-http-client.js, `publishOnce`) for every failure but a deadlock victim, which the client
 // re-sends 1 s, 2 s and 4 s apart — and no layer above it does: not the SDK's publishXml (its deadlock re-send is off) for a publish the
 // SDK makes, nor engine/codec/publish-xml.js (postPublishXml) for one the plugin sends itself. So a deadlock that clears costs one re-send, and one
 // that never clears four sends. A publish the customization lock refuses is sent once by every layer.

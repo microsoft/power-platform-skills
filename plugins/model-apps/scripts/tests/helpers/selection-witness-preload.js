@@ -22,7 +22,7 @@ if (!out) throw new Error('selection-witness-preload: set SELECTION_WITNESS_LOG'
 const selections = [];
 const routeReads = [];
 const noted = (key) => { if (typeof key === 'string' && key.includes('BUILD_ROUTE')) routeReads.push(key); };
-// Listing the whole environment (Object.keys, as lib/process-runner.js does to find PATH without regard to case) asks for each name's
+// Listing the whole environment (Object.keys, as host/process-runner.js does to find PATH without regard to case) asks for each name's
 // descriptor in turn; that is not a look-up of the name, so a descriptor asked for by a listing is not counted.
 const ENUMERATING = /^\s*at Object\.(keys|entries|values|getOwnPropertyDescriptors) \(/;
 const real = process.env;

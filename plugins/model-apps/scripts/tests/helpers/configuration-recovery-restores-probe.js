@@ -5,7 +5,7 @@
 // prints one JSON object. Recorded from the code before the command's rules moved into the engine, so it must run there unchanged: it
 // uses only the test helpers that code had (configuration-fold-vectors.js, configuration-foldb-vectors.js).
 //
-//   validator    lib/dataverse-auth.js validateFlags, replaced before the command loads: is the declaration it is handed fresh and
+//   validator    host/dataverse-auth.js validateFlags, replaced before the command loads: is the declaration it is handed fresh and
 //                mutable on each call, and what a refusal it throws WITH a code answers (the command's refusal, fulfilled)
 //   pathTakes    a node:path function replaced while the command evaluates the arguments of another (path.resolve swapping path.join,
 //                path.dirname swapping path.resolve, the lease's buildLockName swapping path.join, a directory entry's toString

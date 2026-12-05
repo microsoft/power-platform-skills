@@ -21,7 +21,7 @@ commands.commandsPhase = (callInputs, attemptState) => realCommandsPhase(swap.co
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 const { runSdkBuild } = require('../host/sdk-build.js');
-const { HTTP_SEND_HISTORY } = require('../lib/sdk-http-client.js');
+const { HTTP_SEND_HISTORY } = require('../host/sdk-http-client.js');
 
 const runBuild = inOwnFolder(runSdkBuild);
 const MEMBER_URL = 'https://contoso.crm.dynamics.com/api/data/v9.0/workflows(00000000-0000-0000-0000-000000000000)/Microsoft.Dynamics.CRM.CreateProcessWithWfomJson';

@@ -4,7 +4,7 @@
 const assert = require('node:assert');
 const { createNodeWorkspaceStorage } = require('../../host/maker-sdk.js');
 const { bpfDef, inspectBpfStages, applyBpfStages } = require('../../host/sdk-build.js');
-const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../../host/sdk-http-client.js');
 const { INSTANCE } = require('./fake-genpage-server.js');
 const { TOKEN, NL } = require('./synthetic-token.js');
 

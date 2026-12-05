@@ -15,7 +15,7 @@ const changedOnly = require('../host/changed-only-flow.js');
 const verify = require('../host/verify-spec.js');
 const pages = require('../host/genpage-sdk.js');
 const maker = require('../host/maker-sdk.js');
-const http = require('../lib/sdk-http-client.js');
+const http = require('../host/sdk-http-client.js');
 const { TOKEN } = require('./helpers/reach-cli.js');
 
 function pageSpec() {

@@ -30,7 +30,7 @@
 // itself — the same "connectionsFallback" a PAC listing that worked has, so a failure of PAC is never read without the reason PAC was asked at all. A usage error — an unknown flag, no
 // environment URL — is the exception: the problem and the usage on stderr alone, stdout empty, exit 1, before anything is read.
 
-const { spawnResultTree } = require('./lib/process-runner.js');
+const { spawnResultTree } = require('./host/process-runner.js');
 const {
   dataverseRequest,
   ensureOk,
@@ -38,10 +38,10 @@ const {
   validateFlags,
   emitResult,
   requireDataverseOrigin,
-} = require('./lib/dataverse-auth');
+} = require('./host/dataverse-auth');
 const { sdkFirst, connectivity } = require('./host/sdk-first.js');
 const { PAC_READ_TIMEOUT_MS, PAC_BANNER, LINE_BREAK, LEFTOVER_ADVICE, pacErrorText, stopClaim } = require('./host/pac-fallback.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const {
   normalizeHeader, mapConnectionRow, extractConnectorId, connectionRowFromSdk, sameConnectionId, refsForConnection, sortReadyToBindFirst: sortRows,

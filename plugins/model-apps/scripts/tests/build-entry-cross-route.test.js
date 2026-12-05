@@ -16,7 +16,7 @@ const { connectionRow } = require('./helpers/fake-power-platform.js');
 const org = require('./helpers/route-oracle-org.js');
 const lostDashboard = require('./helpers/dashboard-lost-create.js');
 const { createWorkflowWire } = require('./helpers/workflow-wire.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { runRecoveryCommand } = require('../configuration-recovery.js');
 const createPlan = require('../host/configuration-create-plan.js');
 const createState = require('../host/configuration-create-state.js');
@@ -63,7 +63,7 @@ test('a declared view whose create answer was lost on one route is adopted on th
     const folder = appFolder(app);
     const orgOf = org.makeOrg();
     // The view's first create reaches the organisation and its answer is lost: the connection is reset, as Node reports it on either
-    // route (the engine socket destroyed; today's transport answering { error, code } as lib/dataverse-auth.js makeRequest does).
+    // route (the engine socket destroyed; today's transport answering { error, code } as host/dataverse-auth.js makeRequest does).
     let cut = false;
     const loseFirstCreate = async (req, text, route) => {
       if (cut || req.method !== 'POST' || !/\/savedqueries\?/.test(req.url)) return null;
@@ -249,7 +249,7 @@ test('a configuration item whose receipt is owed and not settled stops the next 
 // the binding itself, with fresh reads, before the page is written. Each route in its own world. The gate's reads are those sent before
 // the build's first write; the engine route's go through its root and must be today's, in today's order, and the page then written.
 const { TOKEN } = require('./helpers/reach-cli.js');
-const sdkHttp = require('../lib/sdk-http-client.js');
+const sdkHttp = require('../host/sdk-http-client.js');
 const makeClient = sdkHttp.createAzHttpClient;
 const GATE_READS = /RetrieveCurrentOrganization|\/connectionreferences(\?\$select=connectionreferenceid|\()/;
 test('on the engine route a page naming a connection reference is written once the pages gate\'s own reads prove the binding, as on today\'s route', async (t) => {

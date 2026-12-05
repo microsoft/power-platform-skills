@@ -18,7 +18,7 @@ const { main } = require('../download-model-app.js');
 const { requestHttp } = require('../host/request-http.js');
 const { REFUSED_DOUBLES } = require('../host/app-read-download.js');
 const { readBaseline } = require('../host/deployed-baseline.js');
-const { dataverseOrigin } = require('../lib/dataverse-auth.js');
+const { dataverseOrigin } = require('../host/dataverse-auth.js');
 const { recordedContentSha } = require('../host/content-hash.js');
 const { plant } = require('./helpers/inherited-send-names-preload.js');
 const { byIdOrder } = require('./helpers/app-read-replay.js');
@@ -253,7 +253,7 @@ test('the display-name match is announced as soon as the lookup finds the app, b
   }
 });
 
-// makeRequest (lib/dataverse-auth.js) answers a failure as an object naming it rather than rejecting; the Node adapter
+// makeRequest (host/dataverse-auth.js) answers a failure as an object naming it rather than rejecting; the Node adapter
 // (node/http-failures.js causeOfNodeError) reads the same Node codes as these causes.
 test('a caller\'s transport is the engine\'s http port: a reply as lists and bytes, a failure as the cause the Node socket gives it', async () => {
   const answers = [

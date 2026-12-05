@@ -21,8 +21,8 @@
 // are checked, prints the outcome and sets the exit code.
 const fs = require('node:fs');
 const path = require('node:path');
-const { parseArgs, validateFlags, emitResult } = require('./lib/dataverse-auth.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { parseArgs, validateFlags, emitResult } = require('./host/dataverse-auth.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 const { migrateAppSpec } = require('./host/app-spec.js');
 // The page readers, as the navigation readers and then the structural gate fixed them when the promotion loaded them, in that order
 // (host/host-page-views.js).
@@ -100,7 +100,7 @@ function main() {
   });
   if (outcome.outcome === 'failed') {
     // Every failed page's diagnostics go out on both streams and the process exits right after, so the writes are made blocking first:
-    // on Linux and macOS a pipe would otherwise take only what fits at once (lib/output-redaction.js).
+    // on Linux and macOS a pipe would otherwise take only what fits at once (host/output-redaction.js).
     makeWritesBlocking(process.stdout, process.stderr);
     process.stdout.write(outcome.stdout);
     process.stderr.write(outcome.stderr);

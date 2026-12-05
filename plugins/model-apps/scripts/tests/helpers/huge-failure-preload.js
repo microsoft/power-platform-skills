@@ -1,7 +1,7 @@
 'use strict';
 // Loaded with `node --require` ahead of a script, for tests/printers-whole-before-exit.test.js: makes a script's OWN failure printers print a text of
 // HUGE_FAILURE_SIZE characters — with no command line that long (Windows allows 32,767 characters, Linux 128 KiB per argument):
-//   HUGE_FAILURE=flag   validateFlags (lib/dataverse-auth.js) answers every call with a message that long, which each script prints as its usage error
+//   HUGE_FAILURE=flag   validateFlags (host/dataverse-auth.js) answers every call with a message that long, which each script prints as its usage error
 //                       (check-auth.js as the message of its usage blocker, on stdout);
 //   HUGE_FAILURE=throw  parseArgs throws an error with that message, which a script whose main rejects prints from its last-resort handler.
 // Everything else is the real module, and the code that prints the text and ends the process is the script's own. A test requires this file for
@@ -16,7 +16,7 @@ function hugeFailureText(kind, size) {
 module.exports = { hugeFailureText };
 
 if (process.env.HUGE_FAILURE) {
-  const target = require.resolve(path.join(__dirname, '..', '..', 'lib', 'dataverse-auth.js'));
+  const target = require.resolve(path.join(__dirname, '..', '..', 'host', 'dataverse-auth.js'));
   const real = require(target);
   const kind = process.env.HUGE_FAILURE;
   const text = hugeFailureText(kind, Number(process.env.HUGE_FAILURE_SIZE || 0));

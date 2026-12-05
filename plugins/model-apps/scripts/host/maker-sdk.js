@@ -21,8 +21,8 @@
 //
 // What the Node host hands the decorator:
 //   - the error: the bundle's SdkError, which the bundle rethrows as it is;
-//   - the url port: lib/contract-host.js parseUrlFacts (WHATWG `URL`, read once into plain facts);
-//   - the token redaction: lib/output-redaction.js redactOutput — the access tokens this process obtained, taken out of every text the
+//   - the url port: host/contract-host.js parseUrlFacts (WHATWG `URL`, read once into plain facts);
+//   - the token redaction: host/output-redaction.js redactOutput — the access tokens this process obtained, taken out of every text the
 //     workspace storage is asked to write;
 //   - the leftover lister: host/workspace-configuration-memory.js legacyCopyFolders — the sensitive folders of a workspace still holding
 //     files an earlier plugin version wrote (names only, never content); the warning goes to stderr as every script's warnings do;
@@ -34,9 +34,9 @@
 // several SDKs over one folder, and the maker needs the warning once, not once per instance.
 const bundle = require('./sdk-bundle.js');
 const { loadVendoredTypeScript } = require('./typescript-compiler.js');
-const { parseUrlFacts } = require('../lib/contract-host.js');
+const { parseUrlFacts } = require('./contract-host.js');
 const { createSessionDecorator } = require('../../engine/transport/sdk-session.js');
-const { redactOutput } = require('../lib/output-redaction.js');
+const { redactOutput } = require('./output-redaction.js');
 const { legacyCopyFolders } = require('./workspace-configuration-memory.js');
 
 const session = createSessionDecorator({

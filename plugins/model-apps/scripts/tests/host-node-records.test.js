@@ -19,7 +19,7 @@ const { ownerStamp } = require('../host/process-owner.js');
 const { buildLockName, canonicalPagesLockName, legacyPagesLockName } = require('../host/app-operation-lease.js');
 const { acquireLease, releaseLease, writeFileAtomic } = require('../host/apply-snapshot-store.js');
 const { withRecordLease } = require('../host/record-lease.js');
-const { noteToken } = require('../lib/output-redaction.js');
+const { noteToken } = require('../host/output-redaction.js');
 const { deletedWhileOpen, deletedNamesLinger } = require('./helpers/delete-pending.js');
 
 const BASE = fs.mkdtempSync(path.join(os.tmpdir(), 'node-records-'));
@@ -211,7 +211,7 @@ function fixture({ listMax = 9, maxRecordBytes, unguarded } = {}) {
     foreignStamp: () => foreign(),
     // Another store instance over the same folder: its leases take the same lock files, but are not this instance's.
     another: () => createNodeRecords({ root, clock, limits }).port,
-    // A token this process obtained, from now on masked in what any record writer writes (lib/output-redaction.js): random, so
+    // A token this process obtained, from now on masked in what any record writer writes (host/output-redaction.js): random, so
     // no other case's bytes hold it.
     noteSecret: () => { const secret = `nodesecret${crypto.randomBytes(12).toString('hex')}`; noteToken(secret); return secret; },
     async finish({ misuse }) {

@@ -29,7 +29,7 @@ const crypto = require('node:crypto');
 // Everything this module writes has the access tokens the process obtained taken out first: it is the one writer of the build's journal and status file, of what a download writes, of a page's file and its deployed copy
 // (tests/output-token-writers.test.js lists every other write in the plugin and why none of them can carry a token). A text is cleaned as a text; bytes — any view of an ArrayBuffer, or a string given with a `hex`,
 // `base64` or `base64url` encoding — are read as the bytes the file gets, and a hit is masked with as many `*` (redactFileData).
-const { redactFileData } = require('../lib/output-redaction.js');
+const { redactFileData } = require('./output-redaction.js');
 
 const UNSAFE = 'UNSAFE_OUTPUT';
 

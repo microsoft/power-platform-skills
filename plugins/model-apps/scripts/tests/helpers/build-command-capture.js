@@ -7,7 +7,7 @@ const { loadCli } = require('./cli-harness.js');
 const { makeTempDir } = require('./temp-dirs.js');
 const { TOKEN } = require('./reach-cli.js');
 const { engineAnswer, engineBody } = require('./engine-answer.js');
-const http = require('../../lib/sdk-http-client.js');
+const http = require('../../host/sdk-http-client.js');
 const createClient = http.createAzHttpClient;
 
 const scripts = path.join(__dirname, '..', '..');
@@ -33,7 +33,7 @@ function command(script, { org, argv, trace, request: onRequest, requires = {}, 
     return (await onRequest?.(req, endpoint)) ?? org.request(req);
   };
   const offline = { request, getToken: () => TOKEN, sleep: async () => {} };
-  const auth = loadCli(path.join(scripts, 'lib', 'dataverse-auth.js'));
+  const auth = loadCli(path.join(scripts, 'host', 'dataverse-auth.js'));
   const cliClients = [];
   const engine = script === 'build-model-app.js' ? engineAnswer(request) : null;
   const cli = loadCli(path.join(scripts, script), {
@@ -45,13 +45,13 @@ function command(script, { org, argv, trace, request: onRequest, requires = {}, 
         trace.push('transport');
         return offline;
       } },
-      './lib/sdk-http-client.js': { ...http, createAzHttpClient(env, opts = {}) {
+      './host/sdk-http-client.js': { ...http, createAzHttpClient(env, opts = {}) {
         const client = createClient(env, { ...opts, getToken: offline.getToken, sleep: offline.sleep });
         trace.push('client');
         cliClients.push({ opts, client });
         return client;
       } },
-      './lib/dataverse-auth.js': { ...auth.exports,
+      './host/dataverse-auth.js': { ...auth.exports,
         // On the engine route the sign-in check is handed the bootstrap's `request` (engine/build/host-select.js engineBootstrap), and the
         // identity the changed-only flow reads later is the answer to the WhoAmI that check sent: so the check sends it, as the real one
         // does, before the verdict the test chose. A failed read stays the bootstrap's to report.

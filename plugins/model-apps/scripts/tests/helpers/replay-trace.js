@@ -365,7 +365,7 @@ function leasesReleased(events) {
 
 // A re-send only follows an answer that allows it: 401 (the token is refreshed), 429 and the 5xx the client treats as transient (500,
 // 502, 503, 504), and, for a read only, a lost answer. A write whose answer was lost may have committed, so this invariant holds that it
-// is never re-sent; an answer the service gave (2xx, or any other 4xx) is final. This is stricter than lib/sdk-http-client.js today:
+// is never re-sent; an answer the service gave (2xx, or any other 4xx) is final. This is stricter than host/sdk-http-client.js today:
 // the client exempts a conditional write and a POST whose answer had begun, but re-sends an unconditional write whose connection reset
 // before any answer. schedule-replay-witnesses.test.js pins that case as a known hazard, with this invariant reporting it.
 const RESENDABLE = new Set(['401', '429', '500', '502', '503', '504']);

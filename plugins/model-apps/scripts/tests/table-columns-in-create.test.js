@@ -850,7 +850,7 @@ test('only an answer that leaves the outcome unknown is followed by a read of th
 // SDK's DataverseClient.supportsAtomicBatch is true exactly when the client has it), its headers and its retry policy. `slept` records
 // the waits between attempts (without waiting); the jitter is off, so they are the schedule itself.
 function throughAzHttpClient(dv, clientOptions = {}) {
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
   const sent = [];
   const slept = [];
   const request = async ({ url, method, headers, body }) => {

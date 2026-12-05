@@ -1,6 +1,6 @@
 'use strict';
 // The send-once request boundary of a protected create set (host/managed-create-transport.js), driven through the
-// plugin's real HTTP client (lib/sdk-http-client.js) with a fake transport: inert outside a set's scope; inside one,
+// plugin's real HTTP client (host/sdk-http-client.js) with a fake transport: inert outside a set's scope; inside one,
 // every row is sealed in the store before its request leaves, sent at most once, and anything the set did not prepare —
 // an unbound gate, a DELETE, a `$batch`, an unclassified write, another id or parent, a fenced epoch — is refused unsent
 // and kept as the set's typed local failure, whatever the SDK does with the error.
@@ -8,7 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { CODES } = require('../host/managed-bindings.js');
 const { apiPath } = require('../host/workflow-effect-context.js');
 const { MISMATCH, createDeferredManagedCreateGate, withManagedCreateSetView, managedCreateSetFacets, composeWriteGates, answerOf } = require('../host/managed-create-transport.js');

@@ -338,7 +338,7 @@ function provisionHarness({ initThrows = null, constructThrows = null, provision
       makeTempWorkspace: (prefix) => requires['node:fs'].mkdtempSync(path.join(os.tmpdir(), prefix)),
       sdkWorkspace: (dirs) => require('../host/temp-workspace.js').sdkWorkspace(dirs, { rmSync: requires['node:fs'].rmSync }),
     },
-    './lib/sdk-http-client.js': {
+    './host/sdk-http-client.js': {
       createAzHttpClient: (env) => {
         seen.http.push(env);
         return { env };
@@ -356,7 +356,7 @@ function provisionHarness({ initThrows = null, constructThrows = null, provision
         });
       },
     },
-    './lib/dataverse-auth.js': {
+    './host/dataverse-auth.js': {
       parseArgs: realAuth.parseArgs,
       validateFlags: (passed, contract) => {
         const direct = realAuth.validateFlags(passed, contract);

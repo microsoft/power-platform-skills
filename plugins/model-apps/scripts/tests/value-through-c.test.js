@@ -28,7 +28,7 @@ const B = require('../host/configuration-create-bindings.js');
 const E = require('../host/configuration-value-entrance.js');
 const { configSpec, configHarness, withContext, configPass, shapeOf } = require('./helpers/protected-config-harness.js');
 const { withManagedCreateSetView } = require('../host/managed-create-transport.js');
-const { checkedRunOf } = require('../lib/managed-checked-run.js');
+const { checkedRunOf } = require('../host/managed-checked-run.js');
 const { protectedLeasePort } = require('../host/configuration-protected-sets.js');
 
 const KV = '/subscriptions/00000000-0000-4000-8000-000000000001/resourceGroups/rg/providers/Microsoft.KeyVault/vaults/vault-sample/secrets/key-sample';
