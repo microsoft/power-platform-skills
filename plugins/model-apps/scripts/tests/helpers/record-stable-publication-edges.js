@@ -11,11 +11,9 @@ const path = require('node:path');
 const V = require('../../../engine/tests/helpers/stable-publication-vectors.js');
 
 // The three modules as they are named in the OLD checkout this recorder reads: its input paths and the fixture's `shapes` keys, so they
-// stay as that commit has them whatever later moves do (the move tool keeps the marked lines as they are). The test that holds today's
-// tree to the fixture finds each where it is now (fold-switch.js currentPath), on its own side.
-// move-module: keep as recorded
+// stay as that commit has them whatever later moves do. The test that holds today's
+// tree to the fixture finds each where it is now (module-history.js currentPath), on its own side.
 const OLD_PATHS = ['scripts/lib/managed-scope-publisher.js', 'scripts/lib/view-publication-recovery.js', 'scripts/lib/creates-stable-build.js'];
-// move-module: end keep
 
 async function main([root, source]) {
   if (!root || !/^[0-9a-f]{40}$/.test(source || '')) throw new Error('usage: record-stable-publication-edges.js <old plugin root> <its full commit sha>');

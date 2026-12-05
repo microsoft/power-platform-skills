@@ -7,30 +7,12 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const fold = require('./helpers/fold-switch.js');
 const { measureOneRoute, readOneRoute, compareOneRoute, GONE, NO_OWN_CONSTRUCTION } = require('./helpers/one-route.js');
 
 test('the one-route list matches the code and the recordings: nothing new, and nothing gone that the list still names', () => {
   const { worse, stale } = compareOneRoute(measureOneRoute(), readOneRoute());
   assert.deepEqual(worse, [], `got worse:\n${worse.join('\n')}`);
-  // While the fold is in progress (helpers/fold-switch.js) a gain passes until the integrator takes it out; worse always fails.
-  if (!fold.relaxed()) assert.deepEqual(stale, [], `got better; take these out of scripts/tests/architecture-baselines/one-route.json by hand:\n${stale.join('\n')}`);
-});
-
-test('while relaxed, a site a split carries into a product it recorded passes; a new site, one that grew, or one in a file the split did not record still fails', () => {
-  // The unit's record: { "splits": { "scripts/lib/a.js": ["scripts/lib/state/a.js"] } }, read by fold.readSplits() as below.
-  const splits = new Map([['scripts/lib/a.js', 'scripts/lib/a.js'], ['scripts/lib/state/a.js', 'scripts/lib/a.js']]);
-  const baseline = { groups: { construction: { 'scripts/lib/a.js createMakerSdk': 2 } }, transportOnly: {} };
-  const split = { groups: { construction: { 'scripts/lib/state/a.js createMakerSdk': 2 } }, transportOnly: {} };
-  const grew = { groups: { construction: { 'scripts/lib/state/a.js createMakerSdk': 3 } }, transportOnly: {} };
-  const other = { groups: { construction: { 'scripts/lib/a.js createMakerSdk': 2, 'scripts/lib/b.js createMakerSdk': 1 } }, transportOnly: {} };
-  assert.deepEqual(compareOneRoute(split, baseline, undefined, { relaxed: true, splits }).worse, []);
-  assert.deepEqual(compareOneRoute(split, baseline, undefined, { relaxed: false }).worse, ['construction › scripts/lib/state/a.js createMakerSdk: 2 (new)']);
-  assert.deepEqual(compareOneRoute(grew, baseline, undefined, { relaxed: true, splits }).worse, ['construction › scripts/lib/state/a.js createMakerSdk: 3 (new)']);
-  assert.deepEqual(compareOneRoute(other, baseline, undefined, { relaxed: true, splits }).worse, ['construction › scripts/lib/b.js createMakerSdk: 1 (new)']);
-  // A drop in the split's source never pays for a site in a file the split did not record.
-  const stranger = { groups: { construction: { 'scripts/lib/b.js createMakerSdk': 2 } }, transportOnly: {} };
-  assert.deepEqual(compareOneRoute(stranger, baseline, undefined, { relaxed: true, splits }).worse, ['construction › scripts/lib/b.js createMakerSdk: 2 (new)']);
+  assert.deepEqual(stale, [], `got better; take these out of scripts/tests/architecture-baselines/one-route.json by hand:\n${stale.join('\n')}`);
 });
 
 test('the read / write table lists every transport-only entry script once, a writer with the line that writes', () => {
@@ -90,9 +72,7 @@ test('the scanner counts names in code (not in comments or strings), constructio
 test('a planted regression fails the list: a new name, a higher count, an unlisted script, a reader turned writer, a lost write site', () => {
   const baseline = readOneRoute();
   const measured = measureOneRoute();
-  // Strict: while the fold is relaxed a new key passes when keys of the same name went down by as much, and the SDK constructions
-  // that moved into the host's one factory freed enough `createMakerSdk` count to carry a planted one, hiding the regression.
-  const plant = (change) => { const m = structuredClone(measured); const b = structuredClone(baseline); change(m, b); return compareOneRoute(m, b, undefined, { relaxed: false }); };
+  const plant = (change) => { const m = structuredClone(measured); const b = structuredClone(baseline); change(m, b); return compareOneRoute(m, b); };
   const [writer] = Object.keys(baseline.transportOnly).filter((rel) => baseline.transportOnly[rel].mode === 'W');
   const [reader] = Object.keys(baseline.transportOnly).filter((rel) => baseline.transportOnly[rel].mode === 'R');
   const cases = [

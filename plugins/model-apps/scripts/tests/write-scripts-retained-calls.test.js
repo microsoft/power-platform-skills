@@ -27,9 +27,9 @@ const PAGE = '0f8fad5b-d9cb-469f-a165-70867728950e';
 const SP = '/providers/Microsoft.PowerApps/apis/shared_sharepointonline';
 const TOKEN = 'test-token-0123456789abcdef';
 
-// The table names each module where it was before the fold; one a recorded move took elsewhere (helpers/fold-switch.js readMoves) is
+// The table names each module where it was before the fold; one a recorded move took elsewhere (helpers/module-history.js) is
 // loaded where it is now.
-const MOVES = require('./helpers/fold-switch.js').readMoves();
+const MOVES = require('./helpers/module-history.js').readMoves();
 const movedFile = (file) => { const rel = path.relative(path.join(SCRIPTS, '..'), file).split(path.sep).join('/'); return MOVES.has(rel) ? path.join(SCRIPTS, '..', ...MOVES.get(rel).split('/')) : file; };
 const moduleOf = (id) => (id.startsWith('node:') ? require(id) : require(movedFile(path.join(SCRIPTS, id))));
 const fresh = (...files) => { for (const file of files) delete require.cache[require.resolve(path.join(SCRIPTS, file))]; };

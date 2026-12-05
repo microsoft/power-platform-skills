@@ -14,7 +14,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const arch = require('./architecture.js');
-const fold = require('./fold-switch.js');
 
 const BASELINE = path.join(__dirname, '..', 'architecture-baselines', 'one-route.json');
 
@@ -136,11 +135,8 @@ function measureOneRoute(root = arch.PLUGIN_ROOT) {
   return { groups: { ...groups, ambientRecordings: ambientRecordings(), seamUsers: seamUsers(root) }, transportOnly };
 }
 
-// While relaxed, the committed list is read through the moves recorded during the fold (fold-switch.js); the strict run reads it as
-// committed. A fixture file is read as it is.
 function readOneRoute(file = BASELINE) {
-  const list = JSON.parse(fs.readFileSync(file, 'utf8'));
-  return file === BASELINE ? fold.baselineOf(list) : list;
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
 }
 
 /**
@@ -148,41 +144,18 @@ function readOneRoute(file = BASELINE) {
  * does not list, a reader that now writes, or a cited write site the script no longer holds. `stale`: what got better and must be taken
  * out of the JSON by hand.
  */
-function compareOneRoute(measured, baseline, root = arch.PLUGIN_ROOT, { relaxed = fold.relaxed(), splits = relaxed ? fold.readSplits() : new Map() } = {}) {
+function compareOneRoute(measured, baseline, root = arch.PLUGIN_ROOT) {
   const worse = [];
   const stale = [];
-  const fileOf = (key) => key.slice(0, key.indexOf(' '));
-  const nameOf = (key) => key.slice(key.indexOf(' ') + 1);
-  // A split's budget is its source's: `<source> <name>`. Only a file recorded as a product of that split may spend it.
-  const budgetOf = (key) => `${splits.get(fileOf(key)) || fileOf(key)} ${nameOf(key)}`;
   for (const [group, values] of Object.entries(measured.groups)) {
     const base = baseline.groups[group] || {};
-    // While the fold is relaxed, a module split into a logic half and a binding carries its sites into a file the list has
-    // never seen. A recorded move cannot say so (the old file stays), so the split is recorded with its products
-    // (fold-moves { "splits": { source: [products] } }), and a new key of a product passes when the same name in that split
-    // went down by at least as much. A file that is not a recorded product of the split never spends its budget, so a drop in
-    // one file cannot pay for a new site in an unrelated one. The integrator's --write records the new file.
-    const freed = new Map();
-    if (relaxed) {
-      for (const [key, was] of Object.entries(base)) {
-        const drop = was - (values[key] || 0);
-        if (drop > 0 && splits.has(fileOf(key))) freed.set(budgetOf(key), (freed.get(budgetOf(key)) || 0) + drop);
-      }
-    }
-    const carried = (key, value) => {
-      if (key in base || !splits.has(fileOf(key))) return false;
-      const left = freed.get(budgetOf(key)) || 0;
-      if (value <= left) { freed.set(budgetOf(key), left - value); return true; }
-      return false;
-    };
     for (const [key, value] of Object.entries(values)) {
       // A key is `<file> <name>`: the file has no space, the name may (`route: 'ambient'`).
       const [file, name] = [key.slice(0, key.indexOf(' ')), key.slice(key.indexOf(' ') + 1)];
       if (group === 'ambientRecordings') worse.push(`${group} › ${key}: ${value} (no recording is replayed on the old route any more)`);
       else if (group === 'oldRouteNames' && GONE.has(name)) worse.push(`${group} › ${key}: ${value} (removed for good; no product source may name it again)`);
       else if (group === 'construction' && NO_OWN_CONSTRUCTION.has(file)) worse.push(`${group} › ${key}: ${value} (this entry makes no SDK or client of its own)`);
-      else if (!(key in base) && !carried(key, value)) worse.push(`${group} › ${key}: ${value} (new)`);
-      else if (!(key in base)) stale.push(`${group} › ${key}: ${value} (carried by a split)`);
+      else if (!(key in base)) worse.push(`${group} › ${key}: ${value} (new)`);
       else if (value > base[key]) worse.push(`${group} › ${key}: ${base[key]} -> ${value}`);
       else if (value < base[key]) stale.push(`${group} › ${key}: ${base[key]} -> ${value}`);
     }

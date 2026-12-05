@@ -9,13 +9,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs');
 const stamps = require('./helpers/test-stamps');
-const fold = require('./helpers/fold-switch');
 
 test('every test file is stamped, or is an older file on the shrink-only unstamped list', () => {
-  assert.deepEqual(stamps.stampFindings({ allowBetter: fold.relaxed() }), []);
+  assert.deepEqual(stamps.stampFindings(), []);
 });
 
-test('docs/architecture/test-map.md is the map the stamps give', { skip: fold.driftSkip() }, () => {
+test('docs/architecture/test-map.md is the map the stamps give', () => {
   const committed = fs.readFileSync(stamps.DOC, 'utf8').replace(/\r\n/g, '\n');
   assert.equal(committed, stamps.renderMap(), 'the test map is stale: run `node scripts/tests/helpers/test-stamps.js --write` from plugins/model-apps and commit it');
 });

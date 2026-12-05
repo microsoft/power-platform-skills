@@ -1,8 +1,0 @@
-{
-  "moves": [
-    [
-      "scripts/lib/sdk-build-entry.js",
-      "engine/build/entry-pair.js"
-    ]
-  ]
-}

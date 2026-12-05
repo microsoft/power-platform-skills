@@ -8,13 +8,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { DOC, measureStructure, renderStructure } = require('./helpers/architecture-map');
 const { PLUGIN_ROOT, tokenize } = require('./helpers/architecture');
-const fold = require('./helpers/fold-switch');
 
 const REGENERATE = 'Run `node scripts/tests/helpers/architecture-map.js --write` from plugins/model-apps and commit the doc.';
 const APPROX = /~([\d,]+)/g;
 
-// The doc is generated: while the fold is in progress it is regenerated once per merge (helpers/fold-switch.js), not by each unit.
-test('docs/architecture/current-structure.md matches the code it describes', { skip: fold.driftSkip() }, () => {
+test('docs/architecture/current-structure.md matches the code it describes', () => {
   const committed = fs.readFileSync(DOC, 'utf8').replace(/\r\n/g, '\n');
   const fresh = renderStructure(measureStructure());
   const mask = (s) => s.replace(APPROX, '~N');
@@ -26,7 +24,7 @@ test('docs/architecture/current-structure.md matches the code it describes', { s
   assert.deepEqual(drifted, [], `line counts moved more than 10% (doc, code): ${JSON.stringify(drifted)}. ${REGENERATE}`);
 });
 
-test('every state location in the structure doc is still owned by the module it names', { skip: fold.driftSkip() }, () => {
+test('every state location in the structure doc is still owned by the module it names', () => {
   const missing = measureStructure().state.filter((s) => !s.ok).map((s) => `${s.where} (${s.module})`);
   assert.deepEqual(missing, [], `fix the STATE table in helpers/architecture-map.js: ${missing.join('; ')}`);
 });
@@ -197,9 +195,8 @@ function danglingPluginPaths(rel, text) {
 
 test('the scan for gone plugin paths finds a joined path, a helper\'s literal call, and a written-out path', () => {
   const at = 'evals/model-apps/app-builder/lib/example.js';
-  // These fixtures must keep naming files that moved away. The move tool repoints any
-  // written-out old path it finds in a test, so the folder is assembled here rather than
-  // spelled out next to the file name — otherwise an integrate run "fixes" the fixture.
+  // These fixtures must keep naming files that moved away. The folder is assembled rather than
+  // spelled out next to the file name, so a search-and-replace of moved paths never "fixes" the fixture.
   const GONE_LIB = ['plugins/model-apps/scripts', 'lib'].join('/');
   const src = [
     "function pluginLib(name) { return require(path.join(__dirname, '..', '..', '..', '..', 'plugins', 'model-apps', 'scripts', 'lib', name)); }",

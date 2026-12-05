@@ -17,12 +17,10 @@ const { noteToken } = require('../host/output-redaction.js');
 const ai = require('../../engine/features/forms/artifact-intent.js');
 const { createHarness, seedForm, NOTES_CLASS_ID } = require('./helpers/form-store-harness.js');
 const { scriptsMatching, productionScripts, scriptLabel, withoutComments, SCRIPTS_DIR } = require('./helpers/production-scripts.js');
-const PLUGIN_ROOT = path.join(SCRIPTS_DIR, '..');
 const { AZ_TOKEN_READ, OBTAINS_NONE, tokenSources, obtainingExports, tokenReach } = require('./helpers/token-reach.js');
 const { TOKEN, PARTS, SECRETS, FOLDED } = require('./helpers/synthetic-token.js');
 const { leaksIn } = require('./helpers/token-leaks.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const fold = require('./helpers/fold-switch.js');
 
 const MARK = '<token>';
 // A process that has obtained a token: this is what the first read from the Azure CLI, or the first request a client sends, does.
@@ -65,17 +63,11 @@ test('host/apply-snapshot-store.js writes the snapshot, the baseline and the rec
   // host/node/records*.js is the records adapter (not wired yet): it writes the same records through the same writer, and
   // host/node/state-files.js is the file port the shared Node ports (host/node/ports.js) hand a split record family, and
   // host/node/managed-bindings-store.js the managed binding store's file store (the writer's `stores.managedBindings`), which writes
-  // the store's records through the same writer the store module did before its rules moved into the engine.
+  // the store's records through the same writer the store module did before its rules moved into the engine. The record families
+  // whose rules moved into engine/state write through that file port, so they are not writers of their own.
   const writers = scriptsMatching(/\bwriteFileAtomic\s*\(/);
-  const WRITERS = ['host/node/managed-bindings-store.js', 'host/node/records-install.js', 'host/node/records-unguarded.js', 'host/node/records.js', 'host/node/state-files.js', 'host/apply-snapshot-store.js', 'host/dashboard-create-journal.js', 'host/dashboard-creation-records.js', 'host/default-view-holds.js', 'host/deployed-baseline.js', 'host/ordinary-view-continuation.js', 'host/page-ownership-records.js', 'host/page-publish-records.js', 'host/stable-view-refusal.js', 'host/web-resource-records.js'];
-  // While the fold moves record families into engine/state (their writes go through the file port), each unit drops writers from
-  // this list: relaxed, no NEW writer may appear except a Node adapter of the shared ports; the integrator's strict run holds the
-  // exact list and updates it once per merge.
-  // The list follows the fold's recorded moves (a writer moved into engine/ is the same writer under its new label); the factory's
-  // own adapters (fold-switch.js isFoldNodePort) may write while relaxed, never under the strict variable.
-  const movedWriters = WRITERS.map((w) => { const to = fold.readMoves().get(`scripts/${w}`); return to ? scriptLabel(path.join(PLUGIN_ROOT, to)) : w; });
-  if (fold.relaxed()) assert.deepStrictEqual(writers.filter((f) => !movedWriters.includes(f) && !fold.isFoldNodePort(path.relative(PLUGIN_ROOT, path.join(SCRIPTS_DIR, f)).split(path.sep).join('/'))), [], 'the baseline and the records are written by it, and by nothing new');
-  else assert.deepStrictEqual(writers, WRITERS, 'the baseline and the records are written by it, and by nothing else');
+  const WRITERS = ['host/apply-snapshot-store.js', 'host/dashboard-create-journal.js', 'host/node/managed-bindings-store.js', 'host/node/records-install.js', 'host/node/records-unguarded.js', 'host/node/records.js', 'host/node/state-files.js', 'host/ordinary-view-continuation.js', 'host/stable-view-refusal.js'];
+  assert.deepStrictEqual(writers, WRITERS, 'the baseline and the records are written by it, and by nothing else');
   const { openUnconfirmedWebResources, unconfirmedRecordPath } = require('../host/web-resource-records.js');
   const environment = 'https://contoso.crm.dynamics.com';
   const record = openUnconfirmedWebResources({ workspaceDir: dir, environment });

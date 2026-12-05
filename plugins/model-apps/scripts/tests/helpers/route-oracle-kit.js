@@ -32,8 +32,6 @@ function runner(args, { work, runnerPath = RUNNER } = {}) {
     PATH: path.dirname(process.execPath), TEMP: work, TMP: work, TMPDIR: work,
     POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1', POWER_PLATFORM_SKILLS_TELEMETRY_PCF_OPTOUT: '1',
   });
-  // The fold's strict variable reaches the runner's --check, so a strict run compares the recordings exactly (fold-switch.js).
-  Object.assign(env, require('./fold-switch.js').strictEnv());
   const result = spawnSync(process.execPath, [runnerPath, ...args, '--work-dir', path.join(work, 'runs')], { env, encoding: 'utf8', timeout: 600000, windowsHide: true });
   return { status: result.status, out: `${result.stdout || ''}${result.stderr || ''}` };
 }

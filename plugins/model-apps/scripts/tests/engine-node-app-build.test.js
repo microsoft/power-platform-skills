@@ -16,7 +16,6 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const test = require('node:test');
 const recorder = require('./helpers/route-oracle-recorder.js');
-const fold = require('./helpers/fold-switch.js');
 const { sweepOne } = require('./record-apply-pins.js');
 
 const PLUGIN = path.resolve(__dirname, '..', '..');
@@ -33,12 +32,11 @@ test.after(() => fs.rmSync(root, { recursive: true, force: true }));
 
 // Every run starts at once: each is its own child process.
 const replays = Object.fromEntries(REPLAYS.map((name) => [name, (async () => {
-  const expected = fold.foldRecording(fs.readFileSync(path.join(RECORDINGS, `${name}.jsonl`), 'utf8').replace(/\r\n/g, '\n'));
+  const expected = fs.readFileSync(path.join(RECORDINGS, `${name}.jsonl`), 'utf8').replace(/\r\n/g, '\n');
   const header = JSON.parse(expected.slice(0, expected.indexOf('\n')));
   const run = await recorder.runEntry({ header, mode: 'replay', workDir: path.join(root, name, 'run'), preloads: [PRELOAD], buildRoute: null });
-  const same = (text) => (fold.relaxed() ? recorder.foldProvenance(text) : text);
   const actual = recorder.oracleLines(header, run).split('\n').filter((l) => !l.includes(`/${SIDECAR}"`)).join('\n');
-  return { diff: recorder.diffLines(same(expected), same(actual)) };
+  return { diff: recorder.diffLines(expected, actual) };
 })()]));
 const sweeps = Object.fromEntries(SWEEPS.map((name) => [name, sweepOne(name, path.join(root, `sweep-${name.replace(/~/g, '-')}`), [PRELOAD])]));
 

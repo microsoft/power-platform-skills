@@ -7531,32 +7531,12 @@ right collector per region) and the sovereign/unknown-cloud routing. A test also
 placeholder key enabled. Run `node scripts/validate-telemetry-ikeys.js` from the repo root after
 touching `ikey.json`.
 
-### Folding the writer into the engine
+### Generated files
 
-While the writer's library modules move into `engine/`, the fold switch (`scripts/tests/helpers/fold-switch.js`)
-lets an improved ratchet pass without `--lower` ("improved" is a subset of the last integration's findings, not a
-smaller count), applies the recorded moves (`scripts/tests/fold-moves/<unit>.json`) to
-every baseline and recording, and skips the drift tests of the generated files. A unit of the fold therefore does
-**not** edit a ratchet baseline, `docs/architecture/current-structure.md`, `docs/architecture/test-map.md`,
-`engine/operations/index.js`, `engine/contract/request-operations.js`, the operation rows of `engine/profiles/*.json`,
-a recording, `scripts/tests/fold-moves/baseline/`, or another unit's moves record; it adds an operation as a file of its
-own under `engine/operations/`, and records a module it splits in two as `"splits": { "<source>": ["<product>", …] }`
-in its own moves record. `MODEL_APPS_FOLD_STRICT=1` turns every relaxation off.
-It moves modules only with the move tool, from `plugins/model-apps`:
-
-```bash
-node scripts/tests/helpers/move-module.js --check scripts/lib/x.js=engine/support/x.js  # rules at the planned place
-node scripts/tests/helpers/move-module.js --unit U05 [--pcf] [--dry-run] scripts/lib/x.js engine/support/x.js
-node scripts/tests/helpers/move-module.js --repoint     # after merging another unit's moves
-node scripts/tests/helpers/move-module.js --verify-move <commit> [--allow <file>]  # replay: is it a pure move? (integrator)
-node scripts/tests/helpers/move-module.js --integrate   # integrator only; then MODEL_APPS_FOLD_STRICT=1 node scripts/run-tests.js
-```
-
-The tool rewrites a reference only from a base it can prove and lists the rest (a bare `'lib/x.js'` in a table or
-label included) for a hand edit; in product code a listed line refuses the move unless `--force`. The tiers a destination must fit, the binding a split module may leave at its library path
-(`scripts/host/node/ports.js` or one of its key modules `scripts/host/node/ports/<key>.js`) and every relaxation are
-in `docs/architecture/guardrails.md`, "Folding the writer into the engine"; how a Node port key is added is there too,
-"Adding a Node port key".
+The operation lists, `docs/architecture/current-structure.md`, `docs/architecture/test-map.md` and the ratchet and
+closure baselines are generated from the code, and a test fails when a committed one drifts. The commands that
+regenerate each are in `docs/architecture/guardrails.md`, "Generated files"; the rules a module must fit where it
+lives, and how a Node port key is added ("Adding a Node port key"), are in the same file.
 
 ### Test stamps
 

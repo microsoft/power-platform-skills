@@ -20,7 +20,6 @@ const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { createMakerSdk } = require('../host/maker-sdk.js');
 const { runSdkBuild } = require('../host/sdk-build.js');
 const { buildModelApp } = require('./helpers/build-host-for-test.js');
-const fold = require('./helpers/fold-switch.js');
 
 const PLUGIN = path.resolve(__dirname, '..', '..');
 const TOKEN = 'dashboard-plain-today-token-0123456789';
@@ -135,18 +134,16 @@ async function todays() {
 // Turns 851 (from 822) and modules 107a461a22331097 since the engine sends its Dataverse requests through the SDK's own request call:
 // each request answers its caller a few promise turns later, and engine/transport/dataverse-requests.js and engine/transport/request-port.js
 // joined the loaded set; reads, wire and the order of the writes are unchanged.
-const TODAY = Object.freeze({ reads: 'a9076b0a34852fcf', turns: 851, wire: 'b78bea3ecc0d30bc', modules: '107a461a22331097' });
+// Modules be645bbf9b000653 since the writer's modules moved into engine/: the same code loads from its paths there and from the
+// parts the larger modules were cut into; reads, turns and requests are unchanged.
+const TODAY = Object.freeze({ reads: 'a9076b0a34852fcf', turns: 851, wire: 'b78bea3ecc0d30bc', modules: 'be645bbf9b000653' });
 
 test("today's route, a plain iframe dashboard: the same reads and writes of its inputs, turns, modules and requests", async () => {
   await todays();
   const r = await todays();
   assert.equal(r.ok, true, JSON.stringify(r.errors));
   const seen = { reads: digest(r.trace), turns: r.turns, wire: digest(r.wire), modules: digest(r.modules) };
-  // Which modules load is the code's layout, not what the route does, and every unit of the fold moves or splits some: while
-  // the fold switch is relaxed only the behaviour (reads, turns, requests) is held exactly, and the integrator's strict run
-  // (MODEL_APPS_FOLD_STRICT=1) holds the module hash too and updates it once per merge.
-  if (fold.relaxed()) assert.deepEqual({ ...seen, modules: undefined }, { ...TODAY, modules: undefined });
-  else assert.deepEqual(seen, TODAY);
+  assert.deepEqual(seen, TODAY);
 });
 
 test("today's route, a plain iframe dashboard: created once, published once, then added; its record prepared once before the create leaves and told the answer once before the push settles", async () => {

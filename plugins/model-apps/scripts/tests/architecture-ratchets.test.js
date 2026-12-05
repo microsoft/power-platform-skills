@@ -6,11 +6,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const arch = require('./helpers/architecture');
-const fold = require('./helpers/fold-switch');
 
 for (const name of Object.keys(arch.measures)) {
   test(`architecture ratchet: ${name} matches its baseline`, () => {
-    const failure = arch.ratchetFailure(name, { relaxed: fold.relaxed() });
+    const failure = arch.ratchetFailure(name);
     assert.equal(failure, null, failure || undefined);
   });
 }

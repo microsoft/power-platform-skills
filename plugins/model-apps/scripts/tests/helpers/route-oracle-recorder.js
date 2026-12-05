@@ -62,8 +62,7 @@ const deepFreeze = (value) => {
 
 // What a recording establishes, and what it does not. Each `doesNotSee` entry is a limit a test states (route-oracle.test.js).
 // Every recording's header carries this text as it was recorded, so a module path in it stays as written when the module moves
-// (the move tool leaves the marked region alone; a rename here is a re-recording of every scenario).
-// move-module: keep as recorded
+// (a rename here is a re-recording of every scenario).
 const SCOPE = deepFreeze({
   sees: [
     'offer: each call of the SDK HTTP client (method, url, typed headers, body digest) and how it settled; no-send when it settled with no physical send',
@@ -114,7 +113,6 @@ const SCOPE = deepFreeze({
     'answer timing, where a scenario declares inputs.answerTurn "settled": each answer is given in send order, at a join: once every async fs request the run had issued (reads included, whether it is a mark or not) and every Immediate it had scheduled completed, and two turns of the event loop passed with none in flight, however long that takes — so fs work running beside a request (a workspace made while a read is out) completes before its answer, in recording and replay alike, on a slow disk or a busy machine too',
   ],
 });
-// move-module: end keep
 
 const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');
 
@@ -658,12 +656,12 @@ function installReach({ emit, pluginDir, fold, Module, spec }) {
     return /^(scripts|engine)\//.test(rel) && !/^scripts\/(vendor|tests)\//.test(rel) ? rel : null;
   };
   const transport = spec.transport || [];
-  // A transport file the fold cut in two (a split recorded in scripts/tests/fold-moves, e.g. scripts/host/managed-feature-contract.js:
-  // its old file is now a binding, its code lives in engine/managed/managed-feature-contract.js) is still the transport: the part's
-  // frames are the cut file's own code, so they are skipped as its frames were. Read whatever the strict switch says — which code
-  // carries a send is a fact of the tree, not a relaxation of a check. A split's origin recorded before its binding moved
-  // (scripts/lib/ -> scripts/host/, a recorded move) is that binding at its path now, so it is read through the moves too.
-  const { readSplits, readMoves } = require('./fold-switch.js');
+  // A transport file cut in two when the writer moved into engine/ (a split in helpers/module-history.js, e.g.
+  // scripts/host/managed-feature-contract.js: its old file is now a binding, its code lives in engine/managed/managed-feature-contract.js)
+  // is still the transport: the part's frames are the cut file's own code, so they are skipped as its frames were. A split's origin
+  // recorded before its binding moved (scripts/lib/ -> scripts/host/, a recorded move) is that binding at its path now, so it is
+  // read through the moves too.
+  const { readSplits, readMoves } = require('./module-history.js');
   const splits = readSplits();
   const moves = readMoves();
   const isTransport = (rel) => {
@@ -721,13 +719,12 @@ function installReach({ emit, pluginDir, fold, Module, spec }) {
     if (!obj[name] || obj[name].name !== 'reachScope') emit({ ev: 'reach-unscoped', at });
   };
   const modules = new Map((spec.modules || []).map((m) => [fold(path.join(pluginDir, ...m.file.split('/'))), m]));
-  // While the writer is folded into the engine, a witnessed module may be split (scripts/tests/fold-moves/*.json "splits"): its
-  // binding keeps the path and hands on the product's very functions, so a caller that moved into engine/ calls the product past
-  // the binding. The product's same-named plain exports are scoped too, under the witness's own `at`, so that call still opens the
-  // scope; the binding, which loads the product first, then re-exports an already scoped function, and it is not scoped twice
-  // (below). A factory witness is left to its own path. When fold-moves/ is deleted, re-key the witness to the product's path
-  // (the recordings' header names it: re-record).
-  for (const [product, source] of require('./fold-switch.js').readSplits()) {
+  // A witnessed module may have been split when the writer moved into engine/ (helpers/module-history.js splits): its binding keeps
+  // the path and hands on the product's very functions, so a caller in engine/ calls the product past the binding. The product's
+  // same-named plain exports are scoped too, under the witness's own `at` (the path the recordings' header names), so that call still
+  // opens the scope; the binding, which loads the product first, then re-exports an already scoped function, and it is not scoped
+  // twice (below). A factory witness is left to its own path.
+  for (const [product, source] of require('./module-history.js').readSplits()) {
     const m = product !== source && (spec.modules || []).find((w) => w.file === source);
     const plain = m ? m.exports.filter((item) => typeof item === 'string') : [];
     if (plain.length) modules.set(fold(path.join(pluginDir, ...product.split('/'))), { file: m.file, exports: plain });
@@ -1991,12 +1988,6 @@ function oracleLines(header, run, { ordinals = null, markPreimages = null } = {}
   return `${JSON.stringify(head)}\n${lines.map((l) => JSON.stringify(l)).join('\n')}\n`;
 }
 
-// The fold's compare mode: only the module path of a recording's provenance is folded, and only for a module the fold moved or
-// split (scripts/tests/helpers/fold-switch.js foldProvenance says how, and what stays exact).
-function foldProvenance(text, options) {
-  return require('./fold-switch.js').foldProvenance(text, options);
-}
-
 // A readable line diff (longest common subsequence), `-` expected and `+` actual, with a line of context around each change.
 function diffLines(expected, actual, { limit = 60 } = {}) {
   const a = expected.split('\n');
@@ -2047,6 +2038,6 @@ function diffLines(expected, actual, { limit = 60 } = {}) {
 
 module.exports = {
   SCHEMA, RECORDER_VERSION, ENVIRONMENT, CHILD_ENV, FAKE_TOKEN, ID_PREFIX, FIXED, FORBIDDEN_HEADERS, UNEXPECTED_ANSWER, STATUS_CONTROL_C_EXIT, RUN_LIMIT_MS, PLUGIN_DIR, SCOPE, GONE_PID,
-  sha256, bodyOf, headerList, policyOf, digestOf, digestValue, seedInputs, writeInputs, runEntry, buildRoutePreloads, oracleLines, diffLines, foldProvenance, listTree, canonicalOrder, rootsOf,
+  sha256, bodyOf, headerList, policyOf, digestOf, digestValue, seedInputs, writeInputs, runEntry, buildRoutePreloads, oracleLines, diffLines, listTree, canonicalOrder, rootsOf,
   BOUNDARY_MODULES, installBoundary, STORE_NOTES, installStoreNotes, installSpawns, installReach,
 };

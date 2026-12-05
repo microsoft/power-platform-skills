@@ -311,8 +311,8 @@ test('the scan sees an effect planted in the run or the binding outside the guar
 
 test('every effect module the scan lists exists, and one left at a moved module\'s old path is named: the scan never silently loses it', () => {
   assert.deepStrictEqual(missingEffectModules(), []);
-  // The old path is assembled from parts: the move tool rewrites a literal old path to the module's new home,
-  // which would turn this into a list of two existing files.
+  // The old path is assembled from parts: a search-and-replace of moved paths would rewrite a literal one to the module's new
+  // home, which would turn this into a list of two existing files.
   const oldPath = ['scripts', 'lib', 'app-sitemap-dangling.js'].join('/');
   assert.deepStrictEqual(missingEffectModules([oldPath, 'engine/features/app/app-sitemap-dangling.js']), [oldPath]);
 });

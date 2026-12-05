@@ -5,18 +5,17 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { measureExecuted, measureConstants, readBaseline, comparison } = require('./helpers/read-closure-baseline.js');
-const fold = require('./helpers/fold-switch.js');
 
 test('read closure: readModelApp runs no module outside engine/ that the baseline does not list, and still runs every one it does', { timeout: 300000 }, () => {
   const measured = measureExecuted();
   // Each scenario of the driver is a read; far fewer means a scenario stopped reaching readModelApp and the list would shrink falsely.
   assert.ok(measured.runs >= 10, `the driver ran readModelApp ${measured.runs} time(s); expected at least 10`);
-  const problem = comparison('executed', measured.executed, readBaseline().executed, { allowBetter: fold.relaxed() });
+  const problem = comparison('executed', measured.executed, readBaseline().executed);
   assert.equal(problem, null, problem || '');
 });
 
 test('read closure: download-model-app.js takes data (not functions) from no module outside engine/ that the baseline does not list', () => {
-  const problem = comparison('constants', measureConstants(), readBaseline().constants, { allowBetter: fold.relaxed() });
+  const problem = comparison('constants', measureConstants(), readBaseline().constants);
   assert.equal(problem, null, problem || '');
 });
 

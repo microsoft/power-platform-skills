@@ -11,11 +11,11 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-690 stamped files; 488 older files carry no stamp yet.
+687 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
-| architecture | 4 | 0 | 29 | 4 | 0 | 37 |
+| architecture | 2 | 0 | 28 | 4 | 0 | 34 |
 | build | 129 | 54 | 8 | 24 | 23 | 238 |
 | cli | 11 | 16 | 6 | 6 | 0 | 39 |
 | download | 19 | 8 | 0 | 3 | 3 | 33 |
@@ -32,9 +32,6 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 ### architecture
 
 - unit
-  - behaviour
-    - `scripts/tests/move-module-evidence.test.js`
-    - `scripts/tests/move-module.test.js`
   - guard
     - `engine/tests/create-kinds-register.test.js`
     - `engine/tests/hand-off-path.test.js`
@@ -49,8 +46,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/architecture-engine-layers.test.js`
     - `scripts/tests/architecture-leaf-aliases.test.js`
     - `scripts/tests/architecture-transport-cycle.test.js`
-    - `scripts/tests/fold-moved-hosted.test.js`
-    - `scripts/tests/fold-ship-gate.test.js`
+    - `scripts/tests/moved-modules-hosted.test.js`
     - `scripts/tests/operations-catalog.test.js`
     - `scripts/tests/test-stamps.test.js`
   - pin

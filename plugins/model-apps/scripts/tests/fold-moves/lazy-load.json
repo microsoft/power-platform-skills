@@ -1,8 +1,0 @@
-{
-  "splits": {
-    "scripts/lib/typescript-views.js": [
-      "scripts/lib/typescript-views.js",
-      "scripts/lib/lexer-alone.js"
-    ]
-  }
-}

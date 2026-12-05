@@ -38,8 +38,8 @@ function server() {
 
 const TABLE = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
 const PLUGIN = path.join(__dirname, '..', '..');
-// A module the table names beside the binding that a recorded move took elsewhere (helpers/fold-switch.js readMoves) is read where it is now.
-const MOVES = require('./helpers/fold-switch.js').readMoves();
+// A module the table names beside the binding that a recorded move took elsewhere (helpers/module-history.js) is read where it is now.
+const MOVES = require('./helpers/module-history.js').readMoves();
 const libFile = (spec) => { const file = path.resolve(PLUGIN, 'scripts', 'lib', spec); const rel = path.relative(PLUGIN, file).split(path.sep).join('/'); return fs.existsSync(file) || !MOVES.has(rel) ? file : path.join(PLUGIN, ...MOVES.get(rel).split('/')); };
 let probed;
 function probe() {
