@@ -9,15 +9,15 @@
     "scripts/host/apply-snapshot-store.js",
     "scripts/host/build-writer/binding-groups.js",
     "scripts/host/content-hash.js",
+    "scripts/host/contract-host.js",
     "scripts/host/creates-passthrough.js",
     "scripts/host/node/http-headers.js",
     "scripts/host/node/http.js",
+    "scripts/host/output-redaction.js",
     "scripts/host/page-ownership-records.js",
     "scripts/host/process-owner.js",
     "scripts/host/publication-barrier.js",
     "scripts/host/safe-fs.js",
-    "scripts/lib/contract-host.js",
-    "scripts/lib/output-redaction.js",
     "scripts/vendor/cds-maker-sdk.v2.core.cjs"
   ],
   "constants": [
