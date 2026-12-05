@@ -3,7 +3,9 @@
 // hosted tool, an agent) can branch on `code` instead of matching message text.
 //
 // `outcome` says what is known about the target environment when the error was returned:
-//   'nothing' — no request was sent and no file was written (every refusal is this: the engine checks before it touches a port);
+//   'nothing' — the operation changed nothing in the environment and nothing in the maker's sources or workspace records (every
+//              refusal is this). Reads, transient lock files and an empty workspace folder made on the way do not count: a refusal
+//              may come after a read, or under a lease, and still be 'nothing';
 //   'partial' — some changes were made and some were not;
 //   'unknown' — an answer was lost, so whether a change landed is not known.
 // `retry` says whether the same request may succeed later without being changed.
