@@ -357,6 +357,17 @@ function createDefaultConfigurationWriter(options = {}) {
           } catch {
             throw unanswered();
           }
+          // The re-send answered "already exists" (412): the first create landed after both reads and holds the id now. Read once
+          // more: found, it is the row this unit sent and is proved below like an answered one; otherwise the 412 stops it as before.
+          if (isPlain(answer) && answer.status === 412) {
+            let again = null;
+            try {
+              again = await B.readDefaultConfigurationRow(dataverse, KIND_TABLE[row.kind].bindingKind, row.id);
+            } catch {
+              again = null;
+            }
+            if (isPlain(again) && again.state === 'present') seen = again;
+          }
         }
       }
       if (seen === null) {

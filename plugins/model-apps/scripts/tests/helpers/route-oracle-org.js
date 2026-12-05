@@ -95,6 +95,9 @@ const jsonAnswer = (status, value, headers = {}) => ({ status, headers: { 'conte
 const odataError = (status, code, message, headers = {}) => jsonAnswer(status, { error: { code, message } }, headers);
 // A connection reset after the request went out (the answer is lost); `applied`: the environment carried the request out.
 const lost = (applied) => ({ lost: 'ECONNRESET', message: 'socket hang up', applied: Boolean(applied) });
+// The environment carries the request out and answers it, and the connection is cut after the answer's headers, before any of its
+// body: the run is handed the status and headers, then the response ends incomplete (helpers/route-parity-node-request.js `cutAfter`).
+const cutAfterHeaders = () => ({ cutAfterHeaders: true });
 
 // The privileges a process flow's table lists (fixed placeholder ids; Append, AppendTo, Assign and Share are listed beside the four
 // the SDK reads, as a table's metadata lists them).
@@ -322,7 +325,8 @@ const asAnswer = (res) => ({ status: res.statusCode, headers: { ...(res.headers 
  *   platform           createCloud's config (fake-power-platform.js) for the Power Apps service client's reads: connections, connectors
  *   inject             `[{ op: RegExp over "METHOD /path?query", call?: n (default 1), attempt?: n (default 1), answer }]`: the
  *                      answer given INSTEAD of the organisation's to that send (the organisation never sees it); an answer
- *                      `lost(applied)` makes is a transport failure after the send instead, the send carried out or not
+ *                      `lost(applied)` makes is a transport failure after the send instead, the send carried out or not; one
+ *                      `cutAfterHeaders()` makes is the organisation's own answer, cut after its headers
  *   after              `(req, env) => void`, run after the environment answered a send (a change another maker makes meanwhile)
  *   workflows          serve `workflows` from the in-memory workflow table (WORKFLOWS)
  *   duplicateRules     serve the duplicate-detection rules from the configuration organisation (DUPLICATE_RULES)
@@ -343,6 +347,10 @@ function answerWith(options = {}) {
       const line = `${req.method} ${req.path}`;
       for (const rule of options.inject || []) {
         if (!(rule.op.test(line) && req.call === (rule.call || 1) && req.attempt === (rule.attempt || 1))) continue;
+        if (rule.answer.cutAfterHeaders) {
+          const whole = asAnswer(await send(env, { url: req.url, method: req.method, headers: req.headers, body: req.text === '' ? undefined : req.text }, req.path));
+          return { ...whole, chunks: [whole.body], cutAfter: 0 };
+        }
         if (rule.answer.lost && rule.answer.applied) await send(env, { url: req.url, method: req.method, headers: req.headers, body: req.text === '' ? undefined : req.text }, req.path);
         return rule.answer.lost ? { lost: rule.answer.lost, message: rule.answer.message } : rule.answer;
       }
@@ -597,4 +605,4 @@ const PAGE_WITNESS = Object.freeze({
   sdk: [...REACH_WITNESS.sdk, 'publishArtifact', 'fetchArtifact'],
 });
 
-module.exports = { ENVIRONMENT, ORG_ID_PREFIX, APPSETTING_TYPE, REACH_WITNESS, PAGE_WITNESS, answerWith, answeredHere, setupSpec, spec, jsonAnswer, odataError, lost, makeOrg, priorStubs };
+module.exports = { ENVIRONMENT, ORG_ID_PREFIX, APPSETTING_TYPE, REACH_WITNESS, PAGE_WITNESS, answerWith, answeredHere, setupSpec, spec, jsonAnswer, odataError, lost, cutAfterHeaders, makeOrg, priorStubs };

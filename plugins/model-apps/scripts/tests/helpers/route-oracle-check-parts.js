@@ -28,7 +28,7 @@ const PARTS = Object.freeze({
   'build-1': { set: 'plain', op: 'build', families: ['bpf', 'changed-only', 'cold-representative', 'command-state', 'configuration', 'form-declared', 'full-reapply-unchanged'] },
   'build-2': { set: 'plain', op: 'build', families: ['custom-api', 'dashboard-declared'] },
   'build-3': { set: 'plain', op: 'build', families: ['duplicate-rule', 'interrupted', 'managed-create', 'managed-publish-throttled', 'managed-value-retry', 'page', 'publish-throttled', 'refused-write'] },
-  'build-4': { set: 'plain', op: 'build', families: ['table-create-lost', 'theme', 'view-create-lost-adopted', 'web-resource', 'whole-build-retry', 'workflow-rule'] },
+  'build-4': { set: 'plain', op: 'build', families: ['column-create-lost', 'relationship-create-lost', 'table-create-cut', 'table-create-lost', 'theme', 'view-create-lost-adopted', 'web-resource', 'whole-build-retry', 'workflow-rule'] },
   data: { set: 'plain', op: 'data', families: ['build-embedded', 'samples', 'stage'] },
   verify: { set: 'plain', op: 'verify', families: VERIFY_REST },
   'verify-read-retries': { set: 'plain', op: 'verify', families: VERIFY_READ_RETRIES },

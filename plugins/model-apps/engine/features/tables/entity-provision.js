@@ -74,7 +74,7 @@ const { readColumnSecurity, planColumnSecurity, applyColumnSecurity } = require(
 
 const { SDK_COLUMN_TYPE } = require('../../contract/column-types.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
-const { lostUnknownWrite } = require('../../transport/write-outcome.js');
+const { lostUnknownWrite, markLostWriteStopped } = require('../../transport/write-outcome.js');
 const { readBackLostTable, lostTableStopNote } = require('./lost-table-read-back.js');
 // The level a spec's `required` asks for: true, "recommended" or false (None). Those are the only values the spec gate lets through
 // (requiredValueProblem, host/app-spec.js) — it refuses the rest instead of having them read as None here.
@@ -2477,7 +2477,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
           // The answer to the create was lost after it may have been sent, and the SDK calls its outcome unknown and not to be sent again:
           // the table is read back (readBackLostTable). Found, it is the table this create made and the build goes on with it as with one
           // found after an "already exists" answer; not found, nothing proves it was not made (a new table can read as missing for a while),
-          // so the build stops and is not run again (retry-policy.js judgeFailure): the re-run reads it again before it creates anything.
+          // so the build stops, marked so it is not run again (write-outcome.js markLostWriteStopped): the re-run reads it again before it creates anything.
           const lost = lostUnknownWrite(err);
           if (!lost && !isAlreadyExists(err, ALREADY_EXISTS_CODES.table)) throw err;
           // First POST likely succeeded server-side; a transient-network retry hit "already exists".
@@ -2486,7 +2486,7 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
           // The read-back is always the narrow read (as for a localized table), so the broad table list is never read before a re-run's create.
           const found = lost ? await readBackLostTable(() => findExistingTable(provision, e.schemaName, { hasLocalizedLabels: true, attempts: 1 }), { sleep }) : await findExistingTable(provision, e.schemaName);
           if (!found && lost && typeof warn === 'function') warn(lostTableStopNote(e.schemaName));
-          if (!found) throw err;
+          if (!found) throw lost ? markLostWriteStopped(err) : err;
           result.entities[e.schemaName] = { logicalName: logical, entitySetName: found.entitySetName };
           foundAfterCreate = true;
           unprovenTables.add(logical);

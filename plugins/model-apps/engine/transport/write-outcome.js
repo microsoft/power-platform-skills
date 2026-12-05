@@ -82,22 +82,52 @@ const mustNotResend = (error) => {
   return outcome !== null && outcome.outcome === 'unknown' && outcome.retryable === false;
 };
 
+// How far down a failure's chain of causes a decision looks. Deeper than any failure the build raises (a halt, a step's wrapper, the SDK's error, the system error under it).
+const MAX_CHAIN = 8;
+
+/**
+ * The errors of a failure, outermost first: the error and its causes. A cause that is not an object (a response body held as a string)
+ * ends it; so does an SDK ConnectionError that carries an HTTP status, whose `cause` is the response body and not an error — and a body
+ * is never read as one. The one walk the retry policy (retry-policy.js) and the lost-write readings below share, so both look exactly as deep.
+ */
+function causeChain(error) {
+  const chain = [];
+  const seen = new Set();
+  let current = error;
+  while (current !== null && typeof current === 'object' && !seen.has(current) && chain.length < MAX_CHAIN) {
+    seen.add(current);
+    chain.push(current);
+    current = current.code === 'CONNECTION_ERROR' && current.statusCode > 0 ? null : current.cause;
+  }
+  return chain;
+}
+
 /**
  * Whether `error`, or an error of its `cause` chain, is a write whose answer was LOST (answer-evidence.js writeAnswerLost: the transport
  * Error the client threw, which the SDK keeps as the cause of its ConnectionError) that the SDK calls unknown and not to be sent again
  * (mustNotResend: on the SDK's own error). Both are needed: a timeout or a 5xx the SDK also calls unknown is no lost answer.
  */
 function lostUnknownWrite(error) {
-  let lost = false;
-  let unknown = false;
-  const seen = new Set();
-  for (let e = error; e !== null && typeof e === 'object' && !seen.has(e) && seen.size < 16; e = e.cause) {
-    seen.add(e);
-    lost = lost || writeAnswerLost(e);
-    unknown = unknown || mustNotResend(e);
-  }
-  return lost && unknown;
+  const chain = causeChain(error);
+  return chain.some(writeAnswerLost) && chain.some(mustNotResend);
 }
+
+// A lost write (lostUnknownWrite) whose caller read back what it would have produced, did not find it, and decided to stop: a run again
+// of the build would send it a second time while the service may still be showing the first. Only that caller's decision stops the run
+// again (retry-policy.js judgeFailure); a lost write no caller read back keeps the verdict it always had, so its step is run again and
+// reads first. Held in a private field on the error the caller throws: it prints, serializes and compares as before, and nothing else can forge it.
+class LostWriteStopMark extends Stamp {
+  #stopped;
+  constructor(target) { super(target); this.#stopped = true; }
+  static has(target) { return target !== null && typeof target === 'object' && #stopped in target; }
+}
+/** Mark `error`, the failure of a lost write its caller read back and stopped on (above). Answers `error`. */
+function markLostWriteStopped(error) {
+  if (error !== null && typeof error === 'object' && !LostWriteStopMark.has(error)) new LostWriteStopMark(error);
+  return error;
+}
+/** Whether the error `e` itself is a lost write its caller stopped on (markLostWriteStopped). */
+const lostWriteStopped = (e) => LostWriteStopMark.has(e);
 
 /** Whether the error `e` itself (not its causes) carries an outcome of 'unknown': the SDK's typed outcome, or the plain `outcome` field. */
 function outcomeUnknown(e) {
@@ -119,4 +149,4 @@ const UNKNOWN_OUTCOME_CODE = /outcome[-_ ]?unknown/i;
  */
 const outcomeLeftOpen = (e) => outcomeUnknown(e) || (e !== null && typeof e === 'object' && UNKNOWN_OUTCOME_CODE.test(String(e.code || '')));
 
-module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, lostUnknownWrite, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES };
+module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, causeChain, lostUnknownWrite, markLostWriteStopped, lostWriteStopped, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES };

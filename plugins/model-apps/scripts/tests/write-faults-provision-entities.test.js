@@ -29,6 +29,8 @@ const cases = [
   ...eachAnswer(script, 'records', sample, org, { method: 'POST', path: 'CreateMultiple', nth: 1 }, ['500', 'lost'], extra),
   rerun(script, 'rerun-after-lost-table-create', argv, org, [{ method: 'POST', path: '^/EntityDefinitions$', nth: 1, answer: 'lost' }], extra),
   rerun(script, 'rerun-after-killed-table-create', argv, org, [{ method: 'POST', path: '^/EntityDefinitions$', nth: 2, answer: 'kill-after' }], extra),
+  // A table create carried out and answered 204, the connection cut after the status: not a lost answer, so it is met as it always was.
+  faultCase(script, 'table-create-cut', argv, org, [{ method: 'POST', path: '^/EntityDefinitions$', nth: 1, answer: 'cut' }], extra),
 ];
 
 test('provision-entities.js --apply meets each answer the platform can give as its pin recorded', { timeout: 10 * 60 * 1000 }, () => pinFaults(script, cases, normalize));

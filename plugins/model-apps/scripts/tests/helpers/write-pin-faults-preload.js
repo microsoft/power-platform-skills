@@ -15,6 +15,9 @@
 //                              "drop"     the connection drops before an answer: the request is not applied, the send rejects
 //                              "lost"     the request IS applied by the fake, then the answer is lost: the send rejects
 //                              "broken"   a 200 whose JSON body is cut off
+//                              "cut"      the request IS applied by the fake and answered, and the connection is cut after the
+//                                         answer's status, before its body: the send resolves as the request port reports a cut
+//                                         answer, { error, incompleteResponse: true, statusCode }
 //                              "kill-after"  the fake applies the request, then the process is killed (SIGKILL: no handler runs) —
 //                                         a run ended while its write was in flight
 //   WRITE_PIN_FAULTS_JOURNAL  a file each request the fake APPLIED that is not a GET is appended to, as one JSON line, as it is
@@ -86,6 +89,10 @@ function faulted(inner) {
       return new Promise(() => {});
     }
     if (answer === 'broken') return { statusCode: 200, headers: { 'content-type': 'application/json' }, body: '{"value":[{"id":' };
+    if (answer === 'cut') {
+      const res = await apply(req);
+      return { error: 'Response aborted before it completed', incompleteResponse: true, statusCode: res.statusCode };
+    }
     const headers = { 'content-type': 'application/json', ...(answer.retryAfter !== undefined ? { 'retry-after': String(answer.retryAfter) } : {}) };
     return { statusCode: answer.status, headers, body: JSON.stringify({ error: { code: '0x80040216', message: answer.message || `Refused with ${answer.status}.` } }) };
   };

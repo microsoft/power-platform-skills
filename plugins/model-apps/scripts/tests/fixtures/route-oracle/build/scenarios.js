@@ -206,11 +206,24 @@ const LOST_RULE_READ = /^GET \/duplicaterules\(7df914f5-cd0c-522a-b0de-52eb6ed27
 const odataError = (status, code, message) => ({ status, headers: { 'Content-Type': 'application/json; odata.metadata=minimal' }, body: JSON.stringify({ error: { code, message } }) });
 const RULE_NOT_FOUND = odataError(404, '0x80040217', 'duplicaterule With Id = 7df914f5-cd0c-522a-b0de-52eb6ed27b82 Does Not Exist');
 const RULE_READ_REFUSED = odataError(403, '0x80040220', 'Principal user is missing prvReadDuplicateRule privilege');
+// Dataverse's answer to a create at an id a row already holds: 412 with the duplicate-record code.
+const RULE_EXISTS = odataError(412, '0x80040237', 'A record with matching key values already exists.');
 // A table's create and its own narrow read, as the build sends them (the read's first call is the one before the create).
 const TABLE_CREATE = /^POST \/EntityDefinitions$/;
 const TABLE_READ = /^GET \/EntityDefinitions\(LogicalName='contoso_project'\)\?\$select=LogicalName,EntitySetName$/;
 const TABLE_NOT_FOUND = odataError(404, '0x80060888', 'Could not find an entity with name contoso_project');
 const TABLE_READ_REFUSED = odataError(403, '0x80040220', 'Principal user is missing prvReadEntity privilege');
+// Two tables and a one-to-many between them (a lookup on the second), and the one-table app with a column added: their creates.
+const lookupSpec = () => org.spec({
+  entities: [
+    { schemaName: 'contoso_project', displayName: 'Project', pluralName: 'Projects', primaryAttribute: { schemaName: 'contoso_name', displayName: 'Name' }, columns: [] },
+    { schemaName: 'contoso_task', displayName: 'Task', pluralName: 'Tasks', primaryAttribute: { schemaName: 'contoso_title', displayName: 'Title' }, columns: [] },
+  ],
+  relationships: [{ type: 'OneToMany', referenced: 'contoso_project', referencing: 'contoso_task', lookup: { schemaName: 'contoso_ProjectId', displayName: 'Project' } }],
+});
+const markerSpec = () => ({ ...viewSpec(), entities: [{ ...viewSpec().entities[0], columns: [{ schemaName: 'contoso_marker', displayName: 'Marker', type: 'Text' }] }] });
+const RELATIONSHIP_CREATE = /^POST \/RelationshipDefinitions$/;
+const COLUMN_CREATE = /^POST \/EntityDefinitions\([^)]*\)\/Attributes$/;
 const PAGE_SOURCE = "import * as React from 'react';\nexport default function OverviewPage() { return <div>Overview</div>; }\n";
 const PAGE_FILES = { 'OverviewPage.tsx': PAGE_SOURCE };
 const PAGE_SOURCE_EDITED = "import * as React from 'react';\nexport default function OverviewPage() { return <div>Overview, edited</div>; }\n";
@@ -809,6 +822,17 @@ const scenarios = {
     answer: org.answerWith(CONFIGURATION),
     facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/customapis`, count: 1, bodyIncludes: ['"uniquename":"contoso_Calc"'] }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/customapirequestparameters`, count: 1, bodyIncludes: ['"CustomAPIId@odata.bind":"/customapis(d75c30a6-2e3f-511f-b7f3-1e94c67bae31)"'] }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/customapiresponseproperties`, count: 1 }],
   },
+  // A create answered 2xx whose connection is cut after the headers is not a lost answer: the status was delivered, so the build
+  // meets it as it always did — it neither reads the row back nor sends it again.
+  'custom-api-parameter-cut': {
+    summary: 'a cold apply of the Custom API on the default configuration path, its request parameter\'s create carried out and answered, the answer cut after its headers: the parameter is not read back nor sent again',
+    argv: APPLY,
+    cwd: '<run>/app',
+    reach: org.REACH_WITNESS,
+    setup: org.setupSpec(org.spec({ minimumPluginVersion: '2.25.0', customApis: customApiSpec().customApis })),
+    answer: org.answerWith({ ...CONFIGURATION, inject: [{ op: /^POST \/customapirequestparameters$/, answer: org.cutAfterHeaders() }] }),
+    facts: [{ kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/customapirequestparameters`, count: 1 }],
+  },
   'duplicate-rule-lost': {
     summary: 'a cold apply whose rule create was carried out but its answer lost: the rule is read back at its id, found, and the build goes on',
     argv: APPLY,
@@ -836,6 +860,15 @@ const scenarios = {
     answer: org.answerWith({ ...DUPLICATE_RULES, inject: [{ op: /^POST \/duplicaterules$/, answer: org.lost(true) }, { op: LOST_RULE_READ, answer: RULE_NOT_FOUND }] }),
     facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/duplicaterules`, count: 1 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/duplicateruleconditions`, count: 1 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/duplicaterules(7df914f5-cd0c-522a-b0de-52eb6ed27b82)/Microsoft.Dynamics.CRM.PublishDuplicateRule`, count: 1 }],
   },
+  'duplicate-rule-lost-resend-exists': {
+    summary: 'a cold apply whose rule create was carried out, its answer lost and both reads of it lagging: the create sent once more is answered "already exists", the rule is read once more, found, and the build goes on',
+    argv: APPLY,
+    cwd: '<run>/app',
+    reach: org.REACH_WITNESS,
+    setup: org.setupSpec(duplicateRuleSpec()),
+    answer: org.answerWith({ ...DUPLICATE_RULES, inject: [{ op: /^POST \/duplicaterules$/, answer: org.lost(true) }, { op: LOST_RULE_READ, answer: RULE_NOT_FOUND }, { op: LOST_RULE_READ, call: 2, answer: RULE_NOT_FOUND }, { op: /^POST \/duplicaterules$/, call: 2, answer: RULE_EXISTS }] }),
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/duplicaterules`, count: 2 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/duplicateruleconditions`, count: 1 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/duplicaterules(7df914f5-cd0c-522a-b0de-52eb6ed27b82)/Microsoft.Dynamics.CRM.PublishDuplicateRule`, count: 1 }],
+  },
   'duplicate-rule-lost-unreadable': {
     summary: 'a cold apply whose rule create was carried out, its answer lost and its read refused: nothing tells whether it landed, so the build stops with the unit pending',
     argv: APPLY,
@@ -852,6 +885,24 @@ const scenarios = {
     setup: org.setupSpec(duplicateRuleSpec(), { prior: { argv: APPLY, cut: { op: /^POST \/duplicaterules$/, unapplied: true } }, envOptions: DUPLICATE_RULES }),
     answer: org.answerWith(DUPLICATE_RULES),
     facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/duplicaterules`, count: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/duplicateruleconditions`, count: 0 }],
+  },
+  'duplicate-rule-cut': {
+    summary: 'a cold apply whose rule create was carried out and answered, the answer cut after its headers: the rule is not read back nor sent again',
+    argv: APPLY,
+    cwd: '<run>/app',
+    reach: org.REACH_WITNESS,
+    setup: org.setupSpec(duplicateRuleSpec()),
+    answer: org.answerWith({ ...DUPLICATE_RULES, inject: [{ op: /^POST \/duplicaterules$/, answer: org.cutAfterHeaders() }] }),
+    facts: [{ kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/duplicaterules`, count: 1 }],
+  },
+  'duplicate-rule-publish-cut': {
+    summary: 'a cold apply whose rule publication was carried out and answered, the answer cut after its headers: the rule\'s state is not read and the publication is not sent again',
+    argv: APPLY,
+    cwd: '<run>/app',
+    reach: org.REACH_WITNESS,
+    setup: org.setupSpec(duplicateRuleSpec()),
+    answer: org.answerWith({ ...DUPLICATE_RULES, inject: [{ op: /^POST \/duplicaterules\([^)]+\)\/Microsoft\.Dynamics\.CRM\.PublishDuplicateRule$/, answer: org.cutAfterHeaders() }] }),
+    facts: [{ kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/duplicaterules(7df914f5-cd0c-522a-b0de-52eb6ed27b82)/Microsoft.Dynamics.CRM.PublishDuplicateRule`, count: 1 }],
   },
   // A table create whose answer was lost (the SDK calls its outcome unknown and not to be sent again): the table is read back by its own narrow
   // read — the first after the create is that read's second call — and adopted when found; missing after three reads, or unreadable, the build stops
@@ -895,6 +946,48 @@ const scenarios = {
     setup: org.setupSpec(viewSpec(), { prior: { argv: APPLY, fails: true, cut: { op: TABLE_CREATE, unapplied: true } } }),
     answer: org.answerWith({}),
     facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/EntityDefinitions`, count: 1 }],
+  },
+  'table-create-cut': {
+    summary: 'a cold apply whose table create was carried out and answered, the answer cut after its headers: the table is not read back for it, and the create is not sent again in that step',
+    argv: APPLY,
+    cwd: '<run>/app',
+    setup: org.setupSpec(viewSpec()),
+    answer: org.answerWith({ inject: [{ op: TABLE_CREATE, answer: org.cutAfterHeaders() }] }),
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/EntityDefinitions`, count: 1 }],
+  },
+  // A relationship or column create whose answer was lost is not a table create: the build meets it as it always did, its step run
+  // again (the run reads first, so a create that landed is found and not sent again).
+  'relationship-create-lost': {
+    summary: 'a cold apply of two tables and a lookup whose relationship create was carried out but its answer lost: the data-model step runs again, finds the relationship, and the build goes on',
+    argv: APPLY,
+    cwd: '<run>/app',
+    setup: org.setupSpec(lookupSpec()),
+    answer: org.answerWith({ inject: [{ op: RELATIONSHIP_CREATE, answer: org.lost(true) }] }),
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/RelationshipDefinitions`, count: 1 }],
+  },
+  'relationship-create-lost-unapplied': {
+    summary: 'the same apply, the relationship create never carried out and its answer lost: the data-model step runs again and creates it',
+    argv: APPLY,
+    cwd: '<run>/app',
+    setup: org.setupSpec(lookupSpec()),
+    answer: org.answerWith({ inject: [{ op: RELATIONSHIP_CREATE, answer: org.lost(false) }] }),
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/RelationshipDefinitions`, count: 2 }],
+  },
+  'column-create-lost': {
+    summary: 'a rebuild that adds one column to a built table, the column create carried out but its answer lost: the step runs again, finds the column, and the build goes on',
+    argv: RERUN,
+    cwd: '<run>/app',
+    setup: org.setupSpec(markerSpec(), { prior: { spec: viewSpec(), argv: APPLY } }),
+    answer: org.answerWith({ inject: [{ op: COLUMN_CREATE, answer: org.lost(true) }] }),
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')/Attributes`, count: 1 }],
+  },
+  'column-create-lost-unapplied': {
+    summary: 'the same rebuild, the column create never carried out and its answer lost: the step runs again and creates it',
+    argv: RERUN,
+    cwd: '<run>/app',
+    setup: org.setupSpec(markerSpec(), { prior: { spec: viewSpec(), argv: APPLY } }),
+    answer: org.answerWith({ inject: [{ op: COLUMN_CREATE, answer: org.lost(false) }] }),
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/EntityDefinitions(LogicalName='contoso_project')/Attributes`, count: 2 }],
   },
   'page-new': {
     summary: 'a cold apply (without --verify) of an app whose navigation is one generative page: the page is created before the app, and the mandatory page verify reads it back',

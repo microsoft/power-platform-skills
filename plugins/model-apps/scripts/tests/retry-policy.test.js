@@ -538,11 +538,12 @@ test('judgeFailure: a failure that carries no HTTP status at all is still judged
   assert.strictEqual(isTransientHalt(serviceFailure('could not read RequiredLevel', { status: 503, words: 'x' })), true);
 });
 
-// A write whose answer was lost (the client's mark on its transport Error) and whose outcome the SDK calls unknown and not to be sent again (its typed outcome,
-// bound to its ConnectionError): never run again. Either alone keeps what the rule said before — a reset of a read, or an unknown outcome of a timeout, is run again.
-test('judgeFailure: a write whose answer was lost and that the SDK calls unknown and not retryable is never run again; either sign alone changes nothing', () => {
+// A write whose answer was lost (the client's mark on its transport Error), whose outcome the SDK calls unknown and not to be sent again (its typed outcome, bound to
+// its ConnectionError), and that its caller read back, did not find and stopped on (that caller's mark): never run again. Without the caller's decision the rule says
+// what it said before — the step is run again, and reads first — however lost and unknown the write is.
+test('judgeFailure: a lost write is never run again only when its caller read it back and stopped; a lost write alone keeps the run again it had', () => {
   const { markWriteAnswerLost } = require('../../engine/transport/answer-evidence.js');
-  const { bindWriteOutcome } = require('../../engine/transport/write-outcome.js');
+  const { bindWriteOutcome, markLostWriteStopped, lostUnknownWrite } = require('../../engine/transport/write-outcome.js');
   const UNKNOWN = { outcome: 'unknown', operation: 'create', component: 'table', names: ['contoso_ticket'], code: 'SCHEMA_WRITE_UNKNOWN', status: 0, retryable: false };
   const reset = () => Object.assign(new Error('Request failed: socket hang up'), { code: 'ECONNRESET' });
   const sdkError = (cause, outcome) => {
@@ -551,12 +552,22 @@ test('judgeFailure: a write whose answer was lost and that the SDK calls unknown
   };
   const lost = () => markWriteAnswerLost(reset(), { error: 'socket hang up', code: 'ECONNRESET' });
   const halt = (cause) => new BuildHalt(`data-model failed: ${cause.message}`, { phase: 'data-model', recoverable: true, cause });
-  assert.strictEqual(judgeFailure(halt(sdkError(lost(), UNKNOWN))).never, true);
-  assert.strictEqual(isTransientHalt(halt(sdkError(lost(), UNKNOWN))), false);
+  const stopped = () => markLostWriteStopped(sdkError(lost(), UNKNOWN));
+  assert.strictEqual(judgeFailure(halt(stopped())).never, true);
+  assert.strictEqual(isTransientHalt(halt(stopped())), false, 'the caller read back, found nothing and stopped');
+  assert.strictEqual(lostUnknownWrite(halt(sdkError(lost(), UNKNOWN))), true, 'control: lost and unknown');
+  assert.strictEqual(isTransientHalt(halt(sdkError(lost(), UNKNOWN))), true, 'lost and unknown, no caller stopped on it: run again, as before — a relationship or a column');
   assert.strictEqual(isTransientHalt(halt(sdkError(reset(), UNKNOWN))), true, 'not lost: a reset the client did not mark is run again, as before');
   assert.strictEqual(isTransientHalt(halt(sdkError(lost()))), true, 'no typed outcome: as before');
   assert.strictEqual(isTransientHalt(halt(sdkError(lost(), { ...UNKNOWN, retryable: true }))), true, 'an outcome the SDK calls retryable: as before');
   assert.strictEqual(isTransientHalt(halt(sdkError(lost(), { ...UNKNOWN, outcome: 'not-applied' }))), true, 'a known outcome: as before');
+  // The walk is the one the rule takes: a stop deeper than any failure the build raises is not read, and neither is anything behind an answered status.
+  let deep = stopped();
+  for (let i = 0; i < 7; i++) deep = new Error(`wrapper ${i}`, { cause: deep });
+  assert.strictEqual(judgeFailure(deep).never, true, 'control: eight links down is read');
+  deep = new Error('wrapper 7', { cause: deep });
+  assert.strictEqual(judgeFailure(deep).never, false, 'nine links down is past the walk');
+  assert.strictEqual(isTransientHalt(Object.assign(connectionError(503, 'unavailable'), { cause: stopped() })), true, 'behind a status is the answer\'s body, never read as an error');
 });
 
 // The one reading every rule and flow guard asks of a link: the SDK's typed outcome (bound by the facade) counts, as the plain `outcome` field and a code of the

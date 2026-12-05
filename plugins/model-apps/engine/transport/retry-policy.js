@@ -12,7 +12,7 @@
 // THE RULE, in the order it is applied (`judgeFailure`). The failure is the halt and the chain of `cause`s behind it, outermost first:
 //   1. NEVER. Any error in the chain that says `transient: false`, however deep: a refusal a run again cannot change, an outcome that must not be sent again, a prerequisite.
 //      It wins over everything below, a 503 included. So does an SDK error whose code says a write's outcome is unknown (OUTCOME_UNKNOWN_CODES), and a write whose
-//      answer was lost that the SDK's typed outcome calls unknown and `retryable: false` (write-outcome.js lostUnknownWrite).
+//      answer was lost and that its caller read back, did not find and stopped on (write-outcome.js markLostWriteStopped).
 //   2. STATUS. The HTTP status the service answered — 429 (throttled) and 502, 503, 504 (the gateway or the service is down or behind) — on any error of the chain. The SDK's own
 //      ConnectionError carries it as `statusCode`, and 0 for a failure of the transport. See https://learn.microsoft.com/en-us/power-apps/developer/data-platform/api-limits
 //      and https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/compose-http-requests-handle-errors
@@ -52,7 +52,7 @@ const { RETRY } = require('../support/retry.js');
 // An error that says a run again cannot change it (`refusal` makes one; `neverRetry` marks one that exists): engine/support/refusal.js, re-exported below.
 const { refusal, neverRetry } = require('../support/refusal.js');
 const { requirePorts } = require('../support/required-ports.js');
-const { lostUnknownWrite, OUTCOME_UNKNOWN_CODES } = require('./write-outcome.js');
+const { lostWriteStopped, causeChain, OUTCOME_UNKNOWN_CODES } = require('./write-outcome.js');
 
 // The statuses a run again can ride out. 429 is the service's throttle; 502, 503 and 504 are the answers of a gateway or a service that is down or overloaded, never a verdict on the request.
 const TRANSIENT_STATUSES = Object.freeze(new Set([429, 502, 503, 504]));
@@ -107,8 +107,6 @@ const EMBEDDED_ANSWER = /^(?:HTTP (\d{3}) from|Transport failure reaching) (\S+)
 //     unknown, and nothing in it is a verdict on the request. It is run again (`unconfirmed`, below).
 const CAUSE_WRAPPER_CODES = Object.freeze(new Set(['WEB_RESOURCE_UNVERIFIED']));
 
-// How far down the chain of causes the decision looks. Deeper than any failure the build raises (a halt, a step's wrapper, the SDK's error, the system error under it).
-const MAX_CHAIN = 8;
 
 // The SDK's codes for a write it sent whose outcome is unknown: write-outcome.js OUTCOME_UNKNOWN_CODES, where every reading of a write's outcome lives.
 
@@ -157,19 +155,7 @@ function embeddedFailure(error) {
 }
 const embeddedStatus = (error) => (embeddedFailure(error) || { status: 0 }).status;
 
-// The errors of a failure, outermost first: the error and its causes. A cause that is not an object (a response body held as a string) ends it; so does an SDK ConnectionError that
-// carries an HTTP status, whose `cause` is the response body and not an error — and a body is never read as one.
-function causeChain(error) {
-  const chain = [];
-  const seen = new Set();
-  let current = error;
-  while (isObject(current) && !seen.has(current) && chain.length < MAX_CHAIN) {
-    seen.add(current);
-    chain.push(current);
-    current = isConnectionError(current) && current.statusCode > 0 ? null : current.cause;
-  }
-  return chain;
-}
+// The errors of a failure, outermost first, as far down as the decision looks: write-outcome.js causeChain, the one walk the lost-write readings share.
 
 // The words an SDK ConnectionError opens with, cut off: only the service's answer is left. The lead is rebuilt from the error's own `statusCode` and `url` and cut only when the message
 // really begins with it, as lib/solution-settings.js does; a message that does not is read whole, since nothing proves which part is the url.
@@ -393,10 +379,10 @@ const statusesOf = (error) => [error.statusCode, embeddedStatus(error)].filter((
 function judgeFailure(error, { declares } = {}) {
   const chain = causeChain(error);
   const explicit = chain.some((e) => e.transient === false || OUTCOME_UNKNOWN_CODES.has(typedCode(e)))
-    // A write whose answer was lost and whose outcome the SDK, having read what it could, still calls unknown and not to be sent again
-    // (write-outcome.js): a run again would send it a second time while the service may still be showing the first. Only for a lost
-    // answer: a timeout or a 5xx the SDK also calls unknown keeps the run again it always had.
-    || lostUnknownWrite(error);
+    // A write whose answer was lost, that its caller read back, did not find, and stopped on (write-outcome.js markLostWriteStopped): a run
+    // again would send it a second time while the service may still be showing the first. Only that decision: a lost write no caller read
+    // back, a timeout or a 5xx keeps the run again it always had.
+    || chain.some(lostWriteStopped);
   const statuses = chain.flatMap(statusesOf);
   const transientStatus = statuses.some(isTransientStatus);
   const transport = chain.some(isTransportBlip);

@@ -2427,3 +2427,43 @@ test('the older socket\u2019s TLS or connect reset and its local timeouts are no
   }
   assert.strictEqual(createAnswerLost({ error: 'read ECONNRESET', code: 'ECONNRESET' }), true, 'control: a reset after the connection was made is a loss');
 });
+
+// The build's own mark of a write whose answer was lost (markWriteAnswerLost): only a reset before any of the answer arrived. A status
+// that arrived — a 2xx or a refusal cut off in its body — an answer too large to read, a port verdict, a timeout, a cancellation or a
+// connection never made is not, so the client throws it unmarked and every caller meets it as before. Narrower than the SDK's row-create
+// mark (createAnswerLost above), which still takes a 2xx cut off after its status as lost.
+const { writeAnswerLost } = require('../../engine/transport/answer-evidence.js');
+const evidenced = (words, evidence) => require('../../engine/transport/answer-evidence.js').stampAnswerEvidence({ ...words }, evidence);
+const WRITE_ANSWER_GRID = [
+  // [what, answer, marked]
+  ['evidence: a reset before the headers', () => evidenced({ error: 'socket hang up', code: 'ECONNRESET' }, { kind: 'no-answer', cause: 'reset', phase: 'before-headers' }), true],
+  ['evidence: a 201 cut off during its body', () => evidenced({ error: 'Connection closed before the response completed', incompleteResponse: true, statusCode: 201 }, { kind: 'no-answer', cause: 'reset', phase: 'during-body', status: 201 }), false],
+  ['evidence: a 204 cut off, its status alone in the evidence', () => evidenced({ error: 'Connection closed before the response completed' }, { kind: 'no-answer', cause: 'reset', phase: 'during-body', status: 204 }), false],
+  ['evidence: a 200 too large to read', () => evidenced({ error: 'The response is larger than this client accepts', incompleteResponse: true, statusCode: 200 }, { kind: 'no-answer', cause: 'too-large', phase: 'during-body', status: 200 }), false],
+  ['evidence: a port verdict before the headers', () => evidenced({ error: 'The request failed' }, { kind: 'no-answer', cause: 'other', phase: 'before-headers' }), false],
+  ['evidence: a timeout', () => evidenced({ error: 'Request timed out' }, { kind: 'no-answer', cause: 'timeout', phase: 'before-headers' }), false],
+  ['evidence: a cancellation', () => evidenced({ error: 'The request was cancelled' }, { kind: 'no-answer', cause: 'cancelled', phase: 'before-headers' }), false],
+  ['evidence: a refused connection', () => evidenced({ error: 'connect ECONNREFUSED 203.0.113.10:443', code: 'ECONNREFUSED' }, { kind: 'not-sent', cause: 'other' }), false],
+  ['words: Node\u2019s hang-up', () => ({ error: 'socket hang up', code: 'ECONNRESET' }), true],
+  ['words: Node\u2019s hang-up without a code', () => ({ error: 'socket hang up' }), true],
+  ['words: a read reset', () => ({ error: 'read ECONNRESET', code: 'ECONNRESET' }), true],
+  ['words: a 204 cut off after its status', () => ({ error: 'Response aborted before it completed', incompleteResponse: true, statusCode: 204 }), false],
+  ['words: a 201 cut off by a reset', () => ({ error: 'aborted', code: 'ECONNRESET', incompleteResponse: true, statusCode: 201 }), false],
+  ['words: a timeout', () => ({ error: 'Request timed out after 300000ms', code: 'ETIMEDOUT' }), false],
+  ['words: a refused connection', () => ({ error: 'connect ECONNREFUSED 203.0.113.10:443', code: 'ECONNREFUSED' }), false],
+  ['words: a reset in the TLS handshake', () => ({ error: 'Client network socket disconnected before secure TLS connection was established', code: 'ECONNRESET' }), false],
+];
+
+test('a write is marked as one whose answer was lost only for a reset before its headers — on a create, a conditional write and a plain write alike', async () => {
+  const writes = [
+    ['a row create', (http) => http.post(`${ORG}/api/data/v9.0/duplicaterules`, { name: 'Rule' })],
+    ['a conditional write', (http) => http.patch(`${ORG}/api/data/v9.0/workflows(00000000-0000-4000-8000-000000000001)`, { statecode: 1 }, { headers: { 'If-Match': 'W/"1"' } })],
+    ['a plain write', (http) => http.post(`${ORG}/api/data/v9.0/PublishXml`, { ParameterXml: '<importexportxml/>' })],
+  ];
+  for (const [send, write] of writes) {
+    for (const [what, answer, marked] of WRITE_ANSWER_GRID) {
+      const { err } = await thrownBy(() => answer(), write);
+      assert.strictEqual(writeAnswerLost(err), marked, `${send}, ${what}`);
+    }
+  }
+});

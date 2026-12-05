@@ -1878,6 +1878,9 @@ function batchParts(text) {
 // are normalized; a send, an answer and an offer are as they were. `preimages` (the parity sidecar only) takes the text of each
 // written mark the line keeps only as a digest — the very text that digest is of — so a comparison can read it; the line is the same.
 const MARK_KEEP = 2048;
+// A Node answer delivered in pieces, or cut part-way (`cutAfter`): kept in its line and its completion, so a replay delivers it as
+// recorded. An answer delivered whole carries neither, and its line is as it always was.
+const piecesOf = (e) => (Array.isArray(e.chunks) ? { chunks: e.chunks, ...(Number.isInteger(e.cutAfter) ? { cutAfter: e.cutAfter } : {}) } : {});
 function bodyLine(e, n, preimages = null) {
   switch (e.ev) {
     case 'host': case 'spawned': return null;
@@ -1891,7 +1894,7 @@ function bodyLine(e, n, preimages = null) {
       if (e.lost) return { ev: 'answer', op: e.op, call: e.call, attempt: e.attempt, lost: e.lost, message: e.message, ...(e.delayMs ? { delayMs: e.delayMs } : {}) };
       const multipart = /multipart\/mixed/i.test(headerValue(e.headers, 'content-type'));
       const bytes = Buffer.from(String(e.body), 'utf8');
-      return { ev: 'answer', op: e.op, call: e.call, attempt: e.attempt, status: e.status, headers: e.headers, body: { bytes: bytes.length, sha256: sha256(bytes) }, ...(multipart ? { parts: batchParts(e.body) } : {}), ...(e.delayMs ? { delayMs: e.delayMs } : {}) };
+      return { ev: 'answer', op: e.op, call: e.call, attempt: e.attempt, status: e.status, headers: e.headers, body: { bytes: bytes.length, sha256: sha256(bytes) }, ...(multipart ? { parts: batchParts(e.body) } : {}), ...piecesOf(e), ...(e.delayMs ? { delayMs: e.delayMs } : {}) };
     }
     case 'mark': {
       const { ev, op, path: p, from, data, ...rest } = e;
@@ -1964,7 +1967,7 @@ function oracleLines(header, run, { ordinals = null, markPreimages = null } = {}
     if (e.ev === 'answer' && e.lost) {
       completions.push({ op: e.op, call: e.call, attempt: e.attempt, lost: e.lost, message: e.message, ...(e.delayMs ? { delayMs: e.delayMs } : {}) });
     } else if (e.ev === 'answer' && !unexpected.has(`${e.op}#${e.call}#${e.attempt}`)) {
-      completions.push({ op: e.op, call: e.call, attempt: e.attempt, status: e.status, headers: Object.fromEntries((e.headers || []).map(([k, , v]) => [k, v])), body: String(e.body), ...(e.delayMs ? { delayMs: e.delayMs } : {}) });
+      completions.push({ op: e.op, call: e.call, attempt: e.attempt, status: e.status, headers: Object.fromEntries((e.headers || []).map(([k, , v]) => [k, v])), body: String(e.body), ...piecesOf(e), ...(e.delayMs ? { delayMs: e.delayMs } : {}) });
     }
     lines.push(line);
   }
