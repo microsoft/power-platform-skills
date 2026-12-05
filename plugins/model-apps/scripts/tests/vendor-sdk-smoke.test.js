@@ -81,7 +81,7 @@ test('the vendored bundle does not carry the TypeScript compiler, and loading on
   const mod = require(BUNDLE);
   assert.strictEqual(typeof mod.loadNodeTypeScript, 'function', 'the SDK still offers the loader');
   // Only while `typescript` cannot be resolved from the bundle's folder: then the loader must reject
-  // with the resolution error, never resolve to something the bundle carried itself. The v2 bundle's loader imports it as an
+  // with the resolution error, never resolve to something the bundle carried itself. The SDK bundle's loader imports it as an
   // ES module, whose resolution error says "package" where CommonJS said "module".
   let resolvable = true;
   try { require.resolve('typescript', { paths: [path.dirname(BUNDLE_TEXT)] }); } catch { resolvable = false; }
@@ -428,7 +428,7 @@ test('CONTRACT: vendored seedRecordGraph returns { createdIds: { <entity>: [ids]
   // set name so no EntityDefinitions lookup is needed.
   const client = {
     get: async (url) => {
-      // The SDK resolves the collection URL from EntityDefinitions when no set name is cached. The v2 SDK also reads the table's
+      // The SDK resolves the collection URL from EntityDefinitions when no set name is cached. The SDK also reads the table's
       // PrimaryIdAttribute there ($select=EntitySetName,PrimaryIdAttribute) rather than assuming `<logical name>id`, as the service answers.
       const meta = /EntityDefinitions\(LogicalName='([^']+)'\)/.exec(url);
       if (meta) return { status: 200, headers: {}, body: { EntitySetName: `${meta[1]}s`, LogicalName: meta[1], PrimaryIdAttribute: `${meta[1]}id` } };

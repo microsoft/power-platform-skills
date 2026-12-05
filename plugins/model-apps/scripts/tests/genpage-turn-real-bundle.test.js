@@ -472,7 +472,7 @@ function retiredV1Identity() {
   return { kind: 'bundled', sdkBundleSha256: '3c1a945c4fab39f794a14ca4a6331c045ceda8dcf2eb733ff1de9fe9e5b6da22', typescriptVersion: ts.version, typescriptSha256: ts.minified.sha256 };
 }
 
-test('REAL BUNDLE: a turn binds the v2 SDK that compiles its page — and a record bound under the retired v1 SDK is refused with nothing written and advice to look first, never retried as the same request', async () => {
+test('REAL BUNDLE: a turn binds the SDK that compiles its page — and a record bound under the retired v1 SDK is refused with nothing written and advice to look first, never retried as the same request', async () => {
   const { normalizeTurnRequest, makeTurnRecord } = require('../host/page-turn-intent.js');
   await inWorld(async ({ server, genpage, open, turnsDir }) => {
     const args = { source: SOURCE, prompt: 'change', turnId: TURN };

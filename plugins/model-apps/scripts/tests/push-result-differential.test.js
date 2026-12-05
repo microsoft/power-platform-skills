@@ -17,7 +17,7 @@
 // partial·– with a publish that failed (403),
 // unknown·– (lost, 408, 429, 5xx, a publish answering 408), unknown·R and unknown·N (a command bar's second button answering 408),
 // adopted·R and adopted·N, unchanged·R and unchanged·N, notAttempted, and a whole-batch manifest rejection.
-// Table-only (compat-push-result.test.js; no fake here makes either bundle produce them): a publish `verified`, `notApplicable` or
+// Table-only (push-result.test.js; no fake here makes either bundle produce them): a publish `verified`, `notApplicable` or
 // `unverifiable` reached through a push, a compensated primary, a malformed or hostile answer, and by-value codes other than the
 // ones above.
 const test = require('node:test');
@@ -500,7 +500,7 @@ both('deliberate change — a deferred enrichment whose second write was lost: t
   const outcome = await enrich(sdk);
   assert.deepEqual(thrown(outcome), { code: 'PUSH_OUTCOME_UNKNOWN', retry: RETRY.NEVER });
   assert.equal(patchesOf(org, B), 1);
-  const receipt = bundle.v2.readPartialEnrichment(outcome.error);
+  const receipt = bundle.core.readPartialEnrichment(outcome.error);
   assert.deepEqual(receipt.updated, [A]);
   assert.deepEqual(receipt.pendingPublish.flatMap((p) => p.artifacts.map((a) => a.id)), [A]);
   // The newer SDK also lists the write it lost; the adapter maps it, and never as saved.
@@ -513,7 +513,7 @@ both('a deferred enrichment whose second view is refused with a 400 throws CONNE
   const { sdk } = await H.sdkOver(bundle, org);
   const outcome = await enrich(sdk);
   assert.deepEqual(thrown(outcome), { code: 'CONNECTION_ERROR', retry: RETRY.NEVER });
-  const receipt = bundle.v2.readPartialEnrichment(outcome.error);
+  const receipt = bundle.core.readPartialEnrichment(outcome.error);
   assert.deepEqual(receipt.updated, [A]);
   assert.deepEqual(receipt.results.map((r) => r.saved), [true, false]);
 });
@@ -528,7 +528,7 @@ both('deliberate change — a deferred enrichment whose second save the workspac
   fault.only = new RegExp(`^\\.metadata/views/${B}\\.`);
   const outcome = await enrich(made.sdk);
   assert.deepEqual([patchesOf(org, A), patchesOf(org, B)], [1, 1]);
-  const receipt = bundle.v2.readPartialEnrichment(outcome.error);
+  const receipt = bundle.core.readPartialEnrichment(outcome.error);
   assert.deepEqual(receipt.updated, [A, B]);
   assert.deepEqual(thrown(outcome), { code: 'PUSH_SAVED_NOT_RECORDED', retry: RETRY.NEVER });
   assert.equal(outcome.error.transient, false);

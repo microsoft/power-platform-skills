@@ -1098,7 +1098,7 @@ test('REAL BUNDLE: every spec operator EXISTS in the SDK table, and none silentl
   // this test fail with "got 0" for a table that was fully intact. Match the alias as a wildcard, not
   // a literal: hardcoding a minified identifier is the same rebuild-unstable-string trap the build
   // engine documents for `err.name`, and here it costs a false failure rather than a silent pass.
-  // The v2 bundle inlines the enum, so an entry reads `IsGreaterThan:Pe.GreaterThan` with no `.WorkflowConditionOperator`
+  // The SDK bundle inlines the enum, so an entry reads `IsGreaterThan:Pe.GreaterThan` with no `.WorkflowConditionOperator`
   // segment; both spellings are matched, and the count and set checks below are unchanged.
   const bundle = fs.readFileSync(BUNDLE_TEXT, 'utf8');
   const m = bundle.match(/\b[A-Za-z_$][\w$]*=\{Equals:[^}]*\}/);

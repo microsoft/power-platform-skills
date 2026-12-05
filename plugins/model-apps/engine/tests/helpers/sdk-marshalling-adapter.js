@@ -10,7 +10,7 @@
 //                                                                        sdk port's `core`
 //
 // WHAT IT OFFERS is exactly what the read-only facade and the themed child scope use (engine/transport/read-only-session.js
-// READ_MODEL_APP_SURFACE and THEMED_READ_SURFACE, placed in their v2 families by engine/transport/sdk-facade.js PLACEMENT), plus
+// READ_MODEL_APP_SURFACE and THEMED_READ_SURFACE, placed in their SDK families by engine/transport/sdk-facade.js PLACEMENT), plus
 // what the compat layer needs to build a session over them: the connection, solution and transport factories (answered as
 // opaque handles), the authoring session and each API family (answered as objects with only the placed read members, and the
 // session's `dispose`), and the SDK's three error classes the engine constructs and tests (SdkError, ConnectionError,

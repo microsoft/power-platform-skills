@@ -494,7 +494,7 @@ test('theme pairs: another run\'s client inside a scope — B\'s root write coun
   assert.deepEqual(handoffs(p.explicit.trace), ['POST accounts', 'POST accounts', patch, patch]);
 });
 
-// ---- the real vendored v2 SDK: made before any scope; a theme scope's view is that SDK's own transport view ----
+// ---- the real vendored SDK: made before any scope; a theme scope's view is that SDK's own transport view ----
 
 // The SDK's getAppTheme, its reads answered as a service answers them; the definitions read paged.
 const themeAnswers = (key, n, req) => {

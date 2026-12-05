@@ -1,5 +1,5 @@
 'use strict';
-// The documented minimal host bootstrap for the vendored v2 SDK core, and a hash check of the core before anything
+// The documented minimal host bootstrap for the vendored SDK core, and a hash check of the core before anything
 // evaluates it. Shared by the split test (scripts/tests/vendor-sdk-split.test.js) and the engine's strict SDK check
 // (engine/tests/strict-sdk.test.js), so both host the core the same way.
 

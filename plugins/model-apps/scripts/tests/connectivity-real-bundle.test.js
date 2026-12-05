@@ -182,7 +182,7 @@ async function bundleOutcome(instanceUrl) {
   const client = { get: refuse, post: refuse, patch: refuse, delete: refuse, put: refuse, postRaw: refuse, patchRaw: refuse };
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'connectivity-host-rule-'));
   try {
-    // The v2 SDK checks the instance URL when it is made (runtime/connectionBinding.ts strictOrigin): one that is not an absolute
+    // The SDK checks the instance URL when it is made (runtime/connectionBinding.ts strictOrigin): one that is not an absolute
     // http(s) origin — credentials, a trailing dot, not a URL, nothing — is refused there, before any request.
     const error = await Promise.resolve()
       .then(() => createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl, httpClient: client, powerAppsServiceClient: client }))

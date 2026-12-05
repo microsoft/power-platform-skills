@@ -278,7 +278,7 @@ function createGenpageBackend(host) {
     continuations.add(token);
     return token;
   }
-  // What compiles a page is part of what a turn binds: the vendored compiler's identity (the v2 SDK core and adapters, and TypeScript) is read from the committed
+  // What compiles a page is part of what a turn binds: the vendored compiler's identity (the SDK core and adapters, and TypeScript) is read from the committed
   // provenance at run time, and a record bound when the retired v1 SDK compiled pages is recognised and refused with advice (host/genpage-compiler-identity.js, handed in by the binding).
   const { bundledCompilerIdentity, boundByRetiredSdk } = compiler.vendoredCompiler();
 

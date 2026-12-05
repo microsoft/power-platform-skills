@@ -201,7 +201,7 @@ test('the real SDK rolls back only its new model id while plugin cleanup keeps s
         // (ROW_SUMMARY_TEMPLATE_NOT_FOUND), so the org of this test has it: the model is published, which is what is rolled back.
         if (url.includes('/msdyn_aitemplates?')) return response({ value: [{ msdyn_aitemplateid: TEMPLATE }] });
         if (url.includes("/EntityDefinitions(LogicalName='contoso_ticket')")) return response({ MetadataId: OLDEST });
-        // The v2 SDK reads the model NAME before it writes, to find an orphan of its own from an earlier attempt; this org has none.
+        // The SDK reads the model NAME before it writes, to find an orphan of its own from an earlier attempt; this org has none.
         if (url.includes('/msdyn_aimodels?')) return response({ value: [] });
         throw new Error(`unexpected offline GET ${url}`);
       },
@@ -211,7 +211,7 @@ test('the real SDK rolls back only its new model id while plugin cleanup keeps s
         return { status: 403, headers: {}, body: { error: { code: 'ModelNotSupported', message: 'Contoso skill configuration unavailable' } } };
       },
       delete: async (url) => { wireDeletes.push(url); return { status: 204, headers: {}, body: {} }; },
-      // The v2 SDK refuses, when it is made, a client without patch; this scenario sends none.
+      // The SDK refuses, when it is made, a client without patch; this scenario sends none.
       patch: async (url) => { throw new Error(`unexpected offline PATCH ${url}`); },
     },
   });

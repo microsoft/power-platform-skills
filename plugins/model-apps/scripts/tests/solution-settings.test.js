@@ -2018,8 +2018,8 @@ test('the plugin\'s own "got no answer" sentence is shown whole, whatever short 
   const client = ss.solutionHttpClient(ENV, { getToken: () => 'dataverse-token', sleep: async () => {}, request: async () => ({ error: 'Request timed out' }) });
   await assert.rejects(client.post(`${ENV}/api/data/v9.0/StageSolution`, { CustomizationFile: 'x' }), (err) => { composed = err; return true; });
   const lead = `Transport failure reaching ${ENV}/api/data/v9.0/ImportSolution: `;
-  // As the SDK entry wraps a transport rejection (engine/transport/sdk-facade.js transportFailure): the v1 message, with the cause
-  // attached after construction — handed to v2's constructor, a cause whose text is the message would hide that text.
+  // As the SDK entry wraps a transport rejection (engine/transport/sdk-facade.js transportFailure): the retired SDK's message, with the cause
+  // attached after construction — handed to the SDK's constructor, a cause whose text is the message would hide that text.
   const asTheSdkWraps = (message, cause) => Object.defineProperty(new ConnectionError(`${ENV}/api/data/v9.0/ImportSolution`, 0, message), 'cause', { value: cause, enumerable: false, writable: false, configurable: true });
   const run = async (error) => {
     const { request } = importFiles(settings);

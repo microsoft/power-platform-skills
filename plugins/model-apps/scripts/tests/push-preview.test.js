@@ -232,7 +232,7 @@ test('real bundle: a create previews as create/absent; a failed fetch is that it
   assert.equal(e.org.find('savedqueries', (v) => v.name === 'New view').length, 0, 'nothing was created');
 });
 
-// The v2 SDK evaluates every registered kind's write plan, a row artifact included: an environment variable's create reads
+// The SDK evaluates every registered kind's write plan, a row artifact included: an environment variable's create reads
 // whether the definition already exists. So the row artifact is ready only on a read that proved it absent; when that read
 // fails the guard is not evaluated, the preview is unknown — never ready — and the run is not all evaluated.
 test('real bundle: a row artifact is ready only when its existence read proves it absent; a failed read leaves it unknown, never ready', async () => {

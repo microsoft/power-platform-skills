@@ -696,7 +696,7 @@ test('a guarded workspace storage whose methods keep private state still works �
 
 test('REAL BUNDLE: the SDK made by the factory works over a storage whose methods keep private state — as it does made by the bundle — and writes its manifest through it', async () => {
   const { createMakerSdk } = require('../host/maker-sdk.js');
-  // Every verb a real HttpClient has: the v2 SDK refuses, when it is made, a client without get, post, patch and delete.
+  // Every verb a real HttpClient has: the SDK refuses, when it is made, a client without get, post, patch and delete.
   const none = async () => { throw new Error('no service call is expected'); };
   const httpClient = { get: none, post: none, patch: none, delete: none };
   for (const [label, create] of [['the bundle', bundle.createMakerSdk], ['the factory', createMakerSdk]]) {

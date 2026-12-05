@@ -9,18 +9,18 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 require('../vendor/cds-maker-sdk.node.cjs');
-const V2 = require('../vendor/cds-maker-sdk.v2.core.cjs');
+const SDK_CORE = require('../vendor/cds-maker-sdk.v2.core.cjs');
 const { createPushResultAdapter } = require('../../engine/transport/push-result.js');
 const { ConnectionError } = require('../host/maker-sdk.js');
 const { retryPolicyFor, RETRY } = require('../host/retry-policy.js');
 const { unansweredCreateHalt, lostViewAnswer, viewRerunHalt, requireSuccessfulPush, viewCreatesIn } = require('../host/push-outcome.js');
 
-const A = createPushResultAdapter(V2, { typed: true });
+const A = createPushResultAdapter(SDK_CORE, { typed: true });
 const ENV = 'https://contoso.crm.dynamics.com/api/data/v9.2';
 const VIEW = `${ENV}/savedqueries?$select=savedqueryid`;
 const FORM = `${ENV}/systemforms?$select=formid`;
 const FORM_REMEDY = 'If it is your form, set `forms[].formId` to this ID and run the build again.';
-const lostCreate = (type, id, words, url) => Object.assign(new V2.SdkError('ARTIFACT_CREATE_OUTCOME_UNKNOWN', `The ${type} create returned no usable answer. The ${type} may exist at ${id}; no second create was sent. ${words}`),
+const lostCreate = (type, id, words, url) => Object.assign(new SDK_CORE.SdkError('ARTIFACT_CREATE_OUTCOME_UNKNOWN', `The ${type} create returned no usable answer. The ${type} may exist at ${id}; no second create was sent. ${words}`),
   { cause: new ConnectionError(url, 0, 'socket hang up', Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' })) });
 // What the adapter throws for a typed `unknown` answer of a create nothing was recorded for.
 function typedStop(type, id, error) {

@@ -261,10 +261,10 @@ test('separate solution and provision workspaces, disposed by their owner at the
 // `withSessionTransport` has no guard of its own, so the only refusal left is the layer's — the one a bundle lacking that guard
 // would rely on.
 test('the compatibility layer\'s own dispose guard: over an SDK whose session view has no guard, a view derived after `dispose` is still refused, before `wrap` or the SDK is asked', async () => {
-  const { createCompatMakerSdkFactory } = require('../../engine/transport/sdk-facade.js');
+  const { createMakerSdkFactory } = require('../../engine/transport/sdk-facade.js');
   let asked = 0;
   const guardless = { ...bundle, withSessionTransport: (session) => { asked += 1; return session; } };
-  const createMakerSdk = createCompatMakerSdkFactory(guardless, { parseUrl: (text) => new URL(text) });
+  const createMakerSdk = createMakerSdkFactory(guardless, { parseUrl: (text) => new URL(text) });
   const client = { get: async () => ({ status: 200, headers: {}, body: {} }), post: async () => ({ status: 204, headers: {}, body: null }), patch: async () => ({ status: 204, headers: {}, body: null }), delete: async () => ({ status: 204, headers: {}, body: null }) };
   const sdk = createMakerSdk({ workspaceStorage: bundle.createNodeWorkspaceStorage(makeTempDir('ma-build-root-')), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient: client, languageCode: 1033 });
   let wrapped = 0;

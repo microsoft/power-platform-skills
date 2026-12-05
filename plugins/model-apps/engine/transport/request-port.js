@@ -1,7 +1,7 @@
 'use strict';
-// THE REQUEST PORT OF A v1-SHAPED SDK OVER THE v2 SDK (engine/transport/sdk-facade.js), and the pieces of the raw `dataverse`
+// THE REQUEST PORT OF THE SDK FACADE (engine/transport/sdk-facade.js), and the pieces of the raw `dataverse`
 // client it shares with it: the URL builder, the same-origin check of a next-page link and the refusal of a missing verb.
-// Engine rules: no Node API and no module state; the v2 bundle, the URL parser and the transport wording are injected.
+// Engine rules: no Node API and no module state; the SDK bundle, the URL parser and the transport wording are injected.
 const { transferRequestScope } = require('../context/request-scope.js');
 
 const API_PATH = 'api/data/v9.0';
@@ -10,7 +10,7 @@ const OPTIONS_AT = Object.freeze({ get: 1, delete: 1, post: 2, patch: 2, put: 2,
 // The raw client's refusal of a next-page link that leaves the instance, in its own words (the SDK's own check refuses more, in
 // other words: a link with credentials or a port). Shared by the raw client and the request port, so a caller that moved from one
 // to the other is refused exactly as it was.
-function sameOriginCheck(v2, parseUrl, instanceUrl) {
+function sameOriginCheck(core, parseUrl, instanceUrl) {
   return (absoluteUrl) => {
     let target;
     let base;
@@ -18,20 +18,20 @@ function sameOriginCheck(v2, parseUrl, instanceUrl) {
       target = parseUrl(absoluteUrl);
       base = parseUrl(instanceUrl);
     } catch {
-      throw new v2.InvalidArgumentError(`Refusing to follow a malformed absolute URL: '${absoluteUrl}'`);
+      throw new core.InvalidArgumentError(`Refusing to follow a malformed absolute URL: '${absoluteUrl}'`);
     }
     if (target.protocol !== base.protocol || target.host !== base.host) {
-      throw new v2.InvalidArgumentError(`Refusing to follow a cross-origin link ('${target.origin}' is not the configured instance '${base.origin}'); server-driven pagination must stay on-instance.`);
+      throw new core.InvalidArgumentError(`Refusing to follow a cross-origin link ('${target.origin}' is not the configured instance '${base.origin}'); server-driven pagination must stay on-instance.`);
     }
   };
 }
-const missingVerb = (v2) => (method, why) => new v2.InvalidArgumentError(`The injected HttpClient does not implement ${method}(), required ${why}`);
+const missingVerb = (core) => (method, why) => new core.InvalidArgumentError(`The injected HttpClient does not implement ${method}(), required ${why}`);
 const rawApiUrl = (instanceUrl) => (relativePath) => `${instanceUrl.replace(/\/+$/, '')}/${API_PATH}${relativePath.startsWith('/') ? relativePath : `/${relativePath}`}`;
 
 // THE REQUEST PORT: what the engine's request seam (engine/transport/dataverse-requests.js) sends the raw client's requests through
 // once they are the SDK's own request call (`sendRequest`). It rides on every facade and view under the registered key below.
 //
-// Its connection is the facade's OWN, made on first use and kept for the facade's life: a v2 connection over the very transport the
+// Its connection is the facade's OWN, made on first use and kept for the facade's life: an SDK connection over the very transport the
 // raw client sends through (`httpClient`: the guarded host client, or a view's wrapped one), worded as the raw client words a transport
 // failure, without a re-send of its own (`deadlockResend: false`, as the session's), and with the solution as a view of it. It is NOT
 // the session's connection (`over`), whose transport would change the wire: it marks every write send-once (push-result.js
@@ -42,7 +42,7 @@ const rawApiUrl = (instanceUrl) => (relativePath) => `${instanceUrl.replace(/\/+
 // `kept` is the raw client itself, for the calls the SDK's request call does not make as it made them (a next-page link, a $batch
 // change set's own bytes, a binary PATCH) and for a request the request call refuses before sending it.
 const REQUEST_PORT = Symbol.for('power-platform-skills.model-apps.dataverse-request-port');
-// `worded(client)` is the compat entry's v1WordedClient over the v2 bundle.
+// `worded(client)` is the facade's wordedClient over the SDK bundle.
 //
 // A request the SDK's request call REFUSES before it reaches the transport (its own validation of a path, a header or a body,
 // stricter than the raw client's) is sent by the raw client instead, as the raw client sent it before there was a request call:
@@ -52,7 +52,7 @@ const REQUEST_PORT = Symbol.for('power-platform-skills.model-apps.dataverse-requ
 // port's own transport (`noting`, below) marks the call that is open while it is handed one. A call that returns unmarked was
 // refused before sending and can never send later; a marked one has reached the transport, and whatever it answers — a failure
 // included — is its answer, never sent again. So a request is sent once: by the request call, or else by the raw client.
-function createRequestPort(v2, { instanceUrl, httpClient, solutionUniqueName, readConcurrency, callEntryOf, kept, worded }) {
+function createRequestPort(core, { instanceUrl, httpClient, solutionUniqueName, readConcurrency, callEntryOf, kept, worded }) {
   let base;
   let solutionView;
   let remembered;
@@ -62,7 +62,7 @@ function createRequestPort(v2, { instanceUrl, httpClient, solutionUniqueName, re
     if (base === undefined) {
       const entry = callEntryOf ? callEntryOf(httpClient) : undefined;
       const transport = worded(entry !== undefined ? gatedTransport(entry, httpClient) : httpClient);
-      base = v2.createDataverseConnection({ instanceUrl, httpClient: noting(transport, () => { if (open !== null) open.reached = true; }), deadlockResend: false, readConcurrency });
+      base = core.createDataverseConnection({ instanceUrl, httpClient: noting(transport, () => { if (open !== null) open.reached = true; }), deadlockResend: false, readConcurrency });
     }
     return base;
   };
@@ -77,7 +77,7 @@ function createRequestPort(v2, { instanceUrl, httpClient, solutionUniqueName, re
     let threw = false;
     let error;
     try {
-      answer = v2.sendRequest(target, request);
+      answer = core.sendRequest(target, request);
     } catch (err) {
       threw = true;
       error = err;
@@ -96,7 +96,7 @@ function createRequestPort(v2, { instanceUrl, httpClient, solutionUniqueName, re
   };
   const view = (withSolution) => {
     if (!withSolution || !solutionUniqueName) return connection();
-    if (solutionView === undefined) solutionView = v2.withSolution(connection(), solutionUniqueName);
+    if (solutionView === undefined) solutionView = core.withSolution(connection(), solutionUniqueName);
     return solutionView;
   };
   return Object.freeze({
@@ -107,7 +107,7 @@ function createRequestPort(v2, { instanceUrl, httpClient, solutionUniqueName, re
     // reader that keys what it proved on the client's identity finds it again.
     remember: (make) => (remembered === undefined ? (remembered = make()) : remembered),
     send,
-    withTransport: v2.withTransport,
+    withTransport: core.withTransport,
     carry: carrying,
     // The calls the raw client keeps (the solution-less view of it for a client without the solution): a $batch change set (the
     // SDK writes its own boundary and parts), a binary PATCH (the request call takes a JSON body only) and a next-page link the

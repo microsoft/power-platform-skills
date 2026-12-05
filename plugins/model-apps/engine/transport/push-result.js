@@ -87,7 +87,7 @@ const {
 const REFUSED_BEFORE_SEND = new Set(['GATE_SCOPE_REFUSED', 'APP_HEADER_NOT_PLAIN_TEXT']);
 
 // The newer SDK, by the one export that only it has (see WHICH SDK above).
-const answersTypedOutcomes = (v2) => (isObject(v2) || typeof v2 === 'function') && typeof v2.WorkspaceManifestNotRecordedError === 'function';
+const answersTypedOutcomes = (core) => (isObject(core) || typeof core === 'function') && typeof core.WorkspaceManifestNotRecordedError === 'function';
 
 // The one capability a caller reads to know that a compat SDK's remote deletes are GUARDED, and the same mark read for what it also says:
 // the SDK answers typed push outcomes. Its home is the contract (engine/contract/typed-outcomes.js), so a module below this facade reads
@@ -115,7 +115,7 @@ function markWriteOnce(options) {
 function sendsWritesOnce(client, typed) {
   if (typed !== true || !client || typeof client !== 'object') return client;
   const marking = {};
-  // Looked up on each read, as the facade's v1WordedClient reads a verb, so a verb the host's client gains or drops later is seen as it is.
+  // Looked up on each read, as the facade's wordedClient reads a verb, so a verb the host's client gains or drops later is seen as it is.
   for (const verb of ['get', ...WRITE_VERBS]) {
     const at = verb === 'delete' ? 0 : 1;
     const send = verb === 'get' ? (...args) => client.get(...args)
@@ -128,9 +128,9 @@ function sendsWritesOnce(client, typed) {
 const identity = (value) => value;
 const INERT = Object.freeze({ typed: false, single: identity, item: identity, batch: identity, enrichment: identity, enrichmentError: identity, batchError: identity });
 
-function createPushResultAdapter(v2, { typed = answersTypedOutcomes(v2) } = {}) {
+function createPushResultAdapter(core, { typed = answersTypedOutcomes(core) } = {}) {
   if (!typed) return INERT;
-  const sdkError = (code, message) => (v2 && typeof v2.SdkError === 'function' ? new v2.SdkError(code, message) : Object.assign(new Error(message), { code }));
+  const sdkError = (code, message) => (core && typeof core.SdkError === 'function' ? new core.SdkError(code, message) : Object.assign(new Error(message), { code }));
   const byValue = (error) => BY_VALUE_CODES.has(codeOf(error));
 
   // A value the caller may read but a spread, JSON or an equality of the legacy fields does not carry.
@@ -231,7 +231,7 @@ function createPushResultAdapter(v2, { typed = answersTypedOutcomes(v2) } = {}) 
   // configuration classifier (host/configuration-artifacts.js classifyFailure) reads to call it `nothing` ONLY when no mutation of its
   // scope was handed off, and `unknown` otherwise (an unmarked one included) — so it claims nothing the SDK's `unknown` did not.
   function outcomeUnknown(result) {
-    if (typeof v2.SdkError === 'function' && result.error instanceof v2.SdkError && REFUSED_BEFORE_SEND.has(codeOf(result.error))) return withFacts(result.error, result, { final: true });
+    if (typeof core.SdkError === 'function' && result.error instanceof core.SdkError && REFUSED_BEFORE_SEND.has(codeOf(result.error))) return withFacts(result.error, result, { final: true });
     const error = sdkError('PUSH_OUTCOME_UNKNOWN', `push ${result.type} ${result.id}: a write was sent and its answer was lost or ambiguous, so whether it was applied is not known. It is not sent again: fetch the ${result.type} and reconcile it before the next push.`);
     hidden(error, 'cause', result.error);
     hidden(error, 'transient', false);
@@ -418,11 +418,11 @@ function createPushResultAdapter(v2, { typed = answersTypedOutcomes(v2) } = {}) 
   // would not take the receipt — is carried by a new error with the same code and message, `cause` the error beneath it (the
   // retry policy and the receipt readers both walk the cause chain, so neither reads it differently).
   function withReceipt(thrown, record, sdkOwn) {
-    if (typeof v2.withPartialEnrichment !== 'function') return thrown;
+    if (typeof core.withPartialEnrichment !== 'function') return thrown;
     const put = (target) => {
       try {
-        v2.withPartialEnrichment(target, record);
-        return typeof v2.readPartialEnrichment !== 'function' || v2.readPartialEnrichment(target) === record;
+        core.withPartialEnrichment(target, record);
+        return typeof core.readPartialEnrichment !== 'function' || core.readPartialEnrichment(target) === record;
       } catch {
         return false;
       }
@@ -446,7 +446,7 @@ function createPushResultAdapter(v2, { typed = answersTypedOutcomes(v2) } = {}) 
     let thrown = batchError(error, 'enrichDefaultViews');
     let receipt;
     try {
-      receipt = typeof v2.readPartialEnrichment === 'function' ? v2.readPartialEnrichment(error) : undefined;
+      receipt = typeof core.readPartialEnrichment === 'function' ? core.readPartialEnrichment(error) : undefined;
     } catch {
       receipt = undefined;
     }
@@ -485,7 +485,7 @@ function createPushResultAdapter(v2, { typed = answersTypedOutcomes(v2) } = {}) 
     const operation = dataOf(error, 'operation');
     let owned;
     try {
-      owned = new v2.WorkspaceManifestNotRecordedError(isText(operation) ? operation : what, raw, dataOf(error, 'manifestError'), dataOf(error, 'primaryError'));
+      owned = new core.WorkspaceManifestNotRecordedError(isText(operation) ? operation : what, raw, dataOf(error, 'manifestError'), dataOf(error, 'primaryError'));
     } catch {
       owned = undefined;
     }

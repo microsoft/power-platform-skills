@@ -42,7 +42,7 @@ function compose(parts) {
       return client[method](url, ...rest);
     };
   }
-  const maker = compat.createCompatMakerSdkFactory(sdk, { parseUrl })({ instanceUrl: org, httpClient: strict, solutionUniqueName: 'Contoso', workspaceStorage: storage });
+  const maker = compat.createMakerSdkFactory(sdk, { parseUrl })({ instanceUrl: org, httpClient: strict, solutionUniqueName: 'Contoso', workspaceStorage: storage });
   const viewOf = (run) => maker.withTransport((t) => scope.scopedClient(t, { run }));
   const settle = (p) => p.then(() => 'ok', (e) => String((e && e.message) || e));
   return {

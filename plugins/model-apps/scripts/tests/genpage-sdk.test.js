@@ -1390,12 +1390,12 @@ test('no error a page write raises is one the build retries — whatever the pag
 // The newer SDK reports a genPage version conflict only by value, and its preparation conflict does not cover genPage, so these
 // rows cannot be produced by either real bundle (push-consumers-differential.test.js drives the real ones): each is the adapter's
 // own answer (engine/transport/push-result.js) for a typed result, handed to the backend by the stand-in SDK.
-const V2 = require('../vendor/cds-maker-sdk.v2.core.cjs');
+const SDK_CORE = require('../vendor/cds-maker-sdk.v2.core.cjs');
 const { createPushResultAdapter } = require('../../engine/transport/push-result.js');
 const { retryPolicyFor, RETRY } = require('../host/retry-policy.js');
-const typedAdapter = createPushResultAdapter(V2, { typed: true });
+const typedAdapter = createPushResultAdapter(SDK_CORE, { typed: true });
 const typedRow = (result) => ({ report: typedAdapter.single({ type: 'genPage', id: ID, ...result }) });
-const versionConflict = () => new V2.SdkError('VERSION_CONFLICT', 'Version conflict (412)');
+const versionConflict = () => new SDK_CORE.SdkError('VERSION_CONFLICT', 'Version conflict (412)');
 
 test('create: the counter-example — a version conflict answered by value with nothing read back: without facts (today) it is sent again and published; with the newer SDK\'s zero-write refusal it stops, nothing written, one send', async () => {
   const today = new FakeSdk().script('push', { report: { saved: false, error: sdkError('VERSION_CONFLICT', 'Version conflict (412)') } }, 'commit');

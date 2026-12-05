@@ -664,7 +664,7 @@ test('the real vendored bundle agrees with ASYNC_SDK_METHODS (no drift in either
     // messages stated the opposite of the truth. The counter-example is now a genuinely
     // synchronous method, probed WITHOUT `await`.
     // The counter-example that makes "in either direction" true rather than a slogan, probed WITHOUT
-    // `await` so the check can actually fail. On the v2-backed SDK every member the plugin calls is
+    // `await` so the check can actually fail. On the vendored SDK every member the plugin calls is
     // async except `setHeaderAndNavigationRefresh`, which validates its argument and throws
     // synchronously, as it did on v1 (the v1 counter-example, `assignMissingIds`, is not a member the
     // plugin calls and is not exposed).

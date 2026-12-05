@@ -1,6 +1,6 @@
 'use strict';
 // The scripted service answers and local faults both real SDK bundles are driven over (helpers/push-result-bundles.js): the
-// scenarios of compat-push-result-differential.test.js, shared with the tests that run a push's CONSUMERS over the same answers
+// scenarios of push-result-differential.test.js, shared with the tests that run a push's CONSUMERS over the same answers
 // (push-consumers-differential.test.js), so each consumer is proven on what each bundle really answers, not on a hand-built row.
 const test = require('node:test');
 const assert = require('node:assert/strict');

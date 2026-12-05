@@ -4469,7 +4469,7 @@ test('a debt\'s update runs inside the SDK\'s schema write, as its own update do
     let current = null;
     const put = dv.httpClient.put;
     dv.httpClient.put = async (...args) => { if (current) current.put = true; return put(...args); };
-    // The v2 SDK has no `schemaWrite`: a write it sees through its connection marks the table's cached metadata stale, so only
+    // The SDK has no `schemaWrite`: a write it sees through its connection marks the table's cached metadata stale, so only
     // the outcome below (the cache is forgotten) is asserted there.
     if (typeof sdk.schemaWrite !== 'function') return null;
     const schemaWrite = sdk.schemaWrite.bind(sdk);

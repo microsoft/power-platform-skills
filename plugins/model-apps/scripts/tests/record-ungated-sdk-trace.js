@@ -51,9 +51,9 @@ async function main(opts) {
   try {
     const base = loadBaseCompat(dir);
     if (!base) throw new Error(`git cannot show ${BASE_COMMIT} here: record from a full clone`);
-    const V2_NODE = require(path.join(VENDOR, 'cds-maker-sdk.node.cjs'));
-    const V2 = require(path.join(VENDOR, 'cds-maker-sdk.v2.core.cjs'));
-    const traces = await ungatedTraces(base.createCompatMakerSdkFactory, { V2, V2_NODE, dir: path.join(dir, 'run') });
+    const SDK_NODE = require(path.join(VENDOR, 'cds-maker-sdk.node.cjs'));
+    const SDK_CORE = require(path.join(VENDOR, 'cds-maker-sdk.v2.core.cjs'));
+    const traces = await ungatedTraces(base.createCompatMakerSdkFactory, { SDK_CORE, SDK_NODE, dir: path.join(dir, 'run') });
     const text = `${JSON.stringify({ source: BASE_COMMIT, traces }, null, 2)}\n`;
     const shown = path.relative(process.cwd(), opts.fixture);
     if (!opts.check) {

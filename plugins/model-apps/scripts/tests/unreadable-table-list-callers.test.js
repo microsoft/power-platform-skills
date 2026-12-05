@@ -32,7 +32,7 @@ const ORIGIN = 'https://contoso.crm.dynamics.com';
 const TABLE_LIST = 'GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity';
 const NARROW = (logical) => `GET /EntityDefinitions(LogicalName='${logical}')?$select=LogicalName,EntitySetName`;
 const DELETE_TABLE = (logical) => `DELETE /EntityDefinitions(LogicalName='${logical}')`;
-// The v2 SDK refuses a table delete while the table still has business rules, so it reads them first (none here).
+// The SDK refuses a table delete while the table still has business rules, so it reads them first (none here).
 const RULES_READ = (logical) => `GET /workflows?$select=workflowid,name,type,statecode&$filter=primaryentity eq '${logical}' and category eq 2 and (type eq 1 or type eq 2)`;
 
 // --- a fake environment over the low-level transport of the plugin's az-token client -----------------------------------------------------------------------------------------------

@@ -1,8 +1,9 @@
 'use strict';
-// The real SDK bundle behind the compat entry, over a scripted Dataverse and a workspace store with injectable faults — the
-// harness of compat-push-result-differential.test.js.
+// The real SDK bundle behind the facade (engine/transport/sdk-facade.js), over a scripted Dataverse and a workspace store with
+// injectable faults — the harness of push-result-differential.test.js.
 //
-// `today`  the vendored bundle (scripts/vendor/cds-maker-sdk.v2.*.cjs), as host/sdk-bundle.js runs it, loaded once per process.
+// `today`  the vendored bundle (scripts/vendor/cds-maker-sdk.v2.core.cjs and cds-maker-sdk.node.cjs), as host/sdk-bundle.js
+// runs it, loaded once per process.
 // Until 2.30.0 a newer SDK's bundle ran beside it from a folder outside the repository; that bundle is the vendored one now.
 //
 // Requests go through the plugin's own HTTP client (host/sdk-http-client.js createAzHttpClient), so a send count is what the
@@ -10,7 +11,7 @@
 // matches it; a rule may answer a sequence (one entry per send) and may run a side effect (`onSend`), such as arming a store fault.
 const path = require('node:path');
 const { createAzHttpClient } = require('../../host/sdk-http-client.js');
-const { createCompatMakerSdkFactory } = require('../../../engine/transport/sdk-facade.js');
+const { createMakerSdkFactory } = require('../../../engine/transport/sdk-facade.js');
 const { makeTempDir } = require('./temp-dirs.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
@@ -21,8 +22,8 @@ function bundleAt(dir) {
   if (!bundles.has(dir)) {
     // The Node adapters first: they install the headless `window` the core reads while it loads.
     const node = require(path.join(dir, 'cds-maker-sdk.node.cjs'));
-    const v2 = require(path.join(dir, 'cds-maker-sdk.v2.core.cjs'));
-    bundles.set(dir, { dir, node, v2, createMakerSdk: createCompatMakerSdkFactory(v2, { parseUrl: (text) => new URL(text) }) });
+    const core = require(path.join(dir, 'cds-maker-sdk.v2.core.cjs'));
+    bundles.set(dir, { dir, node, core, createMakerSdk: createMakerSdkFactory(core, { parseUrl: (text) => new URL(text) }) });
   }
   return bundles.get(dir);
 }

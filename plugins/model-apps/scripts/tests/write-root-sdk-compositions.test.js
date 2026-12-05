@@ -1,5 +1,5 @@
 'use strict'; // @test area=hosts layer=root kind=behaviour
-// PROBES of the write root as it is today (engine/gates/write-root.js), with the real v1-compatible SDK
+// PROBES of the write root as it is today (engine/gates/write-root.js), with the real SDK facade
 // (scripts/host/sdk-bundle.js `createMakerSdk`) over the evidenced Node port and a loopback server: which ways of handing the SDK a
 // root's client construct, which of them send under the root's tickets — through the gate, each attempt naming its logical send
 // (`root.attempts()[i].offer`) — and what the SDK's own pager does through the root when a page is answered 503 and retried.
@@ -73,7 +73,7 @@ test('(a) SUPPORTED BY DESIGN: that SDK re-transported through the view\'s bind 
   }
 });
 
-// engine/context/scope-lineage.js freezes each view member; the SDK's v1 shim wraps the client it is given in a Proxy over that very
+// engine/context/scope-lineage.js freezes each view member; the SDK facade wraps the client it is given in a Proxy over that very
 // object (engine/transport/sdk-facade.js `guarded`) whose `get` answers a wrapped function, which a Proxy may not do for a frozen
 // target's own data property (ECMAScript [[Get]] invariant).
 test('(b) the SDK over a FROZEN view member does not construct: the shim\'s Proxy breaks the frozen target\'s get invariant (TypeError), and nothing is sent', async () => {

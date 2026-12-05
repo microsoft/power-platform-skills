@@ -97,10 +97,10 @@ test('hand-over: the engine\'s compat layer builds a whole SDK from the core, ac
   const { realm, bridge, compat, parseUrl } = sharedEngine();
   const outerMark = outer.events.length;
   const api = createStrictWebApi({ origin: ORG });
-  const createMakerSdk = compat.createCompatMakerSdkFactory(bridge.toInner(sdk), { parseUrl });
+  const createMakerSdk = compat.createMakerSdkFactory(bridge.toInner(sdk), { parseUrl });
   const storageTrail = [];
   const maker = createMakerSdk(bridge.toInner({ instanceUrl: ORG, httpClient: api.httpClient, solutionUniqueName: 'ContosoCore', workspaceStorage: memoryStorage(storageTrail) }));
-  // Every v1 member the compat layer places is there: each family the core made has the member it is mapped to.
+  // Every retired-SDK member the facade places is there: each family the core made has the member it is mapped to.
   const placed = Object.values(compat.PLACEMENT).flat();
   assert.deepStrictEqual(placed.filter((member) => typeof maker[member] !== 'function'), []);
   assert.ok(placed.length > 100);

@@ -100,7 +100,6 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/build-managed-lifecycle.test.js`
     - `scripts/tests/build-page-publication-barrier.test.js`
     - `scripts/tests/build-producer-calls.test.js`
-    - `scripts/tests/compat-push-result.test.js`
     - `scripts/tests/configuration-fold-bare-v8.test.js`
     - `scripts/tests/configuration-foldb-bare-v8-faults.test.js`
     - `scripts/tests/configuration-foldb-bare-v8-mutants.test.js`
@@ -131,6 +130,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/pages-parserless-entry.test.js`
     - `scripts/tests/pages-phase-bare-v8.test.js`
     - `scripts/tests/pages-reader-boundary.test.js`
+    - `scripts/tests/push-result.test.js`
     - `scripts/tests/reach-cli-guards.test.js`
     - `scripts/tests/run-notes-bare-v8.test.js`
     - `scripts/tests/sdk-build-entry.test.js`
@@ -821,13 +821,13 @@ test seam is ported; a behaviour they still hold moves into a root or unit test 
 - unit
   - `scripts/tests/typed-create-answer.test.js`
 - root
-  - `scripts/tests/compat-push-result-differential.test.js`
   - `scripts/tests/configuration-fold-captures.test.js`
   - `scripts/tests/configuration-foldb-captures.test.js`
   - `scripts/tests/configuration-recovery-captures.test.js`
   - `scripts/tests/exact-edit-route-lock.test.js`
   - `scripts/tests/hold-route-locks.test.js`
   - `scripts/tests/push-consumers-differential.test.js`
+  - `scripts/tests/push-result-differential.test.js`
   - `scripts/tests/settlement-capture-moment.test.js`
   - `scripts/tests/standalone-command-setup.test.js`
   - `scripts/tests/theme-run-default.test.js`

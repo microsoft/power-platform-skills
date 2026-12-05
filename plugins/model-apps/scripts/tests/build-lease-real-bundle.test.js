@@ -176,8 +176,8 @@ test('a teardown deletes the one generated icon its lookup answers ($top=1) — 
 // for the first build and an unchanged rebuild of the same spec. The lease is a file in the workspace: a build that meets no other sends exactly
 // this, and a request the lease added would show here. Since then the build's own verify reads each web resource the spec declares, with
 // its content (one GET /webresourceset in each run: the spec declares one).
-// On the v2 SDK the writes are unchanged, and each table's EntitySetName is read as often as before (GET /EntityDefinitions(): the compat
-// entry remembers a set name for the SDK, as the v1 SDK did); the other reads differ: the app
+// On the present SDK the writes are unchanged, and each table's EntitySetName is read as often as before (GET /EntityDefinitions(): the SDK
+// entry remembers a set name for the SDK, as the retired SDK did); the other reads differ: the app
 // publish no longer brackets itself with re-reads of the app, its sitemap and its layer (rebuild -1 /appmodules(), -3 and -1
 // RetrieveUnpublishedMultiple, -2 /appmodulecomponents, -1 /sitemaps()).
 const ALONE = {
