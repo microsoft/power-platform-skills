@@ -38,7 +38,7 @@ function verifyReaderHost(captured) {
         const C = loadConfigurationArtifacts();
         const solutionUniqueName = spec && spec.solution && spec.solution.uniqueName;
         const creates = spec && spec.configurationIdentity === 'stable-v1'
-          ? loadConfigurationProtected().protectedVerifyPort({ spec, manifest: managedManifest, dataverse: sdk.dataverse, solution: solutionUniqueName, bindings })
+          ? loadConfigurationProtected().protectedVerifyPort({ spec, manifest: managedManifest, dataverse: require('../../engine/transport/dataverse-requests.js').requestClientOf(sdk), solution: solutionUniqueName, bindings })
           : undefined;
         return C.verifyConfiguration(spec, C.configurationContext({ sdk, bindings, solutionUniqueName, creates }));
       },
