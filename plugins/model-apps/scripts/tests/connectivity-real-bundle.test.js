@@ -9,11 +9,11 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { createPowerAppsServiceClient } = require('../host/power-apps-service-client.js');
 const { sdkFirst, connectivity, connectivityRefusal, connectivityCloudOf, connectivityRouteRefusal, powerAppsPreflight } = require('../host/sdk-first.js');
 const { createMakerSdk, createNodeWorkspaceStorage, SdkError } = require('../host/maker-sdk.js');
-const { dataverseOrigin } = require('../lib/dataverse-auth.js');
+const { dataverseOrigin } = require('../host/dataverse-auth.js');
 const { connectionRowFromSdk } = require('../list-connections.js');
 const { createCloud, connectionRow, swagger, ORG, ENVIRONMENT_ID, DATAVERSE_TOKEN, POWER_APPS_TOKEN } = require('./helpers/fake-power-platform.js');
 const { runScript } = require('./helpers/run-with-fakes.js');
@@ -689,7 +689,7 @@ test('PROCESS: a pac that fails after the SDK refused says why pac was asked —
   assert.strictEqual(refused.pacCalls.length, 1);
 });
 
-// The connection references are read with `dataverseRequest` (lib/dataverse-auth.js), whose failure this script prints. Here the REAL `dataverseRequest` runs over the fake transport (`realDataverseRequest` in the
+// The connection references are read with `dataverseRequest` (host/dataverse-auth.js), whose failure this script prints. Here the REAL `dataverseRequest` runs over the fake transport (`realDataverseRequest` in the
 // preload) — its token handling and its handling of an answer are the real ones — and the service repeats the Dataverse token in the refusal of that read.
 const DATAVERSE_ECHO = ['syntheticDataverseHeaderPartNotARealCredential', 'syntheticDataversePayloadPartNotARealCredential', 'syntheticDataverseSignaturePartNotARealCredential'].join('.');
 const referencesRead = (status, body) => ({ host: new URL(ORG).hostname, pathIncludes: 'connectionreferences', method: 'GET', status, body });
@@ -726,7 +726,7 @@ test('PROCESS control: a read of the connection references that SUCCEEDS is read
   });
   assert.strictEqual(run.status, 0, run.stderr);
   const out = JSON.parse(run.lines[0]);
-  // The client hands the answer over as it came (tests/sdk-http-client-scrub.test.js); what the process WRITES holds no token it obtained (lib/output-redaction.js), the data of a success included.
+  // The client hands the answer over as it came (tests/sdk-http-client-scrub.test.js); what the process WRITES holds no token it obtained (host/output-redaction.js), the data of a success included.
   assert.deepStrictEqual(out.connectionReferences, [{ logicalName: 'new_weather', connectorId: WEATHER, connectionId: '<token>' }]);
   for (const text of [run.stdout, run.stderr]) {
     for (const secret of [DATAVERSE_ECHO, ...DATAVERSE_ECHO.split('.')]) assert.ok(!text.includes(secret), `the Dataverse token (or a part of it) was printed: ${text}`);

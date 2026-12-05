@@ -11,14 +11,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const arch = require('./helpers/architecture');
 
-const WATCHED = ['scripts/lib/dataverse-auth.js', 'scripts/lib/sdk-http-client.js', 'engine/support/token-scrub.js', 'scripts/lib/dataverse-origin.js'];
+const WATCHED = ['scripts/host/dataverse-auth.js', 'scripts/host/sdk-http-client.js', 'engine/support/token-scrub.js', 'scripts/host/dataverse-origin.js'];
 
 /** The require cycles (Tarjan components) of `root` that hold one of the watched modules, each as its sorted member list. */
 function transportCycles(root) {
   return arch.cycleStats(arch.buildGraph(root)).groups.filter((group) => group.some((key) => WATCHED.includes(key)));
 }
 
-/** Writes { 'scripts/lib/a.js': 'source' } under a new temp plugin root. */
+/** Writes { 'scripts/host/a.js': 'source' } under a new temp plugin root. */
 function tree(files) {
   const root = makeTempDir('arch-transport-');
   for (const [rel, text] of Object.entries(files)) {
@@ -31,11 +31,11 @@ function tree(files) {
 
 // Today's shape, in miniature: the client requires authentication and both helpers; authentication requires the helpers.
 const LAYERED = {
-  'scripts/lib/dataverse-origin.js': 'module.exports = {};',
+  'scripts/host/dataverse-origin.js': 'module.exports = {};',
   'engine/support/token-scrub.js': 'module.exports = {};',
-  'scripts/lib/output-redaction.js': 'module.exports = {};',
-  'scripts/lib/dataverse-auth.js': "require('./dataverse-origin.js'); require('../../engine/support/token-scrub.js');",
-  'scripts/lib/sdk-http-client.js': "require('./dataverse-auth.js'); require('./dataverse-origin.js'); require('../../engine/support/token-scrub.js');",
+  'scripts/host/output-redaction.js': 'module.exports = {};',
+  'scripts/host/dataverse-auth.js': "require('./dataverse-origin.js'); require('../../engine/support/token-scrub.js');",
+  'scripts/host/sdk-http-client.js': "require('./dataverse-auth.js'); require('./dataverse-origin.js'); require('../../engine/support/token-scrub.js');",
 };
 
 test('authentication, the Dataverse HTTP client and their shared helpers are in no require cycle', () => {
@@ -46,11 +46,11 @@ test('the layered shape has no cycle, and a planted require back up is found, la
   assert.deepEqual(transportCycles(tree(LAYERED)), []);
   const lazyBack = tree({
     ...LAYERED,
-    'scripts/lib/dataverse-auth.js': "require('./dataverse-origin.js'); function later() { return require('./sdk-http-client.js'); }",
+    'scripts/host/dataverse-auth.js': "require('./dataverse-origin.js'); function later() { return require('./sdk-http-client.js'); }",
   });
-  assert.deepEqual(transportCycles(lazyBack), [['scripts/lib/dataverse-auth.js', 'scripts/lib/sdk-http-client.js']]);
-  const helperBack = tree({ ...LAYERED, 'engine/support/token-scrub.js': "require('../../scripts/lib/sdk-http-client.js');" });
-  assert.deepEqual(transportCycles(helperBack), [['engine/support/token-scrub.js', 'scripts/lib/dataverse-auth.js', 'scripts/lib/sdk-http-client.js']]);
-  const originBack = tree({ ...LAYERED, 'scripts/lib/dataverse-origin.js': "require('./dataverse-auth.js');" });
-  assert.deepEqual(transportCycles(originBack), [['scripts/lib/dataverse-auth.js', 'scripts/lib/dataverse-origin.js']]);
+  assert.deepEqual(transportCycles(lazyBack), [['scripts/host/dataverse-auth.js', 'scripts/host/sdk-http-client.js']]);
+  const helperBack = tree({ ...LAYERED, 'engine/support/token-scrub.js': "require('../../scripts/host/sdk-http-client.js');" });
+  assert.deepEqual(transportCycles(helperBack), [['engine/support/token-scrub.js', 'scripts/host/dataverse-auth.js', 'scripts/host/sdk-http-client.js']]);
+  const originBack = tree({ ...LAYERED, 'scripts/host/dataverse-origin.js': "require('./dataverse-auth.js');" });
+  assert.deepEqual(transportCycles(originBack), [['scripts/host/dataverse-auth.js', 'scripts/host/dataverse-origin.js']]);
 });

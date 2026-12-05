@@ -1,5 +1,5 @@
 'use strict';
-// lib/prepare-genpage.js — preparing a page without deploying it — and the compiler a caller hands in, threaded through every parse a page write makes:
+// host/prepare-genpage.js (over engine/features/pages/prepare-genpage.js) — preparing a page without deploying it — and the compiler a caller hands in, threaded through every parse a page write makes:
 // the structure gate (host/page-structure.js, through host/typescript-views.js, which keeps its views apart per compiler), the preparation's own parse check, and
 // the SDK the page backend makes (host/genpage-sdk.js). Run against the REAL vendored SDK bundle for the write, so a caller's compiler is proven to be the one
 // the SDK compiles with, and the preparation's content hash to be the one the write answers.
@@ -9,7 +9,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { prepareGenpage } = require('../lib/prepare-genpage.js');
+const { prepareGenpage } = require('../host/prepare-genpage.js');
 const { pageStructure } = require('../host/page-structure.js');
 const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
 const { makeGenpageSdk } = require('../host/genpage-sdk.js');
@@ -120,7 +120,7 @@ test('prepare with a caller\'s compiler needs no file system: nothing it loads o
     const asked = [];
     const load = Module._load;
     Module._load = function (request, parent, isMain) { asked.push(request); return load.apply(this, arguments); };
-    const { prepareGenpage } = require(${JSON.stringify(path.join(lib, 'prepare-genpage.js'))});
+    const { prepareGenpage } = require(${JSON.stringify(path.join(lib, '..', 'host', 'prepare-genpage.js'))});
     const page = ${JSON.stringify(GUESSED)};
     const injected = prepareGenpage({ source: page, config: { dataSources: 'account' } }, { typescript: ts });
     const withInjected = asked.splice(0);
@@ -172,5 +172,12 @@ test('REAL BUNDLE: the page backend compiles with the caller\'s compiler, to the
     assert.deepStrictEqual(server.writes(), []);
   } finally {
     await genpage.dispose();
+  }
+});
+
+test('the engine factory refuses a null or missing host with its own message, not a destructuring error', () => {
+  const { createPrepareGenpage } = require('../../engine/features/pages/prepare-genpage.js');
+  for (const host of [null, undefined, {}]) {
+    assert.throws(() => createPrepareGenpage(host), { name: 'TypeError', message: 'createPrepareGenpage: hand in the host\'s pageStructure and loadVendoredTypeScript' });
   }
 });

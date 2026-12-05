@@ -35,7 +35,7 @@ function safeServerMessage(message) {
 // the SDK as `{ status, headers, body }`, the body parsed when it is JSON, e.g.
 //   { status: 400, body: { error: { code: '0x80040203', message: 'Invalid connector id' } } }
 // Only `body.error.message` is kept: the SDK's own error text around it can quote the request URL. The host's refusalText
-// formats the line exactly as the raw POST this command used to send did (lib/dataverse-auth.js ensureOk), the 401
+// formats the line exactly as the raw POST this command used to send did (host/dataverse-auth.js ensureOk), the 401
 // identity advice included.
 function refusalLine(logicalName, answer, refusalText) {
   const message = safeServerMessage(answer && answer.body && answer.body.error ? answer.body.error.message : null);

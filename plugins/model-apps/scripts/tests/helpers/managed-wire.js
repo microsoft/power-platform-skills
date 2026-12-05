@@ -1,6 +1,6 @@
 'use strict';
 // An in-memory Dataverse TRANSPORT for the managed-settlement tests: the `request(opts)` that the plugin's real HTTP
-// client (lib/sdk-http-client.js createAzHttpClient) sends through, so a test exercises the real client, the real
+// client (host/sdk-http-client.js createAzHttpClient) sends through, so a test exercises the real client, the real
 // publication barrier gate (gateRequest) and the real vendored SDK, and counts what reached the wire.
 //
 // It keeps two layers for each systemform row (a form or a dashboard), as the platform does:
@@ -79,7 +79,7 @@
 //   formCreateUnpublished   the older model of a form of a table: its create publishes nothing (its plain GET answers 404 until
 //                           its table's publish), an app's publish leaves it alone, and its plain read answers its saved token.
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../../host/sdk-bundle.js');
-const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../../host/sdk-http-client.js');
 const { makeTempDir } = require('./temp-dirs.js');
 const { appSitemapLinkRows } = require('./app-sitemap-link-rows.js');
 const { withEmptyContainerCaptions, withSecondLanguageCaptions, withIframeCaptionsInBaseLanguageOnly, withoutLanguage, withRewritingCellCaptions, withBlankCaptions, withBlankContainerCaptions, withLabelTextOf, CREATE_PUBLISHES_DASHBOARD_CAPTIONS } = require('./platform-labels.js');

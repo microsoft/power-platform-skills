@@ -5,7 +5,7 @@
 // and the feature's transport, the way command-state-outcomes.test.js does.
 const test = require('node:test');
 const assert = require('node:assert');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { createCommandStateTransport, commandStateSendOnce } = require('./helpers/command-state-node-transport.js');
 const { createCommandStateRun, createCommandStatePublicationObserver, CODES } = require('../host/command-state-run.js');
 const { BuildHalt } = require('../host/entity-provision.js');

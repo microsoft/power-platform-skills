@@ -6,8 +6,8 @@
 // Usage:
 //   node scripts/preview-form.js --spec @<app-folder>/app-spec.json [--entity new_workorder]
 const path = require('node:path');
-const { parseArgs, validateFlags, readJsonArg } = require('./lib/dataverse-auth.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { parseArgs, validateFlags, readJsonArg } = require('./host/dataverse-auth.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 // The wireframe is the engine's `spec.render` (view `form`); this script parses the command line and prints the text.
 const { createNodeEngine, rethrow } = require('./host/engine-node-core.js');
 

@@ -44,7 +44,7 @@ test('the recovery rules, their ports and the operation load in a bare V8 contex
 async function drive(op, state, name) {
   require('../configuration-recovery.js');
   const { registeredRecoveryHost } = require('../host/configuration-recovery-node.js');
-  const sdkHttp = require('../lib/sdk-http-client.js');
+  const sdkHttp = require('../host/sdk-http-client.js');
   const snapshot = JSON.parse(fs.readFileSync(state.orgFile, 'utf8'));
   const org = createConfigOrg({
     tables: [{ logicalName: 'contact', attributes: ['emailaddress1', 'lastname'] }],

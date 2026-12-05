@@ -13,9 +13,9 @@
 //     refreshedToken  what a 401 makes it read instead (the token again when not given)
 //   port.wire()   every request the port sent, in order: { method, url, headers, body }, as a socket would have been handed it
 //   port.waits()  every backoff it waited, in milliseconds (it waits no real time)
-//   port.socket(method, url)  the scripted environment's answer alone, in lib/dataverse-auth.js makeRequest's shape
+//   port.socket(method, url)  the scripted environment's answer alone, in host/dataverse-auth.js makeRequest's shape
 //
-// The policy is lib/dataverse-auth.js dataverseRequest's, which is what the Node port runs: the URL is the `url` the caller built,
+// The policy is host/dataverse-auth.js dataverseRequest's, which is what the Node port runs: the URL is the `url` the caller built,
 // sent exactly as given and only under the origin's Web API root, or else the origin, the Web API root and the `path`, joined as text;
 // three attempts; a POST whose answer was cut off after its status is never sent again (it may have been applied); any other
 // failure is sent again, then thrown; a 401 reads the token afresh and sends again; a 429, 500, 502 or 503 waits 2 s,

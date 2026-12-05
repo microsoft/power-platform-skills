@@ -16,8 +16,8 @@ const { createSessionDecorator } = require('../../engine/transport/sdk-session.j
 const makerSdk = require('../host/maker-sdk.js');
 const bundle = require('../host/sdk-bundle.js');
 const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
-const { parseUrlFacts } = require('../lib/contract-host.js');
-const { redactOutput, guardWorkspaceStorage } = require('../lib/output-redaction.js');
+const { parseUrlFacts } = require('../host/contract-host.js');
+const { redactOutput, guardWorkspaceStorage } = require('../host/output-redaction.js');
 const { guardPageNesting } = require('../../engine/support/page-nesting.js');
 const { guardTableLists } = require('../../engine/transport/collection-answers.js');
 // lib/app-header-text.js, the wrapper the old factory required (removed with this move: nothing else in production used it).
@@ -259,9 +259,9 @@ test('old and new factory: a token the process obtained is taken out of a stored
   const { spawnSync } = require('node:child_process');
   const probe = `
     const TOKEN = 'eyJ0eXAiOiJKV1QiLCJhbGciOi.sdk-session-paired.token';
-    require('./lib/output-redaction.js').noteToken(TOKEN);
+    require('./host/output-redaction.js').noteToken(TOKEN);
     const { withVendoredCompiler, SdkError } = require('./host/maker-sdk.js');
-    const { guardWorkspaceStorage } = require('./lib/output-redaction.js');
+    const { guardWorkspaceStorage } = require('./host/output-redaction.js');
     const { keepSensitiveConfigurationInMemory } = require('./host/workspace-configuration-memory.js');
     const run = async (wrap) => {
       const written = [];

@@ -14,7 +14,7 @@ const V = require('../../engine/tests/helpers/binding-facts-vectors.js');
 test('every verdict over a persisted record, and the declaration rule, are exactly as recorded', () => {
   const facts = require('../host/managed-bindings.js');
   // The library's checkDeclaration refuses a token this process obtained, through the process-wide redaction.
-  require('../lib/output-redaction.js').noteToken(V.TOKEN);
+  require('../host/output-redaction.js').noteToken(V.TOKEN);
   const answers = V.factsAnswers(facts);
   for (const [verdict, list] of Object.entries(GOLDEN.facts)) {
     assert.strictEqual(answers[verdict].length, list.length, verdict);

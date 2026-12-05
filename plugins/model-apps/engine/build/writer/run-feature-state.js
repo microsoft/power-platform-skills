@@ -198,7 +198,7 @@ function setupFeatureState(run) {
   const bindingGroups = opts.bindingGroups || createBindingGroupOpeners(run.ports).openBuildBindingGroups(spec, { ...opts, barrier: owed.barrier, ports: run.ports });
   run.bindingGroups = bindingGroups;
   // The client's workflow effect gate (the engine lease's workflow port, which binds only the store its owner latched; the test
-  // seam's old host hands lib/deferred-workflow-gate.js) is bound to this store when the spec declares one, or the store already holds a workflow effect: an earlier run's
+  // seam's old host hands host/deferred-workflow-gate.js) is bound to this store when the spec declares one, or the store already holds a workflow effect: an earlier run's
   // write whose outcome is still being proved keeps its row screened even after its declaration left the spec. Otherwise it stays
   // unbound and passes every request, so a build with neither sends what it always sent; a port that cannot bind stops it here, typed.
   const workflowStore = bindingGroups && bindingGroups.store;

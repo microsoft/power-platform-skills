@@ -10,7 +10,7 @@
 //   POST /PublishXml                                              → 204, the saved layer of every id it names becomes the published one
 // The mock must give a dashboard a GUID, as a real one has (the record keeps only GUIDs).
 const { createPublicationBarrier } = require('../../host/publication-barrier.js');
-const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../../host/sdk-http-client.js');
 
 const ORG = 'https://contoso.crm.dynamics.com';
 const API = `${ORG}/api/data/v9.2`;

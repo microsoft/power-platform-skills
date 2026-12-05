@@ -5,7 +5,7 @@
 // The command line owns what it takes: it requires its modules as it always did and reads the plan's two kind tables, the state
 // module's halt and the two draft kinds when it loads, then hands them here (`recoveryHost(captures)`), with a supplier for each module
 // it requires at a use. So a command line loaded afresh (a new module instance) takes what IT loaded, and the modules it required at a
-// use (host/maker-sdk.js, host/node/workspace-upgrade.js, and its az-token client over lib/sdk-http-client.js and host/node-transport.js)
+// use (host/maker-sdk.js, host/node/workspace-upgrade.js, and its az-token client over host/sdk-http-client.js and host/node-transport.js)
 // are required by it, at that same use, with its own literal paths. Each function it destructured is handed on as
 // `(...args) => fn(...args)`, called on nothing as it was;
 // each configuration module it kept whole is handed as a supplier of the module, so each member is read off it at the call; node:path's

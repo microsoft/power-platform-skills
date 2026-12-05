@@ -1,14 +1,14 @@
 'use strict'; // @test area=hosts layer=unit kind=pin
 // What the token path does TODAY, in a process per step — pinned before the one-process dispatcher was given a token cache of its own
 // (engine/tokens.js, host/node/engine-node-tokens.js), so a change to either is a deliberate one:
-//   - lib/dataverse-auth.js readAzToken starts `az account get-access-token … --query accessToken -o tsv`: it asks for the token alone,
+//   - host/dataverse-auth.js readAzToken starts `az account get-access-token … --query accessToken -o tsv`: it asks for the token alone,
 //     so the token's expiry is never read; the memo is keyed by RESOURCE only, lives as long as the process, and keeps a token past its
 //     expiry (only a 401 replaces it, through `{ fresh: true }`);
 //   - a change of signed-in account (AZURE_CONFIG_DIR, `az login`, `az account set`) is not seen by a process that already holds a
 //     token for the resource; the next process — the next step of a skill — reads it again and sees it;
 //   - a failure is never memoised: the next ask starts `az` again; the kind of the last failure is kept only for the words of the
 //     error, and the next success clears it;
-//   - lib/output-redaction.js keeps every token the process obtained for the life of the process, scrubs all of them from everything
+//   - host/output-redaction.js keeps every token the process obtained for the life of the process, scrubs all of them from everything
 //     the process writes, and installs a process-wide uncaughtException handler the first time it is given one.
 // The dispatcher's source reads with the same arguments and words its failures the same way; that is pinned here too.
 const test = require('node:test');
@@ -16,8 +16,8 @@ const assert = require('node:assert');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const auth = require('../lib/dataverse-auth.js');
-const { azTimeoutMs } = require('../lib/cli-failure.js');
+const auth = require('../host/dataverse-auth.js');
+const { azTimeoutMs } = require('../host/cli-failure.js');
 const { azTokenArgs, tokenFailureText, createAzTokenSource } = require('../host/node/engine-node-tokens.js');
 
 // A JWT-shaped synthetic token (not a credential) whose `exp` claim is `expSeconds`.
@@ -125,8 +125,8 @@ test('today: output-redaction keeps every token the process obtained for its who
   // In a child: the guard this installs wraps the process's own stdout and adds an uncaughtException handler, which the test runner's
   // process must not be given.
   const script = `
-    const auth = require(${JSON.stringify(path.resolve(__dirname, '..', 'lib', 'dataverse-auth.js'))});
-    const redaction = require(${JSON.stringify(path.resolve(__dirname, '..', 'lib', 'output-redaction.js'))});
+    const auth = require(${JSON.stringify(path.resolve(__dirname, '..', 'host', 'dataverse-auth.js'))});
+    const redaction = require(${JSON.stringify(path.resolve(__dirname, '..', 'host', 'output-redaction.js'))});
     const before = process.listeners('uncaughtException').length;
     const a = auth.getAuthToken('https://contoso.crm.dynamics.com', { exec: () => ${JSON.stringify(jwt('first-caller', 1))} });
     const after = process.listeners('uncaughtException').length;

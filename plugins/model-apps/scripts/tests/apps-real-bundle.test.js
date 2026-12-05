@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { createFakeAppsOrg, json, batchResponse } = require('./helpers/fake-apps-org.js');
 const { listApps, createApp } = require('../apps.js');
 const { appDef } = require('../host/sdk-build.js');
@@ -1035,7 +1035,7 @@ test('END TO END, a platform that refuses the read: one { ok: false } line with 
 });
 
 test('END TO END, with the Azure CLI not on PATH: a failed read is an { ok: false } line and exit 1 — never an empty list', () => {
-  const { resolveExecutable } = require('../lib/process-runner.js');
+  const { resolveExecutable } = require('../host/process-runner.js');
   const emptyPath = fs.mkdtempSync(path.join(os.tmpdir(), 'no-az-'));
   try {
     const env = { ...process.env };

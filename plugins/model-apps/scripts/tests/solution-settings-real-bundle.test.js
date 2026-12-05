@@ -1782,7 +1782,7 @@ test('REAL BUNDLE: the same sentences hold when the file cannot be emptied eithe
 // --- the access token is not in what a failure prints -----------------------------------------------------------------------------------------------
 // The settings file's sanitizer takes the FILE's values out of what the platform says; the access token is not one of them. An authorization layer, or a gateway, that rejects a token
 // may repeat it — whole, or one part of it — in the body of its answer, and the SDK quotes that body in the message the script prints. The Dataverse client takes the token out of an
-// answer that is not a success (lib/sdk-http-client.js), as the Power Apps client does for its own.
+// answer that is not a success (host/sdk-http-client.js), as the Power Apps client does for its own.
 const ECHOED_TOKEN = ['syntheticDataverseHeaderPartNotARealCredential', 'syntheticDataversePayloadPartNotARealCredential', 'syntheticDataverseSignaturePartNotARealCredential'].join('.');
 
 test('PROCESS: a Dataverse token that the platform repeats in the answer to the import reaches neither stdout nor stderr — the answer\'s status, code and job survive, and the import is still sent once', () => {

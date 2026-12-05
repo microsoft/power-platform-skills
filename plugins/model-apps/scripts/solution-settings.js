@@ -70,7 +70,7 @@
 //     underscores must not touch another one: a one-letter value would otherwise withhold every message that holds the letter);
 //   - a variable the package says is not a secret, and a connection id: replaced by `<redacted>` where the text spells it as it is (the text is withheld whole when only a decoded form holds it).
 //     A value of that kind shorter than six characters is NOT hidden: it is a word as much as a value, and by the package's own definition there is nothing in it to protect.
-// A token is never printed or written: the Dataverse HttpClient (lib/sdk-http-client.js) takes the access token out of every answer that is not a success and out of a transport failure's text, and what a success says is the caller's data,
+// A token is never printed or written: the Dataverse HttpClient (host/sdk-http-client.js) takes the access token out of every answer that is not a success and out of a transport failure's text, and what a success says is the caller's data,
 // which that client never alters. An HTTP 200 can still carry a diagnostic — StageSolution answers 200 with a status of "Failed", and the SDK's message for it quotes the dependencies and validation results it was given; a job's log is a 200 too —
 // so a text of another party is cleaned where it is shown: the sanitizer an import builds takes every token the run has sent (recordingTokens) out of it, whole and by part, before it looks for the file's values. And behind that sits ONE
 // function, scrubTokens, applied to everything the script writes, so that a path nobody thought of cannot miss it: both its streams (guardOutput wraps them, so what code the script does not own prints, a library's console.error, is cleaned
@@ -120,8 +120,8 @@
 // settings rules settings-file.js, the long-action policy settings-transport.js), and its ports are the Node host's
 // (scripts/host/solution-settings-node.js: the files, the az-token client — solutionHttpClient —, pac, the tokens and guardOutput).
 const path = require('node:path');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
-const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./host/dataverse-auth.js');
 const { settingsProblem, parseSettings, settingsOf, filledNames, sanitizer, decodedViews, secrecyOf, recordStagedTypes, sdkLead, MAX_PACKAGE_BYTES, MAX_SETTINGS_BYTES, MAX_SANITIZED_CHARS, MIN_HIDDEN_LENGTH, SECRET_TYPE_ID } = require('../engine/features/solution/settings-file.js');
 const { templateRefusal, importRefusal, pacOnlyFeatureMessages, lockRefusalOf, concurrencyRefusalOf, LOCK_REFUSAL_CODES, IMPORT_MAX_SENDS, IMPORT_RESEND_WAITS_MS, IMPORT_RETRY_BUDGET_MS, lookUpJob } = require('../engine/features/solution/settings-transport.js');
 const { describeFailure, jobLogFailure, oneLine } = require('../engine/features/solution/settings-run.js');

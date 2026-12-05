@@ -15,7 +15,7 @@ const path = require('node:path');
 const { makeGenpageSdk } = require('../host/genpage-sdk.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
 const { makeAppComponentScope } = require('../host/app-component-scope.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { runSdkBuild, appUniqueName } = require('../host/sdk-build.js');
 const genpageMain = require('../genpage.js').main;
 const uploadMain = require('../genpage-upload.js').main;
@@ -307,7 +307,7 @@ test('REAL BUNDLE: the build\'s pin of the tables its pages read — the pages p
 // as a bundle that posted differently would change it — and show what a user would see: the push's own warning, nothing sent to the app, and the app's components as the maker left them.
 // (The requests the bundle sends today are the tests above: a re-vendor that changes their shape fails there first.)
 //
-// Beneath the limit sits the plugin's OWN transport (lib/sdk-http-client.js), with only the token and the network replaced by a fake service that reads the wire as the service would: the body as JSON, and a
+// Beneath the limit sits the plugin's OWN transport (host/sdk-http-client.js), with only the token and the network replaced by a fake service that reads the wire as the service would: the body as JSON, and a
 // Content-Length that must be exactly that body's length. A transport double that decodes what it is given — a Buffer, say — would hide a request the real transport sends otherwise: it sends text as it is and
 // JSON-serializes every other body, so a Buffer would reach the service as `{"type":"Buffer","data":[…]}`, and a Content-Length the caller declared is sent as it was written.
 const MISSING_VIEW = '99999999-9999-4999-8999-99999999999a';

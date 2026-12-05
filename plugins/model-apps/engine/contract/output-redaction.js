@@ -1,5 +1,5 @@
 'use strict';
-// The pure rule of lib/output-redaction.js: how a text is read for a token and what is taken out of it (prepare, redactWith, redactTokens)
+// The pure rule of host/output-redaction.js: how a text is read for a token and what is taken out of it (prepare, redactWith, redactTokens)
 // — split from its Node binding, which keeps what is the process's: the tokens it obtained, the guards on stdout, stderr, the error that
 // ends the process and the files it writes, util.inspect, and the Buffer it hands back. The binding's header says what is read, why and
 // where. Nothing here reads the process, the clock or the file system, and no Node built-in or Buffer is named. The spellings of a token

@@ -4,7 +4,7 @@
 // protected port's seam, each hookup's lease-port maker) are the instance's own, one per instance as they were one per process.
 // What it reads through its host:
 //   answeredBy(ctx, answer)   whether `answer` is a result of `ctx`'s own checked run (the checked-run brand of the host's one
-//                             registry: lib/managed-checked-run.js on Node)
+//                             registry: host/managed-checked-run.js on Node)
 // taken by the operation that uses it, before its first effect (engine/support/required-ports.js portsOnUse): sealing a seam takes
 // it before the seam is kept, judging a port's value-write answer before the answer is judged. A host that hands it wrongly is
 // refused then, typed PORT_MISSING, with nothing of that operation done.

@@ -6,7 +6,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const auth = require(path.join(__dirname, '..', '..', 'lib', 'dataverse-auth.js'));
+const auth = require(path.join(__dirname, '..', '..', 'host', 'dataverse-auth.js'));
 const realRequest = auth.dataverseRequest;
 const fixture = JSON.parse(fs.readFileSync(process.env.FAKE_CUSTOM_API_FIXTURE, 'utf8'));
 const requests = [];

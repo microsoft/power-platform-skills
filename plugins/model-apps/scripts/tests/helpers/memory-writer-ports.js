@@ -30,7 +30,7 @@ const { createMemoryPageViews } = require('./memory-page-views.js');
 const { createMemoryScratch } = require('./memory-transport-ports.js');
 const { createMemoryWriterHostStores } = require('./memory-writer-host-stores.js');
 const { createRunSettlements } = require('../../../engine/build/run-settlements.js');
-const { redactOutput } = require('../../lib/output-redaction.js');
+const { redactOutput } = require('../../host/output-redaction.js');
 
 // The clock is driven by hand (engine/tests/helpers/hosted-ports.js createHostedClock), from the instant the state modules read, and its
 // sleep takes what the Node clock takes (scripts/host/node/clock.js): a finite ms, 0 or more, and a cancel port, or it rejects with a

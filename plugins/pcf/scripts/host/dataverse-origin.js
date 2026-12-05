@@ -1,8 +1,8 @@
 'use strict';
-// The Dataverse environment origin and the Web API URL under it: pure checks of text, shared by authentication (lib/dataverse-auth.js, which
+// The Dataverse environment origin and the Web API URL under it: pure checks of text, shared by authentication (host/dataverse-auth.js, which
 // requests a token only for such an origin and builds every request URL with them) and every caller that validates an environment URL before
 // anything is sent. They live in a module of their own, below authentication and the HTTP client layered over it, so neither has to be loaded
-// for a check that sends nothing; lib/dataverse-auth.js re-exports them for the callers that take them from there.
+// for a check that sends nothing; host/dataverse-auth.js re-exports them for the callers that take them from there.
 // The origin check is the engine's, engine/contract/dataverse-origin.js, re-exported here unchanged; the Web API URL check stays,
 // because it reads the path with Node's URL parser.
 const { dataverseOrigin, requireDataverseOrigin } = require('../../engine/contract/dataverse-origin.js');

@@ -21,7 +21,7 @@ const crypto = require('node:crypto');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createWorkflowWire, ORIGIN } = require('./helpers/workflow-wire.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { openManagedBindings } = require('../host/managed-bindings.js');
 const { createWorkflowEffectGate } = require('../host/workflow-effect-context.js');
 const { createPublicationBarrier } = require('../host/publication-barrier.js');
@@ -279,7 +279,7 @@ const SCENARIOS = {
 // The two answers that read text the engine has no host parser for: the completion reservation counts UTF-8 bytes, and the
 // availability refusal of a rule create is recognised by the path of the URL it answered (the vectors: process-flow-vectors.js).
 const V = require('../../engine/tests/helpers/process-flow-vectors.js');
-const { HTTP_SEND_HISTORY } = require('../lib/sdk-http-client.js');
+const { HTTP_SEND_HISTORY } = require('../host/sdk-http-client.js');
 function vectors() {
   const { completionBytesFor } = require('../host/workflow-drive.js');
   const { isAvailabilityRefusal } = require('../host/rule-settlement.js');
@@ -361,7 +361,7 @@ function engineHands(contract = require('../host/managed-feature-contract.js')) 
     createRuleSettlement: require('../../engine/features/process-flows/rule-settlement.js').createRuleSettlement,
     createBpfSettlement: require('../../engine/features/process-flows/bpf-settlement.js').createBpfSettlement,
   };
-  const url = { parse: require('../lib/contract-host.js').parseUrlFacts };
+  const url = { parse: require('../host/contract-host.js').parseUrlFacts };
   return { ...factories, contract, workflowEffect: require('../host/workflow-effect-context.js'), url };
 }
 const engineHandIns = () => V.handInAnswers(engineHands());

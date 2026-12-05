@@ -28,7 +28,7 @@ const { withDefaultRunner } = require('./helpers/build-host-for-test.js');
 const { buildModelApp: buildModelAppInPlace } = withDefaultRunner(require('../build-model-app.js'));
 const buildModelApp = inOwnFolder(buildModelAppInPlace);
 const { createHarness, seedForm, verifyForms } = require('./helpers/form-store-harness.js');
-const { readLanguageCodeFlag } = require('../lib/dataverse-auth.js');
+const { readLanguageCodeFlag } = require('../host/dataverse-auth.js');
 const { workbookXml, zipOf, exportZip, exportAnswer } = require('./helpers/translation-export.js');
 
 const harnesses = [];

@@ -31,7 +31,7 @@ const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 const { withPageType } = require('./helpers/page-component-type.js');
 const { currentReadSdk } = require('./helpers/app-membership-sdk.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

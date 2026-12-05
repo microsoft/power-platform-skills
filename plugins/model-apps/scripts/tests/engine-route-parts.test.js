@@ -191,7 +191,7 @@ const CONNECTIONS = `${RUNTIME}/providers/Microsoft.PowerApps/connections?api-ve
 
 test('the engine makes one compat client per origin, on the invocation\'s own agent and cancel, at that origin\'s first GET', async (t) => {
   const https = require('node:https');
-  const auth = require('../lib/dataverse-auth.js');
+  const auth = require('../host/dataverse-auth.js');
   const nt = require('../host/node-transport.js');
   const { loopbackAgent } = require('./helpers/write-root-probe.js');
   const { createBuildWriteRoot } = require('../../engine/gates/write-root.js');

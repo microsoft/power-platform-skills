@@ -160,7 +160,7 @@ const adapter = {
   'page-own-noted': async ({ port }, { token, records }) => leasedWord(await port.withLease(APP, { family: 'pages' }, async (lease) => {
     const words = [];
     if (token) {
-      require('../../lib/output-redaction.js').noteToken(token);
+      require('../../host/output-redaction.js').noteToken(token);
       const file = ownershipFile({ ...records[0], name: `Page ${token}` });
       try { words.push((await port.publish(file.name, utf8(file.text), { action: 'create-if-absent', under: lease })).kind); } catch (error) { words.push(error instanceof TypeError ? 'misuse' : `failed: ${error.message}`); }
     }

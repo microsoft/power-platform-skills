@@ -1,7 +1,7 @@
 'use strict';
 // A page's content as a page write takes it — the source as text, the table list, the bindings — normalized as the write normalizes it, and hashed as ONE value
 // (contentFingerprint); and the error every page write raises (genpageError). Moved out of host/genpage-sdk.js unchanged, so that a caller that prepares a page
-// without deploying it (lib/prepare-genpage.js) hashes it exactly as create and update do, and without the file system genpage-sdk.js needs for its workspace:
+// without deploying it (engine/features/pages/prepare-genpage.js) hashes it exactly as create and update do, and without the file system genpage-sdk.js needs for its workspace:
 // this module requires nothing but the engine's UTF-8 decoder and SHA-256, and the SHA-256 only when no hash is handed in.
 //
 // No Node API is needed on the path a host with none takes (engine/pages: a bare V8 isolate): the bytes of a source are decoded by the engine's UTF-8 decoder, the

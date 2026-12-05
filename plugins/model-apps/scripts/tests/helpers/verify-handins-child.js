@@ -29,7 +29,7 @@ function preloadOutput() {
 }
 
 function preloadFlags() {
-  const auth = require(path.join(SCRIPTS, 'lib', 'dataverse-auth.js'));
+  const auth = require(path.join(SCRIPTS, 'host', 'dataverse-auth.js'));
   auth.validateFlags = function validateFlags(argv, declaration) {
     const seen = {
       receiver: this === undefined ? 'bare' : 'other',

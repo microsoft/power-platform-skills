@@ -14,7 +14,7 @@
 //   - a source taken whole (`const auth = require('./dataverse-auth.js')`), or with a rest pattern: what is then called cannot be told;
 //   - a require whose path is not a string literal, and an `import`: where they lead is not followed.
 // It reads code only (helpers/production-scripts.js withoutComments), and stops at what is not plugin code: a package, a Node built-in,
-// a JSON file, and the vendored SDK bundle — which reads no token of its own: its host hands it a `getToken` (lib/sdk-http-client.js).
+// a JSON file, and the vendored SDK bundle — which reads no token of its own: its host hands it a `getToken` (host/sdk-http-client.js).
 const fs = require('node:fs');
 const path = require('node:path');
 const { productionScripts, scriptLabel, withoutComments, SCRIPTS_DIR } = require('./production-scripts.js');
@@ -24,7 +24,7 @@ const AZ_TOKEN_READ = /account['"],\s*['"]get-access-token/;
 
 // The exports of a source that obtain no token, and why. Only what code that must obtain none takes from a source needs a line here.
 const OBTAINS_NONE = {
-  'lib/dataverse-auth.js': {
+  'host/dataverse-auth.js': {
     parseArgs: 'splits the command line into flags',
     validateFlags: 'compares the flags given with the ones a script knows',
     readJsonArg: 'reads a JSON value, or the file the person named',

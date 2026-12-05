@@ -1,7 +1,7 @@
 'use strict';
 // Drives a model-apps command line's real main() in this process (helpers/cli-harness.js loadCli) over a fake Dataverse, with
 // only the edges a maker's machine supplies replaced: the socket (host/node-transport.js answers from `request`) and the az
-// token and back-off of the HTTP client (lib/sdk-http-client.js keeps its retries, change sets and scrubber). Everything between
+// token and back-off of the HTTP client (host/sdk-http-client.js keeps its retries, change sets and scrubber). Everything between
 // — the entry's argument handling, its fences and barriers, the SDK and the engine — is the production code, so a gate the
 // entry wires is the gate this drive meets. No child process is started, so there is none to reap.
 const fs = require('node:fs');
@@ -10,7 +10,7 @@ const { loadCli } = require('./cli-harness.js');
 const { installDouble } = require('./scoped-double.js');
 
 const SCRIPTS = path.join(__dirname, '..', '..');
-const realHttp = require(path.join(SCRIPTS, 'lib', 'sdk-http-client.js'));
+const realHttp = require(path.join(SCRIPTS, 'host', 'sdk-http-client.js'));
 // A token long enough for the client's scrubber, never sent anywhere: the transport is the fake.
 const TOKEN = 'fake-token-0123456789abcdef';
 
@@ -19,7 +19,7 @@ const TOKEN = 'fake-token-0123456789abcdef';
  * @param {{ argv: string[], request: Function, requires?: object, env?: object, auth?: object, deps?: object, enter?: Function }} opts  `request({ url, method, headers, body })`
  *   is the fake's transport; `requires` adds stubs for edges a test must also replace (keyed as the entry requires them);
  *   `env` is added to the entry's process.env (the telemetry opt-outs are always set); `auth` replaces exports of the entry's own
- *   lib/dataverse-auth.js (e.g. `preflightAuth`, the identity check against a real tenant), keeping the emitter it prints through;
+ *   host/dataverse-auth.js (e.g. `preflightAuth`, the identity check against a real tenant), keeping the emitter it prints through;
  *   `deps` is handed to main() as its one argument (none is handed when it is absent, as the command line's guard calls it);
  *   `enter(exports)`, when given, is called INSTEAD of main(): a test-only entry the script exports (teardown-model-app.js
  *   runOnEngine), run in the same sandbox and with the same failure handler; `until`, when given, is a promise the run is raced
@@ -27,11 +27,11 @@ const TOKEN = 'fake-token-0123456789abcdef';
  * @returns {Promise<{ exitCode: number|null, thrown: Error|null, payload: object|null, stdout: string, stderr: string, processStderr: string, pending?: boolean }>}
  *   `exitCode` is what process.exit was called with, or null when main() returned without calling it (exit code 0);
  *   `thrown` is the error main() rejected with (which the entry's own failure handler then printed); `payload` is the JSON
- *   document the entry printed (lib/dataverse-auth.js emits it); `stderr` is the entry's progress log followed by what
- *   lib/dataverse-auth.js wrote to stderr; `processStderr` is what the other modules wrote to this process's stderr meanwhile.
+ *   document the entry printed (host/dataverse-auth.js emits it); `stderr` is the entry's progress log followed by what
+ *   host/dataverse-auth.js wrote to stderr; `processStderr` is what the other modules wrote to this process's stderr meanwhile.
  */
 async function runEntry(script, { argv, request, requires = {}, env = {}, auth: authOverrides = {}, deps, enter, until }) {
-  const auth = loadCli(path.join(SCRIPTS, 'lib', 'dataverse-auth.js'));
+  const auth = loadCli(path.join(SCRIPTS, 'host', 'dataverse-auth.js'));
   // The build runs on the host its invocation chooses, and the hosts' own sends reach `request` too (engineRouteOver), unless the
   // caller names a host module of its own.
   const ownHost = ['../engine/build/host-select.js', './host/engine-build-host.js', './host/build-plan-host.js'].some((name) => Object.hasOwn(requires, name));
@@ -40,15 +40,15 @@ async function runEntry(script, { argv, request, requires = {}, env = {}, auth: 
     argv,
     env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1', ...env },
     requires: {
-      './lib/dataverse-auth.js': { ...auth.exports, ...authOverrides },
+      './host/dataverse-auth.js': { ...auth.exports, ...authOverrides },
       './host/node-transport.js': { nodeTransport: () => ({ request }), processSocket: unsuppliedSocket },
-      './lib/sdk-http-client.js': { ...realHttp, createAzHttpClient: (environment, options = {}) => realHttp.createAzHttpClient(environment, { ...options, getToken: () => TOKEN, sleep: async () => {} }) },
+      './host/sdk-http-client.js': { ...realHttp, createAzHttpClient: (environment, options = {}) => realHttp.createAzHttpClient(environment, { ...options, getToken: () => TOKEN, sleep: async () => {} }) },
       ...(route ? route.requires : {}),
       ...requires,
     },
   });
   const onReject = entryGuard(script, cli, auth);
-  // Only the entry and lib/dataverse-auth.js get a sandboxed process; every other module (host/entity-provision.js, say) writes to
+  // Only the entry and host/dataverse-auth.js get a sandboxed process; every other module (host/entity-provision.js, say) writes to
   // this process's own stderr. Those writes are part of what the command line prints, so they are collected while main() and its
   // failure handler run (the node:test runner reports over its own channel, not this stream) and returned as `processStderr`.
   let processStderr = '';
@@ -80,7 +80,7 @@ async function runEntry(script, { argv, request, requires = {}, env = {}, auth: 
   const stdout = auth.stdoutText() + cli.stdoutText();
   let payload = null;
   try { payload = JSON.parse(auth.stdoutText()); } catch { payload = null; }
-  // An entry exits either itself or through lib/dataverse-auth.js (its error emitter calls process.exit), and each was loaded with
+  // An entry exits either itself or through host/dataverse-auth.js (its error emitter calls process.exit), and each was loaded with
   // a sandboxed process of its own; `null` means neither exited, which is the command line's exit code 0.
   const exitCode = cli.exitCode !== null ? cli.exitCode : auth.exitCode;
   return { exitCode, thrown, payload, stdout, stderr: cli.stderrText() + auth.stderrText(), processStderr, ...(until === undefined ? {} : { pending }),
@@ -95,11 +95,11 @@ const isExit = (error) => Boolean(error) && typeof error.exitCode === 'number';
 // the entry's transport replaced above, so a build run loads each host over an in-memory https agent
 // (helpers/in-memory-https.js) answered by the same `request`: a ClientRequest, its framing and the adapter's evidence stay the
 // product's own, and a lost answer (`{ error, code }`) is the connection dropped with none. The parts read their tokens from the
-// real lib/dataverse-auth.js, which answers TOKEN meanwhile; Node's global agent refuses every connection, so a send that ignored the
+// real host/dataverse-auth.js, which answers TOKEN meanwhile; Node's global agent refuses every connection, so a send that ignored the
 // socket fails here instead of leaving the machine. `close` puts both back.
 function engineRouteOver(request) {
   const https = require('node:https');
-  const realAuth = require(path.join(SCRIPTS, 'lib', 'dataverse-auth.js'));
+  const realAuth = require(path.join(SCRIPTS, 'host', 'dataverse-auth.js'));
   const { inMemoryHttps } = require('./in-memory-https.js');
   const { engineHostOver } = require('./engine-host-fixture.js');
   const bridge = inMemoryHttps(async (req) => {

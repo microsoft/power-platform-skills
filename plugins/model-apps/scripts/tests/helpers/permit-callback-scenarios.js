@@ -9,7 +9,7 @@
 //   token | backoff                        the client asked for a token / slept before a re-send
 // Scenarios take the barrier factory, so one set of scenarios can be run over two versions of the module.
 
-const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../../host/sdk-http-client.js');
 
 const ORG = 'https://contoso.crm.dynamics.com';
 const API = `${ORG}/api/data/v9.2`;

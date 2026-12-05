@@ -1,6 +1,6 @@
 'use strict';
 // A command line's `{ request, getToken, sleep }` transport (the seam createAzHttpClient takes: // `request({ url, method, headers, body })`
-// answering `{ statusCode, headers, body }`, as lib/dataverse-auth.js makeRequest does) seen as the engine's `http` port
+// answering `{ statusCode, headers, body }`, as host/dataverse-auth.js makeRequest does) seen as the engine's `http` port
 // (engine/ports/http.js), in the 'engine' credential shape: the run signs each send with the token `getToken` gives. The rest of
 // how the old client read that transport — the words of each failure, its `sleep` for a backoff wait, Date.parse — is
 // requestReading, below, which the download hands the run as its `reading` (engine/transport/run-transport.js).
@@ -53,7 +53,7 @@ const keepWords = (outcome, message, code) => {
 };
 const asBuffer = (bytes) => (Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
 
-// makeRequest's timeouts carry its own words and no code (lib/dataverse-auth.js): 'Request timed out', and '... before the response completed'.
+// makeRequest's timeouts carry its own words and no code (host/dataverse-auth.js): 'Request timed out', and '... before the response completed'.
 const causeOf = (failure) => (!failure.code && /^Request timed out\b/.test(String(failure.error)) ? 'timeout' : causeOfNodeError(failure));
 const failedAnswer = (answer) => answer !== null && typeof answer === 'object' && typeof answer.error === 'string';
 
@@ -109,7 +109,7 @@ function requestHttp(transport, { tokens: given } = {}) {
 }
 
 /**
- * How the old client read this transport (lib/sdk-http-client.js createAzHttpClient over it), as the run's `reading`
+ * How the old client read this transport (host/sdk-http-client.js createAzHttpClient over it), as the run's `reading`
  * (engine/transport/run-transport.js takeReading): the words each failure came with, so a reset or a timeout is diagnosed and sent
  * again as before; Date.parse; Buffers; a repeated singleton header read as Node merged it; the answer limits
  * the caller gives (the command line's, node-transport.js LOCAL_ANSWER_LIMITS — passed in, so this port reaches no socket module);

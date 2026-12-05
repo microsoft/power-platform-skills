@@ -40,7 +40,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { productionScripts, scriptLabel, withoutComments } = require('./helpers/production-scripts.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { seedForeignWork, FOREIGN } = require('./helpers/lifecycle-harness.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const makerSdk = require('../host/maker-sdk.js');
 
 const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');

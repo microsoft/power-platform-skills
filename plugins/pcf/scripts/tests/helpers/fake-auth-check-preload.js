@@ -7,8 +7,8 @@ const path = require('node:path');
 const { hugeFailureText } = require('./huge-failure-preload.js');
 
 const lib = path.join(__dirname, '..', '..', 'lib');
-const authPath = require.resolve(path.join(lib, 'dataverse-auth.js'));
-const runnerPath = require.resolve(path.join(lib, 'process-runner.js'));
+const authPath = require.resolve(path.join(lib, '..', 'host', 'dataverse-auth.js'));
+const runnerPath = require.resolve(path.join(lib, '..', 'host', 'process-runner.js'));
 const auth = require(authPath);
 const runner = require(runnerPath);
 const diagnostic = hugeFailureText('whoami', Number(process.env.FAKE_WHOAMI_DIAGNOSTIC_SIZE || 0));

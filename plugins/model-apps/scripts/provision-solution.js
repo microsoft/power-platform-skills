@@ -16,14 +16,14 @@
 //
 // Output: { "ok": true, "solutionId": "...", "uniqueName": "...", "publisherUniqueName": "...", "publisherPrefix": "..." }
 
-const { parseArgs, validateFlags, emitResult } = require('./lib/dataverse-auth');
-const { createAzHttpClient } = require('./lib/sdk-http-client');
+const { parseArgs, validateFlags, emitResult } = require('./host/dataverse-auth');
+const { createAzHttpClient } = require('./host/sdk-http-client');
 const { nodeTransport } = require('./host/node-transport');
 const { odataLit } = require('../engine/contract/odata.js');
 const { createNodeEngine } = require('./host/engine-node-core.js');
 const { findPublisher: findPublisherWith } = require('../engine/features/solution/provision.js');
 const { makeTempWorkspace, sdkWorkspace } = require('./host/temp-workspace.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 
 /**
  * Finds the publisher to use for the solution (engine/features/solution/provision.js): the one named, else the environment's

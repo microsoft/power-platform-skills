@@ -404,7 +404,7 @@ second name of a quarantine file is refused as unsafe where today removes it.
 requests: `nodeTransport(envUrl)` returns `{ request }`, the adapter under `engine/transport/legacy-request.js`,
 which an entry script hands to `createAzHttpClient` or `dataverseRequest` in one line. That is how `scripts/lib`
 gets the socket without requiring the adapter. `scripts/tests/transport-wire-parity.test.js` holds what it puts on
-the wire against the older helper (`makeRequest` in `scripts/lib/dataverse-auth.js`), byte for byte, with the two
+the wire against the older helper (`makeRequest` in `scripts/host/dataverse-auth.js`), byte for byte, with the two
 listed differences in a body's framing (a body is always length-framed; a caller's `Content-Length` is written after its
 other headers), and what it reads from an answer, which is what the older helper read: an answer's first 1000 header
 lines (Node's request client dropped those past the 1000th, so a late `ETag` or `Retry-After` is still not seen), merged
@@ -996,7 +996,7 @@ hard link, or rewritten in place, before the commit is refused (`UNSAFE_OUTPUT`)
 `scripts/tests/host-node-staging.test.js`. A token a SUCCESSFUL service reply echoes inside data the read publishes (the
 app's description, a page's source) is that reply's data — the transport scrubs only an answer that is not a success — so the
 published files are masked exactly as today's writers mask them: `writeFileSafe` and `writeFileAtomic` take every token the
-process noted out of what they write (`lib/output-redaction.js`), the Node host's tokens port notes the token it obtains
+process noted out of what they write (`host/output-redaction.js`), the Node host's tokens port notes the token it obtains
 (`host/node/engine-node-tokens.js`), and the Node staging port holds a page's last read to the masked bytes it put on disk. The
 command line and the registered read over the Node host's token source and staging leave the same spec, `page.tsx` and
 baseline bytes (the echo as `Bearer <token>`), and the safe answer, the warning hook and the host's events stay free of the

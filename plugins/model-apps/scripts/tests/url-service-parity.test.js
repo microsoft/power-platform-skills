@@ -1,6 +1,6 @@
 'use strict'; // @test area=engine-core layer=unit kind=transition
 // The App Spec contract's URL rules (an iframe tile's or a sitemap subarea's http(s) URL, a page binding's dataset) were decided by
-// Node's `new URL`, bound in scripts/lib/contract-host.js. The engine instead takes the host's parser once, as its url service
+// Node's `new URL`, bound in scripts/host/contract-host.js. The engine instead takes the host's parser once, as its url service
 // (engine/ports/url.js; scripts/host/node/url.js on Node), and hands the contract `contractParse` over it. The two must answer
 // alike, or a spec the command line accepted today would be judged differently by the engine. This holds them together:
 //   - on every URL the plugin's fixtures, samples, evaluation specs and tests contain, and every text the contract hands its
@@ -12,7 +12,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { parseUrl: bindingParse } = require('../lib/contract-host.js');
+const { parseUrl: bindingParse } = require('../host/contract-host.js');
 const { createNodeUrl } = require('../host/node/url.js');
 const { takeUrl, contractParse } = require('../../engine/ports/url.js');
 const contract = require('../../engine/contract/app-spec.js');

@@ -140,7 +140,7 @@ const permits = NO_AMBIENT_SLOT;
 /** A row id as a pinned create names it: lowercased, without braces, or '' (dashboardKey's rule). */
 const guidKey = dashboardKey;
 
-// The publish actions, as lib/sdk-http-client.js (isPublishRequest) recognises them:
+// The publish actions, as host/sdk-http-client.js (isPublishRequest) recognises them:
 //   POST https://contoso.crm.dynamics.com/api/data/v9.2/PublishXml                            { "ParameterXml": "<importexportxml>…</importexportxml>" }
 //   POST https://contoso.crm.dynamics.com/api/data/v9.2/Microsoft.Dynamics.CRM.PublishAllXml  {}
 // See https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/publishxml
@@ -616,7 +616,7 @@ function barrierOver(everything, host) {
       return out;
     },
     /**
-     * Wrap the HTTP transport (`request` of createAzHttpClient, lib/sdk-http-client.js; makeRequest by
+     * Wrap the HTTP transport (`request` of createAzHttpClient, host/sdk-http-client.js; makeRequest by
      * default) so that a publish naming a blocked table is checked at the moment it is dispatched. A
      * PublishXml is sent without the blocked tables' `entity` elements, or not at all when nothing else is
      * left in it; a publish of everything, or a `$batch` that holds a publish of a blocked table, is not

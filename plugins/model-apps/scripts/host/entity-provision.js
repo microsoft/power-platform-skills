@@ -9,7 +9,7 @@
 // `setTimeout` — which is what the build's replay and frozen-clock helpers patch. Each is looked up when the call is made, as before.
 // Transport-level language reads: `MakerSdkOptions.languageCode` is a construction-time option, so the LCID must be known before the
 // SDK that would normally read it.
-const { readOrgLanguageCode, readProvisionedLanguages } = require('../lib/dataverse-auth.js');
+const { readOrgLanguageCode, readProvisionedLanguages } = require('./dataverse-auth.js');
 const engine = require('../../engine/features/tables/entity-provision.js');
 
 const realSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

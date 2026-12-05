@@ -1,7 +1,7 @@
 'use strict'; // @test area=hosts layer=recorded kind=transition
 // The run's Dataverse transport (engine/transport/run-transport.js), as app.read composes it today (engine/native-views.js: the
 // host's http port, no answer limits of its own, the invocation's maxResponseBytes, the run's default throttle budget), held against
-// the transport the command line's download sends through today (download-model-app.js makeDownloadSdk: lib/sdk-http-client.js
+// the transport the command line's download sends through today (download-model-app.js makeDownloadSdk: host/sdk-http-client.js
 // createAzHttpClient over host/node-transport.js nodeTransport), on the same answers from a real loopback socket. The run side's
 // http port is the Node host's adapter (host/node/http.js createNodeHttp), so what differs is the composition, not the socket.
 //
@@ -16,7 +16,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const net = require('node:net');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { nodeTransport, nodeEngineHttp, NODE_SOCKET_READING, LOCAL_MAX_BYTES } = require('../host/node-transport.js');
 const { createNodeHttp } = require('../host/node/http.js');
 const { createNodeUrl } = require('../host/node/url.js');

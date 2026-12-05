@@ -32,7 +32,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { parseArgs, validateFlags, readJsonArg, readLanguageCodeFlag } = require('./lib/dataverse-auth.js');
+const { parseArgs, validateFlags, readJsonArg, readLanguageCodeFlag } = require('./host/dataverse-auth.js');
 const { createNodeEngine, NATIVE_COMMANDS, loadImplementationsOf } = require('./host/engine-node-host.js');
 
 // The flags each operation reads. Anything else is refused before the operation runs (validateFlags), as the CLIs refuse it.

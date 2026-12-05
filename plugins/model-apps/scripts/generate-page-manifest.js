@@ -49,7 +49,7 @@ const {
   comparePackageDependencies,
   buildAmbientDeclarations,
 } = require('../engine/features/pages/workspace-manifest.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 
 const VALID_FEATURES = new Set(Object.keys(FEATURE_RUNTIME_KEYS));
 

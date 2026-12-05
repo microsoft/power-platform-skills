@@ -1,24 +1,28 @@
 #!/usr/bin/env node
 
-// Subset of model-apps' scripts/lib/dataverse-auth.js for the pcf plugin.
-// Marketplace installs copy only one plugin directory, so pcf needs the auth/request core
-// and CLI helpers locally; model-driven metadata/language helpers stay in model-apps.
-// Retained function bodies match model-apps except emitResult, which intentionally keeps
-// the pcf CLI contract: Error payloads also emit { ok:false, error } JSON on stdout.
+// Shared helpers for talking to the Dataverse Web API from model-apps scripts.
+// Uses Azure CLI (`az account get-access-token`) for auth — same MSAL cache that pac CLI uses.
+// All operation scripts (provision-entities.js, provision-solution.js, etc.) import from this module.
+
+// Shared with the App Spec + CLI so the provisioned-language probe and the validator cannot disagree
+// about what counts as an LCID. app-spec.js does not require this module, so there is no cycle. Required at the call: app-spec.js
+// and the contract it loads are some 35 modules, and a script's `--help` and argument refusals, which load this module, never use it.
+const { normalizeLanguageCode } = require('../../engine/support/lazy-functions.js').lazyFunctions(() => require('./app-spec.js'));
 const { nearestName } = require('../../engine/contract/nearest-name.js');
 const { execFileAsync, runSync, endCall } = require('./process-runner.js');
 const { azTimeoutMs, azTimeoutAdvice, cliFailureKind } = require('./cli-failure.js');
-// Every access token read from the Azure CLI below is noted, so that nothing the process writes can carry it (lib/output-redaction.js). That module requires nothing of the plugin but the token list (engine/support/token-scrub.js, which requires nothing), so it can be required here at the top, which
-// lib/sdk-http-client.js — it requires this file — cannot be.
+// Every access token read from the Azure CLI below is noted, so that nothing the process writes can carry it (host/output-redaction.js). That module requires nothing of the plugin but the token list (engine/support/token-scrub.js, which requires nothing), so it can be required here at the top, which
+// host/sdk-http-client.js — it requires this file — cannot be.
 const outputRedaction = require('./output-redaction.js');
 // What `dataverseRequest` hands back when it fails is scrubbed of the tokens it sent by the same scrubber the plugin's Dataverse HttpClient uses. It is a module of
-// its own (it requires only the list of what is taken out of a token), so this file can require it at the top without requiring lib/sdk-http-client.js, which
+// its own (it requires only the list of what is taken out of a token), so this file can require it at the top without requiring host/sdk-http-client.js, which
 // requires this one.
 const { scrub, scrubAnswer, MIN_SCRUBBED_TOKEN_LENGTH } = require('../../engine/support/token-scrub.js');
 const { mayResend } = require('../../engine/transport/answer-evidence.js');
 
-// The environment origin and the Web API URL checks (lib/dataverse-origin.js): every token below is requested only for such an origin, and every request URL is built with them.
+// The environment origin and the Web API URL checks (host/dataverse-origin.js): every token below is requested only for such an origin, and every request URL is built with them.
 const { dataverseOrigin, requireDataverseOrigin, webApiUrl } = require('./dataverse-origin.js');
+const navigationLanguage = () => require('../../engine/read/navigation-language.js'); // loaded at the first organization-language read
 
 /**
  * Gets an Azure CLI access token for the given Dataverse environment URL.
@@ -50,11 +54,11 @@ function peekAuthToken(envUrl) {
   return resource && authTokenMemo.has(resource) ? authTokenMemo.get(resource) : null;
 }
 
-// The Azure CLI read behind getAuthToken (above), with one memo, one failure record and one budget. In model-apps the same
-// function also reads that plugin's Power Apps service token; this copy keeps only what getAuthToken needs. `resource` is the
-// `--resource` of `az account get-access-token`, and getAuthToken passes only a checked Dataverse origin, so nothing here accepts
-// a caller's text as a resource. A TREE call (process-runner.js runSync `tree`): a timeout ends az's whole process tree before the
-// read returns (getAuthTokenAsync, below, says why that matters).
+// The Azure CLI read behind every token this plugin uses — a Dataverse environment's (getAuthToken, above) and the Power Apps
+// service's (getPowerAppsToken, below) — so both share one memo, one failure record and one budget. `resource` is the `--resource` of
+// `az account get-access-token`; the callers decide which resources are allowed (a Dataverse origin is checked by dataverseOrigin, the
+// Power Apps one is a constant), so nothing here accepts a caller's text as a resource. A TREE call (process-runner.js runSync `tree`):
+// a timeout ends az's whole process tree before the read returns (getAuthTokenAsync, below, says why that matters).
 // See: https://learn.microsoft.com/cli/azure/account#az-account-get-access-token
 function readAzToken(resource, opts = {}) {
   const exec = opts.exec || runSync;
@@ -84,7 +88,7 @@ function readAzToken(resource, opts = {}) {
 
 // `opts.signal` (an AbortSignal) lets a caller that started this read beside other probes cancel it when
 // one of them already decides the run (check-auth: an `az account show` verdict ends it before the token
-// matters); `opts.onProcessEnd` (lib/exit-cleanup.js's, handed in by a caller that has it) cancels it when
+// matters); `opts.onProcessEnd` (host/node/exit-cleanup.js's, handed in by a caller that has it) cancels it when
 // the process ends. The child is started as a TREE call (process-runner.js execFileAsync `tree`), so a cancel
 // and the timeout both end the whole PROCESS TREE before the read settles: on Windows `az` is a batch shim run
 // under cmd.exe, and Node's own signal or timeout reaches only that wrapper, leaving `az`'s Python process
@@ -164,6 +168,35 @@ function tokenFailureMessage(envUrl, fallback) {
   if (kind === 'timeout') return `Could not get an Azure CLI token for ${origin}: ${azTimeoutAdvice('az account get-access-token')}`;
   if (kind === 'missing') return `Could not get an Azure CLI token for ${origin}: Azure CLI (\`az\`) is not on PATH. Install it from https://aka.ms/azure-cli and run \`az login\`.`;
   return fallback;
+}
+
+// The audience of the Power Apps service — the Business Application Platform API that names an environment's runtime endpoint, and the
+// classic Power Apps API behind it, which lists connections and serves a connector's definition. It is not a Dataverse origin, so it
+// cannot go through getAuthToken (which refuses anything but one); it is a fixed constant here so no caller's text is ever a `--resource`.
+// Only host/power-apps-service-client.js uses the token, and sends it only to the hosts it allows.
+const POWER_APPS_RESOURCE = 'https://service.powerapps.com/';
+
+/** The Azure CLI token for the Power Apps service, or null — `az` missing, slow or signed out. Same memo and `opts` as getAuthToken. */
+function getPowerAppsToken(opts = {}) {
+  return readAzToken(POWER_APPS_RESOURCE, opts);
+}
+
+/** getPowerAppsToken without blocking the event loop, so it can run beside the Dataverse token's own read. */
+function getPowerAppsTokenAsync(opts = {}) {
+  return readAzTokenAsync(POWER_APPS_RESOURCE, opts);
+}
+
+/** Why the last Power Apps token read failed — 'timeout' | 'missing' | 'failed' — or null when it did not (or none was made). */
+function powerAppsTokenFailureKind() {
+  return tokenFailures.get(POWER_APPS_RESOURCE) || null;
+}
+
+/** The sentence to say when no Power Apps token could be had: a slow or missing Azure CLI is said as such, anything else is a sign-in problem. */
+function powerAppsTokenFailureMessage() {
+  const kind = powerAppsTokenFailureKind();
+  if (kind === 'timeout') return `Could not get an Azure CLI token for the Power Apps service: ${azTimeoutAdvice('az account get-access-token')}`;
+  if (kind === 'missing') return 'Could not get an Azure CLI token for the Power Apps service: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.';
+  return `Could not get an Azure CLI token for the Power Apps service (${POWER_APPS_RESOURCE}). Run \`az login\` first.`;
 }
 
 /**
@@ -327,7 +360,9 @@ async function preflightAuth(envUrl, deps = {}) {
  * @param {string} [options.body=null]
  * @param {boolean} [options.includeHeaders=false]
  * @param {number} [options.timeout=60000]
- * @returns {Promise<{statusCode: number, body: string, headers?: object} | {error: string, code?: string, incompleteResponse?: boolean, statusCode?: number}>}
+ * @param {boolean} [options.binary=false] - resolve the body as the Buffer it arrived as, never decoded: a file's content (a
+ *   generative page's rows, an image) is bytes, and decoding it as UTF-8 would corrupt anything that is not valid UTF-8
+ * @returns {Promise<{statusCode: number, body: string|Buffer, headers?: object} | {error: string, code?: string, incompleteResponse?: boolean, statusCode?: number}>}
  */
 function makeRequest({ url, method = 'GET', headers = {}, body = null, includeHeaders = false, timeout = 60000, binary = false }) {
   return new Promise((resolve) => {
@@ -343,7 +378,7 @@ function makeRequest({ url, method = 'GET', headers = {}, body = null, includeHe
     let answeredStatus = null;
     // `code` is Node's own code for a failure of the request itself — `ECONNRESET`, `ETIMEDOUT`, `EAI_AGAIN`, `UNABLE_TO_VERIFY_LEAF_SIGNATURE`, `ERR_TLS_CERT_ALTNAME_INVALID` — and is reported beside the message
     // only when Node gave one (`req.on('error')` below). The message cannot say what the failure was: a certificate that does not verify quotes the host and the certificate's names, and a name can spell anything
-    // (`DNS:ECONNRESET.example.com` is a valid one), so a caller that decides whether the request is worth sending again (lib/sdk-http-client.js, isTransientTransportFailure) reads the code. The failures this function words
+    // (`DNS:ECONNRESET.example.com` is a valid one), so a caller that decides whether the request is worth sending again (host/sdk-http-client.js, isTransientTransportFailure) reads the code. The failures this function words
     // itself — a timeout, a response cut off — have none, and are read by their words.
     // See https://nodejs.org/api/errors.html#common-system-errors and https://nodejs.org/api/tls.html#x509-certificate-error-codes
     const fail = (error, code) => resolve({
@@ -390,6 +425,27 @@ function makeRequest({ url, method = 'GET', headers = {}, body = null, includeHe
     if (body) req.write(body);
     req.end();
   });
+}
+
+// The methods Node's request client sends a body for with no framing at all — neither Content-Length nor Transfer-Encoding: the
+// bytes follow the head as they are (`useChunkedEncodingByDefault` is false for them in lib/_http_client.js;
+// https://github.com/nodejs/node/blob/main/lib/_http_client.js). The Node http adapter (scripts/host/node-transport.js) frames
+// every body by its length.
+const SENT_UNFRAMED = new Set(['GET', 'HEAD', 'DELETE', 'OPTIONS', 'TRACE', 'CONNECT']);
+// The methods the adapter takes (engine/ports/http.js METHOD), where Node's request client sends any HTTP token.
+const PORT_METHOD = /^[A-Z]+$/;
+
+/**
+ * The socket for one request of dataverse-request.js: `chosen` (the entry script's Node socket), except for a request of a
+ * method Node sends a body for unframed WITH a body, which keeps the socket it always went out on (makeRequest), so the bytes
+ * on the wire stay as they were; and so does a method the adapter does not take (the user's, upper-cased), sent or refused as
+ * Node did. The script sends that one request and nothing else, so its process never mixes the two.
+ * `body` is what dataverseRequest is given: null, and '' (which makeRequest never wrote), are no body.
+ * @param {string} method @param {any} body @param {{ request: Function }} chosen @returns {{ request: Function }}
+ */
+function socketForBody(method, body, chosen) {
+  const hasBody = body != null && body !== '';
+  return (hasBody && SENT_UNFRAMED.has(String(method).toUpperCase())) || !PORT_METHOD.test(String(method)) ? { request: makeRequest } : chosen;
 }
 
 /**
@@ -531,6 +587,116 @@ function ensureOk(res, context, deps = {}) {
   throw new Error(`${context} failed: HTTP ${res.status} — ${msg}`);
 }
 
+/**
+ * Builds a Dataverse verbose Label object.
+ * @param {string} text
+ * @param {number} [lang=1033]
+ */
+function label(text, lang = 1033) {
+  return {
+    '@odata.type': 'Microsoft.Dynamics.CRM.Label',
+    LocalizedLabels: [{ '@odata.type': 'Microsoft.Dynamics.CRM.LocalizedLabel', Label: text, LanguageCode: lang }],
+  };
+}
+
+/**
+ * Standard RequiredLevel block.
+ * @param {'None'|'ApplicationRequired'|'Recommended'|'SystemRequired'} level
+ */
+function requiredLevel(level = 'None') {
+  return {
+    Value: level,
+    CanBeChanged: true,
+    ManagedPropertyLogicalName: 'canmodifyrequirementlevelsettings',
+  };
+}
+
+/**
+ * The set of LCIDs this organization actually has provisioned.
+ *
+ * `RetrieveProvisionedLanguages` is an unbound OData *function*, so it is not something the maker SDK
+ * models — this is the sanctioned `dataverseRequest` hatch (see the "Dataverse Access From Scripts"
+ * policy), the same class of read as `WhoAmI`.
+ * See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/retrieveprovisionedlanguages
+ *
+ * Fail-soft by design: this is a *diagnostic* used to turn a silently-ignored language override into
+ * a clear message, so every failure mode resolves to `null` ("unknown") rather than throwing. A build
+ * must never break because the diagnostic could not run.
+ *
+ * @param {string} envUrl
+ * @param {Function} [request=dataverseRequest] injectable transport, so the status gate below is
+ *   testable without a network or a live org
+ * @returns {Promise<number[]|null>} provisioned LCIDs, or null when they could not be determined
+ */
+async function readProvisionedLanguages(envUrl, request = dataverseRequest) {
+  try {
+    const res = await request(envUrl, 'GET', 'RetrieveProvisionedLanguages');
+    // `dataverseRequest` has TWO failure surfaces and both must land on null:
+    //   * an HTTP response, including 4xx/5xx, is RESOLVED as { status, data } — it does not throw.
+    //     Without this status gate an error envelope would parse as "zero languages provisioned",
+    //     indistinguishable from a real empty list, and would reject every otherwise-valid LCID.
+    //   * token acquisition, transport, and retry exhaustion THROW — handled by the catch below,
+    //     which is why that catch is load-bearing rather than defensive padding.
+    if (!res || res.status < 200 || res.status >= 300) return null;
+    // Live-verified shape:
+    //   { "@odata.context": ".../$metadata#Microsoft.Dynamics.CRM.RetrieveProvisionedLanguagesResponse",
+    //     "RetrieveProvisionedLanguages": [1033] }
+    const list = res.data && res.data.RetrieveProvisionedLanguages;
+    if (!Array.isArray(list)) return null;
+    // Parse with the SAME normalizer the App Spec and the CLI flag use, rather than `Number()`.
+    // `Number()` coerces far too much and every one of these previously produced a plausible LCID:
+    //   [null] -> 0      [true] -> 1        [[1033]] -> 1033      ['1e3'] -> 1000      [''] -> 0
+    // `normalizeLanguageCode` accepts only a real integer or a digits-only string (app-spec.js), so
+    // the probe and the validator cannot disagree about what an LCID is.
+    //
+    // ALL-OR-NOTHING on purpose. `checkProvisioned` treats any non-empty list as COMPLETE and
+    // authoritative (entity-provision.js), so silently dropping the elements we could not parse would
+    // hand it a SHORTER list and make it reject languages the organization may well have. A payload
+    // we do not fully understand is "unknown" — null — not "here is the subset I liked".
+    const lcids = [];
+    for (const raw of list) {
+      const lcid = normalizeLanguageCode(raw);
+      if (!lcid) return null;
+      lcids.push(lcid);
+    }
+    // An org always has at least its base language, so an empty array is a payload we did not
+    // understand too — "unknown", not "zero languages provisioned" (which would reject every LCID).
+    return lcids.length ? lcids : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The organization's base language (LCID), read at transport level.
+ *
+ * Needed *before* the maker SDK exists: `MakerSdkOptions.languageCode` is a construction-time
+ * option, but the SDK's own `queryRecords` is the usual way to read `organization.languagecode` —
+ * a chicken-and-egg the transport hatch resolves. Same class of read as `WhoAmI`.
+ *
+ * Fail-soft, for the same reason as {@link readProvisionedLanguages}: a caller that cannot learn the
+ * base language must say so, not crash; `failed(why)`, when given, is told why no row could be read (orgLanguageCode).
+ *
+ * @param {string} envUrl
+ * @param {Function} [request=dataverseRequest] injectable transport for tests
+ * @returns {Promise<number|null>} the base LCID, or null when it could not be determined
+ */
+function readOrgLanguageCode(envUrl, request = dataverseRequest, failed) {
+  // Status-gated for the same reason as readProvisionedLanguages: dataverseRequest resolves { status, data } for every HTTP
+  // response, so an error envelope would otherwise read as "no rows": a language the organization lacks (orgLanguageCode).
+  // Not `async`: it hands on orgLanguageCode's own promise, so the read settles on the promise turn it did before it moved to
+  // engine/read (an `async` wrapper returning a promise adds turns, which reorders a run's concurrent reads).
+  const { ORG_LANGUAGE_QUERY, orgLanguageCode } = navigationLanguage(); return orgLanguageCode(() => request(envUrl, 'GET', ORG_LANGUAGE_QUERY), failed && { failed });
+}
+
+/**
+ * Parses CLI args. Accepts both space-separated (`--flag value`) and
+ * equals-separated (`--flag=value`) forms, plus bare boolean flags (`--bool`).
+ *   <positional> [--flag value] [--flag=value] [--bool]
+ * Returns { positional: [...], flags: { key: value } }. Repeated --flag overwrites.
+ * For `--flag=value`, only the first `=` is treated as the separator so values
+ * containing `=` (e.g. OData filters) are preserved.
+ */
 function parseArgs(argv) {
   const positional = [];
   const flags = {};
@@ -652,6 +818,20 @@ function readAliasedFlag(flags, kebab, camel) {
   return a !== undefined ? a : b;
 }
 
+/**
+ * The `--language-code` / `--languageCode` flag as an LCID: `undefined` when neither is given, otherwise a positive integer up to 65535.
+ * Reads the pair the way the build does (a conflicting pair is refused, not resolved by guessing) and holds the value to the same
+ * rule as the App Spec's `languageCode` (`normalizeLanguageCode`), so the flag means the same thing to every script that takes it. Throws,
+ * naming the flag, for a value that is not an LCID.
+ */
+function readLanguageCodeFlag(flags) {
+  const raw = readAliasedFlag(flags, 'language-code', 'languageCode');
+  if (raw === undefined) return undefined;
+  const lcid = normalizeLanguageCode(raw);
+  if (lcid === null) throw new Error(`--language-code / --languageCode must be digits only, a positive integer LCID up to 65535 (got '${raw}')`);
+  return lcid;
+}
+
 /** Reads a JSON value either inline or from a file via @path syntax. */
 function readJsonArg(raw) {
   if (raw == null) return null;
@@ -664,29 +844,45 @@ function readJsonArg(raw) {
 }
 
 /**
+ * `JSON.stringify` with every character above U+007E written as a `\uXXXX` escape: the same document to any JSON
+ * parser, but bytes a console code page cannot garble. Windows PowerShell 5.1 decodes a child's stdout with the OEM
+ * code page, so a raw U+2014 em dash reaches the reader as "ΓÇö" (UTF-8 bytes E2 80 94 read as code page 437).
+ * Each UTF-16 unit is escaped on its own, which is how JSON writes a character outside the BMP too
+ * (https://www.rfc-editor.org/rfc/rfc8259#section-7: a surrogate pair of two escapes).
+ */
+function asciiJson(value) {
+  return JSON.stringify(value).replace(/[^\x00-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+}
+
+/**
  * Writes a result to stdout and exits.
  *   ok=true → JSON payload to stdout, exit 0
- *   ok=false + Error → JSON `{ ok:false, error }` to stdout plus message to stderr, exit 1
+ *   ok=false + Error → message to stderr, exit 1
  *   ok=false + object → JSON payload to stdout (caller can parse partial-failure
  *                       details like `errors: [...]`), short note to stderr, exit 1
  *   ok=false + string → string to stderr, exit 1
- * Both streams are made blocking before the first write (makeWritesBlocking, lib/output-redaction.js): the process exits right after the writes, and on Linux and macOS a pipe's
- * writes are otherwise queued, so `process.exit` cut a large result short. It still never returns: the exit follows the writes at once.
+ * `options.ascii` writes the stdout JSON through `asciiJson`, for a script whose output an agent reads off a console.
+ * `options.failureExitCode` (an integer above 1) is the exit status of a failure instead of 1, for a script whose caller must tell one kind of refusal from the rest.
+ * (stderr is for people and is never escaped.)
+ * Every text it writes has the access tokens the process obtained taken out (host/output-redaction.js). The streams are guarded the moment the first token is obtained, so this is the same guard once more; the result is
+ * the one thing every script prints, and it is clean where a caller has replaced `process.stdout.write` (a host that runs a script in its own process, a test that captures it) and so replaced the guard too.
+ * Both streams are made blocking before the first write (makeWritesBlocking): the process exits right after the writes, and on Linux and macOS a pipe's writes are otherwise queued, so `process.exit` cut a large
+ * result short. It still never returns: the exit follows the writes at once.
  */
-function emitResult(ok, payload) {
+function emitResult(ok, payload, options = {}) {
+  const toJson = options && options.ascii ? asciiJson : JSON.stringify;
+  const redact = outputRedaction.redactOutput;
   outputRedaction.makeWritesBlocking(process.stdout, process.stderr);
   if (ok) {
-    process.stdout.write(JSON.stringify(payload) + '\n');
+    process.stdout.write(redact(toJson(payload)) + '\n');
     process.exit(0);
   }
   if (payload instanceof Error) {
-    const errorPayload = { ok: false, error: payload.message || String(payload) };
-    process.stdout.write(JSON.stringify(errorPayload) + '\n');
-    process.stderr.write(errorPayload.error + '\n');
+    process.stderr.write(redact(payload.message) + '\n');
   } else if (payload !== null && typeof payload === 'object') {
     // Structured failure. Emit the payload to stdout so callers can parse it, and exit 1 so shells
     // still treat it as a failure.
-    process.stdout.write(JSON.stringify(payload) + '\n');
+    process.stdout.write(redact(toJson(payload)) + '\n');
     if (Array.isArray(payload.errors)) {
       // A genuine PARTIAL failure (bulk insert with some rows rejected): the count is the useful
       // summary and the detail is per-row on stdout.
@@ -697,33 +893,44 @@ function emitResult(ok, payload) {
       // The old branch printed "completed with unknown error(s)" for every one of them, burying the
       // diagnostic under boilerplate that is both less informative and actively misleading: nothing
       // "completed", and the error is not unknown.
-      process.stderr.write(payload.error.trim() + '\n');
+      process.stderr.write(redact(payload.error.trim()) + '\n');
     } else {
       process.stderr.write('Operation failed with an unstructured error; see stdout JSON\n');
     }
   } else {
-    process.stderr.write(String(payload) + '\n');
+    process.stderr.write(redact(String(payload)) + '\n');
   }
-  process.exit(1);
+  process.exit(options && Number.isInteger(options.failureExitCode) && options.failureExitCode > 1 ? options.failureExitCode : 1);
 }
 
 module.exports = {
   dataverseOrigin,
   requireDataverseOrigin,
   webApiUrl,
+  preflightAuth,
+  azIdentity,
   getAuthToken,
   peekAuthToken,
   getAuthTokenAsync,
+  getPowerAppsToken,
+  getPowerAppsTokenAsync,
+  powerAppsTokenFailureKind,
+  powerAppsTokenFailureMessage,
+  POWER_APPS_RESOURCE,
   tokenFailureKind,
   tokenFailureMessage,
-  azIdentity,
-  preflightAuth,
   makeRequest,
+  socketForBody,
   dataverseRequest,
   ensureOk,
+  label,
+  requiredLevel,
+  readProvisionedLanguages,
+  readOrgLanguageCode,
   parseArgs,
   validateFlags,
   readAliasedFlag,
+  readLanguageCodeFlag,
   readJsonArg,
   emitResult,
 };

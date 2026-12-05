@@ -25,7 +25,7 @@ const fs = require('node:fs');
 const zlib = require('node:zlib');
 const vm = require('node:vm');
 const crypto = require('node:crypto');
-const { makeWritesBlocking } = require('../lib/output-redaction.js');
+const { makeWritesBlocking } = require('../host/output-redaction.js');
 
 // typescript@5.8.3, as the npm registry publishes it (`npm view typescript@5.8.3 dist`): the tarball's sha1 and sha512,
 // and the SHA-256 of the one file vendored from it. Bump all three together, deliberately.

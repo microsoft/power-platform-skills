@@ -161,7 +161,7 @@ test('the build\'s inline verify reads command rows with the client makeSdk made
   const path = require('node:path');
   const { inlineVerifyReader } = require('../build-model-app.js');
   const { createCommandStateOrg, commandRow, ORIGIN } = require('./helpers/command-state-org.js');
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
   const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
   const { commandStateSendOnce } = require('./helpers/command-state-node-transport.js');
   const T = 'new_ticket';

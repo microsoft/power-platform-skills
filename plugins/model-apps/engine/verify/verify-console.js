@@ -6,7 +6,7 @@
 
 const VERIFY_USAGE = 'Usage: node verify-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--language-code|--languageCode <lcid>] [--workspace <dir>] [--inspect-components]';
 
-// Every flag the command knows, and those that must carry a value (lib/dataverse-auth.js validateFlags): an unrecognised flag is dropped by
+// Every flag the command knows, and those that must carry a value (host/dataverse-auth.js validateFlags): an unrecognised flag is dropped by
 // parseArgs AND swallows the token after it, so `--workspce x` would silently verify against the default workspace and report drift the
 // caller cannot explain. Frozen: the command hands the validator fresh copies it may change, as it handed it an object literal.
 const VERIFY_FLAGS = Object.freeze({

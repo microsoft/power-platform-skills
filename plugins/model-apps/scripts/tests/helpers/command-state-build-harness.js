@@ -8,7 +8,7 @@ const assert = require('node:assert');
 const { inOwnFolder } = require('./own-app-folder.js');
 const runSdkBuild = inOwnFolder(require('../../host/sdk-build.js').runSdkBuild);
 const { makeSimpleMockSdk } = require('./mock-sdk.js');
-const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../../host/sdk-http-client.js');
 const { createCommandStateTransport, commandStateSendOnce } = require('./command-state-node-transport.js');
 const { createCommandStateOrg, commandRow, ORIGIN } = require('./command-state-org.js');
 const { validateAppSpec } = require('../../host/app-spec.js');
@@ -54,7 +54,7 @@ function harness({ rows = [commandRow(ROW, T, MD)], publishStatus = 204, onPubli
     const answer = publishAnswer ? await publishAnswer(tablesOf(body)) : undefined;
     return answer || { status: publishStatus, body: null };
   };
-  // The gate reads a request in the transport's shape (lib/dataverse-auth.js makeRequest: { method, url, body } with the body as text,
+  // The gate reads a request in the transport's shape (host/dataverse-auth.js makeRequest: { method, url, body } with the body as text,
   // answered { statusCode, headers, body }); the SDK's Dataverse client answers { status, headers, body } with the body parsed.
   const gated = barrier ? barrier.gateRequest(async (req) => {
     const answer = await send(JSON.parse(req.body));

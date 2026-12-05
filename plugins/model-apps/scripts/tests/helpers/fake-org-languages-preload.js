@@ -13,7 +13,7 @@
 //   GET RetrieveAvailableLanguages()         -> { LocaleIds: [<LCID>, ...] }
 const path = require('node:path');
 
-const client = require(path.resolve(__dirname, '..', '..', 'lib', 'sdk-http-client.js'));
+const client = require(path.resolve(__dirname, '..', '..', 'host', 'sdk-http-client.js'));
 const org = JSON.parse(process.env.FAKE_ORG_LANGUAGES || '{}');
 
 const answer = (status, body) => ({ status, headers: { 'content-type': 'application/json' }, body });

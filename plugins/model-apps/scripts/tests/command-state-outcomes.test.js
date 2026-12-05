@@ -202,7 +202,7 @@ const ROW = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 // One row through a writer's own steps against the fake org (a real raw client and the feature's transport): preflight, recheck, apply,
 // then — when `drift` — the build's publication answered ok, the row changed, and the final proof.
 async function throughWriter(writer, { hidden = false, patch, drift = false } = {}) {
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
   const { createCommandStateTransport, commandStateSendOnce } = require('./helpers/command-state-node-transport.js');
   const { createCommandStateOrg, commandRow, ORIGIN } = require('./helpers/command-state-org.js');
   const spec = { app: { name: 'Support', uniqueName: 'contoso_Support' }, commandStates: [{ entity: T, location: 'MainTab', scope: 'table', rowId: ROW, hidden: true }] };

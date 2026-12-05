@@ -1,11 +1,11 @@
 'use strict';
 // A `node --require` preload for the write-script pins (write-scripts-pinned.test.js): it gives the plugin's az-token HTTP client
-// (lib/sdk-http-client.js) the fake lifecycle environment (fake-lifecycle-org.js), which models tables, columns, relationships and
+// (host/sdk-http-client.js) the fake lifecycle environment (fake-lifecycle-org.js), which models tables, columns, relationships and
 // records being made — what provision-entities.js --apply sends past its solution, and what the strict configuration org answers
 // 501. No token is read and no network is used.
 //   WRITE_PIN_LIFECYCLE = JSON options for createLifecycleOrg (e.g. { "baseLanguage": 1033 }); empty for a fresh environment.
 const path = require('node:path');
-const http = require(path.join(__dirname, '..', '..', 'lib', 'sdk-http-client.js'));
+const http = require(path.join(__dirname, '..', '..', 'host', 'sdk-http-client.js'));
 const { createLifecycleOrg } = require(path.join(__dirname, 'fake-lifecycle-org.js'));
 
 const org = createLifecycleOrg(JSON.parse(process.env.WRITE_PIN_LIFECYCLE || '{}'));

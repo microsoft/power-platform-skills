@@ -7,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const http = require('node:http');
 const { createPowerAppsServiceClient, isAllowedHost, PowerAppsClientError, BAP_HOSTS, REQUEST_TIMEOUT_MS } = require('../host/power-apps-service-client.js');
-const auth = require('../lib/dataverse-auth.js');
+const auth = require('../host/dataverse-auth.js');
 
 const TOKEN = 'power-apps-secret-token-value';
 const BAP_URL = 'https://api.bap.microsoft.com/providers/Microsoft.BusinessAppPlatform/environments/11111111-1111-4111-8111-111111111111?api-version=2021-04-01';

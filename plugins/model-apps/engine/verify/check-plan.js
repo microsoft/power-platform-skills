@@ -4,7 +4,7 @@
 const { mapLimit } = require('../support/map-limit.js');
 
 // How many verification reads may be in flight at once. A verify pass is nothing but reads, but each is a
-// Dataverse request that already retries on its own 429s (lib/sdk-http-client.js), so the bound is small:
+// Dataverse request that already retries on its own 429s (host/sdk-http-client.js), so the bound is small:
 // enough to hide the per-request latency that made a pass cost the SUM of its reads, not so many that a
 // large spec turns into a burst. `opts.concurrency` overrides it; 1 runs the checks one after another, in the
 // order they are reported, which is the oracle the verify-parallel-checks tests compare the overlapped report with.

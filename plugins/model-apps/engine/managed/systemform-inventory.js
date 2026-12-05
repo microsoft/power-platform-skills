@@ -29,7 +29,7 @@ const { utf8ByteLength } = require('../support/utf8.js');
 
 const GUID = /^\{?([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\}?$/;
 // How many forms one read asks for (`Prefer: odata.maxpagesize`). Measured on an environment of 3700 forms: about 22 ms a form in the saved layer
-// with its formxml, so a page of 100 took 2 to 4 s against the 60 s a read may take (lib/sdk-http-client.js). See page-reference-guard.js.
+// with its formxml, so a page of 100 took 2 to 4 s against the 60 s a read may take (host/sdk-http-client.js). See page-reference-guard.js.
 const FORMS_PER_READ = 100;
 const PAGED = Object.freeze({ headers: Object.freeze({ Prefer: `odata.maxpagesize=${FORMS_PER_READ}` }) });
 

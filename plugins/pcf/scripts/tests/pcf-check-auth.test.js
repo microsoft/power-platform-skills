@@ -39,12 +39,12 @@ function execFileAsync({ pacOrg = null, slowPac = false }) {
 }
 
 async function run({ argv = ['--env', ENVURL], ...exec } = {}) {
-  const real = require('../lib/dataverse-auth.js');
+  const real = require('../host/dataverse-auth.js');
   const cli = loadCli(scriptPath, {
     argv,
     requires: {
-      './lib/process-runner': { execFileAsync: execFileAsync(exec), runSync: () => { throw new Error('sync child processes must not be used by check-auth'); } },
-      './lib/dataverse-auth': {
+      './host/process-runner': { execFileAsync: execFileAsync(exec), runSync: () => { throw new Error('sync child processes must not be used by check-auth'); } },
+      './host/dataverse-auth': {
         parseArgs: real.parseArgs,
         validateFlags: real.validateFlags,
         getAuthToken: () => { throw new Error('sync token acquisition must not be used by check-auth'); },

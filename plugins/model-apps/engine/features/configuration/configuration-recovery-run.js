@@ -221,7 +221,7 @@ function createConfigurationRecoveryRun(host) {
   }
 
   /**
-   * One recovery command over parsed flags ({ positional, flags } as lib/dataverse-auth.js parseArgs answers them), answering
+   * One recovery command over parsed flags ({ positional, flags } as host/dataverse-auth.js parseArgs answers them), answering
    * { ok, payload } without printing. See runRecoveryLine for `deps`, `defaults` and `track`.
    */
   async function runRecovery(positional, flags, deps = {}, defaults = {}, track = {}) {

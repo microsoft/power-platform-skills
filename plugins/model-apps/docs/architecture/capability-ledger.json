@@ -1109,7 +1109,7 @@
       "servedBy": ["script:resolve-interaction-mode.js"],
       "profile": [],
       "sourceFlags": ["non-interactive"],
-      "flagSource": ["scripts/lib/interaction-mode.js"],
+      "flagSource": ["scripts/host/interaction-mode.js"],
       "notFlags": ["help", "bogus"],
       "tests": ["scripts/tests/exit-writes-inventory.test.js", "scripts/tests/golden/cli-resolve-interaction-mode.json"],
       "passedBy": {

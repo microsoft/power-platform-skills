@@ -278,7 +278,7 @@ const exhaustedSentence = ({ importJobId, code }) => (code === CONCURRENCY_REFUS
   ? `The last send was refused too (code ${code}), but this run sends the import ${IMPORT_MAX_SENDS} times at most and did not look at its import job, so it is not proven that it applied nothing of the package. Look up import job ${importJobId} (importjobs(${importJobId}) in the Web API, or the solution history in Maker) and run the import again only when that job does not exist (a 404), or is finished and its log says the import failed with that error before it processed the solution or any component, and the other operation has finished. Anything else means that the import may be running or may have applied the package: do not run it again.`
   : `It sends at most ${IMPORT_MAX_SENDS} times: run the import again when the other operation has finished.`);
 
-// `text` with every access token in `tokens` taken out of it, whole and by each long part of it (the Dataverse client's own scrubber: lib/sdk-http-client.js).
+// `text` with every access token in `tokens` taken out of it, whole and by each long part of it (the Dataverse client's own scrubber: host/sdk-http-client.js).
 const scrubTokens = (text, tokens) => [...tokens].reduce((out, token) => scrub(out, token), String(text));
 
 // An HTTP 200 is not always a success: StageSolution answers 200 with a status of "Failed" and the SDK's message for it quotes the dependencies and validation results it was given, and the HTTP client hands a 200 back

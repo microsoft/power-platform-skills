@@ -23,12 +23,12 @@
 // The read never costs the document: a read that cannot be made (no sign-in, no permission, a URL that is no Dataverse
 // environment) is reported in the document and in `warnings` as "not checked", and the command still writes it and exits 0.
 
-const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
+const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./host/dataverse-auth.js');
 const { lazyExport } = require('../engine/support/lazy-functions.js');
 const { withThrowawaySdk } = require('./host/throwaway-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { appRolesOf } = require('../engine/features/app/app-roles.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 const { createNodeEngine, rethrow } = require('./host/engine-node-core.js');
 const { createNodeStateFiles } = require('./host/node/state-files.js');
 

@@ -5,7 +5,7 @@
 //
 // What the realm can reach is exactly:
 //   - the ECMAScript built-ins a fresh context has (Object, JSON, Map, RegExp, Function, Uint8Array, …);
-//   - the module texts given to `load` (by plugin-relative path, e.g. 'scripts/lib/prepare-genpage.js'), required by relative paths;
+//   - the module texts given to `load` (by plugin-relative path, e.g. 'scripts/host/prepare-genpage.js'), required by relative paths;
 //   - the globals given in `globals` — each one recorded in `injected`, so a test can list every capability the realm was handed.
 // A `require` of anything else (a Node built-in, a file not handed in) throws in the realm and is recorded in `refused`, so a test sees a path that
 // reached for Node even when the caller swallowed the error.

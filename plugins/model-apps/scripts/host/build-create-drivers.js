@@ -12,7 +12,7 @@
 require('../../engine/gates/build-ports.js');
 require('../../engine/gates/build-operations.js');
 require('../../engine/contract/reconcile-common.js');
-const { checkedRunOf } = require('../lib/managed-checked-run.js');
+const { checkedRunOf } = require('./managed-checked-run.js');
 const { protectedOperationSeam, protectedLeasePort } = require('./configuration-protected-sets.js');
 require('../../engine/build/row-proof.js');
 const { createApplyDrivers } = require('../../engine/build/apply-create-drivers.js');

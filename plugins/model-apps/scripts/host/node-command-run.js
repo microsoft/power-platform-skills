@@ -25,7 +25,7 @@ const { createNodeCancel } = require('./node/cancel.js');
 const { createNodeUrl } = require('./node/url.js');
 const { UNREACHABLE_DEADLINE_MS } = require('./node/http.js');
 const { createAzTokenSource, tokenFailureText } = require('./node/engine-node-tokens.js');
-const { dataverseOrigin } = require('../lib/dataverse-auth.js');
+const { dataverseOrigin } = require('./dataverse-auth.js');
 
 const SDK_CORE = path.join(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs');
 // The Node socket's reading, with the words its client said for a token it could not get (a slow or missing Azure CLI).

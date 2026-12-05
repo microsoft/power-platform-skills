@@ -44,8 +44,8 @@ function stagePlugin() {
     path.join(root, "scripts", "host", "modelapps-hook-utils.js")
   );
   copy(
-    path.join(PLUGIN_ROOT, "scripts", "lib", "output-redaction.js"),
-    path.join(root, "scripts", "lib", "output-redaction.js")
+    path.join(PLUGIN_ROOT, "scripts", "host", "output-redaction.js"),
+    path.join(root, "scripts", "host", "output-redaction.js")
   );
   // output-redaction.js takes its list of the texts of a token from the engine's scrubber.
   fs.mkdirSync(path.join(root, "engine", "support"), { recursive: true });

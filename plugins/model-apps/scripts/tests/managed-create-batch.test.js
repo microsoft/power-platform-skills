@@ -7,7 +7,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { MISMATCH, createDeferredManagedCreateGate, withManagedCreateSetView, managedCreateSetFacets } = require('../host/managed-create-transport.js');
 const { batchConfig, parseCustomApiChangeset, readChangesetAnswer } = require('../host/managed-create-batch.js');
 const { createManagedCreateContext } = require('../host/managed-create-context.js');

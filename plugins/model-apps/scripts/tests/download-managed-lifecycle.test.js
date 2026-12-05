@@ -11,7 +11,7 @@ const path = require('node:path');
 // The `pac` process boundary, for the test of the download's own connections reader (below): list-connections.js takes
 // spawnResultTree from process-runner.js as it loads, so the stand-in must be in place before anything loads it. It passes every
 // call through unless that test has set `pacStandIn`, and then answers only `pac` with it.
-const processRunner = require('../lib/process-runner.js');
+const processRunner = require('../host/process-runner.js');
 const realSpawnResultTree = processRunner.spawnResultTree;
 let pacStandIn = null;
 processRunner.spawnResultTree = (command, args, options) => (pacStandIn && command === 'pac' ? pacStandIn(args, options) : realSpawnResultTree(command, args, options));
@@ -319,7 +319,7 @@ test('protected configuration restored by a managed download rebuilds completely
 // read is no proof, so the reference is left out as `page-unready` and the download still succeeds. Two references one page names share
 // one read, and the connection id is in nothing the download writes or prints, even in a failed read's message.
 async function withDefaultReader(origin, run) {
-  const auth = require('../lib/dataverse-auth.js');
+  const auth = require('../host/dataverse-auth.js');
   const makerSdk = require('../host/maker-sdk.js');
   const saved = { getAuthTokenAsync: auth.getAuthTokenAsync, getPowerAppsTokenAsync: auth.getPowerAppsTokenAsync, createMakerSdk: makerSdk.createMakerSdk };
   const reader = { mode: 'sdk', listed: [], sdk: 0, pac: [] };
@@ -502,7 +502,7 @@ test('Ctrl+C while the download reads the connections\' tokens stops both Azure 
     const natural = Math.min(...launches.map((l) => l.start + l.hold));
     process.exit = (code) => { ends.push({ code, answered }); };
     // Only the process's own end is recorded instead of carried out. On Linux and macOS the cleanup stops each Azure CLI tree with
-    // process.kill (lib/process-runner.js killProcessTree; Windows runs taskkill), and those must reach the trees.
+    // process.kill (host/process-runner.js killProcessTree; Windows runs taskkill), and those must reach the trees.
     process.kill = (pid, signal) => { if (pid !== process.pid) return saved.kill.call(process, pid, signal); ends.push({ pid, signal, answered }); return true; };
     try {
       process.emit('SIGINT');

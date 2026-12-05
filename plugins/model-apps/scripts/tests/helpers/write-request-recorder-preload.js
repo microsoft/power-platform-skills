@@ -36,13 +36,13 @@ const inRecorded = new AsyncLocalStorage();
 // WRITE_PIN_AZ_TOKEN=1 has the az-token client read its token through `auth.getAuthToken` at call time — the export the generic fake
 // (fake-power-platform-preload.js) replaces with its own Azure CLI token. The client otherwise holds the original function, taken
 // when it was loaded (before the fake), so a case over that fake stops at "Azure CLI (az) is not on PATH" and sends nothing.
-const TEST_TOKEN = process.env.WRITE_PIN_AZ_TOKEN === '1' ? (origin, options) => require(path.join(LIB, 'dataverse-auth.js')).getAuthToken(origin, options) : null;
+const TEST_TOKEN = process.env.WRITE_PIN_AZ_TOKEN === '1' ? (origin, options) => require(path.join(LIB, '..', 'host', 'dataverse-auth.js')).getAuthToken(origin, options) : null;
 
 const text = (body) => (body === undefined || body === null ? null : Buffer.isBuffer(body) ? body.toString('utf8') : typeof body === 'string' ? body : JSON.stringify(body));
 const headersOf = (headers) => Object.fromEntries(Object.entries(headers || {}).map(([k, v]) => [k.toLowerCase(), String(v)]).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 const entry = (via, req) => ({ via, method: String(req.method || 'GET').toUpperCase(), url: String(req.url), headers: headersOf(req.headers), body: text(req.body) });
 
-const client = require(path.join(LIB, 'sdk-http-client.js'));
+const client = require(path.join(LIB, '..', 'host', 'sdk-http-client.js'));
 const realCreate = client.createAzHttpClient;
 client.createAzHttpClient = (origin, deps = {}) => {
   const signed = TEST_TOKEN ? { ...(deps || {}), getToken: TEST_TOKEN } : deps;
@@ -59,7 +59,7 @@ client.createAzHttpClient = (origin, deps = {}) => {
 
 if (process.env.WRITE_PIN_INNER_PRELOAD) require(process.env.WRITE_PIN_INNER_PRELOAD);
 
-const auth = require(path.join(LIB, 'dataverse-auth.js'));
+const auth = require(path.join(LIB, '..', 'host', 'dataverse-auth.js'));
 const realMake = auth.makeRequest;
 auth.makeRequest = (req) => {
   if (AT_SOCKET) log.push(entry('socket', req));

@@ -57,7 +57,7 @@ const ANSWERS = {
   'a 500 that reads as a deadlock victim': { ran: true, answer: () => json(500, { error: { code: '0x80044150', message: ' Sql error: Generic SQL error. CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: 1205' } }) },
   'a plain 500 after it ran': { ran: true, answer: () => json(500, { error: { code: '0x80040216', message: 'An unexpected error occurred.' } }) },
   'a gateway 504 after it ran': { ran: true, answer: () => json(504, { error: { code: '0x80040216', message: 'Gateway Timeout' } }) },
-  // The shape the plugin's transport reports a connection that broke after the request was written (lib/dataverse-auth.js makeRequest).
+  // The shape the plugin's transport reports a connection that broke after the request was written (host/dataverse-auth.js makeRequest).
   'a reset after it ran': { ran: true, answer: () => ({ error: 'socket hang up', code: 'ECONNRESET' }) },
   // The service wrote the rows and its answer lost their ids: the SDK raises INVALID_ARGUMENT ("returned 0 id(s) for 2 row(s)").
   'a 200 without the ids': { ran: true, answer: () => json(200, {}) },

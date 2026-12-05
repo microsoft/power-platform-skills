@@ -3,14 +3,14 @@
 // the id host/configuration-create-plan.js compiled, sent once through the build's raw client with a header set the writer
 // decides alone, a durable receipt (host/configuration-create-state.js) sealed before each send, an exact-row GET proof after
 // it, and one header-free publication action for a new published rule. Every request here reaches a fake org through the
-// real createAzHttpClient (lib/sdk-http-client.js), so a retry the transport would make is visible as a second request.
+// real createAzHttpClient (host/sdk-http-client.js), so a retry the transport would make is visible as a second request.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
 const { configurationSendOnce } = require('../host/configuration-transport.js');
 const A = require('../host/configuration-artifacts.js');

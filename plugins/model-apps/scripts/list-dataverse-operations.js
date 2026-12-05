@@ -29,7 +29,7 @@
 //                          "properties": { "Version": "Edm.String" } }, "outputPrivacy": "service-version", … } ] }
 // Only `name`, `isFunction`, `displayName` and `parameterKinds` of an operation ever go into a page's actionBindings (engine/contract/dataverse-operations.js
 // toActionBinding); the other members describe the operation to the author.
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 const { exitIfDataverseOperationsDisabled } = require('./host/feature-flags.js');
 
 const USAGE = 'Usage: node scripts/list-dataverse-operations.js';

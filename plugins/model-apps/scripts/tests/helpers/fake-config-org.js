@@ -2,7 +2,7 @@
 // A small, strict, stateful Dataverse for the configuration artifacts the plugin writes through the bundled SDK: environment
 // variable definitions and values, connection references, Custom API definitions (with their request parameters and response
 // properties), duplicate-detection rules (with their conditions), the solution row (its version) and a table's
-// duplicate-detection flag. The real SDK bundle talks to it through `request`, the transport `lib/sdk-http-client.js` takes,
+// duplicate-detection flag. The real SDK bundle talks to it through `request`, the transport `host/sdk-http-client.js` takes,
 // so a test proves the wire the bundle actually sends — not a mock of the SDK.
 //
 // Strict on purpose: a path, a column, a navigation or an action this fake does not model answers 501 and is recorded in

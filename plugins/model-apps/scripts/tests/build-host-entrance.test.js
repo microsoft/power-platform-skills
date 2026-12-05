@@ -604,7 +604,7 @@ test('on the engine route a final halt that is an attempt lease the root refused
   assert.strictEqual(ends.length, 1, 'the root ends once');
 });
 
-// The changed-only flow's live identity read, as the command makes it. Its WhoAmI is answered where the command sends it (lib/dataverse-auth.js
+// The changed-only flow's live identity read, as the command makes it. Its WhoAmI is answered where the command sends it (host/dataverse-auth.js
 // dataverseRequest, logged as 'WhoAmI'), so a request the command sends is counted whoever reads it, the sign-in check's included; a
 // provisioned-language read is logged as 'provisioned languages'. Its app query goes through whatever provision SDK the command hands it.
 const identityOverLeases = (log) => signInOverRequest(log, []);
@@ -1084,11 +1084,11 @@ test('on the engine route page work needs the lease\'s page backend: an existing
   assert.strictEqual(ambient, 0);
 });
 
-// The sign-in check as the command makes it (lib/dataverse-auth.js preflightAuth): one WhoAmI with its headers through `deps.request` when
+// The sign-in check as the command makes it (host/dataverse-auth.js preflightAuth): one WhoAmI with its headers through `deps.request` when
 // one is given, else through the module's own request; a throw is inconclusive and does not stop the build. `seen` gets the own keys of
 // the check's `deps` and the answer (or the failure) its request met; `answer` is what the WhoAmI request answers or throws.
 function signInOverRequest(log, seen, answer = () => ({ status: 200, data: { OrganizationId: 'org-1' }, headers: { 'www-authenticate': 'Bearer' } })) {
-  const real = require('../lib/dataverse-auth.js');
+  const real = require('../host/dataverse-auth.js');
   const dataverseRequest = async (u, method, apiPath) => {
     if (apiPath !== 'WhoAmI') throw new Error(`${method} ${apiPath} is not answered here`);
     log.push('WhoAmI');
@@ -1096,7 +1096,7 @@ function signInOverRequest(log, seen, answer = () => ({ status: 200, data: { Org
     if (a instanceof Error) throw a;
     return a;
   };
-  return { './lib/dataverse-auth.js': { ...real, dataverseRequest,
+  return { './host/dataverse-auth.js': { ...real, dataverseRequest,
     preflightAuth: async (env, deps) => {
       seen.push(Object.keys(deps));
       try { seen.push(await (deps.request || dataverseRequest)(env, 'GET', 'WhoAmI', null, { includeHeaders: true, token: 'token', ...(deps.transport || {}) })); return { ok: true }; } catch (error) { seen.push(error); return { ok: false, inconclusive: true, error: `the identity check could not reach ${env}: ${error.message}` }; }
@@ -1149,13 +1149,13 @@ test('on the engine route a sign-in check that could not reach the environment s
   }
 });
 
-// The organization's languages as the command reads them (lib/dataverse-auth.js readProvisionedLanguages, logged as 'provisioned languages':
+// The organization's languages as the command reads them (host/dataverse-auth.js readProvisionedLanguages, logged as 'provisioned languages':
 // 1033 and 3082), and its own language (1033); the authoring language is resolved by the real resolver (host/entity-provision.js
 // resolveAuthoringLanguage), not the harness's double. The sign-in check is the one of signInOverRequest.
 function languagesOverRequest(log) {
-  const auth = signInOverRequest(log, [])['./lib/dataverse-auth.js'];
+  const auth = signInOverRequest(log, [])['./host/dataverse-auth.js'];
   return {
-    './lib/dataverse-auth.js': { ...auth, readOrgLanguageCode: async () => 1033, readProvisionedLanguages: async () => { log.push('provisioned languages'); return [1033, 3082]; } },
+    './host/dataverse-auth.js': { ...auth, readOrgLanguageCode: async () => 1033, readProvisionedLanguages: async () => { log.push('provisioned languages'); return [1033, 3082]; } },
     './host/entity-provision.js': require('../host/entity-provision.js'),
   };
 }

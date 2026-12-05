@@ -17,7 +17,7 @@ const guidKey = dashboardKey;
 const READ_METHODS = new Set(['GET', 'HEAD']);
 const BATCH_ENDPOINT = /(?:^|\/)\$batch\/*$/i;
 const PLAIN_GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-// The transport sends the path `new URL(address)` makes (scripts/lib/dataverse-auth.js), which resolves dot segments, so an address
+// The transport sends the path `new URL(address)` makes (scripts/host/dataverse-auth.js), which resolves dot segments, so an address
 // is read the same way; a relative one (a batch part writes `savedqueries` or `/api/data/v9.2/savedqueries`) is resolved
 // against a root that serves only to resolve it. Escapes are decoded once, as the service decodes them (`savedquer%69es` is
 // the collection), and the path is lowercased (logical names and ids are case-insensitive). A path that still holds an

@@ -43,7 +43,7 @@ the architecture ratchet tests are in [`architecture/`](architecture/README.md).
             │                    │                            │
             │                    v                            │
             │      ┌────────────────────────┐                 │
-            │      │  lib/dataverse-auth.js │                 │
+            │      │  host/dataverse-auth.js │                 │
             │      │  (az + Web API HTTP)   │                 │
             │      └────────────────────────┘                 │
             │                                                 │

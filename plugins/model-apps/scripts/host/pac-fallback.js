@@ -4,9 +4,9 @@
 // what the runner confirmed (pac and every process that held its output: stopClaim) — and says why a run failed, without pac's own header. list-connections.js starts `pac connection list` itself,
 // as it always has, through the same runner and with the same read budget (PAC_READ_TIMEOUT_MS below).
 //
-// Every run goes through lib/process-runner.js — an absolute executable from PATH, never the working directory, no shell — so a script
+// Every run goes through host/process-runner.js — an absolute executable from PATH, never the working directory, no shell — so a script
 // that falls back to pac starts nothing the rest of the plugin would not.
-const { spawnResultTree } = require('../lib/process-runner.js');
+const { spawnResultTree } = require('./process-runner.js');
 
 // How long ONE pac call may take, as fixed constants — the way check-auth.js bounds its `pac org who` probe with PAC_PROBE_TIMEOUT_MS — so there is
 // nothing to tune and nothing to document beyond these lines. A call that outlasts its budget is stopped and reported as that, never as "pac is not
@@ -79,12 +79,12 @@ function pacErrorText(text) {
 }
 
 // What a Windows batch launcher cannot carry, and the two ways round it: when the process runner refuses an argument (see its CMD_INERT_ARG), `pac` is installed as
-// a launcher that is not recognised as a plain forwarder (lib/process-runner.js forwardedProgram), so the value would pass through cmd.exe's parsing and be changed.
+// a launcher that is not recognised as a plain forwarder (host/process-runner.js forwardedProgram), so the value would pass through cmd.exe's parsing and be changed.
 const LAUNCHER_ADVICE = 'The launcher is a Windows batch file, which cannot receive a double quote, a % or a control character unchanged. '
   + 'Install pac as pac.exe (`dotnet tool install -g Microsoft.PowerApps.CLI.Tool`), which takes the value as it is, or run the command yourself in a shell that passes it as it is.';
 
 // What a call that ran out of time or output says about the process it started, and so what its message may claim. The runner ends the whole tree and settles once the pipes
-// have closed (`error.containment` 'confirmed', lib/process-runner.js spawnResultTree). What that CONFIRMS is that nothing holds pac's output any more: pac, and every process that held its
+// have closed (`error.containment` 'confirmed', host/process-runner.js spawnResultTree). What that CONFIRMS is that nothing holds pac's output any more: pac, and every process that held its
 // output, was stopped — and that is all the message says. It does not prove that no other process pac started is running: one that never held the pipes (started detached, with streams of its own)
 // can outlive the kill, and no process tree that can be walked from a launcher that has already exited leads to it. When the wait for the pipes ran out first ('unconfirmed') a process pac started
 // still holds them and may still be running — typically one that outlived pac itself — so the message says that instead: it must not tell a reader a local process is gone when one is not. The one
@@ -117,7 +117,7 @@ async function runPac(args, { label, kind = 'read', redact = (text) => text, spa
   });
   // The result has spawnSync's shape. A failure to LAUNCH the process (pac not on PATH: ENOENT) or to finish in time (ETIMEDOUT) is reported through `error`, with
   // `status` null; a process that ran and exited non-zero has a numeric `status`. A call that ran out of time has had its whole process tree ended before it got
-  // here (lib/process-runner.js spawnResultTree): on Windows `pac.cmd` can be cmd.exe running pac, and ending cmd.exe alone would leave pac working. What the message
+  // here (host/process-runner.js spawnResultTree): on Windows `pac.cmd` can be cmd.exe running pac, and ending cmd.exe alone would leave pac working. What the message
   // says of that ending is what the runner confirmed (stopClaim), not what it tried.
   if (result.error) {
     if (result.error.code === 'ETIMEDOUT') {

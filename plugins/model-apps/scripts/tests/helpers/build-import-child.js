@@ -9,7 +9,7 @@ const asyncHooks = require('node:async_hooks');
 
 const constructors = {
   'scripts/host/publication-barrier.js': ['createPublicationBarrier'],
-  'scripts/lib/deferred-workflow-gate.js': ['createDeferredWorkflowGate'],
+  'scripts/host/deferred-workflow-gate.js': ['createDeferredWorkflowGate'],
   'scripts/host/workflow-effect-context.js': ['createWorkflowEffectGate', 'createRunWorkflowEffectGate'],
   'scripts/host/managed-create-transport.js': ['createDeferredManagedCreateGate', 'composeWriteGates'],
   'scripts/host/managed-feature-contract.js': ['createAttemptSendObserver'],
@@ -24,7 +24,7 @@ const constructors = {
   'scripts/host/command-state-run.js': ['createCommandStatePublicationObserver'],
   'scripts/host/maker-sdk.js': ['createMakerSdk', 'createNodeWorkspaceStorage'],
   'scripts/host/genpage-sdk.js': ['makeGenpageSdk'],
-  'scripts/lib/sdk-http-client.js': ['createAzHttpClient'],
+  'scripts/host/sdk-http-client.js': ['createAzHttpClient'],
   'scripts/host/node-transport.js': ['nodeTransport'],
   'engine/transport/throttle-budget.js': ['makeThrottleBudget'],
   'engine/gates/gate-run.js': ['createGateRun'],

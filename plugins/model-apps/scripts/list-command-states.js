@@ -33,10 +33,10 @@
 //
 // Exit codes: 0 read; 1 usage error (stderr names the flag and the usage, stdout stays empty) or a failed read.
 
-const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
+const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./host/dataverse-auth.js');
 const { withThrowawaySdk } = require('./host/throwaway-sdk.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
-const { createAzHttpClient } = require('./lib/sdk-http-client.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
+const { createAzHttpClient } = require('./host/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
 // The listing is the engine read operation app.commandStates (engine/operations/app-command-states.js, over
 // engine/features/commands/command-list.js): this script builds the clients it reads through, binds them as the operation's port, runs it
@@ -78,7 +78,7 @@ async function listCommandStates(env, { app, entity, location } = {}, httpClient
     // all of it. An entity that is not a string but reads as a name (an object or a one-element list) was read, and echoed as given.
     const name = entity ? String(entity).toLowerCase() : undefined;
     if (typeof app !== 'string' || (name !== undefined && !TABLE_NAME.test(name))) {
-      const reader = createCommandStateTransport({ client, apiUrl: (path) => require('../engine/transport/dataverse-requests.js').requestClientOf(sdk).apiUrl(path) }, { url: { parse: require('./lib/contract-host.js').parseUrlFacts } });
+      const reader = createCommandStateTransport({ client, apiUrl: (path) => require('../engine/transport/dataverse-requests.js').requestClientOf(sdk).apiUrl(path) }, { url: { parse: require('./host/contract-host.js').parseUrlFacts } });
       await resolveCommandStateContext(reader, { appUniqueName: app, entities: entity ? [entity] : undefined });
     }
     const input = { app, ...(entity ? { entity: typeof entity === 'string' ? entity : String(entity) } : {}), ...(location !== undefined ? { location } : {}) };

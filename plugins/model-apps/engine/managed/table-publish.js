@@ -127,9 +127,9 @@ const tablesPublishXml = (names) => `<importexportxml><entities>${names.map((t) 
 // naming a table publishes what anyone saved on it, not only what the build did.
 //
 // Reported by value, never thrown: the callers publish what a maker saved or what a label repair changed, none of which may stop a build. The
-// client answers `{ status, body }` and does not throw on an HTTP error (lib/sdk-http-client.js); a transport failure does throw. The client
+// client answers `{ status, body }` and does not throw on an HTTP error (host/sdk-http-client.js); a transport failure does throw. The client
 // sends a publish once, so a refusal — the customization lock's 429 included — is reported as it came; a deadlock victim is sent again by
-// the client alone (lib/sdk-http-client.js; see engine/codec/publish-xml.js). A refusal's platform text, when it gives one, is kept: `{ "error": { "code": "0x80040217", "message": "..." } }`.
+// the client alone (host/sdk-http-client.js; see engine/codec/publish-xml.js). A refusal's platform text, when it gives one, is kept: `{ "error": { "code": "0x80040217", "message": "..." } }`.
 // `facts: true` adds `facts` to a failure: the answer's status, its `error.code` and a thrown failure's `code`, as they came and UNCHECKED. A caller
 // that must not print the platform's text (a build with commandStates) words the failure from them alone, through a formatter that checks each
 // (host/command-state-contract.js serviceAnswerText). Without it the answer is exactly what it always was.

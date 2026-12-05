@@ -1,5 +1,5 @@
 'use strict';
-// lib/output-redaction.js — what is taken out besides a token a text spells whole: the BYTES a stream is given (a Buffer, a Uint8Array, a string the stream decodes), the token's OTHER SPELLINGS (base64 at each of the three
+// host/output-redaction.js — what is taken out besides a token a text spells whole: the BYTES a stream is given (a Buffer, a Uint8Array, a string the stream decodes), the token's OTHER SPELLINGS (base64 at each of the three
 // byte alignments, standard and URL-safe; percent-encoded and HTML where that differs from the token), a token a formatter CUT SHORT (util.inspect's `... N more characters`, an ellipsis, the end of a text), and a token
 // written in two PIECES (the end of one write, the start of the next). Each is held where it matters — at a real process's descriptors (`script` below runs one as a script runs: the token read from the Azure CLI, which
 // notes it and guards both streams) and at the functions — and so is what must not move: a text or bytes that hold no token are the very ones given, a framed message keeps its length, ordinary base64, URLs and HTML stay
@@ -10,7 +10,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const util = require('node:util');
 const { spawnSync } = require('node:child_process');
-const redaction = require('../lib/output-redaction.js');
+const redaction = require('../host/output-redaction.js');
 const { redactTokens, guardStream } = redaction;
 const { PARTS, TOKEN } = require('./helpers/synthetic-token.js');
 
@@ -53,7 +53,7 @@ function generator(seed) {
 
 // A script of our own in a REAL process, run from the plugin's scripts folder; its descriptors come back as bytes. `NOTE` is what a script does before it writes anything: it reads the token from the Azure CLI, which notes
 // it and puts the guards on both streams.
-const NOTE = `require('./lib/dataverse-auth.js').getAuthToken('https://contoso.crm.dynamics.com', { exec: () => ${JSON.stringify(`${TOKEN}\n`)} });`;
+const NOTE = `require('./host/dataverse-auth.js').getAuthToken('https://contoso.crm.dynamics.com', { exec: () => ${JSON.stringify(`${TOKEN}\n`)} });`;
 function script(source, env = {}) {
   const run = spawnSync(process.execPath, ['-e', source], { cwd: SCRIPTS, env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1', ...env }, maxBuffer: 64 * 1024 * 1024, timeout: 120000 });
   assert.equal(run.status, 0, run.stderr.toString());
@@ -311,7 +311,7 @@ test('what the base64 of a part does NOT reach: a part shorter than 24 character
   assert.ok(spellingsOf(eighteen).includes(first));
   assert.equal(redactTokens(`x ${first} y`, [eighteen]), `x ${MARK} y`);
   // The client's scrubber reads the token and its parts, as it did: the base64 of a part stays in what it scrubs.
-  const { scrub } = require('../lib/sdk-http-client.js');
+  const { scrub } = require('../host/sdk-http-client.js');
   const partBase64 = base64Of(PARTS[1], 'base64')[0];
   assert.ok(scrub(`refused: ${partBase64}`, TOKEN).includes(partBase64), 'the client scrubs with needlesOf, which is what it was');
   assert.deepEqual(needlesOf(RESIDUE_TOKEN), [RESIDUE_TOKEN, RESIDUE_PARTS[2], RESIDUE_PARTS[1], RESIDUE_PARTS[0]]);
@@ -547,7 +547,7 @@ test('every new path costs time that grows with what it reads — bytes of any s
     const fs = require('node:fs');
     const chunks = [];
     const fake = { write(chunk) { chunks.push(chunk); return true; } };
-    require('./lib/output-redaction.js').guardStream(fake);
+    require('./host/output-redaction.js').guardStream(fake);
     const started = Date.now();
     for (let i = 0; i < 100000; i += 1) fake.write(${JSON.stringify(TOKEN.slice(0, 30))});
     for (let i = 0; i < 100000; i += 1) fake.write('progress: step ' + i + ' of 100000 done\\n');
@@ -597,7 +597,7 @@ test('REAL PROCESS: an escape split between two writes — `\\/`, `\\u0073`, `\\
   for (const token of [...new Set(cases.map((one) => one.token))]) {
     const own = cases.filter((one) => one.token === token);
     const run = script(`
-      require('./lib/dataverse-auth.js').getAuthToken('https://contoso.crm.dynamics.com', { exec: () => ${JSON.stringify(`${token}\n`)} });
+      require('./host/dataverse-auth.js').getAuthToken('https://contoso.crm.dynamics.com', { exec: () => ${JSON.stringify(`${token}\n`)} });
       for (const { first, second } of ${JSON.stringify(own)}) {
         process.stdout.write(first); process.stdout.write(second);
         process.stderr.write(Buffer.from(first)); process.stderr.write(Buffer.from(second));

@@ -16,7 +16,7 @@ function dashboardKey(id) {
 }
 
 // What a request the gate does not dispatch is answered with, in the transport's own shape (makeRequest,
-// lib/dataverse-auth.js: { statusCode, headers, body }). `nothingLeft`: every table it named is withheld,
+// host/dataverse-auth.js: { statusCode, headers, body }). `nothingLeft`: every table it named is withheld,
 // so it would publish nothing — answered as an accepted publish of nothing (204). Otherwise the request
 // cannot be cut down (a publish of everything, a change set) and is refused with a status the build's
 // retry policy reads as final (409, host/retry-policy.js), so it is never sent again in this run.

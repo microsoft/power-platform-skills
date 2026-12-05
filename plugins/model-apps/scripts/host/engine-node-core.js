@@ -326,7 +326,7 @@ function composeNodeEngine(options, fill, stockEnvironment) {
   const tokens = options.tokens || (filled ? filled.tokens(env) : null);
   if (tokens) {
     ports.tokens = tokens;
-    ports.redact = require('../lib/output-redaction.js').redactTokens;
+    ports.redact = require('./output-redaction.js').redactTokens;
   }
   // 'full': this host runs on the maker's own machine and prints a failure's own text, as the command line did before the engine;
   // an engine in a service keeps the default ('safe') and answers a throw with the engine's projection instead.

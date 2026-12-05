@@ -1,7 +1,7 @@
 'use strict'; // @test area=hosts layer=root kind=behaviour
 // The engine's tokens and redaction belong to the engine INSTANCE and to the run, not to the process (engine/tokens.js,
 // engine/redaction.js, host/node/engine-node-tokens.js). These runs go through the Node host and the REAL legacy HTTP client
-// (lib/sdk-http-client.js createAzHttpClient) with a fake transport, so the Authorization header each environment receives is what
+// (host/sdk-http-client.js createAzHttpClient) with a fake transport, so the Authorization header each environment receives is what
 // is asserted; the Azure CLI is a fake `exec`, its profile file a fake `readFile`, and the clock a number the test moves.
 //
 // The per-process rules these keep are pinned in auth-token-characterization.test.js.
@@ -11,8 +11,8 @@ const path = require('node:path');
 
 const { createNodeEngine } = require('../host/engine-node-host.js');
 const { createAzTokenSource, legacyTokenGetter } = require('../host/node/engine-node-tokens.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const auth = require('../lib/dataverse-auth.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
+const auth = require('../host/dataverse-auth.js');
 const { DEFAULT_REFRESH_BEFORE_MS } = require('../../engine/tokens.js');
 const { memoryVerifyEnvironment } = require('../../engine/tests/helpers/verify-environment.js');
 
@@ -475,7 +475,7 @@ test('an inline author on the Node host does no credential work: the Azure CLI p
 
 test('the dispatcher\'s own `az` token read is a TREE call: a timeout ends the Azure CLI\'s whole process tree, as the command line\'s read does', () => {
   // On Windows `az` is a batch shim run under cmd.exe: a plain timeout ends only that wrapper and leaves the CLI's Python process
-  // running past the batch's operation. lib/dataverse-auth.js readAzToken passes `{ tree: true }` for that reason.
+  // running past the batch's operation. host/dataverse-auth.js readAzToken passes `{ tree: true }` for that reason.
   const calls = [];
   const source = createAzTokenSource({
     env: { AZURE_CONFIG_DIR: path.join('fake', 'azure') },

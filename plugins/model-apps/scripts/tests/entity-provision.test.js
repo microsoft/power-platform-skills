@@ -1049,7 +1049,7 @@ async function seedOver(present, { entity = 'new_log', rows = ['A', 'B'], selfPa
   const fs = require('node:fs');
   const os = require('node:os');
   const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'seed-reuse-'));
   const writes = [];
   let made = 0;

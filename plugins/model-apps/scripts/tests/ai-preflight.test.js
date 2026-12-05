@@ -86,14 +86,14 @@ function loadPreflightCli({ parseResult, readiness, sdkThrows = null }) {
     rmSync: (dir, opts) => events.push({ type: 'rmSync', dir, opts }),
   };
   const customRequire = (id) => {
-    if (id === './lib/dataverse-auth.js') {
+    if (id === './host/dataverse-auth.js') {
       return {
         parseArgs: () => parseResult,
         validateFlags: validateFlagsFromParsed(() => parseResult.flags),
         emitResult: (ok, payload) => events.push({ type: 'emitResult', ok, payload }),
       };
     }
-    if (id === './lib/sdk-http-client.js') {
+    if (id === './host/sdk-http-client.js') {
       return { createAzHttpClient: (env) => ({ env }) };
     }
     if (id === 'node:fs') return fakeFs;

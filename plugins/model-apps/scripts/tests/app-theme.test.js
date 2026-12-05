@@ -12,7 +12,7 @@ const {
 const { guardAppThemeReads, markThemeReadGuarded, ambientThemeReads, themeReadView } = require('../host/app-theme-reads.js');
 const { RETRY } = require('../host/retry-policy.js');
 const { openDownloadThemeReads } = require('./helpers/download-theme-reads.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 
 const APP = '11111111-1111-4111-8111-111111111111';
 const DEF = '22222222-2222-4222-8222-222222222222';

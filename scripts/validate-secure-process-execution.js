@@ -73,7 +73,7 @@ const EXCLUDED_DIRECTORY_NAMES = new Set([
 // by synthetic tests.
 //
 // model-apps' own scripts start every external CLI through one module,
-// scripts/lib/process-runner.js, which resolves the executable to an absolute path at
+// scripts/host/process-runner.js, which resolves the executable to an absolute path at
 // run time and merges the caller's options under its own shell:false (and, for a
 // Windows batch shim, a checked cmd.exe command line). Neither can be proven
 // statically, so its four child_process calls are audited exceptions: each one.
@@ -84,8 +84,8 @@ const EXCLUDED_DIRECTORY_NAMES = new Set([
 // executable on PATH, never the working directory, and runs it with shell:false. That
 // resolved path is its one non-literal executable, audited once per scanned copy.
 const RUNNER_PATHS = [
-  'plugins/model-apps/scripts/lib/process-runner.js',
-  'plugins/pcf/scripts/lib/process-runner.js',
+  'plugins/model-apps/scripts/host/process-runner.js',
+  'plugins/pcf/scripts/host/process-runner.js',
 ];
 const RUNNER_REASON = 'model-apps/pcf process runner: absolute executable resolved at run time; '
   + 'options merged under shell:false, batch-shim arguments checked before spawning.';

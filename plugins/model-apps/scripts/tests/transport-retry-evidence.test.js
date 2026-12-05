@@ -1,6 +1,6 @@
 'use strict'; // @test area=hosts layer=unit kind=behaviour
 // What a failed send proves about its dispatch reaches both retry loops the command line runs on the Node socket: the HTTP client
-// policy's (engine/transport/http-client.js, through lib/sdk-http-client.js) and the raw loop of lib/dataverse-auth.js
+// policy's (engine/transport/http-client.js, through host/sdk-http-client.js) and the raw loop of host/dataverse-auth.js
 // dataverseRequest. A failure Node reported is re-sent exactly as when the older socket (makeRequest) reported it; a failure the
 // port alone decided once dispatch was possible is never re-sent (engine/transport/answer-evidence.js) — except a SAFE read by a
 // client made to re-send one (`resendSafeReads`, the teardown preview's sessions), which is judged by its words as before.
@@ -10,9 +10,9 @@ const assert = require('node:assert/strict');
 const { createLegacyRequest } = require('../../engine/transport/legacy-request.js');
 const { answerEvidence, mayResend } = require('../../engine/transport/answer-evidence.js');
 const { createHttpClient } = require('../../engine/transport/http-client.js');
-const { parseUrlFacts } = require('../lib/contract-host.js');
-const { dataverseRequest } = require('../lib/dataverse-auth.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { parseUrlFacts } = require('../host/contract-host.js');
+const { dataverseRequest } = require('../host/dataverse-auth.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 
 const ORG = 'https://contoso.crm.dynamics.com';
 const RECORD = `${ORG}/api/data/v9.2/accounts(00000000-0000-0000-0000-000000000001)`;

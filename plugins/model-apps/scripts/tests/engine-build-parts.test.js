@@ -8,13 +8,13 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const https = require('node:https');
-// Before any part loads: the ambient route's Azure CLI session (lib/sdk-http-client.js createAzHttpClient, the client an ambient
-// makeSdk builds its SDKs over) and the ambient socket it sends on (lib/dataverse-auth.js makeRequest) are counted, and the socket
+// Before any part loads: the ambient route's Azure CLI session (host/sdk-http-client.js createAzHttpClient, the client an ambient
+// makeSdk builds its SDKs over) and the ambient socket it sends on (host/dataverse-auth.js makeRequest) are counted, and the socket
 // refuses, so a part that makes a session beside the root's is seen however it imports it and never reaches the network.
-const auth = require('../lib/dataverse-auth.js');
+const auth = require('../host/dataverse-auth.js');
 const ambient = { sessions: 0, requests: 0 };
 auth.makeRequest = async () => { ambient.requests += 1; throw new Error('the ambient socket was reached'); };
-const sdkHttp = require('../lib/sdk-http-client.js');
+const sdkHttp = require('../host/sdk-http-client.js');
 const AMBIENT_CLIENT = sdkHttp.createAzHttpClient;
 sdkHttp.createAzHttpClient = (...args) => { ambient.sessions += 1; return AMBIENT_CLIENT(...args); };
 const { engineBuildParts } = require('../host/engine-build-parts.js');
@@ -32,7 +32,7 @@ const entrance = require('../host/configuration-value-entrance.js');
 const contract = require('../host/managed-feature-contract.js');
 const context = require('../host/managed-create-context.js');
 const protectedModule = require('../host/configuration-protected.js');
-const { checkedRunOf } = require('../lib/managed-checked-run.js');
+const { checkedRunOf } = require('../host/managed-checked-run.js');
 const { openManagedContext } = require('../host/managed-bindings.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { witness, answer } = require('./helpers/build-root-witness.js');

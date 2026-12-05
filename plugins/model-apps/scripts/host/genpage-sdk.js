@@ -35,7 +35,7 @@ const { suppliedButBlank, missingTableOf, holdsWhatWasSent, describeDivergence, 
 // One committed provenance file under scripts/vendor, parsed: what the vendored compiler's identity is read from.
 const readVendorJson = (file) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'vendor', file), 'utf8'));
 
-// A file's content as bytes. The plugin's HTTP client answers a `$value` read with the Buffer it arrived as, never decoded (lib/sdk-http-client.js); a client that answers a string means its UTF-8.
+// A file's content as bytes. The plugin's HTTP client answers a `$value` read with the Buffer it arrived as, never decoded (host/sdk-http-client.js); a client that answers a string means its UTF-8.
 function bytesOf(body) {
   if (typeof body === 'string') return Buffer.from(body, 'utf8');
   if (ArrayBuffer.isView(body)) return Buffer.from(body.buffer, body.byteOffset, body.byteLength);
@@ -67,7 +67,7 @@ const backend = createGenpageBackend({
     // it, even if the module's exports are replaced meanwhile, and the next operation resolves the then-current one afresh. Each module is
     // held under a name of its own in this file: the leaf-alias ratchet follows it and counts a moved module's uses member by member.
     httpClient: () => {
-      const httpClientExports = require('../lib/sdk-http-client.js');
+      const httpClientExports = require('./sdk-http-client.js');
       return {
         get retryAfterMs() { return httpClientExports.retryAfterMs; },
         get batchRetryAfterMs() { return httpClientExports.batchRetryAfterMs; },
@@ -80,7 +80,7 @@ const backend = createGenpageBackend({
         get RETRY_AFTER_CAP_MS() { return httpClientExports.RETRY_AFTER_CAP_MS; },
       };
     },
-    cliFailure: () => require('../lib/cli-failure.js'),
+    cliFailure: () => require('./cli-failure.js'),
     appComponents: () => {
       const appComponentsExports = require('./app-components.js');
       return {
