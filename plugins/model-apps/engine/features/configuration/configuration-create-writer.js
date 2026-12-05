@@ -211,6 +211,33 @@ function createDefaultConfigurationWriter(options = {}) {
     return observed;
   }
 
+  // Whether a row found at its id after its create's answer was lost holds exactly what THIS request sent. Another maker building
+  // the same declaration compiles the same stable id and the same public fields but sends its own default, value or connection,
+  // and the public proof (proveRow) cannot tell those rows apart. So every column the body carries is compared with the row's
+  // read (readDefaultConfigurationRow selects every one of them), the private ones included; a private input the body does not
+  // carry (a reference sent unbound) must read empty. A column that cannot be read, or holds anything else, is no proof. The
+  // values are compared here, in memory, and go nowhere else: no receipt, record, hash, log or stop reason holds them.
+  function holdsWhatWasSent(row, request, read) {
+    const k = B.KINDS[KIND_TABLE[row.kind].bindingKind];
+    const got = isPlain(read) && read.state === 'present' && isPlain(read.decoded) ? read.decoded : null;
+    let body;
+    try { body = JSON.parse(request.body); } catch { return false; }
+    // The parent and connector binds are public (parentId, parentDefinitionId, customConnectorId), proved by proveRow.
+    const columns = isPlain(body) ? Object.fromEntries(Object.entries(body).filter(([col]) => !col.endsWith('@odata.bind') && col !== k.pk)) : null;
+    const sent = columns && B.decodeConfigurationRow(KIND_TABLE[row.kind].bindingKind, columns, 'create');
+    if (!got || !sent || !isPlain(got.fields) || !isPlain(got.private)) return false;
+    for (const col of Object.keys(columns)) {
+      const spec = k.columns[col];
+      if (col === k.privateColumn) { if (!got.private.present || got.private.value !== columns[col]) return false; continue; }
+      if (!Array.isArray(spec) || !Object.prototype.hasOwnProperty.call(got.fields, spec[0]) || !sameJson(sent.fields[spec[0]], got.fields[spec[0]])) return false;
+    }
+    if (k.privateColumn && !Object.prototype.hasOwnProperty.call(columns, k.privateColumn)) {
+      const v = got.private.value;
+      if (!got.private.present || !(v === null || v === '')) return false;
+    }
+    return true;
+  }
+
   // The read-back of a row whose create's answer was lost: the row at its id, up to twice, `publicationDelayMs` apart while it reads
   // absent. Answers the read that shows it present, the second absent read, or null when a read cannot tell (unknown, or it throws).
   async function readBackLostRow(row) {
@@ -369,6 +396,9 @@ function createDefaultConfigurationWriter(options = {}) {
             if (isPlain(again) && again.state === 'present') seen = again;
           }
         }
+        // A row found is adopted only when it is the one this run sent (holdsWhatWasSent); any other stops as a lost answer
+        // always did, before anything is verified, written under it or reported created.
+        if (seen !== null && !holdsWhatWasSent(row, request, seen)) throw unanswered();
       }
       if (seen === null) {
         const ack = classifyCreateAcknowledgment(answer, { id: row.id, idColumn: KIND_TABLE[row.kind].idColumn });

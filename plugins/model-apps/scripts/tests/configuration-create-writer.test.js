@@ -302,6 +302,75 @@ test('a create whose answer was lost and whose first read lags: the second read 
   assert.equal(h.org.rows('duplicaterules')[0].statecode, 1, 'and published');
 });
 
+// A row found at the compiled id after a lost answer may be another maker's: two workspaces building the same declaration
+// compile the same stable id and the same public fields, but each sends its own default, value or connection. Such a row is
+// adopted only when it holds every column THIS request sent (and, for a reference sent unbound, no connection): otherwise the
+// build stops as a lost answer always stopped, with the receipt owed, no child written and nothing reported created.
+// `competitor(body)` is the other maker's POST body for the row (the same body for a matching row); it lands either before the first
+// read-back, or between the two absent reads and the one re-send, which the service then refuses as a duplicate key (412).
+const OTHER = 'other-fixture-setting';
+const unboundDeploy = () => ({ EnvironmentVariables: [{ SchemaName: 'contoso_V', Value: VALUE }], ConnectionReferences: [] });
+const COLLISIONS = [
+  ['an environment variable definition with another default', 'env-definition', ['environmentVariable', 'contoso_V'], deploy, (b) => ({ ...b, defaultvalue: OTHER })],
+  ['an environment variable value with another value', 'env-value', ['environmentVariable', 'contoso_V'], deploy, (b) => ({ ...b, value: OTHER })],
+  ['a connection reference bound to another connection', 'connection-reference', ['connectionReference', 'contoso_c1'], deploy, (b) => ({ ...b, connectionid: OTHER })],
+  ['a connection reference sent unbound, found bound', 'connection-reference', ['connectionReference', 'contoso_c1'], unboundDeploy, (b) => ({ ...b, connectionid: OTHER })],
+];
+async function collide({ kind, rootKind, key, d, competitor, when }) {
+  const c = compile(rootKind, key, { d: d() });
+  const row = unitRow(c, kind);
+  const idColumn = KT[kind].idColumn;
+  const theirs = new Set();
+  let posts = 0;
+  const h = await harness({ fault: async ({ method, path: where, body, org }) => {
+    if (!(method === 'POST' && body && body[idColumn] === row.id && where === `/${KT[kind].entitySet}`)) return null;
+    posts += 1;
+    if ((when === 'first-read' && posts === 1) || (when === 'after-412' && posts === 2)) {
+      await org.request({ url: `${org.origin}/api/data/v9.2/${KT[kind].entitySet}`, method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(competitor(body)) });
+      theirs.add(org.requests[org.requests.length - 1]);
+    }
+    return posts === 1 ? { answer: LOST_ANSWER } : null;
+  } });
+  const ours = () => h.writes().filter((q) => !theirs.has(q));
+  return { c, row, h, ours };
+}
+for (const when of ['first-read', 'after-412']) {
+  for (const [why, kind, [rootKind, key], d, other] of COLLISIONS) {
+    test(`a lost ${kind} create meeting ${why} (${when === 'first-read' ? 'found by the first read-back' : 'the re-send answered 412, then found'}): not adopted — the build stops pending, no child, the receipt owed, and the next preflight sends nothing`, async () => {
+      const { c, row, h, ours } = await collide({ kind, rootKind, key, d, competitor: other, when });
+      const error = await halted(h.writer.executeCreateUnit(c));
+      assert.equal(error.code, 'configuration-create-pending');
+      assert.equal(error.reason, `the ${kind} create was not answered`);
+      const mine = ours();
+      const at = mine.findIndex((q) => q.method === 'POST' && q.body && q.body[KT[kind].idColumn] === row.id);
+      assert.equal(mine.filter((q) => q.body && q.body[KT[kind].idColumn] === row.id).length, when === 'first-read' ? 1 : 2, when === 'first-read' ? 'never re-sent' : 'one re-send');
+      assert.deepEqual(mine.slice(at).filter((q) => !(q.body && q.body[KT[kind].idColumn] === row.id)), [], 'nothing written after it (no child)');
+      const [u] = h.saved().units;
+      assert.equal(u.rows.find((r) => r.id === row.id).dispatch, 'dispatched', 'the receipt still owes the row');
+      const bytes = fs.readFileSync(path.join(h.workspaceDir, S.STATE_FILE), 'utf8');
+      for (const secret of [...PRIVATE, OTHER]) {
+        assert.ok(!bytes.includes(secret), 'no private value in the receipt');
+        assert.ok(!JSON.stringify({ message: error.message, reason: error.reason }).includes(secret), 'no private value in the stop');
+      }
+      const found = rowsAt(h, kind, row.id);
+      assert.equal(found.length, 1);
+      assert.ok(Object.values(found[0]).includes(OTHER), 'the other maker\'s row is left as it was');
+      const mark = h.org.requests.length;
+      assert.throws(() => preflight(h, [declarationOf(c)]), (e) => e.code === 'configuration-create-pending');
+      assert.equal(h.org.requests.length, mark, 'the preflight sent nothing');
+    });
+  }
+  for (const [why, kind, [rootKind, key], d] of COLLISIONS) {
+    test(`a lost ${kind} create meeting a row equal to what it sent (${why.replace(/ with .*| bound to .*|, found bound/, '')}; ${when}): adopted, the unit completes`, async () => {
+      const { c, row, h, ours } = await collide({ kind, rootKind, key, d, competitor: (b) => b, when });
+      const done = await h.writer.executeCreateUnit(c);
+      assert.equal(done.rootId, c.unit.root.id);
+      assert.equal(ours().filter((q) => q.body && q.body[KT[kind].idColumn] === row.id).length, when === 'first-read' ? 1 : 2);
+      assert.deepEqual(h.saved() ? h.saved().units : [], [], 'the unit is complete');
+    });
+  }
+}
+
 test('a create whose answer was lost and whose read cannot tell (refused): the build stops pending, nothing more sent, and the next preflight sends nothing', async () => {
   const c = compile('duplicateRule', 'email');
   const row = unitRow(c, 'duplicate-rule');
