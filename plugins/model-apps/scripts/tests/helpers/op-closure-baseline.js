@@ -96,6 +96,7 @@ function measureOperation(seen, op, aliases = leafAliases()) {
   const { recorded } = OPERATIONS[op];
   const keep = outside(aliases);
   const all = new Set();
+  const made = new Set();
   const calls = {};
   for (const name of recorded) {
     const o = seen.ops[name];
@@ -105,12 +106,16 @@ function measureOperation(seen, op, aliases = leafAliases()) {
       calls[file] = [...new Set([...(calls[file] || []), ...fns])].sort();
     }
     for (const file of o.loaded) all.add(file);
+    for (const file of Object.keys(o.made || {})) made.add(file);
   }
   const runs = recorded.reduce((n, name) => n + (seen.runs[name] || 0), 0);
   return {
     runs,
     scoped: seen.scoped[op] || 0,
     executed: [...all].filter(keep).sort(),
+    // The port makers (and the adapter constructors they wrap) the operation had made: not executed, but their modules' data is read
+    // as the port is made, so measureConstants scans them as it scans what the operation executed.
+    made: [...made].filter(keep).sort(),
     engine: [...all].filter((k) => k.startsWith('engine/')).sort(),
     calls,
   };
@@ -163,12 +168,13 @@ const unlisted = (seen) => {
   return [...new Set([...Object.keys(seen.ops), ...Object.keys(seen.runs)])].filter((name) => !rowed.has(name)).sort();
 };
 
-// `const { A, b: c } = require('./lib/x.js');` in the operation's entry files and in each module it executes, one statement per module.
+// `const { A, b: c } = require('./lib/x.js');` in the operation's entry files, in each module it executes and in each port maker's module
+// it had made (`made`), one statement per module.
 // A member whose value is not a function names a module the operation takes data from; the call measurement never sees it.
-function measureConstants(op, executed) {
+function measureConstants(op, executed, made = []) {
   const keep = outside(leafAliases());
   const found = new Set();
-  for (const rel of [...new Set([...OPERATIONS[op].entries, ...executed])]) {
+  for (const rel of [...new Set([...OPERATIONS[op].entries, ...executed, ...made])]) {
     const from = path.join(PLUGIN, rel);
     if (!/\.js$/.test(rel) || !fs.existsSync(from)) continue;
     const source = fs.readFileSync(from, 'utf8');
@@ -224,8 +230,8 @@ function lower({ seen = runDriver(), write = true } = {}) {
   for (const op of Object.keys(OPERATIONS)) {
     const file = baselinePath(op);
     const baseline = readBaseline(op);
-    const { executed } = measured[op];
-    const constants = measureConstants(op, executed);
+    const { executed, made } = measured[op];
+    const constants = measureConstants(op, executed, made);
     const next = { ...baseline, executed: baseline.executed.filter((m) => executed.includes(m)), constants: baseline.constants.filter((m) => constants.includes(m)) };
     const gone = [...baseline.executed.filter((m) => !next.executed.includes(m)), ...baseline.constants.filter((m) => !next.constants.includes(m))];
     if (!gone.length) continue;

@@ -29,6 +29,11 @@
 //     reader readerFor makes) is its operation's own code, so handing it to the next entry of that operation does not make it injected.
 //   - A host factory (the SDK, the HTTP client, the page backend, the socket) is the host making a port: its call is recorded as host
 //     work, and the methods of what it returns are treated as handed.
+//   - A port maker (`portMakers`: the Node ports) is the host making a port too, and nothing more is excused for it. Its own call, and
+//     its own call to each adapter constructor it is listed as wrapping, are recorded apart (`made`); everything else that runs while
+//     it makes the port — another export, a module it loads, an accessor or callback its caller handed it — is counted as it would be
+//     without the maker, and what it returns is not touched: a call the operation then makes on the port that crosses an export is
+//     the operation's, however the port's members are defined (frozen or not, own or inherited, on a nested object).
 //
 // What is handed is NOT replaced by a Proxy: its methods are shadowed on the object itself, because a guard keyed by the object's
 // identity (a WeakSet of SDKs made for theme reads) must still recognise it, or the code would take another branch while measured.
@@ -75,6 +80,8 @@ const isThenable = (v) => !!v && (typeof v === 'object' || typeof v === 'functio
  * @param {boolean} [profile.restore] - put shadowed methods back when the last entry run ends (the read); otherwise shadowing is kept
  * @param {boolean} [profile.noteEntries] - record each entry function itself as executed
  * @param {Record<string, string[]>} [profile.factories] - module -> export names that make a port (host work)
+ * @param {Record<string, Record<string, string[]>>} [profile.portMakers] - module -> export name of a port maker -> the adapter
+ *   constructors ('module#export') it wraps: the maker's call and its own calls to those are the host's, nothing else (see above)
  * @param {string} [profile.outEnv] - environment variable naming a folder each process writes what it saw to as it exits
  * @param {boolean} [profile.keepSources] - keep the compiled text of first-party files, so coverage offsets can be mapped to lines
  */
@@ -90,6 +97,7 @@ function createRecorder(profile) {
   const entriesById = new Map(entries.map((e) => [e.id, e]));
   const subjects = new Set(profile.subjects || []);
   const factories = new Map(Object.entries(profile.factories || {}).map(([k, names]) => [abs(k), new Set(names)]));
+  const portMakers = new Map(Object.entries(profile.portMakers || {}).map(([k, byName]) => [abs(k), byName]));
   const restore = !!profile.restore;
 
   const als = new AsyncLocalStorage();
@@ -100,6 +108,7 @@ function createRecorder(profile) {
   const injected = new Map(); // op -> module -> Set of export names, called by what the op was handed
   const handed = new Map(); // op -> Set of 'label.member' the op's own work called on what it was handed
   const host = new Map(); // op -> module -> Set of factory names called while the op ran
+  const made = new Map(); // op -> module -> Set of port makers, and of the adapter constructors they wrap, called while the op ran
   const nests = new Map(); // outer op -> inner op -> count of the inner's entry runs inside the outer's own work
   const stats = new Map(); // `${op}|${entry id or 'scope'}` -> { entered, completed, failed }
   const blind = new Set(); // 'module#member': a frozen function member, whose calls cannot be seen
@@ -142,22 +151,38 @@ function createRecorder(profile) {
   // createNodeWorkspaceStorage): with one wrapper per function, that wrapper is the defining module's, so the factory is known by the
   // function itself, registered as the listing module loads.
   const factoryOf = new WeakMap(); // underlying function -> { file, name }
+  const makerOf = new WeakMap(); // underlying function -> { file, name, wraps: Set of 'module#export' }
   const registerFactories = (file, exported) => {
-    if (!factories.has(file) || !exported) return;
-    for (const name of factories.get(file)) {
+    if (!exported) return;
+    for (const name of factories.get(file) || []) {
       const fn = unwrap(exported[name]);
       if (typeof fn === 'function') factoryOf.set(fn, { file, name });
     }
+    for (const [name, wraps] of Object.entries(portMakers.get(file) || {})) {
+      const fn = unwrap(exported[name]);
+      if (typeof fn === 'function') makerOf.set(fn, { file, name, wraps: new Set(wraps) });
+    }
+  };
+  // A call through an export. Inside a port maker's make window (callMaker) the maker's own call to an adapter constructor it is listed
+  // as wrapping is recorded as made; any other export is counted as it is outside the window. Either way the window closes for the
+  // callee: what the adapter or the other export calls in turn is counted.
+  const callExport = (file, name, run) => {
+    const store = als.getStore();
+    if (!store || !store.making) { note(file, name); return run(); }
+    if (store.making.has(`${rel(file)}#${name}`)) for (const op of store.ops) add(bucket(made, op), rel(file), name);
+    else noteIn(store, store.kind === 'core' ? calls : injected, file, name);
+    return als.run({ ops: store.ops, kind: store.kind }, run);
   };
   const wrapExport = (file, name, fn) => {
     const proxy = new Proxy(fn, {
       apply(target, self, args) {
         const factory = factoryOf.get(target);
         if (factory) return callFactory(factory.file, factory.name, () => Reflect.apply(target, unwrap(self), args));
-        note(file, name);
-        return Reflect.apply(target, unwrap(self), args);
+        const maker = makerOf.get(target);
+        if (maker) return callMaker(maker, () => Reflect.apply(target, unwrap(self), args));
+        return callExport(file, name, () => Reflect.apply(target, unwrap(self), args));
       },
-      construct(target, args, newTarget) { note(file, name); return Reflect.construct(target, args, newTarget === proxy ? target : newTarget); },
+      construct(target, args, newTarget) { return callExport(file, name, () => Reflect.construct(target, args, newTarget === proxy ? target : newTarget)); },
       // A symbol member (Symbol.hasInstance, the one `instanceof` reads) is the language's, not the module's: handed out unchanged.
       get(target, prop) {
         const value = Reflect.get(target, prop);
@@ -213,7 +238,11 @@ function createRecorder(profile) {
     let file = null;
     try { file = Module._resolveFilename(request, parent, isMain); } catch { /* the real load reports it */ }
     const fresh = file && !Module._cache[file];
-    const exported = realLoad.apply(this, arguments);
+    const before = als.getStore();
+    // A module first loaded inside a port maker's make window is loaded as without the window: its top level is not the maker's.
+    const exported = before && before.making && fresh
+      ? als.run({ ops: before.ops, kind: before.kind }, () => realLoad.apply(this, arguments))
+      : realLoad.apply(this, arguments);
     if (!firstParty(file) || isMain) return exported;
     const store = als.getStore();
     if (fresh && store && store.kind === 'core') for (const op of store.ops) add(loaded, op, rel(file));
@@ -350,6 +379,15 @@ function createRecorder(profile) {
     const made = als.run({ ops, kind: 'injected' }, run);
     return made && typeof made.then === 'function' ? made.then(keep) : keep(made);
   };
+  // A port maker's call opens its make window: its own calls to the adapter constructors it is listed as wrapping are the host's
+  // (callExport); the rest runs in the caller's store, so it is counted as it would be without the maker. What it returns is not
+  // shadowed: the port's methods are not handed, so the exports they call while the operation runs are the operation's.
+  const callMaker = (maker, run) => {
+    const store = als.getStore();
+    if (!store) return run();
+    for (const op of store.ops) add(bucket(made, op), rel(maker.file), maker.name);
+    return als.run({ ops: store.ops, kind: store.kind, making: maker.wraps }, run);
+  };
 
   const end = () => {
     if (!restore) return;
@@ -420,6 +458,7 @@ function createRecorder(profile) {
       injected: sortedObject(injected.get(op) || new Map()),
       handed: [...(handed.get(op) || [])].sort(),
       host: sortedObject(host.get(op) || new Map()),
+      made: sortedObject(made.get(op) || new Map()),
     }])),
   });
   const collected = profile.collect ? () => profile.collect(collectedOps()) : collectedOps;
@@ -464,30 +503,38 @@ const OPS_PROFILE = {
     'scripts/lib/sdk-http-client.js': ['createAzHttpClient'],
     'scripts/host/genpage-sdk.js': ['makeGenpageSdk'],
     'scripts/host/node-transport.js': ['nodeTransport'],
-    // The Node ports, made by name: the one shared set (ports.js), each key's own maker (ports/<key>.js), and the clock and url adapter
-    // makers that a host composition also calls directly. Each builds a port and reads nothing when made, so its call is the host
-    // making a port, as nodeTransport's is, wherever the composition runs it: the door of the Node engine (engine-node-core.js
-    // composeNodeEngine), a binding the operation loads lazily (sdk-teardown.js), or the writer's `portsOf` hand-in (sdk-build.js
-    // nodeWriterPorts). The composition itself is still counted, and so is every exported function the operation then calls; a
-    // module's other exports (locks.js leaseHelpersNow, the adapters' own functions) are not named here and are counted as before.
-    'scripts/host/node/clock.js': ['createNodeClock'],
-    'scripts/host/node/url.js': ['createNodeUrl'],
-    'scripts/host/node/ports.js': ['nodePorts'],
-    'scripts/host/node/ports/clock.js': ['clockPort'],
-    'scripts/host/node/ports/entropy.js': ['entropyPort'],
-    'scripts/host/node/ports/files.js': ['filesPort'],
-    'scripts/host/node/ports/hash.js': ['hashPort'],
-    'scripts/host/node/ports/hostBytes.js': ['hostBytesPort'],
-    'scripts/host/node/ports/languages.js': ['languagesPort'],
-    'scripts/host/node/ports/locks.js': ['locksPort'],
-    'scripts/host/node/ports/managedBindings.js': ['managedBindingsPort'],
-    'scripts/host/node/ports/operations.js': ['operationsPort'],
-    'scripts/host/node/ports/receipts.js': ['receiptsPort'],
-    'scripts/host/node/ports/redact.js': ['redactPort'],
-    'scripts/host/node/ports/scratch.js': ['scratchPort'],
-    'scripts/host/node/ports/url.js': ['urlPort'],
-    'scripts/host/node/ports/utf8.js': ['utf8Port'],
-    'scripts/host/node/ports/wait.js': ['waitPort'],
+  },
+  // The Node ports, made by name (export, not folder): the one shared set (ports.js), each key's own maker (ports/<key>.js), and the
+  // clock and url adapter makers that a host composition also calls directly. Making one is the host making a port wherever the
+  // composition runs it — the door of the Node engine (engine-node-core.js composeNodeEngine), a binding the operation loads lazily
+  // (sdk-teardown.js), the writer's `portsOf` hand-in (sdk-build.js nodeWriterPorts) — and only that is excused (createRecorder,
+  // `portMakers`): the maker's call, and its own call to the adapter constructor listed beside it. The composition is still counted;
+  // so is every export the operation then calls through a made port, and anything else that runs while a maker runs. Four makers load
+  // modules when made, and what they load is counted, as it was before the makers were named:
+  //   - managedBindingsPort requires managed-bindings-store.js (and, the first time, its requires) and answers the store it made;
+  //   - receiptsPort requires safe-fs.js and apply-snapshot-store.js for the helpers it keeps;
+  //   - locksPort({ leaseHelpersNow: true }) calls state-locks.js loadLeaseHelpers, and nodePorts({ leaseHelpersNow: true }) calls
+  //     ports/locks.js leaseHelpersNow, which calls it: neither is an adapter constructor, so both calls are counted.
+  // architecture-engine-layers.test.js keeps this table and the files of scripts/host/node/ports/ in step, and each maker pure.
+  portMakers: {
+    'scripts/host/node/clock.js': { createNodeClock: [] },
+    'scripts/host/node/url.js': { createNodeUrl: [] },
+    'scripts/host/node/ports.js': { nodePorts: [] },
+    'scripts/host/node/ports/clock.js': { clockPort: ['scripts/host/node/clock.js#createNodeClock'] },
+    'scripts/host/node/ports/entropy.js': { entropyPort: [] },
+    'scripts/host/node/ports/files.js': { filesPort: ['scripts/host/node/state-files.js#createNodeStateFiles'] },
+    'scripts/host/node/ports/hash.js': { hashPort: [] },
+    'scripts/host/node/ports/hostBytes.js': { hostBytesPort: [] },
+    'scripts/host/node/ports/languages.js': { languagesPort: ['scripts/host/node/languages.js#createNodeLanguages'] },
+    'scripts/host/node/ports/locks.js': { locksPort: ['scripts/host/node/state-locks.js#createNodeStateLocks', 'scripts/host/node/state-locks.js#createRefusedStateLocks'] },
+    'scripts/host/node/ports/managedBindings.js': { managedBindingsPort: [] },
+    'scripts/host/node/ports/operations.js': { operationsPort: [] },
+    'scripts/host/node/ports/receipts.js': { receiptsPort: [] },
+    'scripts/host/node/ports/redact.js': { redactPort: [] },
+    'scripts/host/node/ports/scratch.js': { scratchPort: ['scripts/host/node/scratch.js#createNodeScratch'] },
+    'scripts/host/node/ports/url.js': { urlPort: ['scripts/host/node/url.js#createNodeUrl'] },
+    'scripts/host/node/ports/utf8.js': { utf8Port: [] },
+    'scripts/host/node/ports/wait.js': { waitPort: [] },
   },
   entries: [
     // The command's body: the apply and the command line's dry run (the engine's app.plan plans over host/build-plan-ports.js). It makes its own SDK and socket.

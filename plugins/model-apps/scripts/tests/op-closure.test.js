@@ -33,7 +33,7 @@ for (const op of Object.keys(OPERATIONS)) {
   });
 
   test(`${op} closure: takes data (not functions) from no module outside engine/ that its baseline does not list`, { timeout: 300000 }, () => {
-    const problem = comparison(op, 'constants', measureConstants(op, measure()[op].executed), readBaseline(op).constants, { allowBetter: fold.relaxed(), executed: readBaseline(op).executed });
+    const problem = comparison(op, 'constants', measureConstants(op, measure()[op].executed, measure()[op].made), readBaseline(op).constants, { allowBetter: fold.relaxed(), executed: readBaseline(op).executed });
     assert.equal(problem, null, problem || '');
   });
 }
@@ -97,6 +97,67 @@ test('op closure recorder: inner owns nested calls, handed readers are apart, re
   });
   assert.deepEqual(s.blind, ['lib/util.js#frozen']);
   assert.deepEqual(s.stats['op.inner|lib/ops.js#inner'], { entered: 1, completed: 1, failed: 0 });
+});
+
+// Making a port is the host's work, and nothing more is (helpers/op-closure.js, `portMakers`). Each control of the fixture puts work
+// where an excuse for the making could hide it: inside the maker, behind a lazy require there, in a method of the port it made (frozen;
+// or configurable, inherited, nested), in an accessor or callback the caller handed the maker, at the load of a host composition, or in
+// a maker nobody listed. Every one of them is the operation's own work. The same fixture with its makers listed as host factories
+// (`--makers-as-factories`: a made port treated as handed, its making as injected work) hides four of them, which is what shows the
+// controls can tell the two rules apart.
+const fixtureRun = (...args) => {
+  const run = spawnSync(process.execPath, [path.join(__dirname, 'fixtures', 'op-closure-recorder', 'run.js'), ...args], { encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+  return JSON.parse(run.stdout).seen;
+};
+const ENTRY = { 'lib/ops.js': ['control'] };
+const CHARGED = {
+  clean: { calls: { ...ENTRY, 'lib/util.js': ['adapterRead'] }, loaded: [] },
+  inMaker: { calls: { ...ENTRY, 'lib/adapter.js': ['createAdapter'], 'lib/util.js': ['inAdapter', 'inMaker'] }, loaded: [] },
+  lazyRequire: { calls: { ...ENTRY, 'lib/lazy.js': ['lazyWork'] }, loaded: ['lib/lazy.js'] },
+  frozenMethod: { calls: { ...ENTRY, 'lib/util.js': ['inFrozenMethod'] }, loaded: [] },
+  openMethod: { calls: { ...ENTRY, 'lib/util.js': ['inInheritedMethod', 'inNestedMethod', 'inOpenMethod'] }, loaded: [] },
+  callerSupplied: { calls: { ...ENTRY, 'lib/util.js': ['inCallerCallback', 'inCallerGetter'] }, loaded: [] },
+  composition: { calls: { ...ENTRY, 'lib/util.js': ['adapterRead', 'atCompositionLoad'] }, loaded: ['lib/composition.js'] },
+  unlisted: { calls: { ...ENTRY, 'lib/unlisted.js': ['newPort'] }, loaded: ['lib/unlisted.js'] },
+  factory: { calls: ENTRY, loaded: [] },
+};
+const charged = (s) => Object.fromEntries(Object.keys(CHARGED).map((name) => {
+  const o = s.ops[`ctl.${name}`];
+  return [name, { calls: o.calls, loaded: o.loaded }];
+}));
+
+test('op closure recorder: a port maker excuses its own call and the adapter it wraps, and no work placed in, behind or around it', () => {
+  const s = fixtureRun();
+  assert.deepEqual(charged(s), CHARGED);
+  // The making is recorded apart (`made`), with the adapter constructor each maker is listed as wrapping, and nowhere else.
+  assert.deepEqual(s.ops['ctl.clean'].made, { 'lib/adapter.js': ['createAdapter'], 'lib/makers.js': ['cleanPort'] });
+  assert.deepEqual(s.ops['ctl.inMaker'].made, { 'lib/adapter.js': ['createChattyAdapter'], 'lib/makers.js': ['busyPort', 'chattyPort'] });
+  assert.deepEqual(s.ops['ctl.composition'].made, { 'lib/adapter.js': ['createAdapter'], 'lib/makers.js': ['cleanPort'] });
+  assert.deepEqual(s.ops['ctl.unlisted'].made, {});
+  for (const name of Object.keys(CHARGED)) {
+    assert.deepEqual(s.ops[`ctl.${name}`].injected, name === 'factory' ? { 'lib/util.js': ['clientOnly'] } : {}, name);
+    assert.deepEqual(s.ops[`ctl.${name}`].handed, name === 'factory' ? ['makeClient().get'] : [], name);
+  }
+  // A host factory keeps its own rule: its call is the host's and what it made is handed.
+  assert.deepEqual(s.ops['ctl.factory'].host, { 'lib/factory.js': ['makeClient'] });
+  assert.deepEqual(s.ops['ctl.factory'].made, {});
+});
+
+test('op closure recorder: listed as host factories, the same makers would hide four of the controls', () => {
+  const s = fixtureRun('--makers-as-factories');
+  const hidden = Object.entries(charged(s)).filter(([name, seen]) => JSON.stringify(seen) !== JSON.stringify(CHARGED[name])).map(([name]) => name);
+  assert.deepEqual(hidden, ['inMaker', 'lazyRequire', 'openMethod', 'callerSupplied']);
+  for (const name of hidden) assert.deepEqual(charged(s)[name], { calls: ENTRY, loaded: [] }, name);
+});
+
+// A new Node port key that no one has listed is charged like any module, and the strict run names it. (While relaxed the fold excuses
+// every existing file of the Node ports' folder, fold-switch.js isFoldNodePort; the listing guard in architecture-engine-layers.test.js
+// is what makes a new key file red in both modes until its maker is listed.)
+test('op closure: an unlisted new Node port maker fails the strict ratchet', () => {
+  const ran = ['scripts/host/sdk-build.js'];
+  const key = 'scripts/host/node/ports/brandNew.js';
+  assert.match(comparison('app.build', 'executed', [...ran, key], ran, { folding: false }), /ports\/brandNew\.js/);
 });
 
 test('op closure: a module an operation starts to run fails the ratchet, and one it stops running asks for --lower', () => {
