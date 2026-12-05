@@ -135,3 +135,20 @@ test('a refusal before the upload\'s deploy is named by the rule, whatever the h
     assert.deepEqual(envelope.error.details.outcome, { ok: false, appId: memory.APP, code, outcome: 'nothing', error: thrown.message });
   }
 });
+
+test('an update the page\'s own checks refuse before anything is written (no-base, deployed-unreadable) answers outcome \'nothing\', with the printed payload as it was', async () => {
+  const update = upload({ appId: memory.APP, pageId: memory.PAGE });
+  const inApp = { enumeratePages: () => ({ ok: true, pages: [{ pageId: memory.PAGE }] }) };
+  const cases = [
+    ['no-base', memory.uploadWorld({ environment: inApp, files: { compareWithMarker: () => ({ marker: 'absent' }) } })],
+    ['deployed-unreadable', memory.uploadWorld({ environment: { ...inApp, read: () => { throw Object.assign(new Error('the page could not be read'), { status: 500 }); } } })],
+  ];
+  for (const [code, { ports, calls }] of cases) {
+    const envelope = await run(ports, 'page.upload', update);
+    assert.equal(envelope.ok, false, code);
+    assert.equal(envelope.error.details.outcome.code, code);
+    assert.equal('outcome' in envelope.error.details.outcome, false, `${code}: the printed payload carries no outcome of its own`);
+    assert.equal(envelope.error.outcome, 'nothing', code);
+    assert.deepEqual([...called(calls, 'update'), ...called(calls, 'create'), ...called(calls, 'writeText')], [], `${code}: nothing written`);
+  }
+});

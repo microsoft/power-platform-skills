@@ -36,6 +36,7 @@
 
 const { portsOnUse } = require('../support/required-ports.js');
 const { judgeFailure } = require('../transport/retry-policy.js');
+const { outcomeUnknown } = require('../transport/write-outcome.js');
 const pushFacts = require('../support/push-facts.js');
 const { stableCreateIdV1, stableChildIdV1, createStop, GUID_RE, readCreateIdentityMode } = require('../contract/creates-identity.js');
 const { capabilityFor, allocates, isKnownCreateKind } = require('../contract/creates-capabilities.js');
@@ -92,7 +93,7 @@ function factsEvidence(error) {
   const facts = pushFacts.pushFactsOf(error);
   if (!facts) return null;
   if (pushFacts.notRecorded(facts)) return 'saved-not-recorded';
-  if (facts.outcome === 'unknown' || facts.outcome === 'unrecognised') return 'outcome-unknown';
+  if (outcomeUnknown(facts) || facts.outcome === 'unrecognised') return 'outcome-unknown';
   if (facts.outcome === 'partial' && facts.primary === 'committed') return 'primary-committed';
   return null;
 }

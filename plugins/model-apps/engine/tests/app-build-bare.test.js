@@ -307,3 +307,17 @@ test('app.build hands its lease a warning writer: a stale lock taken over is a r
   assert.equal(envelope.ok, true, JSON.stringify(envelope.error));
   assert.match(ports.text.join(''), /^⚠ took over a stale build lock of \S+\n/m);
 });
+test('a refusal of the app\'s lease, before the apply runs, answers outcome \'nothing\': in its own words under full diagnostics, naming only the operation under safe ones', async () => {
+  const refusal = Object.assign(new Error('the build journal at /work/w/build-log.jsonl has a second hard link'), { code: 'build-workspace-unsafe' });
+  for (const diagnostics of ['full', 'safe']) {
+    const ports = applyPorts({ workspace: new Map() });
+    const files = { ...ports.files, appLease: () => { throw refusal; } };
+    const engine = nodeEngine.createEngine({ files, environment: ports.environment }, { profile: 'local', capabilities: ['files', 'environment'], services: SERVICES, diagnostics });
+    const envelope = await engine.run(request(planSpec()));
+    assert.equal(envelope.ok, false, diagnostics);
+    assert.equal(envelope.error.code, 'OPERATION_FAILED', diagnostics);
+    assert.equal(envelope.error.outcome, 'nothing', diagnostics);
+    assert.equal(envelope.error.message, diagnostics === 'full' ? refusal.message : 'operation \'app.build\' failed; it changed nothing');
+    assert.equal(ports.trace.filter(([name]) => name === 'environment.buildModelApp').length, 0, diagnostics);
+  }
+});

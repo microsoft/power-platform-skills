@@ -66,6 +66,8 @@ module.exports = {
   tokens: 'environment',
   services: [],
   conditionalServices: [],
+  // A refusal of the lease, before the apply runs, is answered as the run's failure with nothing changed (below).
+  uses: ['failure', 'safe'],
   // The changed-only fast path is decided by the profile beside the operation itself, as app.plan's is (contract/request-policy.js
   // OPERATION_VARIANTS): it reads the snapshot the workspace keeps, which a sandboxed engine does not have.
   variants: [{ id: 'app.build.changedOnly', when: 'changedOnly is true', applies: (input) => input.changedOnly === true }],
@@ -150,7 +152,7 @@ module.exports = {
       changedOnly: R.presence,
     }),
   }),
-  async run({ input, ports, copy, tokens }) {
+  async run({ input, ports, copy, tokens, failure, CODES, safe }) {
     const { env, workspaceDir, languageCode, changedOnly, acknowledgeQuarantined } = input;
     const spec = copy(input.spec);
     const given = copy(input.options);
@@ -205,12 +207,28 @@ module.exports = {
     // The lease's own warnings (a stale lock taken over, a release that failed) are the run's report lines, as the command line hands
     // its lease a writer to stderr.
     const warn = (m) => files.report(() => `⚠ ${m}\n`);
-    return ports.files.appLease({ workspaceDir, appUniqueName: appUniqueName(spec), warn }, (buildLease) => runApplyCommand(
-      { env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts: { ...opts, buildLease } },
-      // The run's tokens, when the host gave the engine a token source, sign every request of the apply, as app.plan's do: a host
-      // serving several callers signs each one's build as that caller, never as whoever the machine's own sign-in names.
-      { files, environment, ...(tokens ? { tokens } : {}) },
-    ));
+    // A refusal of the lease itself — the workspace checks the command line makes before its lease (a link at the workspace's name or at
+    // its journal's), or the app's lease held by another run — comes before the apply reads, signs in, sends or writes anything: it is
+    // answered so (outcome 'nothing'), in the refusal's own words and with it as the cause, as page.upload answers its lease's refusal. A
+    // throw once the apply has started is the dispatcher's, as before: whether it changed anything is not known. Under safe diagnostics the
+    // refusal's text (it may name the workspace's path) and the thrown value are not handed back, as the dispatcher's own safe answer names
+    // only the operation.
+    let entered = false;
+    try {
+      return await ports.files.appLease({ workspaceDir, appUniqueName: appUniqueName(spec), warn }, (buildLease) => {
+        entered = true;
+        return runApplyCommand(
+          { env, spec, languageCode, changedOnly, workspaceDir, acknowledgeQuarantined, opts: { ...opts, buildLease } },
+          // The run's tokens, when the host gave the engine a token source, sign every request of the apply, as app.plan's do: a host
+          // serving several callers signs each one's build as that caller, never as whoever the machine's own sign-in names.
+          { files, environment, ...(tokens ? { tokens } : {}) },
+        );
+      });
+    } catch (e) {
+      if (entered) throw e;
+      if (safe) return failure(CODES.OPERATION_FAILED, 'operation \'app.build\' failed; it changed nothing', { outcome: 'nothing' });
+      return failure(CODES.OPERATION_FAILED, String((e && e.message) || e), { outcome: 'nothing', cause: e });
+    }
   },
   BUILD_OPTIONS,
 };

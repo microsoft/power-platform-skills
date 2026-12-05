@@ -13,6 +13,7 @@ const { unansweredCreateOf } = require('../transport/unanswered-create.js');
 const { BuildHalt } = require('../transport/halt.js');
 const pushFacts = require('../support/push-facts.js');
 const { rateLimitedCreate } = require('../transport/answer-evidence.js');
+const { outcomeUnknown } = require('../transport/write-outcome.js');
 const { requirePorts } = require('../support/required-ports.js');
 
 // How the readers of a lost or unanswered create (here and host/ordinary-view-continuation.js) see an SDK that answers
@@ -52,7 +53,7 @@ const ownValue = (value, key) => {
 function sdkErrorOf(error, code, type) {
   if (code !== ADAPTER_CODE) return null;
   const facts = pushFacts.pushFactsOf(error);
-  if (!facts || facts.outcome !== 'unknown') return null;
+  if (!facts || !outcomeUnknown(facts)) return null;
   const named = ownValue(facts, 'type');
   if (typeof named === 'string' && named !== type) return null;
   const inner = ownValue(facts, 'error');

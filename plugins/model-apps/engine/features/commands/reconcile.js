@@ -48,6 +48,7 @@ const {
 
 const KIND = 'command';
 const { isManagedEntity, validateManagedCommands } = require('../../contract/command-reconcile.js');
+const { outcomeUnknown } = require('../../transport/write-outcome.js');
 // The inspection surface each bar is written to (the inspection `location` union of cds-maker-sdk.v2.d.ts: MainTab -> form 0,
 // HomeTab -> homeGrid 1, ContextualTab -> subGrid 2).
 const SURFACE_OF_BAR = { MainTab: 'form', HomeTab: 'homeGrid', ContextualTab: 'subGrid' };
@@ -449,7 +450,7 @@ async function applyCommandReconcile(plan, { sdk }, ctx = {}) {
       for (const o of updates) result.unknown.push({ key: o.key, code });
       return result;
     }
-    if (!pushed || pushed.outcome === 'unknown') {
+    if (!pushed || outcomeUnknown(pushed)) {
       for (const o of updates) result.unknown.push(withWriteReceipt({ key: o.key, code: (pushed && pushed.code) || 'WRITE_OUTCOME_UNKNOWN' }, pushed));
       return result;
     }
