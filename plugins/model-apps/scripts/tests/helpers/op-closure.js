@@ -30,10 +30,13 @@
 //   - A host factory (the SDK, the HTTP client, the page backend, the socket) is the host making a port: its call is recorded as host
 //     work, and the methods of what it returns are treated as handed.
 //   - A port maker (`portMakers`: the Node ports) is the host making a port too, and nothing more is excused for it. Its own call, and
-//     its own call to each adapter constructor it is listed as wrapping, are recorded apart (`made`); everything else that runs while
-//     it makes the port — another export, a module it loads, an accessor or callback its caller handed it — is counted as it would be
-//     without the maker, and what it returns is not touched: a call the operation then makes on the port that crosses an export is
-//     the operation's, however the port's members are defined (frozen or not, own or inherited, on a nested object).
+//     each call of an adapter constructor it is listed as wrapping that the MAKER'S OWN MODULE makes (the calling frame's file) while
+//     the maker runs, are recorded apart (`made`, or `madeInjected` when the maker itself runs inside injected work — a host factory's
+//     call — so its modules stay out of the operation's constants scan). The make window closes when the maker returns: a callback it
+//     queued, run later, is counted. Everything else that runs while it makes the port — another export, a module it loads, an
+//     accessor or callback its caller handed it, even one that calls the listed constructor — is counted as it would be without the
+//     maker, and what it returns is not touched: a call the operation then makes on the port that crosses an export is the
+//     operation's, however the port's members are defined (frozen or not, own or inherited, on a nested object).
 //
 // What is handed is NOT replaced by a Proxy: its methods are shadowed on the object itself, because a guard keyed by the object's
 // identity (a WeakSet of SDKs made for theme reads) must still recognise it, or the code would take another branch while measured.
@@ -550,16 +553,18 @@ const OPS_PROFILE = {
   // clock and url adapter makers that a host composition also calls directly. Making one is the host making a port wherever the
   // composition runs it — the door of the Node engine (engine-node-core.js composeNodeEngine), a binding the operation loads lazily
   // (sdk-teardown.js), the writer's `portsOf` hand-in (sdk-build.js nodeWriterPorts) — and only that is excused (createRecorder,
-  // `portMakers`): the maker's call, and its own call to the adapter constructor listed beside it. The composition is still counted;
-  // so is every export the operation then calls through a made port, and anything else that runs while a maker runs. A maker another
-  // maker calls (a key nodePorts makes) is made, not counted. Some makers load modules when made, and what they load is counted, as it
-  // was before the makers were named:
+  // `portMakers`): the maker's call, and the adapter constructor listed beside it when the maker's own module calls it before the
+  // maker returns. The composition is still counted; so is every export the operation then calls through a made port, anything else
+  // that runs while a maker runs (a caller's accessor or callback included, whatever it calls), and anything a maker queued that runs
+  // after it returned. A maker another maker calls (a key nodePorts makes) is made, not counted. Some makers load modules when made,
+  // and what they load is counted, as it was before the makers were named:
   //   - managedBindingsPort requires managed-bindings-store.js (and, the first time, its requires) and answers the store it made;
   //   - receiptsPort requires safe-fs.js and apply-snapshot-store.js for the helpers it keeps;
   //   - locksPort({ leaseHelpersNow: true }) calls state-locks.js loadLeaseHelpers, and nodePorts({ leaseHelpersNow: true }) calls
   //     ports/locks.js leaseHelpersNow, which calls it: neither is an adapter constructor, so both calls are counted;
   //   - nodePorts({ languageReads }) makes its `languages` key in the call, loading ports/languages.js the first time.
-  // architecture-engine-layers.test.js keeps this table and the files of scripts/host/node/ports/ in step, and each maker pure.
+  // architecture-engine-layers.test.js keeps this table and the files of scripts/host/node/ports/ in step, and each maker pure on every
+  // branch of its options; it names the modules each of the cases above may load.
   portMakers: {
     'scripts/host/node/clock.js': { createNodeClock: [] },
     'scripts/host/node/url.js': { createNodeUrl: [] },
