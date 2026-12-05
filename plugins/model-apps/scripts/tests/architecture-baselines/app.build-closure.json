@@ -15,6 +15,7 @@
     "scripts/host/build-root-leases.js",
     "scripts/host/build-root.js",
     "scripts/host/build-write-parts.js",
+    "scripts/host/build-writer/binding-groups.js",
     "scripts/host/cli-failure.js",
     "scripts/host/configuration-body-creates.js",
     "scripts/host/configuration-build.js",

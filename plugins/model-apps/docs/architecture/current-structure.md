@@ -10,33 +10,77 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 | Layer | Where | Modules | Lines |
 |---|---|---:|---:|
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 49 | ~8,200 |
-| Library | `scripts/lib/**` | 23 | ~2,400 |
+| Library (telemetry and the paths kept for released commands) | `scripts/lib/**` | 23 | ~2,400 |
+| Node host (the engine's Node adapters and bindings) | `scripts/host/**` | 237 | ~22,500 |
 | Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 694 | ~171,000 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 3 | n/a |
 
 The largest entry script has ~500 lines and the median one ~130: much of the
-orchestration still lives in entry scripts rather than in the library.
+orchestration still lives in entry scripts rather than in the engine.
 
-## Library by responsibility
+## Library and Node host by folder
 
-| Responsibility | Modules | Lines |
+| Folder | Modules | Lines |
 |---|---:|---:|
-| App Spec contract: validate, lint, shape, input checks | 0 | ~0 |
-| Intent compile and pure layout rules | 0 | ~0 |
-| Build orchestration and data model | 0 | ~0 |
-| Declared and managed reconcile, stable creates | 0 | ~0 |
-| Verify, download, teardown and read-only operations | 0 | ~0 |
-| Transport: HTTP, retry, throttling, auth, compiler | 0 | ~0 |
-| Local state: workspace records, leases, file safety | 0 | ~0 |
-| Generative page backend and page analysis | 0 | ~0 |
-| Previews and document rendering | 0 | ~0 |
-| CLI, process and host plumbing | 0 | ~0 |
-| Telemetry (scripts/lib/telemetry/, a copy of the repository's shared library plus routing) | 19 | ~2,300 |
+| `scripts/host/` | 186 | ~16,900 |
+| `scripts/host/build-writer/` | 4 | ~60 |
+| `scripts/host/node/` | 32 | ~5,300 |
+| `scripts/host/node/ports/` | 15 | ~290 |
+| `scripts/lib/telemetry/` | 19 | ~2,300 |
 | Kept for released commands and references (re-exports, no logic; helpers/released-paths.js) | 4 | ~50 |
 
-Buckets are assigned by module name in the generator; a module that matches none is listed as not yet
-classified.
+The folder decides the row, so no module is left unclassified; a file kept at a released path is counted on its own row.
+
+### Shared with pcf
+
+The pcf plugin carries copies of these files; `scripts/validate-plugin-copies.js` at the repository root holds each copy to
+its source, so a change here is copied there in the same change.
+
+- `engine/context/mark-join.js`
+- `engine/context/request-scope.js`
+- `engine/contract/cli-failure.js`
+- `engine/contract/dataverse-origin.js`
+- `engine/contract/interaction-mode.js`
+- `engine/contract/nearest-name.js`
+- `engine/contract/odata.js`
+- `engine/contract/output-redaction.js`
+- `engine/contract/token-bytes.js`
+- `engine/contract/token-spellings.js`
+- `engine/contract/utf8-stream.js`
+- `engine/features/pages/source-literals.js`
+- `engine/ports/shape.js`
+- `engine/ports/url.js`
+- `engine/support/base64.js`
+- `engine/support/bytes.js`
+- `engine/support/errors.js`
+- `engine/support/required-ports.js`
+- `engine/support/token-scrub.js`
+- `engine/support/url-facts.js`
+- `engine/support/utf8.js`
+- `engine/transport/answer-evidence.js`
+- `engine/transport/http-client.js`
+- `engine/transport/send-hooks.js`
+- `engine/transport/stored-text-scrub.js`
+- `scripts/check-auth.js`
+- `scripts/host/cli-failure.js`
+- `scripts/host/contract-host.js`
+- `scripts/host/dataverse-auth.js`
+- `scripts/host/dataverse-origin.js`
+- `scripts/host/interaction-mode.js`
+- `scripts/host/output-redaction.js`
+- `scripts/host/process-runner.js`
+- `scripts/host/sdk-http-client.js`
+- `scripts/lib/telemetry/ikey.json`
+- `scripts/lib/telemetry/skill-completed.js`
+- `scripts/resolve-interaction-mode.js`
+- `scripts/tests/helpers/az-guard.js`
+- `scripts/tests/helpers/capability-ledger.js`
+- `scripts/tests/helpers/flag-probe-preload.js`
+- `scripts/tests/helpers/node-test-suite.js`
+- `scripts/vendor/.gitattributes`
+- `scripts/vendor/cds-maker-sdk.provenance.json`
+- `scripts/vendor/cds-maker-sdk.v2.core.cjs`
 
 ## Engine by folder
 
