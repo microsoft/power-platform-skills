@@ -10,8 +10,8 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
 const RELEASED = {
-  // Kept at the paths released versions told makers to run or read (helpers/released-paths.js). Released, Node saw only
-  // NO_VALUE_OPS and lintAppSpec in spec-lint.js; the kept file writes KNOWN_FILTER_OPS out too.
+  // Kept at the paths released versions told makers to run or read (helpers/released-paths.js). Each kept file IS its module's export
+  // object (`module.exports = require(...)`), so require() gives these keys; an ES module sees what Node reads through that re-export (LEXED).
   'scripts/lib/feature-flags.js': ['FLAGS', 'FLAGS_PATH', 'KNOWN_FLAGS', 'dataverseOperationsDisabledMessage', 'describe', 'envVarName', 'exitIfDataverseOperationsDisabled',
     'isDataverseOperationsEnabled', 'isEnabled', 'parseBool', 'validateFlags'],
   'scripts/lib/supported-dependencies.js': ['DEFAULT_DEV_KEYS', 'DEFAULT_RUNTIME_KEYS', 'DEV_DEPENDENCIES', 'FEATURE_DEV_KEYS', 'FEATURE_RUNTIME_KEYS', 'RUNTIME_DEPENDENCIES',
@@ -155,6 +155,9 @@ const RELEASED = {
 // Where the released module's export literal stops Node's CommonJS export detection part-way (a `name: (args) => ...` entry ends
 // it), an ES-module importer found only the names before that entry as named exports; it still finds exactly those.
 const LEXED = {
+  // Released, Node saw only these two in spec-lint.js (a computed `name: Object.freeze(...)` entry stops Node's reader after NO_VALUE_OPS); the engine module it
+  // re-exports reads the same, so an ES-module importer of the kept path finds exactly the released names.
+  'scripts/lib/spec-lint.js': ['NO_VALUE_OPS', 'lintAppSpec'],
   'scripts/host/configuration-protected.js': [
     'API_EDIT_MESSAGE', 'EDIT_CODE', 'OPT_IN_CODE', 'RULE_EDIT_MESSAGE', 'configurationIdentityOf', 'editVerdict', 'optInObligations', 'pendingSweep',
     'preflightProtectedConfiguration',

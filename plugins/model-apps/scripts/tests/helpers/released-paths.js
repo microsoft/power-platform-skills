@@ -1,9 +1,11 @@
 'use strict';
 // The files kept at a path that a RELEASED version of the plugin told makers and agents to run or read, after the module itself moved.
 // A session that read a released skill, agent or reference — or an automation written from a released README — still uses those paths
-// once the plugin updates under it, so each stays where it was, as a file with no logic of its own over the one implementation. They are
-// neither library modules nor bindings: the structure map (architecture-map.js) shows them in a row of their own, and released-paths.test.js
-// fails when a listed file is missing, requires anything but its module, or grows any code beyond re-exporting it.
+// once the plugin updates under it, so each stays where it was, as a file whose whole code is `module.exports = require(<its module>)`:
+// it IS the module's export object, not a copy, so a member a released caller replaces through the old path is the member the plugin's
+// own code (which requires the module) sees. They are neither library modules nor bindings: the structure map (architecture-map.js) shows
+// them in a row of their own, and released-paths.test.js fails when a listed file is missing, requires anything but its module, or grows
+// any code beyond forwarding it.
 //
 // This is the one list. Each entry says where the released plugin names the path and whether it is run or read. Remove an entry only when no
 // supported release names its path any more.
@@ -46,8 +48,8 @@ const KEPT_FOR_RELEASED = Object.freeze([
 const KEPT_PATHS = new Set(KEPT_FOR_RELEASED.map((k) => k.path));
 
 // A kept file's whole code, once comments, a `#!` line and white space are taken out, is exactly
-//   'usestrict';const{a,b,}=require('<its module>');module.exports={a,b,};
-// with the same names on both sides. Anything else — a second require, a computed export, a spread, a function — is logic.
+//   'usestrict';module.exports=require('<its module>');
+// Anything else — a second require, a copied or spread export object, a function — is logic, or a second export object.
 // Comments are stripped by a plain scan that skips strings, because a kept file's strings are only its 'use strict' and its require.
 function stripComments(text) {
   let out = '';
@@ -69,7 +71,7 @@ function stripComments(text) {
 }
 
 // White space is removed before matching, so the directive reads 'usestrict' here.
-const THIN = /^(?:'usestrict';)?const\{([A-Za-z_$][\w$]*(?:,[A-Za-z_$][\w$]*)*),?\}=require\('([^']+)'\);module\.exports=\{([A-Za-z_$][\w$]*(?:,[A-Za-z_$][\w$]*)*),?\};$/;
+const THIN = /^(?:'usestrict';)?module\.exports=require\('([^']+)'\);$/;
 
 /** What is wrong with the kept files under `pluginRoot`: one line per problem, [] when every listed file is there and thin. */
 function keptFindings(pluginRoot, list = KEPT_FOR_RELEASED) {
@@ -81,9 +83,8 @@ function keptFindings(pluginRoot, list = KEPT_FOR_RELEASED) {
     if (!fs.existsSync(target)) { findings.push(`${k.path}: its module ${k.module} is missing`); continue; }
     const code = stripComments(fs.readFileSync(abs, 'utf8').replace(/^#![^\n]*/, '')).replace(/\s+/g, '');
     const m = THIN.exec(code);
-    if (!m) { findings.push(`${k.path}: holds code beyond re-exporting ${k.module}`); continue; }
-    if (path.resolve(path.dirname(abs), m[2]) !== target) findings.push(`${k.path}: requires ${m[2]}, not ${k.module}`);
-    if (m[1] !== m[3]) findings.push(`${k.path}: exports other names than it takes from ${k.module}`);
+    if (!m) { findings.push(`${k.path}: holds code beyond forwarding ${k.module}`); continue; }
+    if (path.resolve(path.dirname(abs), m[1]) !== target) findings.push(`${k.path}: requires ${m[1]}, not ${k.module}`);
   }
   return findings;
 }
