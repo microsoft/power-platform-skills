@@ -726,7 +726,7 @@ const ENGINE_GRAPH_RULES = Object.freeze({
     why: 'generative page source analysis and the module that evaluates the compiler script: pure helpers over support, used where pages are a feature',
   },
   compat: {
-    requires: ['compat', 'context', 'contract'],
+    requires: ['compat', 'contract'],
     requiredBy: ['transport'],
     why: 'the push outcome adapter (push-result.js) the SDK facade (transport/sdk-facade.js) reads each push result through, until typed outcomes replace it, and the typed-outcome mark it sets on each SDK the facade makes (contract/typed-outcomes.js, pure), whose home is the contract so the layers below the facade read it',
   },

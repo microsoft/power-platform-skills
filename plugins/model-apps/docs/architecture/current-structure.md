@@ -66,13 +66,13 @@ classified.
 | `engine/managed/` | 4 | 52 | ~16,200 |
 | `engine/gates/` | 3 | 40 | ~9,700 |
 | `engine/state/` | 3 | 14 | ~2,500 |
-| `engine/transport/` | 2 | 31 | ~6,800 |
+| `engine/transport/` | 2 | 33 | ~7,600 |
 | `engine/context/` | 1 | 9 | ~1,600 |
 | `engine/codec/` | 0 | 5 | ~1,500 |
 | `engine/contract/` | 0 | 96 | ~16,500 |
 | `engine/ports/` | 0 | 29 | ~4,900 |
 | `engine/support/` | 0 | 44 | ~4,200 |
-| `engine/compat/` | side | 4 | ~1,500 |
+| `engine/compat/` | side | 2 | ~740 |
 | `engine/pages/` | side | 2 | ~70 |
 | `engine/profiles/` | side | 1 | ~20 |
 
@@ -84,7 +84,7 @@ folder (see guardrails.md).
 `scripts/vendor/cds-maker-sdk.v2.core.cjs` is the headless maker SDK's hosted core, which requires no module, and
 `scripts/vendor/cds-maker-sdk.v2.node.cjs` its Node adapters (the file-system workspace store and the compiler loader; see
 `scripts/vendor/PROVENANCE.v2.json`). Both are reached only through `scripts/host/sdk-bundle.js`, which gives them the v1 call shape
-the scripts still use (`engine/compat/sdk-v1-over-v2.js`). The adapters require Node's `fs`, so every module that reaches the SDK
+the scripts still use (`engine/transport/sdk-facade.js`). The adapters require Node's `fs`, so every module that reaches the SDK
 can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeScript compiler, loaded only through
 `scripts/host/typescript-compiler.js`.
 

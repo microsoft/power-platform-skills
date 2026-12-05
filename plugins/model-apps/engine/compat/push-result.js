@@ -82,7 +82,7 @@ const {
 } = require('./push-result-reading.js');
 
 // The refusals the host's own client makes of a write before it hands it to the transport, so they never leave the process:
-// GATE_SCOPE_REFUSED, the compat facade's refusal of a call whose gate scope has closed (sdk-v1-over-v2.js gateRefusal), and
+// GATE_SCOPE_REFUSED, the compat facade's refusal of a call whose gate scope has closed (transport/sdk-facade.js gateRefusal), and
 // APP_HEADER_NOT_PLAIN_TEXT, the app header guard's refusal of a text that is not plain (engine/transport/app-header-writes.js).
 const REFUSED_BEFORE_SEND = new Set(['GATE_SCOPE_REFUSED', 'APP_HEADER_NOT_PLAIN_TEXT']);
 
@@ -91,7 +91,7 @@ const answersTypedOutcomes = (v2) => (isObject(v2) || typeof v2 === 'function') 
 
 // The one capability a caller reads to know that a compat SDK's remote deletes are GUARDED, and the same mark read for what it also says:
 // the SDK answers typed push outcomes. Its home is the contract (engine/contract/typed-outcomes.js), so a module below this facade reads
-// it without requiring the facade; these are that module's own objects, so the mark the facade sets (sdk-v1-over-v2.js) is the one every
+// it without requiring the facade; these are that module's own objects, so the mark the facade sets (transport/sdk-facade.js) is the one every
 // caller reads, whichever path it names.
 const { GUARDED_DELETES, markGuardedDeletes, guardedDeletesOf, typedOutcomesOf } = require('../contract/typed-outcomes.js');
 

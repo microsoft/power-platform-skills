@@ -1,12 +1,12 @@
 'use strict';
-// A v1-SHAPED SDK OVER THE v2 SDK — the bounded compatibility entry of the SDK uptake.
+// A v1-SHAPED SDK OVER THE v2 SDK — the engine's SDK facade, the one call shape every engine caller uses.
 //
-// The vendored SDK's v1 facade, `createMakerSdk(options)`, was one object: every method on it, a solution header applied to every
+// The retired v1 SDK's facade, `createMakerSdk(options)`, was one object: every method on it, a solution header applied to every
 // write, a default label language of 1033, and a private `dataverse` client the plugin reads through. The SDK's v2 splits that into
 // a connection (`createDataverseConnection`), solution VIEWS of it (`withSolution`), ten API families (`create<Family>Api`) and an
 // authoring session (`createAuthoringSession`) that owns the workspace and must be disposed. This module rebuilds the v1 call shape
-// over those pieces, so the plugin can take a v2 bundle WITHOUT changing what reaches Dataverse, and then move each feature to the
-// v2 families natively, one at a time, before this file is deleted.
+// over those pieces, so the plugin took the v2 bundle WITHOUT changing what reaches Dataverse; the v1 bundle is no longer vendored,
+// and the features move to the v2 families natively, one at a time.
 //
 // What it is NOT: a full v1. The v1 facade's private members (executePrepared, prepareArtifactUnlocked, withArtifactLock,
 // schemaWrite) are not exposed or faked: the plugin's callers now use the session's public prepared push (preparePush,

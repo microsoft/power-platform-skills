@@ -106,7 +106,7 @@ const ENTRIES = Object.freeze({
   gates: 'gates/gate-run.js',
   effect: 'context/workflow-effect-gate.js',
   transport: 'transport/http-client.js',
-  compat: 'compat/sdk-v1-over-v2.js',
+  compat: 'transport/sdk-facade.js',
 });
 const ENTRY = 'gate-pairs-entry.js';
 const BUNDLE_FILE = 'gate-pairs-explicit.bundle.js';

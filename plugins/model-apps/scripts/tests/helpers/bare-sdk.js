@@ -39,7 +39,7 @@ const REQUEST_PORT = 'engine/transport/request-port.js';
 const SHAPED = 'scripts/lib/sdk-bundle.bare.js';
 const SHAPED_SDK = `
 var v2 = require('../vendor/cds-maker-sdk.v2.core.cjs');
-var compat = require('../../engine/compat/sdk-v1-over-v2.js');
+var compat = require('../../engine/transport/sdk-facade.js');
 var parseUrl = function (text) { return new URL(text); };
 module.exports = Object.assign({}, v2, { createMakerSdk: compat.createCompatMakerSdkFactory(v2, { parseUrl: parseUrl }) });
 `;

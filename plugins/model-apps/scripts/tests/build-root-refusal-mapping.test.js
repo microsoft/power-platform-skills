@@ -134,7 +134,7 @@ test('a raw call the root refuses is typed at the raw closed-view door too — n
   try {
     const err = await failure(at.leaked.dataverse.post('/contoso_things', {}));
     assert.equal(at.server.seen.length, 0);
-    assert.deepEqual(at.calls, [], 'the raw closed-view door (sdk-v1-over-v2.js gatedMembers) refuses before it calls the client at all');
+    assert.deepEqual(at.calls, [], 'the raw closed-view door (transport/sdk-facade.js gatedMembers) refuses before it calls the client at all');
     assert.ok(err instanceof bundle.SdkError);
     assert.equal(err.code, 'GATE_SCOPE_REFUSED');
     assert.equal(err.message, 'a POST was not sent: its scope is closed');

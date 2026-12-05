@@ -7,7 +7,7 @@
 // (helpers/strict-sdk-realms.js); read that file's header for what they prove and what not.
 //
 // What is composed, all in the engine realm, each from its own bundle: the memory storage port (transport/memory-storage-port.js),
-// the session decorator (transport/sdk-session.js) over the compatibility entry (compat/sdk-v1-over-v2.js) over the core, a cancel
+// the session decorator (transport/sdk-session.js) over the compatibility entry (transport/sdk-facade.js) over the core, a cancel
 // source (ports/cancel.js), a clock whose sleeps end only when cancelled — time does not pass here, so a wait on the paths driven
 // ends because what it waits on settled or its session closed — the run transport and the root. The operation (`use`) is
 // engine-realm code too (the driver below, evaluated from its source text), so nothing of Node reaches the root except through

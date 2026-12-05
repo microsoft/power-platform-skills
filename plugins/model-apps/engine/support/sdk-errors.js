@@ -1,6 +1,6 @@
 'use strict';
 // The SDK's typed error as the `sdkErrors` port (engine/ports/sdk-errors.js), over the SDK core the HOST loads: the way
-// compat/sdk-v1-over-v2.js takes the v2 module and engine/create-with-profile.js its `sdk` — handed in, never required.
+// transport/sdk-facade.js takes the v2 module and engine/create-with-profile.js its `sdk` — handed in, never required.
 //
 //   sdkErrorsOf(loadCore)   `loadCore()` answers the SDK core: an object (or a function with properties) whose `SdkError` is the class
 //
