@@ -202,7 +202,7 @@ test('the scan for gone plugin paths finds a joined path, a helper\'s literal ca
     "const PLUGIN = path.join(__dirname, '..', '..', '..', '..', 'plugins', 'model-apps');",
     'const pluginFile = (...parts) => path.join(PLUGIN, ...parts);',
     "function pluginEngine(rel) { return require(path.join(PLUGIN, 'engine', ...rel.split('/'))); }",
-    "const { lintAppSpec } = pluginLib('spec-lint.js');",
+    "const { normalizeSpecShape } = pluginLib('spec-shape.js');",
     "const { parseUrl } = pluginLib('contract-host.js');",
     "const gone = require(path.join(PLUGIN, 'scripts', 'lib', 'nearest-name.js'));",
     "pluginFile('scripts', 'tests', 'helpers', 'no-such-helper.js');",
@@ -212,7 +212,7 @@ test('the scan for gone plugin paths finds a joined path, a helper\'s literal ca
   assert.deepEqual(danglingPluginPaths(at, src), [
     `${at}:10 names ${GONE_LIB}/form-order.js`,
     `${at}:7 joins ${GONE_LIB}/nearest-name.js`,
-    `${at}:5 joins ${GONE_LIB}/spec-lint.js`,
+    `${at}:5 joins ${GONE_LIB}/spec-shape.js`,
     `${at}:8 joins plugins/model-apps/scripts/tests/helpers/no-such-helper.js`,
     `${at}:9 joins plugins/model-apps/engine/contract/spec-lints.js`,
   ]);

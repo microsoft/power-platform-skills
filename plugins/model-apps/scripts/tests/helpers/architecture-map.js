@@ -17,6 +17,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const arch = require('./architecture');
+const { KEPT_PATHS } = require('./released-paths.js');
 
 const DOC = path.join(arch.PLUGIN_ROOT, 'docs', 'architecture', 'current-structure.md');
 const SDK = 'scripts/vendor/cds-maker-sdk.v2.core.cjs';
@@ -34,6 +35,9 @@ const BUCKETS = [
   ['CLI, process and host plumbing', /^(cli-failure|contract-host|output-redaction|process-runner|interaction-mode|feature-flags|detect-browser|modelapps-hook-utils|utf8-stream)\.js$/],
 ];
 const TELEMETRY = 'Telemetry (scripts/lib/telemetry/, a copy of the repository\'s shared library plus routing)';
+// A file kept at a path a released version told makers to run or read (released-paths.js) is a re-export with no logic, so it is
+// counted on its own row rather than in the bucket its name would match, and never as unclassified.
+const KEPT = 'Kept for released commands and references (re-exports, no logic; helpers/released-paths.js)';
 const UNCLASSIFIED = 'Not yet classified';
 
 // Where state lives on disk. Each row names the module that owns it and a literal that module must still
@@ -75,11 +79,11 @@ function measureStructure(root = arch.PLUGIN_ROOT) {
   const entries = fs.readdirSync(entryDir).filter((f) => f.endsWith('.js')).map((f) => path.join(entryDir, f));
   const entryLines = entries.map(lineCount).sort((a, b) => b - a);
 
-  const buckets = new Map([...BUCKETS.map(([name]) => [name, { modules: 0, lines: 0 }]), [TELEMETRY, { modules: 0, lines: 0 }], [UNCLASSIFIED, { modules: 0, lines: 0, names: [] }]]);
+  const buckets = new Map([...BUCKETS.map(([name]) => [name, { modules: 0, lines: 0 }]), [TELEMETRY, { modules: 0, lines: 0 }], [KEPT, { modules: 0, lines: 0 }], [UNCLASSIFIED, { modules: 0, lines: 0, names: [] }]]);
   for (const abs of arch.listSources(path.join(root, 'scripts', 'lib'))) {
     const key = rel(abs);
     const base = path.basename(abs);
-    const hit = key.startsWith('scripts/lib/telemetry/') ? [TELEMETRY] : BUCKETS.find(([, re]) => re.test(base)) || [UNCLASSIFIED];
+    const hit = key.startsWith('scripts/lib/telemetry/') ? [TELEMETRY] : KEPT_PATHS.has(key) ? [KEPT] : BUCKETS.find(([, re]) => re.test(base)) || [UNCLASSIFIED];
     const b = buckets.get(hit[0]);
     b.modules++;
     b.lines += lineCount(abs);

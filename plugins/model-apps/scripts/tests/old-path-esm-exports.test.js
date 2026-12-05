@@ -10,6 +10,15 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
 const RELEASED = {
+  // Kept at the paths released versions told makers to run or read (helpers/released-paths.js). Released, Node saw only
+  // NO_VALUE_OPS and lintAppSpec in spec-lint.js; the kept file writes KNOWN_FILTER_OPS out too.
+  'scripts/lib/feature-flags.js': ['FLAGS', 'FLAGS_PATH', 'KNOWN_FLAGS', 'dataverseOperationsDisabledMessage', 'describe', 'envVarName', 'exitIfDataverseOperationsDisabled',
+    'isDataverseOperationsEnabled', 'isEnabled', 'parseBool', 'validateFlags'],
+  'scripts/lib/supported-dependencies.js': ['DEFAULT_DEV_KEYS', 'DEFAULT_RUNTIME_KEYS', 'DEV_DEPENDENCIES', 'FEATURE_DEV_KEYS', 'FEATURE_RUNTIME_KEYS', 'RUNTIME_DEPENDENCIES',
+    'buildDependencyMap', 'buildDevDependencyMap'],
+  'scripts/lib/spec-lint.js': ['KNOWN_FILTER_OPS', 'NO_VALUE_OPS', 'lintAppSpec'],
+  'scripts/lib/dataverse-operations.js': ['AUTHORING_CODES', 'CATALOGUE_VERSION', 'REVIEWED_OPERATION_NAMES', 'getDataverseOperationCatalogue', 'getReviewedDataverseOperation',
+    'toActionBinding', 'validateReviewedDataverseBinding'],
   'scripts/host/sdk-teardown.js': ['KIND_HANDLERS', 'deleteStep', 'odataStr', 'planTeardown', 'runTeardown', 'teardownHandlers'],
   'scripts/host/data-fix-runner.js': ['DataFixRunnerError', 'MAX_ROWS', 'OPERATIONS_DIR', 'OPERATION_SUCCESS', 'applyApprovedPlan', 'approvePlan', 'canonical', 'checkRequest', 'planDataFix', 'readIdentity', 'resumeRemaining', 'revertApplied'],
   'scripts/host/translation-labels.js': ['CAPTION_COLUMN', 'LABELS_SHEET', 'WORKBOOK_ENTRY', 'isTranslationExport', 'parseTranslationWorkbook', 'readTranslationLabels', 'settleCaption'],
