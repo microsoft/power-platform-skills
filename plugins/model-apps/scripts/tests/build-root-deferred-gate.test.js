@@ -17,7 +17,7 @@ const { createWorkflowEffectKit } = require('../../engine/context/workflow-effec
 const { canonicalJson } = require('../../engine/contract/canonical.js');
 const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
 const { dataverseOrigin } = require('../lib/dataverse-origin.js');
-const { createDeferredWorkflowGate } = require('../lib/deferred-workflow-gate.js');
+const { createDeferredWorkflowGate } = require('../host/deferred-workflow-gate.js');
 const { runWithWorkflowEffect } = require('../host/workflow-effect-context.js');
 const S = require('./helpers/request-scope-scenarios.js');
 

@@ -247,7 +247,7 @@ function fixRun(config, underPlatform = () => false) {
 const BOUNDARY_MODULES = Object.freeze({
   barrier: 'scripts/host/publication-barrier.js',
   contract: 'scripts/host/managed-feature-contract.js',
-  workflowGate: 'scripts/lib/deferred-workflow-gate.js',
+  workflowGate: 'scripts/host/deferred-workflow-gate.js',
   createGate: 'scripts/host/managed-create-transport.js',
 });
 // A value as an event carries it: Sets and Maps as arrays, functions by their kind, depth-limited.

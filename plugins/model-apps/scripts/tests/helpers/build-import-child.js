@@ -9,7 +9,7 @@ const asyncHooks = require('node:async_hooks');
 
 const constructors = {
   'scripts/host/publication-barrier.js': ['createPublicationBarrier'],
-  'scripts/lib/deferred-workflow-gate.js': ['createDeferredWorkflowGate'],
+  'scripts/host/deferred-workflow-gate.js': ['createDeferredWorkflowGate'],
   'scripts/host/workflow-effect-context.js': ['createWorkflowEffectGate', 'createRunWorkflowEffectGate'],
   'scripts/host/managed-create-transport.js': ['createDeferredManagedCreateGate', 'composeWriteGates'],
   'scripts/host/managed-feature-contract.js': ['createAttemptSendObserver'],

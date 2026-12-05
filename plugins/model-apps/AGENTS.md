@@ -3492,7 +3492,7 @@ charts phases. A spec that uses none of them takes the legacy paths unchanged. W
   `managed-adoption-required`); one changed outside the spec is `rule-drift` and needs the same complete
   re-adoption. Every workflow write runs inside its persisted effect, so the build's HTTP client screens each
   request with the store's workflow effect gate: the client is made before the store opens, so it takes a
-  stand-in (`lib/deferred-workflow-gate.js`) that the build binds to its store when the spec declares a rule
+  stand-in (`host/deferred-workflow-gate.js`) that the build binds to its store when the spec declares a rule
   or the store already holds a workflow effect; a declared rule whose client gate is not bound to that store
   stops before any request (`workflow-state-path-unavailable`). An environment that cannot host rules skips
   every declared rule with zero writes and the same one warning as the legacy path, except after a declared
