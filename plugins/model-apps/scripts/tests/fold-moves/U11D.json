@@ -7,6 +7,10 @@
     [
       "scripts/lib/deferred-workflow-gate.js",
       "scripts/host/deferred-workflow-gate.js"
+    ],
+    [
+      "scripts/lib/prepare-genpage.js",
+      "scripts/host/prepare-genpage.js"
     ]
   ],
   "splits": {

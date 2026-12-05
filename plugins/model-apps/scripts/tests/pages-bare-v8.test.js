@@ -23,7 +23,7 @@ const { committedPages } = require('./helpers/page-corpus.js');
 const live = require('./helpers/live-shaped-pages.js');
 const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
 
-const ROOTS = ['scripts/lib/prepare-genpage.js', 'scripts/host/page-structure.js', 'engine/features/pages/griffel-styles.js', 'scripts/host/pageref-resolver.js',
+const ROOTS = ['scripts/host/prepare-genpage.js', 'scripts/host/page-structure.js', 'engine/features/pages/griffel-styles.js', 'scripts/host/pageref-resolver.js',
   'scripts/host/page-scroll.js', 'engine/support/page-nesting.js', 'engine/support/sha256.js', 'engine/pages/typescript-script.js'];
 // Two modules on the path kept OUT of the realm: the vendored compiler's loader, which is Node-only, and engine/support/hash.js — no longer
 // Node-only, but the realm hands its hash in as a port (engine/support/sha256.js), so a path that reached the module instead of the port would be
@@ -42,7 +42,7 @@ function checkPage(req, ts, hash, inputJson) {
       return { error: { name: error && error.name, code: error && error.code, message: String(error && error.message) } };
     }
   };
-  const { prepareGenpage } = req('scripts/lib/prepare-genpage.js');
+  const { prepareGenpage } = req('scripts/host/prepare-genpage.js');
   const { pageStructure } = req('scripts/host/page-structure.js');
   const { griffelStyleProblems } = req('engine/features/pages/griffel-styles.js');
   const nav = req('scripts/host/pageref-resolver.js');
@@ -125,7 +125,7 @@ test('every page is checked and prepared in a bare V8 realm with the answer Node
     timing.bare.push(performance.now() - start);
     if (fromNode !== fromBare) differ.push(page.id);
     // The old Node path, nothing injected (the vendored compiler, Node's crypto): the same answer, but for saying which compiler it used.
-    const { prepareGenpage } = nodeReq('scripts/lib/prepare-genpage.js');
+    const { prepareGenpage } = nodeReq('scripts/host/prepare-genpage.js');
     const prepared = JSON.parse(fromNode).prepare;
     const input = JSON.parse(page.json);
     const plain = { source: input.source, name: input.name, config: { dataSources: ['account'] }, navigation: { targetKeys: ['next'] }, ...(input.runtimeTypes !== undefined ? { runtimeTypes: input.runtimeTypes } : {}) };

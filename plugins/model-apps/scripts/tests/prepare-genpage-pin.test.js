@@ -11,7 +11,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const prepareModule = require('../lib/prepare-genpage.js');
+const prepareModule = require('../host/prepare-genpage.js');
 const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
 const { sha256Hex } = require('../../engine/support/sha256.js');
 

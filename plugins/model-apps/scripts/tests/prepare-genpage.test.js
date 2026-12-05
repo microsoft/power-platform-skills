@@ -9,7 +9,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { prepareGenpage } = require('../lib/prepare-genpage.js');
+const { prepareGenpage } = require('../host/prepare-genpage.js');
 const { pageStructure } = require('../host/page-structure.js');
 const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
 const { makeGenpageSdk } = require('../host/genpage-sdk.js');
@@ -120,7 +120,7 @@ test('prepare with a caller\'s compiler needs no file system: nothing it loads o
     const asked = [];
     const load = Module._load;
     Module._load = function (request, parent, isMain) { asked.push(request); return load.apply(this, arguments); };
-    const { prepareGenpage } = require(${JSON.stringify(path.join(lib, 'prepare-genpage.js'))});
+    const { prepareGenpage } = require(${JSON.stringify(path.join(lib, '..', 'host', 'prepare-genpage.js'))});
     const page = ${JSON.stringify(GUESSED)};
     const injected = prepareGenpage({ source: page, config: { dataSources: 'account' } }, { typescript: ts });
     const withInjected = asked.splice(0);

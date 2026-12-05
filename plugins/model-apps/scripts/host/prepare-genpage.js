@@ -19,7 +19,7 @@
 // not exist yet. A page that names tables without supplied types is prepared with a warning that its use of them was not checked here (the write reads them).
 // The compiled output is not produced: the SDK compiles with its own options at write time, so a compiled hash from here would be a second definition of it.
 const { genpageError, contentFieldsOf, contentFingerprint, isPlainJson } = require('../../engine/features/pages/content.js');
-const { pageStructure } = require('../host/page-structure.js');
+const { pageStructure } = require('./page-structure.js');
 const { PAGE_NESTING_TOO_DEEP, PAGE_NESTING_MESSAGE, isStackOverflow } = require('../../engine/support/page-nesting.js');
 const { resolveTypescriptProvider } = require('../../engine/features/pages/typescript-provider.js');
 const { stableStringify } = require('../../engine/contract/phase-diff.js');
@@ -135,7 +135,7 @@ function prepareGenpage(input, deps = {}) {
   let ts = injected;
   if (!ts) {
     try {
-      ts = require('../host/typescript-compiler.js').loadVendoredTypeScript();
+      ts = require('./typescript-compiler.js').loadVendoredTypeScript();
     } catch (error) {
       add('error', 'PAGE_COMPILER_UNAVAILABLE', `the TypeScript compiler could not be loaded, so the page could not be checked: ${error && error.message ? error.message : error}`);
       ts = null;
