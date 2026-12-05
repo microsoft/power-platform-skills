@@ -395,7 +395,7 @@ for (const [route, setup] of PROOF_ROUTES) {
 // plus that owner's current app: six reads replace one name lookup, net +5. The plugin's published/saved
 // navigation proof and every write stay unchanged. A refused saved-layer proof still stops before the
 // SDK delete and gains no reads. Pin all three sequences, not just a larger request ceiling.
-// The v2 SDK keeps a table's EntitySetName for one public call; the engine keeps it for the run, so each table's set name is read once.
+// The SDK keeps a table's EntitySetName for one public call; the engine keeps it for the run, so each table's set name is read once.
 const requestLog = (org) => org.requests.map((r) => (r.operations ? `${r.method} ${r.path} [${r.operations.map((op) => `${op.method} ${op.path}`).join(', ')}]` : `${r.method} ${r.path}`));
 const REFUSED_SAVED_LAYER = (req) => (req.method === 'GET' && req.path.startsWith('/sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple')
   ? json(503, { error: { message: 'Offline refusal' } }) : null);

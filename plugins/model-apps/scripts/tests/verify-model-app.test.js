@@ -2119,7 +2119,7 @@ test('readerFor REAL BUNDLE: the tiles of a published dashboard are read for a u
 // run — the run's own when it is given — while each read still gets a fresh SDK in its own throwaway workspace.
 test('isolatedReaderFor shares one HTTP client across reads, each with a fresh SDK', async () => {
   const { isolatedReaderFor } = require('../verify-model-app.js');
-  // Every verb a real HttpClient has: the v2 SDK refuses, when it is made, a client without get, post, patch and delete.
+  // Every verb a real HttpClient has: the SDK refuses, when it is made, a client without get, post, patch and delete.
   const never = async () => { throw new Error('no request is made'); };
   const client = { request: never, get: never, post: never, patch: never, delete: never };
   let made = 0;

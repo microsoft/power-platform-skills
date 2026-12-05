@@ -166,7 +166,7 @@ function answerOf(error) {
   if (embedded) return embedded.answer;
   let message = messageOf(error);
   if (isConnectionError(error) && typeof error.url === 'string' && Number.isInteger(error.statusCode)) {
-    // The v2 SDK keeps a transport's own text out of the message — it can quote request details — and puts it, with the same lead,
+    // The SDK keeps a transport's own text out of the message — it can quote request details — and puts it, with the same lead,
     // in the non-enumerable `diagnosticMessage` (the transport's error stays the `cause`):
     //   message            Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.2/$batch.
     //   diagnosticMessage  Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.2/$batch: Request failed: read ECONNRESET

@@ -199,7 +199,7 @@ const TEARDOWN_WRITES = {
 
 // Reads per phase: a ceiling about a tenth above what each phase reads today, so a read that starts being made once per row fails
 // here. HTTP requests (reads, writes and change sets) likewise.
-// Moving to the v2 SDK added reads only (writes are pinned above and did not change), with the same headroom kept: v2 keeps a
+// Moving to the present SDK added reads only (writes are pinned above and did not change), with the same headroom kept: it keeps a
 // table's EntitySetName for one public call rather than the connection, so each call reads it once (build 328 -> 360, rebuild
 // 314 -> 362, download 136 -> 150, verify 78 -> 104, teardown 93 -> 105); it no longer re-reads published layers around a publish.
 // The newer SDK bundle adds reads again, writes unchanged, and only the teardown's leave its headroom: a remote delete of a view, chart,

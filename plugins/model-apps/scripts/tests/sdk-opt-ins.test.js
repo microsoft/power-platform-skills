@@ -177,7 +177,7 @@ test('the build creates every app published: its app definition leaves `publishe
 // `created === true` / `=== false` (never `!created`) — this fails until it is looked at. fetchSolution has one reader,
 // engine/read/solution-inventory.js (`solutions.js inspect --include-artifacts`), which reports every kind by name, including one it does
 // not know, and lists what it skipped (tests/solution-inventory.test.js); any other reader fails here until it is looked at.
-// engine/transport/sdk-facade.js names both only to route the v1 call to its v2 family; it reads neither result and hands it back.
+// engine/transport/sdk-facade.js names both only to route the retired-shape call to its SDK family; it reads neither result and hands it back.
 test('no script reads upsertRecord(), and only the solution inventory reads fetchSolution(), whose results the bundled SDK changed', () => {
   assert.deepStrictEqual(scriptsMatching(/\bupsertRecord\b/), ['engine/transport/sdk-facade.js'], 'upsertRecord: `created` is undefined unless reportCreated is asked; UPSERT_OUTCOME_UNKNOWN is never re-sent (host/retry-policy.js)');
   assert.deepStrictEqual(scriptsMatching(/\bfetchSolution\b/), ['engine/read/solution-inventory.js', 'engine/transport/sdk-facade.js'], 'fetchSolution: it returns kinds the plugin does not model');

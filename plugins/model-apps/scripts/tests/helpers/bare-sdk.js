@@ -37,7 +37,7 @@ const REQUEST_PORT = 'engine/transport/request-port.js';
 // And the write-outcome reader it binds to each failure it raises (the SDK's typed outcome), with the lost-answer mark it reads.
 const WRITE_OUTCOME = 'engine/transport/write-outcome.js';
 const ANSWER_EVIDENCE = 'engine/transport/answer-evidence.js';
-// What host/sdk-bundle.js does in Node, written for the realm: the v1 call shape over the SDK core, with the realm's URL (handed in
+// What host/sdk-bundle.js does in Node, written for the realm: the retired SDK's call shape over the SDK core, with the realm's URL (handed in
 // below: the SDK parses every connection's instance URL with the host's WHATWG URL) as the compat entry's parser.
 const SHAPED = 'scripts/lib/sdk-bundle.bare.js';
 const SHAPED_SDK = `

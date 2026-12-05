@@ -56,8 +56,8 @@ function bindWriteOutcome(error, read) {
 // The bundle's own readers of a failed write's typed outcome, one per write family, tried in turn: the first that recognises the
 // error answers. A bundle with none of them (an older one) gives null, so nothing is bound and the error reads as untyped.
 const OUTCOME_READERS = ['readSchemaWriteOutcome', 'readRecordWriteOutcome', 'readRemoteDeleteOutcome'];
-function bundleOutcomeReader(v2) {
-  const readers = OUTCOME_READERS.map((name) => v2[name]).filter((read) => typeof read === 'function');
+function bundleOutcomeReader(core) {
+  const readers = OUTCOME_READERS.map((name) => core[name]).filter((read) => typeof read === 'function');
   return readers.length === 0 ? null : (error) => {
     for (const read of readers) {
       const outcome = read(error);

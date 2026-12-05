@@ -14,7 +14,7 @@
 //     constructors of the SDK realm and of Node, and Node's `eval`: it crosses as a function that refuses the same way.
 // Bytes (a Uint8Array) cross as a copy, in both directions.
 // OUTWARD (engine → outer). An engine object crosses as a Proxy in this (Node's) realm over it. A value that came inward crosses
-// back as the original, and the reverse, so identity holds both ways: the engine's `err instanceof v2.SdkError` and the
+// back as the original, and the reverse, so identity holds both ways: the engine's `err instanceof core.SdkError` and the
 // test's `toOuter(err) instanceof sdk.SdkError` are both true of an error the SDK made.
 //
 // Frames of this file are skipped when the engine's realm attributes an event (realm.passThrough), so an event is blamed on

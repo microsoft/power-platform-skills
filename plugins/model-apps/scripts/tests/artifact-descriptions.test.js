@@ -379,7 +379,7 @@ async function roleSdk() {
       get: async (url) => {
         calls.push({ verb: 'GET', url: String(url) });
         if (/businessunits/i.test(url)) return { status: 200, headers: {}, body: { value: [{ businessunitid: '00000000-0000-0000-0000-0000000000b1' }] } };
-        // The v2 SDK reads who is calling, to tell a same-name role this caller created from somebody else's.
+        // The SDK reads who is calling, to tell a same-name role this caller created from somebody else's.
         if (/\/WhoAmI\(\)/.test(url)) return { status: 200, headers: {}, body: { UserId: '00000000-0000-0000-0000-0000000000c1', BusinessUnitId: '00000000-0000-0000-0000-0000000000b1' } };
         // e.g. EntityDefinitions(LogicalName='new_ticket')?$select=LogicalName,Privileges
         const ed = /EntityDefinitions\(LogicalName='([^']+)'\)/.exec(String(url));

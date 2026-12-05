@@ -266,8 +266,8 @@ test('default view copy: a copy naming no table that holds any other unsent chan
 // Every request of the views step of a build whose views are healthy, the first build of the table and an unchanged rebuild alike: the
 // lookup of the table's default views, then per view the SDK's fetch (its etag, then the saved layer) and the save; the publish the SDK
 // makes of the saved views, with the reads before it by which it checks what it publishes. The guard reads only the workspace, so this
-// is the trail of the build before it, request for request. (On the v2 SDK the table's publish goes through the first saved view, whose
-// token and saved layer it reads once before the publish; the v1 SDK read both views' saved layers before it and fetched both again after.)
+// is the trail of the build before it, request for request. (On the present SDK the table's publish goes through the first saved view, whose
+// token and saved layer it reads once before the publish; the retired SDK read both views' saved layers before it and fetched both again after.)
 test('default view copy: a healthy build sends exactly what it did before the guard', async () => {
   const env = environment();
   const dir = makeTempDir('view-copy-');

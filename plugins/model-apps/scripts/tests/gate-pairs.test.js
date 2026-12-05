@@ -710,7 +710,7 @@ test('gate pairs: cross-run witness — a scope of one run reaches another run\'
   assert.deepEqual([p.explicit.marksA, p.explicit.marksB], [[], []]);
 });
 
-// ---- the real vendored v2 SDK: one SDK made before any scope; a scope's view is that SDK's own transport view ----
+// ---- the real vendored SDK: one SDK made before any scope; a scope's view is that SDK's own transport view ----
 
 async function sdkConfiguration(mode) {
   const client = G.world(mode);

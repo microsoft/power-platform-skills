@@ -36,7 +36,7 @@ const FORM_ID = '44444444-4444-4444-4444-444444444444';
 const SKILL_ID = '55555555-5555-5555-5555-555555555555';
 const MODEL_ID = '66666666-6666-6666-6666-666666666666';
 const TEMPLATE_ID = '77777777-7777-7777-7777-777777777777';
-// The caller the org answers WhoAmI with; the v2 SDK deletes a row-summary model only when the caller created it.
+// The caller the org answers WhoAmI with; the SDK deletes a row-summary model only when the caller created it.
 const CALLER_ID = '99999999-9999-4999-8999-999999999999';
 
 const tempDirs = [];

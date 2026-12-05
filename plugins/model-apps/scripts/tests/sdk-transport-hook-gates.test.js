@@ -1,11 +1,11 @@
 'use strict'; // @test area=hosts layer=unit kind=behaviour
-// The SDK's per-operation transport hook (v2 `withTransport` / `withSessionTransport`, reached through the compatibility
+// The SDK's per-operation transport hook (the SDK's `withTransport` / `withSessionTransport`, reached through the compatibility
 // entry as `sdk.withTransport(wrap)`) carries the plugin's write gates EXPLICITLY, and allows and refuses exactly the
 // sends the library's own views do (withConfigurationWriteView, withWorkflowEffectView), which replaced the ambient gates.
 //
 // request-scope-characterization.test.js pins the library's views against a stand-in SDK; engine/tests/request-scope-
 // explicit.test.js shows the explicit scope gives the same trails when the stand-in is built over the scoped client.
-// This file closes the gap between them: the REAL vendored v2 SDK, which owns its own transport, metadata coordination and
+// This file closes the gap between them: the REAL vendored SDK, which owns its own transport, metadata coordination and
 // re-sends, run once with the library's view of one compat SDK and once with a per-operation view of that SDK whose
 // transport is the scoped client — the same scenarios, asserted equal to one pinned trail.
 //
@@ -32,7 +32,7 @@ const { scopedClient, scopeOf } = require('../../engine/context/request-scope.js
 const { CONFIGURATION_WRITE } = require('../../engine/context/configuration-scope.js');
 const { openWorkflowEffect } = require('../../engine/context/workflow-effect-gate.js');
 
-// The vendored v2 SDK is a hosted core plus Node adapters; under Node the adapters file is loaded first (it installs the
+// The vendored SDK is a hosted core plus Node adapters; under Node the adapters file is loaded first (it installs the
 // headless `window` the core needs at load) and the compat entry is handed the core.
 const SDK_NODE = require('../vendor/cds-maker-sdk.node.cjs');
 const SDK_CORE = require('../vendor/cds-maker-sdk.v2.core.cjs');

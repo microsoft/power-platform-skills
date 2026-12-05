@@ -1,7 +1,7 @@
 'use strict';
-// THE REQUEST PORT OF A v1-SHAPED SDK OVER THE v2 SDK (engine/transport/sdk-facade.js), and the pieces of the raw `dataverse`
+// THE REQUEST PORT OF THE SDK FACADE (engine/transport/sdk-facade.js), and the pieces of the raw `dataverse`
 // client it shares with it: the URL builder, the same-origin check of a next-page link and the refusal of a missing verb.
-// Engine rules: no Node API and no module state; the v2 bundle, the URL parser and the transport wording are injected.
+// Engine rules: no Node API and no module state; the SDK bundle, the URL parser and the transport wording are injected.
 const { transferRequestScope } = require('../context/request-scope.js');
 
 const API_PATH = 'api/data/v9.0';
@@ -31,7 +31,7 @@ const rawApiUrl = (instanceUrl) => (relativePath) => `${instanceUrl.replace(/\/+
 // THE REQUEST PORT: what the engine's request seam (engine/transport/dataverse-requests.js) sends the raw client's requests through
 // once they are the SDK's own request call (`sendRequest`). It rides on every facade and view under the registered key below.
 //
-// Its connection is the facade's OWN, made on first use and kept for the facade's life: a v2 connection over the very transport the
+// Its connection is the facade's OWN, made on first use and kept for the facade's life: an SDK connection over the very transport the
 // raw client sends through (`httpClient`: the guarded host client, or a view's wrapped one), worded as the raw client words a transport
 // failure, without a re-send of its own (`deadlockResend: false`, as the session's), and with the solution as a view of it. It is NOT
 // the session's connection (`over`), whose transport would change the wire: it marks every write send-once (push-result.js

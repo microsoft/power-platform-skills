@@ -1,24 +1,24 @@
 'use strict';
-// A v1-SHAPED SDK OVER THE v2 SDK — the engine's SDK facade, the one call shape every engine caller uses.
+// THE RETIRED SDK'S CALL SHAPE OVER THE SDK — the engine's SDK facade, the one call shape every engine caller uses.
 //
-// The retired v1 SDK's facade, `createMakerSdk(options)`, was one object: every method on it, a solution header applied to every
-// write, a default label language of 1033, and a private `dataverse` client the plugin reads through. The SDK's v2 splits that into
+// The retired SDK's facade, `createMakerSdk(options)`, was one object: every method on it, a solution header applied to every
+// write, a default label language of 1033, and a private `dataverse` client the plugin reads through. The SDK splits that into
 // a connection (`createDataverseConnection`), solution VIEWS of it (`withSolution`), ten API families (`create<Family>Api`) and an
-// authoring session (`createAuthoringSession`) that owns the workspace and must be disposed. This module rebuilds the v1 call shape
-// over those pieces, so the plugin took the v2 bundle WITHOUT changing what reaches Dataverse; the v1 bundle is no longer vendored,
-// and the features move to the v2 families natively, one at a time.
+// authoring session (`createAuthoringSession`) that owns the workspace and must be disposed. This module rebuilds the retired call shape
+// over those pieces, so the plugin took the SDK WITHOUT changing what reaches Dataverse; the retired bundle is no longer vendored,
+// and the features move to the SDK's families natively, one at a time.
 //
-// What it is NOT: a full v1. The v1 facade's private members (executePrepared, prepareArtifactUnlocked, withArtifactLock,
+// What it is NOT: the whole retired SDK. The retired facade's private members (executePrepared, prepareArtifactUnlocked, withArtifactLock,
 // schemaWrite) are not exposed or faked: the plugin's callers now use the session's public prepared push (preparePush,
 // pushPrepared) and the identity-bound updateColumn, so reaching for one of them is a TypeError, never a different behaviour.
-// Engine rules: no Node API, no `process`, no clock, no random source and no module state. The v2 bundle and a `parseUrl` (a WHATWG URL parser, which a bare V8 host does not have as a global) are injected by
+// Engine rules: no Node API, no `process`, no clock, no random source and no module state. The SDK bundle and a `parseUrl` (a WHATWG URL parser, which a bare V8 host does not have as a global) are injected by
 // the caller, so this file can be loaded in any host the SDK itself runs in.
 const { createPushResultAdapter, markGuardedDeletes, sendsWritesOnce } = require('./push-result.js');
 const { transferRequestScope } = require('../context/request-scope.js'); // each copy of a request's options keeps its scope: a private stamp a spread drops
 const { REQUEST_PORT, createRequestPort, sameOriginCheck, missingVerb, rawApiUrl, HTTP_VERBS } = require('./request-port.js'); // the raw client's URL, origin check and words, shared with its request port
 const { bindWriteOutcome, bundleOutcomeReader } = require('./write-outcome.js');
 
-// Where each v1 method the plugin calls lives in v2, as the SDK's migration map places it (every one keeps its name).
+// Where each retired-SDK method the plugin calls lives in the SDK, as the SDK's migration map places it (every one keeps its name).
 const PLACEMENT = {
   session: [
     'addElement', 'cleanWorkspace', 'createArtifact', 'deleteAppCascade', 'deleteArtifact', 'deleteRemoteArtifact', 'diffArtifact',
@@ -52,27 +52,27 @@ const PLACEMENT = {
   promotion: ['planPromotion'],
 };
 
-// v1's `planPromotion(source, input)` took the SOURCE as another SDK made by createMakerSdk and read it through that SDK's connection;
-// v2's takes the source connection itself. Each compat SDK records its connection here, so a compat SDK given as the source is read
-// through its own connection. Anything else goes to v2 as it is, which refuses a source that is not a connection (INVALID_ARGUMENT,
-// nothing sent) as v1 refused one that was not an SDK. The connection rides on the SDK under a symbol (non-enumerable, so a caller
+// The retired SDK's `planPromotion(source, input)` took the SOURCE as another SDK made by createMakerSdk and read it through that SDK's connection;
+// the SDK's takes the source connection itself. Each compat SDK records its connection here, so a compat SDK given as the source is read
+// through its own connection. Anything else goes to the SDK as it is, which refuses a source that is not a connection (INVALID_ARGUMENT,
+// nothing sent) as the retired SDK refused one that was not an SDK. The connection rides on the SDK under a symbol (non-enumerable, so a caller
 // listing the SDK's members does not see it) rather than in a module-level table, as this file holds no module state.
 const CONNECTION = Symbol('compat connection');
 const sourceConnection = (args) => [(args[0] && args[0][CONNECTION]) || args[0], ...args.slice(1)];
 
-// v1's `schemaWrite(logicalNames, write)` is deliberately NOT exposed (nor faked): v1 ran a raw `dataverse` write under its schema
-// lock and then dropped what v1 had cached of those tables. The plugin's one use (the identity-bound PUT of a name column's
-// MaxLength) now calls the v2 home for that write, the identity-bound
+// The retired SDK's `schemaWrite(logicalNames, write)` is deliberately NOT exposed (nor faked): it ran a raw `dataverse` write under its schema
+// lock and then dropped what it had cached of those tables. The plugin's one use (the identity-bound PUT of a name column's
+// MaxLength) now calls the SDK's home for that write, the identity-bound
 // `updateColumn({ tableId, columnId, entityLogicalName, columnLogicalName }, { maxLength })` (entity-provision.js
 // updateTextColumnLengthById), which goes through the session's connection, so the session's metadata cache hears of it.
 
-// v1 wrote a plain-string label in LCID 1033 when a schema call named no language. v2 refuses such a call before sending anything
+// The retired SDK wrote a plain-string label in LCID 1033 when a schema call named no language. The SDK refuses such a call before sending anything
 // (INVALID_ARGUMENT: "writes a plain-string label, so it needs a languageCode"). This entry does NOT restore the hard-coded 1033:
 // on an organization whose base language is not English that stamps labels in a language the maker did not choose (or one the
 // organization has not provisioned). The language a call leaves out is the SDK's own `languageCode` — the language the caller
 // resolved for this SDK (the organization's base language, or the one the maker asked for) — and when the caller gave the SDK
-// none, the call goes to v2 as it is, which refuses a label with no language. Only the OUTER record of createTable is filled: its
-// inline columns inherit the table's language in v2, as they did in v1. Every plugin write that carries a label already names its
+// none, the call goes to the SDK as it is, which refuses a label with no language. Only the OUTER record of createTable is filled: its
+// inline columns inherit the table's language in the SDK, as they did in the retired one. Every plugin write that carries a label already names its
 // language (entity-provision.js resolves it once and passes it on each call), so the fill only reaches label-free updates.
 const isRecord = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 function labelledFor(lcid) {
@@ -87,12 +87,12 @@ function labelledFor(lcid) {
     insertStatusValue: (args) => [args[0], withLanguage(args[1]), ...args.slice(2)],
     updateTable: (args) => [args[0], withLanguage(args[1]), ...args.slice(2)],
     createColumns: (args) => [args[0], Array.isArray(args[1]) ? args[1].map(withLanguage) : args[1], ...args.slice(2)],
-    // updateColumn(entity, column, options) — the v1 shape; v2's by-identity overload (column, options) is passed through untouched.
+    // updateColumn(entity, column, options) — the retired shape; the SDK's by-identity overload (column, options) is passed through untouched.
     updateColumn: (args) => (typeof args[0] === 'string' ? [args[0], args[1], withLanguage(args[2]), ...args.slice(3)] : args),
   };
 }
 const LABELLED = labelledFor(undefined);
-// The placed member v1 ran synchronously, and still runs so (it validated and threw before any await); every other placed member was async in v1.
+// The placed member the retired SDK ran synchronously, and still runs so (it validated and threw before any await); every other placed member was async there.
 const SYNC_MEMBERS = new Set(['setHeaderAndNavigationRefresh']);
 // The members whose answer is a push result, and how each is read back into the shape the plugin's callers know
 // (engine/transport/push-result.js): a single or prepared push may throw, a batch item never does, and an enrichment's deferred record
@@ -121,23 +121,23 @@ function settledPush(settle, adapter, live, args) {
     settle.error ? (error) => { throw settle.error(adapter, error); } : undefined,
   );
 }
-// v1's facade reported 1033 as its `languageCode` when it was given none. This entry reports the language it was given, and
+// The retired facade reported 1033 as its `languageCode` when it was given none. This entry reports the language it was given, and
 // nothing when it was given none: a reader that took the 1033 as the SDK's language would label (or read a label) in a language
 // nobody resolved. The plugin's readers of the field take its absence as "no language" (a dry-run SDK is made with none, and a
 // dashboard settle refuses before it sends anything: host/dashboard-reconcile.js dashboardAdapter).
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// The `dataverse` field: v1's private DataverseClient, rebuilt over the host's HttpClient.
+// The `dataverse` field: the retired SDK's private DataverseClient, rebuilt over the host's HttpClient.
 //
-// The plugin reads `sdk.dataverse` (get, getAbsolute, post, postBatch, apiUrl, httpClient) about 140 times. v2 exposes no client on
+// The plugin reads `sdk.dataverse` (get, getAbsolute, post, postBatch, apiUrl, httpClient) about 140 times. The SDK exposes no client on
 // its connection (a handle is opaque by design), and the migration map leaves raw POST/PATCH/$batch and host-owned GETs on the
-// host's transport. So this reproduces the v1 client's observable request semantics exactly, from the v1 source at the vendored
+// host's transport. So this reproduces the retired client's observable request semantics exactly, from the retired source at the vendored
 // commit:
-//   - URLs are `<instanceUrl>/api/data/v9.0<path>` (v1 took the version from a shared constant: 'api/data/v9.0');
+//   - URLs are `<instanceUrl>/api/data/v9.0<path>` (the retired client took the version from a shared constant: 'api/data/v9.0');
 //   - a METADATA read (EntityDefinitions, RelationshipDefinitions, GlobalOptionSetDefinitions, relative or absolute) carries
 //     `Consistency: Strong` unless the caller set that header — the platform serves stale metadata after a write otherwise;
 //   - every write carries `MSCRM.SolutionUniqueName` when a solution is configured, merged over the caller's headers;
-//   - a read that lost a SQL deadlock is NOT re-sent here: v1 re-sent it 1 s, 2 s and 4 s apart, but the host's transport already
+//   - a read that lost a SQL deadlock is NOT re-sent here: the retired client re-sent it 1 s, 2 s and 4 s apart, but the host's transport already
 //     re-sends every 5xx read, so this layer would only multiply its attempts (the connection below is made with
 //     `deadlockResend: false` for the same reason — one layer, the host's, owns the re-send of a deadlock victim);
 //   - an absolute GET (an @odata.nextLink) must be same-origin, because the transport attaches the bearer token to every request;
@@ -170,19 +170,19 @@ function withMetadataConsistency(path, options) {
   return transferRequestScope(options, { ...options, headers: { ...headers, Consistency: 'Strong' } });
 }
 
-// v1's ConnectionError for a transport rejection read `Transport failure reaching <url>: <the transport's text>`. v2 keeps that text
+// The retired SDK's ConnectionError for a transport rejection read `Transport failure reaching <url>: <the transport's text>`. The SDK keeps that text
 // out of `message` and puts it only in the non-enumerable `diagnosticMessage`:
-//   v1  message            Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/organizations: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.
-//   v2  message            Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/organizations.
-//       diagnosticMessage  (the v1 message)
-// v2 does that because a host's transport text can carry request details. The plugin's transport (scripts/host/sdk-http-client.js)
+//   retired  message            Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/organizations: Failed to get Azure CLI token for https://contoso.crm.dynamics.com. Run 'az login' first.
+//   SDK      message            Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/organizations.
+//            diagnosticMessage  (the retired message)
+// The SDK does that because a host's transport text can carry request details. The plugin's transport (scripts/host/sdk-http-client.js)
 // words its own failures for the maker — "Run 'az login' first", "this conditional PATCH was not re-sent … Re-run to reconcile" —
-// scrubs what it quotes, and the plugin prints `message`: hidden, a maker who must sign in would see a bare URL. So the v2 error is made
-// with the v1 message (class, code, status 0, url and `cause` as v2 sets them — what the plugin's retry policy reads).
+// scrubs what it quotes, and the plugin prints `message`: hidden, a maker who must sign in would see a bare URL. So the SDK's error is made
+// with the retired message (class, code, status 0, url and `cause` as the SDK sets them — what the plugin's retry policy reads).
 //
-// The cause is attached AFTER construction, as the same non-enumerable, read-only property v2's constructor gives it: handed to the
-// constructor, v2 reads the cause's `message` a second time to decide whether to hide it, and the transport's text is read here once,
-// as v1 read it (a host error whose `message` is an accessor — one that can compute a token-bearing text — runs it once).
+// The cause is attached AFTER construction, as the same non-enumerable, read-only property the SDK's constructor gives it: handed to the
+// constructor, the SDK reads the cause's `message` a second time to decide whether to hide it, and the transport's text is read here once,
+// as the retired SDK read it (a host error whose `message` is an accessor — one that can compute a token-bearing text — runs it once).
 function transportFailure(core, url, err) {
   const text = err instanceof Error ? err.message : String(err);
   const error = new core.ConnectionError(url, 0, text);
@@ -215,14 +215,14 @@ function gateRefusal(core, err) {
   return typed;
 }
 
-// The host's HttpClient as v2 is given it: each verb it has, with a transport rejection turned into that v1-worded ConnectionError
-// here — v2 passes an SdkError from the transport through unchanged and wraps anything else itself. Only the verbs are carried: the
-// v2 binding reads nothing else from the client. An optional verb the host lacks stays absent (v2 checks put/postRaw/patchRaw only
-// when present). A REQUIRED verb the host lacks is v2's refusal at construction, where v1 took any client and failed only the call
-// that needed the missing verb: such a verb is given here as one that fails that call, with v1's TypeError worded as a transport
-// failure, so a host that reads through a client with `get` alone (a throwaway reader, a test double) is made as it was on v1. The
+// The host's HttpClient as the SDK is given it: each verb it has, with a transport rejection turned into that retired-worded ConnectionError
+// here — the SDK passes an SdkError from the transport through unchanged and wraps anything else itself. Only the verbs are carried: the
+// SDK's binding reads nothing else from the client. An optional verb the host lacks stays absent (the SDK checks put/postRaw/patchRaw only
+// when present). A REQUIRED verb the host lacks is the SDK's refusal at construction, where the retired SDK took any client and failed only the call
+// that needed the missing verb: such a verb is given here as one that fails that call, with the retired SDK's TypeError worded as a transport
+// failure, so a host that reads through a client with `get` alone (a throwaway reader, a test double) is made as it was on the retired SDK. The
 // connectivity family's service clients (Power Apps, Power Platform API, connector runtime) are worded the same way, with only the
-// verbs they have: v2 asks nothing more of them, and v1 quoted their transport's text as it did the Dataverse client's.
+// verbs they have: the SDK asks nothing more of them, and the retired SDK quoted their transport's text as it did the Dataverse client's.
 const REQUIRED_HTTP_VERBS = new Set(['get', 'post', 'patch', 'delete']);
 function wordedClient(core, httpClient, { fillRequired = true } = {}) {
   if (!httpClient || typeof httpClient !== 'object') return httpClient;
@@ -238,9 +238,9 @@ function wordedClient(core, httpClient, { fillRequired = true } = {}) {
         throw gateRefusal(core, err) || transportFailure(core, url, err);
       }
     };
-    // v1 looked each verb up on the host's client when a call needed it, so an optional verb the host gains or drops later (a test
-    // double that removes `postRaw` to stand for a client that cannot send a change set) is seen as v1 saw it: present only while the
-    // host has it, read whenever v2 reads it.
+    // The retired SDK looked each verb up on the host's client when a call needed it, so an optional verb the host gains or drops later (a test
+    // double that removes `postRaw` to stand for a client that cannot send a change set) is seen as the retired SDK saw it: present only while the
+    // host has it, read whenever the SDK reads it.
     Object.defineProperty(client, verb, {
       get: () => (required || typeof httpClient[verb] === 'function' ? worded : undefined),
       enumerable: true,
@@ -266,7 +266,7 @@ function createDataverseShim(core, { instanceUrl, httpClient, solutionUniqueName
   const assertSameOrigin = sameOriginCheck(core, parseUrl, instanceUrl);
   const missing = missingVerb(core);
   const shim = {
-    // v1's DataverseClient kept both as public fields; the plugin reads them to rebuild a dry-run SDK on the same connection.
+    // The retired DataverseClient kept both as public fields; the plugin reads them to rebuild a dry-run SDK on the same connection.
     instanceUrl,
     solutionUniqueName,
     httpClient,
@@ -402,11 +402,11 @@ function gatedMembers(entry, { httpClient, apiUrl, send, missing, assertSameOrig
 // ---------------------------------------------------------------------------------------------------------------------------------
 
 /**
- * `createMakerSdk` with the v1 call shape, over a v2 bundle.
+ * `createMakerSdk` with the retired SDK's call shape, over the SDK bundle.
  *
  * @param {object} core   the SDK bundle's exports (createDataverseConnection, withSolution, create*Api, createAuthoringSession, errors)
  * @param {object} deps   `{ parseUrl(text) }` — the host's WHATWG URL parser (`(text) => new URL(text)` in Node), which decides whether a next-page link is same-origin
- * @returns {(options: object) => object} the v1 factory
+ * @returns {(options: object) => object} the factory of that call shape
  */
 function createMakerSdkFactory(core, { parseUrl } = {}) {
   if (!core || typeof core.createDataverseConnection !== 'function' || typeof core.createAuthoringSession !== 'function') {
@@ -425,7 +425,7 @@ function createMakerSdkFactory(core, { parseUrl } = {}) {
     // reader of the call entry of a client of that run (createDataverseShim) — for this SDK's own client and each view's.
     if (callEntryOf !== undefined && typeof callEntryOf !== 'function') throw new core.InvalidArgumentError('callEntryOf must be a function from a client to its call entry.');
     // ONE lifetime for everything this SDK hands out: the session, every family, the raw `dataverse` client and every view of
-    // them. v2 refuses a disposed session's own calls, but a family or a raw client holds only the transport, so without this a
+    // them. The SDK refuses a disposed session's own calls, but a family or a raw client holds only the transport, so without this a
     // view kept past `dispose` would still send. Families are refused on entry, and every transport (the Dataverse one and each
     // connectivity client) is guarded at the send, so a send the SDK defers or re-sends from a timer is refused too.
     let disposed = false;
@@ -437,7 +437,7 @@ function createMakerSdkFactory(core, { parseUrl } = {}) {
     // put on it (a request scope) must stay visible exactly as they are, since the SDK and the shim decide what to send by them.
     // Guarding a view's transport (`withTransport`, `exit`) also makes it the transport's exit for an answer a gate run's view gave
     // (it carries GATE_VIEW, which only a build write root's views put on their answers): that view sits outside every worded client, so a
-    // refusal it makes reaches v2 here first — a marked one leaves typed (gateRefusal), or v2 would word it as a lost answer. Only
+    // refusal it makes reaches the SDK here first — a marked one leaves typed (gateRefusal), or the SDK would word it as a lost answer. Only
     // such an answer is chained: the chain costs a turn of the event loop, and the mark is read on the answer, never on the
     // wrapper, so an ordinary wrapper is touched as it always was and its answer is the very promise it returned, in its turn.
     const gateAnswer = (sent) => { try { return sent instanceof Promise && Object.getOwnPropertyDescriptor(sent, GATE_VIEW)?.value === true; } catch { return false; } };
@@ -450,7 +450,7 @@ function createMakerSdkFactory(core, { parseUrl } = {}) {
       },
     }));
     const defined = (o) => Object.fromEntries(Object.entries(o).filter(([, value]) => value !== undefined));
-    // Each table's collection name, kept for this SDK and its views (one environment): v2 caches it per client, but each family call makes
+    // Each table's collection name, kept for this SDK and its views (one environment): the SDK caches it per client, but each family call makes
     // a fresh client not linked to the connection's caches, so a scan of the other apps asked once per app; remove once the SDK keeps it.
     // Only a settled 2xx naming a valid OData identifier is kept (a failed, lost or malformed lookup is asked again); one in flight is not
     // shared. A view remembers ABOVE its wrap (`bare` hands the wrap the transport beneath), so its wrap never sees a lookup not sent.
@@ -475,9 +475,9 @@ function createMakerSdkFactory(core, { parseUrl } = {}) {
     // The connectivity family's clients, one per audience. Each is the host's own and never goes through the Dataverse transport.
     const auxiliary = Object.fromEntries(Object.entries(defined({ powerAppsServiceClient, powerPlatformApiClient, connectorRuntimeClient }))
       .map(([name, client]) => [name, guarded(client)]));
-    // v1 took every option on one object; v2 refuses a connection binding with any key it does not know, so each option goes to the
+    // The retired SDK took every option on one object; the SDK refuses a connection binding with any key it does not know, so each option goes to the
     // one piece that owns it.
-    // The connection's transport is the guarded client worded as v1 worded a transport failure (`wordedClient`); the lifetime
+    // The connection's transport is the guarded client worded as the retired SDK worded a transport failure (`wordedClient`); the lifetime
     // guard's own refusal is an SdkError, which the wording passes through unchanged.
     // `deadlockResend: false`: the host's transport is the one layer that re-sends a SQL deadlock victim (engine/transport/http-client.js), so
     // the SDK sends each request once and hands the answer back; with both on, a deadlock that never clears cost their product.
@@ -487,12 +487,12 @@ function createMakerSdkFactory(core, { parseUrl } = {}) {
       workspaceStorage, languageCode, cacheStalenessMs, createRecovery, genPageIteration, typescript, collectionLimits,
     }));
     const settings = {
-      // Read by the plugin from the v1 facade's (TypeScript-private) fields.
+      // Read by the plugin from the retired facade's (TypeScript-private) fields.
       languageCode,
       readConcurrency: readConcurrency === undefined ? 1 : readConcurrency,
     };
     const labelled = labelledFor(languageCode);
-    // Each connectivity client as v2 is given it: worded as v1 worded its transport failures, with only the verbs it has.
+    // Each connectivity client as the SDK is given it: worded as the retired SDK worded its transport failures, with only the verbs it has.
     const worded = (clients) => Object.fromEntries(Object.entries(clients)
       .map(([name, client]) => [name, wordedClient(core, client, { fillRequired: false })]));
     const familiesOver = (over, clients) => ({
@@ -503,13 +503,13 @@ function createMakerSdkFactory(core, { parseUrl } = {}) {
       appSettings: core.createAppSettingsApi(over),
       solutions: core.createSolutionsApi(over),
       discovery: core.createDiscoveryApi(over),
-      // v1 built its connectivity router from the same options; v2 takes the clients when the family is made. An absent client
-      // fails the call that needs it, as in v1. A view passes its own wrapped clients here (see `transportView`).
+      // The retired SDK built its connectivity router from the same options; the SDK takes the clients when the family is made. An absent client
+      // fails the call that needs it, as in the retired SDK. A view passes its own wrapped clients here (see `transportView`).
       connectivity: core.createConnectivityApi(over, worded(clients)),
-      // v1 inspected in the SDK's languageCode; v2 takes it from the family's options.
+      // The retired SDK inspected in its languageCode; the SDK takes it from the family's options.
       inspection: core.createInspectionApi(over, defined({ languageCode })),
-      // v1 planned a promotion with this SDK's own service clients as the target's connectivity and its collection limits as the
-      // read budget; one promotion family per facade keeps the plans it issued on that facade, as v1 kept them on its facade.
+      // The retired SDK planned a promotion with its own service clients as the target's connectivity and its collection limits as the
+      // read budget; one promotion family per facade keeps the plans it issued on that facade, as the retired SDK kept them on its facade.
       promotion: core.createPromotionApi(over, defined({
         targetConnectivity: worded(defined({ powerAppsServiceClient: clients.powerAppsServiceClient, powerPlatformApiClient: clients.powerPlatformApiClient })),
         collectionLimits,
@@ -530,9 +530,9 @@ function createMakerSdkFactory(core, { parseUrl } = {}) {
           if (typeof api[member] !== 'function') continue;
           const adapt = member === 'planPromotion' ? sourceConnection : labelled[member];
           const call = adapt ? (...args) => api[member](...adapt(args)) : (...args) => api[member](...args);
-          // v1's facade methods were async functions, so a refused argument arrived as a REJECTED promise; several v2 families
+          // The retired facade's methods were async functions, so a refused argument arrived as a REJECTED promise; several SDK families
           // check their arguments before they return one, and throw. A caller that chains `.catch` or collects promises would then
-          // fail outside its handler, so the call is made inside an async function. The one v1 member that threw synchronously
+          // fail outside its handler, so the call is made inside an async function. The one retired member that threw synchronously
           // keeps doing so. The session refuses its own calls once disposed; every other family's member is refused the way it
           // would fail at the send: as a rejected promise.
           const live = (...args) => (family !== 'session' && disposed ? Promise.reject(disposedError()) : call(...args));
@@ -545,8 +545,8 @@ function createMakerSdkFactory(core, { parseUrl } = {}) {
       Object.defineProperty(sdk, CONNECTION, { value: over }); markGuardedDeletes(sdk, pushResults.typed); // push-result.js guardedDeletesOf
       return sdk;
     };
-    // `sdk.withTransport(wrap)`: the same SDK, every request of which goes through `wrap(transport)` — the session's (v2
-    // `withSessionTransport`: same workspace, locks, caches and lifetime), every family's (v2 `withTransport`: same connection owner
+    // `sdk.withTransport(wrap)`: the same SDK, every request of which goes through `wrap(transport)` — the session's (the SDK's
+    // `withSessionTransport`: same workspace, locks, caches and lifetime), every family's (the SDK's `withTransport`: same connection owner
     // and write notices), the `dataverse` client's and each connectivity client's. This is how a caller gives ONE operation a context, such as a write
     // permit, by holding the view rather than by ambient state: a request sent through the view carries it, one sent through the
     // SDK it came from does not, however the two interleave. `wrap` is called once per piece, so it must build a fresh wrapper each
@@ -579,7 +579,7 @@ function createMakerSdkFactory(core, { parseUrl } = {}) {
     };
     // The root facade itself, not a spread copy of it: the source connection rides on it under a non-enumerable symbol.
     const root = facade(session, connection, liveClient, auxiliary);
-    // v1 had no lifecycle; a v2 session holds its storage until disposed (a second session on the same storage object is refused
+    // The retired SDK had no lifecycle; an SDK session holds its storage until disposed (a second session on the same storage object is refused
     // with SESSION_STORAGE_IN_USE). A caller that drops a compat SDK without disposing keeps that storage object claimed.
     root.dispose = () => {
       disposed = true;

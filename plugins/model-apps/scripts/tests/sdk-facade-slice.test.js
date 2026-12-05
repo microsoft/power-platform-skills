@@ -1,14 +1,14 @@
 'use strict'; // @test area=hosts layer=recorded kind=transition
-// WIRE PARITY OF THE v1-SHAPED COMPAT ENTRY OVER THE v2 SDK (engine/transport/sdk-facade.js).
+// WIRE PARITY OF THE SDK FACADE WITH THE RETIRED SDK (engine/transport/sdk-facade.js).
 //
 // One vertical slice — a publisher and a solution, a table with two columns (one of them naming no label language), a declared view
 // created and pushed, then its column set changed and pushed again, one publish, and the teardown of the view, the table and the
 // solution — is driven through the plugin's own guarded factory (host/maker-sdk.js withVendoredCompiler) over a stateful fake Dataverse
-// (helpers/fake-lifecycle-org.js) on the compat entry over the v2 bundle (scripts/vendor/cds-maker-sdk.v2.core.cjs, with the Node
+// (helpers/fake-lifecycle-org.js) on the facade over the SDK bundle (scripts/vendor/cds-maker-sdk.v2.core.cjs, with the Node
 // adapters beside it). Its request trail is compared with the ORACLE: the trail the retired v1 bundle's createMakerSdk sent for the
 // same slice over the same fake, recorded with trailOf while that bundle was still vendored (fixtures/sdk-v1-slice-trail.json) —
 // request by request: method, path with query, the headers that change what Dataverse does,
-// and the WHOLE body (GUIDs numbered in order of first appearance, timestamps masked). Every difference the compat entry does not
+// and the WHOLE body (GUIDs numbered in order of first appearance, timestamps masked). Every difference the facade does not
 // remove is listed in KNOWN_DIFFERENCES with the SDK change that explains it; anything else fails.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -31,7 +31,7 @@ const skip = SDK_CORE ? false : 'the SDK bundle is not vendored (build it with _
 // content-length) is the host's and identical by construction.
 const MEANINGFUL_HEADERS = ['mscrm.solutionuniquename', 'if-match', 'if-none-match', 'consistency', 'prefer', 'mscrm.suppressduplicatedetection', 'mscrm.mergelabels', 'content-type'];
 
-// Run the slice through `createMakerSdk` (v1-shaped) and answer the org's requests.
+// Run the slice through `createMakerSdk` (the retired SDK's call shape) and answer the org's requests.
 // `names`, `httpClient` and `workspaceDir` let a live run reuse this exact slice against a real org with run-unique names.
 async function runSlice(createMakerSdk, org, { log = () => {}, names = {}, httpClient: liveClient, workspaceDir } = {}) {
   const { prefix: PREFIX = 'mapoc', solution: SOLUTION = 'MapocSlice', viewId: VIEW_ID = '33333333-0000-4000-8000-000000000001' } = names;
@@ -50,7 +50,7 @@ async function runSlice(createMakerSdk, org, { log = () => {}, names = {}, httpC
     const publisher = await provision.createPublisher({ uniqueName: `${PREFIX}publisher`, friendlyName: `${PREFIX} publisher`, prefix: PREFIX });
     log('createSolution');
     const solution = await provision.createSolution({ uniqueName: SOLUTION, friendlyName: 'Mapoc slice', publisherId: publisher.id });
-    // The SDK is told the organization's language, as a caller that resolved it does. v1 used it for artifact labels only and
+    // The SDK is told the organization's language, as a caller that resolved it does. The retired SDK used it for artifact labels only and
     // wrote a schema label that names no language in 1033 regardless; the compat entry fills that label from it, so the trail is
     // the same. (An SDK told no language makes the compat entry refuse such a label rather than guess: see the test below.)
     const sdk = make({ solutionUniqueName: SOLUTION, languageCode: 1033 });
@@ -58,7 +58,7 @@ async function runSlice(createMakerSdk, org, { log = () => {}, names = {}, httpC
     log('createTable');
     await sdk.createTable({ schemaName: `${PREFIX}_Item`, displayName: 'Item', pluralName: 'Items', primaryColumnSchemaName: `${PREFIX}_Name`, primaryColumnDisplayName: 'Name', hasNotes: false, languageCode: 1033, primaryColumnMaxLength: 100 });
     log('createColumns');
-    // The second column names no language: v1 wrote it in 1033; the compat entry writes it in the SDK's language.
+    // The second column names no language: the retired SDK wrote it in 1033; the facade writes it in the SDK's language.
     await sdk.createColumns(TABLE, [
       { schemaName: `${PREFIX}_Code`, displayName: 'Code', type: 'string', maxLength: 50, required: 'None', languageCode: 1033 },
       { schemaName: `${PREFIX}_Qty`, displayName: 'Quantity', type: 'integer', required: 'None' },
@@ -130,32 +130,32 @@ function diffTrails(a, b) {
 
 const facadeFactory = () => withVendoredCompiler(createMakerSdkFactory(SDK_CORE, { sleep: async () => {}, parseUrl: (text) => new URL(text) }));
 
-// Differences between the v1 oracle and the compat entry over v2 that are explained by an SDK change and do not change what
-// Dataverse stores. Each entry is a diff line pattern (`-` a request only v1 sends, `+` one only v2 sends) and the number of
+// Differences between the v1 oracle and the facade over the SDK that are explained by an SDK change and do not change what
+// Dataverse stores. Each entry is a diff line pattern (`-` a request only the retired SDK sends, `+` one only the SDK sends) and the number of
 // times it must appear: three reads in all, and one write that differs by its If-Match only. Every entry must be seen exactly as
 // often as `count`, so a difference that disappears or multiplies fails too; the test below also asserts every write is
 // identical, in order, once that one header is taken off.
 const KNOWN_DIFFERENCES = [
   {
-    // Two reads v2 no longer sends, before the publish of the view the slice edits (savedqueries #4). v1's publishArtifacts
+    // Two reads the SDK no longer sends, before the publish of the view the slice edits (savedqueries #4). The retired SDK's publishArtifacts
     // bracketed the PublishXml with reads of that view — its id (`$select=savedqueryid`) and its unpublished body
     // (`RetrieveUnpublished`) — to take a before-image and then adopt the post-publish version as its concurrency token.
-    // v2 adopts no token at publish (its publishArtifacts sends the PublishXml alone); its guarded view delete (the DELETE
-    // below) reads a clean copy first instead — the same two reads, in the same order, so the line diff pairs them with v1's
+    // The SDK adopts no token at publish (its publishArtifacts sends the PublishXml alone); its guarded view delete (the DELETE
+    // below) reads a clean copy first instead — the same two reads, in the same order, so the line diff pairs them with the retired SDK's
     // post-publish pair and only the two before the PublishXml are left over. Reads only: nothing Dataverse stores changes.
     pattern: /^- \[\d+\] GET \/savedqueries\(#4\)(\?\$select=savedqueryid|\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublished\(\)\?.*) -> 200$/,
     count: 2,
   },
   {
-    // One read v2 adds: deleteTable first checks that the table has no business rules left (`workflows` of category 2 whose
+    // One read the SDK adds: deleteTable first checks that the table has no business rules left (`workflows` of category 2 whose
     // primary entity is the table), and refuses the delete if it has. A read only; the DELETE that follows is byte-identical.
     pattern: /^\+ \[\d+\] GET \/workflows\?\$select=workflowid,name,type,statecode&\$filter=primaryentity eq 'mapoc_item' and category eq 2 and \(type eq 1 or type eq 2\) -> 200$/,
     count: 1,
   },
   {
-    // The view's remote delete is guarded in v2, so a delete never removes an edit it has not seen: it is sent with the
+    // The view's remote delete is guarded in the SDK, so a delete never removes an edit it has not seen: it is sent with the
     // version it has just fetched as `If-Match`, so a view someone else changed since that fetch is refused (412) rather than
-    // deleted. v1 sent it unconditionally. The
+    // deleted. The retired SDK sent it unconditionally. The
     // same DELETE otherwise — same path, same solution header, no body — so the pair reads as one line out and one line in.
     pattern: /^- \[\d+\] DELETE \/savedqueries\(#4\) \{"mscrm\.solutionuniquename":"MapocSlice"\} -> 204$/,
     count: 1,
@@ -165,7 +165,7 @@ const KNOWN_DIFFERENCES = [
     count: 1,
   },
 ];
-// The If-Match a guarded view delete carries (see KNOWN_DIFFERENCES), taken off so the write can be compared with v1's.
+// The If-Match a guarded view delete carries (see KNOWN_DIFFERENCES), taken off so the write can be compared with the retired SDK's.
 const unguarded = (line) => line.replace(/^(DELETE \/savedqueries\(#4\) \{)"if-match":"W\/\\"\d+\\"",/, '$1');
 
 // The v1 oracle's trail as recorded (see the header). The recording is history: it is never re-recorded, because the bundle that
@@ -186,7 +186,7 @@ test('the recorded v1 oracle trail is the whole slice: its writes run from the p
   assert.match(writes[writes.length - 1], /^DELETE \/solutions\(#\d+\) /);
 });
 
-test('the compat entry over the v2 bundle sends the v1 request trail for the slice', { skip }, async () => {
+test('the facade over the SDK bundle sends the retired SDK\'s request trail for the slice', { skip }, async () => {
   const compatOrg = createLifecycleOrg();
   const result = await runSlice(facadeFactory(), compatOrg);
   assert.deepEqual(compatOrg.unexpected, []);
@@ -199,7 +199,7 @@ test('the compat entry over the v2 bundle sends the v1 request trail for the sli
   }
   const diff = diffTrails(oracle, compat);
   const unexplained = diff.filter((line) => !KNOWN_DIFFERENCES.some((known) => known.pattern.test(line)));
-  assert.deepEqual(unexplained, [], `the compat trail differs from the v1 oracle:\n${unexplained.join('\n')}`);
+  assert.deepEqual(unexplained, [], `the facade's trail differs from the v1 oracle:\n${unexplained.join('\n')}`);
   assert.deepEqual(KNOWN_DIFFERENCES.map((known) => diff.filter((line) => known.pattern.test(line)).length), KNOWN_DIFFERENCES.map((known) => known.count));
   // Every write (anything not a GET) is identical, in the same order, with the same headers and body — but for the If-Match
   // of the guarded view delete, which is the one write that carries one.
@@ -208,15 +208,15 @@ test('the compat entry over the v2 bundle sends the v1 request trail for the sli
   assert.deepEqual(writes(compat).map(unguarded), writes(oracle));
 });
 
-test('v2 refuses a label with no language before sending anything; the compat entry fills only the language the SDK was given', { skip }, async () => {
+test('the SDK refuses a label with no language before sending anything; the facade fills only the language the SDK was given', { skip }, async () => {
   const org = createLifecycleOrg();
   const httpClient = createAzHttpClient(org.origin, { getToken: async () => 'token', request: org.request, sleep: async () => {} });
   const schema = SDK_CORE.createSchemaApi(SDK_CORE.createDataverseConnection({ instanceUrl: org.origin, httpClient }));
-  // v2 refuses it as a rejected promise (since SDK commit 4e3a1001250e a schema write decides its outcome asynchronously, a
+  // The SDK refuses it as a rejected promise (since SDK commit 4e3a1001250e a schema write decides its outcome asynchronously, a
   // refusal before any send included), never a synchronous throw — and sends nothing (asserted below for the compat entry).
   await assert.rejects(schema.createColumn('account', { schemaName: 'new_X', displayName: 'X', type: 'string' }), /needs a languageCode/);
-  // No hard-coded 1033: an SDK made with no language passes the call on as it is, and v2 refuses it — as a REJECTION, because
-  // every v1 facade method was async and a caller may chain `.catch` on it.
+  // No hard-coded 1033: an SDK made with no language passes the call on as it is, and the SDK refuses it — as a REJECTION, because
+  // every retired facade method was async and a caller may chain `.catch` on it.
   const dir = makeTempDir('sdk-facade-language-');
   try {
     const make = createMakerSdkFactory(SDK_CORE, { sleep: async () => {}, parseUrl: (text) => new URL(text) });
@@ -239,7 +239,7 @@ test('v2 refuses a label with no language before sending anything; the compat en
   }
 });
 
-test('the v1 private members the plugin reached into are not on the compat entry; the public prepared push is', { skip }, async () => {
+test('the retired SDK\'s private members the plugin reached into are not on the facade; the public prepared push is', { skip }, async () => {
   const dir = makeTempDir('sdk-facade-unsupported-');
   try {
     const sdk = createMakerSdkFactory(SDK_CORE, { sleep: async () => {}, parseUrl: (text) => new URL(text) })({ workspaceStorage: SDK_NODE.createNodeWorkspaceStorage(dir), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient: { get() {}, post() {}, patch() {}, delete() {} } });
@@ -253,7 +253,7 @@ test('the v1 private members the plugin reached into are not on the compat entry
 
 // A guard of the shared factory (collection-answers.js, app-header-writes.js) refuses a request by throwing the bundle's SdkError from
 // inside the transport; the SDK passes an SdkError through and wraps anything else as a transport failure. An error built from any other
-// bundle's class (the retired v1 bundle's SdkError was one: a class of the same name and shape, foreign to v2) is NOT the SDK's SdkError,
+// bundle's class (the retired v1 bundle's SdkError was one: a class of the same name and shape, foreign to the SDK) is NOT the SDK's SdkError,
 // so the refusal's code is lost behind CONNECTION_ERROR. The factory has to construct guard errors from the bundle it wraps.
 class ForeignSdkError extends Error {
   constructor(code, message) {
@@ -262,7 +262,7 @@ class ForeignSdkError extends Error {
     this.code = code;
   }
 }
-test('a guard refusal built from another bundle\'s SdkError is masked as a transport failure by the v2 SDK', { skip }, async () => {
+test('a guard refusal built from another bundle\'s SdkError is masked as a transport failure by the SDK', { skip }, async () => {
   const refuse = async () => { throw new ForeignSdkError('GUARD_REFUSED', 'refused by a plugin guard'); };
   const httpClient = { get: refuse, post: refuse, patch: refuse, delete: refuse, put: refuse };
   const records = SDK_CORE.createRecordsApi(SDK_CORE.createDataverseConnection({ instanceUrl: 'https://contoso.crm.dynamics.com', httpClient }));
@@ -394,7 +394,7 @@ test('a gated call its entry refuses looks up no optional verb: postBatch, patch
   }
 });
 
-// THE TABLE'S COLLECTION NAME IS ASKED FOR ONCE PER SDK. Every family call of the v2 bundle makes a fresh client that does not
+// THE TABLE'S COLLECTION NAME IS ASKED FOR ONCE PER SDK. Every family call of the SDK bundle makes a fresh client that does not
 // share the connection's caches, so each `queryRecords('appmodule')` asked Dataverse for `appmodules` again: a scan of the other
 // apps' navigation asked once per app. The compat entry remembers each answer for the SDK's own lifetime — shared by its views,
 // never by another SDK — and answers it without sending, above any view's wrap, so a view's wrap never sees a lookup it then does

@@ -1,6 +1,6 @@
 'use strict';
 // What compiles a page is part of what a page turn binds (scripts/host/genpage-sdk.js turnCompilerOf): the same source compiled by another compiler is another write.
-// The vendored compiler is the SDK the plugin runs on (scripts/host/sdk-bundle.js: the v2 core and its Node adapters, which load the compiler) and the TypeScript
+// The vendored compiler is the SDK the plugin runs on (scripts/host/sdk-bundle.js: the SDK core and its Node adapters, which load the compiler) and the TypeScript
 // compiler, named by the hashes their committed provenance records (scripts/vendor/cds-maker-sdk.provenance.json, vendor/typescript/PROVENANCE.json), read once per
 // process (the caller hands the reader, so this module does no I/O of its own). Read, never written in here, and never a literal: a rebuilt
 // bundle commits its own provenance, so a turn bound before the rebuild is another request after it. The one literal is the RETIRED v1
@@ -51,7 +51,7 @@ function vendoredCompiler(ports) {
     }
     return bundled;
   }
-  // The identity a turn was bound to before the plugin ran on the v2 SDK: the retired v1 bundle's hash (RETIRED_V1_BUNDLE_SHA256) with the same TypeScript
+  // The identity a turn was bound to before the plugin ran on the present SDK: the retired v1 bundle's hash (RETIRED_V1_BUNDLE_SHA256) with the same TypeScript
   // compiler. Only used to RECOGNISE such a record and refuse it with advice; null when the compiler's provenance cannot be read, and the record is then
   // refused as any other request would be.
   let retired;

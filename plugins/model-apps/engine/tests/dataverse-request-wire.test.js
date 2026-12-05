@@ -1,7 +1,7 @@
 'use strict'; // @test area=engine-core layer=recorded kind=transition
 // THE WIRE OF THE ENGINE'S DATAVERSE REQUESTS, PINNED: every kind of call the engine makes on the build SDK's raw Dataverse client
 // (`sdk.dataverse`: get, getAbsolute, post, patch, put, delete, withoutSolution, apiUrl), driven through the compat facade over the
-// real v2 bundle and a recording transport. Each transport call is recorded as the request leaves the SDK — verb, URL, every header in
+// real SDK bundle and a recording transport. Each transport call is recorded as the request leaves the SDK — verb, URL, every header in
 // order, the body, the request-scope facet it carries, and the call entry it was opened under — and so is every error (code, status,
 // URL, message). The trail is compared with the one recorded from the code before the engine moved to the SDK's own request call, so
 // a request that changes in any of those fails here, before it reaches a recorder of whole command lines.

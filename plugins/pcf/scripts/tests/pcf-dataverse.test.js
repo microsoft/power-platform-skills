@@ -183,16 +183,16 @@ test('PCF production modules do not build OData filters with the unsupported in 
   assert.deepEqual(offenders, []);
 });
 
-// Every marketplace install of pcf copies this folder, so it holds only what pcf loads or a check reads: the v2 hosted core
+// Every marketplace install of pcf copies this folder, so it holds only what pcf loads or a check reads: the SDK's hosted core
 // (lib/sdk-core.js), the record of the commit it was built from, and the rules that keep its bytes exact in a checkout. The v1
 // bundle (1.5 MB) that model-apps keeps as a test oracle has no reader in pcf, so pcf does not carry a copy of it.
-test('the pcf vendor folder ships only the v2 hosted core and its records: no bundle that pcf never loads', () => {
+test('the pcf vendor folder ships only the SDK hosted core and its records: no bundle that pcf never loads', () => {
   assert.deepEqual(fs.readdirSync(path.join(__dirname, '..', 'vendor')).sort(), ['.gitattributes', 'cds-maker-sdk.provenance.json', 'cds-maker-sdk.v2.core.cjs']);
 });
 
-// pcf runs on the v2 bundle's native families and never loads another bundle. Checked in a child process, so no other test's
+// pcf runs on the SDK bundle's native families and never loads another bundle. Checked in a child process, so no other test's
 // require can add or hide a bundle.
-test('making the PCF SDK and loading every pcf library module loads the v2 SDK bundle and never the v1 bundle', () => {
+test('making the PCF SDK and loading every pcf library module loads the SDK bundle and never the retired bundle', () => {
   const { spawnSync } = require('node:child_process');
   const child = `
     const fs = require('fs'); const path = require('path');

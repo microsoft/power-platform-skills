@@ -103,7 +103,7 @@ function connectivityRefusal(error, ports) {
 //   anything else                          Unsupported: GCC High, DoD, China, a custom domain, a port
 // What is read is the HOST, lower-cased, as the URL Standard's `host` gives it: a port is part of it, so it never matches. `crm9` is a comparison of
 // the digits as TEXT, so `crm09` is Public to the SDK and to this. The families are Dataverse's own, which dataverseOrigin (host/dataverse-auth.js) lists with their source.
-// Before this rule the v2 SDK refuses, when it is made (INVALID_ARGUMENT), an instance URL that is not an absolute http(s) origin — credentials, a trailing dot, text that is
+// Before this rule the SDK refuses, when it is made (INVALID_ARGUMENT), an instance URL that is not an absolute http(s) origin — credentials, a trailing dot, text that is
 // not a URL. dataverseOrigin rejects every one of those first, so the plugin never hands the SDK one, and this rule is not asked about them.
 const PUBLIC_ORG_HOST = /^[a-z0-9-]+\.crm(\d*)\.dynamics\.com$/;
 const TEST_ORG_HOST = /^[a-z0-9-]+\.crmtest\.dynamics\.com$/;

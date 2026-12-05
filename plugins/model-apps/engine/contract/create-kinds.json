@@ -111,7 +111,7 @@
   ],
   "methods": {
     "$comment": [
-      "Every SDK method the plugin calls, and every method the v1-over-v2 compatibility entry (engine/transport/sdk-facade.js) exposes, is classified here; engine/tests/create-kinds-register.test.js fails on one that is not.",
+      "Every SDK method the plugin calls, and every method the SDK facade (engine/transport/sdk-facade.js) exposes, is classified here; engine/tests/create-kinds-register.test.js fails on one that is not.",
       "A method named create<Something> or importSolution is a create by its name. creates lists the methods that make something although their name does not say so; a call of either kind must be in kinds with its sites.",
       "A creating method with no call site today (setAppSetting, upsertRecord, and by name createRecord, createRecordsBulk and createSecurityRole) needs a kind the day it is first called; every new kind is hold-only until a live run proves otherwise."
     ],

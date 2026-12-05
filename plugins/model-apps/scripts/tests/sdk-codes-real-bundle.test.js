@@ -14,7 +14,7 @@
 // difference rather than agreeing with itself.
 //
 // AN SDK UPDATE BEFORE IT IS VENDORED. With MODEL_APPS_SDK_CODES_TABLE and MODEL_APPS_SDK_CODES_CATALOG (the generated table file and
-// the catalog folder of an SDK checkout) and MODEL_APPS_SDK_TRIAL_VENDOR (a directory holding a v2 core and adapters built from that
+// the catalog folder of an SDK checkout) and MODEL_APPS_SDK_TRIAL_VENDOR (a directory holding an SDK core and adapters built from that
 // checkout), the last case enumerates that source, holds that bundle's own table and its `toSafeError` to it, and lists — without
 // failing — what the engine's pin would have to change. Unset, it is skipped with its reason, never passed silently.
 const test = require('node:test');
@@ -131,7 +131,7 @@ test('an SDK update before it is vendored: its source table against its bundle (
   const catalogDir = process.env.MODEL_APPS_SDK_CODES_CATALOG;
   const vendorDir = process.env.MODEL_APPS_SDK_TRIAL_VENDOR;
   if (!tableFile || !catalogDir || !vendorDir) {
-    t.skip("set MODEL_APPS_SDK_CODES_TABLE and MODEL_APPS_SDK_CODES_CATALOG to an SDK checkout's generated table and catalog folder, and MODEL_APPS_SDK_TRIAL_VENDOR to a v2 bundle built from it");
+    t.skip("set MODEL_APPS_SDK_CODES_TABLE and MODEL_APPS_SDK_CODES_CATALOG to an SDK checkout's generated table and catalog folder, and MODEL_APPS_SDK_TRIAL_VENDOR to an SDK bundle built from it");
     return;
   }
   const { codes, findings } = enumerateSdkCodes({ tableFile, catalogDir, ts });
