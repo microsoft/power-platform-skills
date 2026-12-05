@@ -464,6 +464,30 @@ const OPS_PROFILE = {
     'scripts/lib/sdk-http-client.js': ['createAzHttpClient'],
     'scripts/host/genpage-sdk.js': ['makeGenpageSdk'],
     'scripts/host/node-transport.js': ['nodeTransport'],
+    // The Node ports, made by name: the one shared set (ports.js), each key's own maker (ports/<key>.js), and the clock and url adapter
+    // makers that a host composition also calls directly. Each builds a port and reads nothing when made, so its call is the host
+    // making a port, as nodeTransport's is, wherever the composition runs it: the door of the Node engine (engine-node-core.js
+    // composeNodeEngine), a binding the operation loads lazily (sdk-teardown.js), or the writer's `portsOf` hand-in (sdk-build.js
+    // nodeWriterPorts). The composition itself is still counted, and so is every exported function the operation then calls; a
+    // module's other exports (locks.js leaseHelpersNow, the adapters' own functions) are not named here and are counted as before.
+    'scripts/host/node/clock.js': ['createNodeClock'],
+    'scripts/host/node/url.js': ['createNodeUrl'],
+    'scripts/host/node/ports.js': ['nodePorts'],
+    'scripts/host/node/ports/clock.js': ['clockPort'],
+    'scripts/host/node/ports/entropy.js': ['entropyPort'],
+    'scripts/host/node/ports/files.js': ['filesPort'],
+    'scripts/host/node/ports/hash.js': ['hashPort'],
+    'scripts/host/node/ports/hostBytes.js': ['hostBytesPort'],
+    'scripts/host/node/ports/languages.js': ['languagesPort'],
+    'scripts/host/node/ports/locks.js': ['locksPort'],
+    'scripts/host/node/ports/managedBindings.js': ['managedBindingsPort'],
+    'scripts/host/node/ports/operations.js': ['operationsPort'],
+    'scripts/host/node/ports/receipts.js': ['receiptsPort'],
+    'scripts/host/node/ports/redact.js': ['redactPort'],
+    'scripts/host/node/ports/scratch.js': ['scratchPort'],
+    'scripts/host/node/ports/url.js': ['urlPort'],
+    'scripts/host/node/ports/utf8.js': ['utf8Port'],
+    'scripts/host/node/ports/wait.js': ['waitPort'],
   },
   entries: [
     // The command's body: the apply and the command line's dry run (the engine's app.plan plans over host/build-plan-ports.js). It makes its own SDK and socket.
