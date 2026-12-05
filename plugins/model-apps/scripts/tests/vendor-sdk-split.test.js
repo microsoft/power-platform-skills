@@ -103,7 +103,7 @@ test('the two files share one runtime identity: an adapter error is an instance 
   assert.deepStrictEqual(Object.keys(adapters).sort(), ['NodeFileSystemStorage', 'createNodeWorkspaceStorage', 'loadNodeTypeScript']);
   for (const name of Object.keys(adapters)) assert.ok(!(name in core), `${name} lives only in the adapters`);
 
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sdkv2-split-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sdk-split-'));
   try {
     const storage = adapters.createNodeWorkspaceStorage(root);
     const escaped = await storage.readText(['..', '..', 'outside']).then(() => null, (err) => err);

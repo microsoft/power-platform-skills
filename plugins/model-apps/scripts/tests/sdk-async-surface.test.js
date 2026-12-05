@@ -593,7 +593,7 @@ test('a STALE_ARTIFACT from the async surface HALTS the build (fails closed, wit
     'the failure is reported on the phase, not swallowed');
 });
 
-// The provenance of the vendored SDK (cds-maker-sdk.provenance.json) records a clean, reproducible build. The hash and size of every vendored v2
+// The provenance of the vendored SDK (cds-maker-sdk.provenance.json) records a clean, reproducible build. The hash and size of every vendored
 // file against that record are checked in vendor-sdk-split.test.js; this checks the build's hygiene fields. (The same checks once
 // ran over the v1 bundle's PROVENANCE.json; that bundle is no longer vendored.)
 test('the committed SDK provenance records a clean, reproducible build', () => {

@@ -237,7 +237,7 @@ async function buildSdk({ esbuild, sdkRoot, depsDir, fromSrc, stubPlugin, worksp
   return { coreFile: path.join(outDir, CORE_FILE), nodeFile: path.join(outDir, NODE_FILE), coreMeta: core.metafile, nodeMeta: node.metafile };
 }
 
-// Hash the LF-normalised bytes, as build.js does for v1, so the recorded value is the same on every platform.
+// Hash the LF-normalised bytes, so the recorded value is the same on every platform.
 function fileRecord(file) {
   return textRecord(fs.readFileSync(file, 'utf8'));
 }

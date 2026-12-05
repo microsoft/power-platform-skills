@@ -1,5 +1,5 @@
 'use strict';
-// Builds the vendored v2 SDK's type declarations (vendor/cds-maker-sdk.d.ts) from the same SDK checkout as the
+// Builds the vendored SDK's type declarations (vendor/cds-maker-sdk.d.ts) from the same SDK checkout as the
 // bundles, in three steps that all run here so the file is reproducible from this repository's build script alone:
 //   1. tsc (the exact version pinned in this folder's package.json) emits declarations only, from the SDK package's own
 //      tsconfig, with every monorepo package resolved to its checked-out source (the same map esbuild uses, from
