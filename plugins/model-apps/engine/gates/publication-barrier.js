@@ -93,7 +93,7 @@
 //   url.parse(text, base?)   the parser an address is read with (engine/ports/url.js), by the create pin and the publish screen;
 //   batchUrl.parse(text, base?)  the parser the withhold-all screen reads each part of a `$batch` with. A host may hand the same
 //                            parser as `url`; the Node binding hands the one its withhold-all binding made, as it did before
-//                            the barrier moved here (lib/withhold-all-batch-ports.js);
+//                            the barrier moved here (scripts/host/withhold-all-batch-ports.js);
 //   hostBytes.text(body)     the reading of a body the host holds as bytes (engine/ports/host-bytes.js), as text or undefined;
 //   defaultTransport()       the transport gateRequest wraps when it is handed none, asked at each such call and never before.
 // Each barrier makes its own create-pin screen and withhold-all screen over those ports (engine/gates/publication-pin-screen.js,
@@ -132,7 +132,7 @@ const READER_FAULTS = Object.freeze({ HALT: 'halt', UNREAD: 'unread' });
 const PENDING_OWNER = Symbol.for('model-apps.publication.pending-owner');
 
 // The permit a managed publication runs under rides on the requests its run's view sends (sendPermitFacets,
-// lib/publication-permits.js permitFacets); each permit names its barrier, and a gate honours only its own. Nothing holds a permit
+// engine/gates/publication-permits.js permitFacets); each permit names its barrier, and a gate honours only its own. Nothing holds a permit
 // beside the requests (engine/context/run-scope-gates.js NO_AMBIENT_SLOT): a request that carries no scope is judged with no
 // permit, as every request of the command line always was, and withSendPermit refuses before its publish runs.
 const permits = NO_AMBIENT_SLOT;
@@ -727,7 +727,7 @@ function barrierOver(everything, host) {
     withSendPermit(args = {}, fn) {
       return permits.run(permitRecord(barrier, args, 'withSendPermit', ', onDispatch and the publish to run are', typeof fn === 'function'), fn);
     },
-    /** The explicit form of withSendPermit, same arguments without `fn`: `{ facets, end }` (lib/publication-permits.js permitFacets). */
+    /** The explicit form of withSendPermit, same arguments without `fn`: `{ facets, end }` (engine/gates/publication-permits.js permitFacets). */
     sendPermitFacets(args = {}) {
       return permitFacets(barrier, args);
     },
