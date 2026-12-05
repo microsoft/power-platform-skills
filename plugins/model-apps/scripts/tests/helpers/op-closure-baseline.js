@@ -113,8 +113,9 @@ function measureOperation(seen, op, aliases = leafAliases()) {
     runs,
     scoped: seen.scoped[op] || 0,
     executed: [...all].filter(keep).sort(),
-    // The port makers (and the adapter constructors they wrap) the operation had made: not executed, but their modules' data is read
-    // as the port is made, so measureConstants scans them as it scans what the operation executed.
+    // The port makers (and the adapter constructors they wrap) the operation's own work had made: not executed, but their modules'
+    // data is read as the port is made, so measureConstants scans them as it scans what the operation executed. A maker run inside a
+    // host factory's call (`madeInjected`) is the host's making, as the factory's own work is, and is not read here.
     made: [...made].filter(keep).sort(),
     engine: [...all].filter((k) => k.startsWith('engine/')).sort(),
     calls,

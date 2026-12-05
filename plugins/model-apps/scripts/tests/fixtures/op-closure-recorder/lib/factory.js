@@ -4,5 +4,8 @@
 const util = require('./util.js');
 
 function makeClient() { return { get: () => util.clientOnly() }; }
+// Reads what its caller handed it while it makes the client, as createAzHttpClient reads its options: a caller's accessor runs inside
+// the factory's call, which is injected work.
+function makeVia(options) { const { request } = options; return { get: request }; }
 
-module.exports = { makeClient };
+module.exports = { makeClient, makeVia };

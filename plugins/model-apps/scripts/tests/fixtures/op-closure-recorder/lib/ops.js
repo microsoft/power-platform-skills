@@ -4,6 +4,7 @@
 const util = require('./util.js');
 const makers = require('./makers.js');
 const factory = require('./factory.js');
+const { createAdapter } = require('./adapter.js');
 
 async function outer(label) {
   util.used(1, 2);
@@ -36,6 +37,11 @@ async function control(name) {
     case 'composition': return require('./composition.js').port.read();
     case 'unlisted': return require('./unlisted.js').newPort();
     case 'factory': return factory.makeClient().get();
+    case 'queuedCtor': return new Promise((done) => { makers.readsPort({ get fs() { queueMicrotask(() => { createAdapter(); done(); }); return undefined; } }); });
+    case 'afterReturnCtor': makers.readsPort({}); return new Promise((done) => { queueMicrotask(() => { createAdapter(); done(); }); });
+    case 'syncCallerCtor': return makers.readsPort({ get fs() { createAdapter(); return undefined; } });
+    case 'deferredCtor': makers.deferPort(); return new Promise((done) => setImmediate(done));
+    case 'inFactory': return factory.makeVia({ get request() { makers.cleanPort(); return () => null; } });
     default: throw new Error(`no control ${name}`);
   }
 }

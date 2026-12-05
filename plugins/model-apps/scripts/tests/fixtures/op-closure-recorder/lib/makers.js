@@ -28,4 +28,10 @@ function takesPort(options) {
   return Object.freeze({ now });
 }
 
-module.exports = { cleanPort, busyPort, chattyPort, lazyPort, frozenPort, openPort, takesPort };
+// Reads an option its caller handed it, as filesPort reads `fs`, and makes the adapter it wraps. A caller's accessor that calls the same
+// constructor — at once, or queued and run after the maker returned — is the caller's call, not the maker's.
+function readsPort(options) { const { fs } = options; return createAdapter(fs); }
+// Calls the adapter it wraps only after it has returned (queued): the make window is over by then.
+function deferPort() { queueMicrotask(() => createAdapter()); return Object.freeze({}); }
+
+module.exports = { cleanPort, busyPort, chattyPort, lazyPort, frozenPort, openPort, takesPort, readsPort, deferPort };

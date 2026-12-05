@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const fold = require('./helpers/fold-switch.js');
-const { OPERATIONS, runDriver, measureAll, validateDrive, measureConstants, readBaseline, baselinePath, comparison, unlisted, lower } = require('./helpers/op-closure-baseline.js');
+const { OPERATIONS, runDriver, measureAll, measureOperation, validateDrive, measureConstants, readBaseline, baselinePath, comparison, unlisted, lower } = require('./helpers/op-closure-baseline.js');
 
 // One driver run serves every row: it drives all eight operations over one fake environment.
 let seen;
@@ -102,9 +102,10 @@ test('op closure recorder: inner owns nested calls, handed readers are apart, re
 // Making a port is the host's work, and nothing more is (helpers/op-closure.js, `portMakers`). Each control of the fixture puts work
 // where an excuse for the making could hide it: inside the maker, behind a lazy require there, in a method of the port it made (frozen;
 // or configurable, inherited, nested), in an accessor or callback the caller handed the maker, at the load of a host composition, or in
-// a maker nobody listed. Every one of them is the operation's own work. The same fixture with its makers listed as host factories
-// (`--makers-as-factories`: a made port treated as handed, its making as injected work) hides four of them, which is what shows the
-// controls can tell the two rules apart.
+// a maker nobody listed. Every one of them is the operation's own work, and so is the adapter constructor a maker wraps when code the
+// caller handed the maker calls it, or when it is called after the maker returned. A maker run inside a host factory's call is the
+// host's (`madeInjected`). The same fixture with its makers listed as host factories (`--makers-as-factories`: a made port treated as
+// handed, its making as injected work) hides seven of the controls, which is what shows the controls can tell the two rules apart.
 const fixtureRun = (...args) => {
   const run = spawnSync(process.execPath, [path.join(__dirname, 'fixtures', 'op-closure-recorder', 'run.js'), ...args], { encoding: 'utf8' });
   assert.equal(run.status, 0, run.stderr);
@@ -121,6 +122,14 @@ const CHARGED = {
   composition: { calls: { ...ENTRY, 'lib/util.js': ['adapterRead', 'atCompositionLoad'] }, loaded: ['lib/composition.js'] },
   unlisted: { calls: { ...ENTRY, 'lib/unlisted.js': ['newPort'] }, loaded: ['lib/unlisted.js'] },
   factory: { calls: ENTRY, loaded: [] },
+  // The adapter constructor a maker wraps, called by code the CALLER handed the maker: queued during the make and run after it returned,
+  // run at once during the make, or queued by the caller after the maker returned. And the maker's own call queued past its return.
+  queuedCtor: { calls: { ...ENTRY, 'lib/adapter.js': ['createAdapter'] }, loaded: [] },
+  afterReturnCtor: { calls: { ...ENTRY, 'lib/adapter.js': ['createAdapter'] }, loaded: [] },
+  syncCallerCtor: { calls: { ...ENTRY, 'lib/adapter.js': ['createAdapter'] }, loaded: [] },
+  deferredCtor: { calls: { ...ENTRY, 'lib/adapter.js': ['createAdapter'] }, loaded: [] },
+  // A maker run inside a host factory's call (a caller's accessor the factory reads): injected work, so nothing is charged.
+  inFactory: { calls: ENTRY, loaded: [] },
 };
 const charged = (s) => Object.fromEntries(Object.keys(CHARGED).map((name) => {
   const o = s.ops[`ctl.${name}`];
@@ -135,20 +144,38 @@ test('op closure recorder: a port maker excuses its own call and the adapter it 
   assert.deepEqual(s.ops['ctl.inMaker'].made, { 'lib/adapter.js': ['createChattyAdapter'], 'lib/makers.js': ['busyPort', 'chattyPort'] });
   assert.deepEqual(s.ops['ctl.composition'].made, { 'lib/adapter.js': ['createAdapter'], 'lib/makers.js': ['cleanPort'] });
   assert.deepEqual(s.ops['ctl.unlisted'].made, {});
+  // The maker's own constructor call is made; the caller's call of the same constructor is not (it is in `calls` above).
+  for (const name of ['queuedCtor', 'afterReturnCtor', 'syncCallerCtor']) {
+    assert.deepEqual(s.ops[`ctl.${name}`].made, { 'lib/adapter.js': ['createAdapter'], 'lib/makers.js': ['readsPort'] }, name);
+  }
+  assert.deepEqual(s.ops['ctl.deferredCtor'].made, { 'lib/makers.js': ['deferPort'] }, 'the window closed when the maker returned');
+  // A maker run inside injected work is recorded apart from the operation's own making, so its modules are not scanned for constants.
+  assert.deepEqual(s.ops['ctl.inFactory'].made, {});
+  assert.deepEqual(s.ops['ctl.inFactory'].madeInjected, { 'lib/adapter.js': ['createAdapter'], 'lib/makers.js': ['cleanPort'] });
+  assert.deepEqual(s.ops['ctl.inFactory'].host, { 'lib/factory.js': ['makeVia'] });
   for (const name of Object.keys(CHARGED)) {
     assert.deepEqual(s.ops[`ctl.${name}`].injected, name === 'factory' ? { 'lib/util.js': ['clientOnly'] } : {}, name);
     assert.deepEqual(s.ops[`ctl.${name}`].handed, name === 'factory' ? ['makeClient().get'] : [], name);
+    if (name !== 'inFactory') assert.deepEqual(s.ops[`ctl.${name}`].madeInjected, {}, name);
   }
   // A host factory keeps its own rule: its call is the host's and what it made is handed.
   assert.deepEqual(s.ops['ctl.factory'].host, { 'lib/factory.js': ['makeClient'] });
   assert.deepEqual(s.ops['ctl.factory'].made, {});
 });
 
-test('op closure recorder: listed as host factories, the same makers would hide four of the controls', () => {
+test('op closure recorder: listed as host factories, the same makers would hide seven of the controls', () => {
   const s = fixtureRun('--makers-as-factories');
-  const hidden = Object.entries(charged(s)).filter(([name, seen]) => JSON.stringify(seen) !== JSON.stringify(CHARGED[name])).map(([name]) => name);
-  assert.deepEqual(hidden, ['inMaker', 'lazyRequire', 'openMethod', 'callerSupplied']);
+  const hidden = Object.entries(charged(s)).filter(([name, seen]) => !require('node:util').isDeepStrictEqual(seen, CHARGED[name])).map(([name]) => name);
+  assert.deepEqual(hidden, ['inMaker', 'lazyRequire', 'openMethod', 'callerSupplied', 'queuedCtor', 'syncCallerCtor', 'deferredCtor']);
   for (const name of hidden) assert.deepEqual(charged(s)[name], { calls: ENTRY, loaded: [] }, name);
+});
+
+// The constants scan reads the modules of the operation's own making (`made`) and not those of a maker that ran inside a host
+// factory's call (`madeInjected`): the data such a module takes is the host's, as the factory's own is.
+test('op closure: the constants scan takes the modules of the operation\'s own port making, not of making inside injected work', () => {
+  const ops = { 'app.teardown.plan': { calls: {}, loaded: [], made: { 'scripts/host/node/ports/files.js': ['filesPort'] }, madeInjected: { 'scripts/host/node/ports/hash.js': ['hashPort'] } } };
+  const measured = measureOperation({ ops, runs: {}, scoped: {} }, 'app.teardown.plan');
+  assert.deepEqual(measured.made, ['scripts/host/node/ports/files.js']);
 });
 
 // A new Node port key that no one has listed is charged like any module, and the strict run names it. (While relaxed the fold excuses

@@ -16,9 +16,11 @@ const PORT_MAKERS = {
     frozenPort: [],
     openPort: [],
     takesPort: [],
+    readsPort: ['lib/adapter.js#createAdapter'],
+    deferPort: ['lib/adapter.js#createAdapter'],
   },
 };
-const FACTORIES = { 'lib/factory.js': ['makeClient'] };
+const FACTORIES = { 'lib/factory.js': ['makeClient', 'makeVia'] };
 // `--makers-as-factories` lists the same makers as host factories instead: the rule that treats a made port as handed and its
 // making as injected work. op-closure.test.js runs it to show which controls that rule would hide.
 const asFactories = process.argv.includes('--makers-as-factories');
@@ -37,7 +39,8 @@ const hook = globalThis[KEY] = createRecorder({
     { file: OPS, name: 'control', op: ([name]) => `ctl.${name}` },
   ],
 });
-const CONTROLS = ['clean', 'inMaker', 'lazyRequire', 'frozenMethod', 'openMethod', 'callerSupplied', 'composition', 'unlisted', 'factory'];
+const CONTROLS = ['clean', 'inMaker', 'lazyRequire', 'frozenMethod', 'openMethod', 'callerSupplied', 'composition', 'unlisted', 'factory',
+  'queuedCtor', 'afterReturnCtor', 'syncCallerCtor', 'deferredCtor', 'inFactory'];
 
 const ops = require('./lib/ops.js');
 const util = require('./lib/util.js');
