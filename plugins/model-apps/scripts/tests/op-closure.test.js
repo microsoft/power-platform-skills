@@ -109,15 +109,16 @@ test('op closure: a module an operation starts to run fails the ratchet, and one
   assert.equal(comparison('app.build', 'executed', ['scripts/lib/a.js'], ['scripts/lib/a.js']), null);
 });
 
-// A part of the writer (cut from host/sdk-build.js into lib/build-writer/) is carried by the split only while relaxed, only when the operation's
-// recorded closure ran the file it was cut from, and only for a part of that cut: a module elsewhere still fails.
+// A part of the writer (cut from host/sdk-build.js into build-writer/, now host/build-writer/) is carried by the split only while relaxed, only when
+// the operation's recorded closure ran the file it was cut from, and only for a part of that cut: a module elsewhere still fails. The relaxed answers
+// are asked for with `folding: true`, so they are the same under the strict variable, which only changes what `folding` defaults to.
 test('op closure: a part cut from a module the operation ran is carried by the split while the fold is relaxed, and nothing else is', () => {
-  const part = 'scripts/lib/build-writer/part.js';
+  const part = 'scripts/host/build-writer/part.js';
   const ran = ['scripts/host/sdk-build.js'];
-  assert.equal(comparison('app.build', 'executed', [...ran, part], ran, { allowBetter: true, executed: ran }), null);
-  assert.equal(comparison('app.build', 'constants', [part], [], { allowBetter: true, executed: ran }), null, 'data the old file kept to itself');
+  assert.equal(comparison('app.build', 'executed', [...ran, part], ran, { allowBetter: true, executed: ran, folding: true }), null);
+  assert.equal(comparison('app.build', 'constants', [part], [], { allowBetter: true, executed: ran, folding: true }), null, 'data the old file kept to itself');
   assert.match(comparison('app.build', 'executed', [...ran, part], ran, { allowBetter: false, executed: ran }), /build-writer\/part\.js/, 'strict: the baseline lists it');
-  assert.match(comparison('app.build', 'executed', [part], [], { allowBetter: true, executed: [] }), /build-writer\/part\.js/, 'the old file never ran');
-  assert.match(comparison('app.build', 'executed', [...ran, 'scripts/lib/other.js'], ran, { allowBetter: true, executed: ran }), /other\.js/, 'not a part');
+  assert.match(comparison('app.build', 'executed', [part], [], { allowBetter: true, executed: [], folding: true }), /build-writer\/part\.js/, 'the old file never ran');
+  assert.match(comparison('app.build', 'executed', [...ran, 'scripts/host/other.js'], ran, { allowBetter: true, executed: ran, folding: true }), /other\.js/, 'not a part');
   assert.match(comparison('app.build', 'executed', [...ran, part], ran, { allowBetter: true, executed: ran, folding: false }), /part\.js/, 'the fold is over');
 });
