@@ -63,6 +63,7 @@
 const { commandArgOrPlaceholder } = require('../../contract/cli-failure.js');
 const { portsOnUse } = require('../../support/required-ports.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { outcomeUnknown } = require('../../transport/write-outcome.js');
 
 const ON_USE = Object.freeze({
   createPlan: null, createState: null, writeTransport: null, bodyCreates: null, passthroughCreates: null, copyMemory: null, inventoryRefusals: null,
@@ -197,7 +198,7 @@ function outcomeOf(error, singleWrite) {
   const chain = causeChain(error);
   const ambiguous = (e) => {
     const s = Number.isInteger(e.statusCode) ? e.statusCode : Number.isInteger(e.status) ? e.status : null;
-    return e.outcome === 'unknown' || s === 0 || (s !== null && s >= 500);
+    return outcomeUnknown(e) || s === 0 || (s !== null && s >= 500);
   };
   if (chain.some(ambiguous)) return 'unknown';
   const history = chain.map((e) => e[HTTP_SEND_HISTORY]).find((h) => h && typeof h === 'object');

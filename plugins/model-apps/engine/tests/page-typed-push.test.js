@@ -8,7 +8,7 @@ const { refusedToStart, typedPushMark } = require('../features/pages/typed-push.
 
 const BATCH = 'https://contoso.crm.dynamics.com/api/data/v9.0/$batch';
 const connectionError = (statusCode, body, url = BATCH) => Object.assign(new Error(`HTTP ${statusCode}`), { code: 'CONNECTION_ERROR', statusCode, url, cause: body });
-// The adapter's own shape: frozen facts on a non-enumerable own data property (engine/compat/push-result.js).
+// The adapter's own shape: frozen facts on a non-enumerable own data property (engine/transport/push-result.js).
 const typedUnknown = (error, extra = {}) => Object.defineProperty(Object.assign(new Error('push genPage p1: unknown'), { code: 'PUSH_OUTCOME_UNKNOWN' }), 'pushFacts', {
   value: Object.freeze({ type: 'genPage', id: 'p1', outcome: 'unknown', primary: 'unknown', knownEffects: [], resend: 'never', error, ...extra }), enumerable: false,
 });

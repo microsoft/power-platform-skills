@@ -92,6 +92,21 @@ test('a by-value failure is thrown as its own error, annotated; ARTIFACT_ALREADY
   assert.strictEqual(primaryDispatchEvidence(Object.assign(new Error('400'), { code: 'VALIDATION' })), null);
 });
 
+// A push's facts are judged "unknown" as every other write is (engine/transport/write-outcome.js outcomeUnknown): the SDK's typed outcome
+// bound to them counts as their own `outcome` field does, for the create's evidence of dispatch and for the SDK error a halt names.
+test('push facts the SDK types as unknown are an unknown push, as facts that say so themselves', () => {
+  const { bindWriteOutcome } = require('../../engine/transport/write-outcome.js');
+  const { sdkErrorOf } = require('../../engine/managed/push-outcome.js');
+  const withFacts = (facts) => Object.defineProperty(new Error('push failed'), 'pushFacts', { value: facts });
+  const typedUnknown = (facts) => bindWriteOutcome(facts, () => ({ outcome: 'unknown', retryable: false }));
+  const inner = new Error('the SDK\'s own error');
+  assert.strictEqual(primaryDispatchEvidence(withFacts({ type: 'view', id: 'v', outcome: 'unknown' })), 'outcome-unknown');
+  assert.strictEqual(primaryDispatchEvidence(withFacts(typedUnknown({ type: 'view', id: 'v', outcome: 'failed' }))), 'outcome-unknown');
+  assert.strictEqual(primaryDispatchEvidence(withFacts({ type: 'view', id: 'v', outcome: 'failed' })), null);
+  assert.strictEqual(sdkErrorOf(withFacts(typedUnknown({ type: 'view', outcome: 'failed', error: inner })), 'PUSH_OUTCOME_UNKNOWN', 'view'), inner);
+  assert.strictEqual(sdkErrorOf(withFacts({ type: 'view', outcome: 'failed', error: inner }), 'PUSH_OUTCOME_UNKNOWN', 'view'), null);
+});
+
 test('adoption is a match, never a creation — and only where the SDK adopts natively', async () => {
   const out = await stable().run({ kind: 'view', key: 'contoso_order|active' }, async ({ id }) => ({ id, saved: false, adoptedExisting: true }));
   assert.strictEqual(out.outcome, 'matched');

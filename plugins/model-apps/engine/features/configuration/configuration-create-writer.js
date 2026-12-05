@@ -14,10 +14,12 @@
 //   a NEW rule whose intended state is published: one header-free PublishDuplicateRule action (publishNewRuleOnce)
 //   observe the graph a last time (a rule reads the state its unit declared), then remove the unit from the receipt
 //
-// Nothing here pushes an SDK artifact, calls updateElement, or retries: a lost answer, a 4xx after the seal, a mismatched
-// read or a failed receipt transition stops the build with a configuration-create-* code and leaves the receipt, which the
-// next build's preflight (host/configuration-create-recovery.js preflightConfigurationCreates) refuses to continue past. A
-// later 404 for a dispatched row never authorizes a second POST.
+// Nothing here pushes an SDK artifact, calls updateElement, or retries on an answer: a 4xx after the seal, a mismatched read, a
+// lost answer the row's own read cannot settle, or a failed receipt transition stops the build with a configuration-create-* code
+// and leaves the receipt, which the next build's preflight (host/configuration-create-recovery.js preflightConfigurationCreates)
+// refuses to continue past. A row create whose answer was LOST is read back at its id in the same invocation: present, it is
+// proved and the build goes on; absent at two reads a pause apart, it is sent once more (its stable id makes a second row
+// impossible); anything else stops as above. A 404 for a row an EARLIER build dispatched never authorizes a second POST.
 //
 // Requests go through the build's own authenticated HttpClient (host/sdk-http-client.js createAzHttpClient), not the SDK's
 // solution-scoped client: that client adds MSCRM.SolutionUniqueName to every write, and a value row or the publication
@@ -41,6 +43,7 @@
 const { takePorts, portsOnUse, HELD } = require('../../support/required-ports.js');
 const { isRestrictedSolution } = require('../../managed/system-solutions.js');
 const { canonicalJson, normalizeGuid } = require('../../contract/declared-reconcile.js');
+const { writeAnswerLost } = require('../../transport/answer-evidence.js');
 
 const HOST = Object.freeze({ plan: HELD, bindings: HELD, state: HELD, withConfigurationWriteView: null });
 const ON_USE = Object.freeze({ wait: null });
@@ -194,10 +197,10 @@ function createDefaultConfigurationWriter(options = {}) {
     fn();
   }
 
-  // The exact row at its id, compared with what was sent for it.
-  async function proveRow(handle, unit, row, stateHandle) {
+  // The exact row at its id, compared with what was sent for it (`seen`: the read a lost answer's reconcile already made of it).
+  async function proveRow(handle, unit, row, stateHandle, seen = null) {
     const k = KIND_TABLE[row.kind];
-    const read = await B.readDefaultConfigurationRow(dataverse, k.bindingKind, row.id);
+    const read = seen !== null ? seen : await B.readDefaultConfigurationRow(dataverse, k.bindingKind, row.id);
     if (!isPlain(read) || read.state === 'unknown') throw halt('configuration-create-graph-unreadable', unit, stateHandle, { reason: `the new ${row.kind} row could not be read`, dispatched: true });
     if (read.state === 'absent') throw halt('configuration-create-row-missing', unit, stateHandle, { reason: `the new ${row.kind} row is not there`, dispatched: true });
     if (normalizeGuid(read.id) !== row.id) throw halt('configuration-create-graph-unreadable', unit, stateHandle, { reason: 'the read answered another row', dispatched: true });
@@ -206,6 +209,51 @@ function createDefaultConfigurationWriter(options = {}) {
     const sent = P.publicProjectionFromPost(handle, row.id);
     if (!sent.ok || !sameJson(observed.public, sent.public)) throw halt('configuration-create-content-conflict', unit, stateHandle, { reason: `the new ${row.kind} row does not hold what was sent`, dispatched: true });
     return observed;
+  }
+
+  // Whether a row found at its id after its create's answer was lost holds exactly what THIS request sent. Another maker building
+  // the same declaration compiles the same stable id and the same public fields but sends its own default, value or connection,
+  // and the public proof (proveRow) cannot tell those rows apart. So every column the body carries is compared with the row's
+  // read (readDefaultConfigurationRow selects every one of them), the private ones included; a private input the body does not
+  // carry (a reference sent unbound) must read empty. A column that cannot be read, or holds anything else, is no proof. The
+  // values are compared here, in memory, and go nowhere else: no receipt, record, hash, log or stop reason holds them.
+  function holdsWhatWasSent(row, request, read) {
+    const k = B.KINDS[KIND_TABLE[row.kind].bindingKind];
+    const got = isPlain(read) && read.state === 'present' && isPlain(read.decoded) ? read.decoded : null;
+    let body;
+    try { body = JSON.parse(request.body); } catch { return false; }
+    // The parent and connector binds are public (parentId, parentDefinitionId, customConnectorId), proved by proveRow.
+    const columns = isPlain(body) ? Object.fromEntries(Object.entries(body).filter(([col]) => !col.endsWith('@odata.bind') && col !== k.pk)) : null;
+    const sent = columns && B.decodeConfigurationRow(KIND_TABLE[row.kind].bindingKind, columns, 'create');
+    if (!got || !sent || !isPlain(got.fields) || !isPlain(got.private)) return false;
+    for (const col of Object.keys(columns)) {
+      const spec = k.columns[col];
+      if (col === k.privateColumn) { if (!got.private.present || got.private.value !== columns[col]) return false; continue; }
+      if (!Array.isArray(spec) || !Object.prototype.hasOwnProperty.call(got.fields, spec[0]) || !sameJson(sent.fields[spec[0]], got.fields[spec[0]])) return false;
+    }
+    if (k.privateColumn && !Object.prototype.hasOwnProperty.call(columns, k.privateColumn)) {
+      const v = got.private.value;
+      if (!got.private.present || !(v === null || v === '')) return false;
+    }
+    return true;
+  }
+
+  // The read-back of a row whose create's answer was lost: the row at its id, up to twice, `publicationDelayMs` apart while it reads
+  // absent. Answers the read that shows it present, the second absent read, or null when a read cannot tell (unknown, or it throws).
+  async function readBackLostRow(row) {
+    const k = KIND_TABLE[row.kind];
+    let read = null;
+    for (let look = 0; look < 2; look++) {
+      if (look > 0) await wait(publicationDelayMs);
+      try {
+        read = await B.readDefaultConfigurationRow(dataverse, k.bindingKind, row.id);
+      } catch {
+        return null;
+      }
+      if (!isPlain(read) || (read.state !== 'present' && read.state !== 'absent')) return null;
+      if (read.state === 'present') return read;
+    }
+    return read;
   }
 
   // The whole root graph: the root and every child of its kinds, to the last page. Every row of the unit must be there with
@@ -257,21 +305,31 @@ function createDefaultConfigurationWriter(options = {}) {
     let answer;
     try {
       answer = await sendCompiledRow(request, null);
-    } catch {
+    } catch (e) {
+      // The action's answer lost: the new rule was created unpublished, so it reading published proves the action ran. Read as an
+      // answered action is read; anything else is the same stop as before, and the action is never sent again (a publication is
+      // asynchronous, so "not published yet" never proves it did not run).
+      if (writeAnswerLost(e) && await readsPublished(unit).catch(() => false)) { transition(() => S.markNewRulePublicationAcknowledged(stateHandle)); return; }
       throw halt('configuration-create-publication-pending', unit, stateHandle, { reason: 'the publication was not answered', transition: 'publication-acknowledge', dispatched: true });
     }
     const ack = classifyNewRulePublicationAcknowledgment(answer);
     if (!ack.ok) throw halt('configuration-create-publication-pending', unit, stateHandle, { reason: ack.reason, transition: 'publication-acknowledge', dispatched: true });
     transition(() => S.markNewRulePublicationAcknowledged(stateHandle));
+    if (await readsPublished(unit)) return;
+    throw halt('configuration-create-publication-pending', unit, stateHandle, { reason: 'the rule does not read published yet', transition: 'publication-acknowledge', dispatched: true });
+  }
+
+  // The new rule read (GET only) up to `publicationReads` times, `publicationDelayMs` apart, until it reads published.
+  async function readsPublished(unit) {
     for (let i = 0; i < publicationReads; i++) {
       if (i > 0) await wait(publicationDelayMs);
       const read = await B.readDefaultConfigurationRow(dataverse, 'duplicateRule', unit.root.id);
       if (isPlain(read) && read.state === 'present') {
         const observed = P.publicProjectionFromObserved('duplicate-rule', read);
-        if (observed.ok && observed.ruleState === 'published') return;
+        if (observed.ok && observed.ruleState === 'published') return true;
       }
     }
-    throw halt('configuration-create-publication-pending', unit, stateHandle, { reason: 'the rule does not read published yet', transition: 'publication-acknowledge', dispatched: true });
+    return false;
   }
 
   /**
@@ -306,15 +364,47 @@ function createDefaultConfigurationWriter(options = {}) {
     for (const row of created) {
       const request = P.compiledRowRequest(handle, row.id);
       transition(() => S.sealCreateRow(stateHandle, row.id));
+      const unanswered = () => halt('configuration-create-pending', unit, stateHandle, { reason: `the ${row.kind} create was not answered`, transition: 'verify', dispatched: true });
       let answer;
+      let seen = null;
       try {
         answer = await sendCompiledRow(request, unit.solution);
-      } catch {
-        throw halt('configuration-create-pending', unit, stateHandle, { reason: `the ${row.kind} create was not answered`, transition: 'verify', dispatched: true });
+      } catch (e) {
+        // A create whose answer was LOST (the transport's mark, never its words) is read back at its own id before anything else:
+        // there, it landed and is proved below like an answered one; absent at two reads a pause apart (so a read that lags the
+        // create once is not taken for it), it is sent once more, which cannot make a second row (the id is the request's own, so a
+        // create that lands late refuses the re-send as a duplicate key and stops here); unreadable, it stops as it always did.
+        if (!writeAnswerLost(e)) throw unanswered();
+        const read = await readBackLostRow(row);
+        if (read === null) throw unanswered();
+        if (read.state === 'present') seen = read;
+        else {
+          try {
+            answer = await sendCompiledRow(request, unit.solution);
+          } catch {
+            throw unanswered();
+          }
+          // The re-send answered "already exists" (412): the first create landed after both reads and holds the id now. Read once
+          // more: found, it is the row this unit sent and is proved below like an answered one; otherwise the 412 stops it as before.
+          if (isPlain(answer) && answer.status === 412) {
+            let again = null;
+            try {
+              again = await B.readDefaultConfigurationRow(dataverse, KIND_TABLE[row.kind].bindingKind, row.id);
+            } catch {
+              again = null;
+            }
+            if (isPlain(again) && again.state === 'present') seen = again;
+          }
+        }
+        // A row found is adopted only when it is the one this run sent (holdsWhatWasSent); any other stops as a lost answer
+        // always did, before anything is verified, written under it or reported created.
+        if (seen !== null && !holdsWhatWasSent(row, request, seen)) throw unanswered();
       }
-      const ack = classifyCreateAcknowledgment(answer, { id: row.id, idColumn: KIND_TABLE[row.kind].idColumn });
-      if (!ack.ok) throw halt('configuration-create-pending', unit, stateHandle, { reason: ack.reason, transition: 'verify', dispatched: true });
-      await proveRow(handle, unit, row, stateHandle);
+      if (seen === null) {
+        const ack = classifyCreateAcknowledgment(answer, { id: row.id, idColumn: KIND_TABLE[row.kind].idColumn });
+        if (!ack.ok) throw halt('configuration-create-pending', unit, stateHandle, { reason: ack.reason, transition: 'verify', dispatched: true });
+      }
+      await proveRow(handle, unit, row, stateHandle, seen);
       transition(() => S.markCreateRowVerified(stateHandle, row.id));
     }
     assertRuleState(await observeGraph(unit, stateHandle), unit, stateHandle, 'unpublished', unit.publicationRequired ? 'publication-seal' : 'complete');

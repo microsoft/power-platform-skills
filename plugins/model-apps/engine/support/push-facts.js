@@ -1,5 +1,5 @@
 'use strict';
-// What a push's consumers read of the facts the push-result adapter (engine/compat/push-result.js) leaves beside the legacy
+// What a push's consumers read of the facts the push-result adapter (engine/transport/push-result.js) leaves beside the legacy
 // fields. The adapter is wired in only for an SDK that answers typed outcomes; on the vendored bundle no result and no error
 // carries `pushFacts`, so every reader here answers "no facts" (null, false, []) and each consumer keeps exactly what it did.
 //

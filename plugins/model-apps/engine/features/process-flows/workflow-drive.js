@@ -28,6 +28,7 @@ const { editSwitchRequired, existingRowDispatches, WORKFLOW_EFFECT_FULFILLED } =
 const { CODES, COMPLETION_MAX_BYTES } = require('../../managed/binding-facts.js');
 const { hasUnsyncedEdits } = require('../../support/unsynced-edits.js');
 const { mayHaveWritten } = require('../../support/push-facts.js');
+const { outcomeLeftOpen } = require('../../transport/write-outcome.js');
 const { utf8ByteLength } = require('../../support/utf8.js');
 const { PORT_MISSING } = require('../../support/required-ports.js');
 
@@ -112,7 +113,7 @@ const isTypedFinal = (chain) => chain.some((e) => mayHaveWritten(e));
 function leavesOutcomeOpen(chain) {
   return chain.some((e) => {
     const status = e.statusCode != null ? e.statusCode : e.status;
-    return e.outcome === 'unknown' || /outcome[-_ ]?unknown/i.test(String(e.code || '')) || e.code === 'BUSINESS_RULE_LEFT_DEACTIVATED' || isTypedFinal([e])
+    return outcomeLeftOpen(e) || e.code === 'BUSINESS_RULE_LEFT_DEACTIVATED' || isTypedFinal([e])
       || (Number.isInteger(status) && (status === 0 || status >= 500 || (status >= 200 && status < 300)));
   });
 }

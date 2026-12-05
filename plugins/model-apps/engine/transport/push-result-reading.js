@@ -1,5 +1,5 @@
 'use strict';
-// READING A PUSH RESULT AS PLAIN DATA — the half of engine/compat/push-result.js that decides whether an SDK answer is one the
+// READING A PUSH RESULT AS PLAIN DATA — the half of engine/transport/push-result.js that decides whether an SDK answer is one the
 // adapter can vouch for, before that file decides what it means. Kept apart so the mapping reads as the table it applies.
 //
 // Engine rules: no Node API and no module state.

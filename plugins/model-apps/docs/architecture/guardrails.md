@@ -1206,7 +1206,7 @@ point shared by every facet holds these:
 
 ## The SDK bundle's typed outcomes: no known gap
 
-The vendored SDK bundle (since 2.30.0) answers a push with typed outcomes, and `engine/compat/push-result.js` reads
+The vendored SDK bundle (since 2.30.0) answers a push with typed outcomes, and `engine/transport/push-result.js` reads
 them. Every consumer opening that `scripts/tests/push-consumers-differential.test.js` once pinned as a known gap is
 closed: its list of known gaps is empty and its ceiling is 0. A gap found later is closed in the change that finds it,
 never listed. Each closed gap's test runs on the vendored bundle and asserts what now happens.
@@ -1249,7 +1249,7 @@ the clean-up after the last attempt. The outer retry (`build-model-app.js`) neve
 registry holds an entry, whatever error the attempt reports. A failed app-pin repair answered final by value throws
 that final error as a thrown one does (`engine/features/app/app-pin-recovery.js`).
 On an SDK that answers typed outcomes, the transport sends each write once, decided before its first dispatch: the
-compat facade marks every write that SDK sends (`engine/compat/push-result.js` `sendsWritesOnce`, on the options object
+SDK facade marks every write that SDK sends (`engine/transport/push-result.js` `sendsWritesOnce`, on the options object
 itself so a gate's ticket and the request scope stay on it), and the client sends a marked write once but for a service
 protection refusal that asked for a wait (`Retry-After`), a 401 and a send proved never to have left
 (`engine/transport/answer-evidence.js` `writesOnce`, `refusedUnstarted`). A 5xx, a deadlock victim, the customization

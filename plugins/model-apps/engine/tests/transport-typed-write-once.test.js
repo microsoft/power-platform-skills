@@ -1,6 +1,6 @@
 'use strict'; // @test area=hosts layer=unit kind=behaviour
 // The send rule of a typed SDK's write (engine/transport/answer-evidence.js writesOnce, its use in http-client.js `call`, and the
-// facade's mark, engine/compat/push-result.js sendsWritesOnce): a write an SDK that answers typed push outcomes makes is sent ONCE,
+// facade's mark, engine/transport/push-result.js sendsWritesOnce): a write an SDK that answers typed push outcomes makes is sent ONCE,
 // but for the service protection refusal that asked for a wait; the same request unmarked is re-sent exactly as it always was.
 // Loaded in a bare context, as the client's own tests load it.
 const test = require('node:test');
@@ -12,7 +12,7 @@ const ORG = 'https://contoso.crm.dynamics.com';
 const API = `${ORG}/api/data/v9.2`;
 
 function client(answers) {
-  const { exports: { http, evidence, compat, scope } } = loadBare({ http: 'transport/http-client.js', evidence: 'transport/answer-evidence.js', compat: 'compat/push-result.js', scope: 'context/request-scope.js' });
+  const { exports: { http, evidence, compat, scope } } = loadBare({ http: 'transport/http-client.js', evidence: 'transport/answer-evidence.js', compat: 'transport/push-result.js', scope: 'context/request-scope.js' });
   const once = { WRITE_ONCE: evidence.WRITE_ONCE, writesOnce: evidence.writesOnce, markWriteOnce: compat.markWriteOnce, sendsWritesOnce: compat.sendsWritesOnce };
   const sent = [];
   const host = {

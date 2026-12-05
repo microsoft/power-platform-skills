@@ -1,7 +1,7 @@
 'use strict'; // @test area=build layer=unit kind=transition
 // A LOST CREATE ON AN SDK THAT ANSWERS TYPED OUTCOMES (host/push-outcome.js).
 //
-// Such an SDK answers a create whose outcome is unknown by value, and the push-result adapter (engine/compat/push-result.js) throws
+// Such an SDK answers a create whose outcome is unknown by value, and the push-result adapter (engine/transport/push-result.js) throws
 // that as its own PUSH_OUTCOME_UNKNOWN, the SDK's error beneath it. The build's rules for a lost create read that error as they read
 // the vendored bundle's thrown one: a view stopped so is kept for a rerun at the same id, and a form's stop names the spec field that
 // binds to the row. An adoption the build's own ordinary create met is told as that create's own lost answer; any other as it stands.
@@ -10,7 +10,7 @@ const assert = require('node:assert/strict');
 
 require('../vendor/cds-maker-sdk.node.cjs');
 const V2 = require('../vendor/cds-maker-sdk.v2.core.cjs');
-const { createPushResultAdapter } = require('../../engine/compat/push-result.js');
+const { createPushResultAdapter } = require('../../engine/transport/push-result.js');
 const { ConnectionError } = require('../host/maker-sdk.js');
 const { retryPolicyFor, RETRY } = require('../host/retry-policy.js');
 const { unansweredCreateHalt, lostViewAnswer, viewRerunHalt, requireSuccessfulPush, viewCreatesIn } = require('../host/push-outcome.js');

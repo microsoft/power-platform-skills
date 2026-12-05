@@ -11,7 +11,7 @@ const { enrichTableDefaultViews } = require('../../engine/features/views/default
 const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { defaultViewHolds, holdPersistedDefaultViews, readDefaultViewHolds } = require('../host/default-view-holds.js');
 const { runTeardown } = require('../host/sdk-teardown.js');
-const { markGuardedDeletes } = require('../../engine/compat/push-result.js');
+const { markGuardedDeletes } = require('../../engine/transport/push-result.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const VIEW = '00000000-0000-4000-8000-0000000000a1';

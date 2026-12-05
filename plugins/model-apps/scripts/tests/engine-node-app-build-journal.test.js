@@ -2,8 +2,8 @@
 // The workspace checks the build command makes before it takes the app's lease (host/safe-fs.js assertBuildWorkspace) are made
 // by a direct request to the Node engine host's app.build before its lease too: a build journal (`build-log.jsonl`) with a second hard
 // link, a journal that is a link and a workspace that is a link are each refused in the command's words, with no request sent and nothing
-// in the workspace changed. A journal that is a folder is not refused by either (the journal is then left off with a warning, and the
-// build goes on): the request builds what the command builds.
+// in the workspace changed, and the request's answer says it changed nothing (outcome 'nothing'). A journal that is a folder is not
+// refused by either (the journal is then left off with a warning, and the build goes on): the request builds what the command builds.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -54,6 +54,8 @@ for (const [name, label, phrase] of [['twoLinks', 'a build journal with a second
     const text = refusalOf(want, false);
     assert.match(text, phrase);
     assert.equal(refusalOf(got, true), text);
+    // Refused before its lease, the run sent and wrote nothing, and its answer says so.
+    assert.equal(JSON.parse(got.stdout.split('\n')[0]).error.outcome, 'nothing');
     assert.deepEqual(want.sends, []);
     assert.deepEqual(got.sends, []);
     assert.deepEqual(got.marks.filter((m) => m.split(' ')[1].startsWith('app/')), []);

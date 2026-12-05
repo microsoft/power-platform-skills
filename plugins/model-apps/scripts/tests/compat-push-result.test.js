@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
-// THE PUSH RESULT ADAPTER, OUTCOME BY OUTCOME (engine/compat/push-result.js).
+// THE PUSH RESULT ADAPTER, OUTCOME BY OUTCOME (engine/transport/push-result.js).
 //
 // A newer SDK answers a push with a typed `outcome` (saved, adopted, unchanged, refused, failed, partial, unknown, and for a batch
 // item notAttempted) instead of the `saved` flag the plugin reads. Each outcome, with each local recording state its declaration
@@ -17,7 +17,7 @@ const path = require('node:path');
 require('../vendor/cds-maker-sdk.node.cjs');
 const V2 = require('../vendor/cds-maker-sdk.v2.core.cjs');
 const { WorkspaceManifestNotRecordedError: _typedOnly, ...LEGACY } = V2;
-const { createPushResultAdapter, answersTypedOutcomes, BY_VALUE_CODES } = require('../../engine/compat/push-result.js');
+const { createPushResultAdapter, answersTypedOutcomes, BY_VALUE_CODES } = require('../../engine/transport/push-result.js');
 const { retryPolicyFor, RETRY } = require('../host/retry-policy.js');
 const { pushFailed, requireSuccessfulPush } = require('../host/push-outcome.js');
 const { partialEnrichment } = require('../../engine/features/views/default-view-enrichment.js');

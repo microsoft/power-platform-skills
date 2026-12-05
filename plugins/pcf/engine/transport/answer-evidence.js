@@ -229,6 +229,45 @@ const createAnswerBegun = (error) => AnswerBegunMark.read(error);
 /** Whether `error` is the transport Error of a row create (or a bulk create) the port proved was never dispatched (markRowCreateFailure, markBulkCreateFailure). */
 const createNotDispatched = (error) => NotSentMark.has(error);
 
+// A failed WRITE (any method but GET) whose answer was LOST: the request may have been applied and no answer says whether. Held in a
+// private field on the transport Error the client throws, so a caller that can read back what the write would have produced
+// (configuration-create-writer.js) decides on this mark, never on the error's words; it carries nothing but the fact, and is never a
+// licence to send again on its own. Narrower than createAnswerLost (the SDK's row-create convention): only a reset before any of the
+// answer arrived. An answer whose status line arrived and whose body was then cut off — a 2xx included — is left unmarked, so every
+// caller meets it exactly as before this mark existed (most of them run the step again, which reads first).
+class WriteAnswerLostMark extends Stamp {
+  #lost;
+  constructor(target) { super(target); this.#lost = true; }
+  static has(target) { return target !== null && typeof target === 'object' && #lost in target; }
+}
+/**
+ * Whether a failed write's `answer` was lost before any of it arrived: with the port's evidence, a no-answer whose cause is a reset
+ * in the before-headers phase; without it (the older socket's), Node's words for a reset that came with no status:
+ *   { error: 'socket hang up' }                                       lost (Node's words, no code)
+ *   { error: 'read ECONNRESET', code: 'ECONNRESET' }                  lost
+ *   { error: 'aborted', code: 'ECONNRESET', incompleteResponse: true, statusCode: 201 }  NOT lost: its status arrived
+ *   { error: 'Request timed out after 300000ms', code: 'ETIMEDOUT' }  NOT lost: a local timeout ended it
+ *   { error: 'connect ECONNRESET 203.0.113.10:443', code: 'ECONNRESET' }  NOT lost: the connection was never made
+ * An incomplete response is never lost, whatever its evidence says, and neither is a timeout, a cancellation, an answer too large to
+ * read, a port verdict ('other', 'tls', a DNS cause) or a request never sent.
+ */
+function writeAnswerLostBeforeHeaders(answer) {
+  if (answer === null || typeof answer !== 'object' || answer.incompleteResponse === true) return false;
+  const evidence = EvidenceMark.read(answer);
+  if (evidence !== null) return evidence.kind === 'no-answer' && evidence.cause === 'reset' && evidence.phase === 'before-headers';
+  if (answer.code === 'ETIMEDOUT' || answer.code === 'ABORT_ERR' || /^Request timed out/.test(String(answer.error))) return false;
+  if (PRE_CONNECT_RESET.test(String(answer.error))) return false;
+  if (Number.isInteger(answer.statusCode) && answer.statusCode > 0) return false;
+  return answer.code === 'ECONNRESET' || (answer.code === undefined && answer.error === 'socket hang up');
+}
+/** Mark the transport Error `error` of a failed write whose `answer` was lost before its headers (above); `answer` is falsy for a read, which is never marked. Answers `error`. */
+function markWriteAnswerLost(error, answer) {
+  if (writeAnswerLostBeforeHeaders(answer)) new WriteAnswerLostMark(error);
+  return error;
+}
+/** Whether `error` is the transport Error of a write whose answer was lost (markWriteAnswerLost). */
+const writeAnswerLost = (error) => WriteAnswerLostMark.has(error);
+
 // The codes of Dataverse's service protection limits, the only 429s it documents as a refusal to START a request, asking the caller to wait for `Retry-After` and send
 // it again (https://learn.microsoft.com/power-apps/developer/data-platform/api-limits): 0x80072322 number of requests ("Number of requests exceeded the limit of 6000 over
 // time window of 300 seconds."), 0x80072321 execution time, 0x80072326 concurrent requests. By `error.code`, never its words; another code (the customization lock's 0x80071151) or none is not one.
@@ -249,7 +288,7 @@ function rateLimitedCreate(error, kind, name, id) {
   return { refused: false, words: `The create of ${kind} '${name}' returned HTTP 429 (Too Many Requests). That answer does not confirm whether the row at ${id} was created. The build stopped rather than sending the create again. Keep the workspace.` };
 }
 
-// THE SEND RULE OF A TYPED SDK'S WRITE. An SDK that answers typed push outcomes (engine/compat/push-result.js answersTypedOutcomes) reports a
+// THE SEND RULE OF A TYPED SDK'S WRITE. An SDK that answers typed push outcomes (engine/transport/push-result.js answersTypedOutcomes) reports a
 // write whose answer it could not read as `unknown`, never re-sends it, and the plugin then stops on it rather than adopting whatever landed. A
 // re-send underneath it, by this client, would defeat that: the SDK would read the answer of a SECOND send as the answer to its one write, and a
 // write that ran twice (a 5xx in front of a write that committed; a lock 429, which measured live does not prove the request did not run) would
@@ -275,6 +314,6 @@ function writesOnce(options) {
 const refusedUnstarted = (res, askedMs) => res.statusCode === 429 && askedMs > 0 && isServiceProtectionRefusal(res);
 
 module.exports = {
-  stampAnswerEvidence, answerEvidence, mayResend, mayResendSafeRead, isRowCreate, isBulkCreate, provedNotDispatched, createAnswerLost, markRowCreateFailure, markBulkCreateFailure, createNotDispatched, createAnswerBegun, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, rateLimitedCreate,
+  stampAnswerEvidence, answerEvidence, mayResend, mayResendSafeRead, isRowCreate, isBulkCreate, provedNotDispatched, createAnswerLost, markRowCreateFailure, markBulkCreateFailure, createNotDispatched, createAnswerBegun, markWriteAnswerLost, writeAnswerLost, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, rateLimitedCreate,
   WRITE_ONCE, writesOnce, refusedUnstarted,
 };

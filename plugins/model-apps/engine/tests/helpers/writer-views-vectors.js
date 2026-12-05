@@ -137,7 +137,7 @@ function enrichRecord(table, base, { doubt = false } = {}) {
 }
 
 // The default views' enrichment phase over the declared calls. `typed`: the provisioning SDK is marked as one that answers typed
-// outcomes (the compat facade's mark, engine/compat/push-result.js markGuardedDeletes, which the views part reads through the
+// outcomes (the compat facade's mark, engine/transport/push-result.js markGuardedDeletes, which the views part reads through the
 // contract's typedOutcomesOf: one symbol, engine/contract/typed-outcomes.js). `defer`: phase 8 publishes. `held`: the
 // workspace's record already holds a view of the first table for this environment (`seed`).
 async function enrichmentRun({ views, makeRunner, createDefaultViewHolds, markGuardedDeletes }, { typed, defer = false, doubt = false, seed, answers }) {

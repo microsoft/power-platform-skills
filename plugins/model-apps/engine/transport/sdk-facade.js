@@ -13,9 +13,10 @@
 // pushPrepared) and the identity-bound updateColumn, so reaching for one of them is a TypeError, never a different behaviour.
 // Engine rules: no Node API, no `process`, no clock, no random source and no module state. The v2 bundle and a `parseUrl` (a WHATWG URL parser, which a bare V8 host does not have as a global) are injected by
 // the caller, so this file can be loaded in any host the SDK itself runs in.
-const { createPushResultAdapter, markGuardedDeletes, sendsWritesOnce } = require('../compat/push-result.js');
+const { createPushResultAdapter, markGuardedDeletes, sendsWritesOnce } = require('./push-result.js');
 const { transferRequestScope } = require('../context/request-scope.js'); // each copy of a request's options keeps its scope: a private stamp a spread drops
 const { REQUEST_PORT, createRequestPort, sameOriginCheck, missingVerb, rawApiUrl, HTTP_VERBS } = require('./request-port.js'); // the raw client's URL, origin check and words, shared with its request port
+const { bindWriteOutcome, bundleOutcomeReader } = require('./write-outcome.js');
 
 // Where each v1 method the plugin calls lives in v2, as the SDK's migration map places it (every one keeps its name).
 const PLACEMENT = {
@@ -94,7 +95,7 @@ const LABELLED = labelledFor(undefined);
 // The placed member v1 ran synchronously (it validated and threw before any await); every other placed member was async in v1.
 const V1_SYNC_MEMBERS = new Set(['setHeaderAndNavigationRefresh']);
 // The members whose answer is a push result, and how each is read back into the shape the plugin's callers know
-// (engine/compat/push-result.js): a single or prepared push may throw, a batch item never does, and an enrichment's deferred record
+// (engine/transport/push-result.js): a single or prepared push may throw, a batch item never does, and an enrichment's deferred record
 // and the receipt on its error are mapped item by item. Wired only for a bundle that answers typed outcomes (`adapter.typed`):
 // on the vendored bundle a push member is the same plain async member as every other, so it settles on the job it always did.
 const PUSH_RESULTS = {
@@ -186,7 +187,9 @@ function transportFailure(v2, url, err) {
   const text = err instanceof Error ? err.message : String(err);
   const error = new v2.ConnectionError(url, 0, text);
   Object.defineProperty(error, 'cause', { value: err, enumerable: false, writable: false, configurable: true });
-  return error;
+  // The SDK attaches its typed outcome of the write to this very error after it is thrown; the engine reads it through the
+  // bundle's readers, bound here, where the bundle is in hand (write-outcome.js).
+  return bindWriteOutcome(error, bundleOutcomeReader(v2));
 }
 
 // A gate run's refusal of a call before the socket (engine/gates/refusal-count.js): a plain Error the run marked, under this

@@ -744,11 +744,8 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent",
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ],
-  "stderr": [
-   "  [2/6] ✗ table contoso_project — Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions: Request failed: socket hang up",
-   "⟳ transient error in data-model — retrying (attempt 1/3) after 3154ms…"
-  ],
-  "digest": "74d896643ba78b1140993710746fb92cf16b4bba764845c648b0f0ffa8c05dc4"
+  "stderr": [],
+  "digest": "964947b7ab7f1ce396364cf0291223b6d8e3bbb1dc35ae2951fe20be3448823f"
  },
  "entity~lost~rerun": {
   "end": {
@@ -763,17 +760,29 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
   ],
   "stderr": [],
-  "digest": "7dcdfb2287ea39ef694c0825cbb48f25723b7a3b0fadd2f4ab1e76877760d188"
+  "digest": "58a0fca4a6ecff9299efc9a57f55cb389d0707a9fa43d144526a2d6fdc2de536"
  },
  "entity~reset": {
+  "end": {
+   "ev": "end",
+   "status": 1
+  },
+  "writes": [
+   "POST https://contoso.crm.dynamics.com/api/data/v9.0/publishers",
+   "POST https://contoso.crm.dynamics.com/api/data/v9.0/solutions",
+   "POST https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions"
+  ],
+  "stderr": [
+   "  [2/6] ✗ table contoso_project — Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions: Request failed: socket hang up"
+  ],
+  "digest": "65e6c813a5826e95674f63e58ff63bc00b79622bbf611c949b4f82fdb50759dd"
+ },
+ "entity~reset~rerun": {
   "end": {
    "ev": "end",
    "status": 0
   },
   "writes": [
-   "POST https://contoso.crm.dynamics.com/api/data/v9.0/publishers",
-   "POST https://contoso.crm.dynamics.com/api/data/v9.0/solutions",
-   "POST https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions",
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions",
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid",
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent",
@@ -789,26 +798,8 @@
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent",
    "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent"
   ],
-  "stderr": [
-   "  [2/6] ✗ table contoso_project — Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions: Request failed: socket hang up",
-   "⟳ transient error in data-model — retrying (attempt 1/3) after 3154ms…"
-  ],
-  "digest": "796fa23fc5648db09c82ff9d434f975416b381a87a00cf13a58d2d897cd673e1"
- },
- "entity~reset~rerun": {
-  "end": {
-   "ev": "end",
-   "status": 0
-  },
-  "writes": [
-   "POST https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid",
-   "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddSolutionComponent",
-   "PATCH https://contoso.crm.dynamics.com/api/data/v9.0/sitemaps(5eed0000-0000-4000-8000-000000000004)?$select=sitemapid",
-   "POST https://contoso.crm.dynamics.com/api/data/v9.0/AddAppComponents",
-   "POST https://contoso.crm.dynamics.com/api/data/v9.0/PublishXml"
-  ],
   "stderr": [],
-  "digest": "687ae54c4a22e55254573e3666d0fc0a2b8d51fb6ba9e40c664537af7e13c0f4"
+  "digest": "63d3001abcca4534f48d2e58797f82a87644ec2f429bc3d20c0bf68d2986ef4b"
  },
  "entity~429-retry-after": {
   "end": {

@@ -126,7 +126,7 @@ function planFor(plan, guard) {
   return { plan: [...plan.filter((p) => !isEvidence(p)), ...plan.filter(isEvidence)] };
 }
 
-// The kinds whose deletes are guarded on an SDK whose remote deletes are (engine/compat/push-result.js guardedDeletesOf): the
+// The kinds whose deletes are guarded on an SDK whose remote deletes are (engine/transport/push-result.js guardedDeletesOf): the
 // command line's runner gives each its guarded handler (host/sdk-teardown.js teardownHandlers), and the engine's preview, which has no
 // handlers of its own, judges its plan by these flags (guardedFlags) — so a dry run and the registered preview plan one order.
 const GUARDED_KINDS = Object.freeze(['view', 'chart', 'dashboard', 'form', 'genpage', 'commands', 'role']);

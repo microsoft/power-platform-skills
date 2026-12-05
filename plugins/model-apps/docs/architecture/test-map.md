@@ -11,12 +11,12 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-676 stamped files; 488 older files carry no stamp yet.
+690 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
 | architecture | 4 | 0 | 29 | 4 | 0 | 37 |
-| build | 128 | 41 | 8 | 24 | 23 | 224 |
+| build | 129 | 54 | 8 | 24 | 23 | 238 |
 | cli | 11 | 16 | 6 | 6 | 0 | 39 |
 | download | 19 | 8 | 0 | 3 | 3 | 33 |
 | engine-core | 66 | 10 | 4 | 1 | 8 | 89 |
@@ -246,6 +246,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/route-oracle-paired.test.js`
     - `scripts/tests/run-settlements.test.js`
     - `scripts/tests/sample-insert-once-real-bundle.test.js`
+    - `scripts/tests/table-create-lost-answer.test.js`
   - guard
     - `scripts/tests/build-root-containment-scan.test.js`
   - pin
@@ -293,7 +294,20 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/pages-create-decisions-golden.test.js`
     - `scripts/tests/push-outcome-golden.test.js`
     - `scripts/tests/route-oracle-build.test.js`
+    - `scripts/tests/route-oracle-check-build-1.test.js`
+    - `scripts/tests/route-oracle-check-build-2.test.js`
+    - `scripts/tests/route-oracle-check-build-3.test.js`
+    - `scripts/tests/route-oracle-check-build-4.test.js`
+    - `scripts/tests/route-oracle-check-copy.test.js`
+    - `scripts/tests/route-oracle-check-data.test.js`
+    - `scripts/tests/route-oracle-check-verify-dispatch-retries.test.js`
+    - `scripts/tests/route-oracle-check-verify-read-retries.test.js`
+    - `scripts/tests/route-oracle-check-verify-slow-disk-dispatch-retries.test.js`
+    - `scripts/tests/route-oracle-check-verify-slow-disk-read-retries.test.js`
+    - `scripts/tests/route-oracle-check-verify-slow-disk.test.js`
+    - `scripts/tests/route-oracle-check-verify.test.js`
     - `scripts/tests/route-oracle-plan.test.js`
+    - `scripts/tests/route-oracle-record-twice.test.js`
     - `scripts/tests/stable-publication-golden.test.js`
     - `scripts/tests/view-continuation-golden.test.js`
     - `scripts/tests/writer-leaves-golden.test.js`

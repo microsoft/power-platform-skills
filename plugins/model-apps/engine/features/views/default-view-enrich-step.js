@@ -5,7 +5,7 @@
 // Two routes, chosen per call:
 //   - deferred and inspected: `enrichDefaultViews(…, { publish: false })` answers a record ({ updated, results, pendingPublish })
 //     the build reads. It is taken when phase 8 publishes (`defer`: the record's saved views are owed to it, recordOwed) and, on an
-//     SDK that answers typed outcomes (engine/compat/push-result.js typedOutcomesOf), on EVERY route: the eager form answers only
+//     SDK that answers typed outcomes (engine/transport/push-result.js typedOutcomesOf), on EVERY route: the eager form answers only
 //     `{ updated }` and a thrown transport error, so a view whose write was lost read as a plain connection failure the build ran
 //     again — sending the write again. Without phase 8 the build then publishes what the record saved itself, as the SDK's eager
 //     form would have (a routed table by the managed publisher).
@@ -53,7 +53,7 @@ function namingUnsettled(err, ids) {
 
 /**
  * Enrich `logical`'s default views. `run` carries the phase's context: { authorViewIds, barrier, defer, typed (the SDK answers typed
- * outcomes: engine/compat/push-result.js typedOutcomesOf, which a feature module does not require), recordOwed(logical, record),
+ * outcomes: engine/transport/push-result.js typedOutcomesOf, which a feature module does not require), recordOwed(logical, record),
  * marked(err) (the build's stop for a default view), managed() (null unless the table is routed: its managed publication),
  * publishOne(type, id, label) (the build's table publication of one artifact), requireSuccessfulPush (host/push-outcome.js, the build's
  * stop for a push refused by value — handed in, as an engine module takes nothing from scripts/lib), holds (null, or the workspace's

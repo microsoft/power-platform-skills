@@ -7,7 +7,7 @@
 //   views — { stopHeld }: stops a run that a held default view holds (guard, { workspaceDir, environment }, deferred), asked only on
 //           an SDK whose deletes are guarded (scripts/host/default-view-holds.js stopHeldTeardown on the command line);
 //   marks — { guardedDeletes }: whether an SDK guards its deletes (sdk → boolean, a read of the mark the compat SDK sets on itself,
-//           engine/compat/push-result.js guardedDeletesOf, which only the engine root composes, so the binding hands it in).
+//           engine/transport/push-result.js guardedDeletesOf, which only the engine root composes, so the binding hands it in).
 // What a teardown deletes, in which order, and why, is said in engine/teardown/apply.js.
 
 const runGuard = require('./run-guard.js');

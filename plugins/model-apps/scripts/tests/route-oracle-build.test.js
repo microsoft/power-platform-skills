@@ -1,8 +1,9 @@
 'use strict'; // @test area=build layer=recorded kind=golden
 // The route oracle of build, data and verify: the committed recordings under evals/model-apps/engine/recordings/route-oracle say
 // what today's command lines send and write, and record-route-oracle.js --check replays and compares them. These tests prove
-// each recording is well-formed, that --check passes on today's code, also where the recordings must still be read (a copy of
-// the plugin with no git and no scenario module), and that the recordings reach the concerns they were made for.
+// each recording is well-formed, that every recording is replayed by one route-oracle-check-<part>.test.js (each runs --check over
+// its part) and that the recordings reach the concerns they were made for. route-oracle-check-copy.test.js replays where the
+// recordings must still be read (a copy of the plugin with no git and no scenario module); route-oracle-record-twice.test.js records again.
 // route-oracle-build-faults.test.js proves the same check fails on each planted fault.
 
 const test = require('node:test');
@@ -12,10 +13,10 @@ const path = require('node:path');
 const kit = require('./helpers/route-oracle-kit.js');
 const reach = require('./helpers/build-reach.js');
 const fold = require('./helpers/fold-switch.js');
-const { readFixture } = require('./record-route-oracle.js');
 const { recordingsSkip } = require('./helpers/recordings-dir.js');
+const parts = require('./helpers/route-oracle-check-parts.js');
 
-const { ORACLE, tempDir, runner, copyPlugin, deniedAfterSwitch } = kit;
+const { ORACLE, tempDir, runner } = kit;
 const OPERATIONS = ['build', 'data', 'verify'];
 const skip = recordingsSkip('route-oracle');
 
@@ -69,43 +70,19 @@ for (const op of OPERATIONS) {
   });
 }
 
-test('--check replays every build, data and verify recording identically', { skip }, (t) => {
-  const work = tempDir(t, 'check-build');
-  const { status, out } = runner(['--check', ...OPERATIONS.flatMap((op) => ['--operation', op])], { work });
-  assert.equal(status, 0, out);
-  let count = 0;
-  for (const op of OPERATIONS) {
-    for (const name of kit.fixtureNames(path.join(ORACLE, op))) {
-      assert.match(out, new RegExp(`ok {3}${op}/${name}: identical`));
-      count++;
-    }
+// The replay itself runs in parts (helpers/route-oracle-check-parts.js, one route-oracle-check-<part>.test.js each); this holds the
+// parts whole: every recording is replayed by exactly one part, as recorded, and every verify recording by exactly one slow-disk part.
+test('every build, data and verify recording is replayed by exactly one part, and every verify recording by exactly one slow-disk part', { skip }, () => {
+  const whole = (set, op) => Object.entries(parts.partsByRecording(set, op)).filter(([, found]) => found.length !== 1).map(([name, found]) => `${op}/${name}: ${found.length === 0 ? 'in no part' : `in ${found.join(', ')}`}`);
+  assert.deepEqual(OPERATIONS.flatMap((op) => whole('plain', op)), []);
+  assert.deepEqual(whole('slow-disk', 'verify'), []);
+  for (const [part, { set, op }] of Object.entries(parts.PARTS)) {
+    assert.ok(parts.namesOf(part).length > 0, `${part} names no recording`);
+    const file = path.join(__dirname, `route-oracle-check-${part}.test.js`);
+    assert.ok(fs.existsSync(file), `${part} has no test file`);
+    assert.match(fs.readFileSync(file, 'utf8'), new RegExp(`checkPart\\('${part}'\\)`), `${path.basename(file)} runs its own part`);
+    assert.ok(OPERATIONS.includes(op) && ['plain', 'slow-disk'].includes(set));
   }
-  assert.match(out, new RegExp(`route oracle check: ${count} ok, 0 failed`));
-});
-
-test('--check passes for build, data and verify in a copy of the plugin with no git and no scenario module', { skip }, (t) => {
-  const { root, copy, runnerPath } = copyPlugin(t);
-  for (const op of OPERATIONS) assert.equal(fs.existsSync(path.join(copy, 'scripts', 'tests', 'fixtures', 'route-oracle', op, 'scenarios.js')), false);
-  // One of each operation keeps this fast; the full set is replayed by the test above.
-  // A recording that still needs a module the switched route deleted fails here (kit.deniedAfterSwitch; none until the switch).
-  const deny = deniedAfterSwitch().flatMap((m) => ['--deny', m]);
-  const { status, out } = runner(['--check', '--only', 'cold-representative', '--only', 'build-embedded', '--only', 'built-app', ...deny], { work: root, runnerPath });
-  assert.equal(status, 0, out);
-  assert.match(out, /ok {3}build\/cold-representative: identical/);
-  assert.match(out, /ok {3}data\/build-embedded: identical/);
-  assert.match(out, /ok {3}verify\/built-app: identical/);
-  assert.match(out, /route oracle check: 3 ok, 0 failed/);
-});
-
-test('a slow disk does not move an answer: verify replays identically when each async write is held back', { skip }, (t) => {
-  // The answers are released at joins of the run's own fs requests and Immediates, not after a count of turns, so a write
-  // that takes long beside a read still completes before that read's answer; a turn budget let the answer overtake it.
-  const work = tempDir(t, 'check-slow-disk');
-  const preload = path.join(work, 'slow-disk.js');
-  fs.writeFileSync(preload, kit.SLOW_DISK);
-  const { status, out } = runner(['--check', '--operation', 'verify', '--preload', preload], { work });
-  assert.equal(status, 0, out);
-  assert.match(out, new RegExp(`route oracle check: ${kit.fixtureNames(path.join(ORACLE, 'verify')).length} ok, 0 failed`));
 });
 
 // A writer store whose method answers its first read and nothing after it (a host's store backed by a getter, or one that changes): the
@@ -273,11 +250,32 @@ test('the build recordings reach duplicate rules, command states, web resource u
   assert.equal(sent('build', 'duplicate-rule-rerun', /^GET \/duplicaterules/).length > 0, true);
   assert.deepEqual(writesOf('build', 'duplicate-rule-rerun').map(route).filter((r) => /duplicaterule/i.test(r)), []);
   assert.equal(end('duplicate-rule-rerun'), 0);
-  // The rule create lost: sent once, its condition and publish never sent, and the build stops with the unit pending.
+  // The rule create's answer lost (each read back at the rule's stable id, never a second row):
+  //   carried out -> read present, adopted, and the build goes on: the create sent once, then its condition and its publish;
+  //   not carried out -> read absent twice, a pause apart, and sent once more;
+  //   carried out, the first read lagging -> the second read finds it, and the create is not sent again;
+  //   carried out, its read refused -> nothing tells, so the build stops with the unit pending, nothing more sent.
+  const LOST_READ = /^GET \/duplicaterules\([0-9a-f-]{36}\)\?\$select=duplicateruleid,name,[^&]*$/;
   assert.deepEqual(outcomes('build', 'duplicate-rule-lost', RULE), ['lost']);
-  assert.equal(sent('build', 'duplicate-rule-lost', CONDITION).length + sent('build', 'duplicate-rule-lost', PUBLISH_RULE).length, 0);
-  assert.match(stderrOf('build', 'duplicate-rule-lost'), /configuration-create-pending/);
-  assert.equal(end('duplicate-rule-lost'), 1);
+  assert.deepEqual(outcomes('build', 'duplicate-rule-lost', LOST_READ).slice(0, 1), [200]);
+  assert.deepEqual(outcomes('build', 'duplicate-rule-lost', CONDITION), [204]);
+  assert.deepEqual(outcomes('build', 'duplicate-rule-lost', PUBLISH_RULE), [200]);
+  assert.equal(end('duplicate-rule-lost'), 0);
+  assert.deepEqual(outcomes('build', 'duplicate-rule-lost-unapplied', RULE), ['lost', 204]);
+  assert.deepEqual(outcomes('build', 'duplicate-rule-lost-unapplied', LOST_READ).slice(0, 2), [404, 404]);
+  assert.deepEqual(outcomes('build', 'duplicate-rule-lost-unapplied', CONDITION), [204]);
+  assert.equal(end('duplicate-rule-lost-unapplied'), 0);
+  assert.deepEqual(outcomes('build', 'duplicate-rule-lost-lagging', RULE), ['lost']);
+  assert.deepEqual(outcomes('build', 'duplicate-rule-lost-lagging', LOST_READ).slice(0, 2), [404, 200]);
+  assert.deepEqual(outcomes('build', 'duplicate-rule-lost-lagging', CONDITION), [204]);
+  assert.equal(end('duplicate-rule-lost-lagging'), 0);
+  assert.deepEqual(outcomes('build', 'duplicate-rule-lost-unreadable', RULE), ['lost']);
+  assert.deepEqual(outcomes('build', 'duplicate-rule-lost-unreadable', LOST_READ), [403]);
+  assert.equal(sent('build', 'duplicate-rule-lost-unreadable', CONDITION).length + sent('build', 'duplicate-rule-lost-unreadable', PUBLISH_RULE).length, 0);
+  assert.match(stderrOf('build', 'duplicate-rule-lost-unreadable'), /configuration-create-pending/);
+  assert.equal(end('duplicate-rule-lost-unreadable'), 1);
+  assert.deepEqual(writesOf('build', 'duplicate-rule-lost-rerun').map(route).filter((r) => /duplicaterule/i.test(r)), []);
+  assert.equal(end('duplicate-rule-lost-rerun'), 0);
   // Command state: without its approval nothing is written; approved, one PATCH conditional on the version read, then published;
   // unchanged, no PATCH; the row changed after the read (412), sent once and the build ends failed.
   const COMMAND = /^PATCH \/appactions\([0-9a-f-]{36}\)$/;
@@ -455,7 +453,7 @@ const REACH = [
   { id: 'web-resource.ordinary.create', producer: 'engine/build/writer/web-resource-writes.js:108', code: /provision\.createWebResource\(options\)/, scenario: 'build/web-resource-new', witness: { scope: { at: 'sdk.createWebResource', by: ['engine/build/writer/web-resource-writes.js#writeOwnedWebResource', 'engine/build/writer/web-resources.js#webResourcesPhase'] } }, send: /^POST \/webresourceset$/, outcome: 204 },
   { id: 'web-resource.ordinary.receipt-update', producer: 'engine/build/writer/web-resource-writes.js:90', code: /provision\.updateWebResource\(recordedId/, scenario: 'build/web-resource-receipt-rewrite', witness: { scope: { at: 'sdk.updateWebResource', by: ['engine/build/writer/web-resource-writes.js#writeOwnedWebResource', 'engine/build/writer/web-resources.js#webResourcesPhase'] } }, send: /^PATCH \/webresourceset\([0-9a-f-]{36}\)$/, outcome: 204, body: /^\{"content":"/, ifMatch: false },
   { id: 'dashboard.settle.receipted-create', scenario: 'build/dashboard-declared-published', witness: { wire: true }, send: /^POST \/systemforms\?/, outcome: 201 },
-  { id: 'dashboard.settle.unsent-copy-refused', producer: 'engine/features/dashboards/dashboard-reconcile.js:1021', code: /throw stop\('create-completion-required'/, scenario: 'build/dashboard-declared-unacknowledged-rerun', witness: { halt: 'create-completion-required', scope: { at: 'scripts/host/dashboard-reconcile.js#settleDeclaredDashboard' } }, absent: [/^POST \/systemforms/, /^PATCH \/systemforms/] },
+  { id: 'dashboard.settle.unsent-copy-refused', producer: 'engine/features/dashboards/dashboard-reconcile.js:1022', code: /throw stop\('create-completion-required'/, scenario: 'build/dashboard-declared-unacknowledged-rerun', witness: { halt: 'create-completion-required', scope: { at: 'scripts/host/dashboard-reconcile.js#settleDeclaredDashboard' } }, absent: [/^POST \/systemforms/, /^PATCH \/systemforms/] },
   { id: 'publish.managed-scope.table', producer: 'engine/managed/managed-scope-publisher.js:122', code: /publishTablesXml\(client, \[table\]/, scenario: 'build/form-declared-published', witness: { scope: { at: 'engine/managed/managed-scope-publisher.js#createManagedTablePublisher.flush' } }, send: /^POST \/PublishXml$/, count: 2, outcome: 204, body: /<entities><entity>contoso_project<\/entity><\/entities>/ },
   { id: 'form.declared.layout-edit', producer: 'engine/features/forms/form-layout-reconcile.js:1928', code: /return pushChecked\(sdk, ARTIFACT, formId\)/, scenario: 'build/form-declared-edited', witness: { scope: { at: 'sdk.pushArtifact', by: ['engine/features/forms/form-layout-reconcile.js#sendUpdate', 'engine/features/forms/form-layout-reconcile.js#reconcileDeclaredForm'] } }, send: /^PATCH \/systemforms\([0-9a-f-]{36}\)\?/, outcome: 200, ifMatch: true, body: /datafieldname=\\"contoso_note\\"/, absent: [/^POST \/systemforms/] },
   { id: 'configuration.data-stage.definition-create', scenario: 'data/stage-protected-configuration', witness: { wire: true }, send: /^POST \/environmentvariabledefinitions\?/, outcome: 201 },
@@ -475,7 +473,7 @@ const REACH = [
   // written for the rule, and a legacy (unreconciled) rule over that effect is skipped by the phase before any request.
   { id: 'build.attempt.transient-retry', producer: 'engine/build/apply-body.js:371', code: /retrying \(attempt \$\{retriesUsed\}\/\$\{maxRetries\}\)/, scenario: 'build/whole-build-retry', witness: { printed: { words: ' — retrying (attempt ', text: /^\n⟳ transient error in views — retrying \(attempt 1\/3\) after \d+ms/, cause: VIEW_LOOKUP, causeOutcome: 503 } }, send: VIEW_LOOKUP, outcome: 200 },
   { id: 'workflow.undeclared.pending-stop', producer: 'engine/build/writer/run-artifacts.js:419', code: /is still waiting to be proved, and the spec no longer declares it/, scenario: 'build/workflow-rule-undeclared-pending', witness: { printed: { words: 'is still waiting to be proved, and the spec no longer declares it, so this run did not finish it', text: /declared business rule "contoso_project\/Hide notes when closed"/ } }, absent: [/^\w+ \/workflows/] },
-  { id: 'workflow.legacy.fenced-skip', producer: 'engine/build/writer/business-rules.js:409', code: /runner\.skip\('business-rules'/, scenario: 'build/workflow-rule-legacy-fenced', witness: { printed: { words: '(not read, created or changed: declared rule "', text: /business rule "Hide notes when closed" on contoso_project \(not read, created or changed: declared rule "contoso_project\/Hide notes when closed"/ } }, absent: [/^\w+ \/workflows/] },
+  { id: 'workflow.legacy.fenced-skip', producer: 'engine/build/writer/business-rules.js:410', code: /runner\.skip\('business-rules'/, scenario: 'build/workflow-rule-legacy-fenced', witness: { printed: { words: '(not read, created or changed: declared rule "', text: /business rule "Hide notes when closed" on contoso_project \(not read, created or changed: declared rule "contoso_project\/Hide notes when closed"/ } }, absent: [/^\w+ \/workflows/] },
 ];
 const PLUGIN = path.join(__dirname, '..', '..');
 const sourceOf = (file) => fs.readFileSync(path.join(PLUGIN, file), 'utf8');
@@ -552,7 +550,7 @@ test('a reach marker that names the wrong producer or witness fails', { skip }, 
   assert.throws(() => proveMarker({ ...retry, witness: { printed: { ...retry.witness.printed, cause: /^POST \/savedqueries/ } } }), /last answer before it is not of/);
   assert.throws(() => proveMarker({ ...retry, witness: { printed: { ...retry.witness.printed, causeOutcome: 500 } } }), /answered 503, not 500/);
   assert.throws(() => proveMarker({ ...retry, scenario: 'build/cold-representative' }), /0 stderr writes hold/);
-  assert.throws(() => proveMarker({ ...marker('workflow.undeclared.pending-stop'), producer: 'engine/build/writer/business-rules.js:409', code: /runner\.skip\('business-rules'/ }), /does not print/);
+  assert.throws(() => proveMarker({ ...marker('workflow.undeclared.pending-stop'), producer: 'engine/build/writer/business-rules.js:410', code: /runner\.skip\('business-rules'/ }), /does not print/);
   assert.throws(() => proveMarker({ ...marker('workflow.legacy.fenced-skip'), scenario: 'build/workflow-rule-undeclared-pending' }), /0 stderr writes hold/);
   assert.throws(() => proveMarker({ ...marker('workflow.legacy.fenced-skip'), producer: 'engine/build/writer/business-process-flows.js:258', code: /runner\.skip\('business-process-flows'/ }), /does not print/);
 });
@@ -1108,39 +1106,6 @@ test('the verify recordings read without writing, pass a built and a themed app,
   const spanishVerify = JSON.parse(spanish.filter((l) => l.ev === 'stdout').map((l) => l.text).join('')).verify;
   assert.deepEqual([spanishVerify.ok, spanishVerify.unverified], [true, undefined]);
   assert.equal(endOf('verify', 'build-captions-inline').status, 0);
-});
-
-// Recording is reproducible to the byte, and today's code still records what is committed: a scenario of each concern is
-// recorded twice, stamped with the commit its own recording names, and both runs must equal the committed file, header
-// included. The picks need not name one commit: a later change re-records only the runs it moved, so each pick is grouped by
-// its own header's commit. Verify answers on the settled turn because its throwaway workspace races its first reads, so
-// built-app is the one that proves that turn holds.
-test('recording twice gives the committed bytes', { skip }, (t) => {
-  const picks = { build: ['theme-cold-publish', 'workflow-rule-new', 'managed-create-retry'], data: ['stage-cold'], verify: ['built-app'] };
-  const bySha = new Map();
-  for (const [op, names] of Object.entries(picks)) {
-    for (const name of names) {
-      const sha = linesOf(op, name)[0].source.sha;
-      assert.match(sha, /^[0-9a-f]{40}$/, `${op}/${name} names a whole commit`);
-      if (!bySha.has(sha)) bySha.set(sha, []);
-      bySha.get(sha).push([op, name]);
-    }
-  }
-  const work = tempDir(t, 'record-build');
-  for (const [sha, group] of bySha) {
-    const ops = [...new Set(group.map(([op]) => op))].flatMap((op) => ['--operation', op]);
-    const only = group.flatMap(([, name]) => ['--only', name]);
-    for (const run of ['first', 'second']) {
-      const { status, out } = runner([...ops, ...only, '--source-sha', sha, '--out-dir', path.join(work, sha, run)], { work });
-      assert.equal(status, 0, out);
-    }
-    for (const [op, name] of group) {
-      const committed = readFixture(path.join(ORACLE, op, `${name}.jsonl`));
-      for (const run of ['first', 'second']) {
-        assert.ok(readFixture(path.join(work, sha, run, op, `${name}.jsonl`)) === committed, `${op}/${name}: the ${run} recording differs from the committed one`);
-      }
-    }
-  }
 });
 
 // The recorder runs the build command line only on the product's own selection: no recording, new or committed, is given a build route

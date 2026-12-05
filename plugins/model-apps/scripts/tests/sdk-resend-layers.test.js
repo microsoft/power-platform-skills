@@ -23,7 +23,7 @@ const path = require('node:path');
 const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { deleteStep, runTeardown, teardownHandlers } = require('../host/sdk-teardown.js');
 const { appSitemapLinkRows } = require('./helpers/app-sitemap-link-rows.js');
-const { answersTypedOutcomes } = require('../../engine/compat/push-result.js');
+const { answersTypedOutcomes } = require('../../engine/transport/push-result.js');
 
 const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const TYPED = answersTypedOutcomes(require(BUNDLE));

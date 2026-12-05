@@ -8,6 +8,7 @@ const { mayHaveWritten } = require('../../support/push-facts.js');
 const { ensureSolutionComponent } = require('../../managed/membership.js');
 const { refusal } = require('../../transport/retry-policy.js');
 const { HTTP_SEND_HISTORY } = require('../../transport/http-client.js');
+const { outcomeLeftOpen } = require('../../transport/write-outcome.js');
 // Declared forms (forms[].reconcile "declared", host/form-layout-reconcile.js) are dispatched only while their enable flag is on
 // (engine/contract/declared-features.js). With it off, no form is declared here — validation refuses `reconcile` on a form — so every form
 // takes the build's own path and every spec sends the requests it always sent.
@@ -61,7 +62,7 @@ function isConfirmedBusinessRuleRefusal(err, parse) {
   for (let e = err; e && typeof e === 'object' && chain.length < 6 && !chain.includes(e); e = e.cause) chain.push(e);
   for (const e of chain) {
     const status = e.statusCode != null ? e.statusCode : e.status;
-    if (e.outcome === 'unknown' || /outcome[-_ ]?unknown/i.test(String(e.code || '')) || e.code === 'BUSINESS_RULE_LEFT_DEACTIVATED' || mayHaveWritten(e)) return false;
+    if (outcomeLeftOpen(e) || e.code === 'BUSINESS_RULE_LEFT_DEACTIVATED' || mayHaveWritten(e)) return false;
     if (Number.isInteger(status) && (status === 0 || status >= 500 || (status >= 200 && status < 300))) return false;
   }
   const answered = chain.find((e) => (e.statusCode != null ? e.statusCode : e.status) === 400 && isBusinessRuleMemberUrl(e.url, parse));

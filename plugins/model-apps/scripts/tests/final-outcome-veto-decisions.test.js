@@ -13,7 +13,7 @@ const GOLDEN = path.join(__dirname, 'golden', 'final-outcome-veto-decisions.json
 const text = (vectors) => `${JSON.stringify(vectors, null, 1)}\n`;
 const nodeVectors = () => finalOutcomeVetoVectors({
   vetoFinalPushes: require('../../engine/managed/final-outcome-veto.js').vetoFinalPushes,
-  markGuardedDeletes: require('../../engine/compat/push-result.js').markGuardedDeletes,
+  markGuardedDeletes: require('../../engine/transport/push-result.js').markGuardedDeletes,
   finalOutcomesOf: require('../../engine/support/push-facts.js').finalOutcomesOf,
 });
 
@@ -25,7 +25,7 @@ test('in a hosted realm the veto decides every row as under Node, and reaches fo
   const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
   const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
   const hosted = createHostedRealm({
-    entries: { veto: 'managed/final-outcome-veto.js', compat: 'compat/push-result.js', facts: 'support/push-facts.js' },
+    entries: { veto: 'managed/final-outcome-veto.js', compat: 'transport/push-result.js', facts: 'support/push-facts.js' },
     helpers: { provisionVectors: 'entity-provision-vectors.js', vectors: 'final-outcome-veto-vectors.js' },
   });
   const copy = createRealmCopy({ realm: hosted.realm });

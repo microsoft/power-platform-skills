@@ -132,7 +132,8 @@ module.exports = {
       return failure(CODES.OPERATION_FAILED, payload.error, { outcome: 'nothing', details: { outcome: payload } });
     }
     if (result.ok) return result.payload;
-    const left = LEFT.has(result.payload.outcome) ? result.payload.outcome : 'unknown';
+    // A refusal of the page's own checks, before anything was written, says so beside its payload (runUpload's nothingWritten).
+    const left = result.nothingWritten === true ? 'nothing' : LEFT.has(result.payload.outcome) ? result.payload.outcome : 'unknown';
     return failure(CODES.OPERATION_FAILED, String(result.payload.error), { outcome: left, details: { outcome: result.payload } });
   },
   // The answer (result-schema.js): the page as written — its id and the app's as present or not; what the upload did as engine values;

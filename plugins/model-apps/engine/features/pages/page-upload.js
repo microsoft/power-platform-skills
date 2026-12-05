@@ -175,6 +175,9 @@ async function deploy(context) {
   // A draft asks the backend for a save and no publish, of the page and of every placement this upload makes (see the header).
   const draftAsk = draft ? { publish: false } : {};
   const done = (ok, payload) => ({ ok, payload });
+  // A refusal of the page's own checks, before anything is sent to be written or a file is written (the deployed copy of 'deployed-changed' is a file,
+  // so it is not one): the operation answers it so (outcome 'nothing'). The mark is beside the payload, not in it, so what the command line prints is as it was.
+  const refuse = (payload) => ({ ok: false, payload, nothingWritten: true });
   let griffelWarnings = [];
   // The page's own checks, before anything is written. A CREATE has none left (its file was refused above if it was bad); an UPDATE reads the deployed page and compares.
   let overwroteDeployed = false;
@@ -189,7 +192,7 @@ async function deploy(context) {
     try {
       solutionTarget = await genpage.solutionTarget(flags.solution);
     } catch (e) {
-      return done(false, {
+      return refuse({
         ok: false,
         ...(e && typeof e.code === 'string' && e.code ? { code: e.code } : {}),
         error: `nothing was written: the solution ${JSON.stringify(flags.solution.trim())} the page is to join cannot be used — ${(e && e.message) || e}`,
@@ -212,7 +215,7 @@ async function deploy(context) {
     ]);
     const probe = probeResult.value;
     if (probe.notFound) {
-      return done(false, {
+      return refuse({
         error: `page ${flags['page-id']} does not exist in this environment — refusing to "update" it. Check the id, or drop `
           + '--page-id to create a page deliberately.',
       });
@@ -221,21 +224,21 @@ async function deploy(context) {
       if (membership.failed) throw membership.error;
       const appPages = membership.value;
       if (!appPages || appPages.ok !== true) {
-        return done(false, {
+        return refuse({
           error: `cannot verify that page ${flags['page-id']} belongs to app ${flags['app-id']} `
             + `(${(appPages && appPages.error) || 'unknown reason'})`,
         });
       }
       const pages = Array.isArray(appPages.pages) ? appPages.pages : [];
       if (!pages.length) {
-        return done(false, {
+        return refuse({
           error: `app ${flags['app-id']} has no generative pages, or could not be found — cannot verify `
             + `that page ${flags['page-id']} belongs to it`,
         });
       }
       const pageInApp = pages.some((p) => String(p && p.pageId || '').toLowerCase() === String(flags['page-id']).toLowerCase());
       if (!pageInApp) {
-        return done(false, {
+        return refuse({
           error: `page ${flags['page-id']} is not in app ${flags['app-id']}'s navigation — updating it `
             + 'with this app id would attach its tables to that app; use the id of the app the page belongs to',
         });
@@ -250,7 +253,7 @@ async function deploy(context) {
     // of the page's own is read back and re-sent; `--clear-data-sources` unbinds on purpose.
     deployed = probe.page;
     if (probe.deployedError && !overwriteDeployed) {
-      return done(false, {
+      return refuse({
         ok: false,
         code: 'deployed-unreadable',
         pageId: flags['page-id'],
@@ -273,7 +276,7 @@ async function deploy(context) {
         const { added, inherited } = sameAsDeployed
           ? { added: [], inherited: styleProblems }
           : griffelProblemsNotIn(styleProblems, griffelStyleProblems(probe.deployedText).problems);
-        if (added.length) return done(false, stylesRefusal(added));
+        if (added.length) return refuse(stylesRefusal(added));
         griffelWarnings = [describeGriffelWarning(inherited, flags['code-file'], { ...griffelWords, standing: 'inherited' })];
       }
     }
@@ -290,7 +293,7 @@ async function deploy(context) {
         const why = marker
           ? `the base marker next to ${flags['code-file']} is for page ${marker.pageId}${marker.appId ? ` in app ${marker.appId}` : ''}, not page ${flags['page-id']} in app ${flags['app-id']}`
           : `no base marker for page ${flags['page-id']} in app ${flags['app-id']} next to ${flags['code-file']}`;
-        return done(false, {
+        return refuse({
           ok: false,
           code: 'no-base',
           pageId: flags['page-id'],
@@ -330,7 +333,7 @@ async function deploy(context) {
   // A create that places its page stops on a title the app's navigation already has (lib/page-name-taken.js): run a second time without --page-id, it made a second page and a second entry under that title. It reads the titles in the environment's base language, and the placement below titles its entry in that same answer (`named.languageCode`) instead of asking again.
   // checkPageName checks the backend and the store it is handed have their members (requirePorts), so it is handed those two themselves.
   const named = !updating && !resumesCreate && addToSitemap && flags['app-id'] ? await checkPageName({ genpage: genpage.backend(), base: base.markerStore(), appId: flags['app-id'], title: pageName.value || 'Generative page', codeFile: flags['code-file'], turnId }) : {};
-  if (named.refusal) return done(false, named.refusal);
+  if (named.refusal) return refuse(named.refusal);
 
   // Under a turn, everything this upload will do beyond the page — the app, the solution, overwriting a changed deployed page, and the placement with the title, tables
   // and language it writes — is frozen HERE, after every gate and before the write, and bound with the page (host/page-turn-intent.js turnContextOf): a retry that would

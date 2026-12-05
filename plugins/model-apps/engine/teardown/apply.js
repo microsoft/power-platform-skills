@@ -66,7 +66,7 @@
 // business process flow's delete, a re-send after a lost transaction and a poll after a transport failure, each `wait.wait(ms)` — and
 // `state`, the ports this workspace's page-ownership records are read and written through (engine/state/page-ownership-records.js).
 // Whether a run's SDK guards its deletes is the caller's to say (handlersFor(guarded)): the answer is the mark the compat SDK sets on
-// itself (engine/compat/push-result.js guardedDeletesOf), which only the engine root composes, so the binding reads it and hands the
+// itself (engine/transport/push-result.js guardedDeletesOf), which only the engine root composes, so the binding reads it and hands the
 // answer in, as engine/native-views.js does with its `sdkFacts.guardedDeletes`.
 
 const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call

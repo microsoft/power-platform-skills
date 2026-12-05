@@ -102,7 +102,7 @@ test('a push the root refuses before the socket reaches its caller typed — GAT
   } finally { await at.close(); }
 });
 
-// The SDK answers a write whose dispatch was rejected as a push of unknown outcome (engine/compat/push-result.js outcomeUnknown):
+// The SDK answers a write whose dispatch was rejected as a push of unknown outcome (engine/transport/push-result.js outcomeUnknown):
 // PUSH_OUTCOME_UNKNOWN, final, with the lost answer (the v1-worded CONNECTION_ERROR) as its cause.
 test('a refusal without the gate run\'s marker is not typed: the SDK sends it once, the build does not run it again, and it is a lost answer, classed unknown', async () => {
   const { sdk, created, calls } = await refusingSdk();

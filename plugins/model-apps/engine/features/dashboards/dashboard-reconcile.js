@@ -104,6 +104,7 @@ const TILE_KIND = 'dashboard-tile';
 const PROOF_SCHEMA = 'dashboard-v1';
 const { OWNED_PARAMS, lc, isDeclaredDashboard, dashboardKey, validateDeclaredDashboard } = require('../../contract/dashboard-reconcile.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { outcomeUnknown } = require('../../transport/write-outcome.js');
 const GUID_PARAMS = new Set(['ViewId', 'VisualizationId']);
 // Catalog locators of a dashboard's children (creates-capabilities.js CHILD_KINDS).
 const SEED_TAB = 'seed-tab';
@@ -1384,7 +1385,7 @@ async function applyDashboard(s, r, { token = null, sendEpoch = null } = {}, eng
     pushed = r.create ? await pushChecked(sdk, KIND, id) : await pushIfChanged(sdk, KIND, id);
   }
   if (pushed.outcome === 'refused') throw stop('dashboard-rejected', `the edit of dashboard "${key}" was refused`, { rules: pushed.rules || [] });
-  if (pushed.outcome === 'unknown') throw (0, s.env.recovery.unknownWriteStop)(s, r, pushed, stop);
+  if (outcomeUnknown(pushed)) throw (0, s.env.recovery.unknownWriteStop)(s, r, pushed, stop);
   return { createdRoot: r.create && !wroteNothingAnswer(pushed), createdTiles: wroteNothingAnswer(pushed) ? [] : r.additions.map((e) => e.tileKey), ...(descriptor ? { descriptor: true } : {}) };
 }
 

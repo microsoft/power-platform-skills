@@ -3486,12 +3486,12 @@ test('a table with several Main forms is unchanged: every form is deleted explic
   assert.ok(events.filter((e) => e.status === 'ok').every((e) => !/removed with its table/.test(e.label)));
 });
 
-// On an SDK whose deletes are guarded (engine/compat/push-result.js) the form is fetched, then sent one conditional delete, and the
+// On an SDK whose deletes are guarded (engine/transport/push-result.js) the form is fetched, then sent one conditional delete, and the
 // platform refuses that delete as it refuses today's: the refusal names a row that is certainly still there, not an answer whose
 // meaning is unknown, so the run neither stops nor tells the maker to re-run (a re-run is refused the same way, for ever). It is
 // settled by the table's delete exactly as today: the same result, the same lines, the same deletes — after one fetch.
 test('on a guarded SDK the refusal of a table\'s only Main form settles with its table as today\'s does: one run, the same lines, no stop', async () => {
-  const { markGuardedDeletes } = require(path.join(__dirname, '..', '..', 'engine', 'compat', 'push-result.js'));
+  const { markGuardedDeletes } = require(path.join(__dirname, '..', '..', 'engine', 'transport', 'push-result.js'));
   const guardedWorld = (opts) => {
     const sdk = mainFormWorld(opts);
     sdk.fetchArtifact = async (type, id) => { sdk.calls.push({ method: 'fetchArtifact', type, id }); return {}; };

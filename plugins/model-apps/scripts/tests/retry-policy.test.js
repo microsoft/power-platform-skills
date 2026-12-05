@@ -538,6 +538,53 @@ test('judgeFailure: a failure that carries no HTTP status at all is still judged
   assert.strictEqual(isTransientHalt(serviceFailure('could not read RequiredLevel', { status: 503, words: 'x' })), true);
 });
 
+// A write whose answer was lost (the client's mark on its transport Error), whose outcome the SDK calls unknown and not to be sent again (its typed outcome, bound to
+// its ConnectionError), and that its caller read back, did not find and stopped on (that caller's mark): never run again. Without the caller's decision the rule says
+// what it said before — the step is run again, and reads first — however lost and unknown the write is.
+test('judgeFailure: a lost write is never run again only when its caller read it back and stopped; a lost write alone keeps the run again it had', () => {
+  const { markWriteAnswerLost } = require('../../engine/transport/answer-evidence.js');
+  const { bindWriteOutcome, markLostWriteStopped, lostUnknownWrite } = require('../../engine/transport/write-outcome.js');
+  const UNKNOWN = { outcome: 'unknown', operation: 'create', component: 'table', names: ['contoso_ticket'], code: 'SCHEMA_WRITE_UNKNOWN', status: 0, retryable: false };
+  const reset = () => Object.assign(new Error('Request failed: socket hang up'), { code: 'ECONNRESET' });
+  const sdkError = (cause, outcome) => {
+    const error = Object.assign(connectionError(0, 'Request failed: socket hang up'), { cause });
+    return outcome ? bindWriteOutcome(error, () => outcome) : error;
+  };
+  const lost = () => markWriteAnswerLost(reset(), { error: 'socket hang up', code: 'ECONNRESET' });
+  const halt = (cause) => new BuildHalt(`data-model failed: ${cause.message}`, { phase: 'data-model', recoverable: true, cause });
+  const stopped = () => markLostWriteStopped(sdkError(lost(), UNKNOWN));
+  assert.strictEqual(judgeFailure(halt(stopped())).never, true);
+  assert.strictEqual(isTransientHalt(halt(stopped())), false, 'the caller read back, found nothing and stopped');
+  assert.strictEqual(lostUnknownWrite(halt(sdkError(lost(), UNKNOWN))), true, 'control: lost and unknown');
+  assert.strictEqual(isTransientHalt(halt(sdkError(lost(), UNKNOWN))), true, 'lost and unknown, no caller stopped on it: run again, as before — a relationship or a column');
+  assert.strictEqual(isTransientHalt(halt(sdkError(reset(), UNKNOWN))), true, 'not lost: a reset the client did not mark is run again, as before');
+  assert.strictEqual(isTransientHalt(halt(sdkError(lost()))), true, 'no typed outcome: as before');
+  assert.strictEqual(isTransientHalt(halt(sdkError(lost(), { ...UNKNOWN, retryable: true }))), true, 'an outcome the SDK calls retryable: as before');
+  assert.strictEqual(isTransientHalt(halt(sdkError(lost(), { ...UNKNOWN, outcome: 'not-applied' }))), true, 'a known outcome: as before');
+  // The walk is the one the rule takes: a stop deeper than any failure the build raises is not read, and neither is anything behind an answered status.
+  let deep = stopped();
+  for (let i = 0; i < 7; i++) deep = new Error(`wrapper ${i}`, { cause: deep });
+  assert.strictEqual(judgeFailure(deep).never, true, 'control: eight links down is read');
+  deep = new Error('wrapper 7', { cause: deep });
+  assert.strictEqual(judgeFailure(deep).never, false, 'nine links down is past the walk');
+  assert.strictEqual(isTransientHalt(Object.assign(connectionError(503, 'unavailable'), { cause: stopped() })), true, 'behind a status is the answer\'s body, never read as an error');
+});
+
+// The one reading every rule and flow guard asks of a link: the SDK's typed outcome (bound by the facade) counts, as the plain `outcome` field and a code of the
+// unknown-outcome family do; a service code, or a typed outcome that is known, does not.
+test('outcomeLeftOpen / outcomeUnknown: read the SDK typed outcome, the outcome field and the unknown-outcome code family, and nothing else', () => {
+  const { bindWriteOutcome, outcomeLeftOpen, outcomeUnknown } = require('../../engine/transport/write-outcome.js');
+  const typed = (outcome) => bindWriteOutcome(connectionError(0, 'Request failed: socket hang up'), () => ({ outcome, retryable: false }));
+  assert.strictEqual(outcomeUnknown(typed('unknown')), true);
+  assert.strictEqual(outcomeLeftOpen(typed('unknown')), true);
+  assert.strictEqual(outcomeUnknown(typed('refused')), false);
+  assert.strictEqual(outcomeUnknown(Object.assign(new Error('x'), { outcome: 'unknown' })), true);
+  assert.strictEqual(outcomeUnknown(Object.assign(new Error('x'), { code: 'PUSH_OUTCOME_UNKNOWN' })), false, 'a code is not an outcome');
+  for (const code of ['PUSH_OUTCOME_UNKNOWN', 'create-outcome-unknown', 'UPSERT_OUTCOME_UNKNOWN', 'outcome unknown']) assert.strictEqual(outcomeLeftOpen(Object.assign(new Error('x'), { code })), true, code);
+  for (const code of ['0x80040216', 'CONNECTION_ERROR', 'SCHEMA_WRITE_UNKNOWN']) assert.strictEqual(outcomeLeftOpen(Object.assign(new Error('x'), { code })), false, code);
+  assert.strictEqual(outcomeLeftOpen(null), false);
+});
+
 // ── What a throttled failure asks of the next send ──────────────────────────────────────────────────────────────────────────────────────────────────
 // The page backend sends a throttled page write again up to six times; when that is not enough it raises an error that carries what the last answer asked (`retryAfterMs`) and the moment before which nothing may be sent
 // (`retryNotBefore`, on the clock the backend works to), so the layer that runs the build again waits for it instead of its own, shorter, backoff. This reads them along the chain, as the rest of the policy does.

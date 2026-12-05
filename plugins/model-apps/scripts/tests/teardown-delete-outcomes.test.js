@@ -14,7 +14,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { planTeardown, runTeardown, deleteStep, KIND_HANDLERS, teardownHandlers } = require('../host/sdk-teardown.js');
-const { answersTypedOutcomes, guardedDeletesOf, markGuardedDeletes } = require('../../engine/compat/push-result.js');
+const { answersTypedOutcomes, guardedDeletesOf, markGuardedDeletes } = require('../../engine/transport/push-result.js');
 const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
 const {
   classifyRefusedDelete, guardedDeleteStep, guardedListing, roleDeleteVerdict, guardedRoleListing, refusalParts, keptRowsError,
@@ -408,7 +408,7 @@ async function realRoleRun(t, { second, page2, roleAnswer } = {}, guarded = fals
   const events = [];
   const { answer } = await withRealSdk({ roles, appmodules: [{ value: [] }] }, (sdk) => {
     if (guarded) markGuardedDeletes(sdk, true);
-    // The bundle's remote deletes are guarded (engine/compat/push-result.js guardedDeletesOf), so the SDK it makes carries the mark
+    // The bundle's remote deletes are guarded (engine/transport/push-result.js guardedDeletesOf), so the SDK it makes carries the mark
     // already. Today's route — the kinds' own handlers, which an SDK without guarded deletes is torn down by — is reached by hiding it.
     const route = (key) => guarded || typeof key !== 'symbol' || key.description !== 'compat guarded deletes';
     const recording = new Proxy(sdk, { get(target, key) {
