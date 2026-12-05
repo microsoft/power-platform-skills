@@ -509,12 +509,14 @@ const OPS_PROFILE = {
   // composition runs it — the door of the Node engine (engine-node-core.js composeNodeEngine), a binding the operation loads lazily
   // (sdk-teardown.js), the writer's `portsOf` hand-in (sdk-build.js nodeWriterPorts) — and only that is excused (createRecorder,
   // `portMakers`): the maker's call, and its own call to the adapter constructor listed beside it. The composition is still counted;
-  // so is every export the operation then calls through a made port, and anything else that runs while a maker runs. Four makers load
-  // modules when made, and what they load is counted, as it was before the makers were named:
+  // so is every export the operation then calls through a made port, and anything else that runs while a maker runs. A maker another
+  // maker calls (a key nodePorts makes) is made, not counted. Some makers load modules when made, and what they load is counted, as it
+  // was before the makers were named:
   //   - managedBindingsPort requires managed-bindings-store.js (and, the first time, its requires) and answers the store it made;
   //   - receiptsPort requires safe-fs.js and apply-snapshot-store.js for the helpers it keeps;
   //   - locksPort({ leaseHelpersNow: true }) calls state-locks.js loadLeaseHelpers, and nodePorts({ leaseHelpersNow: true }) calls
-  //     ports/locks.js leaseHelpersNow, which calls it: neither is an adapter constructor, so both calls are counted.
+  //     ports/locks.js leaseHelpersNow, which calls it: neither is an adapter constructor, so both calls are counted;
+  //   - nodePorts({ languageReads }) makes its `languages` key in the call, loading ports/languages.js the first time.
   // architecture-engine-layers.test.js keeps this table and the files of scripts/host/node/ports/ in step, and each maker pure.
   portMakers: {
     'scripts/host/node/clock.js': { createNodeClock: [] },

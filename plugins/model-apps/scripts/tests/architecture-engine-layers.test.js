@@ -334,6 +334,82 @@ test('each key module of the factory exports one function, <key>Port, answering 
   }
 });
 
+// The operation closure excuses the host making a port (helpers/op-closure.js OPS_PROFILE.portMakers): the maker's call, and its own
+// call to the adapter constructor listed beside it. That is true only while making a port is just that, so each listed maker is made
+// here in a fresh process (fixtures/port-maker-purity/probe.js) and must do no file, environment, clock, timer, random or
+// child-process work in its call, load no module unless it is listed below, and answer a frozen plain object whose own members are
+// functions (nodePorts: getters of such ports). The table and the files of scripts/host/node/ports/ must agree, so a new key is a
+// decision, not a gap.
+const PURITY_PROBE = path.join(__dirname, 'fixtures', 'port-maker-purity', 'probe.js');
+const probeMaker = (root, rel, name, options = 'none') => {
+  const { spawnSync } = require('node:child_process');
+  const run = spawnSync(process.execPath, [PURITY_PROBE, root, rel, name, options], { encoding: 'utf8', timeout: 30000 });
+  assert.equal(run.status, 0, `${rel}#${name}: ${run.stderr}`);
+  return JSON.parse(run.stdout.trim().split('\n').pop());
+};
+// The makers that load modules when made: what they load is counted against an operation that makes them (op-closure.js says so
+// beside the table), and each must still load something, or its line here is stale.
+//   - managedBindingsPort answers the store managed-bindings-store.js makes when it loads;
+//   - receiptsPort takes the safe-fs.js and apply-snapshot-store.js helpers when made;
+//   - locksPort and nodePorts with `leaseHelpersNow` take the lease helpers in the call (state-locks.js loadLeaseHelpers);
+//   - nodePorts with `languageReads` makes its `languages` key in the call (ports.js GIVEN), loading ports/languages.js.
+const LOADS_WHEN_MADE = [
+  'scripts/host/node/ports/managedBindings.js#managedBindingsPort none',
+  'scripts/host/node/ports/receipts.js#receiptsPort none',
+  'scripts/host/node/ports/locks.js#locksPort lease',
+  'scripts/host/node/ports.js#nodePorts lease',
+  'scripts/host/node/ports.js#nodePorts languages',
+];
+test('each Node port maker the operation closure excuses is pure: it makes a frozen port, does no I/O and loads only what it is listed to', { timeout: 60000 }, () => {
+  const { OPS_PROFILE } = require('./helpers/op-closure.js');
+  const root = path.join(__dirname, '..', '..');
+  const keys = fs.readdirSync(path.join(root, 'scripts', 'host', 'node', 'ports')).filter((f) => f.endsWith('.js')).map((f) => f.slice(0, -3));
+  const listed = Object.entries(OPS_PROFILE.portMakers).flatMap(([rel, makers]) => Object.keys(makers).map((name) => `${rel}#${name}`));
+  const expected = ['scripts/host/node/ports.js#nodePorts', 'scripts/host/node/clock.js#createNodeClock', 'scripts/host/node/url.js#createNodeUrl',
+    ...keys.map((k) => `scripts/host/node/ports/${k}.js#${k}Port`)];
+  assert.deepEqual([...listed].sort(), [...expected].sort(), 'OPS_PROFILE.portMakers lists exactly the Node port makers: a new key needs its line there');
+  for (const rel of Object.keys(OPS_PROFILE.portMakers)) assert.ok(!(rel in OPS_PROFILE.factories), `${rel}: a port maker is not a factory`);
+  for (const [rel, makers] of Object.entries(OPS_PROFILE.portMakers)) {
+    for (const [name, wraps] of Object.entries(makers)) {
+      assert.equal(typeof require(path.join(root, rel))[name], 'function', `${rel}#${name}`);
+      for (const wrap of wraps) {
+        const [file, fn] = wrap.split('#');
+        assert.equal(typeof require(path.join(root, file))[fn], 'function', `${rel}#${name} wraps ${wrap}`);
+      }
+    }
+  }
+  const cases = listed.map((maker) => `${maker} ${maker.endsWith('#languagesPort') ? 'languages' : 'none'}`)
+    .concat(['scripts/host/node/ports/locks.js#locksPort lease', 'scripts/host/node/ports.js#nodePorts lease', 'scripts/host/node/ports.js#nodePorts languages']);
+  for (const c of cases) {
+    const [maker, options] = c.split(' ');
+    const [rel, name] = maker.split('#');
+    const { touches, loads, problems } = probeMaker(root, rel, name, options);
+    assert.deepEqual(problems, [], c);
+    assert.deepEqual(touches, [], `${c} does work when made`);
+    if (LOADS_WHEN_MADE.includes(c)) assert.ok(loads.length > 0, `${c} no longer loads a module when made: drop its line`);
+    else assert.deepEqual(loads, [], `${c} loads a module when made`);
+  }
+});
+
+test('planted: the purity probe reports each kind of work a maker does, a load in its call, and a port that is not frozen plain functions', { timeout: 60000 }, () => {
+  const root = path.join(__dirname, 'fixtures', 'port-maker-purity');
+  const touched = (name, what) => assert.ok(probeMaker(root, 'impure.js', name).touches.includes(what), `${name}: ${what}`);
+  touched('filePort', 'fs.existsSync');
+  touched('takenFilePort', 'fs.readFileSync'); // a reference taken when the module loaded
+  touched('envPort', 'env.PATH');
+  touched('clockPort', 'Date.now');
+  touched('datePort', 'new Date()');
+  touched('timerPort', 'timer.setTimeout');
+  touched('randomPort', 'Math.random');
+  touched('cryptoPort', 'crypto.randomUUID');
+  touched('childPort', 'child_process.execFileSync');
+  assert.deepEqual(probeMaker(root, 'impure.js', 'loadingPort'), { touches: [], loads: ['loaded.js'], problems: [] });
+  assert.deepEqual(probeMaker(root, 'impure.js', 'openPort').problems, ['openPort is not frozen']);
+  assert.deepEqual(probeMaker(root, 'impure.js', 'dataPort').problems, ['dataPort.limit is not a function']);
+  assert.deepEqual(probeMaker(root, 'impure.js', 'inheritedPort').problems, ['inheritedPort inherits from a prototype of its own']);
+  assert.deepEqual(probeMaker(root, 'impure.js', 'accessorPort').problems, ['accessorPort.read is an accessor']);
+});
+
 test('planted: a key written in the factory itself — an adapter required there, an inline port, a line without its module — is reported', () => {
   const factory = (keys, given = '', head = '') => `'use strict';\n${head}const KEYS = Object.freeze({\n${keys}});\n${given}module.exports = {};\n`;
   const good = "  clock: () => require('./ports/clock.js').clockPort(),\n  // a comment line\n\n";
