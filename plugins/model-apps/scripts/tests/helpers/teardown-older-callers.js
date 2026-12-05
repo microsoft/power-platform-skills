@@ -126,7 +126,7 @@ const IMPORTED = {
     'helpers/move-module.js', 'op-closure.test.js',
   ],
   'helpers/move-module.js': [
-    'move-module.test.js',
+    'move-module-evidence.test.js', 'move-module.test.js',
   ],
   'helpers/read-closure-baseline.js': [
     'read-closure.test.js',
