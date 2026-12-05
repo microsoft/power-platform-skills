@@ -1,7 +1,7 @@
 {
   "source": "1eba915aef24da1fe68c0225601676de893e67e8",
   "shapes": {
-    "scripts/host/managed-scope-publisher.js": {
+    "scripts/lib/managed-scope-publisher.js": {
       "createManagedTablePublisher": {
         "typeof": "function",
         "length": 0,
@@ -11,7 +11,7 @@
         "constructible": true
       }
     },
-    "scripts/host/view-publication-recovery.js": {
+    "scripts/lib/view-publication-recovery.js": {
       "visit": {
         "typeof": "function",
         "length": 1,
@@ -21,7 +21,7 @@
         "constructible": false
       }
     },
-    "scripts/host/creates-stable-build.js": {
+    "scripts/lib/creates-stable-build.js": {
       "PROOF_SCHEMA": {
         "typeof": "object"
       },

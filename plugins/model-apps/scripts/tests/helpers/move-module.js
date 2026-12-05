@@ -89,6 +89,17 @@ const NEVER = [
   'scripts/tests/fixtures/output-redaction-fe40289db.js.txt',
   // The captures the write-scripts recorder took at one commit: each names the module that wrote, where it was then.
   'scripts/tests/fixtures/write-scripts-captures.json',
+  // Records of what a named older commit or the released plugin did, each holding that commit's paths: the page-ownership records the
+  // released writer wrote (its provenance names the writer's file), the page backend's captures (record-genpage-backend-captures.js
+  // --check replays them against their commit), the stable creates' edges (record-stable-publication-edges.js, run on their commit),
+  // the dashboard paths' call surface and the recovery command's captures, both recorded from the code before its fold. A test that
+  // holds today's tree to one translates on its own side (fold-switch.js currentPath); the recorders' own input paths are kept by
+  // KEEP_BEGIN regions.
+  'scripts/tests/fixtures/teardown-plan-released/',
+  'scripts/tests/fixtures/genpage-backend-captures.json',
+  'scripts/tests/fixtures/stable-publication-edges.json',
+  'scripts/tests/fixtures/dashboard-old-path-shapes.json',
+  'scripts/tests/fixtures/configuration-recovery-captures.json',
   // The tool's own source and tests name example paths (and the keep markers below, in strings).
   'scripts/tests/helpers/move-module.js',
   'scripts/tests/move-module.test.js',

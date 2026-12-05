@@ -7,16 +7,20 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { types } = require('node:util');
 
-const PATHS = ['scripts/host/dashboard-reconcile.js', 'scripts/host/dashboard-plain-publication.js', 'scripts/host/dashboard-recovery-workspace.js', 'engine/features/dashboards/dashboard-create-reopen.js'];
+// The four as the checkout before the move named them: the record's keys, so they stay as that commit has them whatever later moves do
+// (the move tool keeps the marked lines as they are). Today's tree reads each where it is now, through `place`.
+// move-module: keep as recorded
+const PATHS = ['scripts/lib/dashboard-reconcile.js', 'scripts/lib/dashboard-plain-publication.js', 'scripts/lib/dashboard-recovery-workspace.js', 'engine/features/dashboards/dashboard-create-reopen.js'];
+// move-module: end keep
 const constructible = (f) => { try { Reflect.construct(String, [], f); return true; } catch { return false; } };
 const shapeOf = (value) => (typeof value === 'function'
   ? ['function', value.length, value.name, constructible(value), types.isAsyncFunction(value)]
   : [typeof value]);
 
-function shapes(root = path.join(__dirname, '..', '..', '..')) {
+function shapes(root = path.join(__dirname, '..', '..', '..'), place = (file) => file) {
   const out = {};
   for (const file of PATHS) {
-    const mod = require(path.join(root, file));
+    const mod = require(path.join(root, place(file)));
     out[file] = Object.fromEntries(Object.keys(mod).sort().map((k) => [k, shapeOf(mod[k])]));
   }
   return out;

@@ -250,6 +250,14 @@ function foldRecording(text, env = process.env) {
   return foldProvenance(text, { env });
 }
 
+/**
+ * Where a module a record names by an older path is now: the recorded moves applied to that one path, or the path itself. A test that
+ * holds today's tree to a record of an older commit translates on this side, so the record keeps the paths that commit had.
+ */
+function currentPath(rel, moves = readMoves()) {
+  return moves.get(rel) || rel;
+}
+
 /** A copy of a baseline with every recorded move applied to its keys and string values. */
 function renameDeep(value, moves = readMoves()) {
   if (!moves.size) return value;
@@ -269,4 +277,4 @@ function baselineOf(value, env = process.env) {
   return relaxed(env) ? renameDeep(value) : value;
 }
 
-module.exports = { FOLD_IN_PROGRESS, STRICT_ENV, MOVES_DIR, PORTS, relaxed, strictEnv, foldNodePorts, isFoldNodePort, foldSplitOrigin, driftSkip, readMoves, readSplits, renameString, renameDeep, baselineOf, foldProvenance, foldPath, renameProvenance, foldRecording };
+module.exports = { FOLD_IN_PROGRESS, STRICT_ENV, MOVES_DIR, PORTS, relaxed, strictEnv, foldNodePorts, isFoldNodePort, foldSplitOrigin, driftSkip, readMoves, readSplits, currentPath, renameString, renameDeep, baselineOf, foldProvenance, foldPath, renameProvenance, foldRecording };

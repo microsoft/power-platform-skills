@@ -59,6 +59,41 @@ test('a record of an old commit on the never list keeps its paths', () => {
   assert.equal(read(root, rel), files[rel]);
 });
 
+// Records of what a named older commit or the released plugin did hold that commit's paths: the five below are compared with today's
+// tree by tests that translate on their own side, and two of them are replayed against their commit by their recorders.
+test('a record of a named older commit or of the released plugin keeps its paths; a fixture beside it is repointed', () => {
+  const records = [
+    'plugins/model-apps/scripts/tests/fixtures/teardown-plan-released/provenance.json',
+    'plugins/model-apps/scripts/tests/fixtures/teardown-plan-released/set/record.json',
+    'plugins/model-apps/scripts/tests/fixtures/genpage-backend-captures.json',
+    'plugins/model-apps/scripts/tests/fixtures/stable-publication-edges.json',
+    'plugins/model-apps/scripts/tests/fixtures/dashboard-old-path-shapes.json',
+    'plugins/model-apps/scripts/tests/fixtures/configuration-recovery-captures.json',
+  ];
+  const beside = 'plugins/model-apps/scripts/tests/fixtures/live-pin.json';
+  const text = '{"file":"scripts/lib/a.js"}\n';
+  const files = { ...BASE, [beside]: text, ...Object.fromEntries(records.map((rel) => [rel, text])) };
+  const { root, L } = tree(files);
+  const r = move(L);
+  assert.equal(r.ok, true, r.report.join('\n'));
+  for (const rel of records) assert.equal(read(root, rel), text, rel);
+  assert.equal(read(root, beside), '{"file":"scripts/host/a.js"}\n', 'only the listed records are kept');
+});
+
+// The recorders that read a named commit keep that commit's input paths (their recorded labels), so the move must leave those
+// constants alone: each sits in a marked region of the real helper, which the tool keeps as it is.
+test('the recorders of named commits keep their input paths in a marked region', () => {
+  const helpers = path.join(__dirname, 'helpers');
+  for (const [file, constant] of [['record-genpage-backend-captures.js', 'const FILES = '], ['record-stable-publication-edges.js', 'const OLD_PATHS = '],
+    ['dashboard-old-path-shapes.js', 'const PATHS = ']]) {
+    const text = fs.readFileSync(path.join(helpers, file), 'utf8');
+    const at = text.indexOf(constant);
+    assert.ok(at !== -1, `${file} names ${constant.trim()}`);
+    assert.ok(/scripts\/lib\//.test(text.slice(at, text.indexOf('\n', at))), `${file}: ${constant.trim()} keeps the recorded lib paths`);
+    assert.ok(mover.keptRegions(text, file).some(([start, end]) => start <= at && at < end), `${file}: ${constant.trim()} is in a kept region`);
+  }
+});
+
 test('a marked region keeps its text and lists nothing, while the same file is repointed outside it', () => {
   const rel = 'plugins/model-apps/scripts/tests/helpers/recorder.js';
   const kept = [

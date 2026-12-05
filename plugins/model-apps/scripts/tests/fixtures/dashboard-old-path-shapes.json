@@ -1,6 +1,6 @@
 {
   "//": "typeof / .length / name / constructible / util.types.isAsyncFunction of every export of the four library dashboard paths, as they were before their logic moved into engine/features/dashboards (recorded from the merge-base by helpers/dashboard-old-path-shapes.js). The library paths keep exactly this call surface.",
-  "scripts/host/dashboard-reconcile.js": {
+  "scripts/lib/dashboard-reconcile.js": {
     "KIND": [
       "string"
     ],
@@ -105,7 +105,7 @@
       false
     ]
   },
-  "scripts/host/dashboard-plain-publication.js": {
+  "scripts/lib/dashboard-plain-publication.js": {
     "classifyCreateAnswer": [
       "function",
       2,
@@ -142,7 +142,7 @@
       true
     ]
   },
-  "scripts/host/dashboard-recovery-workspace.js": {
+  "scripts/lib/dashboard-recovery-workspace.js": {
     "boundCoordinator": [
       "function",
       3,

@@ -2,7 +2,7 @@
   "about": "Page-ownership records written by the RELEASED writer, in a process of their own, kept byte for byte: the teardown preview reads what an earlier plugin wrote, so these hold the engine's reader to the released format rather than to a writer of the same change.",
   "writer": {
     "plugin": "model-apps",
-    "file": "scripts/host/page-ownership-records.js",
+    "file": "scripts/lib/page-ownership-records.js",
     "lastChangedIn": "2.15.0",
     "writtenWith": "2.28.0",
     "sha256OfSourceWithLfEndings": "014f994aa1cf7e0da5b231105fa2b67be8e1f403a958fc14b9e49da3739a1c44",

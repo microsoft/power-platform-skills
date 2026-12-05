@@ -176,6 +176,11 @@ test('the recovery command takes each function before its arguments, and what it
     return;
   }
   const recorded = JSON.parse(fs.readFileSync(FIXTURE, 'utf8')).restores;
+  // The specifiers are recorded as the command spelled them then (`./lib/maker-sdk.js`, relative to scripts/); the command of today asks
+  // for the same module where the recorded moves put it, so the record is read on this side, never rewritten.
+  const { currentPath } = require('./helpers/fold-switch.js');
+  const now = (spec) => `./${path.posix.relative('scripts', currentPath(path.posix.join('scripts', spec)))}`;
+  recorded.loads = { ...recorded.loads, specifiers: recorded.loads.specifiers.map(now).sort() };
   for (const part of Object.keys(recorded)) assert.deepEqual(restores[part], recorded[part], part);
   assert.deepEqual(Object.keys(restores), Object.keys(recorded));
 });

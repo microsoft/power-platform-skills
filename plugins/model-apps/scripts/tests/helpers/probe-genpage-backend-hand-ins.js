@@ -32,6 +32,8 @@ const ROOT = path.resolve(process.argv[2] || path.join(__dirname, '..', '..', '.
 const LIB = path.join(ROOT, 'scripts', 'lib');
 const BINDING = fs.existsSync(path.join(LIB, 'genpage-sdk.js')) ? path.join(LIB, 'genpage-sdk.js') : path.join(ROOT, 'scripts', 'host', 'genpage-sdk.js');
 const TABLE = require('../fixtures/genpage-backend-captures.json');
+// The binding's `from` label in the table: its path at the commit the table was recorded from, not where it is now.
+const [RECORDED_BINDING] = require('./record-genpage-backend-captures.js').FILES;
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE: accountTable } = require('./fake-genpage-server.js');
 
 const APP = '11111111-2222-4333-8444-555555555555';
@@ -62,7 +64,7 @@ const MOVES = require('./fold-switch.js').readMoves();
 const libFile = (spec) => { const file = path.resolve(LIB, spec); const rel = path.relative(ROOT, file).split(path.sep).join('/'); return fs.existsSync(file) || !MOVES.has(rel) ? file : path.join(ROOT, ...MOVES.get(rel).split('/')); };
 const resolveRow = (row) => (row.module.startsWith('node:') ? row.module : libFile(row.module));
 for (const row of TABLE.rows) {
-  if (row.from !== 'scripts/host/genpage-sdk.js' || row.moment !== 'load' || row.receiver !== 'bare') continue;
+  if (row.from !== RECORDED_BINDING || row.moment !== 'load' || row.receiver !== 'bare') continue;
   const holder = require(resolveRow(row));
   const original = holder[row.name];
   if (typeof original !== 'function' || isClass(original)) continue;

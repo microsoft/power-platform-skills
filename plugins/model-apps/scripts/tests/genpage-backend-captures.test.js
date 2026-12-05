@@ -13,7 +13,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const nodeBuffer = require('node:buffer');
-const { FIXTURE, PROBE } = require('./helpers/record-genpage-backend-captures.js');
+// FILES are the two files as the table names them (`from`): their paths at the recorded commit, kept as recorded.
+const { FIXTURE, PROBE, FILES: [RECORDED_BINDING] } = require('./helpers/record-genpage-backend-captures.js');
 const pageTurnIntent = require('../host/page-turn-intent.js');
 const makerSdk = require('../host/maker-sdk.js');
 const genpageSdk = require('../host/genpage-sdk.js');
@@ -58,7 +59,7 @@ test('receivers: every function the base took at load and called bare is called 
     const line = engineFile.split(/\r?\n/).find((l) => l.startsWith('const {') && l.includes(`require('${at.startsWith('.') ? at : `./${at}`}')`));
     return Boolean(line && new RegExp(`[{,]\\s*${row.name}\\s*[,}]`).test(line));
   };
-  const rows = TABLE.rows.filter((row) => row.from === 'scripts/host/genpage-sdk.js' && row.moment === 'load' && row.receiver === 'bare');
+  const rows = TABLE.rows.filter((row) => row.from === RECORDED_BINDING && row.moment === 'load' && row.receiver === 'bare');
   assert.ok(rows.length > 40, 'the table lists the binding\'s load-time functions');
   const unaccounted = [];
   for (const row of rows) {
