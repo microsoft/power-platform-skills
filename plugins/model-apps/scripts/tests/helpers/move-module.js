@@ -98,7 +98,7 @@ const NEVER_EVALS = ['engine/recordings/'];
 // Captured evidence is never rewritten: a path in it names a file where it was when the run, commit or recording happened, and a
 // rewrite makes the record say something that never happened. Two kinds besides the lists above:
 //   - an evaluation fixture's tool-results.json and workflow-log.md (evals/<plugin>/<skill>/fixtures/<case>/…) hold the commands
-//     one recorded run of a skill made, e.g. `- Command: node scripts\lib\feature-flags.js custom-api`, whatever folder it is in;
+//     one recorded run of a skill made, e.g. `- Command: node scripts\lib\feature-flags.js --list`, whatever folder it is in;
 //   - a region of a live file between a comment line holding KEEP_BEGIN and one holding KEEP_END (`// move-module: keep as
 //     recorded` … `// move-module: end keep`), for prose a recording carries in its header (the route oracle's SCOPE) or an example
 //     quoting such a record. Code outside a region is repointed as usual, so a file is never frozen whole for one quotation. A

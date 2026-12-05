@@ -51,7 +51,6 @@ const BINDING_SHAPED = new Set([
 // must still be exported and still unread, so the list cannot go stale.
 const KEPT_UNREAD = new Set([
   'scripts/host/app-operation-lease.js: canonicalAppOf',
-  'scripts/host/feature-flags.js: FLAGS_PATH',
 ]);
 
 // The listed modules the walk of scripts/host did not meet. An exemption outliving its module (deleted, renamed or moved back) would
