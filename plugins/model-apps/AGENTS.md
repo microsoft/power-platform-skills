@@ -7201,7 +7201,7 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
     SDK precedes — the settings template made offline from a zip, `template --package` with no `--env` — is a named route in
     that file (`NAMED_ROUTES`), pinned to its one call and its `if (!request.env)` guard.
 - **One layer re-sends a deadlock: the HTTP client** (`scripts/tests/sdk-resend-layers.test.js` pins every
-  count). The SDK connection is made with `deadlockResend: false` (`engine/compat/sdk-v1-over-v2.js`, and PCF's
+  count). The SDK connection is made with `deadlockResend: false` (`engine/transport/sdk-facade.js`, and PCF's
   `pcf-dataverse.js`), so the SDK sends each read, create, publish and row-summary delete once and hands a
   deadlock back as it came; the compatibility entry's `dataverse` reads are not re-sent either. The HTTP client
   re-sends a 429 or 5xx — except a record delete and a `$batch`, which it re-sends only for a deadlock or a 429,

@@ -18,7 +18,7 @@
 //     proved unstarted saved nothing, so it blocks no scope (noteAll).
 // A final answer is a thrown error or a row returned by value (a partial the workspace did not record, a batch item): both are
 // read. The answer itself is handed back unchanged — the same value or error object, in the same promise turn when nothing is
-// final, as engine/compat/sdk-v1-over-v2.js settles a push with ONE `then`.
+// final, as engine/transport/sdk-facade.js settles a push with ONE `then`.
 //
 // Inert on today's bundle: an SDK that answers no typed outcome (contract/typed-outcomes.js typedOutcomesOf) is handed back as it came, and
 // sdk-build.js loads this module only for a typed SDK, so today's route loads and runs nothing new.

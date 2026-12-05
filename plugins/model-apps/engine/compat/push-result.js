@@ -15,7 +15,7 @@
 //
 // WHICH SDK. The mode is fixed when the adapter is made: a bundle that exports WorkspaceManifestNotRecordedError (the newer SDK's
 // error for a batch whose manifest update failed; the vendored bundle has no such class) answers typed outcomes, and only then is
-// the adapter wired in (engine/compat/sdk-v1-over-v2.js). On the vendored bundle every function here returns what it is given,
+// the adapter wired in (engine/transport/sdk-facade.js). On the vendored bundle every function here returns what it is given,
 // and the facade does not call it at all, so a push settles on exactly the job it did before. In the typed mode a legacy-shaped
 // result is NOT accepted: it is not what that SDK makes, and `{ saved: true }` is not evidence of anything.
 //

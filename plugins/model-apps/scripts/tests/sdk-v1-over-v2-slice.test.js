@@ -1,5 +1,5 @@
 'use strict'; // @test area=hosts layer=recorded kind=transition
-// WIRE PARITY OF THE v1-SHAPED COMPAT ENTRY OVER THE v2 SDK (engine/compat/sdk-v1-over-v2.js).
+// WIRE PARITY OF THE v1-SHAPED COMPAT ENTRY OVER THE v2 SDK (engine/transport/sdk-facade.js).
 //
 // One vertical slice — a publisher and a solution, a table with two columns (one of them naming no label language), a declared view
 // created and pushed, then its column set changed and pushed again, one publish, and the teardown of the view, the table and the
@@ -19,7 +19,7 @@ const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { withVendoredCompiler } = require('../host/maker-sdk.js');
 const { compileViewIntent, viewCreateArtifact } = require('../../engine/managed/view-reconcile.js');
-const { createCompatMakerSdkFactory } = require('../../engine/compat/sdk-v1-over-v2.js');
+const { createCompatMakerSdkFactory } = require('../../engine/transport/sdk-facade.js');
 
 const V1 = require('../vendor/cds-maker-sdk.cjs');
 const V2_NODE_PATH = path.join(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.node.cjs');

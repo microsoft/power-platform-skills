@@ -42,7 +42,7 @@ const READ_PROFILE = {
     },
   }],
   // The SDK core the engine's sdk port is handed (ports/sdk.js; scripts/host/node-command-run.js vendoredSdk): the engine's own
-  // composition (engine/compat/sdk-v1-over-v2.js) makes its families and per-session views from these exports when a read opens its
+  // composition (engine/transport/sdk-facade.js) makes its families and per-session views from these exports when a read opens its
   // session, inside the read. That is the host's SDK making a port, as makeDownloadSdk did before the read for the older route — so
   // these calls are host work, and any other export of the bundle the read reaches is still counted.
   factories: {

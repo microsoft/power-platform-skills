@@ -1,5 +1,5 @@
 'use strict';
-// What the compat SDK (engine/compat/sdk-v1-over-v2.js) touches on an UNGATED transport — every client today's command line
+// What the compat SDK (engine/transport/sdk-facade.js) touches on an UNGATED transport — every client today's command line
 // makes — while it is made and while each `dataverse` member sends: the ordered log of every lookup and call a Proxy over the
 // transport sees. A client whose methods are getters, or a Proxy that knows only the verbs it serves, depends on that log, so
 // it must stay what the module answered before a gate run's call entry existed.

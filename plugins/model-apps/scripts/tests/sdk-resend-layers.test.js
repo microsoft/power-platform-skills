@@ -1,7 +1,7 @@
 'use strict';
 // Two layers could re-send a request that failed for a reason the platform says is transient: the plugin's HTTP client
 // (lib/sdk-http-client.js) and the vendored SDK itself. They sit one above the other, so with both on, what a request cost was the
-// product of their attempts. The plugin makes its SDK connection with `deadlockResend: false` (engine/compat/sdk-v1-over-v2.js), so
+// product of their attempts. The plugin makes its SDK connection with `deadlockResend: false` (engine/transport/sdk-facade.js), so
 // the CLIENT is the one layer that re-sends a SQL deadlock victim, and these tests count the sends to prove it: one deadlock costs one
 // re-send, and one that never clears costs the client's own bound — never a product. Each is driven through the plugin's real client
 // and the real bundle over a fake transport, with the requests counted.

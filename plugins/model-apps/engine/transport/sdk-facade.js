@@ -13,7 +13,7 @@
 // pushPrepared) and the identity-bound updateColumn, so reaching for one of them is a TypeError, never a different behaviour.
 // Engine rules: no Node API, no `process`, no clock, no random source and no module state. The v2 bundle and a `parseUrl` (a WHATWG URL parser, which a bare V8 host does not have as a global) are injected by
 // the caller, so this file can be loaded in any host the SDK itself runs in.
-const { createPushResultAdapter, markGuardedDeletes, sendsWritesOnce } = require('./push-result.js');
+const { createPushResultAdapter, markGuardedDeletes, sendsWritesOnce } = require('../compat/push-result.js');
 const { transferRequestScope } = require('../context/request-scope.js'); // each copy of a request's options keeps its scope: a private stamp a spread drops
 const { REQUEST_PORT, createRequestPort, sameOriginCheck, missingVerb, rawApiUrl, HTTP_VERBS } = require('./request-port.js'); // the raw client's URL, origin check and words, shared with its request port
 

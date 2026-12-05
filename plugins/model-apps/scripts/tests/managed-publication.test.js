@@ -496,7 +496,7 @@ test('a table publish the customization lock refused names the lock in its stop;
 });
 
 // A build that provisions into a solution settles over a SOLUTION-BOUND SDK, which copies each write's options to add the
-// solution header (engine/compat/sdk-v1-over-v2.js). A managed publish's permit rides on the request (publishManagedScope
+// solution header (engine/transport/sdk-facade.js). A managed publish's permit rides on the request (publishManagedScope
 // hands its publish a view scoped with the permit's facets), so every view the publish derives from that SDK must keep it:
 // the client view (a form table publish), the build's table publisher, and the SDK view (`withTransport`, a dashboard).
 // A view that dropped it would send the publish as ordinary traffic, and the publish's own hold would withhold it.

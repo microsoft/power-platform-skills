@@ -53,7 +53,7 @@ const SCOPE_REFUSED = 'gate-scope-refused';
 const refused = (message) => Object.assign(new Error(message), { code: SCOPE_REFUSED });
 // The key a view carries its call entry under (bindView), and a front (frontClient, read-only-session.js): a client of a run
 // that the compat SDK made over it asks for its entry through `callEntryOf`, which only the run's composition hands that SDK
-// (engine/compat/sdk-v1-over-v2.js), so an ordinary client is never asked for this key. Registered (Symbol.for), as before, so
+// (engine/transport/sdk-facade.js), so an ordinary client is never asked for this key. Registered (Symbol.for), as before, so
 // separately bundled copies of this module (one per bundled entry) name the same key.
 const CALL_ENTRY = Symbol.for('power-platform-skills.model-apps.call-entry');
 /** The call entry `client` carries, or undefined: the reader a gate run's composition hands the compat SDK as `callEntryOf`. */
@@ -579,7 +579,7 @@ function frontClient(client, owner, holds, told) {
 
 /**
  * The CALL_ENTRY of a client only a run's views may send through (`frontClient`, the checked GET of read-only-session.js): it
- * opens no call — a compat SDK made over the client unbound (engine/compat/sdk-v1-over-v2.js) has no ticket to give — and
+ * opens no call — a compat SDK made over the client unbound (engine/transport/sdk-facade.js) has no ticket to give — and
  * answers each `open(verb)` a refusal: `refuse(target)` calls the client's own `verb` with the target alone, which its entry
  * check refuses (and tells) before anything is read; a verb the client lacks is refused as a view refuses it.
  */

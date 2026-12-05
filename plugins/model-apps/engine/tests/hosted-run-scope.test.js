@@ -2,7 +2,7 @@
 // The run-scope contract a hosted write leans on in place of AsyncLocalStorage (which a bare V8 host does not have): a run's
 // per-run values ride ITS REQUESTS, not an ambient store. No new port carries them; the existing pieces do:
 //   enter     a run makes its view of the SDK once, `maker.withTransport((t) => scopedClient(t, facets))`
-//             (engine/compat/sdk-v1-over-v2.js withTransport, engine/context/request-scope.js scopedClient): every request
+//             (engine/transport/sdk-facade.js withTransport, engine/context/request-scope.js scopedClient): every request
 //             sent through the view — the ones the SDK sends ITSELF, such as the entity-set lookup before a getRecord,
 //             included — goes through the scoped client, which stamps the run's facets on that request's options;
 //   read      the code under the transport reads `scopeOf(options)` of the request it is handed — never a store;

@@ -1,5 +1,5 @@
 'use strict';
-// THE REQUEST PORT OF A v1-SHAPED SDK OVER THE v2 SDK (engine/compat/sdk-v1-over-v2.js), and the pieces of the raw `dataverse`
+// THE REQUEST PORT OF A v1-SHAPED SDK OVER THE v2 SDK (engine/transport/sdk-facade.js), and the pieces of the raw `dataverse`
 // client it shares with it: the URL builder, the same-origin check of a next-page link and the refusal of a missing verb.
 // Engine rules: no Node API and no module state; the v2 bundle, the URL parser and the transport wording are injected.
 const { transferRequestScope } = require('../context/request-scope.js');
@@ -158,7 +158,7 @@ function carrying(transport, options) {
   return out;
 }
 
-// The host client's verbs, each opened at a call entry (see gatedMembers in engine/compat/sdk-v1-over-v2.js for the door's contract). An optional verb the client
+// The host client's verbs, each opened at a call entry (see gatedMembers in engine/transport/sdk-facade.js for the door's contract). An optional verb the client
 // lacks stays absent, read when the SDK reads it.
 function gatedTransport(entry, httpClient) {
   const gated = {};

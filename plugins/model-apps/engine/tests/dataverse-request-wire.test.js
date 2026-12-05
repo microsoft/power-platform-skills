@@ -10,7 +10,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { createCompatMakerSdkFactory } = require('../compat/sdk-v1-over-v2.js');
+const { createCompatMakerSdkFactory } = require('../transport/sdk-facade.js');
 const { withRequestScope, facetOf } = require('../context/request-scope.js');
 const { memoryStorage } = require('./helpers/strict-sdk-realms.js');
 

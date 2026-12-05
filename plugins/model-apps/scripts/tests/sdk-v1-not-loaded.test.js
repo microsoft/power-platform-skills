@@ -1,6 +1,6 @@
 'use strict'; // @test area=hosts layer=unit kind=guard
 // The plugins run on the v2 SDK (vendor/cds-maker-sdk.v2.core.cjs; model-apps also its Node adapters, cds-maker-sdk.v2.node.cjs): model-apps through the compatibility entry
-// (host/sdk-bundle.js → engine/compat/sdk-v1-over-v2.js), pcf on the bundle's native families (pcf lib/pcf-dataverse.js).
+// (host/sdk-bundle.js → engine/transport/sdk-facade.js), pcf on the bundle's native families (pcf lib/pcf-dataverse.js).
 // The v1 bundle (vendor/cds-maker-sdk.cjs) is still committed — tests compare the two, and the workspace-upgrade tests read
 // what it wrote — but nothing that ships may load it: two bundles in one process have two sets of error classes, so an
 // `instanceof` in the plugin would stop matching what the SDK throws, and a v1 path would bypass every v2 guard.

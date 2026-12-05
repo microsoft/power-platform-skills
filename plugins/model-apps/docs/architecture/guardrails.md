@@ -687,7 +687,7 @@ tolerates but JavaScript does not (a type annotation) is refused with its file a
   - `engine/support/teardown.js` awaits a value only when its prototype is this realm's `Promise.prototype`. A
     foreign promise is not awaited; it is copied, and so refused.
   - Result prototypes are compared with this realm's (`ownRealm` above).
-  - `engine/compat/sdk-v1-over-v2.js` tests `instanceof Error` on errors of the engine's own transport (engine
+  - `engine/transport/sdk-facade.js` tests `instanceof Error` on errors of the engine's own transport (engine
     realm), and `instanceof` the core's own `SdkError` (in case (b) the adapter supplies twins). A mismatch changes
     only the wording: the facade copies an error's primitive fields and nothing else.
   - The other `instanceof` and prototype checks in the read (`app-inventory.js`, `session-root.js`,
