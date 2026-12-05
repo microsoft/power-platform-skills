@@ -25,7 +25,7 @@ const { spawnSync } = require('node:child_process');
 
 const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
 const { enumerateSdkCodes, pinnedProjection, pinDifferences } = require('../_vendor-build/sdk-codes.js');
-const { CODES_TABLE, CORE_FILE, codeListText } = require('../_vendor-build/build-v2.js');
+const { CODES_TABLE, CORE_FILE, codeListText } = require('../_vendor-build/build-sdk.js');
 const { projectionDifferences } = require('./helpers/safe-error-projection.js');
 const SDK = require('../host/sdk-bundle.js');
 

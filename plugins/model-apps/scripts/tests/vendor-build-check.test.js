@@ -15,7 +15,7 @@ const { makeTempDir } = require('./helpers/temp-dirs');
 
 const BUILD_DIR = path.join(__dirname, '..', '_vendor-build');
 const { resolveCommit, materialise, materialiseSdk } = require('../_vendor-build/sdk-at-commit.js');
-const { checkDifferences, bodyRecord } = require('../_vendor-build/build-v2.js');
+const { checkDifferences, bodyRecord } = require('../_vendor-build/build-sdk.js');
 const { codeTableDifferences } = require('../_vendor-build/sdk-codes.js');
 const { readSdkTsconfig } = require('../_vendor-build/build-dts.js');
 
@@ -223,7 +223,7 @@ test('build.js refuses the retired v1 build with the arguments — before the ch
 test('build.js --check refuses an --out folder that is the committed vendor folder or the code table\'s, under any alias', (t) => {
   const sdk = makeTempDir('vendor-check-out-');
   const vendor = path.join(__dirname, '..', 'vendor');
-  const codes = path.dirname(require('../_vendor-build/build-v2.js').CODES_TABLE);
+  const codes = path.dirname(require('../_vendor-build/build-sdk.js').CODES_TABLE);
   const link = path.join(sdk, 'alias');
   fs.symlinkSync(vendor, link, 'junction');
   // Remove the link itself before the scratch folder goes, so no cleanup can ever reach through it into the committed folder.
@@ -312,7 +312,7 @@ test('the --out guard names the three folders that hold committed SDK artifacts'
   const plugins = path.join(__dirname, '..', '..', '..');
   const expected = [
     path.join(plugins, 'model-apps', 'scripts', 'vendor'),
-    path.dirname(require('../_vendor-build/build-v2.js').CODES_TABLE),
+    path.dirname(require('../_vendor-build/build-sdk.js').CODES_TABLE),
     path.join(plugins, 'pcf', 'scripts', 'vendor'),
   ].map((d) => fs.realpathSync(d));
   assert.deepEqual(REFERENCE_DIRS.map((d) => fs.realpathSync(d)).sort(), expected.sort());

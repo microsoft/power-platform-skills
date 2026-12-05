@@ -361,12 +361,12 @@ function workspaceSourcePlugin(root) {
 
 // v2 is vendored as a hosted core plus Node adapters (and their declarations); see build-v2.js.
 if (V2) {
-  require('./build-v2.js')
+  require('./build-sdk.js')
     .run({
       esbuild, sdkRoot, depsDir: argDeps, fromSrc: FROM_SRC, stubPlugin, workspaceSourcePlugin,
       nostub: !!process.env.NOSTUB, prov, allowUnreproducible: ALLOW_UNREPRODUCIBLE, provenancePath: PROVENANCE, sdkPackage,
       codesTable, codesCatalog, adapterPrivateCopies: argAdapterPrivateCopies,
-      outDir: OUT_DIR || undefined, codesFile: OUT_DIR ? path.join(OUT_DIR, path.basename(require('./build-v2.js').CODES_TABLE)) : undefined, check: CHECK,
+      outDir: OUT_DIR || undefined, codesFile: OUT_DIR ? path.join(OUT_DIR, path.basename(require('./build-sdk.js').CODES_TABLE)) : undefined, check: CHECK,
     })
     .then(({ differences }) => {
       if (differences) process.exitCode = differences.length ? 1 : 0;

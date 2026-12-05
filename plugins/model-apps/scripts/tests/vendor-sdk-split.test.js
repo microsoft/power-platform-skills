@@ -1,5 +1,5 @@
 'use strict'; // @test area=architecture layer=root kind=guard
-// THE VENDORED v2 SDK AS ONE HOSTED CORE PLUS NODE ADAPTERS (scripts/_vendor-build/build-v2.js).
+// THE VENDORED v2 SDK AS ONE HOSTED CORE PLUS NODE ADAPTERS (scripts/_vendor-build/build-sdk.js).
 //
 // One copy of the SDK is meant to serve every host: this CLI skill, PCF and a hosted service that builds from this public
 // repository at a pinned commit. So the SDK is vendored as
@@ -17,7 +17,7 @@ const os = require('node:os');
 const { loadBare } = require('./helpers/bare-context');
 const { hostBootstrap, provenanceRecord } = require('./helpers/sdk-host-bootstrap');
 const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
-const { moduleLoads } = require('../_vendor-build/build-v2.js');
+const { moduleLoads } = require('../_vendor-build/build-sdk.js');
 
 const VENDOR = path.resolve(__dirname, '..', 'vendor');
 const CORE = path.join(VENDOR, 'cds-maker-sdk.v2.core.cjs');

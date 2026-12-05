@@ -313,7 +313,7 @@ if (require.main === module) {
         root, rev: arg('--commit'), dest: scratch, paths: [inRepo(tableFile), inRepo(catalogDir)],
       });
       const { codes, findings } = enumerateSdkCodes({ tableFile: path.join(scratch, inRepo(tableFile)), catalogDir: path.join(scratch, inRepo(catalogDir)), ts });
-      const codesFile = arg('--codes') || require('./build-v2.js').CODES_TABLE;
+      const codesFile = arg('--codes') || require('./build-sdk.js').CODES_TABLE;
       const diffs = codeTableDifferences(JSON.parse(fs.readFileSync(codesFile, 'utf8')), { sdkCommit: commit, codes });
       console.log(`${Object.keys(codes).length} codes at ${commit}, compared with ${codesFile}`);
       for (const f of findings) console.log(`catalog: ${f.code}: ${f.finding}`);
