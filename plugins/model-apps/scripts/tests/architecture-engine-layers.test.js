@@ -334,31 +334,58 @@ test('each key module of the factory exports one function, <key>Port, answering 
   }
 });
 
-// The operation closure excuses the host making a port (helpers/op-closure.js OPS_PROFILE.portMakers): the maker's call, and its own
-// call to the adapter constructor listed beside it. That is true only while making a port is just that, so each listed maker is made
-// here in a fresh process (fixtures/port-maker-purity/probe.js) and must do no file, environment, clock, timer, random or
-// child-process work in its call, load no module unless it is listed below, and answer a frozen plain object whose own members are
-// functions (nodePorts: getters of such ports). The table and the files of scripts/host/node/ports/ must agree, so a new key is a
-// decision, not a gap.
+// The operation closure excuses the host making a port (helpers/op-closure.js OPS_PROFILE.portMakers): the maker's call, and the
+// adapter constructor listed beside it when the maker's own module calls it during the call. That is true only while making a port is
+// just that, so each listed maker is made here in a fresh process (fixtures/port-maker-purity/probe.js), on every branch of its
+// options, and must do no file, environment, clock, timer, random, os or child-process work in its call, load no module unless the
+// case lists it below (and a module it loads must do none of that work when it loads), run every adapter constructor it is listed as
+// wrapping in one of its cases, and answer a frozen plain object whose own members are functions (nodePorts: getters of such ports).
+// The table and the files of scripts/host/node/ports/ must agree, so a new key is a decision, not a gap.
 const PURITY_PROBE = path.join(__dirname, 'fixtures', 'port-maker-purity', 'probe.js');
-const probeMaker = (root, rel, name, options = 'none') => {
+const probeMaker = (root, rel, name, options = 'none', wraps = []) => {
   const { spawnSync } = require('node:child_process');
-  const run = spawnSync(process.execPath, [PURITY_PROBE, root, rel, name, options], { encoding: 'utf8', timeout: 30000 });
+  const run = spawnSync(process.execPath, [PURITY_PROBE, root, rel, name, options, wraps.join(',')], { encoding: 'utf8', timeout: 30000 });
   assert.equal(run.status, 0, `${rel}#${name}: ${run.stderr}`);
   return JSON.parse(run.stdout.trim().split('\n').pop());
 };
-// The makers that load modules when made: what they load is counted against an operation that makes them (op-closure.js says so
-// beside the table), and each must still load something, or its line here is stale.
-//   - managedBindingsPort answers the store managed-bindings-store.js makes when it loads;
+// The makers that load modules when made, and WHICH modules each may load (in a fresh process: a module already loaded is not
+// loaded again). What they load is counted against an operation that makes them (op-closure.js says so beside the table); a module
+// outside its list is red, so is one that does file, environment, clock, timer, random, os or child-process work at its top level,
+// and a case that loads nothing is stale.
+//   - locksPort with `leaseHelpersNow` takes the lease helpers in the call (state-locks.js loadLeaseHelpers): apply-snapshot-store.js
+//     and what it needs;
+//   - nodePorts with `leaseHelpersNow` does the same through ports/locks.js leaseHelpersNow, loading that key module and state-locks.js
+//     first (ports.js itself is the maker's module, loaded already);
 //   - receiptsPort takes the safe-fs.js and apply-snapshot-store.js helpers when made;
-//   - locksPort and nodePorts with `leaseHelpersNow` take the lease helpers in the call (state-locks.js loadLeaseHelpers);
+//   - managedBindingsPort answers the store managed-bindings-store.js makes when it loads, which takes the files, url, redact, hash,
+//     entropy and locks ports and the page-ownership and record-lease helpers;
 //   - nodePorts with `languageReads` makes its `languages` key in the call (ports.js GIVEN), loading ports/languages.js.
-const LOADS_WHEN_MADE = [
-  'scripts/host/node/ports/managedBindings.js#managedBindingsPort none',
-  'scripts/host/node/ports/receipts.js#receiptsPort none',
-  'scripts/host/node/ports/locks.js#locksPort lease',
-  'scripts/host/node/ports.js#nodePorts lease',
-  'scripts/host/node/ports.js#nodePorts languages',
+const LEASE_HELPER_LOADS = [
+  'scripts/host/apply-snapshot-store.js', 'scripts/host/apply-snapshot.js', 'engine/state/apply-snapshot.js', 'scripts/host/node/ports.js',
+  'scripts/host/node/ports/entropy.js', 'scripts/host/process-owner.js', 'scripts/host/rename-retry.js', 'scripts/lib/output-redaction.js',
+  'engine/contract/output-redaction.js', 'engine/contract/token-spellings.js', 'engine/contract/token-bytes.js', 'engine/transport/stored-text-scrub.js',
+  'engine/support/token-scrub.js', 'engine/support/utf8.js', 'engine/support/errors.js', 'engine/support/bytes.js', 'engine/support/base64.js',
+];
+const LOADS_WHEN_MADE = {
+  'scripts/host/node/ports/locks.js#locksPort lease': LEASE_HELPER_LOADS,
+  'scripts/host/node/ports.js#nodePorts lease': ['scripts/host/node/ports/locks.js', 'scripts/host/node/state-locks.js', ...LEASE_HELPER_LOADS],
+  'scripts/host/node/ports/receipts.js#receiptsPort none': ['scripts/host/safe-fs.js', ...LEASE_HELPER_LOADS],
+  'scripts/host/node/ports/managedBindings.js#managedBindingsPort none': [
+    ...LEASE_HELPER_LOADS, 'scripts/host/node/managed-bindings-store.js', 'scripts/host/page-ownership-records.js', 'engine/state/page-ownership-records.js',
+    'engine/state/hashing.js', 'engine/support/sha256.js', 'engine/support/hash-blocks.js', 'engine/support/push-facts.js', 'engine/support/hash.js',
+    'scripts/host/node/ports/files.js', 'scripts/host/node/state-files.js', 'scripts/host/node/ports/url.js', 'scripts/host/node/url.js',
+    'scripts/host/node/ports/redact.js', 'scripts/host/node/ports/hash.js', 'scripts/host/node/ports/locks.js', 'scripts/host/node/state-locks.js',
+    'scripts/host/record-lease.js', 'engine/state/record-lease.js',
+  ],
+  'scripts/host/node/ports.js#nodePorts languages': ['scripts/host/node/ports/languages.js', 'scripts/host/node/languages.js'],
+};
+// What is wrong with one probed making, given the modules the case may load (none unless it is listed above).
+const purityFindings = (c, { touches, loads, loadTouches, problems }, allowed = LOADS_WHEN_MADE[c]) => [
+  ...problems.map((p) => `${c}: ${p}`),
+  ...touches.map((t) => `${c} does work when made: ${t}`),
+  ...loadTouches.map((t) => `${c} loads a module that does work when it loads: ${t}`),
+  ...loads.filter((m) => !(allowed || []).includes(m)).map((m) => `${c} loads ${m} when made`),
+  ...(allowed && loads.length === 0 ? [`${c} no longer loads a module when made: drop its line`] : []),
 ];
 test('each Node port maker the operation closure excuses is pure: it makes a frozen port, does no I/O and loads only what it is listed to', { timeout: 60000 }, () => {
   const { OPS_PROFILE } = require('./helpers/op-closure.js');
@@ -378,22 +405,44 @@ test('each Node port maker the operation closure excuses is pure: it makes a fro
       }
     }
   }
-  const cases = listed.map((maker) => `${maker} ${maker.endsWith('#languagesPort') ? 'languages' : 'none'}`)
-    .concat(['scripts/host/node/ports/locks.js#locksPort lease', 'scripts/host/node/ports.js#nodePorts lease', 'scripts/host/node/ports.js#nodePorts languages']);
+  // Every branch a maker takes on its options, so each adapter constructor it is listed as wrapping is run by some case: locksPort
+  // with `fs` makes the refused locks (createRefusedStateLocks), with lease helpers handed in or taken now the Node locks; filesPort
+  // with `fs` makes the state files on the caller's fs; nodePorts with `fs` takes no lease helpers whatever else it is given.
+  const cases = listed.map((maker) => `${maker} ${maker.endsWith('#languagesPort') ? 'languages' : 'none'}`).concat([
+    'scripts/host/node/ports/locks.js#locksPort lease', 'scripts/host/node/ports/locks.js#locksPort fs', 'scripts/host/node/ports/locks.js#locksPort helpers',
+    'scripts/host/node/ports/files.js#filesPort fs',
+    'scripts/host/node/ports.js#nodePorts lease', 'scripts/host/node/ports.js#nodePorts languages', 'scripts/host/node/ports.js#nodePorts fs',
+  ]);
+  const findings = [];
+  const run = new Set();
   for (const c of cases) {
     const [maker, options] = c.split(' ');
     const [rel, name] = maker.split('#');
-    const { touches, loads, problems } = probeMaker(root, rel, name, options);
-    assert.deepEqual(problems, [], c);
-    assert.deepEqual(touches, [], `${c} does work when made`);
-    if (LOADS_WHEN_MADE.includes(c)) assert.ok(loads.length > 0, `${c} no longer loads a module when made: drop its line`);
-    else assert.deepEqual(loads, [], `${c} loads a module when made`);
+    const result = probeMaker(root, rel, name, options, OPS_PROFILE.portMakers[rel][name]);
+    findings.push(...purityFindings(c, result));
+    for (const wrap of result.wraps) run.add(`${maker} wraps ${wrap}`);
   }
+  assert.deepEqual(findings, []);
+  for (const c of Object.keys(LOADS_WHEN_MADE)) assert.ok(cases.includes(c), `${c}: a listed load case is probed`);
+  const wrapsListed = listed.flatMap((maker) => { const [rel, name] = maker.split('#'); return OPS_PROFILE.portMakers[rel][name].map((w) => `${maker} wraps ${w}`); });
+  assert.deepEqual([...run].sort(), wrapsListed.sort(), 'every adapter constructor a maker is excused for wrapping is run by one of its cases');
 });
 
 test('planted: the purity probe reports each kind of work a maker does, a load in its call, and a port that is not frozen plain functions', { timeout: 60000 }, () => {
   const root = path.join(__dirname, 'fixtures', 'port-maker-purity');
   const touched = (name, what) => assert.ok(probeMaker(root, 'impure.js', name).touches.includes(what), `${name}: ${what}`);
+  // The APIs owned by a prototype or reached through another module, so a spy on the instance alone would miss them.
+  touched('perfPort', 'performance.now');
+  touched('perfHooksPort', 'performance.now');
+  touched('hrtimePort', 'process.hrtime');
+  touched('hrtimeBigintPort', 'process.hrtime.bigint');
+  touched('webRandomPort', 'webcrypto.getRandomValues');
+  touched('webUuidPort', 'webcrypto.randomUUID');
+  touched('osPort', 'os.hostname');
+  touched('cwdPort', 'process.cwd');
+  touched('immediatePort', 'timer.setImmediate');
+  touched('timersModulePort', 'timers.setTimeout');
+  touched('microtaskPort', 'timer.queueMicrotask');
   touched('filePort', 'fs.existsSync');
   touched('takenFilePort', 'fs.readFileSync'); // a reference taken when the module loaded
   touched('envPort', 'env.PATH');
@@ -403,7 +452,20 @@ test('planted: the purity probe reports each kind of work a maker does, a load i
   touched('randomPort', 'Math.random');
   touched('cryptoPort', 'crypto.randomUUID');
   touched('childPort', 'child_process.execFileSync');
-  assert.deepEqual(probeMaker(root, 'impure.js', 'loadingPort'), { touches: [], loads: ['loaded.js'], problems: [] });
+  assert.deepEqual(probeMaker(root, 'impure.js', 'loadingPort'), { touches: [], loads: ['loaded.js'], loadTouches: [], wraps: [], problems: [] });
+  // A load is red unless the case lists the module, and a listed module that does work when it loads is red as well.
+  const loading = probeMaker(root, 'impure.js', 'loadingPort');
+  assert.deepEqual(purityFindings('loadingPort', loading), ['loadingPort loads loaded.js when made']);
+  assert.deepEqual(purityFindings('loadingPort', loading, ['other.js']), ['loadingPort loads loaded.js when made']);
+  assert.deepEqual(purityFindings('loadingPort', loading, ['loaded.js']), []);
+  const topLevel = probeMaker(root, 'impure.js', 'topLevelPort');
+  assert.deepEqual(topLevel.touches, []);
+  assert.deepEqual(topLevel.loads, ['top-level.js']);
+  for (const what of ['top-level.js: fs.readFileSync', 'top-level.js: Date.now', 'top-level.js: env.HOME']) assert.ok(topLevel.loadTouches.includes(what), what);
+  assert.equal(purityFindings('topLevelPort', topLevel, ['top-level.js']).length, topLevel.loadTouches.length);
+  assert.deepEqual(purityFindings('loadingPort', { ...loading, loads: [] }, ['loaded.js']), ['loadingPort no longer loads a module when made: drop its line']);
+  // Which of the constructors a maker is listed as wrapping its call ran: an unexercised one shows as missing.
+  assert.deepEqual(probeMaker(root, 'impure.js', 'wrappingPort', 'none', ['adapter.js#createA', 'adapter.js#createB']).wraps, ['adapter.js#createA']);
   assert.deepEqual(probeMaker(root, 'impure.js', 'openPort').problems, ['openPort is not frozen']);
   assert.deepEqual(probeMaker(root, 'impure.js', 'dataPort').problems, ['dataPort.limit is not a function']);
   assert.deepEqual(probeMaker(root, 'impure.js', 'inheritedPort').problems, ['inheritedPort inherits from a prototype of its own']);
