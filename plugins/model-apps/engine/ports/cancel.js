@@ -10,6 +10,14 @@
 
 const { PORT_PROBLEMS, problem, portObject, takeMethod, taking, takingPort, bindMethod } = require('./shape.js');
 
+// The longest delay one JavaScript timer is armed with: setTimeout takes it as a signed 32-bit number, and a longer one fires at once
+// (Node also warns, TimeoutOverflowWarning). The waits a cancellation ends — a host's sleep, a socket's idle bound, the poll of a
+// deadline — are such timers, so a host arms a longer one as a chain of shorter ones, or clamps it. Pure data, kept here so a host's
+// clock and http adapters (scripts/host/node/clock.js, http.js) share one value without either taking data from the other.
+// See: https://nodejs.org/api/timers.html#settimeoutcallback-delay-args
+// See: https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html#timers
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
 /**
  * The `cancel` port.
  * @typedef {object} CancelPort
@@ -111,4 +119,4 @@ function createCancelController() {
   return Object.freeze({ signal, cancel });
 }
 
-module.exports = { checkCancel, takeCancel, checkCancelState, takeCancelState, checkUnsubscribe, takeUnsubscribe, createCancelController };
+module.exports = { checkCancel, takeCancel, checkCancelState, takeCancelState, checkUnsubscribe, takeUnsubscribe, createCancelController, MAX_TIMER_MS };
