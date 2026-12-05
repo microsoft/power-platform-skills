@@ -15,10 +15,10 @@ const { captureScenario, FIXTURE } = require('./helpers/record-verify-captures.j
 
 // The fixture is a history record and names each module where it was then, e.g.
 //   "read scripts/lib/<module>.js#readTranslationLabels load"
-// (the module's old path is left out of this comment on purpose: the move tool would rewrite a written-out one to where it is
-// now, and the example would no longer show an old path), so a module a recorded move took elsewhere (helpers/fold-switch.js
+// (the module's old path is left out of this comment on purpose: a search-and-replace of moved paths would rewrite a written-out
+// one to where it is now, and the example would no longer show an old path), so a module a recorded move took elsewhere (helpers/module-history.js
 // readMoves) is compared where it is now.
-const MOVES = require('./helpers/fold-switch.js').readMoves();
+const MOVES = require('./helpers/module-history.js').readMoves();
 const movedEvent = (event) => event.replace(/\bscripts\/[\w./-]+\.js(?=#)/g, (file) => MOVES.get(file) || file);
 const movedTable = (table) => Object.fromEntries(Object.entries(table).map(([name, events]) => [name, events.map(movedEvent)]));
 const recorded = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));

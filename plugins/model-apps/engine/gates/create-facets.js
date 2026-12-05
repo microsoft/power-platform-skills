@@ -55,7 +55,7 @@ function createCreateFacets({ managedCreate = null, owner, currentAttempt, viewL
   let store = null;
   const sets = new WeakMap();
   // Each create scope's pins by the frozen key its lineage carries as its `createRun` facet, and why each draft of the
-  // run was not sent (draft key -> error), as lib/creates-stable-build.js keeps `draftRefusals`.
+  // run was not sent (draft key -> error), as host/creates-stable-build.js keeps `draftRefusals`.
   const pinScopes = new WeakMap();
   const draftRefusals = new Map();
   // The run's publication barrier, bound once (bindPinBarrier): its create pins are what the hook sets, and its pin screen
@@ -112,8 +112,8 @@ function createCreateFacets({ managedCreate = null, owner, currentAttempt, viewL
   };
 
   // The workflow screen of a request admitted inside a managed create set: the two gates the ambient route composes in
-  // the client's one slot (lib/managed-create-transport.js composeWriteGates, the workflow effect gate first, as
-  // lib/build-model-app.js composes them), asked in that order, with the same refusals. Whatever refuses it — either gate,
+  // the client's one slot (host/managed-create-transport.js composeWriteGates, the workflow effect gate first, as
+  // the build composes them), asked in that order, with the same refusals. Whatever refuses it — either gate,
   // two claims, a claimed handle's mark — is kept as the set's first local failure before it is thrown.
   function screenInSet(admission, set, facts) {
     const req = { ...facts, headers: admission.headers };
@@ -250,14 +250,14 @@ function createCreateFacets({ managedCreate = null, owner, currentAttempt, viewL
     closeMayFail: (facet) => facet === 'managedCreateSet' || facet === 'createRun',
     methods: {
       /**
-       * Bind the run's managed binding store (lib/managed-create-transport.js createDeferredManagedCreateGate `bind`):
+       * Bind the run's managed binding store (host/managed-create-transport.js createDeferredManagedCreateGate `bind`):
        * once, to one store — the same store again is a no-op, another one a wiring fault.
        */
       bindManagedCreateStore(next) { store = MC.checkBind(store, next); },
       /** Whether the run is bound to `store` (the ambient gate's `boundTo`). */
       managedCreateBoundTo: (candidate) => Boolean(store) && store === candidate,
       /**
-       * A protected create set's scope (`set` as lib/managed-create-transport.js runWithManagedCreateSet takes it). Every
+       * A protected create set's scope (`set` as host/managed-create-transport.js runWithManagedCreateSet takes it). Every
        * mutation sent through a view of it is screened by the set (engine/gates/managed-create-set.js); a set opened
        * beneath another one is its own, with fresh state.
        */
@@ -298,7 +298,7 @@ function createCreateFacets({ managedCreate = null, owner, currentAttempt, viewL
         return L.mintHandle(owner, 'createRun', key, currentAttempt());
       },
       /**
-       * Bind the run's publication barrier (lib/publication-barrier.js: `pinScreen`, `pinCreate`, and `publishScreen().watch`,
+       * Bind the run's publication barrier (host/publication-barrier.js: `pinScreen`, `pinCreate`, and `publishScreen().watch`,
        * which tells the run its changes): once — the same barrier again is a no-op, another one a wiring fault. Its pin
        * screen is asked at every handoff of the run.
        */

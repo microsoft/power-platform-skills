@@ -174,20 +174,18 @@ function exportsSection() {
 // The replay must still equal its recording (the probe is passive), and the table it leaves beside the run is the pin.
 const CAPTURE_SCENARIOS = Object.freeze(['cold-representative', 'full-reapply-unchanged', 'changed-only-unchanged', 'whole-build-retry', 'refused-write', 'managed-create-retry', 'page-changed']);
 async function captures() {
-  const fold = require('./helpers/fold-switch.js');
   const recordings = path.resolve(PLUGIN, '..', '..', 'evals', 'model-apps', 'engine', 'recordings', 'route-oracle', 'build');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'apply-pins-capture-'));
   const out = {};
   for (const name of CAPTURE_SCENARIOS) {
-    const expected = fold.foldRecording(fs.readFileSync(path.join(recordings, `${name}.jsonl`), 'utf8').replace(/\r\n/g, '\n'));
+    const expected = fs.readFileSync(path.join(recordings, `${name}.jsonl`), 'utf8').replace(/\r\n/g, '\n');
     const header = JSON.parse(expected.slice(0, expected.indexOf('\n')));
     const work = path.join(root, name);
     const run = await recorder.runEntry({ header, mode: 'replay', workDir: path.join(work, 'run'), preloads: [path.join(__dirname, 'helpers', 'apply-capture-probe.js')], buildRoute: null });
-    const same = (text) => (fold.relaxed() ? recorder.foldProvenance(text) : text);
     // The probe's own sidecar writes are the lines it adds (the recorder marks every write); an interrupted run is not listed, as its
     // process is ended before the probe can write anything.
     const actual = recorder.oracleLines(header, run).split('\n').filter((l) => !l.includes('/apply-captures.json\"') && !l.includes('/apply-handed.json\"')).join('\n');
-    const diff = recorder.diffLines(same(expected), same(actual));
+    const diff = recorder.diffLines(expected, actual);
     const sidecar = (file) => { const at = path.join(fs.realpathSync.native(path.join(work, 'run')), file); return fs.existsSync(at) ? JSON.parse(runFolderNormaliser(work)(fs.readFileSync(at, 'utf8'))) : null; };
     // `handed` is a later column of the same table: the function the entry hands on, by identity and arity, at each call that takes one.
     out[name] = { passive: diff.length === 0, ...(diff.length ? { diff: diff.slice(0, 6) } : {}), table: sidecar('apply-captures.json'), handed: sidecar('apply-handed.json') };

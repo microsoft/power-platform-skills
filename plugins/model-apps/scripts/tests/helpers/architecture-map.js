@@ -8,37 +8,60 @@
 // Module counts are exact. Line counts are written as `~N` (rounded to the nearest 100, or 10 below 1,000)
 // and the test accepts 10% either way, so an ordinary change does not force a doc edit but a real shift does.
 //
-// Buckets group scripts/lib by responsibility, by module name. A new module whose name matches no bucket
-// lands in "Not yet classified": add it to the right pattern below when that bucket grows, so the map
-// stays useful. Under engine/ the folder decides the bucket (the unit ENGINE_GRAPH_RULES rules, one row per
-// folder or feature kind), so a module that moves into the engine needs no edit here: the parallel fold units
-// move modules without touching this file, and its doc is regenerated once, when they are integrated.
+// The folder decides every row: under engine/ the unit ENGINE_GRAPH_RULES rules (one row per folder or feature kind), under
+// scripts/lib and scripts/host the folder a module sits in. A module that moves needs no edit here, only a regenerated doc, and
+// no module is ever left unclassified. Two lists cut across folders: the files kept at paths a released version told makers to
+// run or read (released-paths.js), and the sources the pcf plugin copies (the repository's scripts/validate-plugin-copies.js).
 
+const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const arch = require('./architecture');
 const { KEPT_PATHS } = require('./released-paths.js');
+const { writeGenerated } = require('./write-generated.js');
 
 const DOC = path.join(arch.PLUGIN_ROOT, 'docs', 'architecture', 'current-structure.md');
 const SDK = 'scripts/vendor/cds-maker-sdk.v2.core.cjs';
 
-const BUCKETS = [
-  ['App Spec contract: validate, lint, shape, input checks', /^(app-spec|spec-lint|spec-shape|provision-input|schema-feature-contract|declared-features|command-state-contract|surface-resolver|app-navigation|app-access|nearest-name|own-keys|unique-keys|custom-api-kinds|dataverse-operations|page-bindings|role-privileges|app-unique-name|date-behavior|creates-capabilities)\.js$/],
-  ['Intent compile and pure layout rules', /^(artifact-intent|form-(occupancy|timeline|subgrid-placement|order|container-match)|dashboard-tiles|bpf-stages|sitemap-merge|genpage-subarea|page-plan|ai-candidates|ai-prompt|ai-app-settings|stages|_graph|phase-diff|classify-changes|op-diff|projection|lcid-cultures|compare-text|hash|odata|content-hash|supported-dependencies)\.js$/],
-  ['Build orchestration and data model', /^(sdk-build|entity-provision|configuration-build|table-publish|publish-xml|app-components|app-pin-recovery|app-publication-policy|app-theme|app-theme-reads|app-component-scope|field-security|lookup-(labels|cell-labels)|view-filter-labels|solution-membership|page-solution|unsynced-edits|relationship-metadata|table-schema-metadata|system-solutions|workflow-drive|form-page-embeds|page-binding-targets|command-state-(read|run|transport)|changed-only-flow|page-manifest|sitemap-pages|page-reference-guard|app-sitemap-dangling|app-roles|status-reasons-keys)\.js$/],
-  ['Declared and managed reconcile, stable creates', /^((view|chart|command|dashboard|form-layout|web-resource)-reconcile|quick-find|reconcile-common|rule-settlement|bpf-settlement|managed-.*|creates-.*|create-request-body|configuration-(artifacts|create-bindings|protected|transport|value-entrance)|declared-.*-io|publication-barrier|workflow-effect-context|deferred-workflow-gate|persona-restore|savedquery-published|systemform-published|formxml-layers|form-caption-diagnostics|query-completeness|dashboard-recovery-workspace)\.js$/],
-  ['Verify, download, teardown and read-only operations', /^(verify-spec|chart-verify|feature-verify|translation-labels|hydrate-spec|download-column-options|sdk-teardown|push-preview|solution-inventory|promotion-plan|data-fix-runner|readonly-operations|lookup-metadata|schema-facts|import-job-proof)\.js$/],
-  ['Transport: HTTP, retry, throttling, auth, compiler', /^(sdk-http-client|retry-policy|throttle-budget|batch-request|collection-answers|dataverse-auth|power-apps-service-client|maker-sdk|throwaway-sdk|dataverse-origin|sdk-first|pac-fallback|typescript-(compiler|provider|views)|compiler-refresh|workspace-storage-guard|workspace-configuration-memory)\.js$/],
-  ['Local state: workspace records, leases, file safety', /^(app-operation-lease|record-lease|standalone-page-lease|apply-snapshot.*|deployed-baseline|.*-records|page-turn-(store|intent)|workspace-(binding|paths)|safe-fs|rename-retry|temp-workspace|process-owner|private-folder|windows-folder-acl|exit-cleanup|left-on-disk|app-source-path|build-journal|genpage-base|page-file-targets)\.js$/],
-  ['Generative page backend and page analysis', /^(genpage-sdk|genpage-plan-semantics|plan-sections|prepare-genpage|source-literals|griffel-styles|page-scroll|page-structure|page-nesting|page-content|page-name-taken|pageref-resolver|strict-xml|zip-read)\.js$/],
-  ['Previews and document rendering', /^(app-preview|form-preview|app-spec-doc)\.js$/],
-  ['CLI, process and host plumbing', /^(cli-failure|contract-host|output-redaction|process-runner|interaction-mode|feature-flags|detect-browser|modelapps-hook-utils|utf8-stream)\.js$/],
-];
-const TELEMETRY = 'Telemetry (scripts/lib/telemetry/, a copy of the repository\'s shared library plus routing)';
+const TELEMETRY = 'scripts/lib/telemetry/';
 // A file kept at a path a released version told makers to run or read (released-paths.js) is a re-export with no logic, so it is
-// counted on its own row rather than in the bucket its name would match, and never as unclassified.
+// counted on its own row rather than in its folder's.
 const KEPT = 'Kept for released commands and references (re-exports, no logic; helpers/released-paths.js)';
-const UNCLASSIFIED = 'Not yet classified';
+const COPIES = path.join(arch.PLUGIN_ROOT, '..', '..', 'scripts', 'validate-plugin-copies.js');
+
+// Every file under scripts/ sits in one of these places, the first that holds it. architecture-docs.test.js fails on any other
+// file, tracked or new: the rows below are measured from these places, so a file elsewhere would be in no row, and regenerating
+// this doc or lowering the ratchets would not notice it. A new kind of place is a row here, added in review.
+const SCRIPT_PLACES = Object.freeze([
+  { where: 'scripts/*.js', what: 'entry scripts', holds: (rel) => /^scripts\/[^/]+\.js$/.test(rel) },
+  { where: 'scripts/playwright-mcp-fullscreen.config.json', what: 'the browser settings `scripts/launch-playwright-mcp.js` reads', holds: (rel) => rel === 'scripts/playwright-mcp-fullscreen.config.json' },
+  { where: 'scripts/lib/telemetry/', what: 'telemetry (copied from the repository\'s shared/telemetry)', holds: (rel) => rel.startsWith(TELEMETRY) },
+  { where: 'scripts/lib/', what: 'only the files kept at released paths (helpers/released-paths.js)', holds: (rel) => KEPT_PATHS.has(rel) },
+  { where: 'scripts/host/', what: 'the Node host: the engine\'s Node adapters and bindings', holds: (rel) => rel.startsWith('scripts/host/') },
+  { where: 'scripts/vendor/', what: 'vendored bundles and their provenance', holds: (rel) => rel.startsWith('scripts/vendor/') },
+  { where: 'scripts/_vendor-build/', what: 'the maintainer tool that builds the vendored bundles', holds: (rel) => rel.startsWith('scripts/_vendor-build/') },
+  { where: 'scripts/tests/', what: 'tests, their helpers, fixtures and baselines', holds: (rel) => rel.startsWith('scripts/tests/') },
+]);
+
+// Every file under scripts/ that is tracked, or new and not ignored, plugin-relative with '/'. Git lists them, so a build's
+// ignored output (the vendor build's node_modules) is left out while a file not yet committed is not. Example of the raw
+// `git ls-files -z` output this splits: 'scripts/apps.js\0scripts/host/sdk-bundle.js\0'. A tracked file deleted in the working
+// tree is still listed by git, so only files that exist are kept.
+function scriptFiles(root = arch.PLUGIN_ROOT) {
+  const out = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', 'scripts'], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  return [...new Set(out.split('\0').filter(Boolean))].filter((rel) => fs.existsSync(path.join(root, rel))).sort();
+}
+
+// The files in `files` (plugin-relative, '/') that no place holds, sorted, each with a message naming it and what to do.
+function unclassifiedScripts(files) {
+  return files.filter((rel) => !SCRIPT_PLACES.some((place) => place.holds(rel))).sort().map((file) => ({
+    file,
+    message: `${file} is outside every classified place under scripts/ (${SCRIPT_PLACES.map((p) => p.where).join(', ')}). `
+      + 'Move it into one: an entry script at scripts/<name>.js, a Node adapter or binding in scripts/host/, logic in engine/. '
+      + 'If it is a new kind of place, add a row to SCRIPT_PLACES in scripts/tests/helpers/architecture-map.js, say why in the change, '
+      + 'and run `node scripts/tests/helpers/architecture-map.js --write` from plugins/model-apps.',
+  }));
+}
 
 // Where state lives on disk. Each row names the module that owns it and a literal that module must still
 // contain, so the row fails the drift test when the code moves on. A scripts/host module that only binds an
@@ -79,16 +102,25 @@ function measureStructure(root = arch.PLUGIN_ROOT) {
   const entries = fs.readdirSync(entryDir).filter((f) => f.endsWith('.js')).map((f) => path.join(entryDir, f));
   const entryLines = entries.map(lineCount).sort((a, b) => b - a);
 
-  const buckets = new Map([...BUCKETS.map(([name]) => [name, { modules: 0, lines: 0 }]), [TELEMETRY, { modules: 0, lines: 0 }], [KEPT, { modules: 0, lines: 0 }], [UNCLASSIFIED, { modules: 0, lines: 0, names: [] }]]);
-  for (const abs of arch.listSources(path.join(root, 'scripts', 'lib'))) {
-    const key = rel(abs);
-    const base = path.basename(abs);
-    const hit = key.startsWith('scripts/lib/telemetry/') ? [TELEMETRY] : KEPT_PATHS.has(key) ? [KEPT] : BUCKETS.find(([, re]) => re.test(base)) || [UNCLASSIFIED];
-    const b = buckets.get(hit[0]);
-    b.modules++;
-    b.lines += lineCount(abs);
-    if (b.names) b.names.push(base);
-  }
+  // One row per folder of scripts/lib and scripts/host; a kept released path is a row of its own, never its folder's.
+  const folders = new Map();
+  const add = (name, abs) => {
+    const row = folders.get(name) || { name, modules: 0, lines: 0 };
+    row.modules++;
+    row.lines += lineCount(abs);
+    folders.set(name, row);
+  };
+  const lib = arch.listSources(path.join(root, 'scripts', 'lib'));
+  for (const abs of lib) add(KEPT_PATHS.has(rel(abs)) ? KEPT : rel(abs).startsWith(TELEMETRY) ? TELEMETRY : `${path.posix.dirname(rel(abs))}/`, abs);
+  const host = arch.listSources(path.join(root, 'scripts', 'host'));
+  for (const abs of host) add(`${path.posix.dirname(rel(abs))}/`, abs);
+  // The plugin's files the pcf plugin carries copies of (the sources of its copy sets), when the repository's validator is beside
+  // the plugin (it is not in an installed plugin).
+  const pluginPrefix = `plugins/${path.basename(root)}/`;
+  const copies = fs.existsSync(COPIES) ? require(COPIES) : null;
+  const shared = copies
+    ? [...new Set(copies.COPY_SETS.flatMap((set) => copies.copySetPaths(set).sources))].filter((s) => s.startsWith(pluginPrefix)).map((s) => s.slice(pluginPrefix.length)).sort()
+    : [];
 
   const hooks = arch.listSources(path.join(root, 'hooks'));
   const engineDir = path.join(root, 'engine');
@@ -111,9 +143,10 @@ function measureStructure(root = arch.PLUGIN_ROOT) {
 
   return {
     entries: { count: entries.length, lines: entryLines.reduce((a, b) => a + b, 0), largest: entryLines[0], median: entryLines[Math.floor(entryLines.length / 2)] },
-    buckets: [...buckets].map(([name, b]) => ({ name, ...b })).filter((b) => b.modules > 0 || b.name !== UNCLASSIFIED),
-    libModules: [...buckets.values()].reduce((a, b) => a + b.modules, 0),
-    libLines: [...buckets.values()].reduce((a, b) => a + b.lines, 0),
+    folders: [...folders.values()].sort((a, b) => (a.name === KEPT) - (b.name === KEPT) || a.name.localeCompare(b.name)),
+    lib: { count: lib.length, lines: lib.map(lineCount).reduce((a, b) => a + b, 0) },
+    host: { count: host.length, lines: host.map(lineCount).reduce((a, b) => a + b, 0) },
+    shared,
     hooks: { count: hooks.length, lines: hooks.map(lineCount).reduce((a, b) => a + b, 0) },
     engine: { count: engine.length, lines: engine.map(lineCount).reduce((a, b) => a + b, 0), folders: engineFolders(engine.map((abs) => ({ unit: arch.engineUnitOf(rel(abs)), lines: lineCount(abs) }))) },
     vendored,
@@ -153,22 +186,40 @@ function renderStructure(m) {
   p('| Layer | Where | Modules | Lines |');
   p('|---|---|---:|---:|');
   p(`| Entry scripts (one CLI each, called by skills and agents) | \`scripts/*.js\` | ${m.entries.count} | ${approx(m.entries.lines)} |`);
-  p(`| Library | \`scripts/lib/**\` | ${m.libModules} | ${approx(m.libLines)} |`);
+  p(`| Library (telemetry and the paths kept for released commands) | \`scripts/lib/**\` | ${m.lib.count} | ${approx(m.lib.lines)} |`);
+  p(`| Node host (the engine's Node adapters and bindings) | \`scripts/host/**\` | ${m.host.count} | ${approx(m.host.lines)} |`);
   if (m.engine.count) p(`| Engine (no Node, no ambient state; see guardrails.md) | \`engine/**\` | ${m.engine.count} | ${approx(m.engine.lines)} |`);
   p(`| Hooks (run by the plugin host) | \`hooks/*.js\` | ${m.hooks.count} | ${approx(m.hooks.lines)} |`);
   p(`| Vendored bundles (not authored here) | \`scripts/vendor/\` | ${m.vendored} | n/a |`);
   p();
   p(`The largest entry script has ${approx(m.entries.largest)} lines and the median one ${approx(m.entries.median)}: much of the`);
-  p('orchestration still lives in entry scripts rather than in the library.');
+  p('orchestration still lives in entry scripts rather than in the engine.');
   p();
-  p('## Library by responsibility');
+  p('## Library and Node host by folder');
   p();
-  p('| Responsibility | Modules | Lines |');
+  p('| Folder | Modules | Lines |');
   p('|---|---:|---:|');
-  for (const b of m.buckets) p(`| ${b.name} | ${b.modules} | ${approx(b.lines)} |`);
+  for (const f of m.folders) p(`| ${f.name === KEPT ? f.name : `\`${f.name}\``} | ${f.modules} | ${approx(f.lines)} |`);
   p();
-  p('Buckets are assigned by module name in the generator; a module that matches none is listed as not yet');
-  p('classified.');
+  p('The folder decides the row, so no module is left unclassified; a file kept at a released path is counted on its own row.');
+  p();
+  if (m.shared.length) {
+    p('### Shared with pcf');
+    p();
+    p('The pcf plugin carries copies of these files; `scripts/validate-plugin-copies.js` at the repository root holds each copy to');
+    p('its source, so a change here is copied there in the same change.');
+    p();
+    for (const s of m.shared) p(`- \`${s}\``);
+    p();
+  }
+  p('## Every file under scripts/');
+  p();
+  p('Every file under `scripts/` sits in one of these places; `scripts/tests/architecture-docs.test.js` fails on a file anywhere');
+  p('else, tracked or new, whatever this doc says.');
+  p();
+  p('| Place | What it holds |');
+  p('|---|---|');
+  for (const place of SCRIPT_PLACES) p(`| \`${place.where}\` | ${place.what} |`);
   p();
   if (m.engine.count) {
     p('## Engine by folder');
@@ -210,13 +261,13 @@ function renderStructure(m) {
   return `${out.join('\n')}`;
 }
 
-module.exports = { DOC, measureStructure, renderStructure };
+module.exports = { DOC, SCRIPT_PLACES, measureStructure, renderStructure, scriptFiles, unclassifiedScripts };
 
 if (require.main === module) {
   const text = renderStructure(measureStructure());
   if (process.argv[2] === '--write') {
-    fs.writeFileSync(DOC, text);
-    process.stdout.write(`wrote ${path.relative(process.cwd(), DOC)}\n`);
+    const wrote = writeGenerated(DOC, text);
+    process.stdout.write(`${wrote ? 'wrote' : 'unchanged'} ${path.relative(process.cwd(), DOC)}\n`);
   } else {
     process.stdout.write(text);
   }

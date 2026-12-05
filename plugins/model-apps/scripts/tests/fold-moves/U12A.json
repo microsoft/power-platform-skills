@@ -1,8 +1,0 @@
-{
-  "moves": [],
-  "splits": {
-    "scripts/build-model-app.js": [
-      "scripts/host/build-plan-ports.js"
-    ]
-  }
-}

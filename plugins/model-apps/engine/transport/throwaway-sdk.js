@@ -3,7 +3,7 @@
 //
 // `createMakerSdk` requires a workspace storage even for a call that never touches it (the SDK's design: "no workspace, no cache"), so every
 // such script made a folder under the OS temp directory, built the SDK over it and removed the folder whichever way the run ended. That was
-// written out in each of them; this is the one copy. The folder is made by lib/temp-workspace.js, in the plugin's own folder of the temp directory
+// written out in each of them; this is the one copy. The folder is made by host/temp-workspace.js, in the plugin's own folder of the temp directory
 // and with a record of whose it is: a run that is killed cannot remove it, and the next run does.
 //
 //   const tables = await withThrowawaySdk({ env, httpClient, prefix: 'list-tables-' }, async (make) => {
@@ -14,7 +14,7 @@
 //   `make(extra)` builds another instance over the same folder and the same HTTP client. `languageCode` is a construction option of the
 //   SDK, so a writer that labels in the environment's base language is a second instance (`make({ languageCode })`), never a changed one.
 //
-// The SDK is made through lib/maker-sdk.js, never the bundle itself (tests/maker-sdk.test.js), and INSIDE the guarded block: a constructor
+// The SDK is made through host/maker-sdk.js, never the bundle itself (tests/maker-sdk.test.js), and INSIDE the guarded block: a constructor
 // that throws, or a module that cannot be loaded, must not strand the folder. The other entry points that make a throwaway workspace are held
 // to the same rule by tests/sdk-async-surface.test.js, which reads their syntax tree; this module's own tests (tests/throwaway-sdk.test.js)
 // make each of those things fail and look for the folder.
@@ -22,7 +22,7 @@
 // This is the lifecycle alone: it needs no Node. What it touches is handed in as ports —
 // `scratch` (make(prefix) a fresh folder, remove(dir) it and all it holds, a folder already gone included), `loadMakerSdk()` (the module that
 // makes the SDK, loaded only inside the guarded block) and `createAzHttpClient` (the az-token client for an origin). scripts/host/throwaway-sdk.js
-// binds them to lib/temp-workspace.js, fs.rmSync, lib/maker-sdk.js and host/sdk-http-client.js, so its callers keep the two-argument call they had.
+// binds them to host/temp-workspace.js, fs.rmSync, host/maker-sdk.js and host/sdk-http-client.js, so its callers keep the two-argument call they had.
 const { disposeSdk } = require('./sdk-lifetime.js');
 const { requirePorts } = require('../support/required-ports.js');
 

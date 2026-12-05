@@ -5,7 +5,7 @@
 // hands in: a host reader runs host code, and a publish started from inside it could reach the permit first, or answer
 // for bytes other than the ones that leave.
 //
-// The patterns and parameterTargets are copied from lib/publication-barrier.js (isPublish, permitTargets, parameterTargets),
+// The patterns and parameterTargets are copied from host/publication-barrier.js (isPublish, permitTargets, parameterTargets),
 // so the gate reads a publish as the ambient barrier does; scripts/tests/gate-pairs-dispatch.test.js checks that the
 // barrier's source still spells them so and that, over a corpus, every request the barrier reads as a publish this reads
 // as one with the same targets. Where the two could differ this is the stricter: a URL it cannot read as one absolute
@@ -26,7 +26,7 @@ const BATCH = /\/\$batch$/i;
 // The two target lists of a ParameterXml and the one kind of leaf each holds (names compared lowercased).
 const TARGET_LISTS = Object.freeze({ entities: 'entity', dashboards: 'dashboard' });
 
-// The complete publish target set of one ParameterXml, or null when it is not one read whole: lib/publication-barrier.js
+// The complete publish target set of one ParameterXml, or null when it is not one read whole: host/publication-barrier.js
 // parameterTargets, copied as it is (its comment there lists the subset read and every refusal).
 function parameterTargets(xml) {
   // A ParameterXml nests three deep at most (importexportxml / entities / entity): anything deeper is not read.
@@ -126,7 +126,7 @@ function textOf(body) {
 }
 
 // The budget the explicit route reads a PublishXml within, checked on the body's text BEFORE anything parses it — this
-// module's classify, the barrier's screen (lib/publication-barrier.js screenPublish) and a trim (publish-trim.js trimCut)
+// module's classify, the barrier's screen (host/publication-barrier.js screenPublish) and a trim (publish-trim.js trimCut)
 // — and again on the ParameterXml it carries, before the barrier is asked. Past it the facets refuse the publish, held or
 // not, nothing sent, rather than let a parser or the barrier's expressions run over input of any size. What counts:
 //   - size: the text's length in UTF-16 code units (JavaScript's String#length), at most 262,144; for bytes, their
@@ -151,7 +151,7 @@ function withinBudget(text) {
 
 /**
  * The gate's reading of a request (its method as admitted, uppercased; its URL; its body as it leaves): { publish, xml,
- * targets }, frozen. `publish`: it is a publish (lib/publication-barrier.js isPublish, with an unreadable URL a publish too);
+ * targets }, frozen. `publish`: it is a publish (host/publication-barrier.js isPublish, with an unreadable URL a publish too);
  * `xml`: it is a POST to PublishXml, the one request the barrier may trim; `targets`: its complete target set
  * (`account`, `dashboard <id>`) when it is a PublishXml read whole, otherwise null. A PublishXml past the budget
  * (withinBudget) is not parsed at all: it reads { publish, xml, targets: null, over: true }, which the facets refuse.

@@ -25,9 +25,9 @@ const { createWorkflowWire } = require('./helpers/workflow-wire.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-// The table names each module where it was when it was recorded; one a recorded move took elsewhere (helpers/fold-switch.js readMoves)
+// The table names each module where it was when it was recorded; one a recorded move took elsewhere (helpers/module-history.js)
 // is loaded where it is now.
-const MOVES = require('./helpers/fold-switch.js').readMoves();
+const MOVES = require('./helpers/module-history.js').readMoves();
 const bindingOf = (row) => require(path.join(ROOT, MOVES.get(row.module) || row.module));
 const key = (row) => `${row.module.split('/').pop()} ${row.name}`;
 const FUNCTIONS = rows.filter((row) => typeof bindingOf(row)[row.name] === 'function');

@@ -11,9 +11,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const D = require('../../../engine/tests/helpers/create-decisions-vectors.js');
 const P = require('../../../engine/tests/helpers/push-outcome-vectors.js');
-const fold = require('./fold-switch.js');
+const { readMoves } = require('./module-history.js');
 
-// Each module by its home today, or else by the path it had before the fold moved it (scripts/tests/fold-moves/*.json): a root at
+// Each module by its home today, or else by the path it had before it moved into engine/ (helpers/module-history.js): a root at
 // the fold's base holds the old file. The pass-through and push-outcome keep their library path (each split, its binding stayed).
 const HOMES = {
   identity: 'engine/contract/creates-identity.js',
@@ -22,7 +22,7 @@ const HOMES = {
   evidence: 'engine/transport/answer-evidence.js',
   pushOutcome: 'scripts/host/push-outcome.js',
 };
-const homesOf = (home) => [home, ...[...fold.readMoves()].filter(([, to]) => to === home).map(([before]) => before)];
+const homesOf = (home) => [home, ...[...readMoves()].filter(([, to]) => to === home).map(([before]) => before)];
 function modulesUnder(root) {
   return Object.fromEntries(Object.entries(HOMES).map(([name, today]) => {
     const homes = homesOf(today);

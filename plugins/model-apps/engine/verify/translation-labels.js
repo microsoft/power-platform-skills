@@ -1,6 +1,6 @@
 'use strict';
 // The captions of a solution's forms, in EVERY provisioned language, from ONE translation export — what `--verify` reads a tab's or a section's caption from
-// in a language the form's own read cannot show (lib/verify-spec.js, `labelProblem`).
+// in a language the form's own read cannot show (host/verify-spec.js, `labelProblem`).
 //
 // WHY AN EXPORT. The platform decides which languages' labels go into the FormXML a caller reads, and it returns fewer than the form stores: measured live, a
 // form built and published with Spanish (3082) captions in an English-language (1033) organization keeps both languages, and its published FormXML —

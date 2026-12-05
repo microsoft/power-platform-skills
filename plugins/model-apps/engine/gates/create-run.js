@@ -1,7 +1,7 @@
 'use strict';
 // The create run handle of the explicit write gates: not an HTTP facet, but the lifetime a stable create's pins belong to
 // — threaded into the hook the view and chart reconcilers call between `createArtifact` and the push. It stands beside
-// the ambient route (lib/creates-stable-build.js `port.runScoped`, `materialised`, `releasePins`, the pin scope each
+// the ambient route (host/creates-stable-build.js `port.runScoped`, `materialised`, `releasePins`, the pin scope each
 // create is handed), which every caller still uses; engine/gates/gate-run.js is the only module that makes one (`createRun()`).
 //
 // The rule (the ambient one): each create runs in its own pin scope; the pin its draft gets (the publication barrier's
@@ -50,7 +50,7 @@ function createPinScope() {
 
 /**
  * End `scope`: release every pin it set, recording in `refusals` (a Map of draft key -> error, the run's) each pin that
- * refused a request and has no refusal recorded yet — as lib/creates-stable-build.js releasePins does. Each release and
+ * refused a request and has no refusal recorded yet — as host/creates-stable-build.js releasePins does. Each release and
  * each read of a pin's `refused` is its own clean-up step (engine/gates/cleanup.js): a barrier's release that throws, or
  * a `refused` that cannot be read, is reported once the scope is cleared, never in place of the pins after it.
  */

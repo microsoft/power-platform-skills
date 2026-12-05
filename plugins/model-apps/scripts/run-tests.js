@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 // One-command regression gate for model-apps. Runs the full plugin node:test suite (or, with `--shard=<index>/<total>`, one part of it, as each CI job
-// does: lib/test-shard.js) and, with `--with-sdk <sdk-repo-path>`, the vendored SDK's Jest suite under Node 20 (the canvas native module is
+// does: tests/helpers/test-shard.js) and, with `--with-sdk <sdk-repo-path>`, the vendored SDK's Jest suite under Node 20 (the canvas native module is
 // built for the Node-20 ABI; the default Node fails to load it). Prints a combined PASS/FAIL and exits non-zero on any failure — the "did I break
 // anything?" gate to run before every commit. The plugin suite runs in a temporary folder of its own, and the run also fails when a test leaves a file or
 // folder in it, or makes a `.maker-workspace` in the plugin's own folder, which is the folder the suite runs in (runPluginSuite, below). That one is
@@ -9,7 +9,7 @@
 //
 // Usage:
 //   node scripts/run-tests.js [--shard=2/4]         # plugin suite only (or the second of its four parts)
-//   node scripts/run-tests.js --area teardown [--layer root] [--kind behaviour,pin] [--list]   # stamped files only (lib/test-select.js); never the merge gate
+//   node scripts/run-tests.js --area teardown [--layer root] [--kind behaviour,pin] [--list]   # stamped files only (tests/helpers/test-select.js); never the merge gate
 //   node scripts/run-tests.js --with-sdk <sdk-repo>
 //   NODE20_BIN=C:/path/to/node20/dir node scripts/run-tests.js --with-sdk <sdk-repo>
 
@@ -164,7 +164,7 @@ function main(argv, { pluginRoot = path.join(__dirname, '..') } = {}) {
   // 1) Plugin suite (current Node), with the engine's own tests (engine/tests): a test folder the runner does not walk never runs.
   const engineTests = path.join(pluginRoot, 'engine', 'tests');
   const all = [...pluginTestFiles(path.join(pluginRoot, 'scripts', 'tests')), ...(fs.existsSync(engineTests) ? pluginTestFiles(engineTests, path.join('engine', 'tests')) : [])];
-  // Only the stamped files an --area, --layer or --kind asks for (lib/test-select.js); null without one, and the full run is as it was.
+  // Only the stamped files an --area, --layer or --kind asks for (tests/helpers/test-select.js); null without one, and the full run is as it was.
   const selected = selectedRun(args, all, (file) => fs.readFileSync(path.join(pluginRoot, file), 'utf8'), shard);
   if (selected && 'exit' in selected) { makeWritesBlocking(process.stdout, process.stderr); process.stdout.write(selected.stdout || ''); process.stderr.write(selected.stderr); return selected.exit; }
   const files = selected ? selected.files : filesOfShard(all, shard);

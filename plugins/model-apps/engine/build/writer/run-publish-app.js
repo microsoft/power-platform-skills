@@ -364,7 +364,7 @@ function setupPublishAndApp(run) {
     // navigation into the workspace copy before they push it. The push that only carries the routing description writes none (`resendsCopy`): it re-sends the workspace copy's, which is the
     // server's, so the tables are those that navigation names, read when the push is about to be made. The spec's Main-form list is applied to either (pushAppHeader).
     // `mainFormsOnUpdate: "exact"` and `pinDeclaredArtifacts` ride every such push (the app step's and the finalizer's). A push whose component pin answered
-    // APP_PIN_OUTCOME_UNKNOWN is reconciled once from a read of the app (lib/app-pin-recovery.js): confirmed with no write, repaired by ONE more push of
+    // APP_PIN_OUTCOME_UNKNOWN is reconciled once from a read of the app (engine/features/app/app-pin-recovery.js): confirmed with no write, repaired by ONE more push of
     // this writer (`repair`, which never reconciles again), or recorded as incomplete work; a pin that answered is never re-read.
     async push(appId, name, headerChanged, { resendsCopy = false, repair = false } = {}) {
       const mainFormsOnUpdate = spec.app && spec.app.mainFormsOnUpdate;
@@ -449,7 +449,7 @@ function setupPublishAndApp(run) {
   // The apps this run made (appWriters.create): "exact" on an app this run created removes nothing it did not just add, so it needs no authority.
   const appsCreatedByThisRun = new Set();
 
-  // The ONE place an app's publication is owed and made (lib/app-publication-policy.js). Every app publish of the build
+  // The ONE place an app's publication is owed and made (engine/features/app/app-publication-policy.js). Every app publish of the build
   // goes through appPublication.publishApp -> appWriters.publish: the SAME SDK instance that enforces an exact Main-form
   // obligation; `client` is that instance's DataverseClient, for the published-layer proof that settles the obligation.
   // A queued table (a feature's view/form change) is handed to the build's own table publication: owed to phase 8 when

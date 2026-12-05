@@ -56,7 +56,7 @@ const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 // A JWT: three base64url parts, the first two encoded JSON objects (so each starts `eyJ`) — https://www.rfc-editor.org/rfc/rfc7519#section-3.
 const JWT_SHAPE = /eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/g;
 const HAS_JWT = new RegExp(JWT_SHAPE.source);
-// The same bound as lib/token-scrub.js scrubAnswer: an answer nested deeper than this is no Web API answer.
+// The same bound as engine/support/token-scrub.js scrubAnswer: an answer nested deeper than this is no Web API answer.
 const MAX_SCRUB_DEPTH = 100;
 // How deep a thrown value is searched for a token (an Error's causes and properties). One deeper is treated as holding one.
 const MAX_THROWN_DEPTH = 16;

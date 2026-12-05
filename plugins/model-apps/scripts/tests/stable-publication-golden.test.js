@@ -74,7 +74,7 @@ test('the publisher and the recovery take the managed feature contract as a port
 // whether `new` accepts it — as recorded from that code (helpers/record-stable-publication-edges.js; fixture `source` is the commit).
 // The fixture names each by its path in that commit; today's module is read where the recorded moves put it.
 test('every export of the old paths keeps the shape it had before the fold: type, arity, name, tag, prototype and constructibility', () => {
-  const { currentPath } = require('./helpers/fold-switch.js');
+  const { currentPath } = require('./helpers/module-history.js');
   for (const [rel, shapes] of Object.entries(EDGES.shapes)) {
     assert.deepStrictEqual(V.exportShapes(require(`../../${currentPath(rel)}`)), shapes, rel);
   }

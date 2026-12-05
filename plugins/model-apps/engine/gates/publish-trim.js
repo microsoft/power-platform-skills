@@ -1,6 +1,6 @@
 'use strict';
 // The one rewrite of a request the explicit dispatch facets (engine/gates/dispatch-facets.js) make on the publication
-// barrier's word: the trim of a PublishXml that the barrier's ordinary screen makes (lib/publication-barrier.js
+// barrier's word: the trim of a PublishXml that the barrier's ordinary screen makes (host/publication-barrier.js
 // `screenPublish`) when something in the run withholds some of the tables or dashboards it publishes. The barrier answers
 // a decision, read here as one: `trimCut` reads, from the request the barrier answered, WHICH names it cut, and accepts it
 // only when it is exactly this module's own trim of the request the barrier was shown; the facets then build what leaves
@@ -33,7 +33,7 @@ const { readOnce, sameHeaderValue } = require('./request-snapshot.js');
 const { textOf, withinBudget, PUBLISH_TEXT_BUDGET } = require('./publish-request.js');
 const { withoutEmptyElements } = require('./publication-answers.js');
 
-// The same patterns as lib/publication-barrier.js (its ENTITY_ELEMENT and DASHBOARD_ELEMENT, the two list expressions of
+// The same patterns as host/publication-barrier.js (its ENTITY_ELEMENT and DASHBOARD_ELEMENT, the two list expressions of
 // screenPublish, and its emptiness reading, publication-answers.js withoutEmptyElements); scripts/tests/gate-pairs-dispatch.test.js
 // checks that the barrier's real trims are accepted and that its source still spells them so. A name is taken with the
 // white space around it, which nameKey cuts: \s* on both sides of a lazy [^<]*? matched the same names, but in work cubic

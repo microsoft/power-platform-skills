@@ -63,8 +63,8 @@ function tree(files) {
 test('the check bites: a lazy require, a direct one, an aliased one beside an allowed one, and one through another module are routes', () => {
   const root = tree({
     'scripts/host/sdk-build.js': "module.exports = { bpfFilter() {} };\n",
-    // A made-up tree, not the plugin's: the key is assembled so the move tool, which repoints any
-    // written-out path of a module that moved, leaves this fixture's file where the test needs it.
+    // A made-up tree, not the plugin's: the key is assembled so a search-and-replace of moved paths
+    // leaves this fixture's file where the test needs it.
     [['scripts/lib', 'bpf-def.js'].join('/')]: "module.exports = { bpfFilter() {} };\n",
     'scripts/lib/helper.js': "const b = () => require('../host/sdk-build.js');\nmodule.exports = { f: () => b() };\n",
     'scripts/lib/clean.js': "const { bpfFilter } = require('./bpf-def.js');\nmodule.exports = { bpfFilter };\n",

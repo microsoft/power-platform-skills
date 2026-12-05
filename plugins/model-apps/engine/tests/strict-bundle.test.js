@@ -114,11 +114,10 @@ const SHARED_CORE = [
   'support/refusal.js',
   'support/sdk-errors.js',
   'support/stages.js',
-  // Moved from scripts/lib for verify, teardown and sample data (scripts/tests/fold-moves/U09b.json).
+  // Moved from scripts/lib for verify, teardown and sample data.
   'teardown/apply-end.js',
   'teardown/guarded.js',
-  // Moved from scripts/lib for teardown, the data fix, verify's translation export and the build's push preview
-  // (scripts/tests/fold-moves/U09b2.json).
+  // Moved from scripts/lib for teardown, the data fix, verify's translation export and the build's push preview.
   'teardown/apply.js',
   'data/fix-runner.js',
   'verify/translation-labels.js',

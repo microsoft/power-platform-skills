@@ -12,7 +12,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const fold = require('./fold-switch.js');
+const { writeGenerated } = require('./write-generated.js');
 
 const PLUGIN = path.resolve(__dirname, '..', '..', '..');
 const BASELINE = path.join(PLUGIN, 'scripts', 'tests', 'architecture-baselines', 'read-closure.json');
@@ -62,24 +62,19 @@ function measureConstants() {
   return [...found].sort();
 }
 
-// While relaxed, read through the moves recorded during the fold (fold-switch.js), so a moved module is the same entry under its
-// new path; the strict run reads the baseline as committed (--integrate wrote the moves into it).
-const readBaseline = () => fold.baselineOf(JSON.parse(fs.readFileSync(BASELINE, 'utf8')));
+const readBaseline = () => JSON.parse(fs.readFileSync(BASELINE, 'utf8'));
 
 // null when the measurement equals the baseline; else what grew (fix the code) and what shrank (lower the baseline).
-// `allowBetter` (the fold switch): a module that no longer runs passes; one that newly runs still fails. `folding`: a Node
-// adapter the shared factory hands a split module's binding may newly run (fold-switch.js isFoldNodePort), never under the strict
-// variable, whatever `folding` says.
-function comparison(list, measured, recorded, { allowBetter = false, folding = fold.relaxed() } = {}) {
-  const grew = measured.filter((m) => !recorded.includes(m) && !(folding && fold.isFoldNodePort(m)));
+function comparison(list, measured, recorded) {
+  const grew = measured.filter((m) => !recorded.includes(m));
   const shrank = recorded.filter((m) => !measured.includes(m));
   const lines = [];
   if (grew.length) {
     lines.push(`readModelApp now runs ${list === 'constants' ? 'data from ' : ''}${grew.length} module(s) outside engine/ that it did not: ${grew.join(', ')}.`,
-      'app.read is moving into the engine, where there is no Node: use the engine module (or move this one there) instead of adding to the read\'s reach.',
+      'what app.read runs belongs in the engine, where there is no Node: use the engine module (or move this one there) instead of adding to the read\'s reach.',
       `If this is intended, add it to "${list}" in scripts/tests/architecture-baselines/read-closure.json by hand, for review.`);
   }
-  if (shrank.length && !allowBetter) lines.push(`readModelApp no longer runs ${shrank.join(', ')} (${list}): run \`${LOWER}\` (from plugins/model-apps) and commit the baseline.`);
+  if (shrank.length) lines.push(`readModelApp no longer runs ${shrank.join(', ')} (${list}): run \`${LOWER}\` (from plugins/model-apps) and commit the baseline.`);
   return lines.length ? lines.join('\n') : null;
 }
 
@@ -89,9 +84,7 @@ function lower() {
   const constants = measureConstants();
   const next = { ...baseline, executed: baseline.executed.filter((m) => executed.includes(m)), constants: baseline.constants.filter((m) => constants.includes(m)) };
   const removed = [...baseline.executed.filter((m) => !next.executed.includes(m)), ...baseline.constants.filter((m) => !next.constants.includes(m))];
-  // Keep the file's own line endings: the working copy may be CRLF while the repository holds LF.
-  const eol = fs.readFileSync(BASELINE, 'utf8').includes('\r\n') ? '\r\n' : '\n';
-  fs.writeFileSync(BASELINE, `${JSON.stringify(next, null, 2)}\n`.replace(/\n/g, eol));
+  writeGenerated(BASELINE, `${JSON.stringify(next, null, 2)}\n`);
   return removed;
 }
 

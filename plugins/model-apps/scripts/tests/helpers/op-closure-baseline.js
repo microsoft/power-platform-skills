@@ -14,7 +14,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const fold = require('./fold-switch.js');
+const { writeGenerated } = require('./write-generated.js');
 
 const PLUGIN = path.resolve(__dirname, '..', '..', '..');
 const BASELINES = path.join(PLUGIN, 'scripts', 'tests', 'architecture-baselines');
@@ -194,27 +194,19 @@ function measureConstants(op, executed, made = []) {
   return [...found].sort();
 }
 
-// While relaxed, read through the moves recorded during the fold (fold-switch.js), so a moved module is the same entry under its
-// new path; the strict run reads the baseline as committed (--integrate wrote the moves into it).
-const readBaseline = (op) => fold.baselineOf(JSON.parse(fs.readFileSync(baselinePath(op), 'utf8')));
+const readBaseline = (op) => JSON.parse(fs.readFileSync(baselinePath(op), 'utf8'));
 
 // null when the measurement equals the baseline; else what grew (fix the code) and what shrank (lower the baseline).
-// `allowBetter` (the fold switch): a module that no longer runs passes; one that newly runs still fails. `folding`: a Node
-// adapter the shared factory hands a split module's binding may newly run (fold-switch.js isFoldNodePort), never under the strict
-// variable, whatever `folding` says. `executed` (the operation's recorded run closure): with `allowBetter`, a part of a module cut into
-// a folder of its own (fold-switch.js foldSplitOrigin) is carried by the split when that closure holds the file it was cut from — in
-// either list, since data the old file kept to itself now crosses a module.
-function comparison(op, list, measured, recorded, { allowBetter = false, folding = fold.relaxed(), executed = recorded } = {}) {
-  const carried = (m) => allowBetter && executed.includes(fold.foldSplitOrigin(m, folding));
-  const grew = measured.filter((m) => !recorded.includes(m) && !(folding && fold.isFoldNodePort(m)) && !carried(m));
+function comparison(op, list, measured, recorded) {
+  const grew = measured.filter((m) => !recorded.includes(m));
   const shrank = recorded.filter((m) => !measured.includes(m));
   const lines = [];
   if (grew.length) {
     lines.push(`${op} now runs ${list === 'constants' ? 'data from ' : ''}${grew.length} module(s) outside engine/ that it did not: ${grew.join(', ')}.`,
-      `${op} is moving into the engine, where there is no Node: use the engine module (or move this one there) instead of adding to the operation's reach.`,
+      `what ${op} runs belongs in the engine, where there is no Node: use the engine module (or move this one there) instead of adding to the operation's reach.`,
       `If this is intended, add it to "${list}" in scripts/tests/architecture-baselines/${op}-closure.json by hand, for review.`);
   }
-  if (shrank.length && !allowBetter) lines.push(`${op} no longer runs ${shrank.join(', ')} (${list}): run \`${LOWER}\` (from plugins/model-apps) and commit the baseline.`);
+  if (shrank.length) lines.push(`${op} no longer runs ${shrank.join(', ')} (${list}): run \`${LOWER}\` (from plugins/model-apps) and commit the baseline.`);
   return lines.length ? lines.join('\n') : null;
 }
 
@@ -238,9 +230,7 @@ function lower({ seen = runDriver(), write = true } = {}) {
     if (!gone.length) continue;
     removed.push(...gone.map((m) => `${op}: ${m}`));
     if (!write) continue;
-    // Keep the file's own line endings: the working copy may be CRLF while the repository holds LF.
-    const eol = fs.readFileSync(file, 'utf8').includes('\r\n') ? '\r\n' : '\n';
-    fs.writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`.replace(/\n/g, eol));
+    writeGenerated(file, `${JSON.stringify(next, null, 2)}\n`);
   }
   return removed;
 }

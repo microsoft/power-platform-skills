@@ -101,7 +101,7 @@ function createDeclarationsOf(spec) {
 }
 
 // A page the build writes depends on what its bindings name: an `actionBindings` entry on the Custom API of that unique name, a
-// `connectorBindings` entry on the connection reference of that logical name (lib/page-binding-targets.js, which reads the same two
+// `connectorBindings` entry on the connection reference of that logical name (engine/features/pages/page-binding-targets.js, which reads the same two
 // tables before a rebuild writes them). A deferred root a page still calls is not out of the build, so each such page is a
 // declaration of its own kind ('page', which matches no receipt root) that depends on those roots. Only pages the build would write
 // count (pagesStatingBindings of a full build: a TSX source, a stated binding), and an action binding named EXACTLY as a reviewed

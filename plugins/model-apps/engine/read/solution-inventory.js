@@ -20,13 +20,13 @@
 // none to expect. A read error is reported as its code, HTTP status and fixed words (findingOf), never the service's text.
 //
 // fetchSolution() copies every artifact it reads into the SDK workspace. The caller passes a throwaway workspace
-// (lib/throwaway-sdk.js), removed when the run ends, so no copy outlives it. The result carries ids, names and kinds
+// (host/throwaway-sdk.js), removed when the run ends, so no copy outlives it. The result carries ids, names and kinds
 // only: never an artifact body, an environment variable's value or a connection id.
 const { readOnlyHttpClient, findingOf } = require('../support/readonly-operations.js');
 const { SUPPORTED_KINDS, LIMITS } = require('../contract/solution-inventory-kinds.js');
 
 // fetchSolution() overlaps its per-component reads in a window of this size (the SDK accepts 1-8 and defaults to 1).
-// Four matches the page backend (lib/genpage-sdk.js): each component is a handful of reads, and a solution can hold
+// Four matches the page backend (host/genpage-sdk.js): each component is a handful of reads, and a solution can hold
 // hundreds of components. The order of `summaries` and `skipped` does not depend on it.
 const INVENTORY_READ_CONCURRENCY = 4;
 

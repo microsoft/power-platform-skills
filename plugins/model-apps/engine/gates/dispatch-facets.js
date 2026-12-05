@@ -1,9 +1,9 @@
 'use strict';
 // The dispatch facets of a gate run (engine/gates/gate-run.js): the dashboard create receipt (`runDashboardReceipt`), the
 // publish permit (`runPublishPermit`) and the attempt windows (`openAttemptWindow`) — the explicit form of what the
-// ambient route does in two wrappers of the build's transport: the publication barrier's gate (lib/publication-barrier.js
+// ambient route does in two wrappers of the build's transport: the publication barrier's gate (host/publication-barrier.js
 // gateRequest, reading the permit from the request's scope) and, under it, the attempt send observer
-// (lib/managed-feature-contract.js createAttemptSendObserver, reading the receipt from that scope too). Here both run INSIDE the
+// (host/managed-feature-contract.js createAttemptSendObserver, reading the receipt from that scope too). Here both run INSIDE the
 // fence, after its last check (`send`, called from the run's handoff), so what they decide is about the very request the
 // socket is handed, and every raw re-send of the client is a handoff of its own that they see again.
 //
@@ -76,11 +76,11 @@ const { runCleanup } = require('./cleanup.js');
 const RE = require('./receipt-evidence.js');
 const G = require('./epoch-grants.js');
 
-// The kit's readers: the content rules of the ambient observer (lib/managed-feature-contract.js), handed in by the host —
+// The kit's readers: the content rules of the ambient observer (host/managed-feature-contract.js), handed in by the host —
 // of a reply only, and asked only once the gate's own reading of the reply (receipt-evidence.js) found the evidence: a
 // reader's true adds nothing the gate cannot read itself. Which request is a receipt's create is the gate's own reading.
 const KIT = ['createAnswered', 'notStartedAnswer'];
-// What the facets ask of the barrier's publishScreen() (lib/publication-barrier.js): its screen, `cutFor` — the barrier's
+// What the facets ask of the barrier's publishScreen() (host/publication-barrier.js): its screen, `cutFor` — the barrier's
 // own record of the cut it decided for a request it was shown, kept here at the binding and never read from an answer, so
 // a screen's envelope is never the evidence of a publish of nothing — and `watch`, asked once when the barrier is bound
 // for the pins (create-facets.js bindPinBarrier), through which the barrier tells each change of its state to the run's
@@ -201,7 +201,7 @@ function createDispatchFacets({ dispatch = null, owner, currentAttempt, viewLine
     const body = snap.kind === 'text' ? snap.text : snap.kind === 'bytes' ? snap.bytes : snap.kind === 'none' ? undefined : snap.value;
     if (!P.classify(admission.method, admission.url, body).publish) permit.claim = null;
   }
-  // A permit's answer for a publish that may not take it (lib/publication-barrier.js `permitted`, in its order), or null.
+  // A permit's answer for a publish that may not take it (host/publication-barrier.js `permitted`, in its order), or null.
   const permitAnswer = (permit, admission) => {
     if (permit.dispatched || heldByOther(permit, admission.claim)) return A.permitSentOnceAnswer(permit.own);
     if (permit.refused) return A.permitRefusedAnswer(permit.own, null);
@@ -573,7 +573,7 @@ function createDispatchFacets({ dispatch = null, owner, currentAttempt, viewLine
         return from.withScope(L.mintHandle(owner, 'publishPermit', key, attempt), (child) => fn(child));
       },
       /**
-       * Bind the run's publication barrier (lib/publication-barrier.js: publishScreen's screen, and pinScreen/pinCreate for
+       * Bind the run's publication barrier (host/publication-barrier.js: publishScreen's screen, and pinScreen/pinCreate for
        * the create pins, bound with it): once — the same barrier again is a no-op, another one a wiring fault. From then on its
        * screen is asked at every handoff of the run. The screen is obtained and checked before anything is bound, and the
        * binding asked again after the barrier's code ran.

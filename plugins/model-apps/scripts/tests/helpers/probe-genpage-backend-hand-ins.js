@@ -1,9 +1,7 @@
 #!/usr/bin/env node
 'use strict';
-// move-module: keep as recorded
 // Run in a process of its own: `node probe-genpage-backend-hand-ins.js <plugin root>` prints, as JSON, what the page backend at
 // `<plugin root>/scripts/host/genpage-sdk.js` (scripts/lib/genpage-sdk.js before it moved there unchanged) did with what the Node host hands it — the plugin this file is in, or a checkout of the code
-// move-module: end keep
 // before the backend moved into the engine (the recorder of fixtures/genpage-backend-captures.json runs it on that, so the fixture is
 // the base's own answer). A fresh process, because what it probes is taken when the binding LOADS.
 //
@@ -59,8 +57,8 @@ function strict(label, original) {
 }
 
 // The capture table's load-time bare functions of the binding, replaced on their modules before it loads.
-// A module the table names beside the binding that a recorded move took elsewhere (helpers/fold-switch.js readMoves) is loaded where it is now.
-const MOVES = require('./fold-switch.js').readMoves();
+// A module the table names beside the binding that a recorded move took elsewhere (helpers/module-history.js) is loaded where it is now.
+const MOVES = require('./module-history.js').readMoves();
 const libFile = (spec) => { const file = path.resolve(LIB, spec); const rel = path.relative(ROOT, file).split(path.sep).join('/'); return fs.existsSync(file) || !MOVES.has(rel) ? file : path.join(ROOT, ...MOVES.get(rel).split('/')); };
 const resolveRow = (row) => (row.module.startsWith('node:') ? row.module : libFile(row.module));
 for (const row of TABLE.rows) {

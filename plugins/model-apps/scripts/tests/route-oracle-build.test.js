@@ -12,7 +12,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 const kit = require('./helpers/route-oracle-kit.js');
 const reach = require('./helpers/build-reach.js');
-const fold = require('./helpers/fold-switch.js');
 const { recordingsSkip } = require('./helpers/recordings-dir.js');
 const parts = require('./helpers/route-oracle-check-parts.js');
 
@@ -462,9 +461,9 @@ const REACH = [
   { id: 'page.backend.create-publish', producer: 'engine/features/app/genpage-backend.js:986', code: /^      async create\(args = \{\}\) \{$/, scenario: 'build/page-new', witness: { scope: { at: 'engine/features/app/genpage-backend.js#makeGenpageSdk.create', by: ['engine/build/writer/pages-create.js#createPage', 'engine/build/writer/pages.js#pagesPhase'] } }, send: /^POST \/PublishXml$/, outcome: 204, body: /<uxagentprojects><uxagentproject>dec0de00-/ },
   { id: 'page.backend.update', producer: 'engine/features/app/genpage-backend.js:1195', code: /^      async update\(pageId, args = \{\}\) \{$/, scenario: 'build/page-changed', witness: { scope: { at: 'engine/features/app/genpage-backend.js#makeGenpageSdk.update', by: ['engine/features/tables/entity-provision.js#run', 'engine/build/writer/pages.js#pagesPhase'] } }, send: /^POST \/\$batch$/, outcome: 200, body: /Overview, edited/, absent: [/^POST \/appmodules/] },
   { id: 'page.backend.update-unchanged', producer: 'engine/features/app/genpage-backend.js:1195', code: /^      async update\(pageId, args = \{\}\) \{$/, scenario: 'build/page-unchanged', witness: { scope: { at: 'engine/features/app/genpage-backend.js#makeGenpageSdk.update', by: ['engine/features/tables/entity-provision.js#run', 'engine/build/writer/pages.js#pagesPhase'] } }, send: /^GET \/uxagentprojects\([0-9a-f-]{36}\)\?/, outcome: 200, absent: [/^POST \/\$batch$/, /^POST \/appmodules/] },
-  { id: 'page.verify.implicit-existence', producer: 'engine/features/app/genpage-backend.js:910', code: /^      enumerateEnv\(\) \{$/, scenario: 'build/page-new', witness: { scope: { at: 'engine/features/app/genpage-backend.js#makeGenpageSdk.enumerateEnv', by: ['engine/verify/verify-reader.js#existenceIds', 'scripts/host/verify-spec.js#'] } }, send: /^GET \/uxagentprojects\?\$select=uxagentprojectid%2Cname/, outcome: 200 },
+  { id: 'page.verify.implicit-existence', producer: 'engine/features/app/genpage-backend.js:910', code: /^      enumerateEnv\(\) \{$/, scenario: 'build/page-new', witness: { scope: { at: 'engine/features/app/genpage-backend.js#makeGenpageSdk.enumerateEnv', by: ['engine/verify/verify-reader.js#existenceIds', 'engine/verify/page-checks.js#'] } }, send: /^GET \/uxagentprojects\?\$select=uxagentprojectid%2Cname/, outcome: 200 },
   { id: 'verify.data-stage.deployed-table', producer: 'engine/verify/verify-reader.js:132', code: /findColumns: async \(logical\) => sdk\.findColumns\(logical\)/, scenario: 'data/stage-verify',
-    witness: { scope: { at: 'sdk.findColumns', by: ['engine/verify/verify-reader.js#findColumns', 'scripts/host/verify-spec.js#'] } },
+    witness: { scope: { at: 'sdk.findColumns', by: ['engine/verify/verify-reader.js#findColumns', 'engine/verify/table-checks.js#'] } },
     send: /^GET \/EntityDefinitions\(LogicalName='contoso_project'\)\/Attributes\b/, outcome: 200 },
   { id: 'verify.translation.inline', scenario: 'verify/build-captions-inline', witness: { wire: true }, send: /^POST \/solutions\/Microsoft\.Dynamics\.CRM\.ExportTranslation$/, outcome: 200, body: /^\{"SolutionName":"ContosoOracleBuild"\}$/ },
   { id: 'verify.translation.export', producer: 'engine/verify/translation-labels.js:386', code: /client\.post\(EXPORT_ACTION, \{ SolutionName: name \}\)/, scenario: 'verify/captions-exported', witness: { frames: ['engine/verify/translation-labels.js#readTranslationLabels', 'engine/verify/verify-reader.js#translationLabels'] }, send: /^POST \/solutions\/Microsoft\.Dynamics\.CRM\.ExportTranslation$/, outcome: 200, body: /^\{"SolutionName":"ContosoOracleBuild"\}$/ },
@@ -533,13 +532,12 @@ test('a reach marker that names the wrong producer or witness fails', { skip }, 
   assert.throws(() => reach.reachId('C.configuration-create-writer.flat-rule-and-condition'), /is not <family>/);
   // A changed page is the backend's update, not a second create; the build's own page list is not the verify's existence read.
   assert.throws(() => proveMarker({ ...marker('page.backend.create'), scenario: 'build/page-changed' }), /0 witnessed sends/);
-  // While folding, a split module's halves read alike in a recording ('<split:scripts/host/genpage-sdk.js>'): the scope's function
-  // still tells the create from the update, and the producer's own source line tells the half that holds it from the other.
+  // The two halves of the page SDK (engine/features/app/genpage-backend.js and genpage-sdk.js): the scope's function tells the create
+  // from the update, and the producer's own source line tells the half that holds it from the other.
   const pageCreate = marker('page.backend.create');
   assert.throws(() => proveMarker({ ...pageCreate, witness: { scope: { ...pageCreate.witness.scope, at: 'engine/features/app/genpage-backend.js#makeGenpageSdk.update' } } }), /0 witnessed sends/);
   assert.throws(() => proveMarker({ ...pageCreate, producer: 'engine/features/app/genpage-sdk.js:974', witness: { scope: { ...pageCreate.witness.scope, at: 'engine/features/app/genpage-sdk.js#makeGenpageSdk.create' } } }), /is not/);
-  // While folding, a recorded frame of the facade the writer was cut out of matches a part's frame by the function's name: the part the
-  // marker names must declare that function itself, so a frame naming the wrong part fails.
+  // The part of the writer the marker names must declare the function itself, so a frame naming the wrong part fails.
   assert.throws(() => proveMarker({ ...pageCreate, witness: { scope: { ...pageCreate.witness.scope, by: ['engine/build/writer/views.js#createPage', 'engine/build/writer/dashboards.js#pagesPhase'] } } }), /0 witnessed sends/);
   assert.throws(() => proveMarker({ ...marker('page.verify.implicit-existence'), witness: { scope: { at: 'engine/features/app/genpage-backend.js#makeGenpageSdk.enumerateEnv', by: ['engine/verify/verify-reader.js#existenceIds', 'engine/build/writer/pages.js#pagesPhase'] } } }), /0 witnessed sends/);
   // A printed witness is the producer's own words: the retry line is not the per-request retry of the HTTP client, the retry is
@@ -588,8 +586,8 @@ test('a page build creates, keeps and updates its page through the page backend,
 test('the declared form edit is published by the table publisher after the edit', { skip }, () => {
   const lines = linesOf('build', 'form-declared-edited');
   const [edit] = proveMarker(REACH.find((m) => m.id === 'form.declared.layout-edit'));
-  // While folding, the recording names the flush by its split ('<split:scripts/host/managed-scope-publisher.js>#...'), so fold the engine path alike.
-  const flushAt = `${fold.foldPath('engine/managed/managed-scope-publisher.js')}#createManagedTablePublisher.flush`;
+  // The flush is wrapped where it is an export: the publisher's Node binding (engine/managed/managed-scope-publisher.js exports a factory).
+  const flushAt = 'scripts/host/managed-scope-publisher.js#createManagedTablePublisher.flush';
   const flush = [...new Map(lines.filter((l) => l.ev === 'reach' && l.at === flushAt).map((l) => [l.n, l])).keys()];
   const published = lines.filter((l, i) => i > edit.at && l.ev === 'send' && route(l) === 'POST /PublishXml' && (l.reach || []).some((n) => flush.includes(n)));
   assert.ok(published.length > 0 && published.every((l) => /<entity>contoso_project<\/entity>/.test(l.body.text)), 'the table is published after its form edit');
@@ -826,10 +824,9 @@ test('a bound Custom API edit and its new child go out as one change set, answer
 // noted the service's answer in the binding store and the SDK was never handed it, so nothing of the workspace copy moved.
 const RETAINED = 'f0574737-90b1-5ab1-b02e-cfe5fcd2e663';
 const MAKER_COPY = [`<run>/app/.maker-workspace/dashboards/${RETAINED}.json`, `<run>/app/.maker-workspace/.metadata/dashboards/${RETAINED}.meta.json`];
-// The settle and the publication are wrapped at the library binding; read through the fold, a split module's path is
-// '<split:source>' (helpers/fold-switch.js foldPath), as the recording's own `at` is.
-const DASHBOARD_SETTLE = `${fold.foldPath('scripts/host/dashboard-reconcile.js')}#settleDeclaredDashboard`;
-const DASHBOARD_PUBLISH = `${fold.foldPath('scripts/host/dashboard-reconcile.js')}#publishDeclaredDashboard`;
+// The settle and the publication are wrapped at the Node binding, which the recording's own `at` names.
+const DASHBOARD_SETTLE = 'scripts/host/dashboard-reconcile.js#settleDeclaredDashboard';
+const DASHBOARD_PUBLISH = 'scripts/host/dashboard-reconcile.js#publishDeclaredDashboard';
 const endFile = (lines, p) => (lines.find((l) => l.ev === 'file' && l.path === p) || {}).text;
 const bindingsOf = (lines) => JSON.parse(lines.find((l) => l.ev === 'file' && /\/managed-bindings\.[0-9a-f]+\.json$/.test(l.path)).text);
 

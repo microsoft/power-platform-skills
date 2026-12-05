@@ -47,7 +47,7 @@ const ownValue = (value, key) => {
   }
 };
 // `code` is the error's code as the caller already read it, so a caller on the vendored bundle reads nothing more than it did.
-// Read through own data properties only (lib/push-facts.js): a getter is never run. `type` is the artifact the caller's rule is for:
+// Read through own data properties only (engine/support/push-facts.js): a getter is never run. `type` is the artifact the caller's rule is for:
 // facts naming another (a dashboard is created in the forms collection too, POST /systemforms?$select=formid) are not that rule's.
 // The callers unwrap ONCE and read what they find without unwrapping again, so facts that name each other cannot recurse.
 function sdkErrorOf(error, code, type) {
@@ -145,7 +145,7 @@ function requireSuccessfulPush(result, what, warn, { ownCreate = false } = {}) {
     // propagated as the halt's own `code`, which also lets a phase-level `skipIf` match on it.
     const label = what || result.type || 'artifact';
     const sdkCode = (result.error && result.error.code) || null;
-    // What the push committed before it stopped, when an SDK that answers typed outcomes says so (lib/push-facts.js): a later
+    // What the push committed before it stopped, when an SDK that answers typed outcomes says so (engine/support/push-facts.js): a later
     // row's refusal does not undo the rows written before it, and an operator who is told only of the refusal re-runs into them.
     // No facts (the vendored bundle) adds nothing.
     const facts = pushFacts.pushFactsOf(result) || pushFacts.pushFactsOf(result.error);
@@ -234,7 +234,7 @@ function describeWritten(facts) {
   return ` — already committed by this push and NOT undone: ${lines.join('; ')}`;
 }
 
-// The halt of a write that must never be sent again (lib/push-facts.js `neverResend`): the per-artifact read-back it is
+// The halt of a write that must never be sent again (engine/support/push-facts.js `neverResend`): the per-artifact read-back it is
 // reconciled by, never a re-download of the app or a workspace reset, and never run again by the build's retry. The halt keeps
 // the SDK's own code (PUSH_OUTCOME_UNKNOWN, PUSH_SAVED_NOT_RECORDED, COMPAT_UNKNOWN_PUSH_RESULT, or a partial's remote code), as
 // every other by-value failure does, so a phase's `skipIf` and an operator read the same code the push answered.

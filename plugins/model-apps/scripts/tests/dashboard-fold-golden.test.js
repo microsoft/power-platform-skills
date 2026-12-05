@@ -161,7 +161,7 @@ test('the library dashboard paths keep the call surface they had before the move
   assert.ok(note);
   assert.deepStrictEqual(Object.keys(pinned), PATHS);
   // Keyed by the recorded paths; each module is read where the recorded moves put it now.
-  const got = shapes(undefined, require('./helpers/fold-switch.js').currentPath);
+  const got = shapes(undefined, require('./helpers/module-history.js').currentPath);
   for (const file of PATHS) assert.deepStrictEqual(got[file], pinned[file], file);
 });
 

@@ -8,10 +8,8 @@ const path = require('node:path');
 const { types } = require('node:util');
 
 // The four as the checkout before the move named them: the record's keys, so they stay as that commit has them whatever later moves do
-// (the move tool keeps the marked lines as they are). Today's tree reads each where it is now, through `place`.
-// move-module: keep as recorded
+//. Today's tree reads each where it is now, through `place`.
 const PATHS = ['scripts/lib/dashboard-reconcile.js', 'scripts/lib/dashboard-plain-publication.js', 'scripts/lib/dashboard-recovery-workspace.js', 'engine/features/dashboards/dashboard-create-reopen.js'];
-// move-module: end keep
 const constructible = (f) => { try { Reflect.construct(String, [], f); return true; } catch { return false; } };
 const shapeOf = (value) => (typeof value === 'function'
   ? ['function', value.length, value.name, constructible(value), types.isAsyncFunction(value)]

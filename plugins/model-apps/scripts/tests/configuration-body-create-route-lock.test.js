@@ -170,9 +170,9 @@ test('today: a configuration create loads no build-root host module, no engine g
   // Stdout is text: no binary reporter frame of node:test (which the harness the child loads requires) is written to it.
   assert.doesNotMatch(printed, /[\u0000-\u0008\u000e-\u001f]/, 'no node:test v8 frame on the child\'s stdout');
   const root = path.resolve(__dirname, '..', '..');
-  // A module the fold moved from scripts/lib/ to scripts/host/ (helpers/fold-switch.js readMoves) is Node composition the create
+  // A module the fold moved from scripts/lib/ to scripts/host/ (helpers/module-history.js) is Node composition the create
   // already loaded at its old path, not a module of the build root: it is named here by the path it had when this lock was taken.
-  const movedFrom = new Map([...require('./helpers/fold-switch.js').readMoves()].filter(([from]) => from.startsWith('scripts/lib/')).map(([from, to]) => [to, from]));
+  const movedFrom = new Map([...require('./helpers/module-history.js').readMoves()].filter(([from]) => from.startsWith('scripts/lib/')).map(([from, to]) => [to, from]));
   const loaded = out.loaded.map((f) => path.relative(root, f).split(path.sep).join('/')).map((f) => movedFrom.get(f) || f);
   assert.equal(out.created, 4);
   assert.deepEqual(loaded.filter((f) => f.startsWith('scripts/host/') || f.startsWith('engine/gates/') || /configuration-body|family/.test(f)), []);

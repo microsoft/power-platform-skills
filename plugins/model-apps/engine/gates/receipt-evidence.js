@@ -1,7 +1,7 @@
 'use strict';
 // The gate's own reading of a dashboard receipt's create and of a reply's evidence (engine/gates/dispatch-facets.js): which
 // request is the receipt's create, whether a reply acknowledges it as made, and whether a refusal shows that the request was
-// not started. The rules are those of the ambient readers (lib/managed-feature-contract.js receiptOwns, createAnswered and
+// not started. The rules are those of the ambient readers (host/managed-feature-contract.js receiptOwns, createAnswered and
 // notStartedAnswer), stricter only where each says. They are read here, by the gate, on its own copies: a kit's reader is
 // asked only after them (dispatch-facets.js), so a reader that answers true for anything credits nothing the gate cannot
 // read for itself.
@@ -19,7 +19,7 @@ const { sha256Hex } = require('../support/sha256.js');
 // { statusCode, headers, body }, with `error` / `incompleteResponse` on a failed or cut-off one).
 const complete = (res) => res !== null && typeof res === 'object' && !res.error && !res.incompleteResponse && Number.isInteger(res.statusCode);
 const CREATED = [200, 201, 204];
-// The refusals a Dataverse error code shows were not started (lib/managed-feature-contract.js NOT_STARTED_WITH_CODE), and
+// The refusals a Dataverse error code shows were not started (host/managed-feature-contract.js NOT_STARTED_WITH_CODE), and
 // the shape of that code.
 const NOT_STARTED_WITH_CODE = [400, 403, 404, 412];
 const DATAVERSE_ERROR_CODE = /^0x[0-9a-f]{8}$/i;

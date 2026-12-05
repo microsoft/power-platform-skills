@@ -60,7 +60,7 @@ function unsettledResult(r, outcome, log, tombstoned) {
 //   leased(work)             every other exit under the lease — a configuration refusal, a tombstone that could not be written, a
 //                            throw before the deletes started, the clear — ended there too, inside the lease;
 //   told()                   whether the end's outcome was already put on the result, so the owner does not tell it twice;
-//   warned(warn)             the lease's own warning (lib/app-operation-lease.js: a lock whose owner is gone, taken over) as the
+//   warned(warn)             the lease's own warning (host/app-operation-lease.js: a lock whose owner is gone, taken over) as the
 //                            lease is handed it. The lease says it once the lock is ours but BEFORE the work, and lets the lock go
 //                            if it throws — before the run could be ended. So until the work starts it is held, and said as the
 //                            work's first step, where a throw ends the run inside the lease like any other; nothing is said
@@ -181,7 +181,7 @@ function workspaceClear({ apply, flags, workspaceDir }, { snapStore, assertTeard
 // `snapshotKept` it puts on the result, so main() leaves the workspace alone (--clear-workspace would delete the fence). The
 // shared body run with a caller's own SDK (teardownModelApp, no engine end) keeps the words it always printed (`onEngine` false). On the engine route a snapshot kept because the tombstone
 // still lists another teardown says only what was seen: the release keeps an entry whose process id is in use and that was
-// seen within `staleMs` (lib/apply-snapshot-store.js liveTeardowns), and an entry records no more of its process than the id,
+// seen within `staleMs` (host/apply-snapshot-store.js liveTeardowns), and an entry records no more of its process than the id,
 // so a teardown that was killed reads as running while another process has its id. Nothing here promises that another run
 // will remove the snapshot; the maker is told to re-run this teardown once no other is running, whose own release removes it.
 function keptSnapshot(r, rel, onEngine) {

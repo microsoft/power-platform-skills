@@ -190,21 +190,21 @@ function registerManaged(ctx) {
   // form helper's own oracle (engine/features/forms/form-layout-reconcile.js verifyDeclaredForm): a fresh read of the form by the bound id through a
   // throwaway workspace (`read.declaredForm`, never the build's local copy), every declared field, section, span, flag, handler and host,
   // and every child the group proved still what and where it was proved. It needs the group's consumer state, which the manifest view
-  // leaves out: lib/declared-form-io.js readVerifyManifest adds it from the same discovery. One the spec no longer declares is held to
+  // leaves out: host/declared-form-io.js readVerifyManifest adds it from the same discovery. One the spec no longer declares is held to
   // its bound id, like a view.
   //
   // A committed DASHBOARD group the spec still declares (dashboards[].reconcile "declared") is held to its last proof and its declaration
-  // by the dashboard helper's one read-only projection (lib/declared-dashboard-io.js verifyDeclaredDashboard): a fresh read of the
+  // by the dashboard helper's one read-only projection (host/declared-dashboard-io.js verifyDeclaredDashboard): a fresh read of the
   // dashboard by the bound id through a throwaway workspace (`read.declaredDashboard`), its root and seed, every managed tile once, both
   // proof hashes, and the spec's declaration against the one the group settled. One the spec no longer declares is held to its bound id.
   //
   // A committed business RULE group the spec still declares (businessRules[].reconcile "declared") is held to its last proof and its
-  // declaration (lib/declared-rule-io.js verifyDeclaredRule): a fresh read of the rule by the bound id through a throwaway workspace
+  // declaration (host/declared-rule-io.js verifyDeclaredRule): a fresh read of the rule by the bound id through a throwaway workspace
   // (`read.declaredRule`), its whole body and state against the proof's hash, and the spec's declaration against the one the group has
   // applied. One the spec no longer declares is held to its bound workflow id.
   //
   // A committed business PROCESS FLOW group the spec still declares (businessProcessFlows[].reconcile "declared") is held the same way
-  // (lib/declared-bpf-io.js verifyDeclaredBpf): a fresh read of the flow by the bound id (`read.declaredBpf`), its whole body, stages, steps
+  // (host/declared-bpf-io.js verifyDeclaredBpf): a fresh read of the flow by the bound id (`read.declaredBpf`), its whole body, stages, steps
   // and state against the proof's hash, and the spec's declaration against the stages and steps the group holds and the one it has
   // applied. One the spec no longer declares is held to its bound workflow id.
   const managedManifest = opts.managedManifest;
@@ -215,9 +215,9 @@ function registerManaged(ctx) {
       const tables = { view: ['savedquery', 'savedqueryid'], chart: ['savedqueryvisualization', 'savedqueryvisualizationid'], form: ['systemform', 'formid'], dashboard: ['systemform', 'formid'], rule: ['workflow', 'workflowid'], bpf: ['workflow', 'workflowid'] };
       const declaredForms = declaredFormsByKey(spec);
       const declaredDashboards = declaredDashboardsByKey(spec);
-      // Read only when a committed rule group is there: the rule helper loads the creates catalog (lib/declared-rule-io.js).
+      // Read only when a committed rule group is there: the rule helper loads the creates catalog (host/declared-rule-io.js).
       const declaredRules = declaredFeatureOn('rules') && managedManifest.groups.some((g) => g.family === 'rule') ? declaredRulesByKey(spec.businessRules) : new Map();
-      // Likewise a committed flow group: the flow helper loads the creates catalog too (lib/declared-bpf-io.js).
+      // Likewise a committed flow group: the flow helper loads the creates catalog too (host/declared-bpf-io.js).
       const declaredBpfs = declaredFeatureOn('bpf') && managedManifest.groups.some((g) => g.family === 'bpf') ? declaredBpfsByKey(spec.businessProcessFlows) : new Map();
       for (const g of managedManifest.groups) {
         const t = tables[g.family];

@@ -3,7 +3,7 @@
 // receipt-evidence.js ownsReceipt reads by VIEW_CREATE): the receipt scope a stable view create's push runs in on the engine
 // route (engine/build/managed-lifecycle.js stableApply). That scope records no dispatch and no acknowledgement — a view
 // create has no receipt notes in the store — it only lets a service protection 429 to that exact create be noted not started
-// on the window of its own attempt (receipt-evidence.js notStartedEvidence), as lib/managed-feature-contract.js receiptOwns
+// on the window of its own attempt (receipt-evidence.js notStartedEvidence), as host/managed-feature-contract.js receiptOwns
 // reads it on today's route with `scope.view`.
 //   POST https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid
 //   {"savedqueryid":"bd34…","name":"Open Projects","returnedtypecode":"contoso_project","fetchxml":"<fetch …>",…}
@@ -20,7 +20,7 @@ const { intentSha256 } = require('../contract/declared-reconcile.js');
  * view row and a pinned body, that create's witness, `push(child, work)`: once, right before the push, while the apply is `live()`
  * and the window's `desk` (its receipt descriptor and spec, paired by build-dispatch.js) is untaken, it fixes the desk's spec —
  * `view: true`, the root, the pinned body's hash and a store that only holds the epoch, with no grant — freezes the descriptor, tells
- * the stable runner's bound `port.witnessed` the draft's and the body's hashes (the proof lib/stable-view-refusal.js keeps) and answers
+ * the stable runner's bound `port.witnessed` the draft's and the body's hashes (the proof host/stable-view-refusal.js keeps) and answers
  * `open(descriptor, child, work)`: the receipt scope opened from the create's own child. Anything else rejects (`refused`), with
  * nothing opened, told or sent.
  */

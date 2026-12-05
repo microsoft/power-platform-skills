@@ -140,7 +140,7 @@ async function checkNavigationBeforeWriting(spec, { provision, phases, changedOn
 }
 
 // A page's bindings are written as the spec states them, and the spec cannot make what they name: a connection reference, which a page calls its connector through by its logical name, or a Custom API. So the
-// build reads what the environment has for the names the pages it writes state (lib/page-binding-targets.js) and judges it, before it writes anything:
+// build reads what the environment has for the names the pages it writes state (engine/features/pages/page-binding-targets.js) and judges it, before it writes anything:
 //   - a reference that is there for ANOTHER connector stops the build (phase `preflight`, never retried: a run again reads the same reference). The page would call that connector under this name, with the
 //     signed-in user's connection to it, and nothing in the name tells the two apart — so it is refused, and nothing is guessed or made: the author gives the binding the name of the right reference, or states
 //     the connector this environment has. Left to the pages phase it would stop after the solution, the tables, the views, the forms and the app were written, as the navigation check used to;
@@ -164,7 +164,7 @@ function bindingCheckScope(phases, changedOnly) {
   return pagesWriteFirst ? changedOnly : { ...changedOnly, deployedKeys: undefined };
 }
 
-// What the environment has for the names `pages` state, judged (lib/page-binding-targets.js): null when no page states one, which reads nothing. A name `seen` already holds is not read again.
+// What the environment has for the names `pages` state, judged (engine/features/pages/page-binding-targets.js): null when no page states one, which reads nothing. A name `seen` already holds is not read again.
 async function judgePageBindings(provision, pages, seen) {
   if (!pages.length) return null;
   return judgeBindingTargets(pages, await readBindingTargets(provision, pages, seen));

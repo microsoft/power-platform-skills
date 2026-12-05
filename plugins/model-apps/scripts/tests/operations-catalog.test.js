@@ -1,24 +1,21 @@
 'use strict'; // @test area=architecture layer=unit kind=guard
 // The operation catalogue (engine/operations/catalog/<id>.json, helpers/operations-catalog.js): the registry's list, the policy's two
-// operation lists and the profiles' operation rows are generated from one file per operation, so parallel units do not edit one list.
-// The drift check is skipped while the fold is in progress (helpers/fold-switch.js): the integrator regenerates once per merge.
+// operation lists and the profiles' operation rows are generated from one file per operation, so parallel changes do not edit one list.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const catalog = require('./helpers/operations-catalog.js');
-const fold = require('./helpers/fold-switch.js');
 const { OPERATIONS } = require('../../engine/operations/registry.js');
 const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, POLICY_ONLY_IN_PROFILE, OPERATION_VARIANTS } = require('../../engine/contract/request-policy.js');
 
-test('the generated operation files are what the catalogue gives', { skip: fold.driftSkip() }, () => {
+test('the generated operation files are what the catalogue gives', () => {
   assert.deepEqual(catalog.stale(), [], 'run `node scripts/tests/helpers/operations-catalog.js --write` from plugins/model-apps');
 });
 
-// Generated from the catalogue too, so it is compared only when the generated files are: a unit that adds a catalogue file does
-// not run --write, and the integrator does. That the catalogue loads (its shapes and its hosting cells) is checked always, below.
-test('the catalogue is the registry, the policy lists and the variants the engine loads', { skip: fold.driftSkip() }, () => {
+// Generated from the catalogue too. That the catalogue loads (its shapes and its hosting cells) is checked below.
+test('the catalogue is the registry, the policy lists and the variants the engine loads', () => {
   const entries = catalog.readCatalog();
   assert.deepEqual(entries.map((e) => e.id), [...REQUEST_OPERATIONS]);
   // `policyOnly` is `true` (no module: policy only under every profile) or a list of profiles (registered, but still policy only

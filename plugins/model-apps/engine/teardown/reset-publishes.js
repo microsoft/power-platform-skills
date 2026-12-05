@@ -20,7 +20,7 @@ function canBatchResetDefaultViewPublishes(sdk) {
 }
 
 // A reset whose record (or the receipt on its error) names a view it cannot vouch for — the newer SDK's "reconciliation required", or a
-// write that may stand unconfirmed (lib/push-facts.js unsettledEnrichmentOf) — owes no publish: the table's entry is replaced by a hold, which
+// write that may stand unconfirmed (engine/support/push-facts.js unsettledEnrichmentOf) — owes no publish: the table's entry is replaced by a hold, which
 // the settle reports instead of publishing, because a publish would put a state nobody has reviewed live. It also stops the run (`ctx.stop`, the
 // run guard's, engine/teardown/run-guard.js) at that table, before any relationship delete: the stop rule ends a teardown at the first owned row
 // whose state it cannot read, and the table's deletes would remove the view with it unreviewed. A record without those facts (the vendored
@@ -50,7 +50,7 @@ function warnDeferredResetPublishFailure(ctx, table, err) {
   if (typeof ctx.warn === 'function') ctx.warn(message);
 }
 
-// A reset whose table publish the managed fence withholds (lib/managed-standalone-fence.js): a build of this app left a managed change on that table
+// A reset whose table publish the managed fence withholds (host/managed-standalone-fence.js): a build of this app left a managed change on that table
 // unproved, or a publication of it that may have been sent and is not confirmed, and a publish now would put that saved state live. The reset stays
 // saved; the relationship delete that follows may then report the lookup as still referenced, which is the failure a re-run can finish.
 function warnWithheldResetPublish(ctx, table, why) {

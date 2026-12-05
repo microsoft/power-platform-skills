@@ -22,7 +22,7 @@
 // entry at every point where a write was sent and may have been stored (saved, created, or a write
 // whose outcome was not reported), and never for a refusal or unknown that is reached before anything
 // is sent, so a plan-level refusal does not block its table. That rule is for the table results noted
-// here. A declared dashboard settles through runManagedFeature (lib/managed-feature-contract.js)
+// here. A declared dashboard settles through runManagedFeature (host/managed-feature-contract.js)
 // instead: a preflight stop of a dashboard an id already names (bound, pinned, found by name, or
 // retained by its creation record) quarantines that id for the run, before anything is sent, so its
 // earlier owed publish and an app publish that holds it are withheld. Only a new dashboard that no id
@@ -37,7 +37,7 @@
 //   checkAppWrite a write or publish of the app. An app publish puts live the saved forms the app holds, so an
 //                 app that holds, or whose write adds, a form of a blocked table is not written in this run.
 //
-// Declared forms, dashboards, business rules and process flows (lib/managed-bindings.js, lib/managed-feature-contract.js) add
+// Declared forms, dashboards, business rules and process flows (host/managed-bindings.js, host/managed-feature-contract.js) add
 // the following, all unused by a build that has no managed store, so such a build sends the same requests as before:
 //   dashboard scopes  a dashboard publishes by its own id (`<dashboard>` in the ParameterXml), never as a table: `blockScope`,
 //                     `allowScope`, `allowTarget` and `checkAppWrite` (`addedDashboards`, `heldDashboards`) withhold it apart.
@@ -47,7 +47,7 @@
 //   registerKnown     maps a managed artifact's ids to the scopes they publish. It is not a block.
 //   routes            `route(table)` sends every PLAIN publish of a table a committed managed group publishes in to the
 //                     managed coverage protocol: the plain path is refused and remembered as wanted (routedWanted), and
-//                     lib/managed-scope-publisher.js publishes the table once its covered groups are shown safe. Not a
+//                     host/managed-scope-publisher.js publishes the table once its covered groups are shown safe. Not a
 //                     withhold: nothing is reported, and the app write is not stopped by it.
 //   send permits      `withSendPermit({ token, scope, onDispatch, onWithheld, onRefused }, fn)` lets the one publish request of
 //                     a managed publication through `token`'s own hold, and through nothing else: inside `fn`, a publish
@@ -61,7 +61,7 @@
 //                     same permit is not sent. A publish
 //                     outside the permit stays withheld by the hold, so a sibling cannot overlap the managed send.
 //   create pins       `pinCreate({ collection, idField, id, matches })` ties the one create request of a row to the content the
-//                     caller expects it to carry (lib/creates-stable-build.js: the body the SDK serialises from the draft the
+//                     caller expects it to carry (host/creates-stable-build.js: the body the SDK serialises from the draft the
 //                     build made). While the pin is held, the row's whole write boundary is closed but for that one request:
 //                     a POST to the collection naming the row is sent only when `matches(body)`; every other write that
 //                     could create, change or remove the row — a PATCH, PUT or DELETE of it (the SDK pushes as a PATCH a
@@ -77,7 +77,7 @@
 //                     the whole run, under `label`: a teardown whose record of managed changes that may still be pending could
 //                     not be read cannot show that any table's saved layer is safe to put live (teardown-model-app.js, the
 //                     engine route). Every table and dashboard is withheld as a block would withhold it, with the verdicts a
-//                     block already has, each publish read by ONE bounded reading (lib/withhold-all-batch.js): a PublishXml
+//                     block already has, each publish read by ONE bounded reading (host/withhold-all-batch.js): a PublishXml
 //                     that names tables or dashboards is not sent (the evidenced whole cut of publishScreen); one that
 //                     names none (`<importexportxml><nodes/></importexportxml>`) goes as it came; a publish of everything,
 //                     a `$batch` with a publish part that names a table or a dashboard, and a publish this does not read
@@ -333,7 +333,7 @@ function barrierOver(everything, host) {
   const targetTables = new Map();
   // table -> { table, blockedBy: [label], skipped: [path], route: true, wanted }: a ROUTED table (route), one a committed
   // managed group of the store publishes in. Not a withhold: a plain publish of it is refused here and remembered as
-  // `wanted`, and the managed publisher (lib/managed-scope-publisher.js) sends it through the coverage protocol instead.
+  // `wanted`, and the managed publisher (host/managed-scope-publisher.js) sends it through the coverage protocol instead.
   const routes = new Map();
   const skip = (entry, path) => {
     if (path && !entry.skipped.includes(path)) entry.skipped.push(path);
@@ -522,7 +522,7 @@ function barrierOver(everything, host) {
     },
     /**
      * Route `table`: a committed managed group of the store publishes in it, so only the managed coverage protocol may
-     * put its saved layer live (lib/managed-scope-publisher.js). From now on a plain publish of the table — allow,
+     * put its saved layer live (host/managed-scope-publisher.js). From now on a plain publish of the table — allow,
      * allowTables, allowTarget, a publish request at send — is refused and remembered as wanted (routedWanted), and the
      * managed publisher sends it. A route is not a withhold: it is not reported (withheld), is no block (blocks,
      * blockedTables) and does not stop an app write (checkAppWrite).
@@ -918,7 +918,7 @@ function barrierOver(everything, host) {
       const tables = all();
       return { answer: withheldAnswer(false, `a publish of every table was not sent: the publish of ${tables.join(', ')} is withheld in this run`) };
     }
-    // Under withhold-all, a PublishXml and a `$batch` are read by one bounded reading (lib/withhold-all-batch.js).
+    // Under withhold-all, a PublishXml and a `$batch` are read by one bounded reading (host/withhold-all-batch.js).
     if (everything !== null && (BATCH.test(path) || PUBLISH_XML.test(path))) return screenWithheldAll(req, BATCH.test(path), all, withheldAllKinds);
     if (BATCH.test(path)) {
       const text = bodyText(req.body);

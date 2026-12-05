@@ -38,7 +38,7 @@
 // nothing of its sitemap either. The error is typed and marked `transient: false`: the build never runs a phase again on its own for it — the guard cannot tell
 // a read that failed for a moment from one that will fail again, and three silent re-runs would hide the message — and the message tells the maker that
 // running it again normally succeeds, which it does once the comparison read answers (the SDK then finds the copy equal to the row and sends no header at all).
-// It is an `SdkError` (made by lib/maker-sdk.js, which hands this module the SDK's own class), which the bundle rethrows as it is: the SDK would otherwise
+// It is an `SdkError` (made by host/maker-sdk.js, which hands this module the SDK's own class), which the bundle rethrows as it is: the SDK would otherwise
 // wrap anything else a client throws in its ConnectionError ("Transport failure reaching <url>: …", code CONNECTION_ERROR), and the code this error carries
 // would be one `cause` down.
 
@@ -263,7 +263,7 @@ const GUARDED = Symbol.for('model-apps.app-header-guard');
  * must be an instance of class …" on anything else). The Proxy's own target is empty, so that no property of the client constrains it — a frozen client is guarded as well. A client with no `patch`, or
  * one that is guarded already, is returned as it is.
  * @param {object} client - the SDK's HttpClient
- * @param {(code: string, message: string) => Error} [makeError] - the error to refuse with; lib/maker-sdk.js passes the SDK's own SdkError
+ * @param {(code: string, message: string) => Error} [makeError] - the error to refuse with; host/maker-sdk.js passes the SDK's own SdkError
  * @param {{ parseUrl: (text: string, base: string) => object | null }} options - the host's `url` port parse (see pathOf); required
  */
 function guardAppHeaderWrites(client, makeError = (code, message) => Object.assign(new Error(message), { code }), { parseUrl } = {}) {

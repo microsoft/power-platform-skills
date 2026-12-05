@@ -353,8 +353,8 @@ test('CLI without a flag name exits 2 with usage', () => {
 // one call into scripts/host/feature-flags.js — the Node binding of the engine's flag rules, which code requires and which holds the command
 // line — and both give exactly the bytes and exit codes the released command line gave: a probe prints `enabled` (0) or `disabled` (1), a call
 // without a flag name prints the constant usage line (2), and --list prints three lines per known flag and exits 0.
-// The two paths are spelled here segment by segment, from the plugin root, and never read from the fold's move records: a move of the file, or
-// the move tool following one, must not be able to make this test run some other path and still pass.
+// The two paths are spelled here segment by segment, from the plugin root, and never read from a record of moves: a move of the file, or a
+// search-and-replace following one, must not be able to make this test run some other path and still pass.
 const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
 const RELEASED_ENTRY_PATHS = [['scripts', 'feature-flags.js'], ['scripts', 'lib', 'feature-flags.js']];
 test('both real entry paths, scripts/feature-flags.js and the released scripts/lib/feature-flags.js, print the released bytes and exit codes', () => {

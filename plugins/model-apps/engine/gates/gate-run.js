@@ -1,7 +1,7 @@
 'use strict';
 // The per-run object of the explicit write gates: the scopes a run opens, the connections its clients are made with,
-// and the check each physical handoff passes. It stands beside the ambient gates (lib/configuration-transport.js,
-// lib/workflow-effect-context.js), which the build and verify still use. The download's theme capture constructs one
+// and the check each physical handoff passes. It stands beside the ambient gates (host/configuration-transport.js,
+// host/workflow-effect-context.js), which the build and verify still use. The download's theme capture constructs one
 // (engine/gates/theme-read-session.js); the operation `run` the engine will grow takes this object over.
 //
 // The shape (engine/context/scope-lineage.js has the handle, lineage and ticket it is built on):

@@ -81,7 +81,7 @@ file that was not over 600 lines and now is fails.
 ### entry-scripts
 
 Lines in each `scripts/*.js` entry script. No tolerance. An entry script should parse its flags, call
-one library function and print the result; logic belongs in `scripts/lib/`. A new entry script up to 100
+one library function and print the result; logic belongs in `engine/`, its Node binding in `scripts/host/`. A new entry script up to 100
 lines is recorded by `--lower`; a longer one fails.
 
 ### skill-coupling
@@ -333,15 +333,8 @@ and `url`. They are the outermost ring. Only the code that composes a host choos
 `scripts/host/`, the entry scripts directly under `scripts/`, and tests under `scripts/tests/`. Nothing under
 `engine/` (its tests included), `scripts/lib/` or `hooks/` may require them; such code takes its ports from its
 caller. The same test file checks this rule on the plugin and on a fixture that breaks it in each place.
-While the fold is in progress (see "Folding the writer into the engine" below) one require is allowed outside the ring:
-a `scripts/lib/` module whose logic moved to `engine/` may stay at its path as a thin binding that requires
-`scripts/host/node/ports.js`, the shared factory of Node ports, or one of its key modules
-`scripts/host/node/ports/<key>.js` (one file directly in that folder), and nothing else from the ring
-(`mayBindNodePorts`), and only when a unit recorded it as a split (its source, its moved place or one of its products;
-see below): any other library file requiring the factory or a key module is reported, folding or not. Hooks, the engine and other adapters are still reported. Code outside the ring that requires
-such a binding directly is not, because the binding exists so its callers keep the API they had; a route that reaches
-the factory through a binding from inside the ring (an engine test requiring a test helper that requires the binding)
-is still followed and reported. The strict run (`MODEL_APPS_FOLD_STRICT=1`) allows no binding at all.
+A route that reaches the factory (`scripts/host/node/ports.js`) or one of its key modules from inside the ring through
+another file (an engine test requiring a test helper that requires one) is followed and reported too.
 The command line's own host, `scripts/host/engine-node-core.js` (and `scripts/host/engine-node-host.js`, which adds the
 one-process dispatcher's default ports), is such a composition: it gives the engine `url` once, as an engine service
 (`createEngine(ports, { services: { url, facts } })`), which the App Spec contract's URL rules use. Where conformant
@@ -402,8 +395,8 @@ second name of a quarantine file is refused as unsafe where today removes it.
 
 `scripts/host/node-transport.js` is the one composition of the `http` adapter for the command line's Dataverse
 requests: `nodeTransport(envUrl)` returns `{ request }`, the adapter under `engine/transport/legacy-request.js`,
-which an entry script hands to `createAzHttpClient` or `dataverseRequest` in one line. That is how `scripts/lib`
-gets the socket without requiring the adapter. `scripts/tests/transport-wire-parity.test.js` holds what it puts on
+which an entry script hands to `createAzHttpClient` or `dataverseRequest` in one line. That is how the host's
+modules get the socket without requiring the adapter. `scripts/tests/transport-wire-parity.test.js` holds what it puts on
 the wire against the older helper (`makeRequest` in `scripts/host/dataverse-auth.js`), byte for byte, with the two
 listed differences in a body's framing (a body is always length-framed; a caller's `Content-Length` is written after its
 other headers), and what it reads from an answer, which is what the older helper read: an answer's first 1000 header
@@ -477,86 +470,32 @@ it is read and keeps it for that set. To add a key:
    what it needs goes in `GIVEN` instead (made in the `nodePorts` call, so an unusable option is refused there). A key
    whose adapter would grow the factory's closure (`scratch` reaches `child_process`) is not composed: its bindings
    require the key module.
-3. Record the key module as a split product in the unit's `scripts/tests/fold-moves/<unit>.json`, under `"splits"`:
-   of `scripts/host/node/ports.js` when it is composed, of the binding that requires it otherwise. A product shares
-   its source's budget in the relaxed sets (`measureFoldSets`); an unrecorded file that brings a built-in is reported.
+3. Run `scripts/tests/architecture-ratchets.test.js`: a key module is a file of the import graph like any other, so a
+   Node built-in it requires shows in the `import-graph` baseline, which is raised by hand (see "How a ratchet works").
 
 Nothing else of `scripts/host/node/` goes into `ports.js`: `architecture-engine-layers.test.js` fails when the factory
 requires anything but `./ports/<key>.js`, when a composed key has no module, or when a key module has another shape.
 A merge that brings a key in the old shape (an adapter called in `ports.js` itself) fails there; convert it with the
 three steps above.
 
-## Folding the writer into the engine
+## Generated files
 
-While the writer's library modules move into `engine/`, several units of work change the tree at once, each in a
-branch of its own. Two things keep their merges free of conflicts.
-
-**The fold switch** (`scripts/tests/helpers/fold-switch.js`, `FOLD_IN_PROGRESS`). While it is on, a ratchet that got
-better than its baseline passes without `--lower`, and one that got worse still fails; a module moved by the move tool
-keeps its numbers, because the recorded moves (`scripts/tests/fold-moves/<unit>.json`) are applied to every baseline
-key. "Better" is measured on sets, not counts, where a count could hide a swap: the Node built-ins each product file (the
-entry scripts under `scripts/`, `scripts/host/`, `scripts/lib/`, `engine/` without its tests, and `hooks/`) requires
-and reaches, its ambient reads, and the requires inside cycles must each be a subset of what the
-last integration recorded (`scripts/tests/fold-moves/baseline/sets.json`), so one finding removed never pays for a
-different one added, and a new product file may bring none (a new Node adapter under
-`scripts/host/node/` included: record it as a product of the split it serves). A module split in two records its products
-(`{ "splits": { "<source>": ["<product>", …] } }` in the unit's record); only those products share the source's budget,
-here and in the one-route ratchet. The drift tests of the generated files (`current-structure.md`, `test-map.md`,
-`engine/operations/index.js`, `engine/contract/request-operations.js`, the operation rows of `engine/profiles/*.json`)
-are skipped, and so is the check that every state location in the structure document is still owned by the module it
-names (a moved owner is renamed there at integration); the writers pin lists its writers through the moves, and while
-relaxed a writer that is gone is not reported (it is at integration). The route oracle's recordings are compared with
-only the module path of each stack-derived frame (`by`, `from`, `createdBy`, and `at` before its `#symbol`) renamed
-through the moves; the symbol, every frame and every other byte are compared exactly. Today's non-off hosting cells are
-pinned in `helpers/operations-catalog.js` (`HOSTING_NOT_OFF`), so a skipped drift test cannot hide one turned off.
-The header of the file lists every relaxation and why. A unit therefore never edits a baseline, a generated file, a
-recording or another unit's moves record. `MODEL_APPS_FOLD_STRICT=1` turns every relaxation off for one run, the route
-oracle runner and the Node-factory allowance included; the integrator runs the suite that way after each merge. The
-last unit of the fold turns the switch off and deletes it, its uses and `scripts/tests/fold-moves/` in one change
-(`fold-ship-gate.test.js` fails while only one of the two is done).
-
-**One file per operation.** Each operation is declared in its own file under `engine/operations/`; the operation
-index, the request operation lists and the profiles' operation rows are generated from those files at integration,
-so two units adding operations touch different files.
-
-**The move tool** (`scripts/tests/helpers/move-module.js`, run from `plugins/model-apps`; its header has every option):
+Several files are generated from the code, and a test fails when a committed one no longer matches what its generator
+gives. After a change that moves, adds or removes a module, an operation or a test file, regenerate them from
+`plugins/model-apps` and commit what changed:
 
 ```bash
-# Would these modules satisfy the engine file rule and the tier rule at their planned places? (exit 1 on a finding)
-node scripts/tests/helpers/move-module.js --check scripts/lib/x.js=engine/support/x.js scripts/lib/y.js=engine/state/y.js
-# Move a batch, rewriting every reference; --dry-run prints the plan. A batch is refused whole when a module fails
-# the rules or product code keeps a reference the tool cannot rewrite.
-node scripts/tests/helpers/move-module.js --unit U05 scripts/lib/x.js engine/support/x.js [--dry-run]
-# A module pcf copies moves only with --pcf, which moves the copy, rewrites pcf's own requires and updates COPY_SETS.
-node scripts/tests/helpers/move-module.js --unit U05 --pcf scripts/lib/z.js engine/contract/z.js
-# After merging another unit's moves: rewrite what still names their old paths.
-node scripts/tests/helpers/move-module.js --repoint
-# The integrator, on each unit's move commit: is it a pure move? Replays the commit's recorded batch with this tool in a
-# temporary worktree at its parent and compares trees; each difference is printed as a hand edit and exits 1.
-node scripts/tests/helpers/move-module.js --verify-move <commit> [--allow <file listing accepted paths>]
-# The integrator only, after each merge: repoint, regenerate, fold the moves into the baselines; then the strict suite.
-node scripts/tests/helpers/move-module.js --integrate
-MODEL_APPS_FOLD_STRICT=1 node scripts/run-tests.js
+node scripts/tests/helpers/operations-catalog.js --write     # engine/operations/index.js, the request operation lists, the profiles' operation rows
+node scripts/tests/helpers/architecture-map.js --write       # docs/architecture/current-structure.md
+node scripts/tests/helpers/test-stamps.js --write            # docs/architecture/test-map.md
+node scripts/tests/helpers/architecture.js --lower           # the ratchet baselines that went down
+node scripts/tests/helpers/op-closure-baseline.js --lower    # the operation closure baselines that went down
+node scripts/tests/helpers/read-closure-baseline.js --lower  # the read closure baselines that went down
 ```
 
-The tool never rewrites a baseline, a generated document, a recording or a vendored bundle. In code it rewrites a
-string only from a base it can prove for that file, only when the string names a file moved in this batch, and only
-when the rewritten target exists after the move: a relative require (or `require.resolve`, `import`), resolved from
-the file's own folder; a `path.join`/`resolve` from `__dirname`; a join on a constant the tool resolved
-(`const SCRIPTS = path.join(__dirname, '..')`); a require stand-in keyed by the spec a product file writes
-(`id === './lib/x.js'`, rewritten only when every product file writing that spec writes it for one change); and a
-plugin-relative path anywhere. It never guesses among several bases, and a string that merely contains `/` is not a
-path: a bare `'lib/x.js'` in a table or a label, a relative string outside a require, or a join on a constant it could
-not resolve is listed with file and line for a hand edit, not rewritten. In Markdown a short form (`lib/x.js`) is
-rewritten too. A string passed to `requireDowngrade` names a file of an older release and is never touched. What it
-lists in product code refuses the move (`--force` goes on); elsewhere it does not. A test file (`*.test.js`) cannot
-be moved to a name the runner would not collect. A batch is atomic, its pcf step included: any refusal or failure leaves both plugins as they were. A move
-removes the folder it empties. `--verify-move` replays with the tool version it runs, so a commit made with an older
-version of the tool shows what the versions do differently as hand edits; that is intended: the integrator reads them,
-and accepts them with `--allow` (one path per line) only after reading. The moves record and `fold-moves/baseline/`
-may differ from the replay only as the tool writes them; `--allow` never accepts a path there. While the fold is on, a module split into port-taking logic may stay at
-its library path as a binding over `scripts/host/node/ports.js` or one of its key modules (see "Who may use the Node
-host adapters" and, for a new key, "Adding a Node port key").
+The `--lower` commands never raise a number: a measurement that grew is fixed in the code, or its baseline is raised by
+hand (see "How a ratchet works"). Each operation is declared in its own file under `engine/operations/catalog/`, so two
+changes adding operations touch different files and the generated lists are regenerated after the merge.
 
 ## Proving a module runs without Node
 

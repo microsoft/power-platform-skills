@@ -9,7 +9,6 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const fold = require('./helpers/fold-switch.js');
 const { OPERATIONS, runDriver, measureAll, measureOperation, validateDrive, measureConstants, readBaseline, baselinePath, comparison, unlisted, lower } = require('./helpers/op-closure-baseline.js');
 
 // One driver run serves every row: it drives all eight operations over one fake environment.
@@ -28,12 +27,12 @@ for (const op of Object.keys(OPERATIONS)) {
     const m = measure()[op];
     assert.deepEqual(m.problems, [], `the drive did not reach ${op} as its steps require`);
     assert.deepEqual(m.incomplete, [], 'a frozen member outside engine/ hides its calls from the measurement');
-    const problem = comparison(op, 'executed', m.executed, readBaseline(op).executed, { allowBetter: fold.relaxed(), executed: readBaseline(op).executed });
+    const problem = comparison(op, 'executed', m.executed, readBaseline(op).executed);
     assert.equal(problem, null, problem || '');
   });
 
   test(`${op} closure: takes data (not functions) from no module outside engine/ that its baseline does not list`, { timeout: 300000 }, () => {
-    const problem = comparison(op, 'constants', measureConstants(op, measure()[op].executed, measure()[op].made), readBaseline(op).constants, { allowBetter: fold.relaxed(), executed: readBaseline(op).executed });
+    const problem = comparison(op, 'constants', measureConstants(op, measure()[op].executed, measure()[op].made), readBaseline(op).constants);
     assert.equal(problem, null, problem || '');
   });
 }
@@ -178,13 +177,12 @@ test('op closure: the constants scan takes the modules of the operation\'s own p
   assert.deepEqual(measured.made, ['scripts/host/node/ports/files.js']);
 });
 
-// A new Node port key that no one has listed is charged like any module, and the strict run names it. (While relaxed the fold excuses
-// every existing file of the Node ports' folder, fold-switch.js isFoldNodePort; the listing guard in architecture-engine-layers.test.js
-// is what makes a new key file red in both modes until its maker is listed.)
-test('op closure: an unlisted new Node port maker fails the strict ratchet', () => {
+// A new Node port key that no one has listed is charged like any module (the listing guard in architecture-engine-layers.test.js
+// also makes a new key file red until its maker is listed).
+test('op closure: an unlisted new Node port maker fails the ratchet', () => {
   const ran = ['scripts/host/sdk-build.js'];
   const key = 'scripts/host/node/ports/brandNew.js';
-  assert.match(comparison('app.build', 'executed', [...ran, key], ran, { folding: false }), /ports\/brandNew\.js/);
+  assert.match(comparison('app.build', 'executed', [...ran, key], ran), /ports\/brandNew\.js/);
 });
 
 test('op closure: a module an operation starts to run fails the ratchet, and one it stops running asks for --lower', () => {
@@ -195,18 +193,4 @@ test('op closure: a module an operation starts to run fails the ratchet, and one
   const shrank = comparison('app.build', 'executed', [], ['scripts/lib/a.js']);
   assert.match(shrank, /--lower/);
   assert.equal(comparison('app.build', 'executed', ['scripts/lib/a.js'], ['scripts/lib/a.js']), null);
-});
-
-// A part of the writer (cut from host/sdk-build.js into build-writer/, now host/build-writer/) is carried by the split only while relaxed, only when
-// the operation's recorded closure ran the file it was cut from, and only for a part of that cut: a module elsewhere still fails. The relaxed answers
-// are asked for with `folding: true`, so they are the same under the strict variable, which only changes what `folding` defaults to.
-test('op closure: a part cut from a module the operation ran is carried by the split while the fold is relaxed, and nothing else is', () => {
-  const part = 'scripts/host/build-writer/part.js';
-  const ran = ['scripts/host/sdk-build.js'];
-  assert.equal(comparison('app.build', 'executed', [...ran, part], ran, { allowBetter: true, executed: ran, folding: true }), null);
-  assert.equal(comparison('app.build', 'constants', [part], [], { allowBetter: true, executed: ran, folding: true }), null, 'data the old file kept to itself');
-  assert.match(comparison('app.build', 'executed', [...ran, part], ran, { allowBetter: false, executed: ran }), /build-writer\/part\.js/, 'strict: the baseline lists it');
-  assert.match(comparison('app.build', 'executed', [part], [], { allowBetter: true, executed: [], folding: true }), /build-writer\/part\.js/, 'the old file never ran');
-  assert.match(comparison('app.build', 'executed', [...ran, 'scripts/host/other.js'], ran, { allowBetter: true, executed: ran, folding: true }), /other\.js/, 'not a part');
-  assert.match(comparison('app.build', 'executed', [...ran, part], ran, { allowBetter: true, executed: ran, folding: false }), /part\.js/, 'the fold is over');
 });

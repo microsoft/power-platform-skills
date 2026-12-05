@@ -8,7 +8,7 @@
 // dataverse-request.js the socket socketForBody picks), and says so where it is called. engine/tests/helpers/memory-environment.js is the
 // in-memory implementation of the same port, and engine/tests/port-conformance/environment.js holds both to one behaviour.
 //
-// The answer is handed on as JSON, parsed back. The engine hands only plain data across (engine/support/redaction.js scrub), and
+// The answer is handed on as JSON, parsed back. The engine hands only plain data across (engine/redaction.js scrub), and
 // the answer is lossless as JSON here: dataverseRequest's data is what JSON.parse gave, or the body text when it was not JSON, and its
 // headers are strings or arrays of strings (Node's message headers). An undefined answer is passed on as it is.
 

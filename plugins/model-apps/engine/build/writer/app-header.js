@@ -326,7 +326,7 @@ async function pushAppHeader(provision, appId, name, header, mainFormsByTable, w
       }
       const pushed = await explainAppPushWarnings(requestClientOf(provision), await provision.pushArtifact('app', appId), name);
       // What this push asked the server to hold, recorded apart from the header and navigation: the recovery's re-fetch
-      // carries neither the Main-form directives nor any explicit pin (lib/app-pin-recovery.js). It is read only when the
+      // carries neither the Main-form directives nor any explicit pin (engine/features/app/app-pin-recovery.js). It is read only when the
       // pin's answer was lost (APP_PIN_OUTCOME_UNKNOWN), so every other push makes exactly the calls it always made. The
       // copy read here is still the one just pushed: the SDK re-sends nothing and leaves the workspace copy as it was
       // (pinned against the real bundle in tests/app-pin-recovery-build.test.js); a reset of the copy happens only after a

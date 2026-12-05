@@ -37,7 +37,7 @@
 // proven-clean (or absent) pair is remembered, for this wrapper.
 // A clean copy left on disk is not read, so it changes no decision (an unchanged rebuild makes the same requests as before),
 // but it still holds what it held: the host names the folders holding such files (host/workspace-configuration-memory.js
-// legacyCopyFolders, which lists a file-backed storage's folders) and lib/maker-sdk.js warns once per workspace folder per process
+// legacyCopyFolders, which lists a file-backed storage's folders) and host/maker-sdk.js warns once per workspace folder per process
 // (legacyCopyWarning) so the maker can remove them (skills/app-builder/SKILL.md says how).
 //
 // The memory belongs to this one wrapper (one SDK instance): a second SDK over the same folder, or the next process, starts
