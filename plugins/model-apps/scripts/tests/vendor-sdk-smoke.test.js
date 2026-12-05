@@ -1,8 +1,8 @@
 'use strict';
-// Guards the vendored, self-contained SDK bundle (scripts/vendor/cds-maker-sdk.cjs):
+// Guards the vendored SDK (scripts/vendor/cds-maker-sdk.v2.core.cjs with its Node adapters, loaded through host/sdk-bundle.js):
 // it must load in plain Node (no browser), construct, serialize every artifact type
 // headlessly via the xmldom DOM shim, and build a real Dataverse push payload.
-// Rebuild the bundle with: node scripts/_vendor-build/build.js  (see _vendor-build/).
+// Rebuild the bundle with: node scripts/_vendor-build/build.js --v2  (see _vendor-build/).
 const test = require('node:test');
 const assert = require('node:assert');
 const os = require('node:os');
@@ -73,7 +73,7 @@ test('vendored bundle exports createMakerSdk', () => {
 
 // The SDK's genPage compiler takes TypeScript from its host, and its `loadNodeTypeScript` helper loads
 // it with a dynamic import that esbuild would otherwise follow: the compiler then made up 3.5 MB of a
-// 4.4 MB bundle. The plugin passes its own compiler (host/maker-sdk.js), so `_vendor-build/build.js` marks
+// 4.4 MB bundle. The plugin passes its own compiler (host/maker-sdk.js), so `_vendor-build/build-v2.js` marks
 // `typescript` external. A rebuild that drops that flag inlines it again, and this fails on the size of the text.
 test('the vendored bundle does not carry the TypeScript compiler, and loading one fails closed', async () => {
   const text = fs.readFileSync(BUNDLE_TEXT, 'utf8');

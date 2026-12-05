@@ -47,8 +47,8 @@ function subareaDashboardHasLauncher(xml, dashId) {
   return dashboardNavEntries(xml, dashId).some((e) => isDashboardLauncherUrl(e.url));
 }
 // True when some sitemap `<SubArea GenPageId="<id>">` in the XML binds this page id. Generative-page
-// subareas store the id in the GenPageId attribute SPECIFICALLY (vendor cds-maker-sdk.cjs:50 parses
-// /GenPageId="([0-9a-fA-F-]{36})"/), so match THAT attribute only — a decoy id elsewhere on the
+// subareas store the id in the GenPageId attribute SPECIFICALLY (the vendored core reads that attribute; the retired v1
+// bundle parsed /GenPageId="([0-9a-fA-F-]{36})"/), so match THAT attribute only — a decoy id elsewhere on the
 // SubArea start-tag (e.g. Url, Id) must NOT satisfy the check. Braces stripped, case-insensitive.
 function subareaHasGenPage(xml, genPageId) {
   const norm = (s) => String(s).replace(/[{}]/g, '').toLowerCase();

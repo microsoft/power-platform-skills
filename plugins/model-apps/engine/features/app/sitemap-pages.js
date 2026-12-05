@@ -1,7 +1,8 @@
 'use strict';
 // Pure + I/O readers of an app's generative pages FROM ITS SITEMAP XML (the MEMBERSHIP authority). A
 // generative-page subarea stores its page id in the `GenPageId="<guid>"` attribute SPECIFICALLY (the SDK
-// writes/reads exactly this — cds-maker-sdk.cjs parses /GenPageId="([0-9a-fA-F-]{36})"/, subarea attr set
+// writes/reads exactly this — the vendored core reads a SubArea's GenPageId attribute (the retired v1 bundle parsed
+// /GenPageId="([0-9a-fA-F-]{36})"/), subarea attr set
 // ["Entity","Url","DefaultDashboard","Page","GenPageId"]). The sitemap is the authoritative, complete record
 // of which pages BELONG to the app (model-driven-app membership == sitemap presence). Membership is NOT an
 // existence check — a page can exist env-wide yet not be in this app's sitemap (see genpage-sdk.js enumerateEnv).

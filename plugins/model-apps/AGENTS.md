@@ -4425,7 +4425,7 @@ scripts/
     detect-browser.js          ← System Chromium/Edge/Chrome detection (used by the launcher)
     modelapps-hook-utils.js    ← Tracked-skill discovery + validator lookup for the hooks
     telemetry/                 ← Bundled 1DS telemetry: ikey.json (this plugin's per-region keys) + resolver.js + region/ (copy of power-pages' router) + lib/ (copy of shared/telemetry/lib) + skill-completed.js (skill_completed for the build and page upload; pcf copies it)
-  vendor/cds-maker-sdk.cjs     ← headless vendored SDK bundle (rebuilt via _vendor-build/)
+  vendor/cds-maker-sdk.v2.*    ← headless vendored SDK: the hosted core, its Node adapters and declarations, PROVENANCE.v2.json (rebuilt via _vendor-build/ --v2)
   vendor/typescript/           ← the TypeScript 5.8.3 compiler the SDK compiles generative pages with (brotli; PROVENANCE.json; licenses)
   _vendor-build/               ← esbuild vendoring tooling (build.js + build-typescript.js + pinned deps)
   tests/                       ← node --test coverage for the scripts + hooks
@@ -6013,7 +6013,7 @@ that repo's `packages/cds-maker-sdk` package. This plugin
 ships **self-contained bundles** in `scripts/vendor/` (NOT the SDK source). The runtime the plugin loads is the v2
 core (`cds-maker-sdk.v2.core.cjs`, through `scripts/host/sdk-bundle.js`), with its Node adapters
 (`cds-maker-sdk.v2.node.cjs`), declarations (`cds-maker-sdk.v2.d.ts`) and `PROVENANCE.v2.json`. The older
-`cds-maker-sdk.cjs` (with `PROVENANCE.json`) is a test/reference artifact that no production module loads. The SDK
+single-file v1 bundle is no longer vendored (the build refuses to write it; a test fixture keeps the request trail it sent). The SDK
 owns deterministic wire formats (create/query/delete, AI settings/row-summaries, `seedRecordGraph`,
 `enrichDefaultViews`, artifact resolve/cascade); the plugin owns judgment (spec validation, candidate
 selection, prompt authoring). To change SDK behavior:
@@ -6096,9 +6096,9 @@ that list and enforces it in both suites plus the every-PR metadata workflow. If
 those sources, copy the corresponding file into `plugins/pcf` in the same PR; re-vendor in model-apps
 first, then copy the resulting SDK bundle.
 
-**Re-vendor from a COMMIT, and check the recorded provenance.** `scripts/_vendor-build/build.js`
-writes `scripts/vendor/PROVENANCE.json` next to the bundle: the upstream SHA, whether
-that package had uncommitted changes, and the bundle's own sha256. Two things make this
+**Re-vendor from a COMMIT, and check the recorded provenance.** `scripts/_vendor-build/build.js --v2`
+writes `scripts/vendor/PROVENANCE.v2.json` next to the bundle: the upstream SHA, whether
+that package had uncommitted changes, and each vendored file's own sha256. Two things make this
 load-bearing rather than bookkeeping. First, the bundler consumes the SDK's **gitignored `lib/`**,
 a build output that can be arbitrarily older than `src/` — a bundle shipped in this repo was once
 built from a stale `lib/` several commits behind its nominal source, and nothing could reveal it.

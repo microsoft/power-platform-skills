@@ -8,8 +8,8 @@
 // host), and the adapters file installs that `window` before it requires the core. So the adapters are required FIRST.
 //
 // Every other export is the core's or the adapters' own — the error classes above all — so an `instanceof SdkError` in the plugin
-// and the errors the SDK throws come from the same file (the adapters re-use the core's errors). The v1 bundle
-// (vendor/cds-maker-sdk.cjs) is not loaded by any production module; scripts/tests/sdk-v1-not-loaded.test.js fails if one does.
+// and the errors the SDK throws come from the same file (the adapters re-use the core's errors). The retired v1 bundle is no longer
+// vendored, and nothing may load an SDK bundle of that name; scripts/tests/sdk-v1-not-loaded.test.js fails if a module does.
 //
 // The compatibility entry is engine code and gets no Node API of its own, so the host's WHATWG URL parser (the same-origin check
 // on a server-supplied next-page link) is passed in here. No timer: the host's HTTP client is the one layer that re-sends a

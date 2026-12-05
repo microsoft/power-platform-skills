@@ -1050,7 +1050,7 @@ function keyWaitsForNameLength(entity, key) {
 const KEY_BYTES_LIMIT = 1700;
 
 // The length the SDK gives a text column it is asked to create without one. The attribute it sends for a `string` and for an `autonumber` column
-// alike is built with `MaxLength: t.maxLength ?? 100` (vendor/cds-maker-sdk.cjs, for createColumn and createColumns).
+// alike is built with `MaxLength: t.maxLength ?? 100` (vendor/cds-maker-sdk.v2.core.cjs, for createColumn and createColumns).
 const SDK_TEXT_MAX_LENGTH = 100;
 
 // The `maxLength` the build passes on to the SDK when it creates a column of the spec, or undefined when it passes none: only a column that names its
@@ -3062,7 +3062,7 @@ function validateAppSpec(spec, opts = {}, facts = {}) {
       }
       // AB#6648523: Boolean default value. The SDK used to hardcode `DefaultValue: false`; the
       // vendored bundle now honours an explicit value on create AND update (measured against
-      // cds-maker-sdk.cjs). Boolean-only for the same reason as the form-event flags below —  a
+      // the retired v1 SDK bundle). Boolean-only for the same reason as the form-event flags below —  a
       // truthy-but-non-boolean value (e.g. the string "false") must be rejected, not coerced — and
       // type-gated to the exact 'Boolean' column: the SDK itself throws InvalidArgumentError for
       // defaultValue on any other type, so this just moves that same failure to the spec gate and

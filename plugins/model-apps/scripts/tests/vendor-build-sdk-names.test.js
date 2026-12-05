@@ -179,8 +179,11 @@ test('build.js refuses, before it bundles anything, a checkout where a stub rule
   assert.ok(bare.stderr.includes(path.join(none, 'rush.json')), bare.stderr);
 });
 
+// build.js carried the banner of the single-file v1 bundle too; it builds only through build-v2.js now that bundle is not vendored,
+// so the one banner left is build-v2.js's (and build.js has none to check).
 test('the banners the build writes into a bundle say what the file is, with no package name', () => {
-  for (const file of ['build.js', 'build-v2.js']) {
+  assert.equal(/Copyright \(C\) Microsoft Corporation/.test(fs.readFileSync(path.join(BUILD_DIR, 'build.js'), 'utf8')), false, 'build.js writes no bundle of its own');
+  for (const file of ['build-v2.js']) {
     const text = fs.readFileSync(path.join(BUILD_DIR, file), 'utf8');
     const banners = [...text.matchAll(/\/\*!\r?\n \* Copyright \(C\) Microsoft Corporation\. All rights reserved\.\r?\n \* (.*)\r?\n \* (.*)\r?\n \*\//g)];
     assert.equal(banners.length, 1, `${file} has one banner`);

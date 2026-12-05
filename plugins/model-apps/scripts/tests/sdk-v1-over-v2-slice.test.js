@@ -3,11 +3,11 @@
 //
 // One vertical slice — a publisher and a solution, a table with two columns (one of them naming no label language), a declared view
 // created and pushed, then its column set changed and pushed again, one publish, and the teardown of the view, the table and the
-// solution — is driven through the plugin's own guarded factory (host/maker-sdk.js withVendoredCompiler) twice, over the same stateful
-// fake Dataverse (helpers/fake-lifecycle-org.js):
-//   v1   the vendored v1 bundle's createMakerSdk — the ORACLE
-//   v2   the compat entry over the v2 bundle (scripts/vendor/cds-maker-sdk.v2.core.cjs, with the Node adapters beside it)
-// and the two request trails are compared request by request: method, path with query, the headers that change what Dataverse does,
+// solution — is driven through the plugin's own guarded factory (host/maker-sdk.js withVendoredCompiler) over a stateful fake Dataverse
+// (helpers/fake-lifecycle-org.js) on the compat entry over the v2 bundle (scripts/vendor/cds-maker-sdk.v2.core.cjs, with the Node
+// adapters beside it). Its request trail is compared with the ORACLE: the trail the retired v1 bundle's createMakerSdk sent for the
+// same slice over the same fake, recorded with trailOf while that bundle was still vendored (fixtures/sdk-v1-slice-trail.json) —
+// request by request: method, path with query, the headers that change what Dataverse does,
 // and the WHOLE body (GUIDs numbered in order of first appearance, timestamps masked). Every difference the compat entry does not
 // remove is listed in KNOWN_DIFFERENCES with the SDK change that explains it; anything else fails.
 const test = require('node:test');
@@ -21,7 +21,6 @@ const { withVendoredCompiler } = require('../host/maker-sdk.js');
 const { compileViewIntent, viewCreateArtifact } = require('../../engine/managed/view-reconcile.js');
 const { createCompatMakerSdkFactory } = require('../../engine/transport/sdk-facade.js');
 
-const V1 = require('../vendor/cds-maker-sdk.cjs');
 const V2_NODE_PATH = path.join(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.node.cjs');
 // Node adapters first: they install the headless `window` the hosted core needs at load, then require the core.
 const V2_NODE = fs.existsSync(V2_NODE_PATH) ? require(V2_NODE_PATH) : null;
@@ -41,7 +40,7 @@ async function runSlice(createMakerSdk, org, { log = () => {}, names = {}, httpC
   const httpClient = liveClient || createAzHttpClient(org.origin, { getToken: async () => 'token', request: org.request, sleep: async () => {} });
   const made = [];
   const make = (extra = {}) => {
-    const sdk = createMakerSdk({ workspaceStorage: V1.createNodeWorkspaceStorage(path.join(dir, extra.solutionUniqueName || 'none')), instanceUrl: org.origin, httpClient, ...extra });
+    const sdk = createMakerSdk({ workspaceStorage: V2_NODE.createNodeWorkspaceStorage(path.join(dir, extra.solutionUniqueName || 'none')), instanceUrl: org.origin, httpClient, ...extra });
     made.push(sdk);
     return sdk;
   };
@@ -129,7 +128,6 @@ function diffTrails(a, b) {
   return out;
 }
 
-const v1Factory = () => withVendoredCompiler(V1.createMakerSdk);
 const v2Factory = () => withVendoredCompiler(createCompatMakerSdkFactory(V2, { sleep: async () => {}, parseUrl: (text) => new URL(text) }));
 
 // Differences between the v1 oracle and the compat entry over v2 that are explained by an SDK change and do not change what
@@ -170,21 +168,23 @@ const KNOWN_DIFFERENCES = [
 // The If-Match a guarded view delete carries (see KNOWN_DIFFERENCES), taken off so the write can be compared with v1's.
 const unguarded = (line) => line.replace(/^(DELETE \/savedqueries\(#4\) \{)"if-match":"W\/\\"\d+\\"",/, '$1');
 
-test('the slice runs to completion on the v1 bundle (the oracle) and leaves nothing behind', async () => {
-  const org = createLifecycleOrg();
-  const result = await runSlice(v1Factory(), org);
-  assert.deepEqual(org.unexpected, []);
-  assert.ok(result.solutionId);
-  assert.ok(org.requests.length > 10);
+// The v1 oracle's trail as recorded (see the header). The recording is history: it is never re-recorded, because the bundle that
+// sent it is no longer vendored.
+const V1_ORACLE_TRAIL = require('./fixtures/sdk-v1-slice-trail.json').trail;
+
+test('the recorded v1 oracle trail is the whole slice: its writes run from the publisher to the solution delete', () => {
+  const writes = V1_ORACLE_TRAIL.filter((line) => !line.startsWith('GET '));
+  assert.ok(V1_ORACLE_TRAIL.length > 10);
+  assert.match(writes[0], /^POST \/publishers /);
+  assert.match(writes[writes.length - 1], /^DELETE \/solutions\(#\d+\) /);
 });
 
 test('the compat entry over the v2 bundle sends the v1 request trail for the slice', { skip }, async () => {
-  const oracleOrg = createLifecycleOrg();
-  await runSlice(v1Factory(), oracleOrg);
   const compatOrg = createLifecycleOrg();
-  await runSlice(v2Factory(), compatOrg);
+  const result = await runSlice(v2Factory(), compatOrg);
   assert.deepEqual(compatOrg.unexpected, []);
-  const oracle = trailOf(oracleOrg.requests);
+  assert.ok(result.solutionId);
+  const oracle = V1_ORACLE_TRAIL;
   const compat = trailOf(compatOrg.requests);
   if (process.env.SDKV2_TRAIL_DIR) {
     fs.writeFileSync(path.join(process.env.SDKV2_TRAIL_DIR, 'trail.v1.txt'), oracle.join('\n') + '\n');
@@ -245,11 +245,18 @@ test('the v1 private members the plugin reached into are not on the compat entry
 });
 
 // A guard of the shared factory (collection-answers.js, app-header-writes.js) refuses a request by throwing the bundle's SdkError from
-// inside the transport; the SDK passes an SdkError through and wraps anything else as a transport failure. host/maker-sdk.js builds that
-// error from the V1 bundle's class, so over v2 it is NOT the SDK's SdkError: the refusal's code is lost behind CONNECTION_ERROR. The
-// factory has to construct guard errors from the bundle it wraps when it switches.
-test('a guard refusal built from the v1 SdkError is masked as a transport failure by the v2 SDK', { skip }, async () => {
-  const refuse = async () => { throw new V1.SdkError('GUARD_REFUSED', 'refused by a plugin guard'); };
+// inside the transport; the SDK passes an SdkError through and wraps anything else as a transport failure. An error built from any other
+// bundle's class (the retired v1 bundle's SdkError was one: a class of the same name and shape, foreign to v2) is NOT the SDK's SdkError,
+// so the refusal's code is lost behind CONNECTION_ERROR. The factory has to construct guard errors from the bundle it wraps.
+class ForeignSdkError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.name = 'SdkError';
+    this.code = code;
+  }
+}
+test('a guard refusal built from another bundle\'s SdkError is masked as a transport failure by the v2 SDK', { skip }, async () => {
+  const refuse = async () => { throw new ForeignSdkError('GUARD_REFUSED', 'refused by a plugin guard'); };
   const httpClient = { get: refuse, post: refuse, patch: refuse, delete: refuse, put: refuse };
   const records = V2.createRecordsApi(V2.createDataverseConnection({ instanceUrl: 'https://contoso.crm.dynamics.com', httpClient }));
   await assert.rejects(records.getRecord('account', '00000000-0000-4000-8000-000000000001'), (err) => err.code === 'CONNECTION_ERROR');

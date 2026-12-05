@@ -3,12 +3,16 @@
 // The vendored compiler is the SDK the plugin runs on (scripts/host/sdk-bundle.js: the v2 core and its Node adapters, which load the compiler) and the TypeScript
 // compiler, named by the hashes their committed provenance records (scripts/vendor/PROVENANCE.v2.json, vendor/typescript/PROVENANCE.json), read once per
 // process (the caller hands the reader, so this module does no I/O of its own). Read, never written in here, and never a literal: a rebuilt
-// bundle commits its own provenance, so a turn bound before the rebuild is another request after it.
+// bundle commits its own provenance, so a turn bound before the rebuild is another request after it. The one literal is the RETIRED v1
+// bundle's hash below: that bundle is no longer vendored, so no provenance of it can be read, and its hash can never change.
 // The turn request is normalized through the host's `url` port (page-turn-intent.js createTurnIntent), handed in with the reader.
 const { createTurnIntent, incompleteRecord } = require('./page-turn-intent.js');
 const { requirePorts, PORT_MISSING } = require('../../support/required-ports.js');
 
 const HEX64 = /^[0-9a-f]{64}$/;
+// The sha256 of the retired v1 SDK bundle (SDK commit 0eef55f8c2d0, 1,503,256 bytes), as the provenance committed beside it recorded
+// while the plugin still vendored it. A turn bound when that bundle compiled pages names it.
+const RETIRED_V1_BUNDLE_SHA256 = '3c1a945c4fab39f794a14ca4a6331c045ceda8dcf2eb733ff1de9fe9e5b6da22';
 
 /**
  * @param {{ readVendorJson: (file: string) => object, sdkProvenanceKeys: { core: string, node: string }, url: { parse: Function } }} ports -
@@ -47,15 +51,14 @@ function vendoredCompiler(ports) {
     }
     return bundled;
   }
-  // The identity a turn was bound to before the plugin ran on the v2 SDK: the retired v1 bundle's hash (scripts/vendor/PROVENANCE.json, kept as a reference
-  // artifact) with the same TypeScript compiler. Only used to RECOGNISE such a record and refuse it with advice; null when it cannot be read, and the record
-  // is then refused as any other request would be.
+  // The identity a turn was bound to before the plugin ran on the v2 SDK: the retired v1 bundle's hash (RETIRED_V1_BUNDLE_SHA256) with the same TypeScript
+  // compiler. Only used to RECOGNISE such a record and refuse it with advice; null when the compiler's provenance cannot be read, and the record is then
+  // refused as any other request would be.
   let retired;
   function retiredV1CompilerIdentity() {
     if (retired === undefined) {
       try {
-        const sdk = readVendorJson('PROVENANCE.json');
-        retired = HEX64.test(sdk.bundleSha256) ? Object.freeze({ kind: 'bundled', sdkBundleSha256: sdk.bundleSha256, ...typescriptIdentity() }) : null;
+        retired = Object.freeze({ kind: 'bundled', sdkBundleSha256: RETIRED_V1_BUNDLE_SHA256, ...typescriptIdentity() });
       } catch {
         retired = null;
       }

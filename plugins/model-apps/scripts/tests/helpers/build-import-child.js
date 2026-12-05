@@ -23,7 +23,6 @@ const constructors = {
   'scripts/host/workflow-drive.js': ['createWorkflowDriver'],
   'scripts/host/command-state-run.js': ['createCommandStatePublicationObserver'],
   'scripts/host/maker-sdk.js': ['createMakerSdk', 'createNodeWorkspaceStorage'],
-  'scripts/vendor/cds-maker-sdk.cjs': ['createMakerSdk', 'createNodeWorkspaceStorage'],
   'scripts/host/genpage-sdk.js': ['makeGenpageSdk'],
   'scripts/lib/sdk-http-client.js': ['createAzHttpClient'],
   'scripts/host/node-transport.js': ['nodeTransport'],

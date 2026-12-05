@@ -13,7 +13,7 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 | Library | `scripts/lib/**` | 34 | ~4,800 |
 | Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 689 | ~170,400 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
-| Vendored bundles (not authored here) | `scripts/vendor/` | 4 | n/a |
+| Vendored bundles (not authored here) | `scripts/vendor/` | 3 | n/a |
 
 The largest entry script has ~500 lines and the median one ~130: much of the
 orchestration still lives in entry scripts rather than in the library.

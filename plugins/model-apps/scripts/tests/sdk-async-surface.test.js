@@ -593,35 +593,13 @@ test('a STALE_ARTIFACT from the async surface HALTS the build (fails closed, wit
     'the failure is reported on the phase, not swallowed');
 });
 
-// The v1 bundle the tests keep as the oracle for behaviour. The v2 SDK's files (core, Node adapters, declarations) are checked against
-// PROVENANCE.v2.json's per-file hashes in vendor-sdk-v2-split.test.js.
-for (const [provName, bundleName] of [['PROVENANCE.json', 'cds-maker-sdk.cjs']]) {
-test(`the committed bundle MATCHES its recorded provenance (a bundle-only change cannot go unnoticed): ${bundleName}`, () => {
-  // Provenance that is not checked against the artifact is decoration. Without this, someone could
-  // rebuild or hand-edit the bundle and leave PROVENANCE.json describing the previous one — which
-  // is a more convincing version of exactly the failure that motivated the file: a committed bundle
-  // whose stated origin was not its real origin.
-  const provPath = path.resolve(__dirname, '..', 'vendor', provName);
-  assert.ok(fs.existsSync(provPath), 'the vendored bundle ships a PROVENANCE.json');
+// The provenance of the vendored SDK (PROVENANCE.v2.json) records a clean, reproducible build. The hash and size of every vendored v2
+// file against that record are checked in vendor-sdk-v2-split.test.js; this checks the build's hygiene fields. (The same checks once
+// ran over the v1 bundle's PROVENANCE.json; that bundle is no longer vendored.)
+test('the committed SDK provenance records a clean, reproducible build', () => {
+  const provPath = path.resolve(__dirname, '..', 'vendor', 'PROVENANCE.v2.json');
+  assert.ok(fs.existsSync(provPath), 'the vendored SDK ships a PROVENANCE.v2.json');
   const prov = JSON.parse(fs.readFileSync(provPath, 'utf8'));
-
-  const bytes = fs.readFileSync(path.resolve(__dirname, '..', 'vendor', bundleName));
-  // Hash the LF-NORMALISED content, not the raw bytes.
-  //
-  // The raw bytes are not stable across platforms: git's end-of-line normalisation rewrites LF to
-  // CRLF on a Windows checkout, so the same commit yields a different size and hash than on Linux.
-  // This was not theoretical — the first version of this test passed on ubuntu and macOS and failed
-  // on windows-latest by exactly 60 bytes. `vendor/.gitattributes` marks the bundle `-text` so git
-  // stops converting it, and this normalisation keeps the assertion true even in a checkout that
-  // predates that rule or ignores it.
-  const normalised = Buffer.from(bytes.toString('utf8').replace(/\r\n/g, '\n'), 'utf8');
-  const sha256 = require('node:crypto').createHash('sha256').update(normalised).digest('hex');
-  assert.strictEqual(prov.bundleBytes, normalised.length,
-    'PROVENANCE.json records the size of the bundle actually committed');
-  assert.strictEqual(prov.bundleSha256, sha256,
-    'PROVENANCE.json records the sha256 of the bundle actually committed — re-run '
-    + 'scripts/_vendor-build/build.js so the record matches the artifact');
-
   // A committed bundle must be reproducible: it may not come from an unknown or dirty source.
   assert.strictEqual(typeof prov.commit, 'string', 'the upstream commit is recorded');
   assert.match(prov.commit, /^[0-9a-f]{40}$/, 'the upstream commit is a full SHA, not a moving ref');
@@ -640,9 +618,8 @@ test(`the committed bundle MATCHES its recorded provenance (a bundle-only change
   // The record names its source by commit SHA alone. It once also carried the subject of the commit the build ran on — normally
   // the monorepo's HEAD, a change that is usually not about the SDK at all — and a commit subject in a public file is an internal
   // change title, which can even carry a merge tool's PR id. The build no longer writes one; this keeps one from coming back.
-  assert.strictEqual('subject' in prov, false, 'PROVENANCE.json carries no commit subject: the SHA is what identifies the source');
+  assert.strictEqual('subject' in prov, false, 'PROVENANCE.v2.json carries no commit subject: the SHA is what identifies the source');
 });
-}
 
 test('the real vendored bundle agrees with ASYNC_SDK_METHODS (no drift in either direction)', async () => {
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);

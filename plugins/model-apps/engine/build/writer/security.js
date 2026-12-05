@@ -21,7 +21,7 @@ const { assignFieldSecurityProfiles } = require('./field-security-steps.js');
 
 // True when an error from an app<->role `$ref` associate/dissociate means the desired end state already
 // holds (associate: the link exists; dissociate: it's already gone), so a re-run is idempotent. Matches
-// the vendored SDK's REAL error shapes (verified against scripts/vendor/cds-maker-sdk.cjs), NOT a guessed
+// the vendored SDK's REAL error shapes (verified against the retired v1 SDK bundle), NOT a guessed
 // one: a ConnectionError carries `.statusCode` (not `.status`) and the raw Dataverse body on `.cause`
 // (its `error.code` is the concrete Dataverse code, e.g. 0x80060891 "duplicate"/0x80040217 "not found");
 // a 412 becomes an `SdkError` with code/message `VERSION_CONFLICT`. A bare 400/404 is NOT swallowed

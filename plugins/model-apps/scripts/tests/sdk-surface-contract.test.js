@@ -2,7 +2,7 @@
 // SKILL <-> SDK SURFACE CONTRACT — the regression guard for a vendored-SDK swap.
 //
 // The build/teardown engines drive Dataverse entirely through the vendored bundle
-// (scripts/vendor/cds-maker-sdk.cjs). Almost all unit coverage exercises a HAND-WRITTEN
+// (scripts/vendor/cds-maker-sdk.v2.core.cjs, through host/sdk-bundle.js). Almost all unit coverage exercises a HAND-WRITTEN
 // mock (mockSdk in sdk-build.test.js / sdk-teardown.test.js), so if a re-vendored SDK
 // RENAMES or REMOVES a method the skill calls, every mock-based test stays green while the
 // real bundle breaks at runtime. That is exactly how a big SDK refactor slips through.
