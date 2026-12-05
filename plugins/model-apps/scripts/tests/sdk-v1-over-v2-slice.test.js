@@ -172,6 +172,13 @@ const unguarded = (line) => line.replace(/^(DELETE \/savedqueries\(#4\) \{)"if-m
 // sent it is no longer vendored.
 const V1_ORACLE_TRAIL = require('./fixtures/sdk-v1-slice-trail.json').trail;
 
+// The recording's sha256 when it was committed (line ends read as LF, so a checkout that writes CRLF hashes the same): an edit to the
+// history fails here, not only when a trail line it changes happens to be compared.
+test('the recorded v1 oracle trail is the recording as committed', () => {
+  const text = fs.readFileSync(path.join(__dirname, 'fixtures', 'sdk-v1-slice-trail.json'), 'utf8').replace(/\r\n/g, '\n');
+  assert.equal(require('node:crypto').createHash('sha256').update(text, 'utf8').digest('hex'), '5fe07bbaee5ece0f69d43df94d5d60704c08c903e9cb613f5cb3cfda907647a6');
+});
+
 test('the recorded v1 oracle trail is the whole slice: its writes run from the publisher to the solution delete', () => {
   const writes = V1_ORACLE_TRAIL.filter((line) => !line.startsWith('GET '));
   assert.ok(V1_ORACLE_TRAIL.length > 10);
