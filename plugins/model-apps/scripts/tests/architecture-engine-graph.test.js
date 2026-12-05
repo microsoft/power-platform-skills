@@ -370,6 +370,19 @@ test('planted: a new transport -> compat require, a new compat file and a gone e
   delete shrunk['engine/compat/push-result-reading.js'];
   shrunk['engine/compat/push-result.js'] = '';
   assert.deepEqual(arch.compatEdgeFindings(tree(shrunk)).map((f) => f.key), ['engine/compat/push-result-reading.js']);
+  // Nothing below the two files: a folder under engine/compat is red, and so is each file in it, even when the only
+  // require into it comes from push-result.js (a same-unit require the folder graph allows), so the facade reaches it
+  // through the one enumerated edge.
+  const nested = tree({
+    ...COMPAT,
+    'engine/compat/push-result.js': "require('./push-result-reading.js'); require('./review-subdir/helper.js');",
+    'engine/compat/review-subdir/helper.js': 'module.exports = () => true;',
+  });
+  assert.deepEqual(found(nested), []);
+  assert.deepEqual(arch.compatEdgeFindings(nested).map((f) => f.key), ['engine/compat/review-subdir/', 'engine/compat/review-subdir/helper.js']);
+  assert.match(arch.compatEdgeFindings(nested)[0].message, /no folder/);
+  const deeper = tree({ ...COMPAT, 'engine/compat/a/b/c.json': '{}' });
+  assert.deepEqual(arch.compatEdgeFindings(deeper).map((f) => f.key), ['engine/compat/a/', 'engine/compat/a/b/', 'engine/compat/a/b/c.json']);
   // The enumerated require cut (or its module gone): the allowance is stale and must go with it.
   const cut = tree({ ...COMPAT, 'engine/transport/sdk-facade.js': '' });
   assert.deepEqual(arch.compatEdgeFindings(cut).map((f) => f.key), ['engine/transport/sdk-facade.js -> engine/compat/push-result.js']);

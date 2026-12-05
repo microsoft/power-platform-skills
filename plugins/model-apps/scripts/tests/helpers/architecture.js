@@ -726,7 +726,8 @@ const ENGINE_GRAPH_RULES = Object.freeze({
     why: 'generative page source analysis and the module that evaluates the compiler script: pure helpers over support, used where pages are a feature',
   },
   // No folder may require compat as a whole: the one require the transport needs is enumerated, and the folder holds only
-  // the files listed, so compatEdgeFindings fails on a new file, a new require into it, or an enumerated require gone.
+  // the files listed and nothing below them, so compatEdgeFindings fails on a new file, a folder or file under it, a new
+  // require into it, or an enumerated require gone.
   compat: {
     requires: ['compat', 'contract'],
     requiredBy: [],
@@ -960,7 +961,23 @@ function compatEdgeFindings(pluginRoot = PLUGIN_ROOT, rule = ENGINE_GRAPH_RULES.
   const rel = (abs) => toPosix(path.relative(pluginRoot, abs));
   const findings = [];
   const compatDir = path.join(pluginRoot, 'engine', 'compat');
-  const present = fs.existsSync(compatDir) ? fs.readdirSync(compatDir).filter((name) => SOURCE_EXT.test(name) || name.endsWith('.json')).sort() : [];
+  const entries = fs.existsSync(compatDir) ? fs.readdirSync(compatDir, { withFileTypes: true }) : [];
+  const present = entries.filter((e) => !e.isDirectory() && (SOURCE_EXT.test(e.name) || e.name.endsWith('.json'))).map((e) => e.name).sort();
+  // The unit is the listed files and nothing below them. A sub-folder is red, and so is every file in it whatever its
+  // kind: push-result.js may require its own unit freely (the folder graph allows same-unit requires), so a module
+  // nested here would be reached through the one enumerated transport edge without ever being listed.
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const abs = path.join(dir, e.name);
+      if (e.isDirectory()) {
+        findings.push({ key: `${rel(abs)}/`, message: `${rel(abs)}/ is a folder under engine/compat; the compat rule allows no folder there, only the files it lists (scripts/tests/helpers/architecture.js)` });
+        walk(abs);
+      } else if (dir !== compatDir) {
+        findings.push({ key: rel(abs), message: `${rel(abs)} is below engine/compat; the compat rule allows nothing below its listed files (scripts/tests/helpers/architecture.js)` });
+      }
+    }
+  };
+  if (fs.existsSync(compatDir)) walk(compatDir);
   for (const name of present) {
     if (!rule.files.includes(name)) findings.push({ key: `engine/compat/${name}`, message: `engine/compat/${name} is not listed in the compat rule's files (scripts/tests/helpers/architecture.js); the folder holds only what is left of the older call shape, so a new module goes elsewhere` });
   }
