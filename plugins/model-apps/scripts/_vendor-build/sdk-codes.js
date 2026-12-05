@@ -4,7 +4,7 @@
  * Why from the source: the SDK's `toSafeError` is public, but the table behind it is not exported, and in the vendored bundle it is
  * a minified object literal under a name the minifier picks. Asking `toSafeError` only about codes the plugin already knows cannot
  * see a code the SDK added. The source has the whole table, so the vendor build reads it there — once per vendored commit — and
- * writes the result OUTSIDE the installed plugin (build-v2.js, CODES_TABLE), where tests hold the engine's pinned copy
+ * writes the result OUTSIDE the installed plugin (build-sdk.js, CODES_TABLE), where tests hold the engine's pinned copy
  * (engine/sdk-safe-codes.json), the bundle's own table and the bundle's `toSafeError` to it.
  *
  * Where the two sources live in an SDK checkout is the CALLER's to say (`tableFile`, `catalogDir`; on the command line `--table`
@@ -253,7 +253,7 @@ function pinDifferences(projection, pinned) {
 }
 
 /**
- * Every difference between two code-table files ({ sdkCommit, codes }, build-v2.js codeListText), one line per difference, sorted by
+ * Every difference between two code-table files ({ sdkCommit, codes }, build-sdk.js codeListText), one line per difference, sorted by
  * code after the commit: what `--check` here and build.js --check print.
  */
 function codeTableDifferences(recorded, built) {
@@ -276,7 +276,7 @@ module.exports = { enumerateSdkCodes, pinnedProjection, pinDifferences, codeTabl
 //     prints the catalog findings and, with --pin, every difference from that pinned table; it exits 1 when there is either.
 //   node sdk-codes.js --check --sdk <checkout> --commit <commit> --table <path in it> --catalog <path in it> [--codes <file>]
 //     enumerates the two sources AS THEY ARE AT THE COMMIT (sdk-at-commit.js; the checkout is only read) and compares the result
-//     with a code-table file, by default the one the vendor build writes (build-v2.js CODES_TABLE); exits 1 on any difference.
+//     with a code-table file, by default the one the vendor build writes (build-sdk.js CODES_TABLE); exits 1 on any difference.
 if (require.main === module) {
   const arg = (flag) => {
     const i = process.argv.indexOf(flag);
@@ -313,7 +313,7 @@ if (require.main === module) {
         root, rev: arg('--commit'), dest: scratch, paths: [inRepo(tableFile), inRepo(catalogDir)],
       });
       const { codes, findings } = enumerateSdkCodes({ tableFile: path.join(scratch, inRepo(tableFile)), catalogDir: path.join(scratch, inRepo(catalogDir)), ts });
-      const codesFile = arg('--codes') || require('./build-v2.js').CODES_TABLE;
+      const codesFile = arg('--codes') || require('./build-sdk.js').CODES_TABLE;
       const diffs = codeTableDifferences(JSON.parse(fs.readFileSync(codesFile, 'utf8')), { sdkCommit: commit, codes });
       console.log(`${Object.keys(codes).length} codes at ${commit}, compared with ${codesFile}`);
       for (const f of findings) console.log(`catalog: ${f.code}: ${f.finding}`);

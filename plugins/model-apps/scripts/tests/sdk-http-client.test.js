@@ -659,7 +659,7 @@ test('rejects a non-https or malformed org URL at construction (fail-closed cred
 // The SDK makes multi-row writes atomic via an OData `$batch` change set, and it will NOT
 // degrade to sequential requests: without postRaw, deleting an app that owns a sitemap fails
 // with APP_DELETE_NOT_ATOMIC rather than risk stranding a row between two calls.
-// See the HttpClient contract the SDK declares: scripts/vendor/cds-maker-sdk.v2.d.ts.
+// See the HttpClient contract the SDK declares: scripts/vendor/cds-maker-sdk.d.ts.
 
 // A realistic multipart/mixed $batch response. The SDK parses each operation's status line out
 // of this string, so the envelope must survive the transport byte-for-byte:

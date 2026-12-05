@@ -2,7 +2,7 @@
 // What a queryRecords() answer proves, for a caller that claims "exactly one", "none" or "all of them".
 //
 // The bundled SDK's queryRecords() returns a plain array of rows with a NON-ENUMERABLE `hasMore` (RecordQueryResult
-// in scripts/vendor/cds-maker-sdk.v2.d.ts): `true` when Dataverse named an `@odata.nextLink` (or a FetchXML page claimed `morerecords`), so
+// in scripts/vendor/cds-maker-sdk.d.ts): `true` when Dataverse named an `@odata.nextLink` (or a FetchXML page claimed `morerecords`), so
 // the array is not every matching row; `false` when the server said nothing more exists or the read paginated to the
 // end. Being non-enumerable, it does not survive a copy: `[...rows]`, `rows.slice()`, `Array.from(rows)`, `rows.filter()`
 // and `JSON.parse(JSON.stringify(rows))` all drop it. So it is read here, from the array the SDK returned, before any

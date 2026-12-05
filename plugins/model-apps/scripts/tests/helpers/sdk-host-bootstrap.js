@@ -1,6 +1,6 @@
 'use strict';
 // The documented minimal host bootstrap for the vendored v2 SDK core, and a hash check of the core before anything
-// evaluates it. Shared by the split test (scripts/tests/vendor-sdk-v2-split.test.js) and the engine's strict SDK check
+// evaluates it. Shared by the split test (scripts/tests/vendor-sdk-split.test.js) and the engine's strict SDK check
 // (engine/tests/strict-sdk.test.js), so both host the core the same way.
 
 const fs = require('node:fs');
@@ -9,7 +9,7 @@ const nodeCrypto = require('node:crypto');
 
 const VENDOR = path.resolve(__dirname, '..', '..', 'vendor');
 const CORE = path.join(VENDOR, 'cds-maker-sdk.v2.core.cjs');
-const PROVENANCE = path.join(VENDOR, 'PROVENANCE.v2.json');
+const PROVENANCE = path.join(VENDOR, 'cds-maker-sdk.provenance.json');
 
 // A scheduler the test owns, for the bootstrap's timers: no native timer is ever made, so nothing the SDK schedules fires
 // between a test's assertions or outlives the test. Handles are integers, as an embedded engine's bridge hands back; a fired or
@@ -82,14 +82,14 @@ function hostBootstrap({ scheduler = null } = {}) {
   };
 }
 
-// PROVENANCE.v2.json hashes each vendored file with CRLF folded to LF, so a Windows checkout (core.autocrlf) and a Linux
+// cds-maker-sdk.provenance.json hashes each vendored file with CRLF folded to LF, so a Windows checkout (core.autocrlf) and a Linux
 // one record the same value.
 function provenanceRecord(file) {
   const normalised = Buffer.from(fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'), 'utf8');
   return { sha256: nodeCrypto.createHash('sha256').update(normalised).digest('hex'), bytes: normalised.length };
 }
 
-// Read the core and refuse it unless it is byte-for-byte the file PROVENANCE.v2.json pins. Returns the text that was
+// Read the core and refuse it unless it is byte-for-byte the file cds-maker-sdk.provenance.json pins. Returns the text that was
 // hashed, so the caller evaluates exactly the bytes that were checked (not a second read of the file).
 // `core` and `provenance` are overridable only so a test can show a tampered copy is refused.
 function readVerifiedCore({ core = CORE, provenance = PROVENANCE } = {}) {
@@ -98,7 +98,7 @@ function readVerifiedCore({ core = CORE, provenance = PROVENANCE } = {}) {
   const bytes = Buffer.from(text, 'utf8');
   const actual = { sha256: nodeCrypto.createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length };
   if (!pinned || actual.sha256 !== pinned.sha256 || actual.bytes !== pinned.bytes) {
-    throw new Error(`the vendored SDK core does not match PROVENANCE.v2.json: pinned ${JSON.stringify(pinned)}, found ${JSON.stringify(actual)}`);
+    throw new Error(`the vendored SDK core does not match cds-maker-sdk.provenance.json: pinned ${JSON.stringify(pinned)}, found ${JSON.stringify(actual)}`);
   }
   return text;
 }

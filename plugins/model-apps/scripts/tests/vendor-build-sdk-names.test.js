@@ -147,23 +147,23 @@ test('build.js finds the checkout through --sdk or MAKER_SDK_ROOT, --sdk first, 
   assert.equal(none.status, 2);
   assert.match(none.stderr, /--sdk <path-to-sdk-repo>/);
   assert.match(none.stderr, /MAKER_SDK_ROOT=<path-to-sdk-repo>/);
-  assert.match(none.stderr, /--v2 --codes-table <file> --codes-catalog <dir>/, 'the usage names the one build there is');
+  assert.match(none.stderr, /--sdk <path-to-sdk-repo> --codes-table <file> --codes-catalog <dir>/, 'the usage names the one build there is');
 
   // An empty folder has no SDK entry: the refusal names the folder the variable gave, which shows the variable was read.
   const fromEnv = makeTempDir('vendor-build-env-');
-  const viaEnv = runBuild(['--v2'], { MAKER_SDK_ROOT: fromEnv });
+  const viaEnv = runBuild([], { MAKER_SDK_ROOT: fromEnv });
   assert.equal(viaEnv.status, 2);
   assert.ok(viaEnv.stderr.includes(`SDK entry not found: ${path.join(fromEnv, 'packages')}`), viaEnv.stderr);
 
   const fromFlag = makeTempDir('vendor-build-flag-');
-  const viaFlag = runBuild(['--sdk', fromFlag, '--v2'], { MAKER_SDK_ROOT: fromEnv });
+  const viaFlag = runBuild(['--sdk', fromFlag], { MAKER_SDK_ROOT: fromEnv });
   assert.equal(viaFlag.status, 2);
   assert.ok(viaFlag.stderr.includes(`SDK entry not found: ${path.join(fromFlag, 'packages')}`), viaFlag.stderr);
 });
 
 test('build.js refuses a checkout whose package has no scoped name before it bundles anything', () => {
   const root = checkout({ name: 'maker-sdk' }, { entries: true });
-  const run = runBuild(['--sdk', root, '--v2'], {});
+  const run = runBuild(['--sdk', root], {});
   assert.equal(run.status, 2, run.stderr);
   assert.ok(run.stderr.includes(path.join(root, ...SDK_FOLDER.split('/'), 'package.json')), run.stderr);
   assert.match(run.stderr, /scoped/);
@@ -171,20 +171,20 @@ test('build.js refuses a checkout whose package has no scoped name before it bun
 
 test('build.js refuses, before it bundles anything, a checkout where a stub rule matches two projects, and one with no project list', () => {
   const two = checkout({ name: '@contoso/maker-sdk' }, { entries: true, projects: ['@contoso/maker-sdk', '@contoso/any-telemetry-api', '@contoso/more-telemetry-api'] });
-  const run = runBuild(['--sdk', two, '--v2'], {});
+  const run = runBuild(['--sdk', two], {});
   assert.equal(run.status, 2, run.stderr);
   assert.match(run.stderr, /REFUSING: .*@contoso\/any-telemetry-api.*@contoso\/more-telemetry-api/);
   const none = checkout({ name: '@contoso/maker-sdk' }, { entries: true });
-  const bare = runBuild(['--sdk', none, '--v2'], {});
+  const bare = runBuild(['--sdk', none], {});
   assert.equal(bare.status, 2, bare.stderr);
   assert.ok(bare.stderr.includes(path.join(none, 'rush.json')), bare.stderr);
 });
 
-// build.js carried the banner of the single-file v1 bundle too; it builds only through build-v2.js now that bundle is not vendored,
-// so the one banner left is build-v2.js's (and build.js has none to check).
+// build.js carried the banner of the single-file v1 bundle too; it builds only through build-sdk.js now that bundle is not vendored,
+// so the one banner left is build-sdk.js's (and build.js has none to check).
 test('the banners the build writes into a bundle say what the file is, with no package name', () => {
   assert.equal(/Copyright \(C\) Microsoft Corporation/.test(fs.readFileSync(path.join(BUILD_DIR, 'build.js'), 'utf8')), false, 'build.js writes no bundle of its own');
-  for (const file of ['build-v2.js']) {
+  for (const file of ['build-sdk.js']) {
     const text = fs.readFileSync(path.join(BUILD_DIR, file), 'utf8');
     const banners = [...text.matchAll(/\/\*!\r?\n \* Copyright \(C\) Microsoft Corporation\. All rights reserved\.\r?\n \* (.*)\r?\n \* (.*)\r?\n \*\//g)];
     assert.equal(banners.length, 1, `${file} has one banner`);

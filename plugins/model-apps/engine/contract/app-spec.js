@@ -48,7 +48,7 @@ const PAGE_MODEL_RE = /^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,99}$/;
 // The validator below holds a page to it, and the download holds what it writes to the same rule, so a download never writes a spec this refuses. Re-exported here for the callers that take them from the spec module.
 
 // Security-authoring enums (personas[]). These mirror the vendored SDK's security surface
-// (`AccessLevel` and its neighbours in scripts/vendor/cds-maker-sdk.v2.d.ts) EXACTLY — the app-spec validator is a lint-time echo of the
+// (`AccessLevel` and its neighbours in scripts/vendor/cds-maker-sdk.d.ts) EXACTLY — the app-spec validator is a lint-time echo of the
 // SDK's own guards so an author sees a bad access/scope at author time instead of only on apply.
 //   AccessLevel  -> Dataverse PrivilegeType (read->Read, appendTo->AppendTo, …)
 //   PrivilegeScope depth, least->most permissive (user->Basic … organization->Global)
@@ -640,7 +640,7 @@ const { VALIDATION_PROFILES } = require('./app-spec-data.js');
 const DIRECT_ENTRY_BEHAVIORS = ['selector', 'emptyState'];
 
 // Per-column grid data visualization (PREVIEW). MIRRORS the vendored SDK's `ColumnVisualizationType`
-// (scripts/vendor/cds-maker-sdk.v2.d.ts) exactly — widening here without widening there produces a mid-build throw.
+// (scripts/vendor/cds-maker-sdk.d.ts) exactly — widening here without widening there produces a mid-build throw.
 //
 // Semantics are per COLUMN, not per view: the platform renders the graphic in EVERY grid and view
 // that shows the column, which is why this lives on `entities[].columns[]` rather than on `views[]`.
@@ -654,7 +654,7 @@ const DIRECT_ENTRY_BEHAVIORS = ['selector', 'emptyState'];
 const COLUMN_VISUALIZATIONS = ['None', 'RadialDial', 'LineChart', 'HeatMap', 'StarRating'];
 
 // Whole Number display Format (AB#6648522). MIRRORS the vendored SDK's `integerFormat` union
-// (scripts/vendor/cds-maker-sdk.v2.d.ts) exactly, same reasoning as COLUMN_VISUALIZATIONS above — widening one without
+// (scripts/vendor/cds-maker-sdk.d.ts) exactly, same reasoning as COLUMN_VISUALIZATIONS above — widening one without
 // the other produces a mid-build InvalidArgumentError instead of a spec-gate rejection.
 //
 // 'None' is the platform default (plain integer). It is accepted here, same as visualization's

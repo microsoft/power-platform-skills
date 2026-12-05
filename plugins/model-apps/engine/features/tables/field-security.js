@@ -2,7 +2,7 @@
 // Column (field) security: the `isSecured` of a column the table already has, and the field security profiles a spec declares —
 // each profile's column permissions and the users and teams it is given to.
 //
-// What the SDK does and this module relies on (the shipped SDK, scripts/vendor/cds-maker-sdk.v2.d.ts):
+// What the SDK does and this module relies on (the shipped SDK, scripts/vendor/cds-maker-sdk.d.ts):
 //   - createColumn / createColumns send `IsSecured: true` only for `isSecured: true`; createTable REFUSES a secured inline column
 //     (the platform answers an opaque 400 for it), which is why the build never secures a column inside a table's create.
 //   - updateColumn sends `IsSecured` only when asked; `isSecured: false` first reads which profiles hold a permission on the column

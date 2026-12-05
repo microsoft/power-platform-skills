@@ -8,7 +8,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-require('../vendor/cds-maker-sdk.v2.node.cjs');
+require('../vendor/cds-maker-sdk.node.cjs');
 const V2 = require('../vendor/cds-maker-sdk.v2.core.cjs');
 const { createPushResultAdapter } = require('../../engine/transport/push-result.js');
 const { ConnectionError } = require('../host/maker-sdk.js');

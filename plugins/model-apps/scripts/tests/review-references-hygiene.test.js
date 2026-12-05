@@ -1136,7 +1136,7 @@ test('plugins/model-apps and evals/model-apps carry no internal review reference
   );
 });
 
-// The SDK ships here as a bundle and its type declarations (scripts/vendor/cds-maker-sdk.v2.d.ts), not as its sources or its
+// The SDK ships here as a bundle and its type declarations (scripts/vendor/cds-maker-sdk.d.ts), not as its sources or its
 // hosting notes. A comment in the engine — this plugin's and the copy PCF carries — that points at an SDK source file
 // ("types/schema.ts") or its HOSTING.md sends a reader to a file no one outside can open; it names the declared symbol, the
 // shipped bundle, or the local test that pins the behaviour instead.

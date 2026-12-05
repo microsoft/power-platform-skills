@@ -14,7 +14,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-require('../vendor/cds-maker-sdk.v2.node.cjs');
+require('../vendor/cds-maker-sdk.node.cjs');
 const V2 = require('../vendor/cds-maker-sdk.v2.core.cjs');
 const { WorkspaceManifestNotRecordedError: _typedOnly, ...LEGACY } = V2;
 const { createPushResultAdapter, answersTypedOutcomes, BY_VALUE_CODES } = require('../../engine/transport/push-result.js');
@@ -173,7 +173,7 @@ function declaredPairs(types) {
 
 test('every outcome × recording pair the vendored SDK declares has a row here, and no row is for a pair it does not declare', () => {
   const covered = new Set(CASES.map((c) => `${c.result.outcome}/${(c.result.local && c.result.local.kind) || 'none'}`));
-  const types = fs.readFileSync(path.join(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.d.ts'), 'utf8');
+  const types = fs.readFileSync(path.join(__dirname, '..', 'vendor', 'cds-maker-sdk.d.ts'), 'utf8');
   const { pairs, kinds } = declaredPairs(types);
   assert.deepEqual(kinds.sort(), ['notAttempted', 'notRecorded', 'recorded']);
   assert.deepEqual([...covered].sort(), [...pairs].sort(), 'the declared outcome × recording pairs are exactly the ones given a row');
@@ -184,7 +184,7 @@ test('every outcome × recording pair the vendored SDK declares has a row here, 
 
 test('the typed mode is the vendored SDK\u2019s: detected from the bundle\u2019s exports, and agreeing with its declarations', () => {
   assert.equal(answersTypedOutcomes(V2), true);
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.d.ts'), 'utf8'), /readonly outcome: 'saved'/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'vendor', 'cds-maker-sdk.d.ts'), 'utf8'), /readonly outcome: 'saved'/);
   assert.equal(createPushResultAdapter(V2).typed, true);
   assert.equal(answersTypedOutcomes(LEGACY), false, 'a bundle without the typed exports (2.28.0\u2019s) answers the legacy shape');
 });

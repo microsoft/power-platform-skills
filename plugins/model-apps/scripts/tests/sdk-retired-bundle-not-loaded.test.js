@@ -1,5 +1,5 @@
 'use strict'; // @test area=hosts layer=unit kind=guard
-// The plugins run on the v2 SDK (vendor/cds-maker-sdk.v2.core.cjs; model-apps also its Node adapters, cds-maker-sdk.v2.node.cjs): model-apps through the compatibility entry
+// The plugins run on the v2 SDK (vendor/cds-maker-sdk.v2.core.cjs; model-apps also its Node adapters, cds-maker-sdk.node.cjs): model-apps through the compatibility entry
 // (host/sdk-bundle.js → engine/transport/sdk-facade.js), pcf on the bundle's native families (pcf lib/pcf-dataverse.js).
 // The v1 bundle is no longer vendored (its trail and the workspace it left are recorded as test fixtures), and nothing that ships
 // may name it — a copy put back beside the v2 files would load: two bundles in one process have two sets of error classes, so an
@@ -53,7 +53,7 @@ test('no shipped module of model-apps or pcf names the v1 SDK bundle in code', (
 });
 
 test('loading every shipped library module and making each plugin\'s SDK loads the v2 bundle and never the v1 bundle', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sdk-v1-not-loaded-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sdk-retired-bundle-not-loaded-'));
   try {
     // In a child process, so this test's own requires (and other tests') cannot hide or add a bundle. Only library modules are
     // loaded — a file with no exports is a CLI (telemetry-config.js, emit-dispatcher.js) whose top level runs it — and an exit
@@ -96,7 +96,7 @@ test('loading every shipped library module and making each plugin\'s SDK loads t
     assert.deepEqual(seen.failed, [], 'every library module loads on its own');
     assert.ok(seen.loaded > 300, `the walk loaded the library modules (${seen.loaded})`);
     assert.deepEqual(seen.made, ['function', 'function'], 'both plugins made their SDK');
-    assert.deepEqual(seen.bundles, ['model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs', 'model-apps/scripts/vendor/cds-maker-sdk.v2.node.cjs', 'pcf/scripts/vendor/cds-maker-sdk.v2.core.cjs']);
+    assert.deepEqual(seen.bundles, ['model-apps/scripts/vendor/cds-maker-sdk.node.cjs', 'model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs', 'pcf/scripts/vendor/cds-maker-sdk.v2.core.cjs']);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }

@@ -21,7 +21,7 @@ function identityVectors(vendoredCompiler, retiredCompilerRecord, ENV) {
   const H = (c) => c.repeat(64);
   const files = (over) => ({
     'typescript/PROVENANCE.json': { version: '5.8.3', minified: { sha256: H('b') } },
-    'PROVENANCE.v2.json': { files: { 'cds-maker-sdk.v2.core.cjs': { sha256: H('c') }, 'cds-maker-sdk.v2.node.cjs': { sha256: H('d') } } },
+    'cds-maker-sdk.provenance.json': { files: { 'cds-maker-sdk.v2.core.cjs': { sha256: H('c') }, 'cds-maker-sdk.node.cjs': { sha256: H('d') } } },
     ...over,
   });
   const out = [];
@@ -39,7 +39,7 @@ function identityVectors(vendoredCompiler, retiredCompilerRecord, ENV) {
   };
   const request = { operation: 'update', environment: ENV, args: { source: 'export default function Page() { return null; }\n' } };
   run('bundled', {}, (c) => [c.bundledCompilerIdentity(), c.bundledCompilerIdentity() === c.bundledCompilerIdentity()]);
-  run('bundled, no adapter hash', { 'PROVENANCE.v2.json': { files: { 'cds-maker-sdk.v2.core.cjs': { sha256: H('c') } } } }, (c) => c.bundledCompilerIdentity());
+  run('bundled, no adapter hash', { 'cds-maker-sdk.provenance.json': { files: { 'cds-maker-sdk.v2.core.cjs': { sha256: H('c') } } } }, (c) => c.bundledCompilerIdentity());
   run('bundled, no compiler hash', { 'typescript/PROVENANCE.json': { version: '5.8.3' } }, (c) => c.bundledCompilerIdentity());
   run('retired, other request', {}, (c) => [c.boundByRetiredSdk({ requestSha256: H('0') }, request), c.boundByRetiredSdk({ requestSha256: H('0') }, request)]);
   run('retired, bad request', {}, (c) => c.boundByRetiredSdk({ requestSha256: H('0') }, { operation: 'nonsense' }));
@@ -51,11 +51,16 @@ function identityVectors(vendoredCompiler, retiredCompilerRecord, ENV) {
 // Taken from scripts/host/genpage-compiler-identity.js before the split (`node -e` over identityVectors), and kept as it was taken. Since
 // then the retired v1 bundle's provenance is no longer committed: its hash is a literal of the engine, so nothing reads
 // 'PROVENANCE.json' any more, and the case of that file missing cannot arise. GOLDEN is the recording with exactly that taken out:
-// the read dropped from every case, and the one case retired. Every other answer and read is compared as recorded.
+// the read dropped from every case, and the one case retired. The SDK's provenance file has also been renamed since (it was
+// 'PROVENANCE.v2.json'; the file's content is unchanged but for the names of the files it lists), so a recorded read of it is
+// compared under its current name. Every other answer and read is compared as recorded.
 const RECORDED = require('./fixtures/compiler-identity-goldens.json');
 const RETIRED_CASES = ['retired, no v1 provenance'];
+const RENAMED_READS = { 'PROVENANCE.v2.json': 'cds-maker-sdk.provenance.json' };
 const GOLDEN = RECORDED.filter((entry) => !RETIRED_CASES.includes(entry.label))
-  .map((entry) => (entry.reads ? { ...entry, reads: entry.reads.filter((file) => file !== 'PROVENANCE.json') } : entry));
+  .map((entry) => (entry.reads
+    ? { ...entry, reads: entry.reads.filter((file) => file !== 'PROVENANCE.json').map((file) => RENAMED_READS[file] || file) }
+    : entry));
 // The retired v1 bundle's sha256 as its provenance recorded it (SDK commit 0eef55f8c2d0) — what a turn bound under it names.
 const RETIRED_V1_SHA256 = '3c1a945c4fab39f794a14ca4a6331c045ceda8dcf2eb733ff1de9fe9e5b6da22';
 

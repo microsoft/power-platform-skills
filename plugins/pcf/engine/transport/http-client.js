@@ -1076,10 +1076,10 @@ function createHttpClient(orgUrl, deps, options) {
     // response breaks that — the SDK rejects a non-string response body with a ConnectionError.
     // The boundary-bearing Content-Type comes from `options.headers` (call() only defaults a JSON
     // Content-Type when the caller supplied none), so it passes through untouched.
-    // Contract: HttpClient.postRaw in scripts/vendor/cds-maker-sdk.v2.d.ts. Without this method the SDK refuses
+    // Contract: HttpClient.postRaw in scripts/vendor/cds-maker-sdk.d.ts. Without this method the SDK refuses
     // to delete an app that owns a sitemap (APP_DELETE_NOT_ATOMIC) rather than strand a row.
     postRaw: (url, body, options) => call('POST', url, body, options, { rawBody: true }),
-    // A PATCH whose body is a file's bytes, verbatim (HttpClient.patchRaw, cds-maker-sdk.v2.d.ts): a File column's
+    // A PATCH whose body is a file's bytes, verbatim (HttpClient.patchRaw, cds-maker-sdk.d.ts): a File column's
     // content is not JSON and never rides in a JSON body. The SDK writes a page's rows in one `$batch` when every body is
     // exactly UTF-8, and through this otherwise (a page that carries an image); without it the SDK refuses such a write
     // rather than save a page whose content never uploaded. The caller's Content-Type passes through; Content-Length is

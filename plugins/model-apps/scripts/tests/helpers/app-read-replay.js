@@ -203,7 +203,7 @@ let nodeCore = null;
 function runInNode(answering, app, { diagnostics, ports: portsOf = null, onWarning, input = {} } = {}) {
   if (!nodeCore) {
     // The Node adapters first: they install the headless `window` the core needs when it loads.
-    require('../../vendor/cds-maker-sdk.v2.node.cjs');
+    require('../../vendor/cds-maker-sdk.node.cjs');
     nodeCore = require('../../vendor/cds-maker-sdk.v2.core.cjs');
   }
   const { createEngine } = require('../../../engine/index.js');

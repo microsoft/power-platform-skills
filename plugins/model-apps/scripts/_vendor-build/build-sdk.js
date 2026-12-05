@@ -1,15 +1,15 @@
-/* The v2 half of the vendor build (build.js --v2): one SDK commit becomes three committed files.
+/* The vendor build's SDK half (build.js): one SDK commit becomes three committed files.
  *
  *   ../vendor/cds-maker-sdk.v2.core.cjs   the HOSTED core: exactly the graph the SDK's own `npm run hosting` evaluates
  *                                         (its hosted bundle entry — the root entry's values and the `./dataverse` exports
  *                                         — with browser export conditions and the package redirects the SDK's hosting guide lists).
  *                                         CommonJS so `require` loads it, but it requires NOTHING: no Node built-in, no
  *                                         package. The same file is meant for the CLI skill, PCF and a hosted service.
- *   ../vendor/cds-maker-sdk.v2.node.cjs   the Node adapters: the package's `./node` entry (the file-system workspace store
+ *   ../vendor/cds-maker-sdk.node.cjs      the Node adapters: the package's `./node` entry (the file-system workspace store
  *                                         and `loadNodeTypeScript`). Every class it shares with the core (SdkError and its
  *                                         subclasses) is `require`d from the core file, so there is one runtime identity and
  *                                         `instanceof` holds across the two files; no core module is copied into it.
- *   ../vendor/cds-maker-sdk.v2.d.ts       one self-contained, comment-free declaration file for both (build-dts.js).
+ *   ../vendor/cds-maker-sdk.d.ts          one self-contained, comment-free declaration file for both (build-dts.js).
  * and, OUTSIDE the installed plugin (CODES_TABLE), the SDK's error-code table at the same commit, read from its source
  * (sdk-codes.js): what the engine's pinned safe codes and the bundle's own table and `toSafeError` are tested against. Nothing
  * the plugin runs reads it, so it is kept out of the folder every marketplace install copies.
@@ -26,10 +26,12 @@ const fs = require('node:fs');
 const { builtinModules } = require('node:module');
 
 const VENDOR = path.resolve(__dirname, '../vendor');
+// The core keeps the name it was vendored under: the committed adapters `require` it by that name (twice, inside their bytes), so
+// it changes only when a re-vendor rebuilds the adapters, and the rebuild must name it the same for --check to reproduce them.
 const CORE_FILE = 'cds-maker-sdk.v2.core.cjs';
-const NODE_FILE = 'cds-maker-sdk.v2.node.cjs';
+const NODE_FILE = 'cds-maker-sdk.node.cjs';
 // The repository's model-apps evaluation tree, beside the plugin rather than in it: a test input, not something an install needs.
-const CODES_TABLE = path.resolve(__dirname, '..', '..', '..', '..', 'evals', 'model-apps', 'sdk', 'cds-maker-sdk.v2.codes.json');
+const CODES_TABLE = path.resolve(__dirname, '..', '..', '..', '..', 'evals', 'model-apps', 'sdk', 'cds-maker-sdk.codes.json');
 const DTS_NAME = path.basename(require('./build-dts.js').DTS_FILE);
 const { enumerateSdkCodes, pinnedProjection, pinDifferences, codeTableDifferences } = require('./sdk-codes.js');
 const { hostedRedirectFilter } = require('./sdk-package.js');
@@ -178,7 +180,7 @@ function reportWarnings(label, warnings) {
 // rollup and rollup-plugin-dts do not export their package.json, so read it from the install directly.
 const pkgVersion = (name) => JSON.parse(fs.readFileSync(path.join(__dirname, 'node_modules', name, 'package.json'), 'utf8')).version;
 
-async function buildV2({ esbuild, sdkRoot, depsDir, fromSrc, stubPlugin, workspaceSourcePlugin, nostub, sdkPackage, adapterPrivateCopies = [], outDir = VENDOR }) {
+async function buildSdk({ esbuild, sdkRoot, depsDir, fromSrc, stubPlugin, workspaceSourcePlugin, nostub, sdkPackage, adapterPrivateCopies = [], outDir = VENDOR }) {
   const pkgDir = sdkPackage.dir;
   const srcDir = path.join(pkgDir, fromSrc ? 'src' : 'lib');
   const ext = fromSrc ? '.ts' : '.js';
@@ -235,7 +237,7 @@ async function buildV2({ esbuild, sdkRoot, depsDir, fromSrc, stubPlugin, workspa
   return { coreFile: path.join(outDir, CORE_FILE), nodeFile: path.join(outDir, NODE_FILE), coreMeta: core.metafile, nodeMeta: node.metafile };
 }
 
-// Hash the LF-normalised bytes, as build.js does for v1, so the recorded value is the same on every platform.
+// Hash the LF-normalised bytes, so the recorded value is the same on every platform.
 function fileRecord(file) {
   return textRecord(fs.readFileSync(file, 'utf8'));
 }
@@ -255,7 +257,7 @@ function bodyRecord(text) {
  * Every way a rebuild differs from what is committed, one line each: the commit, each file (and whether it is the same past its banner),
  * then each code-table difference (sdk-codes.js codeTableDifferences). Empty when the rebuild reproduces the committed files.
  * @param {{ provenance: { commit: string, files: object }, bodies: object, codes: object, onDisk?: object }} recorded the committed
- *   PROVENANCE.v2.json, the bodyRecord of each committed file, the committed code table, and (optional) the fileRecord of each committed
+ *   cds-maker-sdk.provenance.json, the bodyRecord of each committed file, the committed code table, and (optional) the fileRecord of each committed
  *   file, held to its PROVENANCE record: a vendored file edited without a rebuild is a difference even when the rebuild matches the record
  * @param {{ provenance: object, bodies: object, codes: object }} built the same three for the rebuild
  */
@@ -269,7 +271,7 @@ function checkDifferences(recorded, built) {
     for (const name of Object.keys(a).sort()) {
       const disk = recorded.onDisk[name];
       if (!disk || disk.sha256 !== a[name].sha256 || disk.bytes !== a[name].bytes) {
-        out.push(`${name}: the committed file is ${show(disk)}, PROVENANCE.v2.json records ${show(a[name])}`);
+        out.push(`${name}: the committed file is ${show(disk)}, cds-maker-sdk.provenance.json records ${show(a[name])}`);
       }
     }
   }
@@ -287,7 +289,7 @@ const bodiesOf = (dir, names) => Object.fromEntries(names.filter((n) => fs.exist
   .map((n) => [n, bodyRecord(fs.readFileSync(path.join(dir, n), 'utf8'))]));
 
 /**
- * Builds the three files, their PROVENANCE.v2.json and the code table. By default into vendor/ and CODES_TABLE; with `outDir`, all of
+ * Builds the three files, their cds-maker-sdk.provenance.json and the code table. By default into vendor/ and CODES_TABLE; with `outDir`, all of
  * them into that folder instead (`codesFile` beside them), and nothing in the repository changes. With `check`, the result is then
  * compared with the committed files (checkDifferences) and returned as `differences`.
  */
@@ -296,7 +298,7 @@ async function run(options) {
   // Read before anything is written: a commit whose table and catalog disagree refuses with the vendored files untouched.
   const codeList = enumerateCodes(options.codesTable, options.codesCatalog);
   fs.mkdirSync(outDir, { recursive: true });
-  const built = await buildV2({ ...options, outDir });
+  const built = await buildSdk({ ...options, outDir });
   const dtsFile = await require('./build-dts.js').buildDts({
     sdkRoot: options.sdkRoot, depsDir: options.depsDir, sdkName: options.sdkPackage.name, outFile: path.join(outDir, DTS_NAME),
   });
@@ -323,7 +325,7 @@ async function run(options) {
   if (!check) return { differences: null };
   const names = Object.keys(files);
   const differences = checkDifferences({
-    provenance: JSON.parse(fs.readFileSync(path.join(VENDOR, 'PROVENANCE.v2.json'), 'utf8')),
+    provenance: JSON.parse(fs.readFileSync(path.join(VENDOR, 'cds-maker-sdk.provenance.json'), 'utf8')),
     bodies: bodiesOf(VENDOR, names),
     codes: JSON.parse(fs.readFileSync(CODES_TABLE, 'utf8')),
     onDisk: Object.fromEntries(names.filter((n) => fs.existsSync(path.join(VENDOR, n))).map((n) => [n, fileRecord(path.join(VENDOR, n))])),
@@ -338,7 +340,7 @@ async function run(options) {
 // and its catalog sit in the checkout is the caller's to say (build.js --codes-table, --codes-catalog).
 function enumerateCodes(tableFile, catalogDir) {
   if (!tableFile || !catalogDir) {
-    throw new Error('--v2 needs --codes-table <the SDK\'s generated safe-error table .ts> and --codes-catalog <its error catalog folder>, so the code table is rebuilt with the bundle');
+    throw new Error('the build needs --codes-table <the SDK\'s generated safe-error table .ts> and --codes-catalog <its error catalog folder>, so the code table is rebuilt with the bundle');
   }
   const { codes, findings } = enumerateSdkCodes({ tableFile, catalogDir, ts: require('typescript') });
   if (findings.length) {
@@ -361,4 +363,4 @@ function reportPinDifferences(codes) {
   for (const d of diffs) console.log(`    ${d}`);
 }
 
-module.exports = { run, buildV2, moduleLoads, isBuiltin, checkDifferences, bodyRecord, CORE_FILE, NODE_FILE, CODES_TABLE, codeListText };
+module.exports = { run, buildSdk, moduleLoads, isBuiltin, checkDifferences, bodyRecord, CORE_FILE, NODE_FILE, CODES_TABLE, codeListText };

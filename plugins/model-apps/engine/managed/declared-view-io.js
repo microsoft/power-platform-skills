@@ -39,7 +39,7 @@ const VIEW_COMPONENT = 26;
 const SETTLED = new Set(['confirmed', 'not-needed']);
 const lc = (v) => String(v == null ? '' : v).toLowerCase();
 const isNotFound = (err) => !!err && (err.statusCode === 404 || err.status === 404);
-// The keys of the SDK's typed view (its ViewArtifact, scripts/vendor/cds-maker-sdk.v2.d.ts) the inverse reads. A key outside these is something the typed layer shows that a
+// The keys of the SDK's typed view (its ViewArtifact, scripts/vendor/cds-maker-sdk.d.ts) the inverse reads. A key outside these is something the typed layer shows that a
 // declaration cannot say, so the view is not inverted.
 const COLUMN_KEYS = new Set(['name', 'width', 'order', 'relatedEntity', 'sourceAttribute']);
 const CONDITION_KEYS = new Set(['attribute', 'operator', 'value', 'entityname']);
@@ -133,7 +133,7 @@ function bagIssue(view) {
 }
 
 /**
- * The declaration that rebuilds `view` (a typed view the SDK read, its ViewArtifact, scripts/vendor/cds-maker-sdk.v2.d.ts) under the store key `key`, or { unsupported: why }.
+ * The declaration that rebuilds `view` (a typed view the SDK read, its ViewArtifact, scripts/vendor/cds-maker-sdk.d.ts) under the store key `key`, or { unsupported: why }.
  * Pure: it reads only `view`. See the header for the shape and what is refused. Whether the declaration REALLY rebuilds the view is
  * not decided here: restoreManagedViews compiles it back and asks the planner.
  */

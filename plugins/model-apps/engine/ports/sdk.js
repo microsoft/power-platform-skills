@@ -4,7 +4,7 @@
 //
 // { core, attestation: { sha256, byteLength } } — `core` is the evaluated module (an object, or a function with properties);
 // `sha256` is the hash of the bytes evaluated and `byteLength` their length. What `core` must offer is the SDK's own contract
-// (scripts/vendor/cds-maker-sdk.v2.d.ts), checked where it is used, not here.
+// (scripts/vendor/cds-maker-sdk.d.ts), checked where it is used, not here.
 //
 // THE REALM RULE. What this port hands the engine is one of two things: (a) an SDK that runs in the engine's own realm (the host
 // evaluates the SDK bundle in the same realm as the engine bundle), or (b) results that the HOST's sdk adapter has marshalled into
