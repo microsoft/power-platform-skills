@@ -2187,6 +2187,116 @@
     "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/accounts: refused at https://contoso.crm.dynamics.com/api/data/v9.0/accounts"
    },
    "synchronous": false
+  },
+  "get, an empty options object": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts",
+     "optionKeys": [],
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": null,
+   "error": null,
+   "synchronous": false
+  },
+  "get metadata, an empty options object": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": [
+      [
+       "Consistency",
+       "Strong"
+      ]
+     ],
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": null,
+   "error": null,
+   "synchronous": false
+  },
+  "post, an empty options object": {
+   "trail": [
+    {
+     "verb": "post",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": [
+      [
+       "MSCRM.SolutionUniqueName",
+       "ContosoCore"
+      ]
+     ],
+     "body": "015abd7f5cc57a2d",
+     "facet": null
+    }
+   ],
+   "events": null,
+   "error": null,
+   "synchronous": false
+  },
+  "post, an empty options object, solution-less": {
+   "trail": [
+    {
+     "verb": "post",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts",
+     "optionKeys": [],
+     "headers": null,
+     "body": "015abd7f5cc57a2d",
+     "facet": null
+    }
+   ],
+   "events": null,
+   "error": null,
+   "synchronous": false
+  },
+  "patch, headers undefined, solution-less": {
+   "trail": [
+    {
+     "verb": "patch",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts(1)",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": null,
+     "body": "015abd7f5cc57a2d",
+     "facet": null
+    }
+   ],
+   "events": null,
+   "error": null,
+   "synchronous": false
+  },
+  "delete, an empty options object, solution-less, gated": {
+   "trail": [
+    {
+     "verb": "delete",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/accounts(1)",
+     "optionKeys": [],
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": [
+    "open delete",
+    "send",
+    "close"
+   ],
+   "error": null,
+   "synchronous": false
   }
  },
  "apiUrl": [

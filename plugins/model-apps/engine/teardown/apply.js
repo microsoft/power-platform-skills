@@ -69,6 +69,7 @@
 // itself (engine/compat/push-result.js guardedDeletesOf), which only the engine root composes, so the binding reads it and hands the
 // answer in, as engine/native-views.js does with its `sdkFacts.guardedDeletes`.
 
+const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { serviceCodeOf, answeredErrorOf } = require('../transport/retry-policy.js');
 const { FOREIGN_BAR_REASON } = require('../features/commands/bar-scope.js');
 const { guardedDeleteStep, guardedListing, guardedRoleListing, settleRoleRows, readRoleInventory, roleUseOf, refusalParts, keptRowsError, resolveUnprovenError, stepFailedError, stoppedLabel } = require('./delete-outcomes.js');
@@ -222,15 +223,15 @@ const DEPENDENT_COMPONENT_LABELS = { 1: 'table', 2: 'column', 10: 'relationship'
 // already being reported, so any problem here returns null and the caller rethrows the platform's
 // original error unchanged. A diagnostic must never replace a real error with a worse one.
 async function describeBlockingDependencies(sdk, schemaName) {
-  const raw = sdk && sdk.dataverse;
-  if (!raw || typeof raw.get !== 'function') return null;
+  const client = requestClientOf(sdk);
+  if (!client || typeof client.get !== 'function') return null;
   try {
     const lit = String(schemaName).replace(/'/g, "''");
-    const rel = await raw.get(`/RelationshipDefinitions?$select=MetadataId&$filter=SchemaName eq '${lit}'`);
+    const rel = await client.get(`/RelationshipDefinitions?$select=MetadataId&$filter=SchemaName eq '${lit}'`);
     const metadataId = rel && rel.body && Array.isArray(rel.body.value) && rel.body.value[0] && rel.body.value[0].MetadataId;
     if (!metadataId) return null;
     // ComponentType 10 = EntityRelationship, matching the component named in the platform's message.
-    const deps = await raw.get(`/RetrieveDependenciesForDelete(ObjectId=${metadataId},ComponentType=10)`);
+    const deps = await client.get(`/RetrieveDependenciesForDelete(ObjectId=${metadataId},ComponentType=10)`);
     const rows = (deps && deps.body && Array.isArray(deps.body.value)) ? deps.body.value : [];
     const parts = [];
     for (const r of rows) {
@@ -243,7 +244,7 @@ async function describeBlockingDependencies(sdk, schemaName) {
       let name = null;
       if (type === 60) {
         try {
-          const f = await raw.get(`/systemforms(${id})?$select=name`);
+          const f = await client.get(`/systemforms(${id})?$select=name`);
           name = (f && f.body && f.body.name) || null;
         } catch { /* a name is a nicety — fall back to the id */ }
       }
@@ -464,7 +465,7 @@ function createTeardownApply(ports) {
           if (dangling) {
             let outcome;
             try {
-              outcome = await deleteAppWithoutSitemap(sdk.dataverse, { appId: item.id, appName: item.name, sitemapId: dangling.sitemapId, refused: err });
+              outcome = await deleteAppWithoutSitemap(requestClientOf(sdk), { appId: item.id, appName: item.name, sitemapId: dangling.sitemapId, refused: err });
             } catch (refusedHere) {
               throw failClosed(refusedHere);
             }
@@ -542,7 +543,7 @@ function createTeardownApply(ports) {
       // a read that fails answers "not proven": "cannot prove it is gone" must not license consuming a record that stands for a page that may still exist.
       async confirmAbsent(sdk, item) {
         try {
-          const found = await savedPageRows(sdk.dataverse, [item.id], { label: 'the generative page' });
+          const found = await savedPageRows(requestClientOf(sdk), [item.id], { label: 'the generative page' });
           return !found.has(String(item.id).toLowerCase());
         } catch {
           return false;
@@ -1284,7 +1285,7 @@ function createTeardownApply(ports) {
     }
 
     if (!apply) {
-      const formBlockers = await dryRunFormBlockers(plan, pageResolutions, (ids) => guard.effect('read', () => pageDeletionReferences(sdk.dataverse, ids)));
+      const formBlockers = await dryRunFormBlockers(plan, pageResolutions, (ids) => guard.effect('read', () => pageDeletionReferences(requestClientOf(sdk), ids)));
       const { labels, errors } = previewLines(plan, pageResolutions, formBlockers, emit);
       return { ok: errors.length === 0, dryRun: true, plan: labels, ...(errors.length ? { errors } : {}) };
     }
@@ -1312,7 +1313,7 @@ function createTeardownApply(ports) {
         const items = Array.isArray(resolved) ? resolved : (resolved && resolved.items) || [];
         // A page a form still embeds is refused here, before the app (and with it the navigation proof) is deleted and before any
         // record is written: one shared scan of every form in both layers (see the genpage handler). A refusal keeps everything.
-        if (items.length) await guard.effect('read', () => assertPageDeletionSafe(sdk.dataverse, items.map((item) => item.id)));
+        if (items.length) await guard.effect('read', () => assertPageDeletionSafe(requestClientOf(sdk), items.map((item) => item.id)));
         if (items.length) guard.effect('evidence', () => recordPageTeardown(opts.workspaceDir, step.target.appUnique, items, opts.env));
       } catch (e) {
         if (!guard.stopped && guard.isGuarded('genpage')) guard.raise(stepFailedError(step, e));
@@ -1372,7 +1373,7 @@ function createTeardownApply(ports) {
         if (tablesGone.has(d.entity)) {
           try {
             // Both layers of the row, each answered 404 with the missing-row code (engine/managed/systemform-published.js); any other answer, or a read that cannot be made, proves nothing.
-            removed = (await guard.effect('read', () => readSystemFormRootPresence(sdk.dataverse, d.id))) === 'absent'; // nothing is read after a stop: proves nothing
+            removed = (await guard.effect('read', () => readSystemFormRootPresence(requestClientOf(sdk), d.id))) === 'absent'; // nothing is read after a stop: proves nothing
           } catch {
             removed = false;
           }

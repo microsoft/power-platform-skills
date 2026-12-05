@@ -8,6 +8,7 @@
 // The page-ownership records are the caller's: `readers.ownership()` answers { created, teardown } and `readers.pendingCreations()` a Map of
 // key -> pending entries (scripts/host/page-ownership-records.js says what each record is), each at once or as a promise. The command line reads them
 // from the disk at once; the engine reads them through a read-only records view (features/pages/ownership-records.js).
+const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { errMsg } = require('../support/err-msg.js');
 const { isThenable } = require('../support/thenable.js');
 const { odataLit } = require('../contract/odata.js');
@@ -89,9 +90,9 @@ async function resolvePageCandidates(sdk, target, readers) {
   // build's own listing and apps.js read, so the three agree on which pages there are (savedPageRows says how).
   let byId;
   try {
-    if (!sdk.dataverse || typeof sdk.dataverse.get !== 'function') throw new Error('the pages cannot be read in their saved layer: no Dataverse client');
+    if (!requestClientOf(sdk) || typeof requestClientOf(sdk).get !== 'function') throw new Error('the pages cannot be read in their saved layer: no Dataverse client');
     // Read the row name, not the editable name carried by the manifest. A page with a pending edit is answered in both layers: its current one is the authored row.
-    const found = await savedPageRows(sdk.dataverse, lookups.map((a) => a.id), { label: 'the generative pages' });
+    const found = await savedPageRows(requestClientOf(sdk), lookups.map((a) => a.id), { label: 'the generative pages' });
     byId = new Map([...found].map(([id, pageRows]) => [id, currentLayerRow(pageRows)]));
   } catch (err) {
     // Same as the manifest read above: not being able to look deletes nothing and fails the step,

@@ -21,6 +21,7 @@
 const { readRelationshipsOf } = require('../features/tables/relationship-metadata.js');
 const { missingTableOf } = require('../features/app/genpage-sdk.js');
 const { takePorts } = require('../support/required-ports.js');
+const { ownRequestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 // The attribute types that are lookups (AttributeTypeCode names, as the SDK projects them).
 // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/attributetypecode
@@ -153,7 +154,10 @@ function clientOf(dataverse) {
  */
 async function readLookupMetadata(sdk, tables) {
   const { fetchEntityMetadata, dataverse } = takePorts(WHERE, sdk, { fetchEntityMetadata: null, dataverse: [] });
-  const client = clientOf(dataverse);
+  // The client the reads are sent through: the SDK's own request call when the SDK holds its own request port (every facade and view
+  // the compat factory makes), read as own data after the ports above were taken, so their check, order and refusal are what they
+  // were; else the `dataverse` client taken above (a hosted or stand-in SDK).
+  const client = clientOf(ownRequestClientOf(sdk) || dataverse);
   if (!Array.isArray(tables) || !tables.length) throw lookupError('LOOKUP_TABLES_REQUIRED', 'name at least one table');
   const cache = new Map();
   const out = [];

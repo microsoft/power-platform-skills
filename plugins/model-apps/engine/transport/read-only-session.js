@@ -45,6 +45,7 @@ const { withoutClientMarks } = require('./client-marks.js');
 const { isNativePromise } = require('../support/teardown.js');
 const { createContinuationChains } = require('./continuation-chain.js');
 const { TEARDOWN_PLAN_SURFACE, withoutMarks } = require('./teardown-read-shapes.js');
+const { ownRequestClientOf } = require('./dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
 const SESSION_CLOSED = 'SESSION_CLOSED';
 const SURFACE_INCOMPLETE = 'READ_ONLY_SURFACE_INCOMPLETE';
@@ -479,9 +480,12 @@ function readOnlyFacade(sdk, { makeError, surface = READ_MODEL_APP_SURFACE, call
   // Each member as the SDK `of` offers it: [function, receiver]. Read at construction from `sdk` (a member it lacks is refused now,
   // and what is read then is what a call with no logical calls uses — a later swap changes nothing), and from each call's own SDK.
   const memberOf = (name) => (of) => [bind(of, name, name), of];
+  // Bound from an OWN request port's client (dataverse-requests.js), else from its own `dataverse`; the raw member is checked first.
   const readerOf = (name) => (of) => {
-    const dataverse = ownValue(of, 'dataverse');
-    return [bind(dataverse, name, `dataverse.${name}`), dataverse];
+    const raw = ownValue(of, 'dataverse');
+    const checked = bind(raw, name, `dataverse.${name}`);
+    const requests = ownRequestClientOf(of);
+    return requests === undefined ? [checked, raw] : [bind(requests, name, `dataverse.${name}`), requests];
   };
   // The preview's settings are the surface's OWN data, never inherited: a value planted on Object.prototype must not hand app.read's
   // surface, which declares neither, marks to leave out or argument rules. The marks are left out of a raw GET's answer only

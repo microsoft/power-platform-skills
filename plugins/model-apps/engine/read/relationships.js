@@ -2,6 +2,7 @@
 // The app download's relationships: the one-to-many and many-to-many relationships among the app's tables, read from each
 // table's metadata and written as the spec states them, and the warning for those it could not read. Every read goes through
 // the SDK the download is handed; a relationship the spec cannot state is named, never guessed.
+const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { normalizeLanguageCode, isLocalizedLabelMap, relationshipSchemaName, manyToManySchemaName, lookupLabelFor, isOldLookupColumnLabel } = require('../contract/app-spec.js');
 const { labelsByLcid, pickLabel, sameLabel } = require('../features/tables/lookup-labels.js');
 const { mapLimit } = require('../support/map-limit.js');
@@ -96,7 +97,7 @@ async function readRelationshipMetadataForTable(sdk, logical, mediaKeys) {
   try {
     // `dataverse.get` RESOLVES on a non-2xx rather than throwing, so the status must be checked
     // explicitly — a bare try/catch would turn a 403 into "this table has no relationships".
-    const res = await sdk.dataverse.get(`/${metadataEntityPath(logical)}/ManyToOneRelationships`
+    const res = await requestClientOf(sdk).get(`/${metadataEntityPath(logical)}/ManyToOneRelationships`
       + '?$select=SchemaName,ReferencedEntity,ReferencingEntity,ReferencingAttribute,IsCustomRelationship');
     if (!res || res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res && res.status}`);
     rows = ((res.body && res.body.value) || []).filter((r) => r && r.IsCustomRelationship && !isMediaRelationship(r));
@@ -112,7 +113,7 @@ async function readRelationshipMetadataForTable(sdk, logical, mediaKeys) {
   const lookups = new Map();
   if (rows.length) {
     try {
-      const res = await sdk.dataverse.get(`/${metadataEntityPath(logical)}/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata`
+      const res = await requestClientOf(sdk).get(`/${metadataEntityPath(logical)}/Attributes/Microsoft.Dynamics.CRM.LookupAttributeMetadata`
         + '?$select=LogicalName,SchemaName,DisplayName,Targets');
       for (const a of ((res && res.body && res.body.value) || [])) lookups.set(String(a.LogicalName || '').toLowerCase(), a);
     } catch { /* fall back to the relationship's own ReferencingAttribute */ }
@@ -125,7 +126,7 @@ async function readRelationshipMetadataForTable(sdk, logical, mediaKeys) {
     // so there is nothing to declare for a partner table a rebuild target would not have.
     // Attempted INDEPENDENTLY of the 1:N read above: a failed 1:N read says nothing about whether
     // N:N metadata is readable.
-    const res = await sdk.dataverse.get(`/${metadataEntityPath(logical)}/ManyToManyRelationships`
+    const res = await requestClientOf(sdk).get(`/${metadataEntityPath(logical)}/ManyToManyRelationships`
       + '?$select=SchemaName,Entity1LogicalName,Entity2LogicalName,IsCustomRelationship');
     if (!res || res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res && res.status}`);
     manyToManyRows = ((res.body && res.body.value) || []).filter((x) => x && x.IsCustomRelationship);
@@ -164,7 +165,7 @@ async function readRelationships(sdk, logicals, publisherPrefix, warn, { prefixU
     if (parentOk.has(key)) return parentOk.get(key);
     let state = 'unknown';
     try {
-      const res = await sdk.dataverse.get(`/${metadataEntityPath(logical)}?$select=IsCustomEntity,DisplayName`);
+      const res = await requestClientOf(sdk).get(`/${metadataEntityPath(logical)}?$select=IsCustomEntity,DisplayName`);
       if (res && res.status >= 200 && res.status < 300 && res.body) {
         state = res.body.IsCustomEntity === false ? 'rebuildable' : 'custom';
         if (res.body.DisplayName) stockLabels.set(key, res.body.DisplayName);

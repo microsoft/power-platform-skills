@@ -2,6 +2,7 @@
 // What the app download reads about the app itself besides its pages and tables: the tables, icons and links its sitemap names
 // (collectSitemap), its command bar, shell settings and the descriptions of its components, and the field security profiles a
 // rebuild would not bring. Each read goes through the SDK it is handed; what cannot be read is reported, not left out quietly.
+const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { withDescription } = require('../features/app/hydrate-spec.js');
 const { omission } = require('../contract/managed-restore-report.js');
 const { isRestrictedSolution } = require('../managed/system-solutions.js');
@@ -175,7 +176,7 @@ async function readDescriptionInventory(sdk, appId, solutionScope, referencedGlo
   const inventory = { views: [], charts: [], forms: [], businessRules: [], globalChoices: [], commands: [], roleRestrictedForms: [], fieldSecurityProfiles: [], incomplete: [] };
   const fail = (kind, err) => inventory.incomplete.push({ kind, reason: (err && err.message) ? String(err.message).slice(0, 200) : 'read failed' });
   try {
-    const layer = componentInventory ? componentInventory.layer : await currentAppLayer(sdk.dataverse, appId);
+    const layer = componentInventory ? componentInventory.layer : await currentAppLayer(requestClientOf(sdk), appId);
     const parent = layer.ok ? layer.appModuleIdUnique : null;
     if (parent) {
       // Caught PER ARTIFACT CLASS, not once around the loop: one failed query must not hide the
@@ -336,7 +337,7 @@ async function readDescriptionInventory(sdk, appId, solutionScope, referencedGlo
     // there is nothing of THIS app's to find, so the org-wide read is skipped rather than filtered to
     // an empty list. That is not an unknown: the sets the app binds are all declared in the spec.
     if (owned.size || referenced.size) {
-      const res = await sdk.dataverse.get('/GlobalOptionSetDefinitions?$select=Name,Description,IsManaged,MetadataId');
+      const res = await requestClientOf(sdk).get('/GlobalOptionSetDefinitions?$select=Name,Description,IsManaged,MetadataId');
       if (!res || res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res && res.status}`);
       if (!res.body || !Array.isArray(res.body.value)) throw new Error('the response carried no value[] array');
       inventory.globalChoices.push(

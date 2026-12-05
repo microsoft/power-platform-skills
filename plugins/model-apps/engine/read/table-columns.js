@@ -2,6 +2,7 @@
 // How the app download turns a table's column metadata into spec columns: the column types it can state, the media and image columns
 // with their companions, option sets and global choices, the columns it cannot type (named in a warning), and the capabilities
 // (--include-capabilities) a download reads. Tables of fixed members and pure functions over what the SDK answers.
+const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 const { descriptionFromDataverse } = require('../features/app/hydrate-spec.js');
 const { DEFAULT_MAX_SIZE_KB } = require('../contract/column-types.js');
 const { mapLimit } = require('../support/map-limit.js');
@@ -234,7 +235,7 @@ async function readOptionSets(sdk, logical) {
   for (const { cast, type } of OPTION_SET_CASTS) {
     const url = `/${metadataEntityPath(logical)}/Attributes/${cast}?$select=LogicalName&$expand=OptionSet($select=Name,DisplayName,IsGlobal,Options)`;
     try {
-      const res = await sdk.dataverse.get(url);
+      const res = await requestClientOf(sdk).get(url);
       // `dataverse.get` RESOLVES on a non-2xx rather than throwing, so the status must be checked
       // explicitly — the same trap documented on the description reads above.
       if (!res || res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res && res.status}`);
@@ -417,7 +418,7 @@ async function readMediaColumns(sdk, logical, attributes, concurrency) {
   const reads = MEDIA_CASTS.filter((m) => present.has(m.type));
   const results = await mapLimit(reads, concurrency, async ({ type, cast, select }) => {
     try {
-      const res = await sdk.dataverse.get(`/${metadataEntityPath(logical)}/Attributes/${cast}?$select=${select}`);
+      const res = await requestClientOf(sdk).get(`/${metadataEntityPath(logical)}/Attributes/${cast}?$select=${select}`);
       // `dataverse.get` RESOLVES on a non-2xx rather than throwing, so the status is checked here, as for every read above.
       if (!res || res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res && res.status}`);
       if (!res.body || !Array.isArray(res.body.value)) throw new Error('the response carried no value[] array');

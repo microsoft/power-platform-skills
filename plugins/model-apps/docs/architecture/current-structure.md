@@ -10,8 +10,8 @@ when the numbers here drift from the code. Module counts are exact; `~` line cou
 | Layer | Where | Modules | Lines |
 |---|---|---:|---:|
 | Entry scripts (one CLI each, called by skills and agents) | `scripts/*.js` | 49 | ~8,200 |
-| Library | `scripts/lib/**` | 104 | ~11,000 |
-| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 689 | ~170,300 |
+| Library | `scripts/lib/**` | 135 | ~13,300 |
+| Engine (no Node, no ambient state; see guardrails.md) | `engine/**` | 689 | ~170,400 |
 | Hooks (run by the plugin host) | `hooks/*.js` | 5 | ~920 |
 | Vendored bundles (not authored here) | `scripts/vendor/` | 4 | n/a |
 
@@ -24,16 +24,16 @@ orchestration still lives in entry scripts rather than in the library.
 |---|---:|---:|
 | App Spec contract: validate, lint, shape, input checks | 0 | ~0 |
 | Intent compile and pure layout rules | 1 | ~20 |
-| Build orchestration and data model | 4 | ~210 |
-| Declared and managed reconcile, stable creates | 27 | ~1,100 |
-| Verify, download, teardown and read-only operations | 1 | ~30 |
-| Transport: HTTP, retry, throttling, auth, compiler | 6 | ~1,200 |
-| Local state: workspace records, leases, file safety | 15 | ~3,700 |
-| Generative page backend and page analysis | 2 | ~310 |
+| Build orchestration and data model | 6 | ~540 |
+| Declared and managed reconcile, stable creates | 36 | ~1,500 |
+| Verify, download, teardown and read-only operations | 3 | ~90 |
+| Transport: HTTP, retry, throttling, auth, compiler | 7 | ~1,400 |
+| Local state: workspace records, leases, file safety | 18 | ~4,500 |
+| Generative page backend and page analysis | 3 | ~350 |
 | Previews and document rendering | 0 | ~0 |
-| CLI, process and host plumbing | 4 | ~1,100 |
+| CLI, process and host plumbing | 7 | ~1,400 |
 | Telemetry (scripts/lib/telemetry/, a copy of the repository's shared library plus routing) | 19 | ~2,300 |
-| Not yet classified | 25 | ~1,100 |
+| Not yet classified | 35 | ~1,300 |
 
 Buckets are assigned by module name in the generator; a module that matches none is listed as not yet
 classified.
@@ -104,7 +104,7 @@ can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeS
 
 | Location | What it holds | Owner |
 |---|---|---|
-| `<app folder>/.maker-workspace/` | the SDK workspace of one app (its `manifest.json` proves it is one) | `scripts/host/workspace-paths.js` |
+| `<app folder>/.maker-workspace/` | the SDK workspace of one app (its `manifest.json` proves it is one) | `scripts/lib/workspace-paths.js` |
 | `.maker-workspace/last-applied.json` | the spec last applied or downloaded, stamped with its environment and app | `scripts/host/deployed-baseline.js` (MISSING: the module no longer mentions it) |
 | `.maker-workspace/apply-snapshot.json` | the identity-bound snapshot a `--changed-only` apply is gated on, written under `apply-snapshot.lock` | `scripts/lib/apply-snapshot-store.js` |
 | `<dir>/build-status.json` | a best-effort snapshot of the running build, overwritten each step | `scripts/host/build-journal.js` (MISSING: the module no longer mentions it) |

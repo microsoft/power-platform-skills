@@ -21,7 +21,8 @@
     "scripts/lib/publication-barrier.js",
     "scripts/lib/rename-retry.js",
     "scripts/lib/safe-fs.js",
-    "scripts/teardown-model-app.js"
+    "scripts/teardown-model-app.js",
+    "scripts/vendor/cds-maker-sdk.v2.core.cjs"
   ],
   "constants": [
     "scripts/host/page-bindings.js",
