@@ -25,7 +25,7 @@
 
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
 const { lazyExport } = require('../engine/support/lazy-functions.js');
-const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
+const { withThrowawaySdk } = require('./host/throwaway-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { appRolesOf } = require('../engine/features/app/app-roles.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');

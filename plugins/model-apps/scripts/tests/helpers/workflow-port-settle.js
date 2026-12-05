@@ -7,14 +7,14 @@
 // runManagedFeature: witness `terminal: RUNS`).
 const assert = require('node:assert/strict');
 const { makeTempDir } = require('./temp-dirs.js');
-const { openManagedBindings } = require('../../lib/managed-bindings.js');
-const { createPublicationBarrier } = require('../../lib/publication-barrier.js');
+const { openManagedBindings } = require('../../host/managed-bindings.js');
+const { createPublicationBarrier } = require('../../host/publication-barrier.js');
 const { createIntentCatalog } = require('../../../engine/contract/creates-catalog.js');
 const { BuildHalt } = require('../../host/entity-provision.js');
 const { RETRY } = require('../../host/retry-policy.js');
-const { settleDeclaredRule } = require('../../lib/rule-settlement.js');
-const { settleDeclaredBpf } = require('../../lib/bpf-settlement.js');
-const { runManagedFeature } = require('../../lib/managed-feature-contract.js');
+const { settleDeclaredRule } = require('../../host/rule-settlement.js');
+const { settleDeclaredBpf } = require('../../host/bpf-settlement.js');
+const { runManagedFeature } = require('../../host/managed-feature-contract.js');
 const { TERMINAL } = require('./build-root-witness.js');
 const { D_KIT } = require('./gate-pairs-dispatch.js');
 

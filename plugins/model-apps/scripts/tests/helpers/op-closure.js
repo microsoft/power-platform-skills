@@ -460,9 +460,9 @@ const OPS_PROFILE = {
   keepSources: process.env.OP_CLOSURE_COVERAGE === '1',
   outEnv: 'OP_CLOSURE_OUT',
   factories: {
-    'scripts/lib/maker-sdk.js': ['createMakerSdk', 'createNodeWorkspaceStorage'],
+    'scripts/host/maker-sdk.js': ['createMakerSdk', 'createNodeWorkspaceStorage'],
     'scripts/lib/sdk-http-client.js': ['createAzHttpClient'],
-    'scripts/lib/genpage-sdk.js': ['makeGenpageSdk'],
+    'scripts/host/genpage-sdk.js': ['makeGenpageSdk'],
     'scripts/host/node-transport.js': ['nodeTransport'],
   },
   entries: [
@@ -480,7 +480,7 @@ const OPS_PROFILE = {
     },
     // The comparison reads through the reader it is given: readerFor's (made here, so core), or one its caller made (handed). The file
     // is the pass's Node binding, which exports the engine's pass (engine/verify/verify-spec.js) as it made it: `exported`.
-    { file: path.join(SCRIPTS, 'lib', 'verify-spec.js'), name: 'verifySpec', exported: true, op: () => 'app.verify', hand: ([spec, read, opts], h) => [spec, h.object(read, 'reader'), opts] },
+    { file: path.join(SCRIPTS, 'host', 'verify-spec.js'), name: 'verifySpec', exported: true, op: () => 'app.verify', hand: ([spec, read, opts], h) => [spec, h.object(read, 'reader'), opts] },
     {
       file: path.join(SCRIPTS, 'teardown-model-app.js'), name: 'teardownModelApp', op: ([, opts]) => (opts && opts.apply ? 'app.teardown' : 'app.teardown.plan'),
       hand: ([spec, opts, deps], h) => [spec, opts, h.bag(deps, 'deps')],

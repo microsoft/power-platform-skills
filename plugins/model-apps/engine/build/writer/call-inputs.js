@@ -1,5 +1,5 @@
 'use strict';
-// What one call of the build is given, read once from its options. Moved from lib/sdk-build.js unchanged.
+// What one call of the build is given, read once from its options. Moved from host/sdk-build.js unchanged.
 
 const { PHASES } = require('../../support/stages.js');
 const { typedOutcomesOf } = require('../../contract/typed-outcomes.js');

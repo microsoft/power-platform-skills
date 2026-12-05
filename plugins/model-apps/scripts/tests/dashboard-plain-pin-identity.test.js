@@ -1,5 +1,5 @@
 'use strict'; // @test area=features layer=root kind=behaviour
-// The identity of a plain dashboard's one create (lib/dashboard-plain-publication.js) on the engine route. The run's gate screens a
+// The identity of a plain dashboard's one create (host/dashboard-plain-publication.js) on the engine route. The run's gate screens a
 // write at its handoff (final-leave.js `rechecked`) and again at its dispatch facets' check (dispatch-facets.js), and once more for
 // every change of the barrier while it was screened; the create pin is one-shot. The gate hands the barrier's pin screen a private
 // token of the attempt's issuance (create-facets.js), which the pin screen hands to this pin alone: the pin's record entry is prepared
@@ -12,8 +12,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { openPlainDashboardPublication } = require('../lib/dashboard-plain-publication.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { openPlainDashboardPublication } = require('../host/dashboard-plain-publication.js');
 const { plainDashboardBuild } = require('./helpers/plain-dashboard-root.js');
 
 const ORG = 'https://contoso.crm.dynamics.com';

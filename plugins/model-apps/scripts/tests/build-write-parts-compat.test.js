@@ -1,6 +1,6 @@
 'use strict'; // @test area=hosts layer=unit kind=transition
 // The compat connection's GETs — the SDK's connection reads on the Power Apps service — on both routes of a build.
-// Today's route sends them through the Power Apps service client's own request path (lib/power-apps-service-client.js over
+// Today's route sends them through the Power Apps service client's own request path (host/power-apps-service-client.js over
 // lib/dataverse-auth.js makeRequest). The route oracle records them, and record-route-oracle.js --check replays today's command
 // line against that recording. So the recording is what today's route sends, and this file locks the part of it that the
 // engine route must equal: how many GETs, in what order, to which URLs, with which headers and request policy.
@@ -24,7 +24,7 @@ const { fakeCli, alive, until, LIVE_TOKEN } = require('./helpers/secure-build-ro
 const { setTimeout: delay } = require('node:timers/promises');
 const { createNodeCancel } = require('../host/node/cancel.js');
 
-// The Power Apps service hosts (lib/power-apps-service-client.js: the two Business Application Platform hosts, and
+// The Power Apps service hosts (host/power-apps-service-client.js: the two Business Application Platform hosts, and
 // `api.powerapps.com` or a name under it). Every other send of a build goes to the Dataverse org.
 const COMPAT_HOST = /^https:\/\/((test\.)?api\.bap\.microsoft\.com|([a-z0-9.-]+\.)?api\.powerapps\.com)\//;
 // A cold apply that creates an environment variable and a connection reference: proving the reference's binding reads the

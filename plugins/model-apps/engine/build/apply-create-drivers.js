@@ -9,7 +9,7 @@
 // continuation that is not its own. So a continuation saved from one create cannot run for another, even on the same row.
 //
 // The plain driver runs the selected plain configuration creation port (the terminal part's `plainCreates()`: the pass-through port,
-// scripts/lib/creates-passthrough.js) once, over the operation's own descriptor snapshot. That port, not the terminal, allocates
+// scripts/host/creates-passthrough.js) once, over the operation's own descriptor snapshot. That port, not the terminal, allocates
 // the root id and one id per `childKeys` entry, and its envelope, its error and the caller's result inside it are passed on as
 // they are. It is only ever entered for an operation minted in plain mode: a protected-eligible build whose store or protected
 // driver is missing is refused by the authority, never driven plain.
@@ -56,7 +56,7 @@
 // shares it, as every root shared the module's registries before; a host that composes an instance per root keeps its roots apart.
 // What it reads through its host, each a brand of a process-wide registry the host keeps:
 //   checkedRunOf(ctx)                     the one checked run of a managed create context (lib/managed-checked-run.js on Node)
-//   protectedOperationSeam(port)          a protected configuration port's operation seam (lib/configuration-protected-sets.js)
+//   protectedOperationSeam(port)          a protected configuration port's operation seam (host/configuration-protected-sets.js)
 //   protectedLeasePort(hookup, args, b)   a lease's protected port made from the hookup it holds (the same module)
 // taken by the function that uses it, before it reads its own arguments (engine/support/required-ports.js portsOnUse): a host that
 // hands one wrongly is refused then, typed PORT_MISSING, with nothing of that call done.

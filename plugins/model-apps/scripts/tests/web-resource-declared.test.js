@@ -9,11 +9,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { runSdkBuild } = require('../lib/sdk-build.js');
-const { writeUnconfirmedWebResources, readUnconfirmedWebResources } = require('../lib/web-resource-records.js');
+const { runSdkBuild } = require('../host/sdk-build.js');
+const { writeUnconfirmedWebResources, readUnconfirmedWebResources } = require('../host/web-resource-records.js');
 const { RETRY } = require('../host/retry-policy.js');
 const { validateAppSpec } = require('../host/app-spec.js');
-const { verifySpec } = require('../lib/verify-spec.js');
+const { verifySpec } = require('../host/verify-spec.js');
 
 const dirs = [];
 test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });
@@ -414,13 +414,13 @@ test('the CLI hands the engine a web resource\'s approvals in their own sets, ne
   const engines = [];
   // A plan runs on the plan host (host/build-plan-host.js): the engine is the invocation's entry runner, and the SDKs are made where
   // loadCli's `requires` do not reach (helpers/plan-host-maker-sdk.js puts the stand-in there).
-  const sdkBuild = require('../lib/sdk-build.js');
+  const sdkBuild = require('../host/sdk-build.js');
   const cli = loadCli(path.join(scriptsDir, 'build-model-app.js'), {
     argv: ['--env', ENV, '--spec', `@${path.join(dir, 'app-spec.json')}`, '--no-live-plan', '--authorize', 'adopt:webresource:new_/scripts/case.js', '--authorize=overwrite:webresource:NEW_/scripts/Case.js'],
     env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
     requires: {
       './lib/dataverse-auth.js': loadCli(path.join(scriptsDir, 'lib', 'dataverse-auth.js')).exports,
-      './lib/sdk-build.js': { ...sdkBuild, createEngineEntry: () => ({ ...sdkBuild.createEngineEntry(), run: async (s, options) => { engines.push(options); return { ok: true, dryRun: true, planItems: [] }; } }) },
+      './host/sdk-build.js': { ...sdkBuild, createEngineEntry: () => ({ ...sdkBuild.createEngineEntry(), run: async (s, options) => { engines.push(options); return { ok: true, dryRun: true, planItems: [] }; } }) },
     },
   });
   const { withPlanHostMakerSdk } = require('./helpers/plan-host-maker-sdk.js');
@@ -436,7 +436,7 @@ test('the CLI hands the engine a web resource\'s approvals in their own sets, ne
 // A declared view `script` of contoso_case and a declared web resource named contoso_case/script, built by the real vendored
 // SDK against the stateful fake environment (helpers/fake-app-build-org.js), so what is asserted is what reached the wire.
 function realBundle({ emptyAsNull = false, displace = false } = {}) {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
   const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
   // `emptyAsNull`: answer an empty row as the platform does — the property present, its value null. `displace`: a content read
   // of a row holding a saved change replaces that change, as measured on the platform.

@@ -50,18 +50,18 @@ const { createAzHttpClient } = require('./lib/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { standaloneClient } = require('./host/standalone-read.js');
 const { readTranslationLabels, isTranslationExport } = require('./host/translation-labels.js');
-require('./lib/lexer-alone.js'); /* MODEL_APPS_LEXER_ALONE is sampled as this entry loads, as when it loaded the page readers */ const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { verifySpec } = lazyFunctions(() => require('./lib/verify-spec.js'));
+require('./host/lexer-alone.js'); /* MODEL_APPS_LEXER_ALONE is sampled as this entry loads, as when it loaded the page readers */ const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { verifySpec } = lazyFunctions(() => require('./host/verify-spec.js'));
 const { readBaseline } = lazyFunctions(() => require('./host/deployed-baseline.js'));
-const { readVerifyManifest, readLiveForm } = lazyFunctions(() => require('./lib/declared-form-io.js'));
-const { readLiveDashboard } = lazyFunctions(() => require('./lib/declared-dashboard-io.js'));
-const { readLiveRule } = lazyFunctions(() => require('./lib/declared-rule-io.js'));
-const { readLiveBpf } = lazyFunctions(() => require('./lib/declared-bpf-io.js'));
+const { readVerifyManifest, readLiveForm } = lazyFunctions(() => require('./host/declared-form-io.js'));
+const { readLiveDashboard } = lazyFunctions(() => require('./host/declared-dashboard-io.js'));
+const { readLiveRule } = lazyFunctions(() => require('./host/declared-rule-io.js'));
+const { readLiveBpf } = lazyFunctions(() => require('./host/declared-bpf-io.js'));
 const { appUniqueName } = require('../engine/contract/app-unique-name.js');
 const { enginePluginVersion, ownVersionWords } = lazyFunctions(() => require('./host/app-spec.js'));
 const { createNodeVerifyEngine, ownVerifyCheck, rethrow } = require('./host/engine-node-core.js'); const { heldRequest } = require('./host/engine-node-core.js'); /* this command's check, handed to the host once as this entry is first evaluated; the host calls that binding, never the export (ownVerifyCheck) */ const ownCheck = ownVerifyCheck(module, verifyDeployment);
-const { makeGenpageSdk } = lazyFunctions(() => require('./lib/genpage-sdk.js'));
-const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
-const { assertSafeOutputDir } = require('./lib/safe-fs.js');
+const { makeGenpageSdk } = lazyFunctions(() => require('./host/genpage-sdk.js'));
+const { makeTempWorkspace, sdkWorkspace } = require('./host/temp-workspace.js');
+const { assertSafeOutputDir } = require('./host/safe-fs.js');
 // The app's id and the ids of the roles associated with it live in engine/features/app/app-roles.js: the design document reads the same relationship. Still exported from here.
 const { appIdFor, appRoleIdsFor } = require('../engine/features/app/app-roles.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
@@ -72,15 +72,15 @@ const { verifyDeployment: runVerification, inspectComponents: inspectWith } = re
 const { VERIFY_USAGE, VERIFY_FLAGS, renderVerification } = require('../engine/verify/verify-console.js');
 // What the reader takes from this command's own bindings, as they are: the translation export (taken as this entry loads) and the declared
 // artifacts' readers (each lazy group loaded at its first call). The reader calls each bare, as this file called them. A module a check needs only when it runs (configuration kinds and their protected identity, the command-state URL parser, the ambient theme read) is loaded through this command's own require, at that check, as it always was.
-const readerHost = verifyReaderHost({ readTranslationLabels, readLiveForm, readLiveDashboard, readLiveRule, readLiveBpf, loadConfigurationArtifacts: () => require('./lib/configuration-artifacts.js'),
-  loadConfigurationProtected: () => require('./lib/configuration-protected.js'), loadContractHost: () => require('./lib/contract-host.js'), loadAppThemeReads: () => require('./lib/app-theme-reads.js') });
+const readerHost = verifyReaderHost({ readTranslationLabels, readLiveForm, readLiveDashboard, readLiveRule, readLiveBpf, loadConfigurationArtifacts: () => require('./host/configuration-artifacts.js'),
+  loadConfigurationProtected: () => require('./host/configuration-protected.js'), loadContractHost: () => require('./lib/contract-host.js'), loadAppThemeReads: () => require('./host/app-theme-reads.js') });
 
 // The environment port of the engine's app.verify (engine/contract/app-verify-ports.js) over what this command took from its modules, as it took them: its path module, the HTTP client
 // and transport, the throwaway SDK workspaces (an SDK never on the app folder's own `.maker-workspace`: host/verify-node.js says why), the page backend, the workspace's records and the
 // comparison pass. The maker SDK is loaded through this command's own require, at the first SDK it opens, as it always was.
 const { environment: verifyEnvironment, isWorkspaceRefusal, throwawayReaderFor } = nodeVerifyEnvironment(module, {
   fs, path, createAzHttpClient, nodeTransport, standaloneClient, isTranslationExport, dataverseOrigin, readBaseline, readVerifyManifest, makeGenpageSdk, verifySpec,
-  makeTempWorkspace, sdkWorkspace, assertSafeOutputDir, loadMakerSdk: () => require('./lib/maker-sdk.js'), readerHost,
+  makeTempWorkspace, sdkWorkspace, assertSafeOutputDir, loadMakerSdk: () => require('./host/maker-sdk.js'), readerHost,
 });
 
 // The reader verifySpec reads the deployed app through, and the app's sitemap XML, are engine/verify/verify-reader.js's; this command hands the reader the Node work it cannot do itself (readerHost,

@@ -14,9 +14,9 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { writeThroughChild } = require('./helpers/configuration-write-view.js');
 const { watchViews } = require('./helpers/sdk-views.js');
-const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
-const { createConfigurationRuntime } = require('../lib/configuration-build.js');
-const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
+const { readDeploymentBindings } = require('../host/configuration-artifacts.js');
+const { createConfigurationRuntime } = require('../host/configuration-build.js');
+const { createPassthroughCreates } = require('../host/creates-passthrough.js');
 const { makeTempDir, childConfigDir } = require('./helpers/temp-dirs.js');
 const { API, RULE, configSpec, configHarness, shapeOf } = require('./helpers/protected-config-harness.js');
 
@@ -152,8 +152,8 @@ test('the LOADED line is read alone, whatever the child writes after it on stdou
 test('today: a configuration create loads no build-root host module, no engine gate and no family helper', () => {
   const script = `
     const H = require(${JSON.stringify(require.resolve('./helpers/protected-config-harness.js'))});
-    const { createConfigurationRuntime } = require(${JSON.stringify(require.resolve('../lib/configuration-build.js'))});
-    const { readDeploymentBindings } = require(${JSON.stringify(require.resolve('../lib/configuration-artifacts.js'))});
+    const { createConfigurationRuntime } = require(${JSON.stringify(require.resolve('../host/configuration-build.js'))});
+    const { readDeploymentBindings } = require(${JSON.stringify(require.resolve('../host/configuration-artifacts.js'))});
     (async () => {
       const spec = H.configSpec(${JSON.stringify(ALL_KINDS)});
       const h = await H.configHarness();
@@ -170,7 +170,10 @@ test('today: a configuration create loads no build-root host module, no engine g
   // Stdout is text: no binary reporter frame of node:test (which the harness the child loads requires) is written to it.
   assert.doesNotMatch(printed, /[\u0000-\u0008\u000e-\u001f]/, 'no node:test v8 frame on the child\'s stdout');
   const root = path.resolve(__dirname, '..', '..');
-  const loaded = out.loaded.map((f) => path.relative(root, f).split(path.sep).join('/'));
+  // A module the fold moved from scripts/lib/ to scripts/host/ (helpers/fold-switch.js readMoves) is Node composition the create
+  // already loaded at its old path, not a module of the build root: it is named here by the path it had when this lock was taken.
+  const movedFrom = new Map([...require('./helpers/fold-switch.js').readMoves()].filter(([from]) => from.startsWith('scripts/lib/')).map(([from, to]) => [to, from]));
+  const loaded = out.loaded.map((f) => path.relative(root, f).split(path.sep).join('/')).map((f) => movedFrom.get(f) || f);
   assert.equal(out.created, 4);
   assert.deepEqual(loaded.filter((f) => f.startsWith('scripts/host/') || f.startsWith('engine/gates/') || /configuration-body|family/.test(f)), []);
 });

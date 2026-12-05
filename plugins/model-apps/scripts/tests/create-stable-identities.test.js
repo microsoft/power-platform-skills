@@ -1,6 +1,6 @@
 'use strict';
 // Stable create identities (`createIdentity: "stable-v1"`) for declared views and charts, through the real engine
-// (lib/sdk-build.js runSdkBuild), the real vendored SDK and the fake Dataverse org: the create is sent with the id the spec
+// (host/sdk-build.js runSdkBuild), the real vendored SDK and the fake Dataverse org: the create is sent with the id the spec
 // derives, the binding is kept in the managed binding store, and a rerun from the same or a fresh workspace binds that row
 // instead of creating a second one. A spec without the field builds exactly as before.
 
@@ -9,22 +9,22 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
-const { runSdkBuild } = require('../lib/sdk-build.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+const { runSdkBuild } = require('../host/sdk-build.js');
 const { validateAppSpec, CREATE_IDENTITY_STABLE } = require('../host/app-spec.js');
 const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
 const { ACTIVATION_VALUE } = require('../../engine/contract/creates-identity.js');
-const { createStableCreates, stableViewIdentityFor } = require('../lib/creates-stable-build.js');
-const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
-const { openManagedBindings, openManagedContext, readManagedManifest, PREFIX } = require('../lib/managed-bindings.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
+const { createStableCreates, stableViewIdentityFor } = require('../host/creates-stable-build.js');
+const { createPassthroughCreates } = require('../host/creates-passthrough.js');
+const { openManagedBindings, openManagedContext, readManagedManifest, PREFIX } = require('../host/managed-bindings.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { createAttemptSendObserver } = require('../host/managed-feature-contract.js');
 const { buildModelApp, authorizationKeys } = require('./helpers/build-host-for-test.js');
 const { shellTokens } = require('./helpers/shell-tokens.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 const { gatedClient } = require('./helpers/gated-fake-client.js');
 const { seedManagedDebt } = require('./helpers/managed-debt.js');
-const { verifySpec } = require('../lib/verify-spec.js');
+const { verifySpec } = require('../host/verify-spec.js');
 const { appComponentsFor, declaredAppPins } = require('../../engine/managed/app-components.js');
 const { compileViewIntent } = require('../../engine/contract/view-reconcile.js');
 const { indexArtifacts } = require('../../engine/build/changed-only/snapshot-index.js');
@@ -378,7 +378,7 @@ test('an attempt an earlier run left pending holds its table until this build pr
 
   // Control: the same store, opened on a barrier with no build to prove it, holds the table.
   const held = createPublicationBarrier();
-  require('../lib/managed-bindings.js').openManagedContext({ workspaceDir: dir, environment: org.origin, appUniqueName: APP, solutionUniqueName: SOLUTION, barrier: held });
+  require('../host/managed-bindings.js').openManagedContext({ workspaceDir: dir, environment: org.origin, appUniqueName: APP, solutionUniqueName: SOLUTION, barrier: held });
   assert.equal(held.allow('contoso_item', 'no proof'), false);
 
   // No answer acknowledged the create, so nothing proves this run made the row: the proof alone binds nothing.
@@ -900,7 +900,7 @@ test('a pending edit whose record claims an acknowledged create is proved as an 
 // or chart group has no place for one (its consumer state is the baseline alone), so a plan never hands it to prepareAttempt and
 // the store commits no originalDeclaration for either. Nothing in the build reads a group's declaration back.
 test('a stable view and chart commit with their baseline alone: no declaration is handed to the store, none is committed', async () => {
-  const { checkDeclaration, CODES } = require('../lib/managed-bindings.js');
+  const { checkDeclaration, CODES } = require('../host/managed-bindings.js');
   const org = createFakeBuildOrg({ entities: ENTITIES });
   const dir = newDir();
   const r = await build(org, dir, stableSpec());
@@ -912,7 +912,7 @@ test('a stable view and chart commit with their baseline alone: no declaration i
     assert.deepEqual(Object.keys(g.consumerState), ['baseline'], `${g.family}: its consumer state is the baseline alone`);
   }
   // The store's rule the build relies on: a view or chart declaration would be refused, so none is ever offered.
-  for (const i of require('../lib/creates-stable-build.js').stableIntents(stableSpec())) {
+  for (const i of require('../host/creates-stable-build.js').stableIntents(stableSpec())) {
     assert.throws(() => checkDeclaration(i.catalogKind, i.key, i.declaration), (e) => e.code === CODES.declarationRefused);
   }
 });
@@ -1083,7 +1083,7 @@ test('the documented recovery keeps the store: no advice to move, delete or rese
 const { readLocalCreateState } = require('../../engine/managed/creates-local.js');
 const { execFileSync } = require('node:child_process');
 const normalize = (g) => String(g || '').replace(/[{}]/g, '').toLowerCase();
-const { withAppBuildLease } = require('../lib/app-operation-lease.js');
+const { withAppBuildLease } = require('../host/app-operation-lease.js');
 const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
 
 // Every file under `dir`, by relative path, to compare a workspace byte for byte.
@@ -1628,7 +1628,7 @@ test('a long view key reserves the room its commit takes; a key too long to reco
 
 // --- standalone discovery of a build whose spec leaves the app's unique name to be derived --------------------------------------
 test('standalone discovery finds the store of a build whose spec omits app.uniqueName, by the name the build derived', async () => {
-  const { openStandaloneManagedFence } = require('../lib/managed-standalone-fence.js');
+  const { openStandaloneManagedFence } = require('../host/managed-standalone-fence.js');
   const org = createFakeBuildOrg({ entities: ENTITIES });
   const appDir = newDir();
   const workspaceDir = path.join(appDir, '.maker-workspace');
@@ -1648,9 +1648,9 @@ test('standalone discovery finds the store of a build whose spec omits app.uniqu
 
 // A workspace path that names a file, or lies under one, cannot be a folder, so it holds no store. Windows answers ENOENT for a
 // path under a file and POSIX answers ENOTDIR; a path that IS a file answers ENOTDIR on both. Each means "no workspace there", as a
-// missing folder does, so discovery finds no debt and the caller's own folder check (lib/safe-fs.js) is what refuses the write.
+// missing folder does, so discovery finds no debt and the caller's own folder check (host/safe-fs.js) is what refuses the write.
 test('standalone discovery reads a workspace path that is a file, or lies under one, as holding no store on every platform', () => {
-  const { openStandaloneManagedFence } = require('../lib/managed-standalone-fence.js');
+  const { openStandaloneManagedFence } = require('../host/managed-standalone-fence.js');
   const org = createFakeBuildOrg({ entities: ENTITIES });
   const file = path.join(newDir(), 'app-folder.txt');
   fs.writeFileSync(file, 'a file, not a folder\n');

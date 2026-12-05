@@ -1,6 +1,6 @@
 'use strict';
-// Two record kinds driven through today's own writers — lib/dashboard-creation-records.js openDashboardCreations() and
-// lib/web-resource-records.js openUnconfirmedWebResources() — and, on the adapter's side, the same change under the record's
+// Two record kinds driven through today's own writers — host/dashboard-creation-records.js openDashboardCreations() and
+// host/web-resource-records.js openUnconfirmedWebResources() — and, on the adapter's side, the same change under the record's
 // lease (read, change, replace or remove) through the Node records adapter, for the parity tests (helpers/records-harness.js).
 // The adapter's side states the record's text itself (the dashboard record) or through today's pure codec (the web-resource
 // record's parseUnconfirmedWebResources / serializeUnconfirmedWebResources), so the folder-after comparison holds that text
@@ -13,9 +13,9 @@
 const crypto = require('node:crypto');
 const path = require('node:path');
 const { because } = require('./records-reasons.js');
-const dashboards = require('../../lib/dashboard-creation-records.js');
-const webResources = require('../../lib/web-resource-records.js');
-const { environmentFingerprint } = require('../../lib/page-ownership-records.js');
+const dashboards = require('../../host/dashboard-creation-records.js');
+const webResources = require('../../host/web-resource-records.js');
+const { environmentFingerprint } = require('../../host/page-ownership-records.js');
 const { dashboardNameKey } = require('../../host/app-spec.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

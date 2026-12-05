@@ -1,12 +1,12 @@
 'use strict';
 // The build harness of the commandStates tests (command-state-build.test.js, command-state-taint.test.js): the build's own entry point
-// (lib/sdk-build.js runSdkBuild) over the light mock SDK (helpers/mock-sdk.js), whose raw client publishes the tables before the app, and the
+// (host/sdk-build.js runSdkBuild) over the light mock SDK (helpers/mock-sdk.js), whose raw client publishes the tables before the app, and the
 // command rows of the fake org (helpers/command-state-org.js) reached through the real raw client (createAzHttpClient) and the feature's own
 // transport, so the retry and send-once behaviour under test is the shipped one.
 
 const assert = require('node:assert');
 const { inOwnFolder } = require('./own-app-folder.js');
-const runSdkBuild = inOwnFolder(require('../../lib/sdk-build.js').runSdkBuild);
+const runSdkBuild = inOwnFolder(require('../../host/sdk-build.js').runSdkBuild);
 const { makeSimpleMockSdk } = require('./mock-sdk.js');
 const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
 const { createCommandStateTransport, commandStateSendOnce } = require('./command-state-node-transport.js');
@@ -108,7 +108,7 @@ async function buildWithJournal(h, spec, approvals, engineOptions = {}) {
   const { buildModelApp } = require('./build-host-for-test.js');
   const { openJournal } = require('../../host/build-journal.js');
   const { makeTempDir } = require('./temp-dirs.js');
-  const engine = require('../../lib/sdk-build.js').runSdkBuild;
+  const engine = require('../../host/sdk-build.js').runSdkBuild;
   const workspaceDir = makeTempDir('cs-journal-');
   const journal = openJournal(path.join(workspaceDir, 'logs'));
   const said = [];

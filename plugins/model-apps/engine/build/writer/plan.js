@@ -1,6 +1,6 @@
 'use strict';
 // The build's plan: what a run would do, read against the live environment for a dry run, and the preview items.
-// Moved from lib/sdk-build.js unchanged.
+// Moved from host/sdk-build.js unchanged.
 
 // normalizePageSource: read the page source from the discriminated `source` field (v2) or the
 // legacy top-level `codeFile` (pre-migration). PHASES: canonical ordered phase list — imported

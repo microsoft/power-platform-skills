@@ -1,6 +1,6 @@
 'use strict'; // @test area=download layer=root kind=transition
 // The download's theme capture on its two routes, over the fake environment the recorded theme downloads read
-// (helpers/replay-lifecycle.js, the theme family): the ambient guard (lib/app-theme-reads.js, which the build and verify still
+// (helpers/replay-lifecycle.js, the theme family): the ambient guard (host/app-theme-reads.js, which the build and verify still
 // use) and the command line itself (download-model-app.js main → the engine's app.read, whose read session hands the capture its
 // theme reads port, `themes.app`). For each recorded case — the app's theme, a theme naming a header logo, the definitions in two
 // pages, a failed second page — the ambient capture and the command line run over the same answers, and the command line must
@@ -16,8 +16,8 @@ const path = require('node:path');
 const { openLifecycle, seedAppTheme, pointThemeAtLogo, THEME_DEFINITIONS_READ } = require('./helpers/replay-lifecycle.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
-const { ambientThemeReads, isThemeReadGuarded } = require('../lib/app-theme-reads.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
+const { ambientThemeReads, isThemeReadGuarded } = require('../host/app-theme-reads.js');
 const { openDownloadThemeReads } = require('./helpers/download-theme-reads.js');
 const { downloadAppTheme, createAppThemeRun } = require('../../engine/features/app/app-theme.js');
 const { main: downloadMain } = require('../download-model-app.js');

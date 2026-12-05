@@ -1,8 +1,8 @@
 'use strict';
 // The build's body behind engine/build/entry-pair.js: the build lease around an apply, and one attempt.
-// Moved from lib/sdk-build.js unchanged.
+// Moved from host/sdk-build.js unchanged.
 
-// The build lease an apply holds is the lease port's (engine/ports/leases.js; on the local route lib/app-operation-lease.js).
+// The build lease an apply holds is the lease port's (engine/ports/leases.js; on the local route host/app-operation-lease.js).
 const { takeWriterPorts, takeWriterInvocation, takeWriterDefaults, refuseUnhandedDefaults } = require('../../ports/writer.js');
 const { takeStoreMembers, storeAsksNothing } = require('../../ports/managed-bindings-store.js');
 const { PHASES } = require('../../support/stages.js');
@@ -16,7 +16,7 @@ const { runSdkBuildPhases } = require('./run.js');
 const { managesTables, reachesViews, callsConfigurationRuntime, callsProtectedHookup } = require('./when-used.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
-// The entry every caller enters by. An APPLY holds the app's build lease for the whole of it (lib/app-operation-lease.js): one taken here when the
+// The entry every caller enters by. An APPLY holds the app's build lease for the whole of it (host/app-operation-lease.js): one taken here when the
 // caller holds none, or the caller's own (`opts.buildLease`, which buildModelApp hands to each attempt), borrowed and left to the caller to let go. A
 // second apply of the same app in the same workspace is refused before anything is read or written, so two builds cannot both find the app's icon,
 // the app or a page missing and both create it. A dry run reads only, and takes no lease. Exported only behind engine/build/entry-pair.js's prologues.
@@ -34,7 +34,7 @@ async function runSdkBuild(spec, opts = {}, ops, bound, givenPorts, givenInvocat
   // rows' reader of the caller's own (the root puts the lease's client in `commandStateClient`; today's route still takes one, tests inject
   // a fake), or an apply that may work pages with no page backend (pagesPhase would make one over the environment, even to remove pages).
   // Declared business rules and process flows pass: their workflow effects are sent through the lease's workflow port and their managed
-  // lifecycles run on the runner the lease binds for them (lib/workflow-drive.js workflowLifecycleRunner).
+  // lifecycles run on the runner the lease binds for them (host/workflow-drive.js workflowLifecycleRunner).
   const may = (phase) => opts.apply && (opts.phases || PHASES).includes(phase);
   const engineRefusal = ops === undefined ? undefined : opts.commandStateTransport !== undefined ? '`commandStateTransport` is not an option on the engine route; the command rows are read only with the lease\'s client' : may('pages') && !opts.genpage ? 'the lease handed no page backend for the page work'
     : undefined;

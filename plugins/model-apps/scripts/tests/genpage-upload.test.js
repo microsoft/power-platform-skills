@@ -23,7 +23,7 @@ const realBase = require('../host/genpage-base.js');
 const { pageHash, writeMarker, readMarker, markerPath, deployedCopyPath } = realBase;
 // How a path appears in a command a message suggests: bare when plain, single-quoted otherwise (a Windows temp path has backslashes).
 const { commandArg } = require('../lib/cli-failure.js');
-const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
+const { makeGenpageSdk } = require('../host/genpage-sdk.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 const { FakeSdk } = require('./helpers/fake-genpage-sdk.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE, appTransport, APP_ID: REAL_APP, APP_EXISTING_PAGE_ID } = require('./helpers/fake-genpage-server.js');
@@ -2079,7 +2079,7 @@ async function storedPage(server, id) {
 test('REAL SDK: hostile text — a prompt, an agent message, a quoted name — is stored exactly as written; no process is started, and the workspace is gone before the report', async (t) => {
   const server = serverWithAccount();
   // The backend's workspace is made in the plugin's own folder of the temp folder. On Windows a folder that this run makes there is given its access list by the programs of the system itself,
-  // icacls and whoami (lib/windows-folder-acl.js), and one that another run has made is judged by them — and, for its owner, by PowerShell: the plugin's own, which never see text of the
+  // icacls and whoami (host/windows-folder-acl.js), and one that another run has made is judged by them — and, for its owner, by PowerShell: the plugin's own, which never see text of the
   // page. This test is about what the text starts, so it runs in a temp folder of its own, where the folder is made by this run (icacls and whoami are let through and not counted).
   const privateTemp = fs.mkdtempSync(path.join(os.tmpdir(), 'genpage-upload-temp-'));
   const savedTemp = { TEMP: process.env.TEMP, TMP: process.env.TMP, TMPDIR: process.env.TMPDIR };

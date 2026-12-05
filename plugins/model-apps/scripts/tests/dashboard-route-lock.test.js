@@ -1,7 +1,7 @@
 'use strict'; // @test area=features layer=root kind=pin
 // Locks of what the dashboard and form layout paths send today, on the run's ambient connection, and in what order: the
-// receipted create of a declared dashboard (lib/dashboard-reconcile.js createReceipted), its scope publish
-// (publishDeclaredDashboard), the publish of a plain dashboard this build created (lib/dashboard-plain-publication.js), and
+// receipted create of a declared dashboard (host/dashboard-reconcile.js createReceipted), its scope publish
+// (publishDeclaredDashboard), the publish of a plain dashboard this build created (host/dashboard-plain-publication.js), and
 // the arguments the declared dashboard and the declared form layout hand the managed settlement (runManagedFeature). A
 // later binding of these paths to a build's lease must leave every sequence here as it is when no lease binds them.
 const test = require('node:test');
@@ -11,11 +11,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 // Wrapped before the reconcilers and the harness load: both take these exports when they are required.
-const contract = require('../lib/managed-feature-contract.js');
+const contract = require('../host/managed-feature-contract.js');
 const runs = [];
 const runManagedFeature = contract.runManagedFeature;
 contract.runManagedFeature = (args) => { runs.push(args); return runManagedFeature(args); };
-const barrierModule = require('../lib/publication-barrier.js');
+const barrierModule = require('../host/publication-barrier.js');
 const createPublicationBarrier = barrierModule.createPublicationBarrier;
 let onBarrier = null;
 barrierModule.createPublicationBarrier = (...a) => { const b = createPublicationBarrier(...a); return onBarrier ? onBarrier(b) : b; };
@@ -26,14 +26,14 @@ const { makerRun, settle, declared, catalogFor } = require('./helpers/dashboard-
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
 const { guid, createHarness, seedForm } = require('./helpers/form-store-harness.js');
-const { publishDeclaredDashboard } = require('../lib/dashboard-reconcile.js');
-const flr = require('../lib/form-layout-reconcile.js');
-const { openManagedContext } = require('../lib/managed-bindings.js');
+const { publishDeclaredDashboard } = require('../host/dashboard-reconcile.js');
+const flr = require('../host/form-layout-reconcile.js');
+const { openManagedContext } = require('../host/managed-bindings.js');
 const { createIntentCatalog } = require('../../engine/contract/creates-catalog.js');
 const { compileFormIntent } = require('../../engine/features/forms/artifact-intent.js');
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
 const { sha256 } = require('../../engine/support/hash.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
 const { dashboardNameKey } = require('../host/app-spec.js');
 const { requestClientOf } = require('../../engine/transport/dataverse-requests.js'); // the client the engine sends its Dataverse requests through
 

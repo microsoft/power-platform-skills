@@ -1,5 +1,5 @@
 'use strict';
-// Scenarios of the GET-only recovery of interrupted configuration create units (lib/configuration-create-recovery.js), run by
+// Scenarios of the GET-only recovery of interrupted configuration create units (host/configuration-create-recovery.js), run by
 // configuration-create-recovery-goldens.test.js over each implementation. Every answer, every refusal (its fields included), every
 // read sent to the service and the receipt's files after each step is recorded, so a change to what recovery decides, reads or
 // leaves on disk shows up as a difference from fixtures/configuration-create-recovery-goldens.json.

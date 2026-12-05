@@ -15,7 +15,7 @@
 //     that records where `new` ran. The property is a getter Node defines; it is redefined while installed and its own
 //     descriptor is restored after.
 //   - Each store INSTANCE has an identity of its own: the store id, the `file:line` where it was constructed and its
-//     ordinal (`P@scripts/lib/publication-barrier.js:83#1`). The report lists every instance per store and each cell the
+//     ordinal (`P@scripts/host/publication-barrier.js:83#1`). The report lists every instance per store and each cell the
 //     instances it touched, so a second store made in the same module — beside the one a test knows — is seen, not
 //     folded into the first.
 //   - A store whose construction the census did not see (made before the install) cannot be named by its creator, and

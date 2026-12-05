@@ -2,7 +2,7 @@
 // A plain dashboard (one the spec does not declare) built on a sealed engine root (helpers/secure-build-root.js) through the engine
 // entry pair, over a Dataverse that keeps each dashboard create and answers its two layers: the saved one (RetrieveUnpublished) as
 // the create sent it, and the published one with its captions blank until the dashboard is published (the window the plain record
-// publishes in, lib/dashboard-plain-publication.js) unless `published` says the layers already agree. Nothing here stands in for
+// publishes in, host/dashboard-plain-publication.js) unless `published` says the layers already agree. Nothing here stands in for
 // the root's ordinary publish, guard, permit or store: they are the root's own, and its ordinary registration check is the
 // production one (engine-build-parts.js), which a test may only watch or narrow (`verify`), never replace with one that admits.
 const fs = require('node:fs');
@@ -24,7 +24,7 @@ const SETS = Object.freeze({ systemform: 'systemforms', solution: 'solutions', s
 const FORM = /\/systemforms\(([0-9a-f-]{36})\)/i;
 const RECORD = /[\\/]dashboard-publication\.[0-9a-f]{64}\.json$/;
 const blank = (xml) => String(xml).replace(/<label description="[^"]+"/g, '<label description=""');
-// The plain dashboard record files a build left under `dir` (lib/dashboard-create-journal.js), as one text.
+// The plain dashboard record files a build left under `dir` (host/dashboard-create-journal.js), as one text.
 const recordsIn = (dir) => fs.readdirSync(dir, { recursive: true }).filter((f) => RECORD.test(`/${f}`)).map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
 
 // Dataverse as far as a plain dashboard asks it. `hold(request, made)` may give its own answer first (null to let this one answer).
@@ -68,8 +68,8 @@ function dashboardsOf({ hold = async () => null, published = false, state = { ma
 // `grouped(groups)` the binding groups the body is handed in place of the ones the root latched, and `verify(real)` the terminal
 // part's ordinary registration check in place of the production one `real`.
 async function plainDashboardBuild({ hold, published, state, dashboards, workspaceDir = makeTempDir('root-plain-dashboard-'), phases = ['dashboards'], before = () => {}, carried = (ref) => ref, grouped = (groups) => groups, verify = (real) => real } = {}) {
-  const { createEngineEntry, openBuildBindingGroups } = require('../../lib/sdk-build.js');
-  const { runManagedFeature } = require('../../lib/managed-feature-contract.js');
+  const { createEngineEntry, openBuildBindingGroups } = require('../../host/sdk-build.js');
+  const { runManagedFeature } = require('../../host/managed-feature-contract.js');
   const { secureBuildRoot, ORG, countingSeal } = require('./secure-build-root.js');
   const { TERMINAL } = require('./build-root-witness.js');
   const { D_KIT } = require('./gate-pairs-dispatch.js');

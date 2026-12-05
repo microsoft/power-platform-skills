@@ -192,7 +192,7 @@ test('the build recordings reach a themed build, workflow rules, managed creates
   // the managed create gate (handle, dispatching, answered) or of the workflow effect screen: that a managed create leaves once,
   // sealed and acknowledged, is scripts/tests/gate-managed-create.test.js ("a send handle seals once", and its witness "the real
   // value producer … sends its row sealed and acknowledged"); that every write is screened against the operation's own workflow
-  // effect store is engine/tests/write-root.test.js ("a write connection is screened against …", "… is never made without …").
+  // effect store is scripts/tests/write-root.test.js ("a write connection is screened against …", "… is never made without …").
   const onRequest = (name, re) => linesOf('build', name).filter((l) => ['gate', 'send', 'answer'].includes(l.ev) && re.test(l.op || ''))
     .map((l) => (l.ev === 'gate' ? `${l.gate}:${l.verdict || l.handle}` : l.ev === 'answer' ? `answer:${l.status}` : 'send'));
   const solutionHeader = (x) => x.send.headers.filter(([k]) => k === 'MSCRM.SolutionUniqueName').map(([, , v]) => v);
@@ -455,7 +455,7 @@ const REACH = [
   { id: 'web-resource.ordinary.create', producer: 'engine/build/writer/web-resource-writes.js:108', code: /provision\.createWebResource\(options\)/, scenario: 'build/web-resource-new', witness: { scope: { at: 'sdk.createWebResource', by: ['engine/build/writer/web-resource-writes.js#writeOwnedWebResource', 'engine/build/writer/web-resources.js#webResourcesPhase'] } }, send: /^POST \/webresourceset$/, outcome: 204 },
   { id: 'web-resource.ordinary.receipt-update', producer: 'engine/build/writer/web-resource-writes.js:90', code: /provision\.updateWebResource\(recordedId/, scenario: 'build/web-resource-receipt-rewrite', witness: { scope: { at: 'sdk.updateWebResource', by: ['engine/build/writer/web-resource-writes.js#writeOwnedWebResource', 'engine/build/writer/web-resources.js#webResourcesPhase'] } }, send: /^PATCH \/webresourceset\([0-9a-f-]{36}\)$/, outcome: 204, body: /^\{"content":"/, ifMatch: false },
   { id: 'dashboard.settle.receipted-create', scenario: 'build/dashboard-declared-published', witness: { wire: true }, send: /^POST \/systemforms\?/, outcome: 201 },
-  { id: 'dashboard.settle.unsent-copy-refused', producer: 'engine/features/dashboards/dashboard-reconcile.js:1021', code: /throw stop\('create-completion-required'/, scenario: 'build/dashboard-declared-unacknowledged-rerun', witness: { halt: 'create-completion-required', scope: { at: 'scripts/lib/dashboard-reconcile.js#settleDeclaredDashboard' } }, absent: [/^POST \/systemforms/, /^PATCH \/systemforms/] },
+  { id: 'dashboard.settle.unsent-copy-refused', producer: 'engine/features/dashboards/dashboard-reconcile.js:1021', code: /throw stop\('create-completion-required'/, scenario: 'build/dashboard-declared-unacknowledged-rerun', witness: { halt: 'create-completion-required', scope: { at: 'scripts/host/dashboard-reconcile.js#settleDeclaredDashboard' } }, absent: [/^POST \/systemforms/, /^PATCH \/systemforms/] },
   { id: 'publish.managed-scope.table', producer: 'engine/managed/managed-scope-publisher.js:122', code: /publishTablesXml\(client, \[table\]/, scenario: 'build/form-declared-published', witness: { scope: { at: 'engine/managed/managed-scope-publisher.js#createManagedTablePublisher.flush' } }, send: /^POST \/PublishXml$/, count: 2, outcome: 204, body: /<entities><entity>contoso_project<\/entity><\/entities>/ },
   { id: 'form.declared.layout-edit', producer: 'engine/features/forms/form-layout-reconcile.js:1928', code: /return pushChecked\(sdk, ARTIFACT, formId\)/, scenario: 'build/form-declared-edited', witness: { scope: { at: 'sdk.pushArtifact', by: ['engine/features/forms/form-layout-reconcile.js#sendUpdate', 'engine/features/forms/form-layout-reconcile.js#reconcileDeclaredForm'] } }, send: /^PATCH \/systemforms\([0-9a-f-]{36}\)\?/, outcome: 200, ifMatch: true, body: /datafieldname=\\"contoso_note\\"/, absent: [/^POST \/systemforms/] },
   { id: 'configuration.data-stage.definition-create', scenario: 'data/stage-protected-configuration', witness: { wire: true }, send: /^POST \/environmentvariabledefinitions\?/, outcome: 201 },
@@ -464,9 +464,9 @@ const REACH = [
   { id: 'page.backend.create-publish', producer: 'engine/features/app/genpage-backend.js:986', code: /^      async create\(args = \{\}\) \{$/, scenario: 'build/page-new', witness: { scope: { at: 'engine/features/app/genpage-backend.js#makeGenpageSdk.create', by: ['engine/build/writer/pages-create.js#createPage', 'engine/build/writer/pages.js#pagesPhase'] } }, send: /^POST \/PublishXml$/, outcome: 204, body: /<uxagentprojects><uxagentproject>dec0de00-/ },
   { id: 'page.backend.update', producer: 'engine/features/app/genpage-backend.js:1195', code: /^      async update\(pageId, args = \{\}\) \{$/, scenario: 'build/page-changed', witness: { scope: { at: 'engine/features/app/genpage-backend.js#makeGenpageSdk.update', by: ['engine/features/tables/entity-provision.js#run', 'engine/build/writer/pages.js#pagesPhase'] } }, send: /^POST \/\$batch$/, outcome: 200, body: /Overview, edited/, absent: [/^POST \/appmodules/] },
   { id: 'page.backend.update-unchanged', producer: 'engine/features/app/genpage-backend.js:1195', code: /^      async update\(pageId, args = \{\}\) \{$/, scenario: 'build/page-unchanged', witness: { scope: { at: 'engine/features/app/genpage-backend.js#makeGenpageSdk.update', by: ['engine/features/tables/entity-provision.js#run', 'engine/build/writer/pages.js#pagesPhase'] } }, send: /^GET \/uxagentprojects\([0-9a-f-]{36}\)\?/, outcome: 200, absent: [/^POST \/\$batch$/, /^POST \/appmodules/] },
-  { id: 'page.verify.implicit-existence', producer: 'engine/features/app/genpage-backend.js:910', code: /^      enumerateEnv\(\) \{$/, scenario: 'build/page-new', witness: { scope: { at: 'engine/features/app/genpage-backend.js#makeGenpageSdk.enumerateEnv', by: ['engine/verify/verify-reader.js#existenceIds', 'scripts/lib/verify-spec.js#'] } }, send: /^GET \/uxagentprojects\?\$select=uxagentprojectid%2Cname/, outcome: 200 },
+  { id: 'page.verify.implicit-existence', producer: 'engine/features/app/genpage-backend.js:910', code: /^      enumerateEnv\(\) \{$/, scenario: 'build/page-new', witness: { scope: { at: 'engine/features/app/genpage-backend.js#makeGenpageSdk.enumerateEnv', by: ['engine/verify/verify-reader.js#existenceIds', 'scripts/host/verify-spec.js#'] } }, send: /^GET \/uxagentprojects\?\$select=uxagentprojectid%2Cname/, outcome: 200 },
   { id: 'verify.data-stage.deployed-table', producer: 'engine/verify/verify-reader.js:132', code: /findColumns: async \(logical\) => sdk\.findColumns\(logical\)/, scenario: 'data/stage-verify',
-    witness: { scope: { at: 'sdk.findColumns', by: ['engine/verify/verify-reader.js#findColumns', 'scripts/lib/verify-spec.js#'] } },
+    witness: { scope: { at: 'sdk.findColumns', by: ['engine/verify/verify-reader.js#findColumns', 'scripts/host/verify-spec.js#'] } },
     send: /^GET \/EntityDefinitions\(LogicalName='contoso_project'\)\/Attributes\b/, outcome: 200 },
   { id: 'verify.translation.inline', scenario: 'verify/build-captions-inline', witness: { wire: true }, send: /^POST \/solutions\/Microsoft\.Dynamics\.CRM\.ExportTranslation$/, outcome: 200, body: /^\{"SolutionName":"ContosoOracleBuild"\}$/ },
   { id: 'verify.translation.export', producer: 'engine/verify/translation-labels.js:386', code: /client\.post\(EXPORT_ACTION, \{ SolutionName: name \}\)/, scenario: 'verify/captions-exported', witness: { frames: ['engine/verify/translation-labels.js#readTranslationLabels', 'engine/verify/verify-reader.js#translationLabels'] }, send: /^POST \/solutions\/Microsoft\.Dynamics\.CRM\.ExportTranslation$/, outcome: 200, body: /^\{"SolutionName":"ContosoOracleBuild"\}$/ },
@@ -511,7 +511,7 @@ test('a reach marker that names the wrong producer or witness fails', { skip }, 
   assert.throws(() => proveMarker({ ...publication, outcome: 204 }), /answered 200, not 204/);
   assert.throws(() => proveMarker({ ...marker('configuration.protected.child-request-add'), count: 2 }), /1 witnessed sends/);
   // The refusal is witnessed by its halt, not by a read that follows it.
-  assert.throws(() => proveMarker({ ...marker('dashboard.settle.unsent-copy-refused'), witness: { halt: 'dashboard-rejected', scope: { at: 'scripts/lib/dashboard-reconcile.js#settleDeclaredDashboard' } } }), /did not throw dashboard-rejected/);
+  assert.throws(() => proveMarker({ ...marker('dashboard.settle.unsent-copy-refused'), witness: { halt: 'dashboard-rejected', scope: { at: 'scripts/host/dashboard-reconcile.js#settleDeclaredDashboard' } } }), /did not throw dashboard-rejected/);
   // The ordinary receipt rewrite is not the declared update, and the icon's create is not the declared create.
   assert.throws(() => proveMarker({ ...marker('web-resource.ordinary.receipt-update'), scenario: 'build/web-resource-declared-update' }), /0 witnessed sends/);
   assert.throws(() => proveMarker({ ...marker('web-resource.declared.create'), count: 2 }), /1 witnessed sends/);
@@ -535,7 +535,7 @@ test('a reach marker that names the wrong producer or witness fails', { skip }, 
   assert.throws(() => reach.reachId('C.configuration-create-writer.flat-rule-and-condition'), /is not <family>/);
   // A changed page is the backend's update, not a second create; the build's own page list is not the verify's existence read.
   assert.throws(() => proveMarker({ ...marker('page.backend.create'), scenario: 'build/page-changed' }), /0 witnessed sends/);
-  // While folding, a split module's halves read alike in a recording ('<split:scripts/lib/genpage-sdk.js>'): the scope's function
+  // While folding, a split module's halves read alike in a recording ('<split:scripts/host/genpage-sdk.js>'): the scope's function
   // still tells the create from the update, and the producer's own source line tells the half that holds it from the other.
   const pageCreate = marker('page.backend.create');
   assert.throws(() => proveMarker({ ...pageCreate, witness: { scope: { ...pageCreate.witness.scope, at: 'engine/features/app/genpage-backend.js#makeGenpageSdk.update' } } }), /0 witnessed sends/);
@@ -590,7 +590,7 @@ test('a page build creates, keeps and updates its page through the page backend,
 test('the declared form edit is published by the table publisher after the edit', { skip }, () => {
   const lines = linesOf('build', 'form-declared-edited');
   const [edit] = proveMarker(REACH.find((m) => m.id === 'form.declared.layout-edit'));
-  // While folding, the recording names the flush by its split ('<split:scripts/lib/managed-scope-publisher.js>#...'), so fold the engine path alike.
+  // While folding, the recording names the flush by its split ('<split:scripts/host/managed-scope-publisher.js>#...'), so fold the engine path alike.
   const flushAt = `${fold.foldPath('engine/managed/managed-scope-publisher.js')}#createManagedTablePublisher.flush`;
   const flush = [...new Map(lines.filter((l) => l.ev === 'reach' && l.at === flushAt).map((l) => [l.n, l])).keys()];
   const published = lines.filter((l, i) => i > edit.at && l.ev === 'send' && route(l) === 'POST /PublishXml' && (l.reach || []).some((n) => flush.includes(n)));
@@ -693,7 +693,7 @@ test('a transient halt runs every phase again in the same process, re-reading wh
 //     (workflow.undeclared.pending-stop). The product route records no verdict of the workflow effect screen; that a build whose
 //     store holds such an effect binds the latched store and sends nothing for it is workflow-engine-build.test.js ("an engine
 //     build whose store holds an unproved workflow effect …"), and that every write is screened against that store is
-//     engine/tests/write-root.test.js ("a write connection is screened against the operation's own workflow effect store …");
+//     scripts/tests/write-root.test.js ("a write connection is screened against the operation's own workflow effect store …");
 //   - workflow-rule-legacy-fenced: the business-rules phase fence (~:8342, `runner.skip` "not read, created or changed")
 //     skips the legacy rule before any request (workflow.legacy.fenced-skip), and the same stop ends the build.
 // They do NOT pin the gate's own legacy refusal of a send over an unproved effect (workflow-effect-gate.js ~:281–284, a screen
@@ -830,8 +830,8 @@ const RETAINED = 'f0574737-90b1-5ab1-b02e-cfe5fcd2e663';
 const MAKER_COPY = [`<run>/app/.maker-workspace/dashboards/${RETAINED}.json`, `<run>/app/.maker-workspace/.metadata/dashboards/${RETAINED}.meta.json`];
 // The settle and the publication are wrapped at the library binding; read through the fold, a split module's path is
 // '<split:source>' (helpers/fold-switch.js foldPath), as the recording's own `at` is.
-const DASHBOARD_SETTLE = `${fold.foldPath('scripts/lib/dashboard-reconcile.js')}#settleDeclaredDashboard`;
-const DASHBOARD_PUBLISH = `${fold.foldPath('scripts/lib/dashboard-reconcile.js')}#publishDeclaredDashboard`;
+const DASHBOARD_SETTLE = `${fold.foldPath('scripts/host/dashboard-reconcile.js')}#settleDeclaredDashboard`;
+const DASHBOARD_PUBLISH = `${fold.foldPath('scripts/host/dashboard-reconcile.js')}#publishDeclaredDashboard`;
 const endFile = (lines, p) => (lines.find((l) => l.ev === 'file' && l.path === p) || {}).text;
 const bindingsOf = (lines) => JSON.parse(lines.find((l) => l.ev === 'file' && /\/managed-bindings\.[0-9a-f]+\.json$/.test(l.path)).text);
 
@@ -861,8 +861,8 @@ test('an interrupt after the dashboard create\'s durable acknowledge leaves the 
   const before = linesOf('build', 'dashboard-declared-acknowledged-interrupted');
   const answer = before.findIndex((l) => l.ev === 'answer' && /\/systemforms\?\$select=formid$/.test(l.op));
   // The acknowledge is the binding store's note of the create's answer. The product route records no receipt act: that the answer
-  // is noted after the reply and before the reply is delivered to the SDK is engine/tests/decided-dispatch.test.js ("a dashboard
-  // create receipt … its answer after the reply") and engine/tests/combined-seven.test.js ("the wait at the receipt's answer
+  // is noted after the reply and before the reply is delivered to the SDK is scripts/tests/decided-dispatch.test.js ("a dashboard
+  // create receipt … its answer after the reply") and scripts/tests/combined-seven.test.js ("the wait at the receipt's answer
   // note: the answer is noted before the reply is delivered …").
   const acknowledge = before.findIndex((l) => l.ev === 'store-note' && l.note === 'noteDashboardCreateAnswer');
   assert.ok(answer > 0 && acknowledge > answer && before[answer].status === 201, 'the create was answered, then acknowledged');
@@ -898,12 +898,12 @@ test('an interrupt after the dashboard create\'s durable acknowledge leaves the 
 // The workflow effect gate's bind, its attempt windows and verdicts, the managed create gate's verdicts and the dashboard
 // receipt's delivery are not events of this route. Each is covered in process: the bind and the window's order by
 // workflow-engine-build.test.js ("… mark, window, apply, close, durable commit, end, in order", "… binds the latched store
-// through the port and sends nothing for it"); the screen of every write by engine/tests/write-root.test.js ("a write connection
+// through the port and sends nothing for it"); the screen of every write by scripts/tests/write-root.test.js ("a write connection
 // is screened against the operation's own workflow effect store …"); the attempt window's notes by
-// engine/tests/decided-dispatch.test.js ("an attempt window … the window is noted, the write leaves once …") and
-// engine/tests/gate-dispatch.test.js ("a not-started answer's notes are joined before the reply is delivered", "a window is
+// scripts/tests/decided-dispatch.test.js ("an attempt window … the window is noted, the write leaves once …") and
+// scripts/tests/gate-dispatch.test.js ("a not-started answer's notes are joined before the reply is delivered", "a window is
 // asked when its mark's turn comes"); the managed create gate by scripts/tests/gate-managed-create.test.js ("a send handle seals
-// once"); the receipt's delivery by engine/tests/combined-seven.test.js ("the wait at the receipt's answer note …").
+// once"); the receipt's delivery by scripts/tests/combined-seven.test.js ("the wait at the receipt's answer note …").
 test('the build recordings carry the gate boundary: screens before sends, pins, holds, permits and attempt notes', { skip }, () => {
   const acts = (name) => linesOf('build', name).filter((l) => l.ev === 'barrier').map((l) => l.act);
   const lastBefore = (lines, at, pred) => { for (let i = at - 1; i >= 0; i -= 1) if (pred(lines[i])) return i; return -1; };

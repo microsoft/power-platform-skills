@@ -11,7 +11,7 @@ const assert = require('node:assert/strict');
 const { createBareRealm, moduleTexts } = require('./helpers/bare-commonjs.js');
 const { nodePorts } = require('../host/node/ports.js');
 const engine = require('../../engine/features/pages/compiler-identity.js');
-const lib = require('../lib/genpage-compiler-identity.js');
+const lib = require('../host/genpage-compiler-identity.js');
 
 const ENGINE = 'engine/features/pages/compiler-identity.js';
 const ENV = 'https://contoso.crm.dynamics.com';
@@ -50,7 +50,7 @@ function identityVectors(vendoredCompiler, retiredCompilerRecord, ENV) {
   return JSON.stringify(out);
 }
 
-// Taken from scripts/lib/genpage-compiler-identity.js before the split (`node -e` over identityVectors).
+// Taken from scripts/host/genpage-compiler-identity.js before the split (`node -e` over identityVectors).
 const GOLDEN = require('./fixtures/compiler-identity-goldens.json');
 
 test('compiler identity: the library answers as it did before the split', () => {
@@ -58,7 +58,7 @@ test('compiler identity: the library answers as it did before the split', () => 
 });
 
 test('compiler identity: a request bound under the retired SDK is told from one that was not', () => {
-  const { normalizeTurnRequest } = require('../lib/page-turn-intent.js');
+  const { normalizeTurnRequest } = require('../host/page-turn-intent.js');
   const files = {
     'typescript/PROVENANCE.json': { version: '5.8.3', minified: { sha256: 'b'.repeat(64) } },
     'PROVENANCE.json': { bundleSha256: 'a'.repeat(64) },

@@ -5,7 +5,7 @@
 // It reads nothing but the answer it is handed.
 
 // The publish kinds that say a request was sent and answered success (see publishAnswerFailure in
-// scripts/lib/managed-feature-contract.js for every kind publishArtifact answers).
+// scripts/host/managed-feature-contract.js for every kind publishArtifact answers).
 const PUBLISH_ANSWERED = new Set(['submitted', 'verified', 'unverifiable']);
 // Whether a publishArtifact answer is positive proof that its publish request was sent and answered success: only the kinds above that
 // say so. A no-request kind (the real SDK answers `notApplicable` for an artifact it has nothing to publish for, sending nothing), a

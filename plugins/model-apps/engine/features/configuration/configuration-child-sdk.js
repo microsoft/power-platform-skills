@@ -1,7 +1,7 @@
 'use strict';
 // The build's SDK over the configuration-write child a lease's write scope hands its function (engine/gates/gate-run.js
 // `withScope`), for the configuration writes the runtime sends through the SDK itself: a solution's version, a found item's
-// membership add, a create no default writer makes (lib/configuration-artifacts.js `viaChild`).
+// membership add, a create no default writer makes (host/configuration-artifacts.js `viaChild`).
 //
 // Why not the lease's SDK inside the scope: that SDK is bound to the lease's own view, so the run's client decides send-once
 // from THAT view's scope and retries a lost mutation (gate-run.js `sendOnce`). Every configuration write must be sent once,

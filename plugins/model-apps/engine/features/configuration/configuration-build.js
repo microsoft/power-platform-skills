@@ -1,5 +1,5 @@
 'use strict';
-// The build's runtime for the configuration kinds (lib/configuration-artifacts.js): environment variables, connection
+// The build's runtime for the configuration kinds (host/configuration-artifacts.js): environment variables, connection
 // references, Custom APIs, duplicate-detection rules and the solution's version. sdk-build.js constructs ONE runtime
 // per build, only when the App Spec uses these fields, and calls it at three points:
 //   apply('solution')        right after the solution step: the solution's version
@@ -77,7 +77,7 @@ const preflightHalt = (preflightCode, message) => new BuildHalt(message, { phase
 /**
  * The default build's create capability (#807), or an unavailable one with the reason (never a fallback to another route):
  *   { available: true, writer, spec, dataverse, workspaceDir, context, kindTable }  |  { available: false, reason }
- * Made from the bridge build-model-app.js makeSdk attaches to the build's SDK (lib/configuration-create-writer.js): the raw
+ * Made from the bridge build-model-app.js makeSdk attaches to the build's SDK (host/configuration-create-writer.js): the raw
  * client, the durable app workspace the receipt lives in, the header-less reader and the receipt's context; on a build root's
  * lease from `leaseBridge` alone (leaseCreateBridge). The modules load only here, so a build without configuration loads none of them.
  */
@@ -119,7 +119,7 @@ const leaseCreateBridge = (sdk, scope) => Object.freeze({
   apiUrl: (path) => requestClientOf(sdk).apiUrl(path),
 });
 
-// The App Spec's configuration roots as the receipt guard matches them (lib/configuration-create-recovery.js
+// The App Spec's configuration roots as the receipt guard matches them (host/configuration-create-recovery.js
 // assertDeferredUnitsExcluded): kind tag, port key, every name the root answers to, and the root a declaration depends on
 // (a data-source variable's parent definition). A declaration that reintroduces or depends on a deferred unit's root stops.
 function createDeclarationsOf(spec) {
@@ -147,7 +147,7 @@ const RETIRED_WHY = {
 };
 
 /**
- * The binding store's own configuration debt (lib/configuration-protected.js pendingSweep, answered by the build's hookup
+ * The binding store's own configuration debt (host/configuration-protected.js pendingSweep, answered by the build's hookup
  * `opts.protectedConfiguration.sweep`), read before the build's first service change: an attempt an earlier build left
  * unfinished for an item this App Spec no longer declares stops the build here, with nothing sent. It runs whatever the
  * App Spec declares — sdk-build.js calls it directly for an App Spec that uses no configuration kind, and the runtime's
@@ -188,7 +188,7 @@ function createConfigurationRuntime(parts = {}, view = undefined, scope) {
   precomputeIntents(spec);
   // Protected configuration (`configurationIdentity: "stable-v1"`) is loaded only when the App Spec opts in, so a build
   // without the opt-in loads none of its modules and sends exactly what it sent before. Under the opt-in the build hands
-  // over its hookup (`opts.protectedConfiguration`, lib/configuration-protected.js createProtectedConfiguration over the
+  // over its hookup (`opts.protectedConfiguration`, host/configuration-protected.js createProtectedConfiguration over the
   // build's binding store, send-once gate and managed create context); without it nothing protected can be proved, so the
   // preflight stops the build before any write (create-identity-unverified) rather than fall back to name lookup.
   const protectedOptIn = spec.configurationIdentity === 'stable-v1', selected = VIEWS.has(view) ? view : null;
@@ -216,7 +216,7 @@ function createConfigurationRuntime(parts = {}, view = undefined, scope) {
     // The build's create port only when it can stand in for the configuration kinds' own (it protects every one of
     // them and resolves: C.configurationAcceptsPort). The build's port protects the kinds of its own catalog or none
     // (the plain pass-through), and half using it would send these creates under random ids; otherwise the helper
-    // uses its default, the plain pass-through (lib/creates-passthrough.js): without the protected opt-in the
+    // uses its default, the plain pass-through (host/creates-passthrough.js): without the protected opt-in the
     // configuration kinds load no stable-id module. Ordinary creation never depends on a port being supplied. Under the
     // protected opt-in the port is the protected one, always: exact ids from the binding store, never a name. Over a lease (scope) the
     // options' port is never read: there it is the root's own ordinary allocator (theme, field security, page embeds), and the lease
@@ -251,7 +251,7 @@ function createConfigurationRuntime(parts = {}, view = undefined, scope) {
   // The protected port's own methods as the hookup issued it: a step that starts with any other one is not explained.
   const protectedMethods = protectedPort ? { resolve: protectedPort.resolve, run: protectedPort.run } : null;
   // The default build's new rows (#807): closed singleton creates at stable ids through a durable receipt in the app
-  // workspace (lib/configuration-create-writer.js), never the SDK's deep insert and never the plain pass-through
+  // workspace (host/configuration-create-writer.js), never the SDK's deep insert and never the plain pass-through
   // (configuration-artifacts.js defaultCreates). It is its own property, so the protected port above (ctx.creates) is never
   // replaced or wrapped. A protected build and a caller that hands over a port of its own keep their route. A build whose SDK
   // carries no bridge (made by build-model-app.js makeSdk for an apply) still classifies its plan, and any new row then
@@ -303,7 +303,7 @@ function createConfigurationRuntime(parts = {}, view = undefined, scope) {
 
   return {
     ctx,
-    // The protected configuration's whole-plan, read-only preflight (lib/configuration-protected.js), run by the build
+    // The protected configuration's whole-plan, read-only preflight (host/configuration-protected.js), run by the build
     // before its first write — the solution, its version, a table, a variable. Without the opt-in it reads only the binding
     // store the build handed over, if any (nothing is sent). Under it, an item the binding store cannot locate exactly, or an edit the protected path cannot
     // make, stops the build here with nothing sent; every such stop is RETRY.NEVER, as the same plan stops again.

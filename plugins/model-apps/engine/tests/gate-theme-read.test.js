@@ -2,7 +2,7 @@
 // The explicit theme read facet (`themeRead`, engine/gates/gate-run.js over engine/gates/theme-read.js) driving the
 // engine's own HTTP client, loaded normally and inside a bare V8 context (no AsyncLocalStorage, no URL): its scope is the
 // ticket a request was admitted with, never the SDK object it went through. The pairs against the ambient guard
-// (scripts/lib/app-theme-reads.js) are scripts/tests/gate-pairs-theme.test.js; this file holds what the explicit side alone
+// (scripts/host/app-theme-reads.js) are scripts/tests/gate-pairs-theme.test.js; this file holds what the explicit side alone
 // must do, the sequences that broke an earlier design built on marks and object identity among them.
 
 const test = require('node:test');
@@ -618,7 +618,7 @@ for (const [where, E] of [['node', loaded], ['bare vm', bare.exports]]) {
 }
 
 test('theme read facet: the explicit route judges with the same rules as the ambient guard — one module, required by both', () => {
-  const ambient = require('../../scripts/lib/app-theme-reads.js');
+  const ambient = require('../../scripts/host/app-theme-reads.js');
   assert.equal(ambient.MAX_PAGES, loaded.theme.MAX_PAGES);
   assert.equal(ambient.READ_INCOMPLETE, loaded.theme.READ_INCOMPLETE);
 });
@@ -643,7 +643,7 @@ test('theme read facet: a host may make the incomplete read\'s error; anything b
   const error = await root.withScope(run.themeRead({ appId: APP }), (child) => child.dataverse.get(READ).then(() => null, (e) => e));
   assert.ok(error instanceof ThemeError);
   assert.equal(error.code, 'APP_THEME_READ_INCOMPLETE');
-  assert.equal(require('../../scripts/lib/app-theme-reads.js').isReadIncomplete(error), true);
+  assert.equal(require('../../scripts/host/app-theme-reads.js').isReadIncomplete(error), true);
 });
 
 // ---- every hand-off point the theme facet's source has is classified (helpers/hand-off-points.js) ----

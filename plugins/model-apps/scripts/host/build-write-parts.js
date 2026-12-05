@@ -13,11 +13,11 @@
 //   evidence   the adapter's record of each physical attempt, made beside that very port (`covers` answers only for it).
 //   sources    the Dataverse credential (lib/dataverse-auth.js getAuthToken: the process memo, the 401 re-read and the note that
 //              keeps a token out of output), and — only when the input reserves the compat connection — the Power Apps service
-//              client's bound GET, which signs with its own credential (lib/power-apps-service-client.js) and sends on the socket
+//              client's bound GET, which signs with its own credential (host/power-apps-service-client.js) and sends on the socket
 //              above, never on the client's own request path (`compatRequest`). That credential is read as today's route reads it
 //              (host/sdk-first.js: getPowerAppsTokenAsync), off the event loop and ended with the invocation (`powerAppsTokenOver`).
-//   barrier    the invocation's ONE publication barrier (lib/publication-barrier.js): every publish of the run is screened by it.
-//   dispatch   the dispatch kit, the ambient observer's own reply rules (lib/managed-feature-contract.js).
+//   barrier    the invocation's ONE publication barrier (host/publication-barrier.js): every publish of the run is screened by it.
+//   dispatch   the dispatch kit, the ambient observer's own reply rules (host/managed-feature-contract.js).
 //   managedCreate the managed create set's content kit: the readers the ambient managed create transport judges content with.
 //   powerAppsAvailability  only with the compat role: whether the invocation has a Power Apps credential, over the compat client's
 //              own reader, answering 'available' or the token-unavailable code and never the token (`availabilityOver`). build-root.js
@@ -37,15 +37,15 @@ const { createNodeUrl } = require('./node/url.js');
 const { UNREACHABLE_DEADLINE_MS } = require('./node/http.js');
 // Called through the modules at each call, not destructured, so a test watching a token read sees each one and when it came.
 const auth = require('../lib/dataverse-auth.js');
-const { createPowerAppsServiceClient, TOKEN_UNAVAILABLE } = require('../lib/power-apps-service-client.js');
+const { createPowerAppsServiceClient, TOKEN_UNAVAILABLE } = require('./power-apps-service-client.js');
 // Called through the module at each call, not destructured, for the same reason as `auth` above: a watched barrier factory sees each
 // root's barrier, whichever test first loaded this file.
-const publicationBarrier = require('../lib/publication-barrier.js');
+const publicationBarrier = require('./publication-barrier.js');
 const { onProcessEnd } = require('./node/exit-cleanup.js');
-const MFC = require('../lib/managed-feature-contract.js');
-const MCT = require('../lib/managed-create-transport.js');
-const MCB = require('../lib/managed-create-batch.js');
-const workflowEffectContext = require('../lib/workflow-effect-context.js');
+const MFC = require('./managed-feature-contract.js');
+const MCT = require('./managed-create-transport.js');
+const MCB = require('./managed-create-batch.js');
+const workflowEffectContext = require('./workflow-effect-context.js');
 
 const { apiPath } = workflowEffectContext;
 
@@ -68,7 +68,7 @@ const MANAGED_CREATE = Object.freeze({
   notStartedAnswer: MFC.notStartedAnswer, dataverseErrorCode: MFC.dataverseErrorCode,
 });
 
-// The process's ONE workflow effect kit (lib/workflow-effect-context.js), whose store gates the transport's gated sessions are
+// The process's ONE workflow effect kit (host/workflow-effect-context.js), whose store gates the transport's gated sessions are
 // screened with (engine/transport/run-transport.js `effectGates`), so the transport makes no second kit of its own. Its gate maker
 // is looked up at each call on the module, as a test watching it sees each gate made. The library's kit reads a body and a path as
 // the transport's own did for every body and address a build hands it: text, a Buffer, an absolute or relative URL

@@ -151,7 +151,7 @@ async function readBaseLanguage(sdk) {
   return lcid;
 }
 
-// The app the SDK creates. Its sitemap is the one lib/sdk-build.js appDef writes for generative-page entries. `viewIds` are the default public views of the tables the pages read,
+// The app the SDK creates. Its sitemap is the one host/sdk-build.js appDef writes for generative-page entries. `viewIds` are the default public views of the tables the pages read,
 // which the SDK pins as components of the app in the same create (the app artifact's `components.views`); the key is left out when there are none, so an app whose pages read no
 // table is made exactly as it was.
 function appDefinition({ name, description, uniqueName, pages, sitemapId, viewIds = [] }) {

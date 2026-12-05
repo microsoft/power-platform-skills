@@ -18,7 +18,7 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const BUNDLE_TEXT = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs');
 const dirs = [];
 
@@ -331,7 +331,7 @@ test('REAL BUNDLE: AI_APP_SETTING matches the SDK per-app setting map exactly', 
   const appMap = parsed.find((p) => p.nlSearch !== 'EnableNLGridSearch');
   assert.ok(appMap, 'could not identify the per-app setting map in the bundle');
 
-  const { AI_APP_SETTING } = require('../lib/ai-app-settings.js');
+  const { AI_APP_SETTING } = require('../host/ai-app-settings.js');
   assert.deepStrictEqual(AI_APP_SETTING, appMap);
 
   // And pin the distinction itself: if these ever collapse to the same name, the "gate is not the

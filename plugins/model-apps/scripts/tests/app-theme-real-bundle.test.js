@@ -2,7 +2,7 @@
 
 // app.theme against the REAL vendored SDK (setAppTheme / getAppTheme) and a stateful fake of what it reads and writes
 // (helpers/app-theme-server.js), layered on the app-membership fake so the SAME SDK instance also holds the app's exact
-// Main-form obligation. The SDK is made over the strict theme read policy (lib/app-theme-reads.js), header-less like the
+// Main-form obligation. The SDK is made over the strict theme read policy (host/app-theme-reads.js), header-less like the
 // build's, unless a test asks for the solution header. These pin, at the wire: the request budget (a set publishes its
 // new version web resource and nothing else; the app is published once, through the publication port), what a set may
 // claim (a property, never a created record), and what a read the policy cannot place does to the outcome.
@@ -10,9 +10,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { planAppTheme, applyAppTheme, verifyAppTheme, downloadAppTheme, createAppThemeRun } = require('../../engine/features/app/app-theme.js');
-const { ambientThemeReads } = require('../lib/app-theme-reads.js');
+const { ambientThemeReads } = require('../host/app-theme-reads.js');
 const { createAppPublication } = require('../../engine/features/app/app-publication-policy.js');
-const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
+const { createPassthroughCreates } = require('../host/creates-passthrough.js');
 const { applyAppMainForms } = require('../../engine/managed/app-components.js');
 const { APP, FORM_A, FORM_B, META } = require('./helpers/app-membership-sdk.js');
 const { SITEMAP } = require('./helpers/app-pin-server.js');
@@ -29,7 +29,7 @@ const appPublishes = (server) => server.writes().filter((line) => /<appmodule>/.
 const publishXml = (server) => server.writes().filter((line) => line.startsWith('POST /PublishXml'));
 const versionOf = (server) => server.theme.webResources.find((resource) => /\/apptheme\//.test(resource.name));
 
-// The build's create port as it is today (lib/creates-passthrough.js), recording every request it was handed.
+// The build's create port as it is today (host/creates-passthrough.js), recording every request it was handed.
 function recordingPort() {
   const inner = createPassthroughCreates();
   const port = { runs: [], run: (request, execute) => { port.runs.push(request); return inner.run(request, execute); } };
@@ -43,7 +43,7 @@ async function build(t, options = {}) {
   const appWrite = { publish: (id) => server.sdk.publishArtifact('app', id) };
   const publication = createAppPublication({ appWrite, client: server.sdk.dataverse });
   const creates = recordingPort();
-  // One theme run per build, as lib/sdk-build.js makes one for a build's apply and verify.
+  // One theme run per build, as host/sdk-build.js makes one for a build's apply and verify.
   const ctx = { sdk: server.sdk, themeRun: createAppThemeRun(ambientThemeReads), appId: APP, publication, creates, publisherPrefix: 'contoso', ...(options.noSolution ? {} : { solution: SOLUTION }) };
   const plan = (theme) => planAppTheme(spec(theme), ctx);
   const run = async (theme) => applyAppTheme(await plan(theme), ctx);
@@ -457,11 +457,11 @@ test('REAL BUNDLE: download captures a theme whose header logo exists with no co
   assert.deepEqual(captured.logo, { webResourceName: LOGO, webResourceType: 11 });
 });
 
-// The build engine (lib/sdk-build.js) over the same server and SDK: a themed build reads the theme back once, after the
+// The build engine (host/sdk-build.js) over the same server and SDK: a themed build reads the theme back once, after the
 // app publication that paid it, before it calls itself complete. An accepted publish is not proof that the app resolves
 // the theme; a build with no theme makes no theme read at all.
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
 const { membershipSpec } = require('./helpers/app-membership-sdk.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const THEME_READS = /^GET \/(appsettings|RetrieveSetting|settingdefinitions)/;
@@ -518,7 +518,7 @@ test('REAL BUNDLE ENGINE: a whole-build retry with the same SDK keeps the theme\
   const { buildModelApp: buildInPlace } = require('./helpers/build-host-for-test.js');
   const { inOwnWorkspace } = require('./helpers/own-app-folder.js');
   const { fakeGenpage } = require('./helpers/fake-genpage.js');
-  const { ConnectionError } = require('../lib/maker-sdk.js');
+  const { ConnectionError } = require('../host/maker-sdk.js');
   const KEYS = "GET /EntityDefinitions(LogicalName='appsetting')/Keys";
   const server = appThemeServer(t, { engine: true });
   await server.sdk.initWorkspace();

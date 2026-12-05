@@ -15,7 +15,7 @@ const { nodePorts } = require('../host/node/ports.js');
 const nodeMake = () => {
   const root = makeTempDir('state-ports-');
   const ports = nodePorts();
-  // The atomic replace publishes with one rename (lib/apply-snapshot-store.js writeFileAtomic): failing that rename once with EIO —
+  // The atomic replace publishes with one rename (host/apply-snapshot-store.js writeFileAtomic): failing that rename once with EIO —
   // a code the Windows sharing-violation retry does not take — is the replace stopped at its last step. The files port reaches
   // `fs.renameSync` at call time, so replacing the method on the module object is what it calls.
   const interruptNextWrite = () => {

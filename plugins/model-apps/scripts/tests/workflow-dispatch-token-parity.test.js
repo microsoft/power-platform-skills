@@ -21,12 +21,12 @@ const { D_KIT } = require('./helpers/gate-pairs-dispatch.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const org = require('./helpers/route-oracle-org.js');
 const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
-const { CODES, MAX_BYTES } = require('../lib/managed-bindings.js');
+const { CODES, MAX_BYTES } = require('../host/managed-bindings.js');
 const { uuidV4FromBytes } = require('../../engine/ports/entropy.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { createAttemptSendObserver } = require('../host/managed-feature-contract.js');
 const { createDeferredWorkflowGate } = require('../lib/deferred-workflow-gate.js');
-const { runSdkBuild, openBuildBindingGroups, createEngineEntry } = require('../lib/sdk-build.js');
+const { runSdkBuild, openBuildBindingGroups, createEngineEntry } = require('../host/sdk-build.js');
 const { configuration, leaseCreates } = require('./helpers/plain-configuration-lease.js');
 
 // The business rule, its table and the app of the route oracle's build scenarios (fixtures/route-oracle/build/scenarios.js), so

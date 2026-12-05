@@ -10,7 +10,7 @@ const assert = require('node:assert/strict');
 const { createTerminalAuthority, TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const { createRowProof } = require('../../engine/build/row-proof.js');
 const { engineBuildParts } = require('../host/engine-build-parts.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { serve } = require('./helpers/write-root-probe.js');
 const { witness, answer: emptyAnswer, failure } = require('./helpers/build-root-witness.js');
 

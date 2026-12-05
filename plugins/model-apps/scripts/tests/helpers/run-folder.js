@@ -14,7 +14,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-// The plugin's own temp folder (scripts/lib/temp-workspace.js workspaceParent): `<temp>/power-platform-skills-model-apps` on Windows,
+// The plugin's own temp folder (scripts/host/temp-workspace.js workspaceParent): `<temp>/power-platform-skills-model-apps` on Windows,
 // `<temp>/power-platform-skills-model-apps-<uid>` on POSIX, e.g. `/tmp/power-platform-skills-model-apps-1001`.
 const PLUGIN_TEMP_FOLDER = /^power-platform-skills-model-apps(?:-\d+)?$/;
 

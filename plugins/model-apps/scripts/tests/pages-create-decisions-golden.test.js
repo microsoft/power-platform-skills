@@ -8,7 +8,7 @@ const assert = require('node:assert');
 const GOLDEN = require('./fixtures/pages-create-decisions.golden.json');
 const { pagesCreateTranscript } = require('../../engine/tests/helpers/pages-create-cases.js');
 const { setupPageCreation } = require('../../engine/build/writer/pages-create.js');
-const { nodeWriterPorts } = require('../lib/sdk-build.js');
+const { nodeWriterPorts } = require('../host/sdk-build.js');
 
 test('pages create: the scan halts, what it keeps, and the record → send → verdict order answer exactly as recorded', async () => {
   const ports = nodeWriterPorts();

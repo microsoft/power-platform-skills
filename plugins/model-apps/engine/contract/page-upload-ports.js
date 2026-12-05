@@ -3,7 +3,7 @@
 // phase takes exactly the members it uses. A member that asks the environment returns a promise; the files members are synchronous and
 // throw what the file system (or the store they stand for) throws, with its `code`. Members of the same name as the page commands'
 // (engine/contract/page-command-ports.js) keep that contract.
-//   environment — the page backend the command line made (lib/genpage-sdk.js), each member its method of the same name:
+//   environment — the page backend the command line made (host/genpage-sdk.js), each member its method of the same name:
 //     solutionTarget(name)                 the solution a page joins ({ uniqueName, systemSolution? }), or thrown why it cannot be used;
 //     read(pageId) / enumeratePages(appId, options) / baseLanguage() / placeInApp(appId, plan)   as the page commands';
 //     create(request) / update(pageId, request)   the page written: what was written ({ pageId, publish, turn, … }), or thrown what is
@@ -24,7 +24,7 @@
 //     readText(p)                          the file as UTF-8 text (a BOM kept); thrown when it cannot be read;
 //     readBytes(name)                      the bytes of the file `name` names, resolved against the working folder by the member itself (its
 //                                          reader looked up before the name is resolved); thrown when it cannot be read;
-//     readTurnRecord(appDir, turnId)       the record of a caller-held turn in that app folder's turn store (lib/page-turn-store.js), or null;
+//     readTurnRecord(appDir, turnId)       the record of a caller-held turn in that app folder's turn store (host/page-turn-store.js), or null;
 //     openMarker()                         fixes the base-marker store the run uses; answers nothing;
 //     readMarker(codeFile) / readPlainText(p) / pageHash(text) / lineDelta(a, b) / compareWithMarker(marker, facts) /
 //     deployedCopyPath(codeFile) / writeMarker(codeFile, marker) / deleteMarker(codeFile)

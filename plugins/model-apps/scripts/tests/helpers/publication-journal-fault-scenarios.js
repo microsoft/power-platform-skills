@@ -1,5 +1,5 @@
 'use strict';
-// A managed publication (lib/managed-feature-contract.js publishManagedScope) whose dispatch journal fails ONCE, on a real
+// A managed publication (host/managed-feature-contract.js publishManagedScope) whose dispatch journal fails ONCE, on a real
 // binding store in a workspace folder, through the plugin's real HTTP client and the publication barrier's real gate,
 // with a publisher that swallows that failure and publishes again — on both sides of the write boundary:
 //   pre-write   the journal write throws before anything is written (the store still owes the publication);
@@ -13,15 +13,15 @@
 
 const { makeTempDir } = require('./temp-dirs.js');
 const { createManagedWire, sdkOver } = require('./managed-wire.js');
-const { openManagedContext } = require('../../lib/managed-bindings.js');
+const { openManagedContext } = require('../../host/managed-bindings.js');
 const { postPublishXml } = require('../../../engine/codec/publish-xml.js');
 const { publishTablesXml, tablesPublishXml } = require('../../../engine/managed/table-publish.js');
 const { systemFormLayerSha256 } = require('../../../engine/managed/systemform-published.js');
-const { environmentFingerprint } = require('../../lib/page-ownership-records.js');
-const { acquireLease, releaseLease } = require('../../lib/apply-snapshot-store.js');
-const { ownerStamp } = require('../../lib/process-owner.js');
-const { createTablePublication } = require('../../lib/sdk-build.js');
-const { createManagedTablePublisher } = require('../../lib/managed-scope-publisher.js');
+const { environmentFingerprint } = require('../../host/page-ownership-records.js');
+const { acquireLease, releaseLease } = require('../../host/apply-snapshot-store.js');
+const { ownerStamp } = require('../../host/process-owner.js');
+const { createTablePublication } = require('../../host/sdk-build.js');
+const { createManagedTablePublisher } = require('../../host/managed-scope-publisher.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const APP = 'contoso_app';

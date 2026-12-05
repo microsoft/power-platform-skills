@@ -1,5 +1,5 @@
 'use strict';
-// lib/app-theme-reads.js: the strict read policy the theme helper runs its SDK reads under. A fake transport answers the
+// host/app-theme-reads.js: the strict read policy the theme helper runs its SDK reads under. A fake transport answers the
 // exact read shapes the SDK's theme code sends (full URLs, the query percent-encoded once); each test pins what the
 // policy concludes from one answer: placed and passed on, or APP_THEME_READ_INCOMPLETE with nothing concluded.
 
@@ -9,7 +9,7 @@ const {
   guardAppThemeReads, markThemeReadGuarded, isThemeReadGuarded, assertThemeReadGuard, withThemeReadScope, ambientThemeReads, isReadIncomplete,
   assertThemeIdentityConstraint, readThemeSettingIdentity, READ_INCOMPLETE, IDENTITY_UNPROVEN, MAX_PAGES, KEY_ATTRIBUTES,
   themeReadFacets,
-} = require('../lib/app-theme-reads.js');
+} = require('../host/app-theme-reads.js');
 const { scopedClient } = require('../../engine/context/request-scope.js');
 const { runScoped } = require('../../engine/context/run-scope-gates.js');
 
@@ -355,7 +355,7 @@ test('readThemeSettingIdentity observes where the app\'s theme row is now, or re
 // done through ONE base, so they stay with it across leases, retries and the inline verify; the setting row key is a fact about
 // the environment, so the bases answered with the SAME client object (the root's one Dataverse session) share it, and bases
 // answered with different objects (each SDK's own `.dataverse`, which differ even over one HTTP client) share nothing.
-const { themeRunsOver, THEME_BASES } = require('../lib/app-theme-reads.js');
+const { themeRunsOver, THEME_BASES } = require('../host/app-theme-reads.js');
 const themePort = () => Object.freeze({ guarded: () => true, open: (sdk, _descriptor, work) => work({}, sdk) });
 
 test('per-base theme runs: two bases answered with the same client object share the key proof and nothing else; different objects share nothing', () => {
@@ -453,7 +453,7 @@ test('bare V8: the engine policy over a handed url port answers as the command l
   };
   const url = createNodeUrl();
   for (const scene of SCENES) {
-    const onNode = await run(require('../lib/app-theme-reads.js'), guardAppThemeReads, scene);
+    const onNode = await run(require('../host/app-theme-reads.js'), guardAppThemeReads, scene);
     assert.deepEqual(await run(bare, bare.guardThemeReadsOver({ url }), scene), onNode, scene[0]);
   }
   assert.equal(bare.guardThemeReadsOver({ url }).length, guardAppThemeReads.length);
@@ -472,7 +472,7 @@ test('bare V8: the engine policy over a handed url port answers as the command l
   const counted = { get url() { reads.push('url'); return { get parse() { reads.push('parse'); return url.parse; } }; } };
   const once = bare.guardThemeReadsOver(counted);
   assert.deepEqual(reads, ['url', 'parse']);
-  for (const scene of SCENES) assert.deepEqual(await run(bare, once, scene), await run(require('../lib/app-theme-reads.js'), guardAppThemeReads, scene), scene[0]);
+  for (const scene of SCENES) assert.deepEqual(await run(bare, once, scene), await run(require('../host/app-theme-reads.js'), guardAppThemeReads, scene), scene[0]);
   assert.deepEqual(reads, ['url', 'parse'], 'the guard reads the port set only when it is made');
 });
 

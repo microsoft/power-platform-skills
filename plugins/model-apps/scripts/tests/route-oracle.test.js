@@ -147,9 +147,9 @@ test('the deny hook fails a check whose entry requires a denied module, and does
 
 // Planted faults, each a file `--require`d after the recorder: what a later route that drops, changes or reorders an effect
 // would do. Each must fail the comparison, and the diff must point at the line it broke.
-// The barrier every run makes (lib/publication-barrier.js), changed as it is made.
+// The barrier every run makes (host/publication-barrier.js), changed as it is made.
 const wrapBarrier = (body) => `'use strict';
-const pb = require(${lib('lib', 'publication-barrier.js')});
+const pb = require(${lib('host', 'publication-barrier.js')});
 const make = pb.createPublicationBarrier;
 pb.createPublicationBarrier = (...args) => {
   const barrier = make(...args);
@@ -310,10 +310,10 @@ for (const [name, omission] of Object.entries(OMITTED)) {
   });
 }
 
-// Platform-only code (SCOPE.doesNotSee): a write made inside holdParent of scripts/lib/temp-workspace.js is not recorded.
+// Platform-only code (SCOPE.doesNotSee): a write made inside holdParent of scripts/host/temp-workspace.js is not recorded.
 test('a declared omission passes the check: a write made under platform-only code', { skip }, (t) => {
   const { root, copy, runnerPath } = copyPlugin(t);
-  const file = path.join(copy, 'scripts', 'lib', 'temp-workspace.js');
+  const file = path.join(copy, 'scripts', 'host', 'temp-workspace.js');
   const anchor = 'function holdParent(parent, deps, stamp) {\n';
   const source = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
   assert.equal(source.split(anchor).length, 2);
@@ -476,7 +476,7 @@ test('recording twice gives the same bytes', { skip }, (t) => {
   }
 });
 
-// A Linux owner stamp (lib/process-owner.js ownerStamp) adds the pid namespace and the process's start, both different from run to run;
+// A Linux owner stamp (host/process-owner.js ownerStamp) adds the pid namespace and the process's start, both different from run to run;
 // the recording of a lock left in the run folder, and of one written as it runs, is the one a run on any other system makes.
 test('a lock stamped on Linux records the text, bytes and hash of the same lock stamped elsewhere', (t) => {
   const recordOf = (stamp) => {

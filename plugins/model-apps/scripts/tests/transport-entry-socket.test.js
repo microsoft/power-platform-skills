@@ -246,7 +246,7 @@ test('socketForBody keeps the built-in socket for exactly the methods the port r
 const HEADER_NAMED_KEYS = Object.freeze({
   'engine/transport/http-client.js': ['Authorization'], // the policy: `Bearer ${token}`
   'scripts/lib/dataverse-auth.js': ['Authorization'], // dataverseRequest: `Bearer ${token}`
-  'engine/transport/power-apps-service-client.js': ['Authorization'], // the Power Apps API, its own host, on the built-in socket (listed; its Node binding, lib/power-apps-service-client.js, sends it)
+  'engine/transport/power-apps-service-client.js': ['Authorization'], // the Power Apps API, its own host, on the built-in socket (listed; its Node binding, host/power-apps-service-client.js, sends it)
   'scripts/lib/telemetry/lib/emit-dispatcher.js': ['Content-Length'], // the telemetry collector's own request
   'engine/contract/form-timeline.js': ['host'], // the rest: keys of objects that are not request headers
   'engine/features/commands/reconcile.js': ['expect'],
@@ -254,7 +254,7 @@ const HEADER_NAMED_KEYS = Object.freeze({
   'scripts/host/node/url.js': ['host'],
   'scripts/lib/contract-host.js': ['host'],
   'engine/managed/managed-bindings.js': ['expect'],
-  'scripts/lib/process-owner.js': ['host'],
+  'scripts/host/process-owner.js': ['host'],
 });
 
 test('no source writes a request header the port refuses but the pinned sites, and each Authorization it writes is one bearer value', () => {
@@ -317,7 +317,7 @@ test('a planted regression the source checks miss (composing the socket but not 
 // written (the rest need a pac CLI or send nothing to Dataverse in their recorded cases). A case its hang guard ends, or that ends
 // with a status its case is not listed to end with (FINISHES), fails the test (runRecordedCase), so the floor is never met by such a case.
 const SWEEP_FLOOR = 20;
-const LISTED_VIA = new Set(['/scripts/lib/telemetry/skill-completed.js', '/scripts/lib/power-apps-service-client.js']);
+const LISTED_VIA = new Set(['/scripts/lib/telemetry/skill-completed.js', '/scripts/host/power-apps-service-client.js']);
 
 function recordedCases() {
   const h = (name) => require(`./helpers/${name}`);

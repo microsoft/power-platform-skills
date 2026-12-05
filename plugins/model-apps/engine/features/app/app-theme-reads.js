@@ -12,7 +12,7 @@
 // operation's outcome is unknown. Nothing is guessed, and a row is never dropped to make an answer fit.
 //
 // The guard reads a URL through the host's `url` port (engine/ports/url.js), taken once by guardThemeReadsOver; the command line's
-// binding, scripts/lib/app-theme-reads.js, makes its guard over Node's parser and keeps the theme run of an SDK (ambientThemeRunFor),
+// binding, scripts/host/app-theme-reads.js, makes its guard over Node's parser and keeps the theme run of an SDK (ambientThemeRunFor),
 // whose lifetime is the SDK's, out of this module.
 //
 // Callers. The build and verify; the download captures a theme through the explicit route instead (the read session's
@@ -317,7 +317,7 @@ function shareKeyProof(run, client, proven) {
 // The engine route's theme runs: one per base of ONE build root (the root's two SDK bases, scripts/host/build-root-bases.js:
 // `provision`, the header-less one the theme is set and verified through, and the solution one, `sdk`), kept for the root's
 // life, so a retry and the build's read-back of the theme it set find what an attempt left, as the command line's run per SDK
-// (scripts/lib/app-theme-reads.js ambientThemeRunFor) does. The inline verify is handed none of them: its post lease makes a fresh state over the 'provision' run's reads port
+// (scripts/host/app-theme-reads.js ambientThemeRunFor) does. The inline verify is handed none of them: its post lease makes a fresh state over the 'provision' run's reads port
 // that carries over only the apps whose theme set was left unknown (scripts/host/build-root-leases.js themeRunFor), so it
 // proves after the apply what the apply proved. A base is named, never handed: a name the root does not have is refused, and
 // no run is made for it. What one base learned (a theme left unknown, the setting type, the memberships proven) stays its own;

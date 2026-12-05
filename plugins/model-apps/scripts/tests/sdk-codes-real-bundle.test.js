@@ -23,11 +23,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
 const { enumerateSdkCodes, pinnedProjection, pinDifferences } = require('../_vendor-build/sdk-codes.js');
 const { CODES_TABLE, CORE_FILE, codeListText } = require('../_vendor-build/build-v2.js');
 const { projectionDifferences } = require('./helpers/safe-error-projection.js');
-const SDK = require('../lib/sdk-bundle.js');
+const SDK = require('../host/sdk-bundle.js');
 
 const ts = loadVendoredTypeScript();
 const VENDOR = path.join(__dirname, '..', 'vendor');

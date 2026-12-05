@@ -578,7 +578,7 @@ test('a rerun that stops again — at the kept create, or after it before the so
 
 // The record cannot be written — its lock held by another build of the workspace — so the stop promises no rerun and keeps nothing.
 test('a stop whose record cannot be kept says not to rerun: no record, no promise of the same id', async (t) => {
-  const { acquireLease, releaseLease } = require('../lib/apply-snapshot-store.js');
+  const { acquireLease, releaseLease } = require('../host/apply-snapshot-store.js');
   const probe = await stopView(t, 'engine', 'a gateway 502', false);
   const file = LOCATORS(probe.folder)[0];
   for (const route of Object.keys(ROUTES)) {
@@ -629,7 +629,7 @@ test('neighbours: another view, a healthy build, a form and a declared view keep
 // proved never dispatched; a stop for a refusal) still applies. A 429 — whatever it carries — is final at the create, worded by what its sends proved.
 test('only an answer that says nothing of whether the create ran, at the ordinary create\'s own POST, is made final', () => {
   const { unansweredCreateHalt } = require('../host/push-outcome.js');
-  const { ConnectionError } = require('../lib/maker-sdk.js');
+  const { ConnectionError } = require('../host/maker-sdk.js');
   const { stampAnswerEvidence, markRowCreateFailure, rateLimitedCreate } = require('../../engine/transport/answer-evidence.js');
   const ID = '403fbe3d-1271-4358-9d6e-19aa3438ec94';
   const ENV = 'https://contoso.crm.dynamics.com/api/data/v9.0';
@@ -710,8 +710,8 @@ test('only an answer that says nothing of whether the create ran, at the ordinar
 // before the record existed, and a lost answer on its create stops with the id and the advice not to rerun, never a same-id promise.
 test('a build with no environment origin or workspace for a view record builds as before: no record, no promise of the same id', async () => {
   const os = require('node:os');
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
-  const { runSdkBuild } = require('../lib/sdk-build.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+  const { runSdkBuild } = require('../host/sdk-build.js');
   const { buildModelApp } = require('./helpers/build-host-for-test.js');
   const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
   const spec = () => ({

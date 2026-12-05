@@ -17,7 +17,7 @@
 //
 // The page backend of either comes from the lease (Lease.genpage, a registered task of the root sending through the run's publication
 // gate). An attempt's body disposes of it where its pages phase ends, before it releases the app's pages lock, as the build disposes the
-// one it makes itself (lib/sdk-build.js pagesPhase); the attempt disposes of it only when its body did not. The verify's is disposed after it.
+// one it makes itself (host/sdk-build.js pagesPhase); the attempt disposes of it only when its body did not. The verify's is disposed after it.
 //
 // Made over a host (createApplyDeps); the text below is the module's as it was, kept at its indent inside the factory. It reads one
 // thing through its host, taken by engineBuildDeps before it reads its arguments (portsOnUse), so a host that hands it wrongly is
@@ -68,7 +68,7 @@ function withoutRootOwned(opts) {
 }
 
 // Page work on this route has only the lease's backend: a lease that has none to hand, or hands none, refuses the work (typed) rather
-// than let the body make one over the environment (lib/sdk-build.js pagesPhase does when handed none).
+// than let the body make one over the environment (host/sdk-build.js pagesPhase does when handed none).
 async function leasedGenpage(lease) {
   const genpage = typeof lease.genpage === 'function' ? await lease.genpage() : undefined;
   if (genpage && typeof genpage.dispose === 'function') return genpage;
@@ -97,7 +97,7 @@ async function withGenpage(keepPrimary, lease, wanted, disposed, fn, { handOver 
 }
 
 // Whether a final halt's settlement has anything to send (build-model-app.js, the halt after the last attempt): an owed publish the
-// barrier let through (a target is `[type, id, names]`, lib/sdk-build.js settleOwedPublishes), the saved-layer reads that say what a
+// barrier let through (a target is `[type, id, names]`, host/sdk-build.js settleOwedPublishes), the saved-layer reads that say what a
 // build that stopped before its publish phase still holds unpublished (`tables`, read only when there is a warning to say it with), or
 // a name column length no attempt tried (host/entity-provision.js settleOwedLengths; a halt records a length debt only for a table
 // whose spec asks a length). Zero owed publishes is not nothing to send: the saved-layer reads are sent all the same.

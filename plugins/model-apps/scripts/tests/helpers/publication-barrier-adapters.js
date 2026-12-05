@@ -9,9 +9,9 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
 const BINDINGS = {
-  barrier: './scripts/lib/publication-barrier.js',
-  pin: './scripts/lib/publication-pin-screen.js',
-  all: './scripts/lib/withhold-all-batch.js',
+  barrier: './scripts/host/publication-barrier.js',
+  pin: './scripts/host/publication-pin-screen.js',
+  all: './scripts/host/withhold-all-batch.js',
 };
 
 // Load orders: the barrier alone, and after (or before) the two screen bindings it reads through.

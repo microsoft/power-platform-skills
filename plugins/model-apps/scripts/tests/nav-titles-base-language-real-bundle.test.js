@@ -15,7 +15,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const { main } = require('../download-model-app.js');
-const { appDef } = require('../lib/sdk-build.js');
+const { appDef } = require('../host/sdk-build.js');
 const { adoptLiveSitemap, describeSitemapNotes, chromeByTargetKey } = require('../../engine/features/app/sitemap-merge.js');
 const { createSitemapOrg, createSdk, sitemapXml, titles, ENV, APP_ID, APP_UNIQUE, DASH } = require('./helpers/app-sitemap-org.js');
 

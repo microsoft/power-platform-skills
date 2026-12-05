@@ -122,7 +122,7 @@ test('a new app whose navigation holds a table and a page keyed constructor: its
 // reasons cannot be read, so each is inserted. The value an insert is answered with is the one it asked for (the build pins each), as
 //   POST /InsertStatusValue { "EntityLogicalName": "contoso_project", "AttributeLogicalName": "statuscode", "Value": 100000000, … } -> { "NewOptionValue": 100000000 }
 // See: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/insertstatusvalue
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const ORG = 'https://contoso.crm.dynamics.com';
 const PROBE = "/EntityDefinitions(LogicalName='contoso_project')?$select=LogicalName,EntitySetName";
 const COLUMN_LIST = "/EntityDefinitions(LogicalName='contoso_project')/Attributes?$select=LogicalName,RequiredLevel";

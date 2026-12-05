@@ -4,7 +4,7 @@
 // The plugin's HTTP client is made once per invocation (build-model-app.js makeSdk), before the build opens its managed
 // binding store (sdk-build.js openBuildBindingGroups), and a client takes its `workflowEffectGate` only when it is made
 // (lib/sdk-http-client.js createAzHttpClient). A declared business rule or process flow needs that client's every request
-// screened by the gate of the store that holds its effects (lib/workflow-effect-context.js createWorkflowEffectGate), so
+// screened by the gate of the store that holds its effects (host/workflow-effect-context.js createWorkflowEffectGate), so
 // the client is given this stand-in, and the build binds it to the store once the store is open:
 //   - unbound, it passes every request untouched — except a write whose scope carries a workflow effect, which it refuses
 //     unsent: an effect is only ever run against a bound gate, so a context here means the wiring is wrong, and sending
@@ -15,7 +15,7 @@
 // A build binds it only when the spec declares a business rule or process flow, or the store already holds a workflow
 // effect (an earlier run's write whose outcome must still be screened), so every other build sends what it always sent.
 
-const { MISMATCH, createWorkflowEffectGate } = require('./workflow-effect-context.js');
+const { MISMATCH, createWorkflowEffectGate } = require('../host/workflow-effect-context.js');
 const { gateFacet } = require('../../engine/context/run-scope-gates.js');
 
 function createDeferredWorkflowGate() {

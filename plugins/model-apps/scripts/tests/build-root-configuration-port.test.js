@@ -7,29 +7,29 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { leaseCreates } = require('./helpers/plain-configuration-lease.js');
-const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
+const { createPassthroughCreates } = require('../host/creates-passthrough.js');
 const G = require('./helpers/gate-pairs.js');
 const { makers: { configuration } } = require('../../engine/build/lease-makers.js');
 const { engineBuildParts } = require('../host/engine-build-parts.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { openManagedContext } = require('../lib/managed-bindings.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { openManagedContext } = require('../host/managed-bindings.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { selectedViewOf, createConfigurationInput } = require('../host/build-create-drivers.js');
 const { witness, TERMINAL, FAMILIES, reachable, failure } = require('./helpers/build-root-witness.js');
-const B = require('../lib/configuration-create-bindings.js');
-const E = require('../lib/configuration-value-entrance.js');
+const B = require('../host/configuration-create-bindings.js');
+const E = require('../host/configuration-value-entrance.js');
 const { createTerminalAuthority } = require('../../engine/gates/build-ports.js');
 const { createTerminalOpener } = require('../../engine/build/apply-lease-ports.js');
-const { protectedLeasePort } = require('../lib/configuration-protected-sets.js');
-const { createEngineEntry, runSdkBuild } = require('../lib/sdk-build.js');
-const { carriedConfiguration } = require('../lib/configuration-build.js');
+const { protectedLeasePort } = require('../host/configuration-protected-sets.js');
+const { createEngineEntry, runSdkBuild } = require('../host/sdk-build.js');
+const { carriedConfiguration } = require('../host/configuration-build.js');
 const { STAGES } = require('../../engine/support/stages.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
 const { SOL, API, RULE, configSpec, configHarness, savedUnpublishedRule, shapeOf } = require('./helpers/protected-config-harness.js');
 const { writeThroughChild } = require('./helpers/configuration-write-view.js');
-const { configurationCreateBridgeOf } = require('../lib/configuration-create-bridge.js');
-const { STATE_FILE } = require('../lib/configuration-create-state.js');
+const { configurationCreateBridgeOf } = require('../host/configuration-create-bridge.js');
+const { STATE_FILE } = require('../host/configuration-create-state.js');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -156,7 +156,7 @@ test('a protected lease\'s carrier selects as before: with no store latched it r
   } finally { await w.built.settle({ r: { ok: true }, thrown: null }).finally(() => w.server.close()); }
 });
 
-// The engine body over a lease's carried configuration (sdk-build.js runSdkBuildPhases, lib/configuration-build.js
+// The engine body over a lease's carried configuration (sdk-build.js runSdkBuildPhases, host/configuration-build.js
 // carriedConfiguration): the real build through an engine entry pair over the fake config org, its requests counted at the org.
 // `ops.configuration` stands for the maker's port, every entrance a spy that throws, so the terminal passthrough (`creates`) is
 // never what the body creates through (it answers as a port the configuration kinds would accept, so installing it anywhere would be
@@ -438,7 +438,7 @@ const GATE_REFUSAL = Symbol.for('power-platform-skills.gate-refusal');
 const never = async () => { throw new Error('the work ran'); };
 const unsentRefused = (e) => e && e.code === 'continuation-refused' && e[GATE_REFUSAL] && e[GATE_REFUSAL].sentBefore === 0;
 test('the body\'s creation adapter calls its entrance once with the create\'s own descriptor and hands the work the terminal\'s exact pair; a missing grant or writer is refused unsent before the work runs, no writer getter run', async () => {
-  const { bindBodyCreates, bodyCreatesOf } = require('../lib/configuration-body-creates.js');
+  const { bindBodyCreates, bodyCreatesOf } = require('../host/configuration-body-creates.js');
   const result = Object.freeze({ outcome: 'created', id: 'id-1', childIds: {}, result: {} });
   const grant = Object.freeze({}), writer = Object.freeze({ push: () => {} });
   let getter = 0;
@@ -474,7 +474,7 @@ test('an opted-in body on a selected view handed no creation entrance refuses it
   const spec = configSpec({ customApis: [], environmentVariables: [PLAIN_VAR] });
   const h = await configHarness();
   const lease = leaseCarrier(h, spec);
-  const { createEngineConfigurationRuntime } = require('../lib/configuration-build.js');
+  const { createEngineConfigurationRuntime } = require('../host/configuration-build.js');
   const mark = h.org.requests.length;
   const runtime = createEngineConfigurationRuntime({ spec, sdk: lease.sdk, opts: {}, appUniqueName: 'contoso_configured' }, lease.carrier(), { write: lease.input.runC, edits: lease.input.edits });
   await runtime.preflight();
@@ -491,7 +491,7 @@ test('an opted-in body on a selected view handed no creation entrance refuses it
 // work its grant and no writer, as a terminal that lost its writer would.
 test('a create the lease\'s gate refuses unsent is reported refused with its cause; an unmarked or after-a-send refusal names none; one after the work ran stays unknown', async () => {
   const spec = configSpec({ customApis: [], environmentVariables: [PLAIN_VAR] });
-  const { createEngineConfigurationRuntime } = require('../lib/configuration-build.js');
+  const { createEngineConfigurationRuntime } = require('../host/configuration-build.js');
   const refusal = (mark) => Object.defineProperties(Object.assign(new Error('refused'), { code: 'continuation-refused' }), mark ? { [GATE_REFUSAL]: { value: Object.freeze(mark) } } : {});
   const ids = { id: '00000000-0000-0000-0000-0000000000a1' };
   const cases = [
@@ -516,13 +516,13 @@ test('a create the lease\'s gate refuses unsent is reported refused with its cau
     assert.equal(h.store.readGroup('environmentVariable', 'contoso_plain').pending, null, `${what}: no attempt begun`);
   }
   // Only a refused create's checked cause is printed: an unknown line's cause, or one not shaped as a code, is not.
-  const { configurationHaltMessage } = require('../lib/configuration-artifacts.js');
+  const { configurationHaltMessage } = require('../host/configuration-artifacts.js');
   for (const item of [{ code: 'create-outcome-unknown', cause: 'continuation-refused' }, { code: 'CREATE_REFUSED', cause: 'the service said: no' }]) {
     assert.equal(configurationHaltMessage([{ kind: 'environmentVariable', key: 'contoso_Plain', ...item }]), `1 configuration item not completed: environmentVariable contoso_Plain (${item.code})`);
   }
 });
 test('a halt line reads an item\'s cause only on a CREATE_REFUSED line, and any other line reads its item exactly as before a cause existed', () => {
-  const { configurationHaltMessage } = require('../lib/configuration-artifacts.js');
+  const { configurationHaltMessage } = require('../host/configuration-artifacts.js');
   const reads = (item) => {
     const got = [];
     configurationHaltMessage([new Proxy({ kind: 'environmentVariable', key: 'contoso_Plain', ...item }, { get: (o, k) => { got.push(String(k)); return o[k]; } })]);
@@ -553,7 +553,7 @@ function optionsCreates(over) {
   };
 }
 async function leaseRuntime(spec, sdk, opts, view, scope) {
-  const { createConfigurationRuntime, createEngineConfigurationRuntime } = require('../lib/configuration-build.js');
+  const { createConfigurationRuntime, createEngineConfigurationRuntime } = require('../host/configuration-build.js');
   // A plain lease's carrier answers literal null, which the body hands the runtime as it is (carriedConfiguration).
   const parts = { spec, sdk, opts, appUniqueName: 'contoso_configured' };
   const runtime = view === null ? createConfigurationRuntime(parts, null, scope) : createEngineConfigurationRuntime(parts, view, scope);
@@ -790,7 +790,7 @@ async function sentOnceOverLease(name) {
 test('over a root lease the solution\'s version is set once through the lease\'s configuration-write child: a lost answer or a rejected post is never sent again, a refused scope sends nothing, the ambient client is never used', () => sentOnceOverLease('version'));
 test('over a root lease a found item\'s solution membership is added once through the lease\'s configuration-write child: never sent again, nothing on a refused scope, never the ambient client', () => sentOnceOverLease('membership'));
 test('over a root lease a caller\'s creation port that hands its work no writer is refused at the engine entry: nothing is sent, through the lease or the ambient client', async () => {
-  // A pass-through port, which hands its work no writer (lib/creates-passthrough.js): the runtime would push the row itself.
+  // A pass-through port, which hands its work no writer (host/creates-passthrough.js): the runtime would push the row itself.
   const r = await leaseSdkWrite('create', 'lost', () => ({ creates: createPassthroughCreates() }));
   assert.equal(r.error && r.error.code, 'build-ops-refused', r.error ? r.error.stack : 'no error');
   assert.match(String(r.error.message), /creates is the root's/);

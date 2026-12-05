@@ -1,9 +1,9 @@
 'use strict'; // @test area=engine-core layer=root kind=behaviour
 // The order in which the managed settlement sends and records, on the run's ambient connection (the real publication
 // barrier, the real send observer, the real binding store and the plugin's real client over a fake Dataverse): the
-// attempt window of a managed change (lib/managed-feature-contract.js runManagedFeature), the scope permit of a managed
+// attempt window of a managed change (host/managed-feature-contract.js runManagedFeature), the scope permit of a managed
 // publish (publishManagedScope) with each kind of mark, a withheld scope, the receipted create of a new dashboard
-// (lib/dashboard-reconcile.js) and the table publish of declared form layouts (engine/features/forms/form-layout-reconcile.js).
+// (host/dashboard-reconcile.js) and the table publish of declared form layouts (engine/features/forms/form-layout-reconcile.js).
 // Each case records the store, barrier and observer calls and the requests that reach the wire, as they happen, and
 // compares the whole sequence: a send that leaves before its mark, or a window ended after a commit that failed, shows
 // here as a different sequence.
@@ -11,13 +11,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createManagedWire, sdkOver, ORIGIN } = require('./helpers/managed-wire.js');
-const { openManagedContext } = require('../lib/managed-bindings.js');
-const { runManagedFeature, publishManagedScope, createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { openManagedContext } = require('../host/managed-bindings.js');
+const { runManagedFeature, publishManagedScope, createAttemptSendObserver } = require('../host/managed-feature-contract.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { readSystemFormPublication, systemFormLayerSha256 } = require('../../engine/managed/systemform-published.js');
 const { publishTablesXml } = require('../../engine/managed/table-publish.js');
-const { publishDeclaredFormTable } = require('../lib/form-layout-reconcile.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+const { publishDeclaredFormTable } = require('../host/form-layout-reconcile.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
 const { APP, SOL, catalogFor, declared, settle } = require('./helpers/dashboard-maker-run.js');
 
 const FP = environmentFingerprint(ORIGIN);

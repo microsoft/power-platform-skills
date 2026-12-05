@@ -1,5 +1,5 @@
 'use strict';
-// Drafts (`publish: false`) of the page backend (lib/genpage-sdk.js), through the REAL vendored SDK bundle over the stateful fake of the page tables and one app
+// Drafts (`publish: false`) of the page backend (host/genpage-sdk.js), through the REAL vendored SDK bundle over the stateful fake of the page tables and one app
 // (helpers/fake-genpage-server.js). What these pin:
 //   - a draft create / update / placement / removal saves and sends NO PublishXml — neither the page's nor the app's — and says so apart from the publish
 //     (`saved`, `pendingPublish`, `placementState`); its content hash is `draftFingerprint`, never the `fingerprint` a caller keeps as proof of a publish;
@@ -8,7 +8,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
+const { makeGenpageSdk } = require('../host/genpage-sdk.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE, appTransport, APP_ID, APP_EXISTING_PAGE_ID } = require('./helpers/fake-genpage-server.js');
 const { SCRIPTS_DIR, productionScripts, scriptLabel, withoutComments } = require('./helpers/production-scripts.js');
 
@@ -132,7 +132,7 @@ test('the build never asks for a draft placement: only the page CLI (scripts/gen
   // placement is the engine's upload rule (engine/features/pages/page-upload.js), run by genpage-upload.js.
   assert.deepStrictEqual(drafting.sort(), ['engine/features/pages/page-upload.js', 'engine/features/pages/page-commands.js'].sort(), 'add-to-app --draft and upload --draft are the placements that ask for a draft');
 
-  // The build is the writer: the facade lib/sdk-build.js and the parts it was cut into (lib/build-writer/), read whole.
+  // The build is the writer: the facade host/sdk-build.js and the parts it was cut into (lib/build-writer/), read whole.
   const build = withoutComments(require('./helpers/fresh-writer.js').writerSource().text);
   const placements = callsIn(build, 'placeInApp');
   assert.strictEqual(placements.length, 1, 'the build places through one call (appWriters.placeViews)');

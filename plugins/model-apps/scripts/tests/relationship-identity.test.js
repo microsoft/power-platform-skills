@@ -16,12 +16,12 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { makeRunner, provisionDataModel, relationshipExists } = require('../host/entity-provision.js');
 const { compareRelationship, sameRelationship } = require('../../engine/features/tables/relationship-metadata.js');
-const { annotateLivePlan } = require('../lib/sdk-build.js');
-const { verifySpec } = require('../lib/verify-spec.js');
+const { annotateLivePlan } = require('../host/sdk-build.js');
+const { verifySpec } = require('../host/verify-spec.js');
 const { readerFor } = require('../verify-model-app.js');
 const { isTransientHalt } = require('../build-model-app.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const SCHEMA = 'contoso_project_contoso_task';
 
 const ONE_TO_MANY = {

@@ -95,7 +95,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
   // keeping the first scan would report a table created between passes as missing, and a rejected
   // scan would fail every later pass. verifySpec calls beginVerificationPass at the start of each.
   //
-  // The scan is a failure when the answer is no list of tables (a sign-in or proxy page, `{}`, `null`: lib/maker-sdk.js
+  // The scan is a failure when the answer is no list of tables (a sign-in or proxy page, `{}`, `null`: scripts/host/maker-sdk.js
   // refuses it, TABLES_UNREADABLE). Read as "no tables", it reported every declared table as missing — a verdict about
   // the app from an answer that said nothing about it — and it is now the verify that fails, with the reason.
   let catalogP;
@@ -118,11 +118,11 @@ function createVerifyReader(sdk, appUnique, opts, host) {
     // unfiltered read serves every findTable in this verify run. Caching a filtered page would
     // hide a later table whose name does not contain the first query.
     beginVerificationPass,
-    // The configuration kinds (lib/configuration-artifacts.js verifyConfiguration), read through this reader's SDK: each declared item's
+    // The configuration kinds (engine/features/configuration/configuration-artifacts.js verifyConfiguration), read through this reader's SDK: each declared item's
     // definition, its binding when the build was given one (--deployment-settings), a required variable's value, a Custom API's
     // implementation, a rule's publication and the solution's version. Reads only.
     // Under `configurationIdentity: "stable-v1"` the workspace's binding store (`managedManifest`, readVerifyManifest) names the one
-    // row each item is checked at (lib/configuration-protected.js protectedVerifyPort): never a name lookup, never a write.
+    // row each item is checked at (engine/features/configuration/configuration-protected.js protectedVerifyPort): never a name lookup, never a write.
     configuration: taken.configurationCheck(sdk),
     findTable: async (logical) => {
       const l = String(logical).toLowerCase();

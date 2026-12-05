@@ -1,6 +1,6 @@
 'use strict';
 // The verify pass's source, for the tests that hold it to a rule by reading it (a query filter it must use, a module it must ask, the
-// check kinds it emits). The pass is engine/verify/verify-spec.js and the family modules it was cut into; scripts/lib/verify-spec.js
+// check kinds it emits). The pass is engine/verify/verify-spec.js and the family modules it was cut into; scripts/host/verify-spec.js
 // is only its Node binding, so a scan of that file finds nothing and would pass whatever the pass did.
 //
 // The files are the coordinator and every engine/verify/ module it requires, followed transitively: a family module added later is

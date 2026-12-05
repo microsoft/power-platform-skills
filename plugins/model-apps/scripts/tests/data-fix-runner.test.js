@@ -1,5 +1,5 @@
 'use strict';
-// Bulk data repair (engine/data/fix-runner.js through lib/data-fix-runner.js, scripts/data-fix.js) over the REAL vendored SDK and the plugin's own HTTP
+// Bulk data repair (engine/data/fix-runner.js through host/data-fix-runner.js, scripts/data-fix.js) over the REAL vendored SDK and the plugin's own HTTP
 // client, against the small fake of helpers/data-fix-org.js (one table, conditional PATCHes in `$batch`, WhoAmI); the
 // CLI's own runs use the same fake through helpers/data-fix-org-preload.js. Pinned here: planning sends nothing but
 // GETs; a filter plan needs an explicit maxRows; the approval binds the digest, the organization and the user; business
@@ -14,9 +14,9 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
-const runner = require('../lib/data-fix-runner.js');
-const { withAppBuildLease, applyWorkspaceOf } = require('../lib/app-operation-lease.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
+const runner = require('../host/data-fix-runner.js');
+const { withAppBuildLease, applyWorkspaceOf } = require('../host/app-operation-lease.js');
 const { ORIGIN, SENTINEL, USER, ORG, json, createDataFixOrg } = require('./helpers/data-fix-org.js');
 
 const TOKEN = 'x'.repeat(48);

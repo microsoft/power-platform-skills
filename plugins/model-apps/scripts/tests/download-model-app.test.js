@@ -1114,8 +1114,8 @@ const { hydrateSpec } = require('./helpers/node-read.js');
 const { validateAppSpec } = require('../host/app-spec.js');
 // `enrichesDefaultViews` gates the destructive default-view rewrite; a DOWNLOADED table is flagged
 // `existing: true` because ownership is unprovable, so it must never trigger that rewrite.
-const { enrichesDefaultViews } = require('../lib/sdk-build.js');
-const { appUniqueName } = require('../lib/sdk-build.js');
+const { enrichesDefaultViews } = require('../host/sdk-build.js');
+const { appUniqueName } = require('../host/sdk-build.js');
 const { resolvePageRefs, reverseResolveNavIds } = require('../host/pageref-resolver.js');
 const { OBJECT_DIVISION_PAGE, LONG_KEY, lookBehindPage } = require('./helpers/misread-page.js');
 // What a guess costs a page where the TypeScript parser does not settle it (host/typescript-views.js): these tests read the page with the lexer alone.
@@ -2920,9 +2920,9 @@ test('writePageTree, the staged readback and their helpers make no raw fs read, 
   assert.ok(reads.length >= 2);
   for (const call of reads) assert.strictEqual(call, 'pageTreeFs.readFileSync(', call);
   // The shared helpers act only through the fs they are given: safe-fs.js makes no call of node's own fs at all.
-  const safeFs = read(path.join('lib', 'safe-fs.js'));
+  const safeFs = read(path.join('host', 'safe-fs.js'));
   assert.deepStrictEqual(safeFs.match(/(?<![\w.])fs\.\w+/g) || [], [], 'safe-fs.js');
-  assert.deepStrictEqual(body(read(path.join('lib', 'rename-retry.js')), 'renameWithRetry').match(raw('fs')) || [], [], 'rename-retry.js renameWithRetry');
+  assert.deepStrictEqual(body(read(path.join('host', 'rename-retry.js')), 'renameWithRetry').match(raw('fs')) || [], [], 'rename-retry.js renameWithRetry');
 });
 
 test('writePageTree refuses a link planted in pages/ before it makes anything: same refusal, no swap folder, the link and its target untouched', () => {

@@ -1,10 +1,10 @@
 'use strict';
 
 // The configuration kinds (environment variables, connection references, Custom APIs, duplicate-detection rules) and
-// solution.version, end to end: buildModelApp -> runSdkBuild -> the configuration runtime (lib/configuration-build.js)
+// solution.version, end to end: buildModelApp -> runSdkBuild -> the configuration runtime (host/configuration-build.js)
 // -> the REAL maker-SDK bundle -> the strict in-memory org (tests/helpers/fake-config-org.js), which answers only the
 // requests it models and lists every other one in `unexpected`. A spec without `configurationIdentity` creates its new
-// configuration rows through the build's create bridge (lib/configuration-create-writer.js): flat single-row POSTs at
+// configuration rows through the build's create bridge (host/configuration-create-writer.js): flat single-row POSTs at
 // stable ids, with a receipt in the build's workspace. A build of a spec without configuration items still runs with the
 // stable-id create modules made unloadable, so a request for one fails the test (tests/helpers/no-stable-create-modules.js).
 //
@@ -20,15 +20,15 @@ const { fork } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { runCommand: runCommandIn } = require('./helpers/configuration-command.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
 const { withoutStableCreateModules } = require('./helpers/no-stable-create-modules.js');
-const { attachConfigurationCreateBridge } = require('../lib/configuration-create-writer.js');
-const { configurationSendOnce } = require('../lib/configuration-transport.js');
-const { readDeploymentBindings, configurationContext, runConfigurationStep } = require('../lib/configuration-artifacts.js');
-const { openManagedBindings } = require('../lib/managed-bindings.js');
+const { attachConfigurationCreateBridge } = require('../host/configuration-create-writer.js');
+const { configurationSendOnce } = require('../host/configuration-transport.js');
+const { readDeploymentBindings, configurationContext, runConfigurationStep } = require('../host/configuration-artifacts.js');
+const { openManagedBindings } = require('../host/managed-bindings.js');
 const { buildModelApp, isTransientHalt, authorizationKeys } = require('./helpers/build-host-for-test.js');
-const { runSdkBuild } = require('../lib/sdk-build.js');
+const { runSdkBuild } = require('../host/sdk-build.js');
 const { STAGES } = require('../../engine/support/stages.js');
 const { RETRY } = require('../host/retry-policy.js');
 
@@ -148,7 +148,7 @@ test('a lost create answer stops the build as a pending create: the items before
   const counting = async (...a) => { runs += 1; return runSdkBuild(...a); };
   const out = await build(h, spec, { opts: { configurationBindings: bindingsFor(spec), maxRetries: 3 }, deps: { runBuild: counting } });
   assert.ok(out.thrown, 'the build halted');
-  // The create's receipt stays open in the build's workspace (lib/configuration-create-writer.js); the step's own
+  // The create's receipt stays open in the build's workspace (host/configuration-create-writer.js); the step's own
   // "incomplete" summary does not replace that code.
   assert.equal(out.thrown.code, 'configuration-create-pending');
   assert.equal(runs, 1, 'the whole-build retry did not run the phases again');
@@ -384,7 +384,7 @@ test('a new duplicate rule whose one publication is not proved stops publication
 // are the ones the rebuilt halt carries. An EXISTING rule's publication is the step's (a lifecycle change, not a create), so the
 // rule is made unpublished first and the failing publication is the edit that sets "status": "published" on it.
 test('the publication hint leaves the halt item {kind, key, code} and survives the message a failed record rebuilds', async () => {
-  const { createConfigurationRuntime } = require('../lib/configuration-build.js');
+  const { createConfigurationRuntime } = require('../host/configuration-build.js');
   let failPublish = false;
   const h = await failingPublish(() => failPublish);
   const withStatus = (status) => ({ ...RULE_ONLY(), duplicateDetectionRules: CONFIGURATION_FIELDS.duplicateDetectionRules.map((r) => ({ ...r, status })) });
@@ -877,15 +877,15 @@ test('protected configuration through the build command: an App Spec that droppe
 });
 
 // A --changed-only apply over an ELIGIBLE snapshot that says nothing changed: the envelope the production writer leaves after an eligible
-// apply of `spec` (lib/apply-snapshot.js, written by lib/apply-snapshot-store.js), with the live identity that matches it. Without
+// apply of `spec` (host/apply-snapshot.js, written by host/apply-snapshot-store.js), with the live identity that matches it. Without
 // protected configuration this is the flow's no-op, which sends nothing and calls no engine. `calls.n` counts the flow's identity lookups.
 const liveIdentityOf = (org) => ({ orgId: '11111111-2222-4333-8444-555555555555', envUrl: org.origin, appUniqueName: 'contoso_configprobe', appId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee' });
 function seedEligibleSnapshot(appDir, spec, live) {
-  const snap = require('../lib/apply-snapshot.js');
+  const snap = require('../host/apply-snapshot.js');
   const baseline = snap.makeEnvelope(live);
   baseline.priorSpec = require('../host/content-hash.js').annotateContentHashes(spec, () => null);
   snap.markEligible(baseline);
-  require('../lib/apply-snapshot-store.js').writeSnapshotAtomic(path.join(appDir, '.maker-workspace'), baseline);
+  require('../host/apply-snapshot-store.js').writeSnapshotAtomic(path.join(appDir, '.maker-workspace'), baseline);
 }
 const CHANGED_ONLY = ['--changed-only', '--allow-destructive'];
 function changedOnlyAgain(spec, base, { argv = CHANGED_ONLY, calls } = {}) {
@@ -990,7 +990,7 @@ test('protected configuration through the build command: no phase selection, cha
 test('a build without the opt-in and without stored configuration rows never engages the protected hookup, and creates its rows flat at derived ids', async () => {
   const spec = makeSpec();
   delete spec.connectionReferences;
-  // The default create path shares the strict row reader of lib/configuration-create-bindings.js (and, through it, the managed
+  // The default create path shares the strict row reader of host/configuration-create-bindings.js (and, through it, the managed
   // create helpers it is written with), so only the protected hookup itself is judged here.
   const hookup = (requested) => requested.filter((id) => /(^|[\\/])configuration-protected(\.js)?$/.test(id));
   const { result: out, requested } = await protectedModulesLoadedBy(() => runCommand(spec));
@@ -1220,7 +1220,7 @@ function succeeded(out, what) {
   assert.equal(out.exitCode, 0, `${what}: ${out.stderr.slice(-900)}`);
 }
 // The configuration rows of `spec`, made as an earlier plugin version's build made them: the configuration step with no create
-// capability (lib/configuration-artifacts.js runConfigurationStep over a plain configurationContext), which creates each row by
+// capability (host/configuration-artifacts.js runConfigurationStep over a plain configurationContext), which creates each row by
 // name at an id the service picks.
 async function madeByEarlierVersion(org, spec) {
   const httpClient = createAzHttpClient(org.origin, { getToken: () => 'test-token-0123456789abcdef', request: (req) => org.request(req), sleep: async () => {}, sendOnce: (m, u, s) => configurationSendOnce(m, u, s) });

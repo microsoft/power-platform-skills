@@ -1,6 +1,6 @@
 'use strict';
 // Proves the precondition of a test whose next step takes over what a child process that died left behind (a lease, a workspace): that no process
-// has the dead owner's pid. The production code takes a dead owner's lease over only once `process.kill(pid, 0)` answers ESRCH (lib/process-owner.js),
+// has the dead owner's pid. The production code takes a dead owner's lease over only once `process.kill(pid, 0)` answers ESRCH (host/process-owner.js),
 // and on Windows, where there is no cheap start time to tell two processes with one pid apart, a freed pid is often handed to another process within
 // seconds on a busy machine: the icacls or PowerShell that the next run starts, or anyone's. The next run then rightly keeps the lease ("another
 // build may be applying …"), and such a run cannot show a takeover at all.

@@ -6,9 +6,9 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
-const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
+const { makeGenpageSdk } = require('../host/genpage-sdk.js');
 const { prepareCompilerRefresh, readCompilerRefreshReceipt, COMPILER_REFRESH_MARKER } = require('../host/compiler-refresh.js');
-const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
 const { sha256 } = require('../../engine/support/hash.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE } = require('./helpers/fake-genpage-server.js');
 

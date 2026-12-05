@@ -20,12 +20,12 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
-const { runSdkBuild } = require('../lib/sdk-build.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+const { runSdkBuild } = require('../host/sdk-build.js');
 const { writerSource } = require('./helpers/fresh-writer.js');
 const { buildModelApp } = require('./helpers/build-host-for-test.js');
 const { validateAppSpec } = require('../host/app-spec.js');
-const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
+const { makeGenpageSdk } = require('../host/genpage-sdk.js');
 const { annotateContentHashes } = require('../host/content-hash.js');
 const { classifyChanges } = require('../../engine/build/changed-only/classify.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
@@ -735,7 +735,7 @@ function pageScenario(t) {
   s.org.fake.seedDefaultViews('contoso_page_only', 'Page Data');
   const pages = makeGenpageSdk(s.org.origin, { httpClient: server.http() });
   // The placement's transport is the plugin's own client in a run (lib/sdk-http-client.js), which can send a change set (`postRaw`), so the bundle's pin may take its guarded
-  // form (lib/app-component-scope.js, THE SDK'S GUARDED PIN). The page backend does not send that change set for an app it is editing; one that reaches the app's fake was sent.
+  // form (host/app-component-scope.js, THE SDK'S GUARDED PIN). The page backend does not send that change set for an app it is editing; one that reaches the app's fake was sent.
   const placement = makeGenpageSdk(s.org.origin, {
     httpClient: { ...s.org.httpClient, postRaw: async (url) => assert.fail(`the placement sent a change set the page backend does not send: POST ${url}`) },
   });
@@ -744,7 +744,7 @@ function pageScenario(t) {
   const backend = {
     enumerateEnv: (...args) => pages.enumerateEnv(...args),
     fileVersions: (...args) => pages.fileVersions(...args),
-    // The two reads the build makes before it records a page as published, and again before it trusts that record (lib/sdk-build.js `provedVersions`, `publishesStillStanding`):
+    // The two reads the build makes before it records a page as published, and again before it trusts that record (host/sdk-build.js `provedVersions`, `publishesStillStanding`):
     // the version of the page's own row beside its files', and its published copy read back. A backend without them certifies nothing, so every rebuild would publish the page
     // again — and the fast route below would publish it ahead of the app.
     projectVersions: (...args) => pages.projectVersions(...args),
@@ -790,7 +790,7 @@ function editByBomOnly(p) {
   return { prior, classification: classifyChanges(annotateContentHashes(p.spec, read), prior) };
 }
 
-// What the CLI runs for that change (lib/changed-only-flow.js): the pages phase alone, with the app's id, and without the sitemap finalizer.
+// What the CLI runs for that change (host/changed-only-flow.js): the pages phase alone, with the app's id, and without the sitemap finalizer.
 const fastRun = (p, prior, { publish = true, ...extra } = {}) => p.build(p.spec, {
   publish,
   phases: ['pages'],
@@ -798,7 +798,7 @@ const fastRun = (p, prior, { publish = true, ...extra } = {}) => p.build(p.spec,
 });
 const firstWriteOf = (requests) => requests.findIndex((c) => c.method !== 'GET');
 const HELD_AND_ADDED = 'tables contoso_item, contoso_nav, contoso_retained, contoso_stats'; // Item and Stats: the forms and the chart the app holds; Retained: a form a maker added; Nav: its Main forms are what the push adds
-// The placement's push goes through the page backend's own transport, which limits its AddAppComponents to the view it pins (lib/app-component-scope.js): it adds no Main form, so the request
+// The placement's push goes through the page backend's own transport, which limits its AddAppComponents to the view it pins (host/app-component-scope.js): it adds no Main form, so the request
 // before it names only the tables of the forms and charts the app holds — not Nav, whose Main form a maker added after the first build and the app does not hold.
 const HELD = 'tables contoso_item, contoso_retained, contoso_stats';
 
@@ -1375,7 +1375,7 @@ test('the publish phase\u2019s managed table publish, with an app to publish, is
 // fake org is the SDK's own client, with no barrier between them, so each request is seen as the build composed it.
 
 test('a held table is left out of the tables published before the app, and of the publish phase\u2019s request: the other tables are still published together, nothing is cut when sent, and the build says what it did not publish', async () => {
-  const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+  const { createPublicationBarrier } = require('../host/publication-barrier.js');
   // Lookup gets a chart: it is published before the app for that alone, and the app holds no form of it, so the app is written.
   const spec = makeSpec({ charts: [...makeSpec().charts, { entity: 'contoso_lookup', name: 'Lookups By Name', chartType: 'Pie', groupBy: 'contoso_name', measure: 'count' }] });
   const free = scenario();

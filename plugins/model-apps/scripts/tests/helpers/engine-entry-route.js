@@ -17,7 +17,7 @@ const path = require('node:path');
 const assert = require('node:assert');
 const https = require('node:https');
 const realAuth = require('../../lib/dataverse-auth.js');
-const realSdkBuild = require('../../lib/sdk-build.js');
+const realSdkBuild = require('../../host/sdk-build.js');
 const { inMemoryHttps } = require('./in-memory-https.js');
 const { engineHostOver } = require('./engine-host-fixture.js');
 const { appFolder, command, settle } = require('./build-command-harness.js');
@@ -25,7 +25,7 @@ const { makeOrg, spec: orgSpec, ENVIRONMENT } = require('./route-oracle-org.js')
 const { createCloud } = require('./fake-power-platform.js');
 const capture = require('./build-command-capture.js');
 const { loadCli } = require('./cli-harness.js');
-const powerAppsClient = require('../../lib/power-apps-service-client.js');
+const powerAppsClient = require('../../host/power-apps-service-client.js');
 
 const POWER_APPS = 'https://service.powerapps.com/';
 const tokenFor = (audience) => `token-for-${String(audience).replace(/[^a-z0-9.]+/gi, '-')}`;
@@ -90,7 +90,7 @@ function engineEntryOver(t, { org = makeOrg(), answer = null } = {}) {
     const printed = { ok: null, payload: null };
     const emitResult = (ok, payload) => { printed.ok = ok; printed.payload = payload; throw Object.assign(new Error(`process.exit(${ok ? 0 : 1})`), { exitCode: ok ? 0 : 1 }); };
     // No host is named here: the selection is made from the invocation alone, as a maker's run has it (an apply takes the engine host).
-    const run = command(folder, { ...commandOptions, modules: { './lib/sdk-build.js': realSdkBuild, './lib/dataverse-auth.js': { ...authModule, emitResult }, './host/engine-build-host.js': fixture.exports, ...modules } });
+    const run = command(folder, { ...commandOptions, modules: { './host/sdk-build.js': realSdkBuild, './lib/dataverse-auth.js': { ...authModule, emitResult }, './host/engine-build-host.js': fixture.exports, ...modules } });
     return { run: Object.assign(run, { printed }), fixture };
   };
   return {
@@ -192,7 +192,7 @@ function platformOn(connections) {
   };
 }
 // Every process the run starts (pac is one), counted where Node starts them. Windows' own whoami and icacls are let through: they set
-// a private folder's access list (lib/windows-folder-acl.js) and reach nothing but this machine.
+// a private folder's access list (host/windows-folder-acl.js) and reach nothing but this machine.
 function processesStarted(t) {
   const started = [];
   const cp = require('node:child_process');

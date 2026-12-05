@@ -2,7 +2,7 @@
 // Scenarios for the managed feature contract (runManagedFeature and its send observer): what a managed feature sends, in what
 // order, what it reads and writes on its binding store at every step (the receipts), and what each run answers or how it
 // halts. Each runs over a fresh in-memory store and barrier (memory-managed-store.js) and a scripted memory transport that the
-// contract's send observer wraps, so the same scenarios run on the library route (lib/managed-feature-contract.js) and on the
+// contract's send observer wraps, so the same scenarios run on the library route (host/managed-feature-contract.js) and on the
 // engine's own instance inside the bare-V8 realm (helpers/hosted-realm.js), and must answer the same:
 //   create          a managed create, acknowledged;
 //   lostAnswer      a create whose answer is lost: halted possibly applied; the rerun proves it and needs the adoption approval

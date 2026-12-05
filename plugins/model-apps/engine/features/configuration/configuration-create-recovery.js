@@ -2,7 +2,7 @@
 /**
  * Read-only recovery of interrupted configuration create units (#807), and the local guards a build runs before any configuration write.
  *
- * WHY. The receipt (lib/configuration-create-state.js) says which rows a build meant to create at which ids, and how far each got. After
+ * WHY. The receipt (host/configuration-create-state.js) says which rows a build meant to create at which ids, and how far each got. After
  * an interruption nothing in this plugin may send a row again on its own: an answer that was lost does not say whether the service
  * committed the row, and a second send at a fresh id would duplicate it. Recovery therefore only READS the service, compares what it
  * sees with the recorded public projections, and changes nothing but the local receipt, and only after an explicit, one-use approval.
@@ -35,7 +35,7 @@
  *
  * HOST. This is the engine half: `createConfigurationCreateRecovery(ports)` takes the receipt (`state`, the configuration create
  * state the host made), `files.resolve` (the workspace root the apply snapshot is invalidated under) and `receipts.invalidateSnapshot`
- * (the default invalidation), and answers the exports below. The Node binding is lib/configuration-create-recovery.js.
+ * (the default invalidation), and answers the exports below. The Node binding is host/configuration-create-recovery.js.
  *
  * Nothing here echoes an observed value: an observation names each row's status, never the value that differs, so a private value a
  * port returned by mistake cannot reach a message, a log or the receipt.

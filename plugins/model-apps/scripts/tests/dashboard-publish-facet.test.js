@@ -1,5 +1,5 @@
 'use strict'; // @test area=features layer=root kind=behaviour
-// A declared dashboard's publish on the engine route (lib/dashboard-reconcile.js publishDeclaredDashboard) runs its fetch and its
+// A declared dashboard's publish on the engine route (host/dashboard-reconcile.js publishDeclaredDashboard) runs its fetch and its
 // publish on the one facet its publication's permit hands its work: the SELECTED workspace forked over the permit's child, for
 // the scope's own row. It never touches the SDK it was given, so its requests are that scope's, behind the permit's mark. Today's
 // route (no publication) is locked in dashboard-route-lock.test.js.
@@ -13,12 +13,12 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 // Wrapped before the reconciler loads: it takes the export when it is required.
-const contract = require('../lib/managed-feature-contract.js');
+const contract = require('../host/managed-feature-contract.js');
 const realScopePublish = contract.publishManagedScope;
 let scopePublish = null;
 contract.publishManagedScope = (o) => (scopePublish ? scopePublish(o) : realScopePublish(o));
-const { publishDeclaredDashboard } = require('../lib/dashboard-reconcile.js');
-const { withDashboardWorkspaceScope } = require('../lib/dashboard-recovery-workspace.js');
+const { publishDeclaredDashboard } = require('../host/dashboard-reconcile.js');
+const { withDashboardWorkspaceScope } = require('../host/dashboard-recovery-workspace.js');
 const { sendPermitOf } = require('../../engine/managed/managed-send-ports.js');
 const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const D = require('./helpers/gate-pairs-dispatch.js');

@@ -1,6 +1,6 @@
 'use strict';
 // The current-membership check of the explicit managed download (--include-managed): the host-free half of
-// scripts/lib/managed-restore-report.js, which keeps what needs the host (the binding store's bytes and their fingerprint)
+// scripts/host/managed-restore-report.js, which keeps what needs the host (the binding store's bytes and their fingerprint)
 // and re-exports this. It reads only through the SDK it is handed, so it runs unchanged where the engine runs.
 const { createSolutionMembership } = require('./membership.js');
 const { tableRefs } = require('./app-components.js');

@@ -7,7 +7,7 @@
 // The root's store is the org's own binding store, latched as a build latches it. Each pass is the engine body's configuration,
 // composed as the body composes it (configuration-build.js carriedConfiguration over the lease's bound view and operations).
 // The M→C exits drive every protected kind on one lease, the build body's own protected create, a lost answer, a proved no-start and an
-// incomplete carrier. The last three drive the build body itself (lib/sdk-build.js, sealed by an engine entry pair) on the same root: a web
+// incomplete carrier. The last three drive the build body itself (host/sdk-build.js, sealed by an engine entry pair) on the same root: a web
 // resource's create and update, its write again by a recorded id, and a stable chart create retried after its answer was lost.
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
@@ -24,15 +24,15 @@ const SELECTED = [];
 const { makers: PRODUCTION } = require('../../engine/build/lease-makers.js');
 const { engineBuildParts } = require('../host/engine-build-parts.js');
 const { secureBuildRoot, ORG, countingSeal } = require('./helpers/secure-build-root.js');
-const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
+const { readDeploymentBindings } = require('../host/configuration-artifacts.js');
 const { engineInput } = require('../../engine/build/host-select.js');
-const { carriedConfiguration, createEngineConfigurationRuntime } = require('../lib/configuration-build.js');
+const { carriedConfiguration, createEngineConfigurationRuntime } = require('../host/configuration-build.js');
 const { API, RULE, SOL, configSpec, configHarness, configPass, savedUnpublishedRule } = require('./helpers/protected-config-harness.js');
 const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
-const { createEngineEntry, openBuildBindingGroups } = require('../lib/sdk-build.js');
+const { createEngineEntry, openBuildBindingGroups } = require('../host/sdk-build.js');
 const { STAGES } = require('../../engine/support/stages.js');
-const { runManagedFeature } = require('../lib/managed-feature-contract.js');
-const { writeUnconfirmedWebResources, readUnconfirmedWebResources } = require('../lib/web-resource-records.js');
+const { runManagedFeature } = require('../host/managed-feature-contract.js');
+const { writeUnconfirmedWebResources, readUnconfirmedWebResources } = require('../host/web-resource-records.js');
 const { TERMINAL } = require('./helpers/build-root-witness.js');
 const { D_KIT } = require('./helpers/gate-pairs-dispatch.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
@@ -126,9 +126,9 @@ function askedOf(h) {
   return [pending.token, { id: value.id, parentId: value.parentId, capture, declarationSha256: pending.declarationSha256 }, { planned: Object.freeze({}), key: value.key }];
 }
 
-// The lease's operations with its creation entrance watched, never replaced: the body's own adapter (lib/configuration-body-creates.js,
+// The lease's operations with its creation entrance watched, never replaced: the body's own adapter (host/configuration-body-creates.js,
 // bound by the runtime the carried scope makes) still calls the lease's entrance, and the work the lease's driver runs is still the
-// body's own (lib/configuration-artifacts.js applyCreate), after `during(entry)` sees the pair the driver hands it. `runs` keeps each descriptor.
+// body's own (host/configuration-artifacts.js applyCreate), after `during(entry)` sees the pair the driver hands it. `runs` keeps each descriptor.
 const watchedOps = (ops, { during = null, after = null, runs = [] } = {}) => {
   const C = ops.configuration;
   const creates = Object.freeze({ run: (desc, work) => {
@@ -276,7 +276,7 @@ test('C→M in one lease: after another root\'s pair, a foreign or copied half a
 });
 
 // A stale-epoch pair (the same value claimed twice in one lease) cannot arise on the root: the root's context admits one claim of a
-// value per run (lib/managed-create-context.js claimValue), so the second claim is refused before the authority records it. The
+// value per run (host/managed-create-context.js claimValue), so the second claim is refused before the authority records it. The
 // authority's own stale-epoch refusal is pinned per component (build-root-terminals.test.js).
 test('C→M epoch: a value claimed again in the same lease is refused by the root\'s context, unsent, before a second pair is made', async () => {
   const h = await owedValue();
@@ -636,7 +636,7 @@ const NO_PAGES = Object.freeze({ dispose: async () => ({}) });
 const EMPTY = Object.freeze({ approvals: Object.freeze([]), retirements: Object.freeze([]), bindings: null });
 const API_ROOT = /^\/api\/data\/v9\.\d/;
 const at = (r) => `${r.method} ${r.path.replace(API_ROOT, '').split('?')[0]}`;
-// The build body itself (lib/sdk-build.js), sealed by an engine entry pair as the root seals a lease, on the assembled root with its
+// The build body itself (host/sdk-build.js), sealed by an engine entry pair as the root seals a lease, on the assembled root with its
 // production managed maker (each create the body runs on a lease's creation port kept in `creates`, per lease: countingSeal).
 // Each of `attempts` is one attempt `(build) => …`: `build(spec, opts)` runs the build's `phases` over that lease's sealed operations and the store the root latched.
 // `before(dir)` prepares the workspace. `marks` holds the socket's request count at the start of each attempt.

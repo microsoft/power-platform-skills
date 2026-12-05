@@ -29,7 +29,7 @@
 //     ({ "splits": { "<source>": ["<product>", …] } } in its unit's fold-moves record), carries its source's findings to those
 //     products only.
 //   - a module cut into parts in a folder of their own, its old file staying as the facade that re-exports them (FOLD_SPLITS:
-//     scripts/lib/sdk-build.js into scripts/lib/build-writer/), is no move either: the old file still runs. An operation that ran the
+//     scripts/host/sdk-build.js into scripts/lib/build-writer/), is no move either: the old file still runs. An operation that ran the
 //     old file now runs its parts, and takes data from them that was the old file's own; op-closure-baseline.js comparison passes a part
 //     as carried by the split when the operation's recorded closure holds the file it was cut from. relaxed() only, like one-route.
 //     Likewise, relaxed() only: a presence ratchet (architecture.js `presence`: ambient-use, leaf-aliases) carries a part's new key
@@ -56,8 +56,8 @@ const FOLD_IN_PROGRESS = true;
 const STRICT_ENV = 'MODEL_APPS_FOLD_STRICT';
 const MOVES_DIR = path.resolve(__dirname, '..', 'fold-moves');
 
-// [the file a module was cut from, the parts it was cut into]. Read by foldSplitOrigin.
-const FOLD_SPLITS = Object.freeze([['scripts/lib/sdk-build.js', /^scripts\/lib\/build-writer\/[^/]+\.js$/]]);
+// [the file a module was cut from, the parts it was cut into (lib/build-writer, now host/build-writer)]. Read by foldSplitOrigin.
+const FOLD_SPLITS = Object.freeze([['scripts/host/sdk-build.js', /^scripts\/(?:lib|host)\/build-writer\/[^/]+\.js$/]]);
 
 /** While folding: the file a module (plugin-relative) was cut out of, when it is a part of a FOLD_SPLITS cut; else null. */
 function foldSplitOrigin(rel, folding = relaxed()) {
@@ -179,7 +179,7 @@ function resolveSplits(dir) {
     for (const [source, products] of Object.entries(JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')).splits || {})) {
       for (const p of [source, moves.get(source) || source, ...products]) {
         out.set(moves.get(p) || p, source);
-        // A product that moved on may leave a binding at its old path (scripts/lib/build-writer/steps.js after its
+        // A product that moved on may leave a binding at its old path (scripts/host/build-writer/steps.js after its
         // body went to engine/build/writer/steps.js). That file is still part of the split: it shares the source's
         // budget. A recording's frame is renamed through the moves before it is looked up, so this adds no provenance.
         if (moves.has(p) && !out.has(p)) out.set(p, source);
@@ -223,6 +223,13 @@ function renameProvenance(text, moves, splits = new Map()) {
     // binding keeps its path and its exports, so the witness still names a file that exists.
     const reached = value.inputs && value.inputs.reach && value.inputs.reach.modules;
     if (Array.isArray(reached)) for (const m of reached) if (m && typeof m.file === 'string') m.file = moves.get(m.file) || m.file;
+    // move-module: keep as recorded
+    // Its transport list (inputs.reach.transport) names the transport a send's plugin frames skip: path prefixes
+    // ('engine/transport/') and whole modules ('scripts/lib/managed-feature-contract.js', as a recording made before that module
+    // moved holds it). A whole module that moved is renamed the same way; a prefix names no moved file and stays.
+    // move-module: end keep
+    const transport = value.inputs && value.inputs.reach && value.inputs.reach.transport;
+    if (Array.isArray(transport)) value.inputs.reach.transport = transport.map((t) => (typeof t === 'string' && moves.get(t)) || t);
     const after = JSON.stringify(value);
     // A line whose provenance did not change keeps its exact bytes (its key order and spacing included).
     return after === before ? line : after;
@@ -241,6 +248,14 @@ function foldPath(rel, { env = process.env, moves = readMoves(), splits = readSp
 /** A recording as read while the fold is on: its provenance folded (foldProvenance), every other byte as recorded. */
 function foldRecording(text, env = process.env) {
   return foldProvenance(text, { env });
+}
+
+/**
+ * Where a module a record names by an older path is now: the recorded moves applied to that one path, or the path itself. A test that
+ * holds today's tree to a record of an older commit translates on this side, so the record keeps the paths that commit had.
+ */
+function currentPath(rel, moves = readMoves()) {
+  return moves.get(rel) || rel;
 }
 
 /** A copy of a baseline with every recorded move applied to its keys and string values. */
@@ -262,4 +277,4 @@ function baselineOf(value, env = process.env) {
   return relaxed(env) ? renameDeep(value) : value;
 }
 
-module.exports = { FOLD_IN_PROGRESS, STRICT_ENV, MOVES_DIR, PORTS, relaxed, strictEnv, foldNodePorts, isFoldNodePort, foldSplitOrigin, driftSkip, readMoves, readSplits, renameString, renameDeep, baselineOf, foldProvenance, foldPath, renameProvenance, foldRecording };
+module.exports = { FOLD_IN_PROGRESS, STRICT_ENV, MOVES_DIR, PORTS, relaxed, strictEnv, foldNodePorts, isFoldNodePort, foldSplitOrigin, driftSkip, readMoves, readSplits, currentPath, renameString, renameDeep, baselineOf, foldProvenance, foldPath, renameProvenance, foldRecording };

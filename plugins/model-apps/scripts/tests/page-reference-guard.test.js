@@ -5,7 +5,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { embeddedPageReferences, pageDeletionReferences, assertPageDeletionSafe, readAllFormLayers, MAX_FORMS_PER_LAYER, MAX_READS_PER_LAYER } = require('../../engine/features/forms/page-reference-guard.js');
-const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
+const { makeGenpageSdk } = require('../host/genpage-sdk.js');
 const { FakeSdk } = require('./helpers/fake-genpage-sdk.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

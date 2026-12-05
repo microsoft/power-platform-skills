@@ -15,7 +15,8 @@ const { createMemoryStatePorts } = require('./helpers/memory-state-ports.js');
 const LIB = path.join(__dirname, '..', 'lib');
 // The bindings whose composing moved to the Node host modules (scripts/host/<name>.js) keep the same exports there.
 const HOST_NAMES = new Set(['build-journal', 'deployed-baseline', 'genpage-base', 'workspace-binding']);
-const bindingFile = (name) => path.join(HOST_NAMES.has(name) ? path.join(__dirname, '..', 'host') : LIB, `${name}.js`);
+// And so do the bindings that later moved, unchanged, to scripts/host/.
+const bindingFile = (name) => path.join(HOST_NAMES.has(name) || !fs.existsSync(path.join(LIB, `${name}.js`)) ? path.join(__dirname, '..', 'host') : LIB, `${name}.js`);
 const TURN = '6f1c2a4e-9b3d-47a1-b85c-0e2f7d914a63';
 const BINDINGS = [
   'apply-snapshot', 'build-journal', 'dashboard-creation-records', 'default-view-holds', 'deployed-baseline', 'genpage-base',
@@ -37,11 +38,11 @@ test('every binding gives an ESM import each name its require gives', async () =
 });
 
 test('a caller\'s fs given as null fails as it did before the split, and makes no folder on the real disk', () => {
-  const { makeTurnBindingStore } = require('../lib/page-turn-store.js');
+  const { makeTurnBindingStore } = require('../host/page-turn-store.js');
   const folder = path.join(makeTempDir('state-null-fs-'), 'turns');
   const store = makeTurnBindingStore(folder, { fs: null });
   assert.throws(() => store.get(TURN), TypeError);
-  const { makeTurnRecord } = require('../lib/page-turn-intent.js');
+  const { makeTurnRecord } = require('../host/page-turn-intent.js');
   const record = makeTurnRecord({ turnId: TURN, operation: 'update', environmentFingerprint: 'e'.repeat(64), pageId: '77777777-7777-4777-8777-777777777777', requestSha256: 'a'.repeat(64), effectiveInputsSha256: 'f'.repeat(64) });
   assert.throws(() => store.bind(TURN, record), TypeError);
   assert.equal(fs.existsSync(folder), false);
@@ -103,8 +104,8 @@ test('what a state module writes is scrubbed of an obtained token before the fil
 // The lease's release runs in a `finally`, after the change ran: it must be the helper the module took when it loaded, as before the
 // split, so nothing the change did (a test's stub, a module reloaded under it) decides whether the lock is freed.
 test('a record lease is released by the helper taken at load, even if the module\'s export is replaced during the change', () => {
-  const store = require('../lib/apply-snapshot-store.js');
-  const { withRecordLease } = require('../lib/record-lease.js');
+  const store = require('../host/apply-snapshot-store.js');
+  const { withRecordLease } = require('../host/record-lease.js');
   const root = makeTempDir('state-lock-capture-');
   const original = store.releaseLease;
   let result;
@@ -121,7 +122,7 @@ test('a record lease is released by the helper taken at load, even if the module
 });
 
 test('an environment whose conversion throws is the turn\'s argument error, as one that is no URL', () => {
-  const { environmentFingerprint } = require('../lib/page-turn-intent.js');
+  const { environmentFingerprint } = require('../host/page-turn-intent.js');
   let conversions = 0;
   const environment = {
     [Symbol.toPrimitive]() {
@@ -177,7 +178,7 @@ test('over a caller\'s fs the locks port refuses before it takes anything, and a
 // and random part are the write's own and are normalised.
 test('on the Node route a hold is written with the released sequence of file calls, bytes and random draws, and no lock', (t) => {
   const { nodePorts } = require('../host/node/ports.js');
-  const { defaultViewHolds } = require('../lib/default-view-holds.js');
+  const { defaultViewHolds } = require('../host/default-view-holds.js');
   const files = nodePorts().files;
   assert.equal(typeof files.readVersioned, 'undefined', 'the Node files port claims no compare-and-set');
   assert.equal(typeof files.writeIfVersion, 'undefined', 'the Node files port claims no compare-and-set');
@@ -200,7 +201,7 @@ test('on the Node route a hold is written with the released sequence of file cal
       if (!(typeof args[0] === 'string' && !norm(args[0]).startsWith('<ws>') && /\.js(on)?$/.test(args[0]))) calls.push(call);
     }
   };
-  // lib/safe-fs.js resolves a folder with `realpathSync.native` (the long name, in its stored case, on Windows), a member of its own,
+  // host/safe-fs.js resolves a folder with `realpathSync.native` (the long name, in its stored case, on Windows), a member of its own,
   // which a mock of realpathSync hands through to: it is traced on the function itself, first, so restoring undoes it.
   const native = fs.realpathSync.native;
   t.mock.method(fs.realpathSync, 'native', traced('realpathSync.native', native));

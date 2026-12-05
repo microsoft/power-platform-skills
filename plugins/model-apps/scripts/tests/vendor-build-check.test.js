@@ -348,7 +348,7 @@ test('a tsconfig extends chain that would write or read outside the materialised
 // installed) parses with a TS5083 error and every inherited option missing — strictNullChecks silently off, which changes the
 // emitted types. That is refused, by name, instead of building other types.
 test('the declaration build refuses a tsconfig it cannot read whole, and reads one that resolves', () => {
-  const ts = require('../lib/typescript-compiler.js').loadVendoredTypeScript();
+  const ts = require('../host/typescript-compiler.js').loadVendoredTypeScript();
   // The vendored compiler has no ts.sys: a host reading the real files, listing no folder (the build names its own entries).
   const host = {
     useCaseSensitiveFileNames: process.platform !== 'win32', getCurrentDirectory: () => process.cwd(), readDirectory: () => [],

@@ -19,18 +19,18 @@ const { inMemoryHttps } = require('./in-memory-https.js');
 const { engineHostOver } = require('./engine-host-fixture.js');
 const { installDouble } = require('./scoped-double.js');
 
-const realSdkBuild = require('../../lib/sdk-build.js');
+const realSdkBuild = require('../../host/sdk-build.js');
 const { entriesOver } = require('../../../engine/build/entry-pair.js');
 
 const POWER_APPS = 'https://service.powerapps.com/';
 
-// A test's build body is a `runSdkBuild` in the command's './lib/sdk-build.js'. The old host called that export; the engine route calls
+// A test's build body is a `runSdkBuild` in the command's './host/sdk-build.js'. The old host called that export; the engine route calls
 // the body its entry closes over (createEngineEntry, engine/build/entry-pair.js entriesOver), so on that route the same body is handed to
 // the entry the way build-halt-settlement.test.js's engine arm hands it — unless the test made its own entry.
 function engineBody(requires) {
-  const sdk = requires['./lib/sdk-build.js'];
+  const sdk = requires['./host/sdk-build.js'];
   if (!sdk || sdk.runSdkBuild === realSdkBuild.runSdkBuild || sdk.createEngineEntry !== realSdkBuild.createEngineEntry) return requires;
-  return { ...requires, './lib/sdk-build.js': { ...sdk, createEngineEntry: entriesOver(sdk.runSdkBuild).createEngineEntry } };
+  return { ...requires, './host/sdk-build.js': { ...sdk, createEngineEntry: entriesOver(sdk.runSdkBuild).createEngineEntry } };
 }
 const tokenFor = (audience) => `token-for-${String(audience).replace(/[^a-z0-9.]+/gi, '-')}`;
 
@@ -38,7 +38,7 @@ const tokenFor = (audience) => `token-for-${String(audience).replace(/[^a-z0-9.]
 /**
  * @param {(req: { url: string, method: string, headers: object, body: string|undefined }, text: string|undefined) => (object|Promise<object>)} answer
  * @param {{ trace?: string[], makerSdk?: object }} [options] `trace`: handed to the engine host fixture, which notes `parts`, `root` and
- *   the bases in it; `makerSdk`: the lib/maker-sdk.js module the host's bases part makes its SDKs with (engine-host-fixture.js)
+ *   the bases in it; `makerSdk`: the host/maker-sdk.js module the host's bases part makes its SDKs with (engine-host-fixture.js)
  */
 function engineAnswer(answer, { trace, makerSdk } = {}) {
   const wire = [];

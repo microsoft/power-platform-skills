@@ -2,14 +2,14 @@
 // engine/support/logical-path.js against path.posix. These are LOGICAL names (a file's name inside an app folder, '/' separated, the
 // same on every host), never host paths: the arithmetic is path.posix's, checked on the committed corpus and on seeded combinations of
 // the segments that make it hard ('.', '..', '', dotted names, a backslash); the POSIX confinement check is this module's own rule,
-// and the portable one is held equal, name for name, to the lexical half of scripts/lib/page-file-targets.js's pageFileProblems.
+// and the portable one is held equal, name for name, to the lexical half of scripts/host/page-file-targets.js's pageFileProblems.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { CORPUS, seeded, int, bareSupport } = require('./helpers/support-corpus.js');
 const { joinPath, normalizePath, dirnamePath, basenamePath, extnamePath, confinePosixName, confinePortableName } = require('../support/logical-path.js');
-const { pageFileProblems } = require('../../scripts/lib/page-file-targets.js');
+const { pageFileProblems } = require('../../scripts/host/page-file-targets.js');
 
 const TOKENS = ['', '', '.', '..', '...', 'a', 'b.c', '.d', 'e.', 'x.y.z', '..f', 'g..', '\\', 'h\\i', ' ', 'é', '😀.ts'];
 

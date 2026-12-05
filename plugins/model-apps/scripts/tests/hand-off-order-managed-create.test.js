@@ -1,8 +1,8 @@
 'use strict'; // @test area=gates layer=unit kind=pin
-// The hand-off order of a managed create set's create (the adapter half of engine/tests/hand-off-order.test.js, which pins the
+// The hand-off order of a managed create set's create (the adapter half of scripts/tests/hand-off-order.test.js, which pins the
 // order of every other gated send on the memory host alone): the set's row sealed by the real managed binding store
-// (lib/managed-bindings.js through helpers/managed-rows.js) and the set's content kit as the command line builds it
-// (lib/managed-create-transport.js, lib/managed-create-batch.js), so this half stays with the host's own modules until the
+// (host/managed-bindings.js through helpers/managed-rows.js) and the set's content kit as the command line builds it
+// (host/managed-create-transport.js, host/managed-create-batch.js), so this half stays with the host's own modules until the
 // kit and the store have engine homes. The session is the memory host's, logged as the engine file logs it
 // (engine/tests/helpers/hand-off-session.js, required first so its wrapping is in place before the transport loads).
 
@@ -12,12 +12,12 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const R = require('./helpers/managed-rows.js');
-const MCT = require('../lib/managed-create-transport.js');
-const MCB = require('../lib/managed-create-batch.js');
-const { notStartedAnswer, dataverseErrorCode } = require('../lib/managed-feature-contract.js');
-const { apiPath } = require('../lib/workflow-effect-context.js');
+const MCT = require('../host/managed-create-transport.js');
+const MCB = require('../host/managed-create-batch.js');
+const { notStartedAnswer, dataverseErrorCode } = require('../host/managed-feature-contract.js');
+const { apiPath } = require('../host/workflow-effect-context.js');
 
 // A create of a managed create set over a gated session, its row sealed by the set's real store, and a dispatch observer
 // that pins the create while it is told of the attempt (the run's code may install a pin there). The seal is the one mark

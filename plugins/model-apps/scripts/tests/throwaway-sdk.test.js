@@ -1,8 +1,8 @@
 'use strict';
-// lib/throwaway-sdk.js: the bundled SDK over a throwaway workspace folder, removed whichever way the run ends. apps.js, list-tables.js and
+// host/throwaway-sdk.js: the bundled SDK over a throwaway workspace folder, removed whichever way the run ends. apps.js, list-tables.js and
 // list-languages.js each wrote this out before it was one module; these tests make every thing that can go wrong go wrong, and look for the folder.
 // The scripts' own tests drive the helper too (with the SDK and the client stubbed), and the real-bundle tests drive it with the real ones.
-// This file checks where lib/temp-workspace.js makes a workspace, so it works in a temp folder of its own (helpers/own-temp-folder.js): in the
+// This file checks where host/temp-workspace.js makes a workspace, so it works in a temp folder of its own (helpers/own-temp-folder.js): in the
 // suite's shared one, other test processes make and remove the plugin's workspace folder. Required first, so every path below is inside it.
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
@@ -10,13 +10,13 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { withThrowawaySdk } = require('../lib/throwaway-sdk.js');
-const { workspaceParent } = require('../lib/temp-workspace.js');
+const { withThrowawaySdk } = require('../host/throwaway-sdk.js');
+const { workspaceParent } = require('../host/temp-workspace.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 
-// A stand-in for lib/maker-sdk.js and the az-token client that records what they are asked.
+// A stand-in for host/maker-sdk.js and the az-token client that records what they are asked.
 function stubs() {
   const made = [];
   const clients = [];
@@ -60,7 +60,7 @@ test('make() builds SDKs over ONE folder in the plugin\u2019s own folder of the 
   });
   assert.strictEqual(folders.length, 1);
   assert.strictEqual(seen.exists, true, 'the folder exists while the run is going');
-  assert.strictEqual(path.dirname(folders[0]), workspaceParent(), 'the folder is in the plugin\u2019s own folder of the temp directory (lib/temp-workspace.js), where a killed run\u2019s is found and removed by the next');
+  assert.strictEqual(path.dirname(folders[0]), workspaceParent(), 'the folder is in the plugin\u2019s own folder of the temp directory (host/temp-workspace.js), where a killed run\u2019s is found and removed by the next');
   assert.strictEqual(path.dirname(workspaceParent()), os.tmpdir());
   assert.ok(path.basename(folders[0]).startsWith('probe-'), 'the prefix says whose folder it was');
   assert.deepStrictEqual(made.map((cfg) => cfg.workspaceStorage.dir), [folders[0], folders[0]], 'one folder for both');
@@ -123,10 +123,10 @@ test('apps.js, list-tables.js and list-languages.js make their SDK through the h
   // The binding takes its folder from the scratch key (ports/scratch.js), so the one place that writes the folder lifecycle out is that
   // key's adapter, not the binding itself.
   assert.ok(ownFolders.includes('host/node/scratch.js'), 'the one place that does is the scratch adapter');
-  assert.ok(!ownFolders.includes('lib/throwaway-sdk.js'), 'the binding takes the scratch port and makes no folder itself');
+  assert.ok(!ownFolders.includes('host/throwaway-sdk.js'), 'the binding takes the scratch port and makes no folder itself');
 });
 
-test('with nothing replaced it makes the real SDK through lib/maker-sdk.js and the az-token client for the origin: an origin that is not Dataverse\u2019s is refused, and the folder is gone', async () => {
+test('with nothing replaced it makes the real SDK through host/maker-sdk.js and the az-token client for the origin: an origin that is not Dataverse\u2019s is refused, and the folder is gone', async () => {
   const folders = await trackingFolders(async () => {
     await withThrowawaySdk({ env: ENV, prefix: 'real-', httpClient: createAzHttpClient(ENV, { getToken: () => 'test-token', request: async () => { throw new Error('this read makes no request'); } }) }, async (make) => {
       const sdk = make();

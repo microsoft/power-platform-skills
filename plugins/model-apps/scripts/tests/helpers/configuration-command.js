@@ -20,7 +20,7 @@ const SCRIPTS = path.join(__dirname, '..', '..');
 // (an object, or a function returning one), none by default.
 function runCommand(spec, { org, appDir, apply = true, argv = ['--stage', 'data', '--allow-destructive'], liveIdentity, onStorage } = {}) {
   const realHttp = require('../../lib/sdk-http-client.js');
-  const realMakerSdk = require('../../lib/maker-sdk.js');
+  const realMakerSdk = require('../../host/maker-sdk.js');
   fs.mkdirSync(appDir, { recursive: true });
   const specPath = path.join(appDir, 'app-spec.json');
   fs.writeFileSync(specPath, JSON.stringify(spec));
@@ -76,7 +76,7 @@ function runCommand(spec, { org, appDir, apply = true, argv = ['--stage', 'data'
     requires: {
       './lib/dataverse-auth.js': { ...authCli.exports, ...signIn },
       // The changed-only flow's live identity (a WhoAmI and an app lookup the org does not model).
-      './lib/changed-only-flow.js': { ...require('../../lib/changed-only-flow.js'), resolveLiveIdentity: async () => (typeof liveIdentity === 'function' ? liveIdentity() : liveIdentity || null) },
+      './host/changed-only-flow.js': { ...require('../../host/changed-only-flow.js'), resolveLiveIdentity: async () => (typeof liveIdentity === 'function' ? liveIdentity() : liveIdentity || null) },
       './host/entity-provision.js': { ...require('../../host/entity-provision.js'), resolveAuthoringLanguage: async () => 1033 },
       // The connections a declared reference may be bound to (build-model-app.js `connections`). The real read asks the Azure CLI for
       // two tokens and then falls back to `pac connection list`: on a signed-in machine that is a real token and a real pac call, on a
@@ -86,9 +86,9 @@ function runCommand(spec, { org, appDir, apply = true, argv = ['--stage', 'data'
         ...realHttp,
         createAzHttpClient: (env, o = {}) => realHttp.createAzHttpClient(env, { ...o, getToken: () => 'test-token-0123456789abcdef', request: (req) => org.request(req), sleep: async () => {} }),
       },
-      './lib/maker-sdk.js': makerSdk,
+      './host/maker-sdk.js': makerSdk,
 
-      './lib/genpage-sdk.js': { ...require('../../lib/genpage-sdk.js'), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
+      './host/genpage-sdk.js': { ...require('../../host/genpage-sdk.js'), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
       './lib/telemetry/skill-completed.js': { ...require('../../lib/telemetry/skill-completed.js'), emitSkillCompleted: async () => {} },
       ...engine.host().modules,
     },

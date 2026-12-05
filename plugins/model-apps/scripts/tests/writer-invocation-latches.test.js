@@ -10,10 +10,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { PHASES } = require('../../engine/support/stages.js');
-const P = require('../lib/configuration-create-plan.js');
-const S = require('../lib/configuration-create-state.js');
-const { acknowledgeQuarantines } = require('../lib/configuration-create-guard.js');
-const sdkBuild = require('../lib/sdk-build.js');
+const P = require('../host/configuration-create-plan.js');
+const S = require('../host/configuration-create-state.js');
+const { acknowledgeQuarantines } = require('../host/configuration-create-guard.js');
+const sdkBuild = require('../host/sdk-build.js');
 const { entriesOver } = require('../../engine/build/entry-pair.js');
 const { runSdkBuild: body } = require('../../engine/build/writer/entry.js');
 const { settleHaltDebts } = require('../../engine/build/writer/halt-debts.js');
@@ -30,7 +30,7 @@ const spec = Object.freeze({
   connectionReferences: [{ logicalName: 'contoso_c1', connectorId: '/providers/Microsoft.PowerApps/apis/shared_sharepointonline' }],
 });
 
-// A workspace holding one quarantined receipt (lib/configuration-create-state.js), and the acknowledgment the build command would
+// A workspace holding one quarantined receipt (host/configuration-create-state.js), and the acknowledgment the build command would
 // hand every attempt of one invocation (the same object each time).
 function quarantined() {
   const workspaceDir = makeTempDir('writer-latches');
@@ -86,7 +86,7 @@ test('the ambient entry is one invocation per pair of entries: its attempts shar
 // The factory is counted, not run: what a hookup does is the managed create context's own tests' business.
 test('one protected configuration hookup per invocation: its retry reuses it, another invocation (engine pairs side by side) makes its own', async (t) => {
   const made = [];
-  t.mock.method(require('../lib/managed-create-context.js'), 'protectedConfigurationFor', (gate, store) => { const hookup = { gate, store }; made.push(hookup); return hookup; });
+  t.mock.method(require('../host/managed-create-context.js'), 'protectedConfigurationFor', (gate, store) => { const hookup = { gate, store }; made.push(hookup); return hookup; });
   const store = Object.freeze({ snapshot: () => ({ envelope: { workflowEffects: [] }, units: () => [] }) });
   const binds = [];
   const gate = Object.freeze({ bind: (s) => binds.push(s) });
@@ -211,12 +211,12 @@ test('a composition that hands no page backend or theme maker still builds what 
 });
 
 // The publication barrier an attempt uses when its options hand none is made by the composition's maker (engine/ports/writer.js
-// WRITER_DEFAULTS; on the local route lib/publication-barrier.js's own), called by each attempt where it made its own before: once per
+// WRITER_DEFAULTS; on the local route host/publication-barrier.js's own), called by each attempt where it made its own before: once per
 // attempt, on both entries, and never when the options hand one. The command states' observer is made the same way, by an attempt that
 // applies command states (a full published build, pages and all), which this lease-less fixture cannot run: the Node makers are held
 // to the library's own functions here, and the observer's own use to the command states' tests.
 test('an attempt\'s default barrier is made by the maker its composition hands, once per attempt, and only when the options hand none', async () => {
-  const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+  const { createPublicationBarrier } = require('../host/publication-barrier.js');
   const { createCommandStatePublicationObserver } = require('../host/command-state-run.js');
   assert.deepEqual([sdkBuild.nodeWriterDefaults.publicationBarrier, sdkBuild.nodeWriterDefaults.commandStateObserver], [createPublicationBarrier, createCommandStatePublicationObserver]);
   assert.ok(Object.isFrozen(sdkBuild.nodeWriterDefaults));
@@ -238,10 +238,10 @@ test('an attempt\'s default barrier is made by the maker its composition hands, 
 
 // The genpage SDK of a pages part handed none (opts.genpage) is made by the composition too: a maker in the defaults, handed
 // to the body with the others and called by the pages phase where it made its own before (pages-backend-lifetime.test.js). On the local route it is
-// lib/genpage-sdk.js makeGenpageSdk, looked up when called, with the part's arguments and its answer as they are.
-test('the composition hands a genpage SDK maker that forwards to lib/genpage-sdk.js makeGenpageSdk at each call', (t) => {
+// host/genpage-sdk.js makeGenpageSdk, looked up when called, with the part's arguments and its answer as they are.
+test('the composition hands a genpage SDK maker that forwards to host/genpage-sdk.js makeGenpageSdk at each call', (t) => {
   assert.ok(Object.hasOwn(WRITER_DEFAULTS, 'genpageSdk'));
-  const genpage = require('../lib/genpage-sdk.js');
+  const genpage = require('../host/genpage-sdk.js');
   const made = Object.freeze({ made: true });
   const seen = [];
   t.mock.method(genpage, 'makeGenpageSdk', (...args) => { seen.push(args); return made; });

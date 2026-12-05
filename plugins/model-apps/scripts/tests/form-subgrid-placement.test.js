@@ -11,7 +11,7 @@ const placement = require('../../engine/contract/form-subgrid-placement.js');
 const { validateAppSpec, formLayoutNames, subgridPlacementProblems, subgridRelationshipName } = require('../host/app-spec.js');
 const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
 const { compileFormIntent } = require('../../engine/features/forms/artifact-intent.js');
-const { verifySpec } = require('../lib/verify-spec.js');
+const { verifySpec } = require('../host/verify-spec.js');
 const { renderFormWireframe } = require('../../engine/features/forms/preview.js');
 const { renderAppSpecDoc } = require('../../engine/features/app/spec-doc.js');
 

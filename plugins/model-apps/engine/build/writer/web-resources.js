@@ -1,5 +1,5 @@
 'use strict';
-// The web resources phase. Moved from lib/sdk-build.js unchanged.
+// The web resources phase. Moved from host/sdk-build.js unchanged.
 
 const { odataLit } = require('../../contract/odata.js');
 const { isDeclaredWebResource, webResourceReads, readWebResourceDependents, planWebResourceUpdate, applyWebResourceUpdate, settleWebResourceReceipt } = require('../../features/web-resources/web-resource-reconcile.js');

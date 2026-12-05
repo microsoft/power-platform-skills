@@ -10,7 +10,7 @@ const fs = require('node:fs');
 
 const { makeRunner, provisionDataModel } = require('../host/entity-provision.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 
 // `route(verb, path, body)` answers a request by its decoded path below the API root (e.g. `/EntityDefinitions(...)`), or returns
@@ -353,7 +353,7 @@ test('REAL BUNDLE: preflight on — a table found only after its create is read 
 });
 
 test('REAL BUNDLE: a build with sample data secures a declared secured lookup the table already has before the first row is seeded', async () => {
-  const { runSdkBuild } = require('../lib/sdk-build.js');
+  const { runSdkBuild } = require('../host/sdk-build.js');
   const s = lookupServer();
   const r = realSdk(s.route);
   const appDir = fs.mkdtempSync(path.join(os.tmpdir(), 'schema-real-app-'));

@@ -18,7 +18,7 @@ const { registerStorageConformance } = require('../../engine/tests/port-conforma
 const { checkStorage, checkStorageOpened } = require('../../engine/ports/storage.js');
 const { createCancelController } = require('../../engine/ports/cancel.js');
 const { createNodeStorage, withStorageSession, budgeted, TEMPORARY_PREFIX } = require('../host/node/storage.js');
-const { createNodeWorkspaceStorage, createMakerSdk } = require('../lib/maker-sdk.js');
+const { createNodeWorkspaceStorage, createMakerSdk } = require('../host/maker-sdk.js');
 
 const ADAPTER = path.join(__dirname, '..', 'host', 'node', 'storage.js');
 const KEY = Object.freeze(['apply', 'kept.json']);
@@ -129,7 +129,7 @@ test('a restart: what one process wrote to apply, a new process reads; what it w
     const scratch = await port.open({ role: 'scratch', purpose: 'scratch' });
     await scratch.storage.writeTextAtomic(['apply', 'kept.json'], 'temporary');
     process.stdout.write(state().folders[0]);
-    // The process ends without releasing the scratch workspace: the end of the process removes it (lib/temp-workspace.js).`);
+    // The process ends without releasing the scratch workspace: the end of the process removes it (host/temp-workspace.js).`);
   assert.ok(tempDir && path.isAbsolute(tempDir));
   assert.ok(!tempDir.startsWith(workspaceDir), 'a temporary workspace is never inside the persistent one');
   assert.equal(fs.existsSync(tempDir), false, 'the temporary workspace went with the process that made it');
@@ -407,7 +407,7 @@ test('a session: a failing unsubscribe or a refused disposal never skips the oth
 // A failure in the child exits 3, so it is never mistaken for a kill (which Windows reports as exit code 1).
 function inOwnTemp(body) {
   const temp = rootFolder();
-  const lib = path.join(__dirname, '..', 'lib', 'temp-workspace.js');
+  const lib = path.join(__dirname, '..', 'host', 'temp-workspace.js');
   const script = `
     const fs = require('node:fs'); const path = require('node:path');
     const { createNodeStorage } = require(${JSON.stringify(ADAPTER)});
@@ -449,7 +449,7 @@ test('a plugin\'s temp folder that cannot be used refuses the open — a tempora
 });
 
 test('REAL KILL: a process killed while it holds a temporary workspace leaves a folder the next run\'s sweep removes', () => {
-  const { sweepDeadWorkspaces } = require('../lib/temp-workspace.js');
+  const { sweepDeadWorkspaces } = require('../host/temp-workspace.js');
   const { out, deps } = inOwnTemp(`
     const { port, state } = createNodeStorage({ profile: 'local' });
     const opened = await port.open({ role: 'scratch', purpose: 'scratch' });
@@ -466,7 +466,7 @@ test('REAL KILL: a process killed while it holds a temporary workspace leaves a 
   assert.ok(!out.stdout.includes('ALIVE AFTER THE KILL'));
   const dir = out.stdout.trim();
   assert.ok(dir && fs.existsSync(path.join(dir, 'page.json')), `the killed process left its workspace (${out.stderr})`);
-  assert.ok(fs.existsSync(path.join(dir, require('../lib/temp-workspace.js').OWNER_FILE)), 'recorded as its own');
+  assert.ok(fs.existsSync(path.join(dir, require('../host/temp-workspace.js').OWNER_FILE)), 'recorded as its own');
   const swept = sweepDeadWorkspaces(deps);
   assert.deepEqual(swept.removed.map((r) => r.name), [path.basename(dir)]);
   assert.equal(fs.existsSync(dir), false);
@@ -475,7 +475,7 @@ test('REAL KILL: a process killed while it holds a temporary workspace leaves a 
 test('a release whose folder will not go keeps it recorded and registered — a leftover the next open removes — and does not forget it', async (t) => {
   if (process.platform !== 'win32' && process.getuid() === 0) { t.skip('the superuser may remove from any folder, so a removal cannot be refused'); return; }
   const temp = rootFolder();
-  const { makeTempWorkspace, isRegisteredWorkspace, OWNER_FILE } = require('../lib/temp-workspace.js');
+  const { makeTempWorkspace, isRegisteredWorkspace, OWNER_FILE } = require('../host/temp-workspace.js');
   const made = [];
   const storage = createNodeStorage({ profile: 'local', deps: { makeTempWorkspace: (prefix) => { const dir = makeTempWorkspace(prefix, { strict: true, os: { tmpdir: () => temp } }); made.push(dir); return dir; } } });
   const opened = await storage.port.open({ role: 'scratch', purpose: 'scratch' });
@@ -566,7 +566,7 @@ test('the drain is the SDK\'s own: a call the run did not wait for is waited for
 
 test('a session the SDK still will not dispose after the last ask fails, and its folder is kept — recorded, undrained until a later open confirms the disposal', async () => {
   const temp = rootFolder();
-  const { makeTempWorkspace, isRegisteredWorkspace, OWNER_FILE } = require('../lib/temp-workspace.js');
+  const { makeTempWorkspace, isRegisteredWorkspace, OWNER_FILE } = require('../host/temp-workspace.js');
   const made = [];
   const storage = createNodeStorage({ profile: 'local', deps: { makeTempWorkspace: (prefix) => { const dir = makeTempWorkspace(prefix, { strict: true, os: { tmpdir: () => temp } }); made.push(dir); return dir; } } });
   const http = heldHttp();
@@ -625,7 +625,7 @@ test('a refusal that is not SESSION_IN_USE ends the drain at once, but is not a 
 for (const ending of ['returned', 'failed', 'cancelled']) {
   test(`undrained (${ending}): the next open neither removes nor reuses the folder of a session that may still be at work, until it is disposed`, async () => {
     const temp = rootFolder();
-    const { makeTempWorkspace, isRegisteredWorkspace, OWNER_FILE } = require('../lib/temp-workspace.js');
+    const { makeTempWorkspace, isRegisteredWorkspace, OWNER_FILE } = require('../host/temp-workspace.js');
     const made = [];
     const storage = createNodeStorage({ profile: 'local', maxTemporary: 1, deps: { makeTempWorkspace: (prefix) => { const dir = makeTempWorkspace(prefix, { strict: true, os: { tmpdir: () => temp } }); made.push(dir); return dir; } } });
     const http = heldHttp();
@@ -713,11 +713,11 @@ for (const purpose of ['scratch', 'apply']) {
 }
 
 // A strict make whose owner record could not be installed and whose rollback could not remove the folder leaves the folder and
-// the file beside it (lib/temp-workspace.js, STRICT ALLOCATION): this adapter made them, so they count against maxTemporary until
+// the file beside it (host/temp-workspace.js, STRICT ALLOCATION): this adapter made them, so they count against maxTemporary until
 // a later open removes them — two such failures never leave two folders charged to nothing.
 test('a failed open whose rollback left its folder counts it against maxTemporary, and a later open removes it — folder first, the file beside it last', async () => {
   const temp = rootFolder();
-  const tw = require('../lib/temp-workspace.js');
+  const tw = require('../host/temp-workspace.js');
   const refuse = (code) => { throw Object.assign(new Error('refused (test)'), { code }); };
   const plan = { rmdir: true, record: true };
   const wrapped = {
@@ -764,7 +764,7 @@ const partialPaths = (error) => (Array.isArray(error && error.partial) ? error.p
 
 test('a failed open whose staged copy of the file beside the folder could not be renamed nor removed names that copy and counts it, so two such opens never leave two copies charged to nothing', async () => {
   const temp = rootFolder();
-  const tw = require('../lib/temp-workspace.js');
+  const tw = require('../host/temp-workspace.js');
   const plan = { stuck: true };
   const staging = (p) => /\.removing\.\d+\.[a-z0-9]+\.tmp$/.test(String(p)) && path.basename(String(p)).startsWith(TEMPORARY_PREFIX);
   const refuse = () => { throw Object.assign(new Error('refused (test)'), { code: 'EIO' }); };
@@ -802,7 +802,7 @@ test('a failed open whose staged copy of the file beside the folder could not be
 // confirms it gone. The rollback goes in the reverse order of making and stops at the first removal refused, so what is left is
 // everything made up to the last thing that would not go (the file beside a folder never goes before the folder).
 {
-  const tw = require('../lib/temp-workspace.js');
+  const tw = require('../host/temp-workspace.js');
   const classify = (p) => {
     const base = path.basename(String(p));
     if (base === tw.OWNER_FILE) return 'record';

@@ -3,7 +3,7 @@
 // What each workflow effect kit a build can make answers (engine/context/workflow-effect-gate.js createWorkflowEffectKit), over the
 // same request bodies and addresses: the kit a run transport makes of its own (engine/transport/run-transport.js, when its host hands
 // none), the run host's settlements kit (engine/build/run-settlements.js) and the Node library's process-wide kit
-// (scripts/lib/workflow-effect-context.js, the one the command line's transport is handed). The three differ only in how they read
+// (scripts/host/workflow-effect-context.js, the one the command line's transport is handed). The three differ only in how they read
 // bytes and paths (decodeText, pathnameOf), so each is asked through what a gate asks of it: classify(method, url, body),
 // apiPath(url) and batchParts(body), for a body that is absent, empty, text, a Buffer, a plain Uint8Array, bytes made in another
 // realm, an ArrayBuffer and a number, at an absolute, a relative and a query address.
@@ -91,7 +91,7 @@ function kitsAt(root) {
   try { Promise.resolve(settlements.workflowSettlement.settleDeclaredRule()).catch(() => {}); } catch { /* refused, as above */ }
   if (made.length !== 1) throw new Error(`the settlements made ${made.length} kits`);
   kits.settlements = made.pop();
-  require(path.join(root, 'scripts', 'lib', 'workflow-effect-context.js'));
+  require(require('./lib-or-host.js').libOrHost('workflow-effect-context', path.join(root, 'scripts')));
   if (made.length !== 1) throw new Error(`the library made ${made.length} kits`);
   kits.library = made.pop();
   return Object.fromEntries(Object.entries(kits).map(([name, kit]) => [name, answersOf(kit)]));

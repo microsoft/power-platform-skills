@@ -6,7 +6,7 @@
 // (markers test) say what the run must answer and which schema paths the environment's words reach.
 const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
 const { createCommandStateOrg, commandRow, ORIGIN, APP_ID } = require('./command-state-org.js');
-const { appUniqueName } = require('../../lib/sdk-build.js');
+const { appUniqueName } = require('../../host/sdk-build.js');
 const { membershipSpec } = require('./app-membership-sdk.js');
 
 const PAGE = '0f8fad5b-d9cb-469f-a165-70867728950e';

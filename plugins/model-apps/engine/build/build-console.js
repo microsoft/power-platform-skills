@@ -71,7 +71,7 @@ function printDryRunSummary(r, spec, opts, changedOnlyPlan, log) {
   if (r.commandStatePlan) printCommandStatePlan(r.commandStatePlan, log);
 }
 
-// What `--preview-push` found (lib/push-preview.js runPushPreview's result), printed under the dry-run summary.
+// What `--preview-push` found (host/push-preview.js runPushPreview's result), printed under the dry-run summary.
 // Codes, keys, counts and the helper's own fixed words only: a refusal or a warning carries no SDK message in the
 // result (it can quote a record value), and a failure's `error` is already reduced to its code, HTTP status and
 // fixed words (readonly-operations.js findingOf). Every item the preview did not answer is printed, by its reason,

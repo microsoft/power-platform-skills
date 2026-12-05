@@ -1,5 +1,5 @@
 'use strict'; // @test area=gates layer=root kind=transition
-// How a declared business rule's or process flow's workflow writes are sent on today's route (lib/workflow-drive.js
+// How a declared business rule's or process flow's workflow writes are sent on today's route (host/workflow-drive.js
 // sendOnce), through the REAL vendored SDK, the plugin's REAL HTTP client and the ambient workflow-effect gate, over an
 // in-memory workflow table: a write first proposed in this run is recorded and opened by the shared contract
 // (managed-feature-contract.js withWorkflowEffect); a write a stored record says never left is opened under that very record
@@ -13,7 +13,7 @@ const path = require('node:path');
 // The driver and the shared contract take `withWorkflowEffectView` from the module when they load, so it is observed here,
 // before either is loaded. The contract opens a fresh record synchronously, so an open made while it runs is its own.
 const events = [];
-const context = require('../lib/workflow-effect-context.js');
+const context = require('../host/workflow-effect-context.js');
 const ambientOpen = context.withWorkflowEffectView;
 let inContract = 0;
 const opened = [];
@@ -22,7 +22,7 @@ context.withWorkflowEffectView = (record, fn) => {
   if (!inContract) events.push(`stored ${record.effect}`);
   return ambientOpen(record, fn);
 };
-const contract = require('../lib/managed-feature-contract.js');
+const contract = require('../host/managed-feature-contract.js');
 const freshOpen = contract.withWorkflowEffect;
 contract.withWorkflowEffect = (o, fn) => {
   events.push(`fresh${o.ops ? '-port' : ''} ${o.effect.effect}`);
@@ -33,16 +33,16 @@ contract.withWorkflowEffect = (o, fn) => {
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { carryToViews } = require('./helpers/sdk-views.js');
 const { createWorkflowWire, ORIGIN } = require('./helpers/workflow-wire.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { openManagedBindings } = require('../lib/managed-bindings.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { openManagedBindings } = require('../host/managed-bindings.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { createIntentCatalog } = require('../../engine/contract/creates-catalog.js');
 const { BuildHalt } = require('../host/entity-provision.js');
 const { RETRY } = require('../host/retry-policy.js');
-const { settleDeclaredRule } = require('../lib/rule-settlement.js');
-const { settleDeclaredBpf } = require('../lib/bpf-settlement.js');
-const { createWorkflowDriver } = require('../lib/workflow-drive.js');
+const { settleDeclaredRule } = require('../host/rule-settlement.js');
+const { settleDeclaredBpf } = require('../host/bpf-settlement.js');
+const { createWorkflowDriver } = require('../host/workflow-drive.js');
 
 const RULE = {
   name: 'Hide fax', entity: 'account', reconcile: 'declared',
@@ -185,7 +185,7 @@ test('the driver: a definitely-unsent state record is dispatched again under tha
 });
 
 // A body write of an existing row (the paired body update of an edit) is reached only with the conditional-edit switch,
-// which no command sets (lib/sdk-build.js hands the settlements `opts: {}`): with it off, the driver refuses before any
+// which no command sets (host/sdk-build.js hands the settlements `opts: {}`): with it off, the driver refuses before any
 // record or open; with it on, the body is recorded fresh and dispatched once.
 test('the driver: a body write is refused before any record or open with the edit switch off, and opened fresh once with it on', async () => {
   const { createManagedWire, sdkOver } = require('./helpers/managed-wire.js');

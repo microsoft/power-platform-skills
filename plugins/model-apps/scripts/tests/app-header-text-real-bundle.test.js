@@ -31,9 +31,9 @@ const assert = require('node:assert');
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
-const { appDef, applyAppHeader, applyAppHeaderText, applyAppAiDescription, pushAppHeader, runSdkBuild } = require('../lib/sdk-build.js');
+const { appDef, applyAppHeader, applyAppHeaderText, applyAppAiDescription, pushAppHeader, runSdkBuild } = require('../host/sdk-build.js');
 const { requireSuccessfulPush } = require('../host/entity-provision.js');
-const { SdkError } = require('../lib/maker-sdk.js');
+const { SdkError } = require('../host/maker-sdk.js');
 const { isTransientHalt } = require('../build-model-app.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 
@@ -55,10 +55,10 @@ test.after(() => { for (const d of tempDirs) fs.rmSync(d, { recursive: true, for
 
 // A real SDK over a fake Dataverse holding one app. `headerStatus` is the status the appmodule PATCH answers (400 is how Dataverse
 // refuses a header write on a never-published appmodule); `state` is read on every call, so a test can change the server under the SDK.
-// The SDK is made through lib/maker-sdk.js, as every script makes its SDK: the client it is handed is the one the plugin's scripts get, with the
+// The SDK is made through host/maker-sdk.js, as every script makes its SDK: the client it is handed is the one the plugin's scripts get, with the
 // header guard of engine/transport/app-header-writes.js. `state.fault` fails the SDK's own comparison read of the header (failComparisonRead).
 async function freshSdk({ name = 'Probe', description = 'Tickets', headerStatus = 204, existingIcon = false } = {}) {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'app-header-text-'));
   tempDirs.push(dir);
   const writes = [];
@@ -568,7 +568,7 @@ test('REAL BUNDLE: a complete rebuild over a header that is not plain text finis
 // The SDK's push of an app decides for itself whether the header is written: it reads the header and compares it with the copy's, and when that read cannot be made (HTTP 503 or 403, a transport that
 // throws, a 200 with no row) it writes EVERY text the copy holds. So the build takes the text that is not plain off the copy right before the push (pushAppHeader): a text that is not on the copy is not written
 // even then, and the build goes on. Pinned here with a fault in the fake server. For a copy the build did not clean — the page backend's push of the app, say — the client the SDK is made with
-// (engine/transport/app-header-writes.js, wired in lib/maker-sdk.js, the one way a script makes an SDK) is the last line of defence: it refuses a PATCH that carries such a text before any byte is sent, the push fails with the
+// (engine/transport/app-header-writes.js, wired in host/maker-sdk.js, the one way a script makes an SDK) is the last line of defence: it refuses a PATCH that carries such a text before any byte is sent, the push fails with the
 // typed error, and since the SDK writes the header first, it wrote nothing of its navigation either.
 
 // Fails that read once, inside a push of an app: `kind` is an HTTP status ('503', '403'), 'throw' (the transport throws) or 'empty' (HTTP 200 with no row). Armed only inside the push of an

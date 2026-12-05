@@ -1,6 +1,6 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
 // The writer's ports added for the parts still to move (engine/ports/writer.js: pageViews, makerSdk, scratch, stores.viewContinuations,
-// stores.managedBindings, stores.refusedViewCreates), on both compositions: each held to its port's conformance on the Node one (scripts/lib/sdk-build.js
+// stores.managedBindings, stores.refusedViewCreates), on both compositions: each held to its port's conformance on the Node one (scripts/host/sdk-build.js
 // nodeWriterPorts) and the in-memory one (helpers/memory-writer-ports.js); the Node one hands the library bindings' own functions (by
 // identity where the module is loaded with the facade, else forwarded at each call); and making and taking the Node set loads none of
 // the modules a default build must not load. Apart from writer-ports.test.js because its conformance loads those very modules here.
@@ -21,7 +21,7 @@ const { registerManagedBindingsConformance } = require('../../engine/tests/port-
 const { registerRefusedViewCreatesConformance, recordOf: refusalOf } = require('../../engine/tests/port-conformance/refused-view-creates.js');
 const { registerWriterFilesConformance } = require('../../engine/tests/port-conformance/writer-files.js');
 const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
-const { nodeWriterPorts } = require('../lib/sdk-build.js');
+const { nodeWriterPorts } = require('../host/sdk-build.js');
 // A write masks only the tokens this process obtained (lib/output-redaction.js redactFileData), so the conformance names one.
 const { noteToken } = require('../lib/output-redaction.js');
 
@@ -30,7 +30,7 @@ let missingAt = 0;
 const neverMade = (root) => path.join(root, `never-made-${++missingAt}`);
 
 // pageViews: the page views contract (helpers/page-views-contract.js), the memory set over the vendored compiler.
-const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
 for (const [name, views] of [['node', () => nodeWriterPorts().pageViews], ['memory', () => createMemoryWriterPorts({ ts: loadVendoredTypeScript() }).ports.pageViews]]) {
   for (const c of PAGE_VIEWS_CASES) test(`${name} writer ports: pageViews: ${c.name}`, () => c.run({ views }));
 }
@@ -98,8 +98,8 @@ registerWriterFilesConformance('memory writer ports', async () => {
 
 registerManagedBindingsConformance('node writer ports', async () => {
   const root = makeTempDir('writer-bindings');
-  const { storeFileName } = require('../lib/managed-bindings.js');
-  const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+  const { storeFileName } = require('../host/managed-bindings.js');
+  const { environmentFingerprint } = require('../host/page-ownership-records.js');
   const fileOf = (s) => path.join(s.workspaceDir, storeFileName(environmentFingerprint(s.environment), s.appUniqueName, s.solutionUniqueName));
   let n = 0;
   return {
@@ -113,7 +113,7 @@ registerManagedBindingsConformance('node writer ports', async () => {
     plantFile: (full, text) => fs.writeFileSync(full, text),
     plantDir: (full) => fs.mkdirSync(full, { recursive: true }),
     list: (dir) => fs.readdirSync(dir).sort(),
-    // The atomic write's rename (lib/rename-retry.js, fs looked up at the call) fails once, as a full disk or a held file makes it.
+    // The atomic write's rename (host/rename-retry.js, fs looked up at the call) fails once, as a full disk or a held file makes it.
     failNextWrite: () => {
       const rename = fs.renameSync;
       fs.renameSync = () => {
@@ -172,7 +172,7 @@ test('the Node pageViews are the library binding\'s own functions, and the bindi
 
 test('the Node makerSdk, scratch, view continuation records and refused view create companions forward to their modules at each call', (t) => {
   const { stores, makerSdk, scratch } = nodeWriterPorts();
-  assert.equal(makerSdk.load(), require('../lib/maker-sdk.js'));
+  assert.equal(makerSdk.load(), require('../host/maker-sdk.js'));
 
   const scratchKey = require('../host/node/ports/scratch.js');
   const seen = [];
@@ -180,7 +180,7 @@ test('the Node makerSdk, scratch, view continuation records and refused view cre
   assert.equal(scratch.make('writer-'), '/made');
   assert.equal(scratch.remove('/made'), undefined);
 
-  const continuations = require('../lib/ordinary-view-continuation.js');
+  const continuations = require('../host/ordinary-view-continuation.js');
   for (const name of ['readRecord', 'amendRecord', 'holdsDraftFile']) t.mock.method(continuations, name, (...args) => { seen.push([name, ...args]); return name; });
   const change = () => null;
   assert.equal(stores.viewContinuations.readRecord('/ws', 'f.json'), 'readRecord');
@@ -188,7 +188,7 @@ test('the Node makerSdk, scratch, view continuation records and refused view cre
   assert.equal(stores.viewContinuations.holdsDraftFile('/ws', 'id'), 'holdsDraftFile');
   assert.deepEqual(seen, [['make', 'writer-'], ['remove', '/made'], ['readRecord', '/ws', 'f.json'], ['amendRecord', '/ws', 'f.json', change], ['holdsDraftFile', '/ws', 'id']]);
 
-  const refusals = require('../lib/stable-view-refusal.js');
+  const refusals = require('../host/stable-view-refusal.js');
   const at = { root: '/ws', name: 'f.json' };
   seen.length = 0;
   for (const name of ['placeOf', 'readAt', 'underLease', 'fileOf']) t.mock.method(refusals, name, (...args) => { seen.push([name, ...args]); return name; });
@@ -215,10 +215,10 @@ function loadedAfter(steps) {
 
 test('making and taking the Node writer ports loads none of the SDK bundle, the scratch folder, the view continuation records or the refused view create companions', () => {
   const [facade, taken] = loadedAfter([
-    "const sdkBuild = require('./scripts/lib/sdk-build.js')",
+    "const sdkBuild = require('./scripts/host/sdk-build.js')",
     "require('./engine/ports/writer.js').takeWriterPorts('probe', sdkBuild.nodeWriterPorts())",
   ]);
-  for (const gated of ['scripts/lib/maker-sdk.js', 'scripts/lib/sdk-bundle.js', 'scripts/host/node/ports/scratch.js', 'scripts/host/node/scratch.js', 'scripts/lib/ordinary-view-continuation.js', 'scripts/lib/default-view-holds.js', 'scripts/lib/stable-view-refusal.js']) {
+  for (const gated of ['scripts/host/maker-sdk.js', 'scripts/host/sdk-bundle.js', 'scripts/host/node/ports/scratch.js', 'scripts/host/node/scratch.js', 'scripts/host/ordinary-view-continuation.js', 'scripts/host/default-view-holds.js', 'scripts/host/stable-view-refusal.js']) {
     assert.equal(facade.includes(gated) || taken.includes(gated), false, gated);
   }
 });

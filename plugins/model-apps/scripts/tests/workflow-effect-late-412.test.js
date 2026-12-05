@@ -1,7 +1,7 @@
 'use strict'; // @test area=gates layer=unit kind=behaviour
 
 // A 412 to a business rule's or process flow's conditional workflow write, on the ambient route (the command line's
-// clients, lib/workflow-effect-context.js): the gate notes it for the dispatch it answers. A 412 that comes back after the
+// clients, host/workflow-effect-context.js): the gate notes it for the dispatch it answers. A 412 that comes back after the
 // record stopped holding that dispatch — another handle marked it unconfirmed, a newer dispatch replaced it, or the
 // effect was confirmed and committed away (and perhaps a new attempt began) — changes nothing and is kept as evidence;
 // it must not reopen the effect as unsent, or a later run would send the change again although the first may have run,
@@ -10,8 +10,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { openManagedBindings } = require('../lib/managed-bindings.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+const { openManagedBindings } = require('../host/managed-bindings.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const LIVE = require('../../engine/context/workflow-effect-gate.js');
 

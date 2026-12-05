@@ -1,6 +1,6 @@
 'use strict';
 // No environment-variable value, default, value schema, secret reference or connection id at rest in any SDK workspace (#846, #847):
-// the SDK's copies of those two kinds live in memory (host/workspace-configuration-memory.js, applied to every SDK lib/maker-sdk.js
+// the SDK's copies of those two kinds live in memory (host/workspace-configuration-memory.js, applied to every SDK host/maker-sdk.js
 // makes). Proved at the storage boundary with synthetic canaries — every value the build is given is a unique marker — by scanning
 // every workspace file the build command made: at the moment each configuration request is sent, after a successful build with its
 // own --verify (which reads every item back into the app folder's durable workspace), after a refused create, after a halt, after
@@ -14,15 +14,15 @@ const { fork, spawn } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { runCommand } = require('./helpers/configuration-command.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
 const { keepSensitiveConfigurationInMemory } = require('../host/workspace-configuration-memory.js');
 const { hasUnsyncedEdits } = require('../../engine/support/unsynced-edits.js');
 // The SDK as an earlier plugin version made it: the bundle with no overlay, so its copies land on disk (as 2.26's verify left them).
-const bundle = require('../lib/sdk-bundle.js');
+const bundle = require('../host/sdk-bundle.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { configurationSendOnce } = require('../lib/configuration-transport.js');
-const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
-const { attachConfigurationCreateBridge } = require('../lib/configuration-create-writer.js');
+const { configurationSendOnce } = require('../host/configuration-transport.js');
+const { readDeploymentBindings } = require('../host/configuration-artifacts.js');
+const { attachConfigurationCreateBridge } = require('../host/configuration-create-writer.js');
 const { buildModelApp } = require('./helpers/build-host-for-test.js');
 const { STAGES } = require('../../engine/support/stages.js');
 
@@ -152,7 +152,7 @@ function sensitiveFiles(ws) {
   }
   return out;
 }
-// What this process writes to its real stderr while `fn` runs (lib/maker-sdk.js warns there, outside the CLI harness's own stderr).
+// What this process writes to its real stderr while `fn` runs (host/maker-sdk.js warns there, outside the CLI harness's own stderr).
 async function withStderr(fn) {
   const write = process.stderr.write;
   const got = [];

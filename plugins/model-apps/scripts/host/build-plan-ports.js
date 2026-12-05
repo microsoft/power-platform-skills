@@ -23,7 +23,7 @@ const path = require('node:path');
 const { lazyFunctions } = require('../../engine/support/lazy-functions.js');
 
 // The modules the legacy-copies check loads (legacyCopiesCheck), by the request string the build entry names each by (from scripts/).
-const PLAN_REQUESTS = Object.freeze(['./lib/maker-sdk.js', './host/workspace-configuration-memory.js']);
+const PLAN_REQUESTS = Object.freeze(['./host/maker-sdk.js', './host/workspace-configuration-memory.js']);
 
 /**
  * A loader over a table of literal requires (request string → thunk), naming exactly PLAN_REQUESTS: checked when the loader is made,
@@ -41,7 +41,7 @@ function planModuleLoader(table) {
 
 // The same modules from this folder, for a host that is not the entry (host/engine-node-host.js, the dispatcher's default files port).
 const HOST_REQUIRE = planModuleLoader({
-  './lib/maker-sdk.js': () => require('../lib/maker-sdk.js'),
+  './host/maker-sdk.js': () => require('./maker-sdk.js'),
   './host/workspace-configuration-memory.js': () => require('./workspace-configuration-memory.js'),
 });
 
@@ -55,7 +55,7 @@ const HOST_REQUIRE = planModuleLoader({
 function legacyCopiesCheck(req) {
   return async function assertLegacyConfigurationCopiesClean(workspaceDir) {
     const { legacyConfigurationArtifacts, checkLegacyConfigurationPair } = req('./host/workspace-configuration-memory.js');
-    const { createNodeWorkspaceStorage, SdkError } = req('./lib/maker-sdk.js');
+    const { createNodeWorkspaceStorage, SdkError } = req('./host/maker-sdk.js');
     const storage = createNodeWorkspaceStorage(workspaceDir);
     const refuse = (code, message) => new SdkError(code, message);
     for (const { folder, id } of legacyConfigurationArtifacts(storage)) await checkLegacyConfigurationPair(storage, folder, id, { refuse });
@@ -70,10 +70,10 @@ function hostCaptures() {
   const { randomUUID } = require('node:crypto');
   const { nodeTransport } = require('./node-transport.js');
   const { dataverseRequest, readProvisionedLanguages } = require('../lib/dataverse-auth.js');
-  const { assertConfigurationCreatesClear, acknowledgeQuarantines } = require('../lib/configuration-create-guard.js');
-  const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
-  const { createEngineEntry } = lazyFunctions(() => require('../lib/sdk-build.js'));
-  const { createPublicationBarrier } = lazyFunctions(() => require('../lib/publication-barrier.js'));
+  const { assertConfigurationCreatesClear, acknowledgeQuarantines } = require('./configuration-create-guard.js');
+  const { createPassthroughCreates } = require('./creates-passthrough.js');
+  const { createEngineEntry } = lazyFunctions(() => require('./sdk-build.js'));
+  const { createPublicationBarrier } = lazyFunctions(() => require('./publication-barrier.js'));
   const { annotateContentHashes } = lazyFunctions(() => require('./content-hash.js'));
   const { baselinePath, confinedReader } = lazyFunctions(() => require('./deployed-baseline.js'));
   const { readConnections } = lazyFunctions(() => require('../list-connections.js'));

@@ -1,6 +1,6 @@
 'use strict';
 // The app module's definition and its header: description, header text, icon, and the push of the app's copy.
-// Moved from lib/sdk-build.js unchanged.
+// Moved from host/sdk-build.js unchanged.
 
 // From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { isPlatformIconRef } = require('../../contract/app-spec.js');
@@ -25,7 +25,7 @@ const { appUniqueName } = require('../../contract/app-unique-name.js');
 const { BuildHalt } = require('./common.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
-// The pages lock (acquireAppPagesLease) lives in lib/app-operation-lease.js, beside the build lease that every apply holds outside it; it is
+// The pages lock (acquireAppPagesLease) lives in host/app-operation-lease.js, beside the build lease that every apply holds outside it; it is
 // still exported from this module, where the build and its callers have always found it.
 
 function appDef(spec, result, opts = {}) {
@@ -162,7 +162,7 @@ async function applyAppAiDescription(provision, spec, appId) {
 //     here, and not earlier: a copy holding an edit that no push follows is refused by the next run (refuseUnpushedAppCopy), and the routing description
 //     of a page-backed app is pushed only when it changed.
 //   * The client every SDK is made with still refuses a write of a text that is not plain (engine/transport/app-header-writes.js, APP_HEADER_NOT_PLAIN_TEXT, wired in
-//     lib/maker-sdk.js), whatever the copy holds: the last line of defence for a push of a copy the build did not clean (the page backend's, say).
+//     host/maker-sdk.js), whatever the copy holds: the last line of defence for a push of a copy the build did not clean (the page backend's, say).
 // name holds at most 100 characters and description 2,000 (validateDescription).
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/appmodule
 async function applyAppHeaderText(provision, spec, appId, warn) {

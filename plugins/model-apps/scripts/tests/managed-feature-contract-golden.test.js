@@ -15,7 +15,7 @@ const V = require('../../engine/tests/helpers/managed-contract-vectors.js');
 const { nodeSources } = require('./helpers/managed-contract-node-sources.js');
 
 test('a managed create, a lost answer and its rerun, a halt mid-way, two features and a second attempt send and record exactly as recorded', async () => {
-  const answers = JSON.parse(JSON.stringify(await V.contractAnswers(require('../lib/managed-feature-contract.js'))));
+  const answers = JSON.parse(JSON.stringify(await V.contractAnswers(require('../host/managed-feature-contract.js'))));
   for (const [name, recorded] of Object.entries(GOLDEN.contract)) assert.deepStrictEqual(answers[name], recorded, name);
   assert.deepStrictEqual(Object.keys(answers), Object.keys(GOLDEN.contract));
 });
@@ -23,7 +23,7 @@ test('a managed create, a lost answer and its rerun, a halt mid-way, two feature
 // The receipt opened around a push with no view (the ambient route, recorded as receiptView when it answered as the view does)
 // is refused before the push runs: nothing is sent and the store is never asked, on Node as in the bare-V8 realm below.
 test('a dashboard create receipt opened around its push with no view is refused unsent, the store untouched', async () => {
-  const M = require('../lib/managed-feature-contract.js');
+  const M = require('../host/managed-feature-contract.js');
   const ambient = await V.receiptRuns(M, (w, receipt, body) => w.observer.withDashboardCreateReceipt(receipt, () => w.transport({ method: 'POST', url: V.FORMS, headers: { 'content-type': 'application/json' }, body })));
   assert.deepStrictEqual(JSON.parse(JSON.stringify(ambient)), { runs: [{ threw: 'RUN_SCOPE_MISSING' }, { threw: 'RUN_SCOPE_MISSING' }], sent: [], steps: [], store: [] });
   assert.ok(GOLDEN.contract.receiptView, 'the view route keeps its record (checked with the contract above)');
@@ -86,7 +86,7 @@ test('a managed create, a lost answer and its rerun on the engine\'s own instanc
 // not the receipt's (no dispatch, no acknowledgement), and that 201 acknowledged the root.
 test('a plain Uint8Array body is read as its bytes, the same on Node and in a bare-V8 realm', async () => {
   const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
-  const node = JSON.parse(JSON.stringify(await V.bytesAnswers(require('../lib/managed-feature-contract.js'))));
+  const node = JSON.parse(JSON.stringify(await V.bytesAnswers(require('../host/managed-feature-contract.js'))));
   assert.deepStrictEqual(node.answered, [false, true, true]);
   assert.deepStrictEqual(node.receipts.runs, [{ statusCode: 204 }, { threw: 'ECONNRESET' }]);
   assert.deepStrictEqual(node.receipts.store.filter((s) => /DashboardCreate/.test(s)).map((s) => s.split(' ')[0]),
@@ -104,8 +104,8 @@ test('a plain Uint8Array body is read as its bytes, the same on Node and in a ba
 // over the hosted clock, must answer every read, journal, confirmation, block and request exactly as recorded.
 test('a scope publish, an uncertain publication\'s confirmation, the settle wait and a workflow effect write answer exactly as recorded, on Node and in a bare-V8 realm', async () => {
   const node = JSON.parse(JSON.stringify({
-    publication: await V.publicationAnswers(require('../lib/managed-feature-contract.js'), async () => {}),
-    workflowEffect: await V.workflowEffectAnswers(require('../lib/managed-feature-contract.js')),
+    publication: await V.publicationAnswers(require('../host/managed-feature-contract.js'), async () => {}),
+    workflowEffect: await V.workflowEffectAnswers(require('../host/managed-feature-contract.js')),
   }));
   assert.deepStrictEqual(node, GOLDEN.coverage);
   const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
@@ -117,7 +117,7 @@ test('a scope publish, an uncertain publication\'s confirmation, the settle wait
 
 // The library binding hands on the engine's own pure members, so a caller of either gets the same function or value.
 test('the library contract re-exports the engine module\'s pure members as they are', () => {
-  const lib = require('../lib/managed-feature-contract.js');
+  const lib = require('../host/managed-feature-contract.js');
   const engine = require('../../engine/managed/managed-feature-contract.js');
   for (const name of ['PUBLICATION_UNVERIFIED', 'publishAnswerProvesPublication', 'PUBLICATION_UNCONFIRMED', 'PUBLICATION_REFUSED', 'LAYER_READER_MISSING',
     'CREATION_RECORD_UNSETTLED', 'attemptProvenUnsent', 'rowsCreatedByAttempt', 'existingRowDispatches', 'editSwitchRequired', 'WORKFLOW_EDIT_REFUSED',

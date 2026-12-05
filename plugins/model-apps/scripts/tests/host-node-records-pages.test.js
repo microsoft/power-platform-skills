@@ -1,5 +1,5 @@
 'use strict'; // @test area=hosts layer=unit kind=transition
-// The page records — page ownership (lib/page-ownership-records.js), the published pages (lib/page-publish-records.js) and the
+// The page records — page ownership (host/page-ownership-records.js), the published pages (host/page-publish-records.js) and the
 // deployed baseline (host/deployed-baseline.js) — through today's functions under today's leases and through the Node records
 // adapter (scripts/host/node/records.js) under the port's lease, the adapter's side made of the port's lease, reads and
 // unguarded writes (helpers/records-page-patterns.js). The adapter is not wired; these tests hold it to today's files first.
@@ -24,12 +24,12 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { treeOf } = require('./helpers/records-trace.js');
 const harness = require('./helpers/records-harness.js');
 const { APP, ENV, ownershipFile, publishedName, publishedText, baselineBytes, lastRaw } = require('./helpers/records-page-patterns.js');
-const { acquireAppPagesLease, withAppBuildLease, buildLockName, canonicalPagesLockName, legacyPagesLockName, WORKSPACE_TAKE_ATTEMPTS } = require('../lib/app-operation-lease.js');
-const store = require('../lib/apply-snapshot-store.js');
+const { acquireAppPagesLease, withAppBuildLease, buildLockName, canonicalPagesLockName, legacyPagesLockName, WORKSPACE_TAKE_ATTEMPTS } = require('../host/app-operation-lease.js');
+const store = require('../host/apply-snapshot-store.js');
 const { LEASE_FILE } = store;
-const { ownerStamp } = require('../lib/process-owner.js');
-const { readPageOwnership, readPendingCreations } = require('../lib/page-ownership-records.js');
-const { readPublishedPages } = require('../lib/page-publish-records.js');
+const { ownerStamp } = require('../host/process-owner.js');
+const { readPageOwnership, readPendingCreations } = require('../host/page-ownership-records.js');
+const { readPublishedPages } = require('../host/page-publish-records.js');
 const { readBaseline } = require('../host/deployed-baseline.js');
 const { createNodeRecords } = require('../host/node/records.js');
 const { createNodeClock } = require('../host/node/clock.js');
@@ -95,7 +95,7 @@ test('DIFFERENCE a teardown record of that page under another name: today keeps 
 });
 
 // A rename a sharing lock refuses once (a scanner holding the target, as Windows answers EPERM): today's page-publish writer
-// waits and renames again (writeFileAtomic through lib/rename-retry.js, on Windows only), today's baseline writer renames once
+// waits and renames again (writeFileAtomic through host/rename-retry.js, on Windows only), today's baseline writer renames once
 // ({ retryLock: false }). The adapter's rows say the same (`rename: 'retry'` / `'once'`); each side's renames of the target are
 // counted, so a row that stopped retrying, or started to, differs from today. Each side's RAW answer is held (today's return or
 // thrown code, the port's outcome with its version) and the target's bytes: the bytes the writer was given, or none.
@@ -105,7 +105,7 @@ const RENAMES = [
 ];
 for (const [title, pattern, arg, target, attempts, expected] of RENAMES) {
   test(`PARITY ${title}: a rename refused once by a sharing lock is tried as today — the attempts, the answer and the folder`, async () => {
-    const { setProcessWaitedMs } = require('../lib/rename-retry.js');
+    const { setProcessWaitedMs } = require('../host/rename-retry.js');
     const seen = {};
     for (const side of ['legacy', 'adapter']) {
       const root = folder(`rename-${side}`);
@@ -193,7 +193,7 @@ for (const family of ['pages', 'app']) {
 }
 
 // A build's start takes the workspace lease, then its build lock, and lets the workspace lease go before it runs
-// (lib/app-operation-lease.js withAppBuildLease): a --clear-workspace holds that lease while it checks and moves the folder, so no
+// (host/app-operation-lease.js withAppBuildLease): a --clear-workspace holds that lease while it checks and moves the folder, so no
 // build starts in a folder about to move. The adapter's app lease is that start, in that order, with that bound.
 test('LEASE the app lease takes the workspace lease first, then the build lock, and lets the workspace lease go before the callback — on both sides', async () => {
   const seen = await harness.runBoth(folder, { pattern: 'lease', arg: { family: 'app' }, outcome: 'done' });
@@ -236,7 +236,7 @@ test('LEASE a --clear-workspace in progress refuses the app lease at once on bot
 });
 
 test('LEASE an app lease whose build-lock take throws lets the workspace lease go, and the next app lease is held', async () => {
-  // A folder at the build lock's name is refused by the plain-file check (lib/safe-fs.js), which throws: the take of the lock fails after
+  // A folder at the build lock's name is refused by the plain-file check (host/safe-fs.js), which throws: the take of the lock fails after
   // the workspace lease is held, and must not leave it held by this process, which is alive — no later build could take it over.
   const root = folder('lock-throws');
   fs.mkdirSync(path.join(root, buildLockName(APP)));

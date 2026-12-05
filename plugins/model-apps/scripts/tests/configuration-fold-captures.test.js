@@ -39,7 +39,8 @@ function probe(moment) {
     const Module = require('node:module');
     const LIBRARY = ${JSON.stringify(LIBRARY)};
     const HOST = new Set(['workspace-configuration-memory']);
-    const lib = (name) => path.join(process.cwd(), 'scripts', HOST.has(name) ? 'host' : 'lib', name + '.js');
+    // A library module since moved from scripts/lib to scripts/host is found there.
+    const lib = (name) => path.join(process.cwd(), 'scripts', HOST.has(name) || !fs.existsSync(path.join(process.cwd(), 'scripts', 'lib', name + '.js')) ? 'host' : 'lib', name + '.js');
     const files = new Map(LIBRARY.map((name) => [lib(name), name]));
     let open = false;
     const reads = new Set();
@@ -68,11 +69,11 @@ function probe(moment) {
       };
     }
     const V = require('./scripts/tests/helpers/configuration-fold-vectors.js');
-    const C = require('./scripts/lib/configuration-artifacts.js');
+    const C = require('./scripts/host/configuration-artifacts.js');
     if (${JSON.stringify(moment)} === 'run') {
       for (const name of LIBRARY) require(lib(name));
-      require('./scripts/lib/configuration-build.js');
-      require('./scripts/lib/configuration-create-writer.js');
+      require('./scripts/host/configuration-build.js');
+      require('./scripts/host/configuration-create-writer.js');
       for (const name of LIBRARY) replace(name, require(lib(name)));
     }
     const restore = V.fastTimers();

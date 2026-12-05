@@ -123,7 +123,7 @@ const liveAtLeave = (value, what) => () => refuseUnusable(value, () => true, wha
 /**
  * A run's view of `target` that sends every request with `facets`: a client is wrapped (scopedClient), an SDK becomes its
  * child over that wrapped transport (`sdk.withTransport`). The child keeps the theme read guard's mark: it sends through the
- * same guarded client, and a theme operation handed the view must still accept it (lib/app-theme-reads.js SDK_GUARD, a
+ * same guarded client, and a theme operation handed the view must still accept it (host/app-theme-reads.js SDK_GUARD, a
  * registered symbol, so this module need not load that one). It keeps the view mark too: a view of a theme operation's view
  * is still that operation's, so a theme operation opened on it is a nested step of the same scope (one lifetime, one count),
  * never a second root.

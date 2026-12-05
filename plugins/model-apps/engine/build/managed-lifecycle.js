@@ -1,6 +1,6 @@
 'use strict';
 // The managed lifecycle of one build lease: the bound runner a family's managed settle calls in place of
-// runManagedFeature (lib/managed-feature-contract.js). That function is handed in (the root's terminal part), never required
+// runManagedFeature (host/managed-feature-contract.js). That function is handed in (the root's terminal part), never required
 // here: its module reaches the host's file system, processes and network, which the root's own modules must not load.
 // This module alone holds the lease publication's owner taker; nothing it answers carries the taker, an owner half or the
 // registration channel, so a family that is handed a runner can run an attempt but can neither open a window of its own,

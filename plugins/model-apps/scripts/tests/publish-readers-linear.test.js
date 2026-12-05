@@ -1,7 +1,7 @@
 'use strict'; // @test area=engine-core layer=unit kind=golden
 
 // Two readers of a PublishXml body run before anything is sent, so each must stay linear in the body it reads:
-//   - parameterTargets (engine/gates/publish-request.js, the gate's byte copy of lib/publication-barrier.js's) found the
+//   - parameterTargets (engine/gates/publish-request.js, the gate's byte copy of host/publication-barrier.js's) found the
 //     children of the root and of every list by filtering every element of the document, which is quadratic in a wide
 //     ParameterXml (a 256 KB one of empty `<nodes/>` once took about 18 seconds);
 //   - the trim's ENTITY_ELEMENT and DASHBOARD_ELEMENT (engine/gates/publish-trim.js, and the barrier's own) matched the
@@ -28,7 +28,7 @@ const Module = require('node:module');
 const { spawn } = require('node:child_process');
 const P = require('../../engine/gates/publish-request.js');
 const T = require('../../engine/gates/publish-trim.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { recordingsDir, recordingsSkip } = require('./helpers/recordings-dir.js');
 
 const TARGETS_BASE = path.join(__dirname, 'fixtures', 'publish-targets.base.js');

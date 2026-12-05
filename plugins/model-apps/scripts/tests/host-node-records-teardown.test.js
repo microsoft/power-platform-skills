@@ -1,5 +1,5 @@
 'use strict'; // @test area=hosts layer=unit kind=transition
-// A teardown's release of its fence (releaseTombstone in lib/apply-snapshot-store.js) through today's module and through the Node
+// A teardown's release of its fence (releaseTombstone in host/apply-snapshot-store.js) through today's module and through the Node
 // records adapter (scripts/host/node/records.js), when it is NOT the last: today's drops the finishing teardown's id from the
 // snapshot, tombstones it again and rotates its generation, so a build that read the old generation is fenced still; with `keep`
 // (a teardown that failed) it does the same even when no other teardown is left, and the snapshot stays. The adapter is not
@@ -17,8 +17,8 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { treeOf } = require('./helpers/records-trace.js');
 const harness = require('./helpers/records-harness.js');
-const { writeFileAtomic, markDistrusted, readSnapshot } = require('../lib/apply-snapshot-store.js');
-const { makeEnvelope, serializeEnvelope, tombstone, isTombstoned } = require('../lib/apply-snapshot.js');
+const { writeFileAtomic, markDistrusted, readSnapshot } = require('../host/apply-snapshot-store.js');
+const { makeEnvelope, serializeEnvelope, tombstone, isTombstoned } = require('../host/apply-snapshot.js');
 const { deadPid } = require('./helpers/kill-target-client.js');
 
 const BASE = makeTempDir('node-records-teardown-');
@@ -37,7 +37,7 @@ const fenced = (teardowns) => (root) => {
 };
 const TWO_LIVE = fenced([['teardown-1', process.pid], ['teardown-2', process.pid]]);
 
-// The generations a release mints come from crypto.randomUUID (newGeneration, lib/apply-snapshot.js), read at each call; both sides
+// The generations a release mints come from crypto.randomUUID (newGeneration, host/apply-snapshot.js), read at each call; both sides
 // start the run from the same sequence, so a rotated generation is the same value on both.
 const realUUID = crypto.randomUUID;
 let minted = 0;

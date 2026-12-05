@@ -21,10 +21,10 @@ const { createNodeRecords } = require('../host/node/records.js');
 const { createNodeClock } = require('../host/node/clock.js');
 const {
   writeFileAtomic, markDistrusted, readDistrust, readSnapshot, acquireLease, releaseLease, casWriteSnapshot,
-} = require('../lib/apply-snapshot-store.js');
-const { makeEnvelope, serializeEnvelope, tombstone } = require('../lib/apply-snapshot.js');
-const { withRecordLease } = require('../lib/record-lease.js');
-const { ownerStamp } = require('../lib/process-owner.js');
+} = require('../host/apply-snapshot-store.js');
+const { makeEnvelope, serializeEnvelope, tombstone } = require('../host/apply-snapshot.js');
+const { withRecordLease } = require('../host/record-lease.js');
+const { ownerStamp } = require('../host/process-owner.js');
 
 const BASE = makeTempDir('node-records-parity-');
 const CHILD = path.join(__dirname, 'helpers', 'records-child.js');
@@ -200,7 +200,7 @@ test('PARITY the comparison sets aside origin values only: a key given twice, ot
   differ('sample.lock', '{"v":9,"pid":42}', Buffer.concat([Buffer.from('{"v":9,"pid":43,"x":"'), Buffer.from([0xff]), Buffer.from('"}')]));
   differ(path.join('nested', 'inner.json'), 'one', 'two');
   // A marker's origin is set aside only in a name today's reader counts as a marker (`apply-snapshot.distrust.<id>.json`,
-  // lib/apply-snapshot-store.js isDistrustMarker) or in its staging name; a look-alike under the prefix is compared by its bytes.
+  // host/apply-snapshot-store.js isDistrustMarker) or in its staging name; a look-alike under the prefix is compared by its bytes.
   const markerText = (pid) => `{"id":"x","reason":null,"pid":${pid},"at":"2026-01-01T00:00:00.000Z"}`;
   same('apply-snapshot.distrust.4242.1700000000000.k3j2h1.json', markerText(42), markerText(43));
   same('apply-snapshot.distrust.4242.1700000000000.k3j2h1.json.tmp', markerText(42), markerText(43));

@@ -1,5 +1,5 @@
 'use strict';
-// The forms phase. Moved from lib/sdk-build.js unchanged.
+// The forms phase. Moved from host/sdk-build.js unchanged.
 
 // From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const {
@@ -145,7 +145,7 @@ async function formsPhase(callInputs, attemptState) {
           phase: 'forms',
         }, callInputs.bound ? boundRunner(callInputs.bound, 'provision') : undefined);
         // The committed group owes its table's publish; from now on only the managed publisher puts that table live
-        // (lib/managed-scope-publisher.js), and the helper does not route it itself.
+        // (host/managed-scope-publisher.js), and the helper does not route it itself.
         owed.barrier.route(table, `managed form "${key}"`);
         if (!declaredTables.includes(table)) declaredTables.push(table);
         declaredIdOf.set(f, out.formId);

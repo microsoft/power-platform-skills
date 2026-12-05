@@ -1,10 +1,10 @@
 'use strict';
 
-// The screen a create pin (scripts/lib/publication-barrier.js `pinCreate`) holds every write to while it is held: reading a write
+// The screen a create pin (scripts/host/publication-barrier.js `pinCreate`) holds every write to while it is held: reading a write
 // the way the service does, and saying why one that may touch the pinned row is refused. The host's URL parser is the `url` port
 // (engine/ports/url.js) and its byte bodies are read as text by the `hostBytes` port (engine/ports/host-bytes.js); the record of
 // what a per-attempt pin let through belongs to one screen (makePublicationPinScreen), so two screens never share it. On Node,
-// scripts/lib/publication-pin-screen.js makes ONE screen over Node's parser and Buffer, which every caller of that module shares,
+// scripts/host/publication-pin-screen.js makes ONE screen over Node's parser and Buffer, which every caller of that module shares,
 // as they shared the module's own record before it was split.
 
 const { readBatchRequest } = require('../codec/batch.js');
@@ -228,13 +228,13 @@ function makePublicationPinScreen(ports) {
     return null;
   }
 
-  // A request's path and its body as text, as the barrier reads them (scripts/lib/publication-barrier.js screenPublish, isPublish).
+  // A request's path and its body as text, as the barrier reads them (scripts/host/publication-barrier.js screenPublish, isPublish).
   // The address is handed to the parser with no base, as the text `new URL(String(url))` read: no address at all as '' (Node's URL
   // rejected every such value's text). A value whose conversion to text throws is converted once more, outside, and that throw is
   // the caller's, as it was. What the parser answers must be url-facts with a text pathname; anything else — its null included, a
   // throw, a pathname that is not text — has not classified the address, so the request is halted unsent and typed (unclassified),
   // never read as an address that names no publication. The base read the raw text where Node's URL threw; that reading is the Node
-  // binding's own parser now (scripts/lib/publication-pin-screen.js), so the local route reads every address as it did.
+  // binding's own parser now (scripts/host/publication-pin-screen.js), so the local route reads every address as it did.
   function pathnameOf(address) {
     let text = '';
     if (address) {

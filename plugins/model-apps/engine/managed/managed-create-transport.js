@@ -7,7 +7,7 @@
 //   screen({ method, url, body, headers }) -> throw to refuse the request unsent, null to let it pass as any other, or a
 //   send handle { dispatching(), answered(res) } that makes the request send-once: `dispatching()` runs synchronously
 //   right before the send (a throw leaves it unsent) and `answered(res)` gets { statusCode, headers, body } or { error }.
-// This module is that gate for the managed-binding row protocol (lib/managed-bindings.js `rowProtocol`):
+// This module is that gate for the managed-binding row protocol (host/managed-bindings.js `rowProtocol`):
 //   - createDeferredManagedCreateGate() is made with the client, before the store is open, and bound ONCE to the
 //     invocation's store later (as lib/deferred-workflow-gate.js is for workflow effects);
 //   - withManagedCreateSetView(set, fn) runs `fn(view)` (the SDK operation) inside the scope of the attempts the set prepared
@@ -27,7 +27,7 @@
 //   - a mutation the classifier does not recognise, a token outside the set, a row the protocol does not name under
 //     that id and parent, or a row or effect already sent once in this scope or by an earlier run.
 // Response facts are kept in memory only, per row and effect (see answerOf); they are evidence a driver turns into
-// receipts after a fresh read (lib/managed-create-context.js), never a binding by themselves. One answer also writes the
+// receipts after a fresh read (host/managed-create-context.js), never a binding by themselves. One answer also writes the
 // store: a row request the service refused with an answer that says it was never carried out is un-sealed again
 // (managed-bindings.js noteRowsNotStarted), so the run can release an attempt nothing of which exists (#847).
 // Every local refusal or store failure is also recorded in the scope: the SDK may catch the thrown error and report its

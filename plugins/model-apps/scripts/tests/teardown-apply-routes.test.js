@@ -26,13 +26,13 @@ const { runEntry } = require('./helpers/reach-cli.js');
 const { seededNames, named } = require('./helpers/reach-ids.js');
 const { engineRoute, removeAz } = require('./helpers/teardown-engine-route.js');
 const { createNodeCancel } = require('../host/node/cancel.js');
-const realTempWorkspace = require('../lib/temp-workspace.js');
-const realSdk = require('../lib/maker-sdk.js');
-const { withAppBuildLease } = require('../lib/app-operation-lease.js');
-const snapStore = require('../lib/apply-snapshot-store.js');
+const realTempWorkspace = require('../host/temp-workspace.js');
+const realSdk = require('../host/maker-sdk.js');
+const { withAppBuildLease } = require('../host/app-operation-lease.js');
+const snapStore = require('../host/apply-snapshot-store.js');
 const { getAuthToken } = require('../lib/dataverse-auth.js');
 const { teardownBarrier, openTeardownApply } = require('../host/teardown-apply.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 
 // This file's own temp folder, so the SDK throwaway folders counted as a run's leftovers (tempLeftovers) are this file's alone: test
 // files run in parallel processes, and another's teardown makes and removes folders of the same name in a shared one.
@@ -80,7 +80,7 @@ const isIconDelete = (req) => req.method === 'DELETE' && /\/webresourceset\(/.te
 const isTableDelete = (req) => req.method === 'DELETE' && /\/EntityDefinitions\(/.test(req.url);
 const isSolutionDelete = (req) => req.method === 'DELETE' && /\/solutions\(/.test(req.url);
 
-// The temp folders the SDK's throwaway workspaces are made in (lib/temp-workspace.js), as names: a run must leave none of its own.
+// The temp folders the SDK's throwaway workspaces are made in (host/temp-workspace.js), as names: a run must leave none of its own.
 function tempLeftovers() {
   const parent = realTempWorkspace.workspaceParent();
   return fs.existsSync(parent) ? fs.readdirSync(parent).filter((name) => name.startsWith('teardown-')).sort() : [];
@@ -211,7 +211,7 @@ describe('teardown apply over one socket', () => {
     const guard = { assertTeardownClear: () => { throw halt(); } };
     const run = await teardownOn({
       requires: {
-        './lib/configuration-create-guard.js': guard,
+        './host/configuration-create-guard.js': guard,
         './host/teardown-apply.js': { openTeardownApply: () => { throw new Error('the engine root was opened for a refused teardown'); } },
       },
     });
@@ -229,7 +229,7 @@ describe('teardown apply over one socket', () => {
       return { assertTeardownClear: () => { n += 1; if (n === 2) throw halt(); } };
     };
     // The second check is the one under the lease.
-    const run = await teardownOn({ requires: { './lib/configuration-create-guard.js': guard() } });
+    const run = await teardownOn({ requires: { './host/configuration-create-guard.js': guard() } });
     assert.equal(run.exitCode, 1);
     assert.match(run.stdout, /configuration-create-pending/);
     assert.equal(run.wire.filter((req) => req.method !== 'GET').length, 0);
@@ -238,7 +238,7 @@ describe('teardown apply over one socket', () => {
 
 
 // ---- The run's lifecycle --------------------------------------------------------------------------------------------------------
-// The SDK's throwaway folder whose removal fails (lib/temp-workspace.js sdkWorkspace, given an rmSync that throws), the folders it
+// The SDK's throwaway folder whose removal fails (host/temp-workspace.js sdkWorkspace, given an rmSync that throws), the folders it
 // kept noted so the test removes them itself.
 const PLANTED_RM = 'planted: the folder is busy';
 function busyFolders() {
@@ -251,7 +251,7 @@ function busyFolders() {
 async function withBusyFolders(options = {}) {
   const busy = busyFolders();
   try {
-    return await teardownOn({ ...options, requires: { ...(options.requires || {}), './lib/temp-workspace.js': busy.module } });
+    return await teardownOn({ ...options, requires: { ...(options.requires || {}), './host/temp-workspace.js': busy.module } });
   } finally {
     busy.remove();
   }
@@ -286,7 +286,7 @@ describe('teardown apply on the engine route: one owner from the client to the e
 
   test('a startup failure whose quiet clean-up also fails: the startup error alone is printed, exit 1', async () => {
     const failingStart = { ...realSdk, createMakerSdk: (o) => new Proxy(realSdk.createMakerSdk(o), { get: (sdk, key, receiver) => (key === 'initWorkspace' ? async () => { throw new Error('planted: the SDK could not start'); } : Reflect.get(sdk, key, receiver)) }) };
-    const engine = await withBusyFolders({ requires: { './lib/maker-sdk.js': failingStart } });
+    const engine = await withBusyFolders({ requires: { './host/maker-sdk.js': failingStart } });
     // printed from main(), not by the entry's failure handler: nothing is thrown
     assert.equal(engine.thrown, null);
     assert.equal(engine.exitCode, 1);
@@ -391,11 +391,11 @@ describe('the entry: main() is the engine route over the process socket, whateve
 
   test('--clear-workspace is read only under the lease, twice on a clean run and never on a refusal at startup or under the lease', async () => {
     const startup = watchedFlags();
-    const refusedAtStartup = await teardownOn({ argv: ['--clear-workspace'], auth: startup.auth, requires: { './lib/configuration-create-guard.js': haltOnCheck(1) } });
+    const refusedAtStartup = await teardownOn({ argv: ['--clear-workspace'], auth: startup.auth, requires: { './host/configuration-create-guard.js': haltOnCheck(1) } });
     assert.equal(refusedAtStartup.exitCode, 1);
     assert.deepEqual(startup.traps(), STARTUP_FLAG_READS, 'a refusal at startup');
     const lease = watchedFlags();
-    const refusedUnderLease = await teardownOn({ argv: ['--clear-workspace'], auth: lease.auth, requires: { './lib/configuration-create-guard.js': haltOnCheck(2) } });
+    const refusedUnderLease = await teardownOn({ argv: ['--clear-workspace'], auth: lease.auth, requires: { './host/configuration-create-guard.js': haltOnCheck(2) } });
     assert.equal(refusedUnderLease.exitCode, 1);
     assert.match(refusedUnderLease.stdout, /configuration-create-pending/);
     assert.deepEqual(lease.traps(), STARTUP_FLAG_READS, 'a refusal under the lease');
@@ -421,7 +421,7 @@ describe('the entry: main() is the engine route over the process socket, whateve
           argv: ['--env', env.org.origin, '--spec', `@${env.specPath}`, '--apply', '--allow-destructive'],
           request: trap('request'),
           auth: { getAuthToken: trap('token'), preflightAuth: trap('preflight') },
-          requires: { './lib/maker-sdk.js': { ...realSdk, createMakerSdk: trap('sdk') }, ...entered.requires },
+          requires: { './host/maker-sdk.js': { ...realSdk, createMakerSdk: trap('sdk') }, ...entered.requires },
           ...(entered.enter ? { enter: entered.enter } : {}),
         });
         assert.ok(run.thrown instanceof TypeError && REFUSED.test(run.thrown.message), String(run.thrown));
@@ -597,8 +597,8 @@ describe('the engine route keeps the run\'s first failure, and ends the run insi
   test('DECLARED: the --clear-workspace outcome cannot be written after a clean teardown — the engine route keeps the result, failed, with the reason beside it', async () => {
     // A workspace the teardown makes itself (none was there): the clear is deferred, and its outcome is checked only when written.
     const fresh = (env, go) => { fs.rmSync(env.workspaceDir, { recursive: true, force: true }); return go(); };
-    const paths = { ...require('../lib/workspace-paths.js'), checkWorkspaceClearable: () => { throw new Error('planted: the workspace could not be checked'); } };
-    const options = { argv: ['--clear-workspace'], around: fresh, requires: { './lib/workspace-paths.js': paths } };
+    const paths = { ...require('../host/workspace-paths.js'), checkWorkspaceClearable: () => { throw new Error('planted: the workspace could not be checked'); } };
+    const options = { argv: ['--clear-workspace'], around: fresh, requires: { './host/workspace-paths.js': paths } };
     const engine = await teardownOn(options);
     assert.equal(engine.exitCode, 1);
     assert.deepEqual({ ok: engine.payload.ok, errors: engine.payload.errors, cleanupError: engine.payload.cleanupError }, { ok: false, errors: [], cleanupError: 'planted: the workspace could not be checked' });
@@ -611,7 +611,7 @@ describe('the engine route keeps the run\'s first failure, and ends the run insi
     const module = { ...realTempWorkspace, sdkWorkspace: (dirs) => { kept.push(...[].concat(dirs)); return realTempWorkspace.sdkWorkspace(dirs, { rmSync: () => { throw undefined; } }); } }; // eslint-disable-line no-throw-literal
     let run;
     try {
-      run = await teardownOn({ requires: { './lib/temp-workspace.js': module } });
+      run = await teardownOn({ requires: { './host/temp-workspace.js': module } });
     } finally {
       for (const dir of kept) fs.rmSync(dir, { recursive: true, force: true });
     }
@@ -632,7 +632,7 @@ describe('the engine route keeps the run\'s first failure, and ends the run insi
       const busy = busyFolders();
       let run;
       try {
-        run = await teardownOn({ cancel: sticky.signal, around: sticky.around, requires: { './lib/maker-sdk.js': startingWith(thrown), './lib/temp-workspace.js': busy.module } });
+        run = await teardownOn({ cancel: sticky.signal, around: sticky.around, requires: { './host/maker-sdk.js': startingWith(thrown), './host/temp-workspace.js': busy.module } });
       } finally {
         busy.remove();
       }
@@ -646,7 +646,7 @@ describe('the engine route keeps the run\'s first failure, and ends the run insi
 
   test('a configuration refusal under the lease and an end that fails: both are kept, the end inside the lease, and no tombstone is claimed', async () => {
     const sticky = stickyCancel();
-    const run = await teardownOn({ cancel: sticky.signal, around: sticky.around, requires: { './lib/configuration-create-guard.js': haltOnCheck(2) } });
+    const run = await teardownOn({ cancel: sticky.signal, around: sticky.around, requires: { './host/configuration-create-guard.js': haltOnCheck(2) } });
     assert.equal(run.exitCode, 1);
     assert.equal(run.payload.ok, false);
     assert.match(JSON.stringify(run.payload), /configuration-create-pending/);
@@ -658,7 +658,7 @@ describe('the engine route keeps the run\'s first failure, and ends the run insi
   test('a tombstone that could not be written and an end that fails: both failures kept, the end inside the lease, and no tombstone said to stay', async () => {
     const sticky = stickyCancel();
     const store = { ...snapStore, tombstoneSnapshot: () => { throw new Error('planted: the tombstone could not be written'); } };
-    const engine = await teardownOn({ cancel: sticky.signal, around: sticky.around, requires: { './lib/apply-snapshot-store.js': store } });
+    const engine = await teardownOn({ cancel: sticky.signal, around: sticky.around, requires: { './host/apply-snapshot-store.js': store } });
     assert.deepEqual(writesOf(engine), []);
     // The tombstone's failure is the run's, printed alone as the failure handler prints one; the end's failure before it; no
     // tombstone is said to stay.
@@ -693,7 +693,7 @@ describe('the engine route\'s end is awaited under the lease while a request is 
     const detached = detachedCall('deleteWebResource', 1);
     let dir = null;
     const running = teardownOn({
-      requires: { './lib/maker-sdk.js': detached.module },
+      requires: { './host/maker-sdk.js': detached.module },
       around: (env, go) => { dir = env.workspaceDir; return go(); },
       answer: async (req, ask) => { if (isIconDelete(req)) { held += 1; await hold.opened; } if (isSolutionDelete(req)) solutionSent = true; return ask(); },
     });
@@ -719,7 +719,7 @@ describe('the engine route\'s end is awaited under the lease while a request is 
     const running = teardownOn({
       cancel: sticky.signal,
       around: sticky.around,
-      requires: { './lib/maker-sdk.js': detached.module },
+      requires: { './host/maker-sdk.js': detached.module },
       answer: async (req, ask) => { if (isIconDelete(req)) await hold.opened; return isSolutionDelete(req) ? BAD : ask(); },
     });
     const run = await running;
@@ -745,7 +745,7 @@ describe('the engine route\'s end is awaited under the lease while a request is 
     let dir = null;
     const run = await teardownOn({
       argv: ['--clear-workspace'],
-      requires: { './lib/maker-sdk.js': detached.module },
+      requires: { './host/maker-sdk.js': detached.module },
       // The icon's delete is never connected: it waits as a request whose TCP connect has not finished, nothing of it handed over.
       holdConnection: ({ method, path: at }) => (method === 'DELETE' && /\/webresourceset\(/.test(at) ? (asked.push(at), new Promise(() => {})) : null),
       around: (env, go) => { dir = env.workspaceDir; return go(); },
@@ -765,11 +765,11 @@ describe('the engine route\'s end is awaited under the lease while a request is 
   const CUT = 'a read still in flight when the write operation ended had no answer: the work it was for is not done';
   const PENDING = 'a configuration create unit is not settled (configuration-create-pending)';
   for (const [why, requires, expected] of [
-    ['the second configuration check refuses', { './lib/configuration-create-guard.js': haltOnCheck(2) }, [
+    ['the second configuration check refuses', { './host/configuration-create-guard.js': haltOnCheck(2) }, [
       `${JSON.stringify({ ok: false, errors: [PENDING, `the teardown's requests did not all end cleanly (${CUT})`], code: 'configuration-create-pending', retry: 'never', nextStep: 'Run configuration-recovery.js inspect.' })}\n`,
       `\n✗ ${PENDING} Nothing was deleted.\n\n✗ the teardown's requests did not all end cleanly (${CUT})\n\n✗ teardown finished with errors — 0 deleted, 0 not found, 0 failed (0 steps)\n▸ the publisher with prefix 'contoso' is kept: teardown never deletes a publisher, which other solutions may share — delete it in Power Apps (Solutions → Publishers) once nothing uses it\nOperation completed with 2 error(s); see stdout JSON\n`,
     ]],
-    ['the tombstone cannot be written', { './lib/apply-snapshot-store.js': { ...snapStore, tombstoneSnapshot: () => { throw new Error('planted: the tombstone could not be written'); } } }, [
+    ['the tombstone cannot be written', { './host/apply-snapshot-store.js': { ...snapStore, tombstoneSnapshot: () => { throw new Error('planted: the tombstone could not be written'); } } }, [
       '', `⚠ the teardown's end also failed (drain): ${CUT}\nplanted: the tombstone could not be written\n`,
     ]],
   ]) {
@@ -780,7 +780,7 @@ describe('the engine route\'s end is awaited under the lease while a request is 
       const detached = startLeavingAReadInFlight(reached.opened);
       let dir = null;
       const run = await teardownOn({
-        requires: { ...requires, './lib/maker-sdk.js': detached.module },
+        requires: { ...requires, './host/maker-sdk.js': detached.module },
         around: (env, go) => { dir = env.workspaceDir; return go(); },
         answer: async (req, ask) => { seen += 1; reached.open(); await hold.opened; return ask(); },
       });
@@ -805,7 +805,7 @@ describe('a run that threw, and whose end failed twice', () => {
     const run = await teardownOn({
       cancel: sticky.signal,
       around: sticky.around,
-      requires: { './lib/apply-snapshot-store.js': store, './lib/maker-sdk.js': detached.module },
+      requires: { './host/apply-snapshot-store.js': store, './host/maker-sdk.js': detached.module },
       answer: async (req, ask) => { reached.open(); await hold.opened; return ask(); },
     });
     hold.open();
@@ -820,7 +820,7 @@ describe('a run that threw, and whose end failed twice', () => {
 describe('the lease\'s take-over warning is said inside the engine route\'s held scope', () => {
   test('a take-over warning that cannot be written while a read of the run is in flight: the run is ended — the read cut — before the lease is let go', async () => {
     const { deadPid } = require('./helpers/kill-target-client.js');
-    const { ownerStamp } = require('../lib/process-owner.js');
+    const { ownerStamp } = require('../host/process-owner.js');
     const realEnd = require('../host/teardown-apply-end.js');
     const hold = gate();
     const reached = gate();
@@ -830,14 +830,14 @@ describe('the lease\'s take-over warning is said inside the engine route\'s held
     const seen = { dir: null, leased: [] };
     const cancel = { isCancelled: () => false, subscribe: () => () => { seen.leased.push(isLocked(seen.dir)); } };
     // The entry's process, whose stderr throws on the lease's take-over warning: the lease says it once the lock is ours, before
-    // the work (lib/app-operation-lease.js withAppBuildLease), and a throw there lets the lock go.
+    // the work (host/app-operation-lease.js withAppBuildLease), and a throw there lets the lock go.
     const end = {
       ...realEnd,
       applyOnEngine: (a, parts) => realEnd.applyOnEngine(a, { ...parts, proc: { stdout: parts.proc.stdout, stderr: { write: (s) => { if (String(s).includes('released the build lock')) throw new Error('planted: the take-over warning could not be written'); return parts.proc.stderr.write(s); } } } }),
     };
     const run = await teardownOn({
       cancel,
-      requires: { './lib/maker-sdk.js': detached.module, './host/teardown-apply-end.js': end },
+      requires: { './host/maker-sdk.js': detached.module, './host/teardown-apply-end.js': end },
       // A lock whose owner is gone: the lease takes it over, and says so.
       around: (env, go) => {
         seen.dir = env.workspaceDir;
@@ -858,11 +858,11 @@ describe('the lease\'s take-over warning is said inside the engine route\'s held
 });
 
 // ---- Named cases ---------------------------------------------------------------------------------------------------------------
-const P = require('../lib/configuration-create-plan.js');
-const S = require('../lib/configuration-create-state.js');
-const A = require('../lib/configuration-artifacts.js');
-const realLease = require('../lib/app-operation-lease.js');
-// A real prepared configuration create unit in the workspace (lib/configuration-create-state.js), as a build that stopped mid-create
+const P = require('../host/configuration-create-plan.js');
+const S = require('../host/configuration-create-state.js');
+const A = require('../host/configuration-artifacts.js');
+const realLease = require('../host/app-operation-lease.js');
+// A real prepared configuration create unit in the workspace (host/configuration-create-state.js), as a build that stopped mid-create
 // leaves it: a connection reference of SPEC's solution and app.
 function writeReceipt(workspaceDir) {
   const s = { ...SPEC, connectionReferences: [{ logicalName: 'contoso_c1', connectorId: '/providers/Microsoft.PowerApps/apis/shared_sharepointonline' }] };
@@ -893,7 +893,7 @@ describe('named cases', () => {
     const denied = (name) => () => { opened.push(name); throw new Error(`${name} was called for a refused teardown`); };
     const fences = [];
     const found = new Map();
-    const realFence = require('../lib/managed-standalone-fence.js');
+    const realFence = require('../host/managed-standalone-fence.js');
     const engine = await teardownOn({
       around: async (env, go) => {
         writeReceipt(env.workspaceDir);
@@ -904,11 +904,11 @@ describe('named cases', () => {
       },
       requires: {
         './host/teardown-apply.js': { openTeardownApply: denied('openTeardownApply') },
-        './lib/maker-sdk.js': { ...require('../lib/maker-sdk.js'), createMakerSdk: denied('createMakerSdk') },
+        './host/maker-sdk.js': { ...require('../host/maker-sdk.js'), createMakerSdk: denied('createMakerSdk') },
         './lib/sdk-http-client.js': { ...require('../lib/sdk-http-client.js'), createAzHttpClient: denied('createAzHttpClient') },
         './host/node-transport.js': { ...require('../host/node-transport.js'), nodeTransport: denied('nodeTransport') },
         './host/sdk-teardown.js': { ...require('../host/sdk-teardown.js'), runTeardown: denied('runTeardown') },
-        './lib/managed-standalone-fence.js': { ...realFence, openStandaloneManagedFence: (...a) => { fences.push(a[0].workspaceDir); return realFence.openStandaloneManagedFence(...a); } },
+        './host/managed-standalone-fence.js': { ...realFence, openStandaloneManagedFence: (...a) => { fences.push(a[0].workspaceDir); return realFence.openStandaloneManagedFence(...a); } },
       },
     });
     assert.deepEqual(opened, []);
@@ -923,7 +923,7 @@ describe('named cases', () => {
 
   test('a real receipt that appears between the first check and the lease: refused under the lease with the document', async () => {
     const lease = { ...realLease, withAppBuildLease: (o, fn) => { writeReceipt(o.workspaceDir); return realLease.withAppBuildLease(o, fn); } };
-    const run = await teardownOn({ requires: { './lib/app-operation-lease.js': lease } });
+    const run = await teardownOn({ requires: { './host/app-operation-lease.js': lease } });
     assert.equal(run.exitCode, 1);
     assert.match(run.stdout, /configuration-create/);
     assert.deepEqual(writesOf(run), []);
@@ -1039,7 +1039,7 @@ describe('DECLARED: the engine gate refuses what the command line\'s barrier sen
   });
 });
 
-// The engine route's SDK (teardown-model-app.js `sdkOver` -> lib/maker-sdk.js createMakerSdk) is made over the root's FROZEN client
+// The engine route's SDK (teardown-model-app.js `sdkOver` -> host/maker-sdk.js createMakerSdk) is made over the root's FROZEN client
 // and works by composition, not by accident: the session decorator (engine/transport/sdk-session.js decorate) wraps that client in
 // guards whose Proxies have their own empty targets (collection-answers.js, app-header-writes.js), and the compat layer
 // (engine/compat/sdk-v1-over-v2.js `guarded`) wraps THAT delegating client — a Proxy over a frozen object could not answer a wrapped
@@ -1075,7 +1075,7 @@ describe('the engine route\'s SDK over the root\'s frozen client', () => {
     }
     SpyProxy.revocable = (target, handler) => { seen.targets.push(target); return RealProxy.revocable(target, handler); };
     const run = await teardownOn({
-      requires: { './host/teardown-apply.js': host, './lib/maker-sdk.js': sdk },
+      requires: { './host/teardown-apply.js': host, './host/maker-sdk.js': sdk },
       answer: (req, ask) => { sent.push(req.method); return ask(); },
       around: async (_env, go) => { globalThis.Proxy = SpyProxy; try { return await go(); } finally { globalThis.Proxy = RealProxy; } },
     });

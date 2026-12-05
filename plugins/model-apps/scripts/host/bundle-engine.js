@@ -49,7 +49,7 @@
 // Deterministic: modules are numbered in path order, text is normalized (BOM dropped, CRLF and CR to LF, a hashbang turned
 // into a comment), and nothing time- or machine-dependent is written. Same input, same bytes.
 //
-// The scan parses with the TypeScript compiler the plugin vendors (scripts/lib/typescript-compiler.js, hash-checked) and
+// The scan parses with the TypeScript compiler the plugin vendors (scripts/host/typescript-compiler.js, hash-checked) and
 // resolves scopes with engine/build/js-scopes.js, the resolver the strict scan of the bundle uses too: a tokenizer cannot
 // tell a regular expression from a division, and misses a load after a U+2028 line terminator or behind an escaped name.
 //
@@ -60,7 +60,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const vm = require('node:vm');
-const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('./typescript-compiler.js');
 const { analyzeScopes } = require('../../engine/build/js-scopes.js');
 
 const ENGINE_ROOT = path.resolve(__dirname, '..', '..', 'engine');

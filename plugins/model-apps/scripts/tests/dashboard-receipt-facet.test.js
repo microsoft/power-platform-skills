@@ -10,8 +10,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const { grantLease, sent, settled, ENV, APP, SOL, H, BASES } = require('./helpers/epoch-grant-lease.js');
-const { openManagedContext } = require('../lib/managed-bindings.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+const { openManagedContext } = require('../host/managed-bindings.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
 const D = require('./helpers/gate-pairs-dispatch.js');
 const G = require('./helpers/gate-pairs.js');
 

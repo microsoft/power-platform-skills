@@ -22,7 +22,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 
 if (process.argv[2] === '--hold') {
-  const { acquireAppPagesLease, applyWorkspaceOf } = require('../../lib/app-operation-lease.js');
+  const { acquireAppPagesLease, applyWorkspaceOf } = require('../../host/app-operation-lease.js');
   const held = acquireAppPagesLease(applyWorkspaceOf({ appDir: process.argv[3] }), process.argv[4]);
   process.stdout.write('held\n');
   process.stdin.resume();
@@ -54,7 +54,7 @@ const nameOf = (id) => {
 };
 const dashed = (h) => `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 const toRun = runFolderNormaliser(spec.root);
-// The plugin's temp folder carries `-<uid>` on POSIX (lib/temp-workspace.js); the name is the same without it on every platform.
+// The plugin's temp folder carries `-<uid>` on POSIX (host/temp-workspace.js); the name is the same without it on every platform.
 // A path under the run's folder is written with forward slashes, whatever the platform's separator (as it is and JSON-escaped).
 const norm = (text) => withoutUid(slashRunPaths(toRun(String(text))))
   .replace(GUID, nameOf).replace(/(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])/gi, (hex) => nameOf(dashed(hex)));
@@ -111,14 +111,14 @@ function instrument(rel, names, { record = () => [], callThrough = true } = {}) 
   }
 }
 instrument('lib/dataverse-auth.js', ['parseArgs', 'validateFlags', 'emitResult'], { record: (n, a) => (n === 'emitResult' ? [a[0], sanitize(a[1])] : []) });
-instrument('lib/genpage-sdk.js', ['makeGenpageSdk', 'readTurnRecord']);
+instrument('host/genpage-sdk.js', ['makeGenpageSdk', 'readTurnRecord']);
 instrument('host/node-transport.js', ['nodeTransport']);
-instrument('lib/page-turn-store.js', ['appTurnStore']);
+instrument('host/page-turn-store.js', ['appTurnStore']);
 instrument('host/standalone-page-lease.js', ['withStandalonePagesLease']);
-instrument('lib/managed-standalone-fence.js', ['openStandaloneAppWriteFence']);
+instrument('host/managed-standalone-fence.js', ['openStandaloneAppWriteFence']);
 instrument('../engine/transport/throttle-budget.js', ['makeThrottleBudget']);
 instrument('../engine/support/left-on-disk.js', ['leftOnDiskWarning']);
-instrument('lib/safe-fs.js', ['writeFileSafe']);
+instrument('host/safe-fs.js', ['writeFileSafe']);
 instrument('lib/output-redaction.js', ['makeWritesBlocking']);
 instrument('lib/telemetry/skill-completed.js', ['emitSkillCompleted'], { record: (n, a) => [sanitize(a[0])], callThrough: ['emitSkillCompleted'] });
 const base = require(path.join(SCRIPTS, 'host', 'genpage-base.js'));

@@ -48,7 +48,7 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const BUNDLE_TEXT = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs');
 const SCRIPTS_DIR = path.resolve(__dirname, '..');
 const ENGINE_WRITER_DIR = path.resolve(__dirname, '..', '..', 'engine', 'build', 'writer');
@@ -714,7 +714,7 @@ test('the real vendored bundle agrees with ASYNC_SDK_METHODS (no drift in either
 // the end-to-end path the CI test uses: production source in, findings out.
 test('MUTATION: dropping an await in real plugin source is caught', () => {
   const fsx = require('node:fs');
-  // The build writer was lib/sdk-build.js alone; it is now that facade and the parts it was cut into (lib/build-writer/). Mutate the
+  // The build writer was host/sdk-build.js alone; it is now that facade and the parts it was cut into (lib/build-writer/). Mutate the
   // first guarded call in EVERY writer file that has one, so the path is pinned on each part's own source, not on one file only.
   const { writerFiles } = require('./helpers/fresh-writer.js');
   let mutatedFiles = 0;
@@ -798,7 +798,7 @@ function throwawayWorkspaceGuard(src) {
     // `ancestors` is closest first: the first function in it is the one this node is written in (null at the top level).
     const scope = ancestors.find((a) => FUNCTION_NODES.has(a.type)) || null;
     // The directory is made by `fs.mkdtempSync` — what every entry point called before the plugin had one maker of throwaway workspaces — or by a call of
-    // `makeTempWorkspace` (lib/temp-workspace.js), which is what they call now. A CALL: the name is also in the import that brings the function in.
+    // `makeTempWorkspace` (host/temp-workspace.js), which is what they call now. A CALL: the name is also in the import that brings the function in.
     if (node.type === 'Identifier' && node.name === 'mkdtempSync') made.push({ node, scope });
     else if (node.type === 'CallExpression' && calledName(node) === 'makeTempWorkspace') made.push({ node, scope });
     else if (node.type === 'CallExpression' && calledName(node) === 'createMakerSdk') constructions.push({ node, scope });

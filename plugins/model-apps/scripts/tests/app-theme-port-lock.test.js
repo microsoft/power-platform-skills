@@ -1,7 +1,7 @@
 'use strict'; // @test area=features layer=root kind=transition
 
 // The build body's theme path, run twice over the real vendored SDK and the theme fake (helpers/app-theme-server.js): once as
-// every command runs it today (runSdkBuild, whose theme run is the SDK's own, lib/app-theme-reads.js ambientThemeRunFor), and
+// every command runs it today (runSdkBuild, whose theme run is the SDK's own, host/app-theme-reads.js ambientThemeRunFor), and
 // once through the engine entry (createEngineEntry), whose theme run comes from its lease's theme port, `ops.theme.open(base)`.
 // The port here is a double that answers each base with that same ambient run, so the two routes can differ only in WHICH
 // run the body asks for and how often: requests, their order and the outcome must be equal, and the port must be opened on
@@ -16,9 +16,9 @@ const assert = require('node:assert/strict');
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { membershipSpec, APP } = require('./helpers/app-membership-sdk.js');
 const { appThemeServer } = require('./helpers/app-theme-server.js');
-const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
-const owner = require('../lib/app-theme-reads.js');
-const { runSdkBuild, createEngineEntry } = require('../lib/sdk-build.js');
+const { createPassthroughCreates } = require('../host/creates-passthrough.js');
+const owner = require('../host/app-theme-reads.js');
+const { runSdkBuild, createEngineEntry } = require('../host/sdk-build.js');
 const { configuration, configurationView } = require('./helpers/plain-configuration-lease.js');
 // The engine route's options are the command's without the root's own (its create port among them), as the engine deps hand them.
 const { withoutRootOwned } = require('../host/engine-build-deps.js');

@@ -7,14 +7,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { openManagedBindings, CODES } = require('../lib/managed-bindings.js');
+const { openManagedBindings, CODES } = require('../host/managed-bindings.js');
 const { fingerprint } = require('../../engine/managed/managed-activation-reclaim.js');
 const R = require('./helpers/managed-rows.js');
 const { chain, engineBuild, todayBuild, REFUSED_412, isActivation, asOf } = require('./helpers/workflow-reclaim-cut.js');
 const { createWorkflowWire, ORIGIN } = require('./helpers/workflow-wire.js');
 const { clientOver } = require('./helpers/managed-wire.js');
 const { engineBuildParts } = require('../host/engine-build-parts.js');
-const makerSdk = require('../lib/maker-sdk.js');
+const makerSdk = require('../host/maker-sdk.js');
 
 const { refusedActivation, expectedOf, FAMILIES, VERSION, ROW: MAIN, H } = require('./helpers/refused-activation.js');
 
@@ -190,7 +190,7 @@ for (const family of Object.keys(FAMILIES)) {
     assert.equal(codeOf(() => c.s.store.markEffectDispatching(create.token, 'dispatch-create', c.K1, c.claim)), CODES.pending, 'a create in state-pending');
     assert.equal(bytes(c.s), recorded, 'a create in state-pending: nothing written');
     // Busy stays busy: the lease held elsewhere refuses the mark before anything is read or written.
-    const { withRecordLease } = require('../lib/record-lease.js');
+    const { withRecordLease } = require('../host/record-lease.js');
     const path = require('node:path');
     const busy = withRecordLease(path.dirname(c.s.store.file), path.basename(c.s.store.file), () => mark(c.K1, c.claim), { attempts: 1, sleep() {} });
     assert.deepEqual([busy.ok, busy.value], [true, CODES.busy]);
@@ -269,7 +269,7 @@ test('a reclaim names its observation as the reclaim fingerprints it; a resume t
 // and 'draft-at-version' only for a Draft at exactly the ETag the refused activation holds (a string, compared verbatim: the
 // same number in another spelling is another version) whose body the family proves to be the one this attempt created.
 test('the Draft read a reclaim is decided on answers draft-at-version only for a Draft at the held ETag whose body is proved', async () => {
-  const { activationDraftAt } = require('../lib/workflow-drive.js');
+  const { activationDraftAt } = require('../host/workflow-drive.js');
   const at = Object.freeze({ rowId: MAIN, expectedVersion: VERSION, expected: expected('rule') });
   const draft = { version: VERSION, view: { status: 'Draft', body: 'proved' } };
   const answer = async (live, { held = at, proved = (v) => v.body === 'proved' } = {}) => {

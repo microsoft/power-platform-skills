@@ -1,8 +1,8 @@
 'use strict';
 // The managed settlement through the REAL vendored SDK and the plugin's REAL HTTP client (lib/sdk-http-client.js), over
-// an in-memory transport: the wrapper (lib/managed-feature-contract.js runManagedFeature) with the build's never-retry
+// an in-memory transport: the wrapper (host/managed-feature-contract.js runManagedFeature) with the build's never-retry
 // halt, the binding store it persists to, the publication barrier's transport gate, and the workflow-effect gate
-// (lib/workflow-effect-context.js) that sends a managed business rule's or process flow's one workflow write once and
+// (host/workflow-effect-context.js) that sends a managed business rule's or process flow's one workflow write once and
 // refuses every other write inside its context — while a request with no context is sent exactly as before.
 //
 // Nothing in the shipped build calls these yet; these tests are what a declared form, dashboard, rule or flow will
@@ -11,14 +11,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createManagedWire, sdkOver, clientOver, ORIGIN, UnsupportedByDouble } = require('./helpers/managed-wire.js');
-const { openManagedContext, openManagedBindings, CODES } = require('../lib/managed-bindings.js');
-const { runManagedFeature, withWorkflowEffect, publishManagedScope } = require('../lib/managed-feature-contract.js');
-const { createWorkflowEffectGate, requestBodySha256, MISMATCH } = require('../lib/workflow-effect-context.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { openManagedContext, openManagedBindings, CODES } = require('../host/managed-bindings.js');
+const { runManagedFeature, withWorkflowEffect, publishManagedScope } = require('../host/managed-feature-contract.js');
+const { createWorkflowEffectGate, requestBodySha256, MISMATCH } = require('../host/workflow-effect-context.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { readSystemFormPublication, systemFormLayerSha256 } = require('../../engine/managed/systemform-published.js');
 const { BuildHalt } = require('../host/entity-provision.js');
 const { RETRY, retryPolicyFor } = require('../host/retry-policy.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
 
 const APP = 'contoso_app';
 const SOL = 'contoso_solution';
@@ -656,7 +656,7 @@ test('readSystemFormPublication answers differs for a Main form whose tokens an 
   assert.equal((await readSystemFormPublication(sdk.dataverse, TABLE_FORM)).state, 'differs');
 });
 
-// The build's managedStop, as lib/sdk-build.js makes it: it answers a never-retry halt and does not throw it.
+// The build's managedStop, as host/sdk-build.js makes it: it answers a never-retry halt and does not throw it.
 const managedStop = (phase, label, stopCode, { cause } = {}) => new BuildHalt(`${label}: ${stopCode} — this declared artifact did not settle`, { phase, code: stopCode, recoverable: false, retry: RETRY.NEVER, cause });
 
 function formPorts(wire, sdk, { formxml, calls = [] } = {}) {
@@ -897,7 +897,7 @@ test('a conditional write refused 412 did not start: its effect may be sent agai
   wire.script((e) => /UpdateProcess/.test(e.path), { statusCode: 412, body: { error: { code: '0x80060882', message: 'The version of the existing record does not match' } }, unapplied: true });
   const rec0 = await withWorkflowEffect({ store, effect }, async (r, _c, view) => { await view(client).post(actionUrl('Update'), body, { headers: { 'If-Match': 'W/"7"' } }); return r; });
   assert.equal(store.readGroup('rule', 'account/hide').effects[0].state, 'definitely-unsent');
-  const { withWorkflowEffectView } = require('../lib/workflow-effect-context.js');
+  const { withWorkflowEffectView } = require('../host/workflow-effect-context.js');
   await withWorkflowEffectView(rec0, (view) => view(client).post(actionUrl('Update'), body, { headers: { 'If-Match': 'W/"7"' } }));
   assert.equal(sends(wire, (e) => /UpdateProcess/.test(e.path)), 2);
 });
@@ -965,7 +965,7 @@ test('a context that is not the persisted effect sends nothing; the stored effec
   const wire = createManagedWire();
   wire.workflows.set(RULE_A, { workflowid: RULE_A, statecode: 0, statuscode: 1 });
   const { store, client } = await gated(wire);
-  const { withWorkflowEffectView } = require('../lib/workflow-effect-context.js');
+  const { withWorkflowEffectView } = require('../host/workflow-effect-context.js');
   const token = ruleAttempt(store, 'account/hide', RULE_A);
   const stored = store.recordWorkflowEffect({ attemptToken: token, baseGeneration: null, family: 'rule', key: 'account/hide', rowId: RULE_A, effect: 'state', request: { method: 'PATCH', shape: 'workflow-patch' }, desiredState: 'Draft' });
   const before = wire.log.length;

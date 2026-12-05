@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 'use strict';
+// move-module: keep as recorded
 // Run in a process of its own: `node probe-genpage-backend-hand-ins.js <plugin root>` prints, as JSON, what the page backend at
-// `<plugin root>/scripts/lib/genpage-sdk.js` did with what the Node host hands it — the plugin this file is in, or a checkout of the code
+// `<plugin root>/scripts/host/genpage-sdk.js` (scripts/lib/genpage-sdk.js before it moved there unchanged) did with what the Node host hands it — the plugin this file is in, or a checkout of the code
+// move-module: end keep
 // before the backend moved into the engine (the recorder of fixtures/genpage-backend-captures.json runs it on that, so the fixture is
 // the base's own answer). A fresh process, because what it probes is taken when the binding LOADS.
 //
@@ -12,7 +14,7 @@
 //               DIRECTLY through what the engine took of its ports (takePorts), with the replacement answering nothing: so a function
 //               no operation below reaches is still probed for the receiver the engine calls it with.
 //   accesses    Each member of a module the backend loads when an operation needs it (the maker SDK, the HTTP client, the CLI failure
-//               words, the app components) is turned into an accessor that records each read made from scripts/lib/genpage-sdk.js —
+//               words, the app components) is turned into an accessor that records each read made from scripts/host/genpage-sdk.js —
 //               the base read them there, in a destructuring at the operation; the binding reads them there for the engine — in order,
 //               per operation. A function read is answered by a strict replacement that records its receiver too.
 //
@@ -20,7 +22,7 @@
 //               (`bind`, `call`, `apply`, `name`, `length`) is read: the base only called them, so a host that reads one fails where the
 //               base ran.
 //
-// Only reads made from scripts/lib/genpage-sdk.js (or, once the logic moved, engine/features/app/genpage-backend.js) are recorded: a member the maker SDK itself reads of the HTTP client is not the
+// Only reads made from scripts/host/genpage-sdk.js (or, once the logic moved, engine/features/app/genpage-backend.js) are recorded: a member the maker SDK itself reads of the HTTP client is not the
 // backend's, and those modules may change for reasons of their own.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -28,8 +30,10 @@ const util = require('node:util');
 
 const ROOT = path.resolve(process.argv[2] || path.join(__dirname, '..', '..', '..'));
 const LIB = path.join(ROOT, 'scripts', 'lib');
-const BINDING = path.join(LIB, 'genpage-sdk.js');
+const BINDING = fs.existsSync(path.join(LIB, 'genpage-sdk.js')) ? path.join(LIB, 'genpage-sdk.js') : path.join(ROOT, 'scripts', 'host', 'genpage-sdk.js');
 const TABLE = require('../fixtures/genpage-backend-captures.json');
+// The binding's `from` label in the table: its path at the commit the table was recorded from, not where it is now.
+const [RECORDED_BINDING] = require('./record-genpage-backend-captures.js').FILES;
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE: accountTable } = require('./fake-genpage-server.js');
 
 const APP = '11111111-2222-4333-8444-555555555555';
@@ -60,7 +64,7 @@ const MOVES = require('./fold-switch.js').readMoves();
 const libFile = (spec) => { const file = path.resolve(LIB, spec); const rel = path.relative(ROOT, file).split(path.sep).join('/'); return fs.existsSync(file) || !MOVES.has(rel) ? file : path.join(ROOT, ...MOVES.get(rel).split('/')); };
 const resolveRow = (row) => (row.module.startsWith('node:') ? row.module : libFile(row.module));
 for (const row of TABLE.rows) {
-  if (row.from !== 'scripts/lib/genpage-sdk.js' || row.moment !== 'load' || row.receiver !== 'bare') continue;
+  if (row.from !== RECORDED_BINDING || row.moment !== 'load' || row.receiver !== 'bare') continue;
   const holder = require(resolveRow(row));
   const original = holder[row.name];
   if (typeof original !== 'function' || isClass(original)) continue;
@@ -75,7 +79,7 @@ for (const row of TABLE.rows) {
 
 // The modules an operation loads, each member an accessor that records a read made from the binding's file.
 // The base read them in its own file; the engine reads what the binding hands it (a module, or the binding's forwarding accessors).
-const READERS = [path.join('scripts', 'lib', 'genpage-sdk.js'), path.join('engine', 'features', 'app', 'genpage-backend.js')].map((file) => `${path.sep}${file}`);
+const READERS = [path.join('scripts', 'lib', 'genpage-sdk.js'), path.join('scripts', 'host', 'genpage-sdk.js'), path.join('engine', 'features', 'app', 'genpage-backend.js')].map((file) => `${path.sep}${file}`);
 const fromBinding = () => {
   const stack = new Error().stack.split('\n');
   // [0] "Error", [1] this function, [2] the accessor, [3] the frame that read the member.

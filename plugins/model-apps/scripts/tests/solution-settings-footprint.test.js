@@ -58,7 +58,7 @@ const REFERENCE = [
   'engine/features/solution/settings-run.js',
   'engine/features/solution/settings-transport.js',
   'engine/features/solution/settings-file.js',
-  'scripts/lib/maker-sdk.js',
+  'scripts/host/maker-sdk.js',
 ];
 
 function measure(dir, reference) {

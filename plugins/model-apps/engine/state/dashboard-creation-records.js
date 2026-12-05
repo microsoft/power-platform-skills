@@ -2,7 +2,7 @@
 // The dashboards a build CREATED and has not yet seen join the app's solution, kept in the build's workspace so that the run that FOLLOWS an interrupted
 // one adds that same dashboard to the solution instead of losing it.
 //
-// The build creates a dashboard (lib/sdk-build.js, the dashboards phase) with one request — the push POSTs the systemform row — and adds it to the app's
+// The build creates a dashboard (host/sdk-build.js, the dashboards phase) with one request — the push POSTs the systemform row — and adds it to the app's
 // solution with a second one (AddSolutionComponent). The solution is the only later proof that the dashboard is this app's: a dashboard's name is neither
 // unique nor compared exactly, and teardown deletes only the dashboards the solution holds (sdk-build.js dashboardsInSolution). A run that stops between
 // the two requests — the process is killed, the answer to the create is lost, or the membership add and the build's own undo of the create both fail —
@@ -39,7 +39,7 @@
 //
 // Builds that share a workspace share this file (the same app and solution in the same environment), and each change replaces it whole. So a change
 // is never made to what a run read earlier — another build may have written its own entry since, and writing the earlier copy back dropped it (A notes
-// `a`, B notes `b`: only `b` was left; A then clears `a`: the file went, `b` with it). A change takes the record's writer lease (lib/record-lease.js),
+// `a`, B notes `b`: only `b` was left; A then clears `a`: the file went, `b` with it). A change takes the record's writer lease (host/record-lease.js),
 // reads the file as it is then, applies its one change to that, and writes it: a note adds an entry or replaces the one this run knows, an observe adds
 // a reported id to this run's entry, a clear removes this run's entry, and none of them touches another build's. A file that has become unreadable since
 // is not written over. Reads take no lease.
@@ -68,7 +68,7 @@ function idOf(value) {
   return GUID.test(id) ? id : null;
 }
 // The record's logic over the workspace's files (`files`), its lock (`locks`, through record-lease.js) and the page-ownership records' `url`;
-// scripts/lib/dashboard-creation-records.js binds it to Node.
+// scripts/host/dashboard-creation-records.js binds it to Node.
 function createDashboardCreationRecords(ports) {
   const { files, redact } = ports;
   const sha256 = sha256Of(ports);
@@ -171,7 +171,7 @@ function createDashboardCreationRecords(ports) {
    * entry another build has changed since, and then answers null — true once this run's entry is gone, false when the change could not be made. `path()`
    * is the file, for a message. None of them throws: a record that cannot be read or written, or a lease another build holds past the bounded wait, is said
    * once on `warn`, and a run without a workspace, an environment or a solution (a caller that gives none; the CLI always gives all three) records nothing.
-   * `lease` is for tests: the lib/record-lease.js seams.
+   * `lease` is for tests: the host/record-lease.js seams.
    */
   function openDashboardCreations({ workspaceDir, environment, appUniqueName, solutionUniqueName, warn, lease } = {}) {
     const usable = Boolean(workspaceDir) && Boolean(environment) && Boolean(solutionUniqueName);

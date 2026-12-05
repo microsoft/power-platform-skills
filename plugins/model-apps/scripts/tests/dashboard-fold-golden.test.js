@@ -146,7 +146,7 @@ test('the library dashboard bindings hand on the engine modules\' stateless memb
       'isDeclaredDashboard', 'layoutOf', 'liveTile', 'preservationMatches', 'projectDashboard', 'seedInPlace', 'validateDeclaredDashboard'],
   };
   for (const [file, names] of Object.entries(pairs)) {
-    const lib = require(path.join(__dirname, '..', 'lib', file));
+    const lib = require(require('./helpers/lib-or-host.js').libOrHost(file));
     const engine = require(path.join(__dirname, '..', '..', 'engine', 'features', 'dashboards', file));
     for (const name of names) assert.ok(engine[name] !== undefined && lib[name] === engine[name], `${file} ${name}`);
   }
@@ -160,7 +160,8 @@ test('the library dashboard paths keep the call surface they had before the move
   const { '//': note, ...pinned } = require('./fixtures/dashboard-old-path-shapes.json');
   assert.ok(note);
   assert.deepStrictEqual(Object.keys(pinned), PATHS);
-  const got = shapes();
+  // Keyed by the recorded paths; each module is read where the recorded moves put it now.
+  const got = shapes(undefined, require('./helpers/fold-switch.js').currentPath);
   for (const file of PATHS) assert.deepStrictEqual(got[file], pinned[file], file);
 });
 

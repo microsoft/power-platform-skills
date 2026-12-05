@@ -1,7 +1,7 @@
 'use strict';
 // The Node host's `staging` port (engine/ports/staging.js): the local sink a read of an app writes into, over the maker's app
 // folder `outDir`. It publishes what the download script (scripts/download-model-app.js) publishes, in the same steps and with the
-// same code (page-tree-swap.js, lib/safe-fs.js, host/deployed-baseline.js), so a read through the engine leaves the folder as a
+// same code (page-tree-swap.js, host/safe-fs.js, host/deployed-baseline.js), so a read through the engine leaves the folder as a
 // download does:
 //
 //   write('pages/<id>/<file>')  the file is written into a hidden staging folder inside <out> (makePageStage), made at the first
@@ -25,7 +25,7 @@
 //                               baseline, best-effort, from the spec bytes staged, with an UNSAFE_OUTPUT failure named in a
 //                               WARNING line as the download does.
 //
-// The managed fragments file is written by the host's own hook (managed.fragments, lib/managed-fragments.js), never through a key:
+// The managed fragments file is written by the host's own hook (managed.fragments, host/managed-fragments.js), never through a key:
 // it is made exclusively under a name chosen when it is made, so its key is refused at write().
 // What failed, and the error it failed with, is kept for the invocation (`failure()`), never put in an answer: the port answers
 // only the contract's kinds, and the caller says what they mean in its own words.
@@ -36,20 +36,20 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
-const { assertSafeOutputDir, assertPlainFileTarget, assertFileReplaceable, writeFileSafe } = require('../../lib/safe-fs.js');
+const { assertSafeOutputDir, assertPlainFileTarget, assertFileReplaceable, writeFileSafe } = require('../safe-fs.js');
 const { redactFileData } = require('../../lib/output-redaction.js');
 const { writeBaseline: writeDeployedBaseline } = require('../deployed-baseline.js');
 const { writePageTree, assertPageTreeReplaceable, makePageStage, removePageStage, stagedReadbackRefused } = require('./page-tree-swap.js');
 const { stagingKeyOf, stagingOverLimit } = require('../../../engine/ports/staging.js');
 const { confinePortableName } = require('../../../engine/support/logical-path.js');
-const { withRecordLease } = require('../../lib/record-lease.js');
+const { withRecordLease } = require('../record-lease.js');
 
 // The publication lock of one output folder: `<out>/.download-publish.lock`. Two downloads into the same folder each held the
 // earlier spec to what they read and then replaced pages/ and the spec in turn; one could pass that check after the other had
 // installed its pages and before it wrote its spec, and both answered published — the spec and the baseline of the one, the page
 // tree of the other. So the whole publication, from the earlier spec's last check through the fragments file, pages/, the spec
 // and the baseline, holds this lock. It lives in the folder itself, so every path that names the folder (an alias, a link above
-// it) takes the same file. It is the workspace records' lease (lib/record-lease.js): taken over only from a download proven
+// it) takes the same file. It is the workspace records' lease (host/record-lease.js): taken over only from a download proven
 // gone, and waited for about a second; one still held after that (a download paused, or one whose death cannot be proven) refuses
 // this publication before it replaces anything, with the lock named, rather than blocking forever.
 const PUBLISH_LOCK = '.download-publish';
@@ -155,7 +155,7 @@ function heldToWritten(stageFs, file, written) {
  * @param {typeof fs} [options.fs]          for tests: a faulty fs under every check and write
  * @param {Function} [options.writeBaseline] for tests: a baseline write that fails
  * @param {{ attempts?: number, sleep?: Function, owner?: object }} [options.leaseDeps]
- *        for tests: the publication lock's wait and owner seams (lib/record-lease.js withRecordLease `deps`)
+ *        for tests: the publication lock's wait and owner seams (host/record-lease.js withRecordLease `deps`)
  * @param {{ storeCheck: () => void, fragments: () => void }} [options.managed]
  *        the managed download's two last checks, each refusing the publication (step 'checks', subject 'managed-store' or
  *        'managed-fragments') when it throws: the binding store unchanged, and the fragments file written (see publish)

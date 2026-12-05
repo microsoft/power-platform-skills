@@ -1,5 +1,5 @@
 'use strict';
-// commandStates[] through the build's own entry point (lib/sdk-build.js runSdkBuild): the plan a dry run prints, the refusals that come before the
+// commandStates[] through the build's own entry point (host/sdk-build.js runSdkBuild): the plan a dry run prints, the refusals that come before the
 // build writes anything, the one conditional flag-only PATCH an approved apply sends, the outcomes of that PATCH, and the table publication the
 // apply must see before it reports success. The SDK is the light mock (helpers/mock-sdk.js) with a raw client for the before-app table publish;
 // the command rows are the fake org of helpers/command-state-org.js, reached through the real raw client (createAzHttpClient) and the feature's
@@ -9,7 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { leaseCreates } = require('./helpers/plain-configuration-lease.js');
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const runSdkBuild = inOwnFolder(require('../lib/sdk-build.js').runSdkBuild);
+const runSdkBuild = inOwnFolder(require('../host/sdk-build.js').runSdkBuild);
 const { commandRow, json, ORIGIN, APP_ID } = require('./helpers/command-state-org.js');
 const { T, MD, ROW, HIDE, APPLY, specFor, harness, buildWithJournal } = require('./helpers/command-state-build-harness.js');
 
@@ -628,7 +628,7 @@ test('a retry of the build keeps the write its earlier attempt sent: never "not 
   }
 });
 test('the command rows\' reader comes only from the lease\'s client on the engine route: a reader passed in the options is refused before anything is read, and today\'s route still takes it', async () => {
-  const { createEngineEntry } = require('../lib/sdk-build.js');
+  const { createEngineEntry } = require('../host/sdk-build.js');
   const { BUILD_ENTRY_CODES } = require('../../engine/build/entry-pair.js');
   const { inOwnFolder: own } = require('./helpers/own-app-folder.js');
   const dry = { apply: false, phases: ['commands'], env: ORIGIN, emit: () => {}, warn: () => {} };

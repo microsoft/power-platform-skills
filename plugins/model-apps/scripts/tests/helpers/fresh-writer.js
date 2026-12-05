@@ -1,5 +1,5 @@
 'use strict';
-// Load the build writer again, whole. The writer is the facade lib/sdk-build.js and the modules it was cut into, lib/build-writer/*.js and,
+// Load the build writer again, whole. The writer is the facade host/sdk-build.js and the modules it was cut into, host/build-writer/*.js and,
 // as each is purified and moved, engine/build/writer/*.js, each its own cached CommonJS module. Evicting the facade alone hands back the cached parts — with the dependencies they bound when they
 // were first loaded (a stand-in installed for a test never reaches them) and with their own module state (the protected hookups, the
 // spent quarantine acknowledgments, the settled ledgers) — so a test that needs a stand-in for a dependency the writer binds at load, or a
@@ -10,9 +10,9 @@ const path = require('node:path');
 const Module = require('node:module');
 
 const LIB = path.join(__dirname, '..', '..', 'lib');
-const FACADE = path.join(LIB, 'sdk-build.js');
-const WRITER_DIR = path.join(LIB, 'build-writer');
-// Where the writer's parts live: the library folder they were cut into and the engine folder they move to. Both are read, so a part is
+const FACADE = path.join(LIB, '..', 'host', 'sdk-build.js');
+const WRITER_DIR = path.join(LIB, '..', 'host', 'build-writer');
+// Where the writer's parts live: the host folder they were cut into (moved there from scripts/lib) and the engine folder they move to. Both are read, so a part is
 // found wherever it is while the move is under way, and a folder emptied by the last move (or not made yet) is simply empty.
 const WRITER_DIRS = [WRITER_DIR, path.join(LIB, '..', '..', 'engine', 'build', 'writer')];
 
@@ -23,7 +23,7 @@ function writerFiles() {
 }
 
 // The writer's source, for a test that reads the code it guards: the facade and every part, in writerFiles() order, LF line endings
-// (a checkout may give CRLF), joined by a newline. A guard that read lib/sdk-build.js reads all of the writer this way, so a call
+// (a checkout may give CRLF), joined by a newline. A guard that read host/sdk-build.js reads all of the writer this way, so a call
 // moved into any part — or added to a new one — is still in what it reads. `lines` also says, for a line index of the joined text,
 // which file and line it is, so a finding can name where it is.
 function writerSource() {

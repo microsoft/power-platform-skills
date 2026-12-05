@@ -27,14 +27,14 @@ function productFiles(dir) {
 }
 
 // The shapes taken through the helper, e.g.
-//   const { verifySpec, readerFor } = lazyFunctions(() => require('./lib/verify-spec.js'));
-//   assertDashboardRecordsClear: lazyFunctions(() => require('./lib/dashboard-create-journal.js')).assertDashboardRecordsClear,
+//   const { verifySpec, readerFor } = lazyFunctions(() => require('./host/verify-spec.js'));
+//   assertDashboardRecordsClear: lazyFunctions(() => require('./host/dashboard-create-journal.js')).assertDashboardRecordsClear,
 const GROUP = /const \{([^}]+)\} = (?:require\('[^']+'\)\.)?lazyFunctions\(\(\) => require\('([^']+)'\)\)/g;
 const MEMBER = /lazyFunctions\(\(\) => require\('([^']+)'\)\)\.(\w+)/g;
 // A hand-made forwarder, whatever its parameters, e.g.
 //   const lintReport = (...args) => require('../engine/features/app/lint-report.js').lintReport(...args);
 //   const normalizeLanguageCode = (raw) => require('./app-spec.js').normalizeLanguageCode(raw);
-//   assertDashboardRecordsClear: (...args) => require('./lib/dashboard-create-journal.js').assertDashboardRecordsClear(...args),
+//   assertDashboardRecordsClear: (...args) => require('./host/dashboard-create-journal.js').assertDashboardRecordsClear(...args),
 const HAND_MADE = /(?:const (\w+) = |(\w+): )\([^)]*\) => require\('[^']+'\)\.(\w+)\(/g;
 
 function uses() {
@@ -177,7 +177,7 @@ test('an entry export passed on lazily is captured at its first read: replacing 
   const { spawnSync } = require('node:child_process');
   for (const [entry, lib, name] of [
     ['./scripts/write-app-spec-doc.js', './engine/features/app/design-gaps.js', 'designGaps'],
-    ['./scripts/build-model-app.js', './scripts/lib/sdk-build.js', 'planFor'],
+    ['./scripts/build-model-app.js', './scripts/host/sdk-build.js', 'planFor'],
   ]) {
     const probe = `const e = require(${JSON.stringify(entry)}); const lib = require(${JSON.stringify(lib)});
       const A = e[${JSON.stringify(name)}]; const same = A === lib[${JSON.stringify(name)}];

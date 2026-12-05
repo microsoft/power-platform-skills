@@ -62,7 +62,7 @@ const COLUMNS = Object.freeze({
 });
 // The view member the derive puts a view's SDKs under: a symbol of this module, so no role or port name can collide with it.
 const SDKS = Symbol('build-root sdks');
-// The SDK a view derives for each of the root's theme bases (scripts/lib/app-theme-reads.js THEME_BASES): 'provision' is the
+// The SDK a view derives for each of the root's theme bases (scripts/host/app-theme-reads.js THEME_BASES): 'provision' is the
 // header-less provision SDK the theme is set and verified through, 'sdk' the solution one.
 const BASE_KEYS = Object.freeze({ provision: 'provisionSdk', sdk: 'sdk' });
 // The families whose port the root builds itself and hands to the maker in its input, under this name: the maker answers it as it is.
@@ -191,7 +191,7 @@ function createRootLeases(parts) {
     // `ordinary` registers an ordinary (store-independent) dashboard publish, admitted only by the claim check below.
     const bases = { provision: provisionSdk, sdk };
     const provisionOf = (child) => made.fence(child[SDKS].provisionSdk);
-    // The lease's ordinary registration admits a claim only as the journal issued it (lib/dashboard-plain-publication.js, through
+    // The lease's ordinary registration admits a claim only as the journal issued it (host/dashboard-plain-publication.js, through
     // the terminal part's `consumeOrdinaryClaim`): for this very port and selection, this root's installed barrier, the claim's own
     // dashboard and token, and the barrier's current hold of that one dashboard; spent as it is admitted. A bare {dashboardId, token},
     // even a frozen copy of the real one while its hold is live, is no claim. Answers the hold's identity (the selection's for its
@@ -224,7 +224,7 @@ function createRootLeases(parts) {
     const lifecycle = createManagedLifecycle({ ...leasePublication, receiptFrom: (...a) => receiptRun(...a), store: terminals.store, live: ready,
       bases, operation: made.kind, runManagedFeature: terminals.runManagedFeature, effects: workflow.runEffect, ...(reclaimWorkspace ? { reclaimWorkspace } : {}) });
     const { producer, workspaces, ordinary, managed: runners } = lifecycle;
-    // What the body's plain record publishes through (lib/dashboard-plain-publication.js publish): `register` refuses on the lease's
+    // What the body's plain record publishes through (host/dashboard-plain-publication.js publish): `register` refuses on the lease's
     // own terms before it reads anything (its typed end, or a lease other than an attempt), then hands the lease's registrar the
     // claim as given; `publication` is the lease publication's selector; `dataverseOf` the permit's scope's own provision Dataverse.
     const ordinaryPort = Object.freeze({

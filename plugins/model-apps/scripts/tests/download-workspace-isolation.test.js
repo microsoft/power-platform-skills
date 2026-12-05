@@ -16,7 +16,7 @@ const { makeDownloadSdk } = require('./helpers/handed-sdk-download.js');
 const { writeBaseline } = require('../host/deployed-baseline.js');
 const { createSitemapOrg, sitemapXml, json, DASH, APP_UNIQUE: SITEMAP_APP } = require('./helpers/app-sitemap-org.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const APP_ID = '11111111-1111-1111-1111-111111111111';
 const APP_UNIQUE_ID = '22222222-2222-2222-2222-222222222222';
 const APP_UNIQUE = 'new_workspaceprobe';
@@ -71,7 +71,7 @@ function engineDeps({ outDir, emitResults, stderr, answer, app = SITEMAP_APP, ar
 }
 
 // Every throwaway workspace this process holds: one loose in the temp folder under the download's prefix, or one in the plugin's own
-// temp folder (lib/temp-workspace.js). Each name carries the pid of the process that made it, so a test file running beside this one
+// temp folder (host/temp-workspace.js). Each name carries the pid of the process that made it, so a test file running beside this one
 // in another process cannot move the count.
 function workspacesNow() {
   const root = os.tmpdir();

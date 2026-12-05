@@ -26,7 +26,7 @@ dryOpener.createDryOpener = (...made) => {
 };
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { makeBuildBases } = require('../host/build-root-bases.js');
 const { engineBuildParts } = require('../host/engine-build-parts.js');
 const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');

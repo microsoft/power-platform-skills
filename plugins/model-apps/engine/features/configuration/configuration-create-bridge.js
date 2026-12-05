@@ -1,11 +1,11 @@
 'use strict';
 // The bridge between the build command and the default build's configuration create writer (#807,
-// lib/configuration-create-writer.js): the build's raw authenticated HttpClient and what the writer needs beside it, held for
+// host/configuration-create-writer.js): the build's raw authenticated HttpClient and what the writer needs beside it, held for
 // one SDK object.
 //
 // It is its own module, with no requires, because build-model-app.js makeSdk attaches it to EVERY build's SDK, while the
 // writer and the stable-identity modules it rests on (configuration-create-plan/-state/-bindings, creates-port, creates-identity)
-// must load only for an App Spec that declares configuration (lib/configuration-build.js createUnitsFor requires them lazily).
+// must load only for an App Spec that declares configuration (host/configuration-build.js createUnitsFor requires them lazily).
 // tests/creates-port.test.js walks the default build's require graph and pins that.
 //
 // A WeakMap, so the bridge is reachable only through its table and never appears on the SDK object. The table is made by whoever
@@ -25,7 +25,7 @@ function createConfigurationCreateBridges() {
    * `apiUrl(path)` answers the absolute Web API URL of a path such as '/customapis'. The rest is what the build's own runtime
    * needs beside them, handed over separately from the temporary solution SDK: `workspaceDir` the durable app workspace the
    * receipt lives in, `reader` the header-less provision SDK the proof reads go through, `environmentUrl` and
-   * `authoringLanguageCode` the receipt's context (lib/configuration-create-state.js createStateContext). `sleep(ms)` replaces the
+   * `authoringLanguageCode` the receipt's context (host/configuration-create-state.js createStateContext). `sleep(ms)` replaces the
    * wait between the reads that prove a new rule published (a test's clock; a build passes none and waits for real).
    */
   function attachConfigurationCreateBridge(sdk, { httpClient, apiUrl, workspaceDir, reader, environmentUrl, authoringLanguageCode, sleep } = {}) {

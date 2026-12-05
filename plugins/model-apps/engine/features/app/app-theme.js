@@ -34,7 +34,7 @@
 // sends, which is the only evidence used to say a failure wrote nothing. Which route enforces it is the host's choice, handed
 // in as the theme reads port of a run (createAppThemeRun): `guarded(sdk)` says the SDK's reads are under the policy, and
 // `open(sdk, { appId }, work)` runs `work(scope, sdk)` with an open theme read scope and the SDK to send through — the command
-// line route (lib/app-theme-reads.js ambientThemeReads, the build's and verify's) and the explicit one (the download's,
+// line route (host/app-theme-reads.js ambientThemeReads, the build's and verify's) and the explicit one (the download's,
 // engine/gates/theme-read-session.js) each hand a view of it that carries the scope. Pure and free of Node: what a run learned (an
 // unknown set, the setting type, a proven membership or row key) lives on that run, so two builds or downloads share nothing.
 

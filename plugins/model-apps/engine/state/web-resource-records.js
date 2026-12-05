@@ -3,7 +3,7 @@
 //
 // The bundled SDK writes a web resource, publishes it, and reads its PUBLISHED content back (a plain GET by id); when the publish fails or the
 // read-back cannot confirm what was written, it throws WEB_RESOURCE_UNVERIFIED — after the row exists, with the row's id (`error.id`). What the
-// build does with the error is in lib/sdk-build.js (writeOwnedWebResource, persistPageManifest). What it needs from a run that FOLLOWS — the
+// build does with the error is in host/sdk-build.js (writeOwnedWebResource, persistPageManifest). What it needs from a run that FOLLOWS — the
 // build's own re-run of a transient halt, and a new invocation — is to know that the row of that name is one this plugin wrote and could not
 // confirm, so that it writes the content again by id (`updateWebResource(id, { content })`, which publishes and verifies again) instead of
 // reusing it untouched as it reuses any web resource that exists. (The page manifest is compared with its published copy on every run, and kept
@@ -27,7 +27,7 @@
 //
 // Builds that share a workspace and an environment share this file, and each change replaces it whole. So a change is never made to what a run
 // read earlier — another build may have written its own entry since, and writing the earlier copy back dropped it (A notes `a`, B notes `b`: only
-// `b` was left; A then clears `a`: the file went, `b` with it). A change takes the record's writer lease (lib/record-lease.js), reads the file as it
+// `b` was left; A then clears `a`: the file went, `b` with it). A change takes the record's writer lease (host/record-lease.js), reads the file as it
 // is then, applies its one change to that, and writes it: a note adds or replaces one entry, a clear removes one, and neither touches another
 // build's. Reads take no lease.
 //
@@ -50,7 +50,7 @@ const REVISION = /^[0-9a-f]{16}$/;
 const MAX_BYTES = 1 << 20;
 
 // The record's logic over the workspace's files (`files`), its lock (`locks`, through record-lease.js), the host's random bytes (`entropy`)
-// and the page-ownership records' `url`; scripts/lib/web-resource-records.js binds it to Node.
+// and the page-ownership records' `url`; scripts/host/web-resource-records.js binds it to Node.
 function createWebResourceRecords(ports) {
   const { files, entropy, redact } = ports;
   const sha256 = sha256Of(ports);
@@ -138,7 +138,7 @@ function createWebResourceRecords(ports) {
    * one another build has noted since, the same id included. `note` does not replace an entry another build recorded since this run read the record,
    * under another id: that is said once, and it answers false. None of them throws: a workspace that cannot be written, or a lease another build holds
    * past the bounded wait, is said once on `warn`, and a run without a workspace or an environment (a caller that gives neither; the CLI always gives
-   * both) records nothing — `note` then answers false. `lease` is for tests: the lib/record-lease.js seams.
+   * both) records nothing — `note` then answers false. `lease` is for tests: the host/record-lease.js seams.
    */
   function openUnconfirmedWebResources({ workspaceDir, environment, warn, lease } = {}) {
     const usable = Boolean(workspaceDir) && Boolean(environment);

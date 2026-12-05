@@ -4,16 +4,16 @@
 // `membership.addSolutionComponent`, with exactly the arguments the SDK's own call takes, one component per call (never a
 // batch), before the callback returns, and nothing goes through the build's own SDK. With no second argument (today's route,
 // recovery, a lifecycle that hands none) the add is today's SDK call, unchanged.
-// The build is the real engine (lib/sdk-build.js runSdkBuild) over the managed wire; the engine route's lease coordinator is a
+// The build is the real engine (host/sdk-build.js runSdkBuild) over the managed wire; the engine route's lease coordinator is a
 // stand-in whose runner runs the real managed contract and hands the second argument. The proof that the real lifecycle grants
 // that send while the attempt is saved belongs to the lifecycle's own tests.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { runSdkBuild, createEngineEntry } = require('../lib/sdk-build.js');
+const { runSdkBuild, createEngineEntry } = require('../host/sdk-build.js');
 const { configuration, configurationView, leaseCreates } = require('./helpers/plain-configuration-lease.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { runManagedFeature, createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { runManagedFeature, createAttemptSendObserver } = require('../host/managed-feature-contract.js');
 const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
 const { ORIGIN, createManagedWire, sdkOver } = require('./helpers/managed-wire.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');

@@ -44,7 +44,7 @@ const { WRITER_DEFAULTS } = require('../../engine/ports/writer.js');
 const { PHASES } = require('../../engine/support/stages.js');
 const { entriesOver } = require('../../engine/build/entry-pair.js');
 const { runSdkBuild: body } = require('../../engine/build/writer/entry.js');
-const sdkBuild = require('../lib/sdk-build.js');
+const sdkBuild = require('../host/sdk-build.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
 const spec = Object.freeze({
@@ -60,11 +60,11 @@ const apply = () => ({ apply: true, workspaceDir: makeTempDir('writer-defaults-g
 
 // The supplier as the recipe writes one: each method looked up on its module when it is called. These two library modules stand in for
 // the facades a settlement default would forward to; neither is called by this build otherwise.
-const genpage = require('../lib/genpage-sdk.js');
-const themeReads = require('../lib/app-theme-reads.js');
+const genpage = require('../host/genpage-sdk.js');
+const themeReads = require('../host/app-theme-reads.js');
 const settleProbe = Object.freeze({
-  settleA: (...args) => require('../lib/genpage-sdk.js').makeGenpageSdk(...args),
-  settleB: (...args) => require('../lib/app-theme-reads.js').ambientThemeRunFor(...args),
+  settleA: (...args) => require('../host/genpage-sdk.js').makeGenpageSdk(...args),
+  settleB: (...args) => require('../host/app-theme-reads.js').ambientThemeRunFor(...args),
 });
 
 test('a default that is a group of functions is read once, frozen as handed, and reaches every attempt\'s parts', async (t) => {

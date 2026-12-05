@@ -1,5 +1,5 @@
 'use strict';
-// The AI features phase. Moved from lib/sdk-build.js unchanged.
+// The AI features phase. Moved from host/sdk-build.js unchanged.
 
 const { selectSummaryTables } = require('../../contract/ai-candidates.js');
 const { resolveAiFlags, encodeAiFlags, rebucketNonEnablingSkips, rebucketPendingPublish } = require('../../contract/ai-app-settings.js');

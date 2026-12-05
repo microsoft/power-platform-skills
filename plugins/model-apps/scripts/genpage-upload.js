@@ -13,7 +13,7 @@
 // which silently breaks prompt provenance — the page is then built from text the user never approved.
 //
 // So this script is the one entry point both skills use, and the prompt never becomes part of a command line: it is read from a FILE and handed to the page
-// backend (lib/genpage-sdk.js) as a value. The page is written through the SDK, so there is no longer a `pac` process whose arguments could mangle anything;
+// backend (host/genpage-sdk.js) as a value. The page is written through the SDK, so there is no longer a `pac` process whose arguments could mangle anything;
 // the file inputs stay, because the agent that runs this writes text to files.
 //
 // Usage:
@@ -57,7 +57,7 @@
 //   the error names the one command that adds it (add-page-to-solution.js) — never a second create. An update may name it too: the page
 //   then joins the solution once it is saved, which is how a create that did not finish, run again with `--page-id`, still joins it.
 //
-//   `--draft` saves the page and publishes NOTHING (lib/genpage-sdk.js `publish: false`): the app that runs keeps serving what was published until a
+//   `--draft` saves the page and publishes NOTHING (host/genpage-sdk.js `publish: false`): the app that runs keeps serving what was published until a
 //   publish — a build, the designer, or the same upload without `--draft`. Every placement the upload makes is a draft too — the `--add-to-sitemap`
 //   entry, and the default views of the page's tables — so the app is neither published nor asked to publish anything before its write. The answer is
 //   the backend's: `draft: true`, `saved`, `pendingPublish` (null when nothing new was saved), `draftFingerprint` (never `fingerprint`: a draft is no
@@ -78,15 +78,15 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { parseArgs, validateFlags, emitResult } = require('./lib/dataverse-auth.js');
-const { makeGenpageSdk, readTurnRecord } = require('./lib/genpage-sdk.js');
+const { makeGenpageSdk, readTurnRecord } = require('./host/genpage-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
-const { appTurnStore } = require('./lib/page-turn-store.js');
+const { appTurnStore } = require('./host/page-turn-store.js');
 const { withStandalonePagesLease } = require('./host/standalone-page-lease.js');
-const { openStandaloneAppWriteFence } = require('./lib/managed-standalone-fence.js');
+const { openStandaloneAppWriteFence } = require('./host/managed-standalone-fence.js');
 const { makeThrottleBudget } = require('../engine/transport/throttle-budget.js');
 const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
 const genpageBase = require('./host/genpage-base.js');
-const { writeFileSafe } = require('./lib/safe-fs.js');
+const { writeFileSafe } = require('./host/safe-fs.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { emitSkillCompleted } = require('./lib/telemetry/skill-completed.js');
 const pageUpload = require('../engine/features/pages/page-upload.js');
@@ -132,7 +132,7 @@ async function main(argv = process.argv.slice(2), deps = {}) {
   // than a few seconds is announced on stderr — stdout carries the JSON result — so that a command that is silent for minutes is not mistaken for a hung one.
   const warn = (message) => process.stderr.write(`WARNING: ${message}\n`);
   // An upload that names an app writes in it and publishes it, which puts live the saved forms the app holds. So the managed debt of the app's workspace
-  // (lib/managed-standalone-fence.js) is read as a build reads it: while a build's managed change is unproved, or may have been sent and is not
+  // (host/managed-standalone-fence.js) is read as a build reads it: while a build's managed change is unproved, or may have been sent and is not
   // confirmed, the upload is refused with nothing written. It is read now, so an upload that cannot run builds no backend, and again under the app's
   // leases before the deploy reads or writes anything (`underLease`, in `run` below) — the read that decides, and the one that fills the barrier the
   // backend's transport is gated by. No store changes nothing.

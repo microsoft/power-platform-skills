@@ -14,22 +14,22 @@ const path = require('node:path');
 
 const OBSERVED = Object.freeze([
   'node:crypto',
-  'lib/app-operation-lease.js',
-  'lib/apply-snapshot-store.js',
-  'lib/configuration-create-guard.js',
+  'host/app-operation-lease.js',
+  'host/apply-snapshot-store.js',
+  'host/configuration-create-guard.js',
   'host/deployed-baseline.js',
   'host/content-hash.js',
-  'lib/sdk-build.js',
+  'host/sdk-build.js',
   'host/node-transport.js',
   'lib/dataverse-auth.js',
   'host/entity-provision.js',
   'host/build-journal.js',
-  'lib/publication-barrier.js',
-  'lib/genpage-sdk.js',
-  'lib/verify-spec.js',
+  'host/publication-barrier.js',
+  'host/genpage-sdk.js',
+  'host/verify-spec.js',
   'host/engine-build-deps.js',
-  'lib/changed-only-flow.js',
-  'lib/creates-passthrough.js',
+  'host/changed-only-flow.js',
+  'host/creates-passthrough.js',
   'list-connections.js',
   'lib/telemetry/skill-completed.js',
   'host/workspace-binding.js',
@@ -43,7 +43,7 @@ const OBSERVED = Object.freeze([
 const CRYPTO = ['randomUUID', 'randomBytes', 'createHash'];
 const HANDED = Object.freeze({
   'host/engine-build-deps.js#engineBuildDeps': ['discoverOpDiffState', (a) => a[2] && a[2].discoverOpDiffState],
-  'lib/changed-only-flow.js#runChangedOnlyApply': ['buildModelApp', (a) => a[0] && a[0].deps && a[0].deps.buildModelApp],
+  'host/changed-only-flow.js#runChangedOnlyApply': ['buildModelApp', (a) => a[0] && a[0].deps && a[0].deps.buildModelApp],
 });
 
 const config = global.__modelAppsRouteOracleConfig || {};

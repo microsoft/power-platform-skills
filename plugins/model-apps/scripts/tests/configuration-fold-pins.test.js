@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=unit kind=golden
-// The configuration plan and create modules (lib/configuration-artifacts.js, -create-plan.js, -create-bindings.js,
+// The configuration plan and create modules (host/configuration-artifacts.js, -create-plan.js, -create-bindings.js,
 // -protected-sets.js, and the bindings -body-creates.js and -create-bridge.js), pinned at their old paths against answers recorded
 // from the code before it moved into the engine (fixtures/configuration-fold-pins.json): the shape of every export, all the way into
 // the tables, the hashes over awkward text, and every plan and apply of each kind (created, unchanged, updated, refused, adopted, the
@@ -18,10 +18,10 @@ const V = require('./helpers/configuration-fold-vectors.js');
 
 const FIXTURE = path.join(__dirname, 'fixtures', 'configuration-fold-pins.json');
 const RECORD = process.env.CONFIGURATION_FOLD_PINS_RECORD === '1';
-const LIB = path.join(__dirname, '..', 'lib');
+const { libOrHost } = require('./helpers/lib-or-host.js');
 const OLD_PATHS = ['configuration-artifacts', 'configuration-create-plan', 'configuration-create-bindings', 'configuration-protected-sets',
   'configuration-body-creates', 'configuration-create-bridge'];
-const C = require('../lib/configuration-artifacts.js');
+const C = require('../host/configuration-artifacts.js');
 const answers = {};
 let tmpRoot = null;
 let restoreTimers = null;
@@ -79,7 +79,7 @@ function shapeOf(mod) {
 }
 
 test('the old paths export the same names, in the same order, of the same kinds, lengths and tables', () => {
-  pin('shapes', Object.fromEntries(OLD_PATHS.map((name) => [name, shapeOf(require(path.join(LIB, `${name}.js`)))])));
+  pin('shapes', Object.fromEntries(OLD_PATHS.map((name) => [name, shapeOf(require(libOrHost(name)))])));
 });
 
 const settledSync = (fn) => {
@@ -95,7 +95,7 @@ const settledSync = (fn) => {
 const AWKWARD = ['plain', 'Ünïcödé', 'emoji \u{1F600}', 'lone \uD800 high', 'lone \uDC00 low', 'nul \u0000 byte', 'quote " back \\ slash'];
 
 test('the hashes over awkward text answer the same', () => {
-  const B = require('../lib/configuration-create-bindings.js');
+  const B = require('../host/configuration-create-bindings.js');
   const out = {};
   out.canonical = AWKWARD.map((s) => settledSync(() => C.canonicalConfigurationJson({ b: [s, 1, true, null], a: { z: s, y: -0.5 } })));
   out.canonicalRefused = [undefined, NaN, Infinity, { __proto__: null, constructor: 1 }, () => 1, 1n].map((v) => settledSync(() => C.canonicalConfigurationJson({ v })));

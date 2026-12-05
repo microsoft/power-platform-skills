@@ -1,5 +1,5 @@
 'use strict';
-// One table's default-view enrichment in the build's views phase (lib/sdk-build.js defaultViewEnrichmentPhase): the SDK call, how
+// One table's default-view enrichment in the build's views phase (host/sdk-build.js defaultViewEnrichmentPhase): the SDK call, how
 // its answer is read, and who publishes what it saved.
 //
 // Two routes, chosen per call:
@@ -21,14 +21,14 @@ const { unsettledEnrichmentOf } = require('../../support/push-facts.js');
 const { partialEnrichment } = require('./default-view-enrichment.js');
 
 // The hold is the barrier's own block under this label, so it lives exactly as long as the invocation's barrier
-// (lib/publication-barrier.js) and is read back from it (withheld()): an engine module keeps no table of its own between callers.
+// (host/publication-barrier.js) and is read back from it (withheld()): an engine module keeps no table of its own between callers.
 const holdLabel = (logical) => `the default-view enrichment of ${logical} (`;
 
 function holdDefaultViews(barrier, logical, ids) {
   if (ids.length) barrier.block(logical, `${holdLabel(logical)}view ${ids.join(', ')} may hold a write the workspace did not record — fetch it with overwrite and review it, then remove its entry from the workspace's default-view-holds.json)`);
 }
 
-// The hold is also kept beyond the invocation, through the `holds` port (lib/default-view-holds.js: the workspace's record, which the next
+// The hold is also kept beyond the invocation, through the `holds` port (host/default-view-holds.js: the workspace's record, which the next
 // build loads into its barrier and the next teardown stops on); blocked first, so a record that cannot be written still holds this invocation.
 function holdUnsettled(barrier, logical, record, holds) {
   const ids = unsettledEnrichmentOf(record);

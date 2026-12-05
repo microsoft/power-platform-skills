@@ -26,7 +26,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { makeTestCertificate } = require('./helpers/test-certificate.js');
 const { processSocket } = require('../host/node-transport.js');
 const { takeSocket } = require('../host/injected-socket.js');
-const { recordPageCreation, recordPagePending } = require('../lib/page-ownership-records.js');
+const { recordPageCreation, recordPagePending } = require('../host/page-ownership-records.js');
 
 const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
 const CHILD = path.join(__dirname, 'helpers', 'process-socket-child.js');

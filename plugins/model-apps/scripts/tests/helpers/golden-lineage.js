@@ -64,7 +64,7 @@ function remapIds(text, dir) {
 
 // ---- derived hashes -------------------------------------------------------------------------------------------------------------------
 
-// A page ownership receipt is named page-ownership.<kind>.<sha256 of its identity>.json (lib/page-ownership-records.js recordName); an
+// A page ownership receipt is named page-ownership.<kind>.<sha256 of its identity>.json (host/page-ownership-records.js recordName); an
 // editor backup or a temporary file beside it keeps that name with a suffix. The identity is mirrored here, and the forward walk must
 // reproduce the names the real recordName gave today's goldens, so a drift between the two fails.
 // The prefix is matched in any case: a receipt under another case (PAGE-OWNERSHIP.…) is one of the teardown oracle's cases.

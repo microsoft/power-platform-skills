@@ -40,18 +40,18 @@ const bare = (load, name) => (...args) => {
   const fn = load()[name];
   return fn(...args);
 };
-const sdk = () => require('../lib/genpage-sdk.js');
-const safe = () => require('../lib/safe-fs.js');
+const sdk = () => require('./genpage-sdk.js');
+const safe = () => require('./safe-fs.js');
 function nodeHands() {
   return {
     makeGenpageSdk: bare(sdk, 'makeGenpageSdk'),
     readTurnRecord: bare(sdk, 'readTurnRecord'),
     nodeTransport: bare(() => require('./node-transport.js'), 'nodeTransport'),
     withStandalonePagesLease: bare(() => require('./standalone-page-lease.js'), 'withStandalonePagesLease'),
-    openStandaloneAppWriteFence: bare(() => require('../lib/managed-standalone-fence.js'), 'openStandaloneAppWriteFence'),
+    openStandaloneAppWriteFence: bare(() => require('./managed-standalone-fence.js'), 'openStandaloneAppWriteFence'),
     leftOnDiskWarning: bare(() => require('../../engine/support/left-on-disk.js'), 'leftOnDiskWarning'),
     makeThrottleBudget: bare(() => require('../../engine/transport/throttle-budget.js'), 'makeThrottleBudget'),
-    appTurnStore: bare(() => require('../lib/page-turn-store.js'), 'appTurnStore'),
+    appTurnStore: bare(() => require('./page-turn-store.js'), 'appTurnStore'),
     genpageBase: require('./genpage-base.js'),
     writeFileSafe: bare(safe, 'writeFileSafe'),
     assertSafeOutputDir: bare(safe, 'assertSafeOutputDir'),

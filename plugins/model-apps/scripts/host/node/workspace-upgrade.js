@@ -21,7 +21,7 @@
 //                       copy) must not upgrade it — upgrading is a one-way change to a folder the command only reads. Its writes
 //                       stay in this process's memory while the SDK upgrades, so the command reads the folder as upgraded and the
 //                       disk keeps every byte. Any other write is refused as the caller's read-only store always refused it.
-//   announcingStorage   a build with --apply is the writer. It holds the app's build lease (lib/app-operation-lease.js) when it
+//   announcingStorage   a build with --apply is the writer. It holds the app's build lease (host/app-operation-lease.js) when it
 //                       opens the folder, so the upgrade runs under that lease, in place, and is said once. Before the first
 //                       write it checks that the folder holds nothing it cannot show to be this build's or finished: another
 //                       app's pending records, a lock this build does not hold, a record it cannot read. Such work may belong to an
@@ -35,9 +35,9 @@
 // and the folder holds nothing the upgrade changes other than the SDK's own files.
 const fs = require('node:fs');
 const path = require('node:path');
-const { buildLockName } = require('../../lib/app-operation-lease.js');
-const { PREFIX: DASHBOARD_JOURNAL } = require('../../lib/dashboard-create-journal.js');
-const { PREFIX: DASHBOARD_RECORD } = require('../../lib/dashboard-creation-records.js');
+const { buildLockName } = require('../app-operation-lease.js');
+const { PREFIX: DASHBOARD_JOURNAL } = require('../dashboard-create-journal.js');
+const { PREFIX: DASHBOARD_RECORD } = require('../dashboard-creation-records.js');
 const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
 
 // The first release of the model-apps plugin that reads format 2, named in the notice as the version an earlier one must be updated to.
@@ -50,7 +50,7 @@ const MANIFEST = 'manifest.json';
 const WORKSPACE_UPGRADE_BLOCKED = 'WORKSPACE_UPGRADE_BLOCKED';
 const WORKSPACE_BASELINE_CORRUPT = 'WORKSPACE_BASELINE_CORRUPT';
 const INCOMPATIBLE_WORKSPACE = 'INCOMPATIBLE_WORKSPACE';
-// A page create this build's pages step had not yet proved (lib/page-ownership-records.js RECORD_FILE, the `pending` kind).
+// A page create this build's pages step had not yet proved (host/page-ownership-records.js RECORD_FILE, the `pending` kind).
 const PENDING_PAGE = /^page-ownership\.pending\.[0-9a-f]{64}\.json$/;
 
 // The SDK's storage keys are arrays of path segments: ['manifest.json'], ['.metadata', 'views', '<id>.baseline.json'].

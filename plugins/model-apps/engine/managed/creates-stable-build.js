@@ -1,7 +1,7 @@
 'use strict';
 // The build's side of stable create identities (`createIdentity: "stable-v1"`) for the two kinds this release routes through the
 // composite create port: declared views and declared charts. Loaded only when a spec sets the field (sdk-build.js requires its Node
-// binding, scripts/lib/creates-stable-build.js, lazily), so a spec without it loads nothing of this and sends the requests it always sent.
+// binding, scripts/host/creates-stable-build.js, lazily), so a spec without it loads nothing of this and sends the requests it always sent.
 //
 // What it hands the build, for the declared view and chart call sites only:
 //   port           the create port: a declared view or chart create (creates-catalog.js) is sent with its derived id through the
@@ -478,7 +478,7 @@ function stableCreatesOver(take, { spec, sdk, store = null, barrier = null, base
           else if (creating) {
             changed = changedDraft();
             // A create every send of which the service protection limits refused, as the store proves it: one definite line, or, when
-            // its companion could not be written, the refusal said with the kept draft's remedy (lib/stable-view-refusal.js refusedStop).
+            // its companion could not be written, the refusal said with the kept draft's remedy (host/stable-view-refusal.js refusedStop).
             stop = changed ? null : refusal().refusedStop({ store, barrier, scope, kind, key, label, id, token, epoch: sendEpoch, r, witness: seen ? seen.hashes : witness, provenUnsent: hand('bindings').attemptProvenUnsent });
             if (stop && stop.definite) throw coded(stop.code, `${stop.code}: ${stop.message}`, { findings: [stop] });
             kept = await keptOwnDraft(kind, key, id, stop);

@@ -16,7 +16,7 @@
 //   createProtectedHookup     the protected configuration hookup (engine/build/apply-protected-hookup.js)
 //   createRootLeases          the root's leases (engine/build/apply-root-leases.js), over the same create drivers as the hookup
 //   inventoryRefusal(error)   marks a connection-inventory refusal, and isInventoryRefusal(error) tests the mark: the brand is the
-//   isInventoryRefusal(error) host's (lib/connection-inventory-refusals.js on Node, loaded only when a refusal is marked or tested)
+//   isInventoryRefusal(error) host's (host/connection-inventory-refusals.js on Node, loaded only when a refusal is marked or tested)
 
 const { createBuildWriteRoot } = require('../gates/write-root.js');
 const { WORKFLOW_CODES } = require('../gates/build-workflow-gate.js');
@@ -65,7 +65,7 @@ const ROOT_CODES = Object.freeze({ NOT_COMPOSED: 'not-composed', ...BOOTSTRAP_CO
 //                     of the value entrance, the managed feature runner each lease's managed lifecycle runs its attempts
 //                     through (engine/build/managed-lifecycle.js), the maker of the build's one protected configuration hookup,
 //                     the maker of a plain lease's creation port (asked once per plain lease, build-create-drivers.js), and
-//                     the check of a plain dashboard's ordinary registration (lib/dashboard-plain-publication.js, the only
+//                     the check of a plain dashboard's ordinary registration (host/dashboard-plain-publication.js, the only
 //                     issuer of its claims; build-root-leases.js asks it, and a stand-in that admits nothing answers false).
 //                     Handed in because the modules that define them reach the host's file system and processes, which a
 //                     portable root must not load.
@@ -215,7 +215,7 @@ async function make(composed, input, prepared, { createProtectedHookup, createRo
     // build, or a protected one with no store, claims nothing.
     const terminals = createTerminalAuthority({ postValue: composed.terminal.postValue, deleteCode: composed.terminal.deleteCode });
     terminals.bindValueEntrance({ classifierFor: composed.terminal.classifierFor, acceptValueResult: composed.terminal.acceptValueResult });
-    // The build body's connection inventory (lib/configuration-artifacts.js connectionInventory), handed to each lease's seal over
+    // The build body's connection inventory (host/configuration-artifacts.js connectionInventory), handed to each lease's seal over
     // that lease's own task runner and state (build-root-leases.js). It reads only when the body asks, as one task of the asking
     // attempt: its end joins the read and its cancel reaches it; the SDK's Power Apps reads go through the task's GET-only compat
     // client and pac only as that lease's second task. A kept reader is refused by its own lease's state (opening, finishing,

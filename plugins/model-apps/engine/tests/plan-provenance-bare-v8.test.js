@@ -11,7 +11,7 @@ const path = require('node:path');
 
 const { loadBare } = require('./helpers/bare-vm.js');
 const nodeRealm = require('../features/pages/plan-provenance.js');
-const { pagesTables } = require('../../scripts/lib/page-file-targets.js');
+const { pagesTables } = require('../../scripts/host/page-file-targets.js');
 
 const RULE = 'features/pages/plan-provenance.js';
 

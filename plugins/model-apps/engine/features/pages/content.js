@@ -1,6 +1,6 @@
 'use strict';
 // A page's content as a page write takes it — the source as text, the table list, the bindings — normalized as the write normalizes it, and hashed as ONE value
-// (contentFingerprint); and the error every page write raises (genpageError). Moved out of lib/genpage-sdk.js unchanged, so that a caller that prepares a page
+// (contentFingerprint); and the error every page write raises (genpageError). Moved out of host/genpage-sdk.js unchanged, so that a caller that prepares a page
 // without deploying it (lib/prepare-genpage.js) hashes it exactly as create and update do, and without the file system genpage-sdk.js needs for its workspace:
 // this module requires nothing but the engine's UTF-8 decoder and SHA-256, and the SHA-256 only when no hash is handed in.
 //
@@ -78,7 +78,7 @@ function bindingOf(value, label) {
 
 // The content a caller asks a page to hold, as ONE hash: the fields planEdits compares — the source, and the name, data sources, model and bindings the caller gave — after the same
 // normalization the write uses, so the same content hashes the same whether `create` or `update` was given it. A field left `undefined` is the page's own and is not part of it. The
-// caller that keeps this hash with a publish it saw take effect (the build does, in its workspace: lib/page-publish-records.js) hands it back as `publishedFingerprint`, and an update
+// caller that keeps this hash with a publish it saw take effect (the build does, in its workspace: host/page-publish-records.js) hands it back as `publishedFingerprint`, and an update
 // that finds the page already holding this content publishes it only if that hash is not the content's. The prefix is the definition's version: a later definition makes every earlier
 // hash unequal, and an unequal hash costs one publish, nothing worse. `hash`: the SHA-256 (text → lower-case hex) to name it with — a host's own where it has no Node
 // crypto (engine/support/sha256.js, loaded in that host's realm); the engine's otherwise, the same function.

@@ -10,8 +10,8 @@
 //   - 'safe', by running the registered operation directly with `safe: true`, over the engine's own snapshot and copy — its raw answer
 //     is never shown by the envelope, which is the point.
 // The producers are the real ones wherever the branch is theirs (the authoring operations' are the engine's own): the validator, the
-// guardrails (and lint's early return for an unknown profile), the three renderers and the document's gaps, the dry run of scripts/lib/sdk-build.js, the push preview of
-// scripts/lib/push-preview.js with nothing to preview (its fixed disclaimer), verify-spec.js over an environment that holds nothing, and
+// guardrails (and lint's early return for an unknown profile), the three renderers and the document's gaps, the dry run of scripts/host/sdk-build.js, the push preview of
+// scripts/host/push-preview.js with nothing to preview (its fixed disclaimer), verify-spec.js over an environment that holds nothing, and
 // verify-model-app.js's component inspection — its note when there are no controls, and its failure answer (`summary: null`) — and
 // the engine's own read for app.read, over the command line's recorded download.
 
@@ -24,11 +24,11 @@ const { undeclared } = require('../../engine/contract/result-schema.js');
 const { snapshot } = require('../../engine/snapshot.js');
 const { readServices } = require('../../engine/services.js');
 const PROFILES = require('../../engine/profiles/index.js');
-const { runSdkBuild, appUniqueName } = require('../lib/sdk-build.js');
+const { runSdkBuild, appUniqueName } = require('../host/sdk-build.js');
 const { facts, pluginVersion } = require('../host/app-spec.js');
 const { createNodeUrl } = require('../host/node/url.js');
-const { runPushPreview, DISCLAIMER } = require('../lib/push-preview.js');
-const { verifySpec } = require('../lib/verify-spec.js');
+const { runPushPreview, DISCLAIMER } = require('../host/push-preview.js');
+const { verifySpec } = require('../host/verify-spec.js');
 const { readerFor } = require('../verify-model-app.js');
 const { memoryVerifyEnvironment } = require('../../engine/tests/helpers/verify-environment.js');
 const { membershipSpec } = require('./helpers/app-membership-sdk.js');

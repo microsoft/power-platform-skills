@@ -1,5 +1,5 @@
 'use strict'; // @test area=engine-core layer=root kind=transition
-// One checked-set implementation (lib/managed-create-context.js runChecked): a managed create context's bookkeeping of a
+// One checked-set implementation (host/managed-create-context.js runChecked): a managed create context's bookkeeping of a
 // set — the stopped check, the entries it hands the set, acceptResult, the root receipts, the partial-root candidates and
 // the facts it keeps — is written once, and the executor that opens the set is its argument. Today's `ctx.run` is that
 // implementation over today's executor (withManagedCreateSetView; runWithManagedCreateSet on the ambient side); the engine hands its own (the run's runManagedCreateSet,
@@ -14,11 +14,11 @@ const os = require('node:os');
 const S = require('./helpers/request-scope-scenarios.js');
 const G = require('./helpers/gate-pairs.js');
 const R = require('./helpers/managed-rows.js');
-const MCT = require('../lib/managed-create-transport.js');
+const MCT = require('../host/managed-create-transport.js');
 
 // Today's executor is trapped before the context module is loaded (it keeps the function it was loaded with): every call
 // of it is counted, so an engine run that reached it is seen.
-assert.equal(require.cache[require.resolve('../lib/managed-create-context.js')], undefined, 'the context module is loaded after the trap');
+assert.equal(require.cache[require.resolve('../host/managed-create-context.js')], undefined, 'the context module is loaded after the trap');
 let todayCalls = 0;
 for (const name of ['runWithManagedCreateSet', 'withManagedCreateSetView']) {
   const realSet = MCT[name];
@@ -27,7 +27,7 @@ for (const name of ['runWithManagedCreateSet', 'withManagedCreateSetView']) {
     return realSet.apply(this, args);
   };
 }
-const { createManagedCreateContext } = require('../lib/managed-create-context.js');
+const { createManagedCreateContext } = require('../host/managed-create-context.js');
 const { checkedRunOf } = require('../lib/managed-checked-run.js');
 
 const dirs = [];

@@ -7,7 +7,7 @@
 //
 // The run is the engine's connectionReference.create (engine/operations/connection-reference-create.js); this script parses
 // the arguments, refuses a usage error, composes the run's Node port (host/connection-reference-create-node.js) and prints.
-// The write goes through the vendored SDK and the plugin's configuration helper (lib/configuration-artifacts.js), the
+// The write goes through the vendored SDK and the plugin's configuration helper (host/configuration-artifacts.js), the
 // same path the App Spec build takes for `connectionReferences`, never a raw POST:
 //   - the logical name is the identity, so a reference that already exists is reused (its display name updated when
 //     one is given), never duplicated;
@@ -17,7 +17,7 @@
 //     with `--authorize connectionReference:<logicalName>:connectionId` (the refusal names the exact token);
 //   - with --solution the create is made in that solution (the SDK sends MSCRM.SolutionUniqueName), and a reference
 //     that already exists is added to that solution when it is not in it, so it ships with the app's solution;
-//   - every write is sent once (lib/configuration-transport.js): the HTTP client never sends a create again after a
+//   - every write is sent once (host/configuration-transport.js): the HTTP client never sends a create again after a
 //     lost answer, which could make a second row, so a lost answer is reported as an unknown outcome to inspect.
 //
 // Usage:
@@ -45,14 +45,14 @@ const { parseArgs, validateFlags, emitResult, ensureOk, requireDataverseOrigin }
 // What the run's Node side calls — the throwaway SDK workspace, the default client's factories and the configuration helper — is
 // destructured here, when the entry is required, as the script always did: an export replaced afterwards is not the one a run uses, and
 // each is called bare (scripts/tests/fixtures/write-scripts-captures.json). The engine loads at the point of use.
-const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
+const { withThrowawaySdk } = require('./host/throwaway-sdk.js');
 const { createAzHttpClient } = require('./lib/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { standaloneClient } = require('./host/standalone-read.js');
 const {
   validateConfiguration, readDeploymentBindings, planConfiguration, applyConfiguration, configurationAuthorizationKeys, configurationContext,
-} = require('./lib/configuration-artifacts.js');
-const { configurationSendOnce } = require('./lib/configuration-transport.js');
+} = require('./host/configuration-artifacts.js');
+const { configurationSendOnce } = require('./host/configuration-transport.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 
 const USAGE = 'Usage: node create-connection-reference.js <envUrl> <logicalName> <connectorId> [--connection-id <id>] [--display-name <name>] [--solution <uniqueName>] [--authorize <token>]';
@@ -69,7 +69,7 @@ const USAGE = 'Usage: node create-connection-reference.js <envUrl> <logicalName>
  * @param {object} [httpClient] - the SDK's HttpClient; the az-token one for `env` when omitted (a test seam)
  * @param {object} [deps] - { creates, fence }: a create port of the caller's own; or injected stable-id functions the helper
  *   builds its own port from (configurationContext's fence). Omitted, the helper's default port: the plain pass-through
- *   (lib/creates-passthrough.js)
+ *   (host/creates-passthrough.js)
  * @returns {Promise<object|Error>} the success payload, or the Error to report
  */
 async function createConnectionReference({ env, logicalName, connectorId, connectionId, displayName, solution, authorized }, httpClient, deps = {}) {

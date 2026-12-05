@@ -51,7 +51,7 @@ function destructiveRefusal(destructive) {
   };
 }
 
-// The refusal of a teardown whose workspace holds configuration create evidence (`check` throws it: scripts/lib/configuration-create-guard.js
+// The refusal of a teardown whose workspace holds configuration create evidence (`check` throws it: scripts/host/configuration-create-guard.js
 // assertTeardownClear on the command line), as the structured result the command line emits: the stop code, `retry` (never), and the
 // unit and next step when the halt names them, its line said through `log`. Null when the workspace is clear. Any other error is not a
 // verdict about the receipt and is thrown as it is.

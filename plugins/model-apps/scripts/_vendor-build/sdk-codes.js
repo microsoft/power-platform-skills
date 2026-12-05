@@ -293,7 +293,7 @@ if (require.main === module) {
   }
   // The build's own compiler when it is installed (npm install in this folder), else the one the plugin vendors.
   let ts;
-  try { ts = require('typescript'); } catch { ts = require('../lib/typescript-compiler.js').loadVendoredTypeScript(); }
+  try { ts = require('typescript'); } catch { ts = require('../host/typescript-compiler.js').loadVendoredTypeScript(); }
   if (check) {
     const root = path.resolve(arg('--sdk'));
     // Paths in the checkout, as git names them: relative, with '/'. An absolute path inside the checkout is accepted too; one

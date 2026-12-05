@@ -21,7 +21,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -39,19 +39,19 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#createEngineEntry",
+    "host/sdk-build.js#createEngineEntry",
     "import",
     "bare",
     1
@@ -93,7 +93,7 @@
     1
    ],
    [
-    "lib/configuration-create-guard.js#assertConfigurationCreatesClear",
+    "host/configuration-create-guard.js#assertConfigurationCreatesClear",
     "import",
     "bare",
     1
@@ -117,13 +117,13 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#protectedConfigurationInPlay",
+    "host/sdk-build.js#protectedConfigurationInPlay",
     "import",
     "bare",
     1
@@ -159,7 +159,7 @@
     1
    ],
    [
-    "lib/publication-barrier.js#createPublicationBarrier",
+    "host/publication-barrier.js#createPublicationBarrier",
     "guard",
     "module",
     1
@@ -231,7 +231,7 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#invalidateSnapshot",
+    "host/apply-snapshot-store.js#invalidateSnapshot",
     "guard",
     "module",
     1
@@ -243,19 +243,19 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "import",
     "bare",
     1
@@ -267,7 +267,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -285,7 +285,7 @@
     4
    ],
    [
-    "lib/sdk-build.js#compileFormIntent",
+    "host/sdk-build.js#compileFormIntent",
     "import",
     "bare",
     1
@@ -297,7 +297,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#resolveExistingFormId",
+    "host/sdk-build.js#resolveExistingFormId",
     "import",
     "bare",
     1
@@ -309,13 +309,13 @@
     2
    ],
    [
-    "lib/creates-passthrough.js#createPassthroughCreates",
+    "host/creates-passthrough.js#createPassthroughCreates",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#openBuildBindingGroups",
+    "host/sdk-build.js#openBuildBindingGroups",
     "import",
     "bare",
     1
@@ -327,37 +327,37 @@
     2
    ],
    [
-    "lib/genpage-sdk.js#makeGenpageSdk",
+    "host/genpage-sdk.js#makeGenpageSdk",
     "guard",
     "module",
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/configuration-create-guard.js#assertConfigurationCreatesClear",
+    "host/configuration-create-guard.js#assertConfigurationCreatesClear",
     "import",
     "bare",
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -417,7 +417,7 @@
     5
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -459,7 +459,7 @@
     2
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -579,7 +579,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -609,43 +609,43 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#isBuildLeaseActive",
+    "host/app-operation-lease.js#isBuildLeaseActive",
     "guard",
     "object",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#acquireLease",
+    "host/apply-snapshot-store.js#acquireLease",
     "import",
     "bare",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#writeFileAtomic",
+    "host/apply-snapshot-store.js#writeFileAtomic",
     "import",
     "bare",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#releaseLease",
+    "host/apply-snapshot-store.js#releaseLease",
     "import",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#isBuildLeaseActive",
+    "host/app-operation-lease.js#isBuildLeaseActive",
     "guard",
     "object",
     1
@@ -669,31 +669,31 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#isBuildLeaseActive",
+    "host/app-operation-lease.js#isBuildLeaseActive",
     "guard",
     "object",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#acquireLease",
+    "host/apply-snapshot-store.js#acquireLease",
     "import",
     "bare",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#writeFileAtomic",
+    "host/apply-snapshot-store.js#writeFileAtomic",
     "import",
     "bare",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#releaseLease",
+    "host/apply-snapshot-store.js#releaseLease",
     "import",
     "object",
     1
@@ -705,13 +705,13 @@
     2
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#isBuildLeaseActive",
+    "host/app-operation-lease.js#isBuildLeaseActive",
     "guard",
     "object",
     1
@@ -723,31 +723,31 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#isBuildLeaseActive",
+    "host/app-operation-lease.js#isBuildLeaseActive",
     "guard",
     "object",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#acquireLease",
+    "host/apply-snapshot-store.js#acquireLease",
     "import",
     "bare",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#writeFileAtomic",
+    "host/apply-snapshot-store.js#writeFileAtomic",
     "import",
     "bare",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#releaseLease",
+    "host/apply-snapshot-store.js#releaseLease",
     "import",
     "object",
     1
@@ -765,31 +765,31 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#isBuildLeaseActive",
+    "host/app-operation-lease.js#isBuildLeaseActive",
     "guard",
     "object",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#acquireLease",
+    "host/apply-snapshot-store.js#acquireLease",
     "import",
     "bare",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#writeFileAtomic",
+    "host/apply-snapshot-store.js#writeFileAtomic",
     "import",
     "bare",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#releaseLease",
+    "host/apply-snapshot-store.js#releaseLease",
     "import",
     "object",
     1
@@ -801,31 +801,31 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#isBuildLeaseActive",
+    "host/app-operation-lease.js#isBuildLeaseActive",
     "guard",
     "object",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#acquireLease",
+    "host/apply-snapshot-store.js#acquireLease",
     "import",
     "bare",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#writeFileAtomic",
+    "host/apply-snapshot-store.js#writeFileAtomic",
     "import",
     "bare",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#releaseLease",
+    "host/apply-snapshot-store.js#releaseLease",
     "import",
     "object",
     1
@@ -843,55 +843,55 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#isBuildLeaseActive",
+    "host/app-operation-lease.js#isBuildLeaseActive",
     "guard",
     "object",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#acquireLease",
+    "host/apply-snapshot-store.js#acquireLease",
     "import",
     "bare",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#writeFileAtomic",
+    "host/apply-snapshot-store.js#writeFileAtomic",
     "import",
     "bare",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#releaseLease",
+    "host/apply-snapshot-store.js#releaseLease",
     "import",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#isBuildLeaseActive",
+    "host/app-operation-lease.js#isBuildLeaseActive",
     "guard",
     "object",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#acquireLease",
+    "host/apply-snapshot-store.js#acquireLease",
     "import",
     "bare",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#releaseLease",
+    "host/apply-snapshot-store.js#releaseLease",
     "import",
     "object",
     1
@@ -999,13 +999,13 @@
     2
    ],
    [
-    "lib/apply-snapshot-store.js#acquireLease",
+    "host/apply-snapshot-store.js#acquireLease",
     "guard",
     "module",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#releaseLease",
+    "host/apply-snapshot-store.js#releaseLease",
     "guard",
     "module",
     1
@@ -1017,7 +1017,7 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#writeFileAtomic",
+    "host/apply-snapshot-store.js#writeFileAtomic",
     "guard",
     "module",
     1
@@ -1072,7 +1072,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -1090,19 +1090,19 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#createEngineEntry",
+    "host/sdk-build.js#createEngineEntry",
     "import",
     "bare",
     1
@@ -1144,7 +1144,7 @@
     1
    ],
    [
-    "lib/configuration-create-guard.js#assertConfigurationCreatesClear",
+    "host/configuration-create-guard.js#assertConfigurationCreatesClear",
     "import",
     "bare",
     1
@@ -1168,13 +1168,13 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#protectedConfigurationInPlay",
+    "host/sdk-build.js#protectedConfigurationInPlay",
     "import",
     "bare",
     1
@@ -1210,7 +1210,7 @@
     1
    ],
    [
-    "lib/publication-barrier.js#createPublicationBarrier",
+    "host/publication-barrier.js#createPublicationBarrier",
     "guard",
     "module",
     1
@@ -1276,7 +1276,7 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#invalidateSnapshot",
+    "host/apply-snapshot-store.js#invalidateSnapshot",
     "guard",
     "module",
     1
@@ -1288,19 +1288,19 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "import",
     "bare",
     1
@@ -1312,7 +1312,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -1330,7 +1330,7 @@
     4
    ],
    [
-    "lib/sdk-build.js#compileFormIntent",
+    "host/sdk-build.js#compileFormIntent",
     "import",
     "bare",
     1
@@ -1342,7 +1342,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#resolveExistingFormId",
+    "host/sdk-build.js#resolveExistingFormId",
     "import",
     "bare",
     1
@@ -1378,19 +1378,19 @@
     1
    ],
    [
-    "lib/sdk-build.js#normalizeFormId",
+    "host/sdk-build.js#normalizeFormId",
     "import",
     "bare",
     1
    ],
    [
-    "lib/creates-passthrough.js#createPassthroughCreates",
+    "host/creates-passthrough.js#createPassthroughCreates",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#openBuildBindingGroups",
+    "host/sdk-build.js#openBuildBindingGroups",
     "import",
     "bare",
     1
@@ -1402,37 +1402,37 @@
     2
    ],
    [
-    "lib/genpage-sdk.js#makeGenpageSdk",
+    "host/genpage-sdk.js#makeGenpageSdk",
     "guard",
     "module",
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/configuration-create-guard.js#assertConfigurationCreatesClear",
+    "host/configuration-create-guard.js#assertConfigurationCreatesClear",
     "import",
     "bare",
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -1480,7 +1480,7 @@
     3
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -1510,7 +1510,7 @@
     2
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -1612,7 +1612,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -1666,13 +1666,13 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#acquireAppPagesLease",
+    "host/app-operation-lease.js#acquireAppPagesLease",
     "guard",
     "object",
     1
@@ -1792,13 +1792,13 @@
     2
    ],
    [
-    "lib/apply-snapshot-store.js#acquireLease",
+    "host/apply-snapshot-store.js#acquireLease",
     "guard",
     "module",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#releaseLease",
+    "host/apply-snapshot-store.js#releaseLease",
     "guard",
     "module",
     1
@@ -1810,7 +1810,7 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#writeFileAtomic",
+    "host/apply-snapshot-store.js#writeFileAtomic",
     "guard",
     "module",
     1
@@ -1865,7 +1865,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -1883,19 +1883,19 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#createEngineEntry",
+    "host/sdk-build.js#createEngineEntry",
     "import",
     "bare",
     1
@@ -1937,7 +1937,7 @@
     1
    ],
    [
-    "lib/configuration-create-guard.js#assertConfigurationCreatesClear",
+    "host/configuration-create-guard.js#assertConfigurationCreatesClear",
     "import",
     "bare",
     1
@@ -1961,13 +1961,13 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#protectedConfigurationInPlay",
+    "host/sdk-build.js#protectedConfigurationInPlay",
     "import",
     "bare",
     1
@@ -2003,7 +2003,7 @@
     1
    ],
    [
-    "lib/publication-barrier.js#createPublicationBarrier",
+    "host/publication-barrier.js#createPublicationBarrier",
     "guard",
     "module",
     1
@@ -2069,25 +2069,25 @@
     1
    ],
    [
-    "lib/changed-only-flow.js#runChangedOnlyApply",
+    "host/changed-only-flow.js#runChangedOnlyApply",
     "guard",
     "bare",
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "import",
     "bare",
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "import",
     "bare",
     1
    ],
    [
-    "lib/configuration-create-guard.js#assertConfigurationCreatesClear",
+    "host/configuration-create-guard.js#assertConfigurationCreatesClear",
     "import",
     "bare",
     1
@@ -2099,31 +2099,31 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#readSnapshot",
+    "host/apply-snapshot-store.js#readSnapshot",
     "guard",
     "module",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#readDistrust",
+    "host/apply-snapshot-store.js#readDistrust",
     "guard",
     "module",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#teardownsInFlight",
+    "host/apply-snapshot-store.js#teardownsInFlight",
     "guard",
     "module",
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
    ],
    [
-    "lib/changed-only-flow.js#resolveLiveIdentity",
+    "host/changed-only-flow.js#resolveLiveIdentity",
     "guard",
     "bare",
     1
@@ -2147,7 +2147,7 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#writeFileAtomic",
+    "host/apply-snapshot-store.js#writeFileAtomic",
     "guard",
     "module",
     1
@@ -2179,7 +2179,7 @@
     2
    ],
    [
-    "lib/changed-only-flow.js#runChangedOnlyApply",
+    "host/changed-only-flow.js#runChangedOnlyApply",
     "buildModelApp",
     true,
     3
@@ -2208,7 +2208,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -2226,19 +2226,19 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#createEngineEntry",
+    "host/sdk-build.js#createEngineEntry",
     "import",
     "bare",
     1
@@ -2280,7 +2280,7 @@
     1
    ],
    [
-    "lib/configuration-create-guard.js#assertConfigurationCreatesClear",
+    "host/configuration-create-guard.js#assertConfigurationCreatesClear",
     "import",
     "bare",
     1
@@ -2304,13 +2304,13 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#protectedConfigurationInPlay",
+    "host/sdk-build.js#protectedConfigurationInPlay",
     "import",
     "bare",
     1
@@ -2346,7 +2346,7 @@
     1
    ],
    [
-    "lib/publication-barrier.js#createPublicationBarrier",
+    "host/publication-barrier.js#createPublicationBarrier",
     "guard",
     "module",
     1
@@ -2418,7 +2418,7 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#invalidateSnapshot",
+    "host/apply-snapshot-store.js#invalidateSnapshot",
     "guard",
     "module",
     1
@@ -2430,19 +2430,19 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "import",
     "bare",
     1
@@ -2454,7 +2454,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -2472,13 +2472,13 @@
     4
    ],
    [
-    "lib/creates-passthrough.js#createPassthroughCreates",
+    "host/creates-passthrough.js#createPassthroughCreates",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#openBuildBindingGroups",
+    "host/sdk-build.js#openBuildBindingGroups",
     "import",
     "bare",
     1
@@ -2490,37 +2490,37 @@
     2
    ],
    [
-    "lib/genpage-sdk.js#makeGenpageSdk",
+    "host/genpage-sdk.js#makeGenpageSdk",
     "guard",
     "module",
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/configuration-create-guard.js#assertConfigurationCreatesClear",
+    "host/configuration-create-guard.js#assertConfigurationCreatesClear",
     "import",
     "bare",
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -2568,7 +2568,7 @@
     2
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -2598,7 +2598,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#collectOwedPublishes",
+    "host/sdk-build.js#collectOwedPublishes",
     "import",
     "bare",
     1
@@ -2610,37 +2610,37 @@
     1
    ],
    [
-    "lib/genpage-sdk.js#makeGenpageSdk",
+    "host/genpage-sdk.js#makeGenpageSdk",
     "guard",
     "module",
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/configuration-create-guard.js#assertConfigurationCreatesClear",
+    "host/configuration-create-guard.js#assertConfigurationCreatesClear",
     "import",
     "bare",
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -2688,7 +2688,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -2730,7 +2730,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -2796,13 +2796,13 @@
     3
    ],
    [
-    "lib/apply-snapshot-store.js#acquireLease",
+    "host/apply-snapshot-store.js#acquireLease",
     "guard",
     "module",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#releaseLease",
+    "host/apply-snapshot-store.js#releaseLease",
     "guard",
     "module",
     1
@@ -2814,7 +2814,7 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#writeFileAtomic",
+    "host/apply-snapshot-store.js#writeFileAtomic",
     "guard",
     "module",
     1
@@ -2869,7 +2869,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -2887,19 +2887,19 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#createEngineEntry",
+    "host/sdk-build.js#createEngineEntry",
     "import",
     "bare",
     1
@@ -2941,7 +2941,7 @@
     1
    ],
    [
-    "lib/configuration-create-guard.js#assertConfigurationCreatesClear",
+    "host/configuration-create-guard.js#assertConfigurationCreatesClear",
     "import",
     "bare",
     1
@@ -2965,13 +2965,13 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#protectedConfigurationInPlay",
+    "host/sdk-build.js#protectedConfigurationInPlay",
     "import",
     "bare",
     1
@@ -3007,7 +3007,7 @@
     1
    ],
    [
-    "lib/publication-barrier.js#createPublicationBarrier",
+    "host/publication-barrier.js#createPublicationBarrier",
     "guard",
     "module",
     1
@@ -3079,7 +3079,7 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#invalidateSnapshot",
+    "host/apply-snapshot-store.js#invalidateSnapshot",
     "guard",
     "module",
     1
@@ -3091,19 +3091,19 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "import",
     "bare",
     1
@@ -3115,7 +3115,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -3133,13 +3133,13 @@
     4
    ],
    [
-    "lib/creates-passthrough.js#createPassthroughCreates",
+    "host/creates-passthrough.js#createPassthroughCreates",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#openBuildBindingGroups",
+    "host/sdk-build.js#openBuildBindingGroups",
     "import",
     "bare",
     1
@@ -3151,37 +3151,37 @@
     2
    ],
    [
-    "lib/genpage-sdk.js#makeGenpageSdk",
+    "host/genpage-sdk.js#makeGenpageSdk",
     "guard",
     "module",
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/configuration-create-guard.js#assertConfigurationCreatesClear",
+    "host/configuration-create-guard.js#assertConfigurationCreatesClear",
     "import",
     "bare",
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -3229,7 +3229,7 @@
     2
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -3259,7 +3259,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#collectOwedPublishes",
+    "host/sdk-build.js#collectOwedPublishes",
     "import",
     "bare",
     1
@@ -3320,7 +3320,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -3338,19 +3338,19 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#createEngineEntry",
+    "host/sdk-build.js#createEngineEntry",
     "import",
     "bare",
     1
@@ -3392,7 +3392,7 @@
     1
    ],
    [
-    "lib/configuration-create-guard.js#assertConfigurationCreatesClear",
+    "host/configuration-create-guard.js#assertConfigurationCreatesClear",
     "import",
     "bare",
     1
@@ -3416,13 +3416,13 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#protectedConfigurationInPlay",
+    "host/sdk-build.js#protectedConfigurationInPlay",
     "import",
     "bare",
     1
@@ -3458,7 +3458,7 @@
     1
    ],
    [
-    "lib/publication-barrier.js#createPublicationBarrier",
+    "host/publication-barrier.js#createPublicationBarrier",
     "guard",
     "module",
     1
@@ -3530,7 +3530,7 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#invalidateSnapshot",
+    "host/apply-snapshot-store.js#invalidateSnapshot",
     "guard",
     "module",
     1
@@ -3542,19 +3542,19 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "import",
     "bare",
     1
@@ -3566,7 +3566,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -3584,13 +3584,13 @@
     4
    ],
    [
-    "lib/creates-passthrough.js#createPassthroughCreates",
+    "host/creates-passthrough.js#createPassthroughCreates",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#openBuildBindingGroups",
+    "host/sdk-build.js#openBuildBindingGroups",
     "import",
     "bare",
     1
@@ -3602,43 +3602,43 @@
     2
    ],
    [
-    "lib/genpage-sdk.js#makeGenpageSdk",
+    "host/genpage-sdk.js#makeGenpageSdk",
     "guard",
     "module",
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/configuration-create-guard.js#assertConfigurationCreatesClear",
+    "host/configuration-create-guard.js#assertConfigurationCreatesClear",
     "import",
     "bare",
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/creates-passthrough.js#createPassthroughCreates",
+    "host/creates-passthrough.js#createPassthroughCreates",
     "guard",
     "bare",
     1
@@ -3710,7 +3710,7 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#acquireLease",
+    "host/apply-snapshot-store.js#acquireLease",
     "import",
     "bare",
     1
@@ -3722,7 +3722,7 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#writeFileAtomic",
+    "host/apply-snapshot-store.js#writeFileAtomic",
     "import",
     "bare",
     1
@@ -3734,13 +3734,13 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#releaseLease",
+    "host/apply-snapshot-store.js#releaseLease",
     "import",
     "object",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#acquireLease",
+    "host/apply-snapshot-store.js#acquireLease",
     "import",
     "bare",
     1
@@ -3752,7 +3752,7 @@
     2
    ],
    [
-    "lib/apply-snapshot-store.js#writeFileAtomic",
+    "host/apply-snapshot-store.js#writeFileAtomic",
     "import",
     "bare",
     1
@@ -3764,7 +3764,7 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#releaseLease",
+    "host/apply-snapshot-store.js#releaseLease",
     "import",
     "object",
     1
@@ -3800,7 +3800,7 @@
     2
    ],
    [
-    "lib/apply-snapshot-store.js#acquireLease",
+    "host/apply-snapshot-store.js#acquireLease",
     "import",
     "bare",
     1
@@ -3812,7 +3812,7 @@
     2
    ],
    [
-    "lib/apply-snapshot-store.js#writeFileAtomic",
+    "host/apply-snapshot-store.js#writeFileAtomic",
     "import",
     "bare",
     1
@@ -3824,13 +3824,13 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#releaseLease",
+    "host/apply-snapshot-store.js#releaseLease",
     "import",
     "object",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#acquireLease",
+    "host/apply-snapshot-store.js#acquireLease",
     "import",
     "bare",
     1
@@ -3842,7 +3842,7 @@
     2
    ],
    [
-    "lib/apply-snapshot-store.js#releaseLease",
+    "host/apply-snapshot-store.js#releaseLease",
     "import",
     "object",
     1
@@ -3854,13 +3854,13 @@
     1
    ],
    [
-    "lib/sdk-build.js#collectOwedPublishes",
+    "host/sdk-build.js#collectOwedPublishes",
     "import",
     "bare",
     1
    ],
    [
-    "lib/publication-barrier.js#describeWithheld",
+    "host/publication-barrier.js#describeWithheld",
     "guard",
     "bare",
     1
@@ -3921,7 +3921,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -3939,19 +3939,19 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#createEngineEntry",
+    "host/sdk-build.js#createEngineEntry",
     "import",
     "bare",
     1
@@ -3993,7 +3993,7 @@
     1
    ],
    [
-    "lib/configuration-create-guard.js#assertConfigurationCreatesClear",
+    "host/configuration-create-guard.js#assertConfigurationCreatesClear",
     "import",
     "bare",
     1
@@ -4017,13 +4017,13 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#protectedConfigurationInPlay",
+    "host/sdk-build.js#protectedConfigurationInPlay",
     "import",
     "bare",
     1
@@ -4059,7 +4059,7 @@
     1
    ],
    [
-    "lib/publication-barrier.js#createPublicationBarrier",
+    "host/publication-barrier.js#createPublicationBarrier",
     "guard",
     "module",
     1
@@ -4125,7 +4125,7 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#invalidateSnapshot",
+    "host/apply-snapshot-store.js#invalidateSnapshot",
     "guard",
     "module",
     1
@@ -4137,19 +4137,19 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "import",
     "bare",
     1
@@ -4161,7 +4161,7 @@
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -4191,13 +4191,13 @@
     1
    ],
    [
-    "lib/creates-passthrough.js#createPassthroughCreates",
+    "host/creates-passthrough.js#createPassthroughCreates",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#openBuildBindingGroups",
+    "host/sdk-build.js#openBuildBindingGroups",
     "import",
     "bare",
     1
@@ -4209,37 +4209,37 @@
     2
    ],
    [
-    "lib/genpage-sdk.js#makeGenpageSdk",
+    "host/genpage-sdk.js#makeGenpageSdk",
     "guard",
     "module",
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#withAppBuildLease",
+    "host/app-operation-lease.js#withAppBuildLease",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/configuration-create-guard.js#assertConfigurationCreatesClear",
+    "host/configuration-create-guard.js#assertConfigurationCreatesClear",
     "import",
     "bare",
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -4269,7 +4269,7 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
@@ -4311,13 +4311,13 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "guard",
     "object",
     1
    ],
    [
-    "lib/app-operation-lease.js#acquireAppPagesLease",
+    "host/app-operation-lease.js#acquireAppPagesLease",
     "guard",
     "object",
     1
@@ -4407,7 +4407,7 @@
     17
    ],
    [
-    "lib/apply-snapshot-store.js#writeFileAtomic",
+    "host/apply-snapshot-store.js#writeFileAtomic",
     "guard",
     "module",
     1
@@ -4485,13 +4485,13 @@
     1
    ],
    [
-    "lib/app-operation-lease.js#applyWorkspaceOf",
+    "host/app-operation-lease.js#applyWorkspaceOf",
     "import",
     "bare",
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
@@ -4503,19 +4503,19 @@
     1
    ],
    [
-    "lib/genpage-sdk.js#makeGenpageSdk",
+    "host/genpage-sdk.js#makeGenpageSdk",
     "guard",
     "module",
     1
    ],
    [
-    "lib/sdk-build.js#appUniqueName",
+    "host/sdk-build.js#appUniqueName",
     "import",
     "bare",
     1
    ],
    [
-    "lib/verify-spec.js#verifySpec",
+    "host/verify-spec.js#verifySpec",
     "guard",
     "bare",
     1
@@ -4551,13 +4551,13 @@
     2
    ],
    [
-    "lib/apply-snapshot-store.js#acquireLease",
+    "host/apply-snapshot-store.js#acquireLease",
     "guard",
     "module",
     1
    ],
    [
-    "lib/apply-snapshot-store.js#releaseLease",
+    "host/apply-snapshot-store.js#releaseLease",
     "guard",
     "module",
     1
@@ -4569,7 +4569,7 @@
     1
    ],
    [
-    "lib/apply-snapshot-store.js#writeFileAtomic",
+    "host/apply-snapshot-store.js#writeFileAtomic",
     "guard",
     "module",
     1

@@ -3,7 +3,7 @@
 // committed view group of the build's binding store proves this app CREATED is written back into views[] as a declaration that
 // rebuilds it exactly, and every other is named. Nothing here writes, binds or publishes.
 //
-// Why a view needs more than a proof check. A view group keeps no declaration (lib/creates-stable-build.js records the row, its
+// Why a view needs more than a proof check. A view group keeps no declaration (host/creates-stable-build.js records the row, its
 // projection baseline and its publication, not the spec it came from), so the declaration is INVERTED from the live row. An inverse
 // that guessed would be worse than none: a rebuild of a guessed declaration rewrites the view. So the inverse is accepted only when
 //   - the row is the one the store bound (exact id, the table it was built on), the build created it (origin "created"), its last
@@ -221,7 +221,7 @@ function createDeclaredViewIo(ports) {
    * group of the store file, in key order, the view is restored into `spec.views` (mutated) only when every check of the header holds
    * and the downloaded spec still validates with it (`validate`, the download's own validator); a restored view also restores the
    * spec's `createIdentity: "stable-v1"` (only a stable build keeps view groups, so the store itself is the proof of the regime) with
-   * its plugin floor. Every other group is answered as an omission (lib/managed-restore-report.js) with a fixed reason, never
+   * its plugin floor. Every other group is answered as an omission (host/managed-restore-report.js) with a fixed reason, never
    * silently dropped. Answers { restored: [{ key, id }], omitted: [omission] }; a store file that cannot be used throws
    * `managed-manifest-unusable` (readManagedFormFile).
    */
@@ -254,7 +254,7 @@ function createDeclaredViewIo(ports) {
       const name = typeof art.name === 'string' ? art.name : undefined;
       const table = lc(publication.scope && publication.scope.table);
       if (normalizeGuid(art.id) !== id || !table || lc(art.entityLogicalName) !== table) { left('wrong-table', name); continue; }
-      // The store proves the build put the row in the solution once; the solution must still hold it now (lib/managed-restore-report.js).
+      // The store proves the build put the row in the solution once; the solution must still hold it now (host/managed-restore-report.js).
       const membership = await inSolution(id, VIEW_COMPONENT, table);
       if (membership) { left(membership, name); continue; }
       const live = viewReconcile.liveFull(art);

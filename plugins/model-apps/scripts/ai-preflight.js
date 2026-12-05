@@ -15,7 +15,7 @@ const { nodeTransport } = require('./host/node-transport.js');
 // featureLine stay exported from here for the callers that require them by this path.
 const { runPreflight, featureLine } = require('../engine/features/app/ai-preflight.js');
 const { createNodeEngine } = require('./host/engine-node-core.js');
-const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
+const { makeTempWorkspace, sdkWorkspace } = require('./host/temp-workspace.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 
 async function main() {
@@ -44,7 +44,7 @@ async function main() {
   let report;
   const workspace = sdkWorkspace(workspaceDir);
   try {
-    const { createMakerSdk, createNodeWorkspaceStorage } = require('./lib/maker-sdk.js');
+    const { createMakerSdk, createNodeWorkspaceStorage } = require('./host/maker-sdk.js');
     const httpClient = createAzHttpClient(env, nodeTransport(env));
     const sdk = workspace.holdSdk(createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(workspaceDir), instanceUrl: env, httpClient }));
     // Keep SDK construction inside the protected region too: a constructor failure happens after the

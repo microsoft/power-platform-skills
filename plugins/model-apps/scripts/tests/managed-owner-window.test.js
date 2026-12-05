@@ -1,6 +1,6 @@
 'use strict'; // @test area=engine-core layer=root kind=behaviour
 // A managed attempt run with the build's owner half of its dispatch (engine/gates/build-dispatch.js createBuildDispatch
-// `owner`) in place of the ambient send observer: runManagedFeature (lib/managed-feature-contract.js) opens the attempt's
+// `owner`) in place of the ambient send observer: runManagedFeature (host/managed-feature-contract.js) opens the attempt's
 // window on the build's run after markSending, closes it after the change is applied, runs its durable commit THROUGH the
 // owner, and ends the window only once that commit succeeded. A window whose commit failed is never ended: it trails, so a
 // later mutation on the run is held against the attempt's epoch, which no longer sends, and is refused before it leaves.
@@ -12,10 +12,10 @@ const { createWriteRoot } = require('../../engine/gates/write-root.js');
 const { createMemoryHost } = require('../../engine/tests/helpers/memory-host.js');
 const { offerBinding } = require('../../engine/tests/helpers/offer-binding.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { openManagedContext, CODES } = require('../lib/managed-bindings.js');
-const { runManagedFeature, createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+const { openManagedContext, CODES } = require('../host/managed-bindings.js');
+const { runManagedFeature, createAttemptSendObserver } = require('../host/managed-feature-contract.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
 const D = require('./helpers/gate-pairs-dispatch.js');
 const S = require('./helpers/request-scope-scenarios.js');
 

@@ -1,5 +1,5 @@
 'use strict'; // @test area=engine-core layer=root kind=behaviour
-// A managed scope publish (lib/managed-feature-contract.js publishManagedScope) taken under the build's producer half of its
+// A managed scope publish (host/managed-feature-contract.js publishManagedScope) taken under the build's producer half of its
 // dispatch (engine/gates/build-dispatch.js createBuildDispatch `port.permit`, bound to a view of the run) in place of the
 // ambient barrier's withSendPermit. The permit's mark is the dispatch journal (store.markPublishDispatch): the publish
 // never leaves before that mark has settled, a mark that answers a promise is waited on, and a mark that throws or rejects
@@ -16,10 +16,10 @@ const { offerBinding } = require('../../engine/tests/helpers/offer-binding.js');
 const { readSystemFormPublication, systemFormLayerSha256 } = require('../../engine/managed/systemform-published.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createManagedWire, sdkOver, ORIGIN } = require('./helpers/managed-wire.js');
-const { openManagedContext } = require('../lib/managed-bindings.js');
-const { publishManagedScope } = require('../lib/managed-feature-contract.js');
-const { createPublicationBarrier, describeWithheld } = require('../lib/publication-barrier.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+const { openManagedContext } = require('../host/managed-bindings.js');
+const { publishManagedScope } = require('../host/managed-feature-contract.js');
+const { createPublicationBarrier, describeWithheld } = require('../host/publication-barrier.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
 const D = require('./helpers/gate-pairs-dispatch.js');
 const S = require('./helpers/request-scope-scenarios.js');
 

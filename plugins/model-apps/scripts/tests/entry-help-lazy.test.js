@@ -28,7 +28,7 @@ const SCRIPTS = fs.readdirSync(SCRIPTS_DIR).filter((f) => f.endsWith('.js') && !
 const FORBIDDEN = [
   (m) => m === 'engine/index.js' || m === 'engine/create-with-profile.js' || m === 'engine/operations/index.js',
   (m) => m.startsWith('engine/build/writer/'),
-  (m) => m.startsWith('scripts/lib/build-writer/'),
+  (m) => m.startsWith('scripts/lib/build-writer/') || m.startsWith('scripts/host/build-writer/'),
 ];
 
 const PRELOAD = `'use strict';

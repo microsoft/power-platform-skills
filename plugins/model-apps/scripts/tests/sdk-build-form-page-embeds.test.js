@@ -14,10 +14,10 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { runSdkBuild, planFor } = require('../lib/sdk-build.js');
+const { runSdkBuild, planFor } = require('../host/sdk-build.js');
 const { validateAppSpec } = require('../host/app-spec.js');
 const { normalizeSpecShape } = require('../../engine/contract/spec-shape.js');
-const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 const { withPageType } = require('./helpers/page-component-type.js');
 const { createCreatesPortDouble } = require('./helpers/creates-port-double.js');
@@ -246,7 +246,7 @@ function deployedReader({ panel = `<row><cell rowspan="6"><control id="panel" un
 }
 
 test('verify: a form-placed page is present through the form that embeds it, with no sitemap entry; a missing control or another page is a miss, and every other page still needs the sitemap', async () => {
-  const { verifySpec } = require('../lib/verify-spec.js');
+  const { verifySpec } = require('../host/verify-spec.js');
   const spec = specWith();
   assert.deepStrictEqual(validateAppSpec(spec).errors, []);
   const pages = (result) => result.checks.filter((c) => c.kind === 'page').map((c) => [c.name, c.present, c.detail]);
@@ -271,7 +271,7 @@ test('verify: a form-placed page is present through the form that embeds it, wit
 });
 
 test('verify: a form-placed page that is also in the app\'s navigation is a miss naming the placement; a page placed in the sitemap is judged as before', async () => {
-  const { verifySpec } = require('../lib/verify-spec.js');
+  const { verifySpec } = require('../host/verify-spec.js');
   const spec = specWith();
   const pages = (result) => result.checks.filter((c) => c.kind === 'page' || c.kind === 'page-extra').map((c) => [c.kind, c.name, c.present, c.detail]);
   const leaked = await verifySpec(spec, deployedReader({ sitemapIds: [OVERVIEW_ID, PANEL_ID] }));
@@ -289,7 +289,7 @@ test('verify: a form-placed page that is also in the app\'s navigation is a miss
 // A page may be both in the navigation and on a form (placement 'sitemap' with a forms[].genPages entry naming it): each declared embed is held to the form whatever the
 // page's placement, and the navigation entry is still required. A spec that declares no embed reads no form for its pages.
 test('verify: a sitemap page a form also embeds needs both its navigation entry and the form\'s control; a spec with no embed reads no form for it', async () => {
-  const { verifySpec } = require('../lib/verify-spec.js');
+  const { verifySpec } = require('../host/verify-spec.js');
   const dual = specWith();
   dual.pages[1].placement = 'sitemap';
   dual.appShell.areas[0].groups[0].subAreas.push({ page: 'panel', title: 'Panel' });
@@ -321,8 +321,8 @@ test('verify: a sitemap page a form also embeds needs both its navigation entry 
 });
 // The build makes its own page backend when none is handed to it: the caller's provider reaches it as `typescript`, in the form given.
 test('build: the caller\'s TypeScript provider reaches the page backend the build makes, as `typescript`', async () => {
-  const sdkBuildPath = require.resolve('../lib/sdk-build.js');
-  const backendPath = require.resolve('../lib/genpage-sdk.js');
+  const sdkBuildPath = require.resolve('../host/sdk-build.js');
+  const backendPath = require.resolve('../host/genpage-sdk.js');
   const realExports = require(backendPath);
   const seen = [];
   const stop = Object.assign(new Error('stop after the backend is made'), { code: 'test-stop' });
@@ -405,7 +405,7 @@ const pageChecks = (r, kind = 'page') => r.checks.filter((c) => c.kind === kind)
 const pageLines = (r) => (r.unverified || []).filter((u) => u.startsWith('page:'));
 
 test('verify: a page on a declared form is held to the form its binding names — a renamed bound form shows it, a namesake is never read in its place', async () => {
-  const { verifySpec } = require('../lib/verify-spec.js');
+  const { verifySpec } = require('../host/verify-spec.js');
   const spec = declaredHost(specWith());
   assert.ok(validateAppSpec(spec).errors.length > 0, 'validation still refuses a page on a declared form');
   const reader = boundReader();
@@ -423,7 +423,7 @@ test('verify: a page on a declared form is held to the form its binding names �
 });
 
 test('verify: a page on a declared form whose binding is not settled is unverified, not passed or failed — its navigation entry is still checked, and a bad embed on another form still fails it', async () => {
-  const { verifySpec } = require('../lib/verify-spec.js');
+  const { verifySpec } = require('../host/verify-spec.js');
   const open = `form 'Item': its managed binding (${HOST_KEY}) is not settled (managed-attempt-pending) — unverified, not proven correct; the declared embed was not compared`;
   const pending = hostManifest({ groups: [], pending: [{ family: 'form', key: HOST_KEY, code: 'managed-attempt-pending', root: { id: BOUND_FORM } }] });
 
@@ -454,7 +454,7 @@ test('verify: a page on a declared form whose binding is not settled is unverifi
 });
 
 test('verify: a page on a declared form whose formId pins another row than its binding fails, and neither row is read for it', async () => {
-  const { verifySpec } = require('../lib/verify-spec.js');
+  const { verifySpec } = require('../host/verify-spec.js');
   const reader = boundReader();
   const r = await verifySpec(declaredHost(specWith(), { formId: FORM_ID }), reader, { managedManifest: hostManifest() });
   assert.deepStrictEqual(pageChecks(r)[1], ['page', 'Panel', false, `form 'Item': its formId ${FORM_ID} is not the form its managed binding (${HOST_KEY}) is bound to (${BOUND_FORM}); correct or remove the formId`]);
@@ -463,7 +463,7 @@ test('verify: a page on a declared form whose formId pins another row than its b
 });
 
 test('build over the engine entry: the embed is allocated by the lease\'s own create port and the form pushed inside its one execute; the command\'s port is never called', async () => {
-  const { createEngineEntry } = require('../lib/sdk-build.js');
+  const { createEngineEntry } = require('../host/sdk-build.js');
   const { configuration, configurationView } = require('./helpers/plain-configuration-lease.js');
   // The engine deps hand the body the command's options without the root's own: its create port among them.
   const { withoutRootOwned } = require('../host/engine-build-deps.js');

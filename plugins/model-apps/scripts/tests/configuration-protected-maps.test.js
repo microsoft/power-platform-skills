@@ -1,7 +1,7 @@
 'use strict'; // @test area=features layer=root kind=behaviour
 // The deployment bindings a build root's hookup cell hands a lease's protected port reach the port's guards as real Maps.
 //
-// lib/configuration-protected.js reads a binding only through `instanceof Map` (clearsValue, childVerdict, valueOwed): anything
+// host/configuration-protected.js reads a binding only through `instanceof Map` (clearsValue, childVerdict, valueOwed): anything
 // else reads as "no binding". The command reads deployment settings into Maps (configuration-artifacts.js readDeploymentBindings)
 // and hands those to the preflight itself; the engine route carries them to the root as frozen entry lists (engine/build/host-select.js
 // engineInput), and the root's hookup cell rebuilds each list into a Map (build-protected-hookup.js lookupsOf) for the port a lease
@@ -19,9 +19,9 @@ drivers.selectLeasePort = (_hookup, args) => { heard.push(args.bindings); return
 const { createProtectedHookup } = require('../host/build-protected-hookup.js');
 const { engineInput } = require('../../engine/build/host-select.js');
 const { engineBuildParts } = require('../host/engine-build-parts.js');
-const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
-const { openManagedContext } = require('../lib/managed-bindings.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { readDeploymentBindings } = require('../host/configuration-artifacts.js');
+const { openManagedContext } = require('../host/managed-bindings.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { evidencedBuildRoot } = require('./helpers/write-root-probe.js');
 const { MC_KIT } = require('./helpers/gate-pairs.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');

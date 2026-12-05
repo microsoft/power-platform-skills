@@ -21,9 +21,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { seedManagedDebt } = require('./managed-debt.js');
-const { openManagedBindings } = require('../../lib/managed-bindings.js');
+const { openManagedBindings } = require('../../host/managed-bindings.js');
 const { FIXED } = require('./route-oracle-recorder.js');
-const { workspaceParent } = require('../../lib/temp-workspace.js');
+const { workspaceParent } = require('../../host/temp-workspace.js');
 
 const recorded = require('../fixtures/route-oracle/teardown/scenarios.js').scenarios;
 const ENVIRONMENT = 'https://contoso.crm.dynamics.com';
@@ -97,7 +97,7 @@ function fixedSetup(setup) {
 
 const RELATIONSHIP_DELETE = `DELETE /RelationshipDefinitions(${ID(31)})`;
 const workspaceOf = (runDir) => path.join(runDir, 'app', '.maker-workspace');
-// lib/temp-workspace.js sweepWarning, for the one workspace killed-run-workspace leaves, as helpers/teardown-socket-run.js
+// host/temp-workspace.js sweepWarning, for the one workspace killed-run-workspace leaves, as helpers/teardown-socket-run.js
 // normalises it. The folder's name is the platform's (POSIX adds the user id), so it is computed here, not written down.
 const SWEPT_PARENT = path.join('<run>', 'temp', path.basename(workspaceParent({ os: { tmpdir: () => '' } })));
 const SWEPT = `⚠ removed 1 temporary workspace left in ${SWEPT_PARENT} by a run that is no longer running — it held page source and the environment's address: teardown-<leftover>-<random> (pid <leftover>)`;
@@ -209,7 +209,7 @@ const scenarios = {
       return base.answer(req, shared);
     },
   },
-  // A run killed after it made its temporary workspace (lib/temp-workspace.js) left it, with its owner record, in the temp folder
+  // A run killed after it made its temporary workspace (host/temp-workspace.js) left it, with its owner record, in the temp folder
   // this run uses: a process that makes one there with the run's own host name and ends at SIGKILL. The first workspace this run
   // makes sweeps it and says so on stderr. The killed process's id is written to the transcript (`leftover`) so the run's
   // normalisation can name it as it names the run's own.
@@ -223,7 +223,7 @@ const scenarios = {
       const { spawnSync } = require('node:child_process');
       const made = [
         `require('node:os').hostname = () => ${JSON.stringify(os.hostname())};`,
-        `const dir = require(${JSON.stringify(plugin('scripts/lib/temp-workspace.js'))}).makeTempWorkspace('teardown-');`,
+        `const dir = require(${JSON.stringify(plugin('scripts/host/temp-workspace.js'))}).makeTempWorkspace('teardown-');`,
         "require('node:fs').writeFileSync(require('node:path').join(dir, 'page.json'), 'the page source');",
         "process.kill(process.pid, 'SIGKILL');",
       ].join('\n');

@@ -2,7 +2,7 @@
 // Declared form layouts (forms[].reconcile: "declared") wired into the build: the spec gate, the forms phase's dispatch to the
 // managed form helper (engine/features/forms/form-layout-reconcile.js reconcileDeclaredForm), the halt it is given, the per-table publish the
 // managed publisher owes, and the CLI's typed `publication-risk:<scopeKey>/<dispatch>` acceptance after a publish whose answer was lost.
-// Everything runs through the real engine (lib/sdk-build.js runSdkBuild), the real vendored SDK and the fake Dataverse org,
+// Everything runs through the real engine (host/sdk-build.js runSdkBuild), the real vendored SDK and the fake Dataverse org,
 // with the CLI's transport shape (helpers/gated-fake-client.js: the publication barrier with the send observer inside it).
 // The build path is behind engine/contract/declared-features.js; each test that needs it switches it on and back.
 
@@ -13,19 +13,19 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
-const { runSdkBuild } = require('../lib/sdk-build.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+const { runSdkBuild } = require('../host/sdk-build.js');
 const { validateAppSpec } = require('../host/app-spec.js');
 const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
-const { openManagedBindings } = require('../lib/managed-bindings.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
+const { openManagedBindings } = require('../host/managed-bindings.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { createAttemptSendObserver } = require('../host/managed-feature-contract.js');
 const { buildModelApp, authorizationKeys, haltDisplay, reportMainFailure } = require('./helpers/build-host-for-test.js');
 const { readerFor, isolatedReaderFor } = require('../verify-model-app.js');
-const { verifySpec } = require('../lib/verify-spec.js');
-const { readVerifyManifest } = require('../lib/declared-form-io.js');
-const { storeFileName } = require('../lib/managed-bindings.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+const { verifySpec } = require('../host/verify-spec.js');
+const { readVerifyManifest } = require('../host/declared-form-io.js');
+const { storeFileName } = require('../host/managed-bindings.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
 const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 const { gatedClient } = require('./helpers/gated-fake-client.js');
@@ -578,7 +578,7 @@ test('publication risk: an acceptance whose store replacement lost its answer ha
   await withForms(true, async () => {
     const { org, dir, token } = await lostDispatch();
     let fault = true;
-    const atomic = require('../lib/apply-snapshot-store.js');
+    const atomic = require('../host/apply-snapshot-store.js');
     const store = openManagedBindings({
       workspaceDir: dir, environment: org.origin, appUniqueName: APP, solutionUniqueName: SOLUTION,
       deps: { writeFileAtomic(file, text) {
@@ -1755,7 +1755,7 @@ test('a settled removed declared form does not hold an unchanged plain form of i
 // declared form named "contoso_item form" whose create lost its answer (a pending attempt under `contoso_item/main/contoso_item form`)
 // is held for a plain form that omits its name too, before any request: the guard keys the compiled name, not the raw spec. The
 // control writes the name out.
-const { formLayoutKey } = require('../lib/form-layout-reconcile.js');
+const { formLayoutKey } = require('../host/form-layout-reconcile.js');
 for (const mode of ['no name', 'the same name']) {
   test(`a declared create whose answer was lost keeps its compiled name held: a plain form with ${mode} is refused before any write`, async () => {
     await withForms(true, async () => {

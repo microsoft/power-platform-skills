@@ -10,7 +10,7 @@
 //      read from WhoAmI. The digest covers the plan and that binding, and an apply needs the same digest back, from the
 //      same organization and user — approving one review never authorizes a different plan, org or person.
 //   3. Everything that holds business data (the plan's before/after values, row names, the filter text, the server's
-//      per-row error text) is written ONLY to files nobody but the current user can read (scripts/lib/private-folder.js, through the `operations` port). What
+//      per-row error text) is written ONLY to files nobody but the current user can read (scripts/host/private-folder.js, through the `operations` port). What
 //      this module returns — and so what the CLI prints — is counts, codes, ids and paths.
 //   4. A durable journal: an entry is written BEFORE a write is sent and another AFTER its result. A send with no
 //      result means the process died while rows may have been written, so the operation refuses to continue and the
@@ -24,7 +24,7 @@
 //      produced) is never treated as undone: the revert reports it as `unrevertible` (see fix-outcomes.js unrevertibleOf).
 //   6. One writer at a time. Every write takes a lease on the environment and table; a repair bound to an app
 //      (`appUniqueName`) also takes THE SAME build lease a build of that app takes — the app's lock in the build's
-//      workspace (scripts/lib/app-operation-lease.js applyWorkspaceOf: `<appDir>/.maker-workspace`, or the `workspaceDir` the
+//      workspace (scripts/host/app-operation-lease.js applyWorkspaceOf: `<appDir>/.maker-workspace`, or the `workspaceDir` the
 //      build was given). The lease scope of an operation's first write is recorded, and every later write of it
 //      (resume, revert) must name the same app and workspace: a revert that left out `--app` would otherwise write
 //      while a build of the app is running.
@@ -35,7 +35,7 @@
 //
 // Its I/O comes as ports (createDataFixRunner): `files` (paths, reads and listings of the operation folder), `clock` (the times its
 // records carry) and `operations` (the private files, the exclusive plan folder, the leases and the platform the lease scope folds
-// case on); scripts/lib/data-fix-runner.js hands it the Node ones. What it decides, and every word and file it writes, is unchanged.
+// case on); scripts/host/data-fix-runner.js hands it the Node ones. What it decides, and every word and file it writes, is unchanged.
 const { sha256 } = require('../support/hash.js');
 const { GUID_RE, readOnlyHttpClient, isNonEmptyString, findingOf } = require('../support/readonly-operations.js');
 const { takePorts } = require('../support/required-ports.js');
@@ -356,7 +356,7 @@ function createDataFixRunner(ports) {
     }
   }
 
-  // The lease scope of a write: the app whose build lease it holds (lower-cased: lib/app-operation-lease.js compares app
+  // The lease scope of a write: the app whose build lease it holds (lower-cased: host/app-operation-lease.js compares app
   // names without regard to case) and that lease's workspace folder — or neither, for a repair bound to no app. The
   // folder is compared as its resolved path, case-folded on Windows, where two spellings name one folder.
   function leaseScopeOf({ appDir, appUniqueName, workspaceDir }) {

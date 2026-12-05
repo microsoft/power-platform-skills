@@ -2,7 +2,7 @@
 // The real SDK bundle behind the compat entry, over a scripted Dataverse and a workspace store with injectable faults — the
 // harness of compat-push-result-differential.test.js.
 //
-// `today`  the vendored bundle (scripts/vendor/cds-maker-sdk.v2.*.cjs), as lib/sdk-bundle.js runs it, loaded once per process.
+// `today`  the vendored bundle (scripts/vendor/cds-maker-sdk.v2.*.cjs), as host/sdk-bundle.js runs it, loaded once per process.
 // Until 2.30.0 a newer SDK's bundle ran beside it from a folder outside the repository; that bundle is the vendored one now.
 //
 // Requests go through the plugin's own HTTP client (lib/sdk-http-client.js createAzHttpClient), so a send count is what the
@@ -98,14 +98,14 @@ function faultyStore(bundle, dir) {
 }
 
 // A compat SDK made by `bundle` over `org`, with a store whose fault the scenario arms. `httpClient` replaces the scripted org's
-// (a stateful fake server's transport), and `pageCompiler` gives the SDK the vendored TypeScript compiler as lib/maker-sdk.js
+// (a stateful fake server's transport), and `pageCompiler` gives the SDK the vendored TypeScript compiler as host/maker-sdk.js
 // does, which a generative page's push needs.
 async function sdkOver(bundle, org, options = {}) {
   const { httpClient: given, pageCompiler = false, ...rest } = options;
   const dir = makeTempDir('push-result-diff-');
   const { store, fault } = faultyStore(bundle, dir);
   const httpClient = given || createAzHttpClient(ORIGIN, { getToken: async () => 'token', request: org.request, sleep: async () => {} });
-  const make = pageCompiler ? require('../../lib/maker-sdk.js').withVendoredCompiler(bundle.createMakerSdk) : bundle.createMakerSdk;
+  const make = pageCompiler ? require('../../host/maker-sdk.js').withVendoredCompiler(bundle.createMakerSdk) : bundle.createMakerSdk;
   const sdk = make({ workspaceStorage: store, instanceUrl: ORIGIN, httpClient, ...rest });
   await sdk.initWorkspace();
   return { sdk, fault };

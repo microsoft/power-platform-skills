@@ -9,7 +9,7 @@
 //   `sendOnce(method, url, scope)` -> true for a request that must be sent exactly once, whatever answers it (see `once`
 //   in the client's `call`).
 //   `workflowEffectGate`, an object whose `screen({ method, url, body, headers, scope })` is asked before each request
-//   (model-apps' lib/workflow-effect-context.js): it throws to refuse the request unsent, answers null to let it pass as
+//   (model-apps' scripts/host/workflow-effect-context.js): it throws to refuse the request unsent, answers null to let it pass as
 //   any other, or answers a send handle — the request is then sent once (as `sendOnce`), `dispatching()` is called right
 //   before the send (a throw or a rejection leaves it unsent) and `answered(res)` with the answer. Each may answer a
 //   promise, which is waited for; a plain answer adds no turn (engine/context/mark-join.js). A client given none, which is

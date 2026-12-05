@@ -9,7 +9,7 @@
 // Each row is reached where the writer reached it: on the command line's engine route, by an apply of a declared business rule (the
 // workflow drive, the lease's carried configuration and every function taken at load); by a dry run that previews its push (the preview);
 // and, for the three the run reaches only with a stored lost view publish or a managed-create gate, at the host half that answers the
-// writer's call there (lib/sdk-build.js nodeWriterDefaults viewRecovery and configuration.protectedConfigurationFor), which the run calls
+// writer's call there (host/sdk-build.js nodeWriterDefaults viewRecovery and configuration.protectedConfigurationFor), which the run calls
 // at that moment (writer-settlement-defaults.test.js). The two values in the table (RESET_WORKSPACE, NOT_FOUND_CODE) are read, not called:
 // the first is taken at load like the functions beside it, the second is read where the hookup factory runs.
 require('./helpers/own-temp-folder.js');
@@ -19,7 +19,7 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { rows } = require('./fixtures/writer-library-calls.json');
 
-const { runSdkBuild, nodeWriterDefaults } = require('../lib/sdk-build.js');
+const { runSdkBuild, nodeWriterDefaults } = require('../host/sdk-build.js');
 const { mainRun, ok, ruleSpec, workflowsOn } = require('./helpers/engine-entry-route.js');
 const { createWorkflowWire } = require('./helpers/workflow-wire.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
@@ -110,10 +110,10 @@ test('a dry run that previews its push looks the preview up when it runs it, and
 test('the view recovery and the protected hookup are looked up when the run asks for them, each called as the run called it', () => {
   // Each export is replaced after the writer has loaded by a probe that notes its receiver; the probes answer stand-ins, so nothing below
   // reaches a store or a service. The receivers are the table's.
-  const recovery = require('../lib/view-publication-recovery.js');
-  const context = require('../lib/managed-create-context.js');
-  const codes = require('../lib/configuration-create-bindings.js');
-  const protectedMaker = require('../lib/configuration-protected.js');
+  const recovery = require('../host/view-publication-recovery.js');
+  const context = require('../host/managed-create-context.js');
+  const codes = require('../host/configuration-create-bindings.js');
+  const protectedMaker = require('../host/configuration-protected.js');
   const real = [recovery.visit, context.protectedConfigurationFor, codes.NOT_FOUND_CODE, protectedMaker.createProtectedConfiguration];
   const receivers = {};
   const receiverOf = (self, binding) => (self === undefined ? 'bare' : self === binding ? 'module' : 'other');

@@ -15,7 +15,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { pageFileProblems } = require('../../../../plugins/model-apps/scripts/lib/page-file-targets.js');
+const { pageFileProblems } = require('../../../../plugins/model-apps/scripts/host/page-file-targets.js');
 const { currentContract, workflowCalls, isAuth, isDiscovery, authGateProblems, discoveryProblems, refusalProblems, emptyPageListingProblems, isEmptyPageListing, resultObject, isGeneration, isUpload, isMutation } = require('./workflow-evidence.js');
 const { gradeEvidence, isGuid, fileName, artifactText, commandInfo } = require('./evidence-utils.js');
 const { navigationProblems, navTargets } = require('./navigation-contract.js');

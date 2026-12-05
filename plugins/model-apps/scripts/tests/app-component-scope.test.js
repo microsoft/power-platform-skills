@@ -1,12 +1,12 @@
 'use strict';
-// lib/app-component-scope.js: the limit a page edit puts on the AddAppComponents the SDK posts after it writes an app's sitemap. The real bundle's requests are pinned in
+// host/app-component-scope.js: the limit a page edit puts on the AddAppComponents the SDK posts after it writes an app's sitemap. The real bundle's requests are pinned in
 // genpage-app-edit-real-bundle.test.js; these hold the limit itself, against a transport that only records — what it reads exactly, and that what it cannot read is refused,
 // never forwarded whole and never answered as if it had been done.
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { makeAppComponentScope } = require('../lib/app-component-scope.js');
+const { makeAppComponentScope } = require('../host/app-component-scope.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { SdkError } = require('../lib/maker-sdk.js');
+const { SdkError } = require('../host/maker-sdk.js');
 const { effectiveContentLength } = require('./helpers/wire-framing.js');
 
 const APP = '22222222-2222-4222-8222-222222222222';
@@ -366,7 +366,7 @@ test('a $batch that names the action is REFUSED while an edit is open — a part
   assert.strictEqual(scope.wrap({ post: async () => ({}) }).postRaw, undefined);
 });
 
-// The bundled SDK's guarded pin (lib/app-component-scope.js, THE SDK'S GUARDED PIN): one change set of guard, action and echo, rendered as the bundle renders it. For an app with an edit open it is
+// The bundled SDK's guarded pin (host/app-component-scope.js, THE SDK'S GUARDED PIN): one change set of guard, action and echo, rendered as the bundle renders it. For an app with an edit open it is
 // not sent — the SDK is answered with a refused guard, and sends its plain action, which is limited — and any change set that differs from it in anything is refused as every batch that names the action is.
 function guardedPin({ app = APP, action = app, echo = app, solution = false, parts } = {}) {
   const part = (id, line, headers, body) => ['--changeset_7', 'Content-Type: application/http', 'Content-Transfer-Encoding: binary', `Content-ID: ${id}`, '', line, ...headers, '', body].join('\r\n');

@@ -40,7 +40,7 @@ for (const name of Object.keys(CASES)) {
   });
 }
 
-// A download sweeps the plugin's temp folder for the workspaces of runs that are gone and names each one on stderr (lib/temp-workspace.js).
+// A download sweeps the plugin's temp folder for the workspaces of runs that are gone and names each one on stderr (host/temp-workspace.js).
 // Test files run side by side, and a child that another file killed (or whose own removal Windows refused) leaves its workspace behind: in a
 // temp folder shared with the cases, the next case to start swept it, named it, and no longer matched its golden. So each case's command
 // line is given a temp folder of its own, and a killed run's workspace where this process's workspaces go is not seen by it.
@@ -54,7 +54,7 @@ test('a case neither sweeps nor names a workspace a killed run left in the temp 
   // and before the command line starts: a real run killed outright after making its workspace, whose owner record names a pid that is gone.
   const plant = () => {
     left = spawnSync(process.execPath, ['-e', [
-      `const ws = require(${JSON.stringify(require.resolve('../lib/temp-workspace.js'))}).makeTempWorkspace('model-app-download-');`,
+      `const ws = require(${JSON.stringify(require.resolve('../host/temp-workspace.js'))}).makeTempWorkspace('model-app-download-');`,
       "require('node:fs').writeSync(1, ws); process.kill(process.pid, 'SIGKILL');",
     ].join('\n')], { env: childEnv, encoding: 'utf8' }).stdout.trim();
     assert.ok(left && fs.existsSync(left), `the killed run left its workspace: ${left}`);

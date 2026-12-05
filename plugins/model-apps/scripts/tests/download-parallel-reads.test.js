@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const { readEntityWithDescriptions, readRelationships } = require('../download-model-app.js');
 const { runDownload } = require('./helpers/handed-sdk-download.js');
 const { currentReadSdk } = require('./helpers/app-membership-sdk.js');

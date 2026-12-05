@@ -3,12 +3,12 @@
 //
 // WIRED FOR READS ONLY. ./records-reader.js makes it with no unguarded grant and calls only `read` and `list`: the teardown preview (../app-teardown-plan.js) and
 // the teardown apply's page readers (../teardown-records.js) read the page-ownership receipts through it. No production path takes a lease or writes through it (its tests, scripts/tests/host-node-records*.test.js, do): it is meant to
-// take over the record keeping of lib/apply-snapshot-store.js, lib/record-lease.js and lib/app-operation-lease.js once each caller's cut-over gates are met; until then those modules are what runs, and this adapter only reuses their helpers.
+// take over the record keeping of host/apply-snapshot-store.js, host/record-lease.js and host/app-operation-lease.js once each caller's cut-over gates are met; until then those modules are what runs, and this adapter only reuses their helpers.
 //
 //   const { port } = createNodeRecords({ root: '/abs/app/.maker-workspace', clock: createNodeClock() });
 //   await port.withLease('apply-snapshot.json', { family: 'snapshot' }, (lease) => port.replaceUnderLease(lease, name, bytes));
 //
-// THE ROOT is an existing plain folder (lib/safe-fs.js assertSafeOutputDir), anchored by its (device, inode) when the adapter is made and checked again
+// THE ROOT is an existing plain folder (host/safe-fs.js assertSafeOutputDir), anchored by its (device, inode) when the adapter is made and checked again
 // before every operation: a folder that was replaced or moved rejects the call. LIMIT: (device, inode) is the whole identity — no handle is held (Node opens
 // by path only, so a held one would not confine a read) — and a folder deleted and made again under a REUSED inode is not told apart (./records-reader.js).
 //
@@ -24,7 +24,7 @@
 // SHA-256 of the bytes, so it repeats when the same bytes are written again, and the folder has no compare-and-swap).
 //
 // THE LEASES are today's lock files, taken by today's code: the record family by acquireLease with an owner stamp and the
-// proven-gone rule (lib/record-lease.js: LEASE_ATTEMPTS tries, LEASE_WAIT_MS apart), the app and pages families by takeLockFile
+// proven-gone rule (host/record-lease.js: LEASE_ATTEMPTS tries, LEASE_WAIT_MS apart), the app and pages families by takeLockFile
 // (one stamp for both pages locks, canonical then legacy, released in reverse by releaseLockFile), the snapshot family by
 // acquireLease with today's { pid, at } token and its rule (a numeric time: the pid's liveness here, whichever machine wrote the
 // token; no readable token: the lock's age past LEASE_STALE_MS — on this adapter's clock, which is Date.now in production).
@@ -82,13 +82,13 @@ const {
 } = require('../../../engine/ports/records.js');
 const { readableBytes } = require('../../../engine/ports/shape.js');
 const { ownedCopy } = require('../../../engine/support/bytes.js');
-const { acquireLease, releaseLease, writeFileAtomic, LEASE_STALE_MS, LEASE_FILE } = require('../../lib/apply-snapshot-store.js');
-const { takeLockFile, releaseLockFile, startUnderWorkspaceLease } = require('../../lib/app-operation-lease.js');
-const { ownerStamp, ownerState, processAlive } = require('../../lib/process-owner.js');
-// The lease's bounds are the engine lease's own constants: the library binding (lib/record-lease.js) only re-exports them, and makes a
+const { acquireLease, releaseLease, writeFileAtomic, LEASE_STALE_MS, LEASE_FILE } = require('../apply-snapshot-store.js');
+const { takeLockFile, releaseLockFile, startUnderWorkspaceLease } = require('../app-operation-lease.js');
+const { ownerStamp, ownerState, processAlive } = require('../process-owner.js');
+// The lease's bounds are the engine lease's own constants: the library binding (host/record-lease.js) only re-exports them, and makes a
 // Node lease this adapter does not use.
 const { LEASE_ATTEMPTS, LEASE_WAIT_MS } = require('../../../engine/state/record-lease.js');
-const { assertSafeOutputDir, writeFileSafe } = require('../../lib/safe-fs.js');
+const { assertSafeOutputDir, writeFileSafe } = require('../safe-fs.js');
 const { redactFileData, redactOutput } = require('../../lib/output-redaction.js');
 const { physicalOf, entryClassifier } = require('./records-names.js');
 const { createNodeOwner } = require('./records-owner.js');
@@ -403,7 +403,7 @@ function createNodeRecords(options) {
     if (last.error) { if (isWin && last.error.code === 'EPERM') return { kind: 'busy' }; throw last.error; }
     return { kind: last.refused };
   }
-  // The app family starts as a build's start does, in its one order (lib/app-operation-lease.js startUnderWorkspaceLease): the workspace lease
+  // The app family starts as a build's start does, in its one order (host/app-operation-lease.js startUnderWorkspaceLease): the workspace lease
   // first — the same bound, its waits woken by a release here — then the build lock under it, the workspace lease let go before the callback.
   // A --clear-workspace holds that lease while it moves the folder. Every refusal of the workspace lease is busy, as it is one code today.
   async function startApp(lease, fn) {

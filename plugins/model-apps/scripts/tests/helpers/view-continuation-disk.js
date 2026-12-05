@@ -21,12 +21,12 @@ function diskFixtures() {
       plant: (file, text) => write(path.join(dir, file), text),
       putDraft: (id) => write(path.join(dir, 'views', `${id}.json`), '{}'),
       holdLease: (file) => {
-        const { acquireLease } = require('../../lib/apply-snapshot-store.js');
+        const { acquireLease } = require('../../host/apply-snapshot-store.js');
         fs.mkdirSync(dir, { recursive: true });
         lease = acquireLease(dir, { file: `${file}.lock` });
         if (!lease.ok) throw new Error(`the lease was not taken: ${lease.reason}`);
       },
-      releaseLease: () => { require('../../lib/apply-snapshot-store.js').releaseLease(lease); lease = null; },
+      releaseLease: () => { require('../../host/apply-snapshot-store.js').releaseLease(lease); lease = null; },
       records: () => {
         let names;
         try { names = fs.readdirSync(dir); } catch (e) { if (e.code === 'ENOENT') return []; throw e; }

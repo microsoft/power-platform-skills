@@ -1,6 +1,6 @@
 'use strict';
 // Scenarios of the page plan (engine/features/pages/page-plan.js) and of the lexical page-file rule it holds every page target to
-// (engine/features/pages/page-file-rules.js; lib/page-file-targets.js pageFileProblems without a working directory), written
+// (engine/features/pages/page-file-rules.js; host/page-file-targets.js pageFileProblems without a working directory), written
 // against the functions handed in, so the same scenarios run on Node and on the engine's own modules in the bare-V8 realm
 // (helpers/hosted-realm.js) and are compared with the answers recorded from the code before it moved
 // (scripts/tests/fixtures/page-plan-golden.json).

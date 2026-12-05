@@ -234,7 +234,7 @@ function createLeasePublication({ run, store, live, barrier = null, from, bases,
   // A dashboard scope's selection runs its permit's and receipt's work over its own workspace's facet (engine/build/dashboard-facet.js),
   // never the dispatch's child; `forkOf(child, workspace)` is the root's fork of a registered workspace over that child.
   const declared = createDeclaredDashboard({ forkOf, closed, live, active: (entry) => entry.active && !entry.scope.closed && !retired, ingress: permitIngress, refused, notComposed });
-  // A managed table scope's permit (lib/managed-scope-publisher.js) hands its work no gate child: ONE frozen {post} over that
+  // A managed table scope's permit (host/managed-scope-publisher.js) hands its work no gate child: ONE frozen {post} over that
   // child's provision Dataverse client (`provisionOf(child)`, the scope's own lineage, so its send is the permit's), which sends
   // only the codec's request (engine/codec/publish-xml.js: POST /PublishXml with a string ParameterXml) and nothing once the work
   // has settled, nor once its selection or the lease has ended. The table the request names is still the run's gate's to screen.
@@ -395,7 +395,7 @@ function createLeasePublication({ run, store, live, barrier = null, from, bases,
 const themeRefused = (why) => Object.assign(new Error(`app.theme: ${why}; nothing was read or written.`), { code: 'APP_THEME_READ_INCOMPLETE' });
 
 /**
- * The theme runs of one build root (scripts/lib/app-theme-reads.js `themeRunsOver`): one run per ORIGINAL base of the root, made at
+ * The theme runs of one build root (scripts/host/app-theme-reads.js `themeRunsOver`): one run per ORIGINAL base of the root, made at
  * that base's first open and kept for the root's life, so a later lease and a retry find what an earlier lease learned (a theme
  * left unknown, the setting type, the memberships proven), as the ambient route's run per SDK does. The inline verify is not handed
  * a run: it reads through a fresh state of its own over a run's reads port (build-root-leases.js themeRunFor). What one base
@@ -469,7 +469,7 @@ function createLeaseThemes({ run, client } = {}) {
  * the provision SDK that scope derives, so each request carries that effect:
  *   - `provision.pushPrepared(prep)`, the SDK's prepared push (a rule's or process flow's create or body);
  *   - `raw.patchIfMatch(url, body, etag)`, a state change as a PATCH carrying the row version (`If-Match`), sent through the client
- *     that SDK sends through, as scripts/lib/workflow-drive.js sends it today.
+ *     that SDK sends through, as scripts/host/workflow-drive.js sends it today.
  * A member that SDK lacks is left out of the child rather than made to fail when called, so the driver's check of the child
  * (`workflow-port-incomplete`) refuses the write before anything is sent. `bindLatchedWorkflow()` binds the build's workflow gate to
  * the store its owner latched (engine/gates/write-root.js `workflow.bind`): no store is ever handed in. Both refuse once the lease

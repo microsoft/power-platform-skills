@@ -4,7 +4,7 @@
 // say: that the SDK still throws the codes this script falls back on, in the words it matches; that it still stages, deletes its staging copy and
 // sends ComponentParameters as it did; that a transport failure on the import is not repeated. Below, the script runs in a child process with a fake
 // `pac` alone on PATH (or none), and the run's every byte of output is searched for the secrets it was given.
-// This file checks where lib/temp-workspace.js makes a workspace, so it works in a temp folder of its own (helpers/own-temp-folder.js): in the
+// This file checks where host/temp-workspace.js makes a workspace, so it works in a temp folder of its own (helpers/own-temp-folder.js): in the
 // suite's shared one, other test processes make and remove the plugin's workspace folder. Required first, so every path below is inside it.
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
@@ -160,7 +160,7 @@ test('REAL BUNDLE: a staging copy that cannot be deleted is a warning on the out
 });
 
 // --- the folder a pac fallback works in ----------------------------------------------------------------------------------------------------
-// A template that pac makes is written into a folder of the run's own, which holds the package the SDK exported and pac's template — whose defaults can be values. The folder is made by lib/temp-workspace.js, in the
+// A template that pac makes is written into a folder of the run's own, which holds the package the SDK exported and pac's template — whose defaults can be values. The folder is made by host/temp-workspace.js, in the
 // plugin's own folder of the temp directory (`solution-settings-<pid>-<random>`, with the owner record `.owner.json` a later run's sweep reads) or, where that cannot be used, in the temp directory itself
 // (`solution-settings-<random>`): the tests find a work folder by either name (helpers/solution-settings-work-folder.js). It is removed however the run ends, with the bounded retry a Windows lock needs; a folder that
 // stays is SAID, with its path, on the output of a run that succeeded and beside the failure of one that did not, and its files are EMPTIED first, so that what stays holds no value. The owner record is not one of
@@ -215,7 +215,7 @@ test('REAL BUNDLE: and beside the failure of a run that did not — pac refuses 
   const held = holdingWorkFolders(t);
   const { http } = world(MISSING_BASE);
   const f = files();
-  const { readCleanupWarnings } = require('../lib/maker-sdk.js');
+  const { readCleanupWarnings } = require('../host/maker-sdk.js');
   await assert.rejects(ss.runTemplate(templateRequest(f, { solution: 'ContosoDemo' }), { http, pac: pacWritesTemplate(1) }), (err) => {
     const [left] = held.dirs;
     assert.strictEqual(err.code, 'PAC_FAILED');
@@ -302,7 +302,7 @@ for (const command of ['template', 'import']) {
       const deps = { http, pac: { spawn } };
       const outcome = await settledAs(command === 'template' ? ss.runTemplate(templateRequest(f, { packagePath: f.pkg }), deps) : ss.runImport(importRequest(f), deps));
       assert.strictEqual(Boolean(outcome.error), pacFails, 'a pac run that succeeded is a success, and one that failed a failure');
-      const shown = outcome.result || ss.describeFailure(outcome.error, require('../lib/maker-sdk.js').readCleanupWarnings);
+      const shown = outcome.result || ss.describeFailure(outcome.error, require('../host/maker-sdk.js').readCleanupWarnings);
       assert.strictEqual(shown.fallback.code, 'SOLUTION_STAGING_UNREADABLE', 'pac was asked because the SDK refused');
       assert.strictEqual(shown.warnings.length, 1, JSON.stringify(shown));
       assert.match(shown.warnings[0], new RegExp(`The staged copy of the package \\(stagesolutionupload ${STAGING_UPLOAD}\\) could not be deleted \\(CONNECTION_ERROR, HTTP 403: The request failed\\)\\. It stays until it is deleted`));
@@ -321,7 +321,7 @@ test('REAL BUNDLE: the warning that survives the fallback is the SDK\'s own line
     const f = files();
     const spawn = () => (pacFails ? { status: 1, stdout: '', stderr: 'Error: refused' } : { status: 0, stdout: 'ok', stderr: '' });
     const outcome = await settledAs(ss.runImport(importRequest(f), { http, pac: { spawn } }));
-    const shown = outcome.result || ss.describeFailure(outcome.error, require('../lib/maker-sdk.js').readCleanupWarnings);
+    const shown = outcome.result || ss.describeFailure(outcome.error, require('../host/maker-sdk.js').readCleanupWarnings);
     // The newer SDK's warning quotes nothing of the platform's answer, so there is nothing in it to withhold: it is shown whole.
     assert.deepStrictEqual(shown.warnings, [STAGING_KEPT(403)], `pac ${pacFails ? 'failed' : 'succeeded'}`);
     assert.ok(!JSON.stringify(shown).includes(SECRET) && !JSON.stringify(shown).includes(CONNECTION_ID), JSON.stringify(shown));
@@ -920,7 +920,7 @@ test('REAL BUNDLE: a Retry-After that does not fit the five minutes ends the ret
 // --- what a final write that fails must not make the run forget -------------------------------------------------------------------------------------
 // A template that is complete is installed as the LAST step, after the SDK has staged, refused and cleaned up (or not) and pac has made its folder: by then the run knows what it has left behind. The name `--out`
 // can be taken while all that runs — the exclusive install refuses to replace what a maker saved — and the failure that is then reported must still say the staged copy and the folder that stayed.
-const { readCleanupWarnings } = require('../lib/maker-sdk.js');
+const { readCleanupWarnings } = require('../host/maker-sdk.js');
 const UPLOAD = '33333333-3333-4333-8333-333333333333';
 
 test('REAL BUNDLE: a template whose --out is taken while the SDK refuses and pac makes it fails OUT_EXISTS — and the staged copy the SDK could not delete is still said, with its upload id', async () => {
@@ -1664,7 +1664,7 @@ test('PROCESS: a settings file that changes while the SDK stages — and the SDK
   assert.strictEqual(run.pacCalls.length, 1);
   assert.strictEqual(JSON.parse(run.outputs['settings.json']).EnvironmentVariables[0].Value, SECRET_NEW, 'the maker\'s edit is on disk, as saved');
   assert.strictEqual(JSON.parse(run.pacCalls[0].snapshots['--settings-file'].text).EnvironmentVariables[0].Value, SECRET_OLD, 'and is not what pac read: pac read the bytes the run read');
-  // A child process of its own: the folder the copy was made in is the maker's (lib/temp-workspace.js) — in the plugin's own folder of the temp folder, named for the pid of that process.
+  // A child process of its own: the folder the copy was made in is the maker's (host/temp-workspace.js) — in the plugin's own folder of the temp folder, named for the pid of that process.
   assert.strictEqual(path.dirname(path.dirname(pacsFile(run))), pluginFolderOf(), 'in the plugin\'s own folder');
   assert.match(path.basename(path.dirname(pacsFile(run))), RECORDED_WORK_FOLDER, 'in a folder of the run\'s own');
   assert.strictEqual(path.basename(pacsFile(run)), 'settings.json');
@@ -1878,7 +1878,7 @@ test('PROCESS: template without --force does not replace a file that APPEARED wh
   assert.ok(JSON.parse(forced.outputs['settings.json']).EnvironmentVariables.length > 0 && forced.outputs['settings.json'] !== mine);
 });
 
-// The settings file is published under its name by a hard link, and the temporary name it was written under is then removed (lib/safe-fs.js). Two things can go wrong with that on a real machine, and each is a
+// The settings file is published under its name by a hard link, and the temporary name it was written under is then removed (host/safe-fs.js). Two things can go wrong with that on a real machine, and each is a
 // process of its own here, with a preload that makes it happen: the temporary name cannot be removed (a scanner holds it), and the file system cannot link at all (FAT, exFAT, some shares).
 const HELD_SIBLING = path.resolve(__dirname, 'helpers', 'fake-held-sibling-preload.js');
 const NO_HARD_LINKS = path.resolve(__dirname, 'helpers', 'fake-no-hard-links-preload.js');

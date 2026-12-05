@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=root kind=behaviour
-// The connection inventory a build proves a connection reference's binding against (lib/configuration-artifacts.js
+// The connection inventory a build proves a connection reference's binding against (host/configuration-artifacts.js
 // connectionInventory), read through `opts.connections`.
 //
 // Today's route (no build root): the caller hands the body its reader, read at most once per run, and a read that fails for any
@@ -17,10 +17,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const auth = require('../lib/dataverse-auth.js');
-const { connectionInventory, readDeploymentBindings } = require('../lib/configuration-artifacts.js');
+const { connectionInventory, readDeploymentBindings } = require('../host/configuration-artifacts.js');
 const { entriesOver } = require('../../engine/build/entry-pair.js');
-const { isInventoryRefusal } = require('../lib/connection-inventory-refusals.js');
-const { createEngineEntry, openBuildBindingGroups } = require('../lib/sdk-build.js');
+const { isInventoryRefusal } = require('../host/connection-inventory-refusals.js');
+const { createEngineEntry, openBuildBindingGroups } = require('../host/sdk-build.js');
 const { connectionsPart } = require('../host/engine-build-parts.js');
 const { makers: PRODUCTION } = require('../../engine/build/lease-makers.js');
 const { LEASE_CODES } = require('../../engine/gates/build-ports.js');
@@ -28,7 +28,7 @@ const org = require('./helpers/route-oracle-org.js');
 const { FAKE_TOKEN } = require('./helpers/route-oracle-recorder.js');
 const { connectionRow } = require('./helpers/fake-power-platform.js');
 const { secureBuildRoot, ORG, fakeCli, alive } = require('./helpers/secure-build-root.js');
-const maker = require('../lib/maker-sdk.js');
+const maker = require('../host/maker-sdk.js');
 const { sdkFirst, connectivity } = require('../host/sdk-first.js');
 const { listConnectionsWithPac } = require('../list-connections.js');
 const { createNodeCancel } = require('../host/node/cancel.js');

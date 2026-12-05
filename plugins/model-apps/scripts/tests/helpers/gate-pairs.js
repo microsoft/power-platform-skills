@@ -1,7 +1,7 @@
 'use strict';
 // Paired runs of the write gates: one scenario driven once through the ambient gates every caller uses today
-// (AsyncLocalStorage: lib/configuration-transport.js, lib/workflow-effect-context.js, and the theme read guard of
-// lib/app-theme-reads.js when a mode is made with `themeReads`) and once through the explicit
+// (AsyncLocalStorage: host/configuration-transport.js, host/workflow-effect-context.js, and the theme read guard of
+// host/app-theme-reads.js when a mode is made with `themeReads`) and once through the explicit
 // per-run object (engine/gates/gate-run.js), each recorded as ONE ordered trace, so a pair is compared by what happened
 // and in what order — not by a count or a digest.
 //
@@ -33,7 +33,7 @@
 //      function that makes code, so no value of Node's realm (and no Function that could make code there) is reachable.
 // WHAT THIS GUARANTEES: no code of the explicit side can name Node, `process`, a module system or a module the process
 // loaded — the static rules refuse it before it runs, and the realm, which has none of them, refuses it while it runs —
-// so it can reach an ambient store (lib/configuration-transport.js, lib/workflow-effect-context.js: the process's
+// so it can reach an ambient store (host/configuration-transport.js, host/workflow-effect-context.js: the process's
 // AsyncLocalStorage instances) only through a host value this harness hands it, and it hands none that is or leads to
 // one. As a net under that, every real AsyncLocalStorage call while an explicit side runs is counted (`lookups`,
 // countingProcessStores): a pair requires none. The class of escape — lazy require, `require.cache`, `module.require`,
@@ -57,16 +57,16 @@ const { parseUrlFacts } = require('../../lib/contract-host.js');
 const { bundleEngine, ENGINE_ROOT } = require('../../host/bundle-engine.js');
 const { scanBundle, createStrictRealm } = require('../../../engine/tests/helpers/strict-realm.js');
 const { createBridge } = require('../../../engine/tests/helpers/realm-bridge.js');
-const { withConfigurationWrite, configurationSendOnce } = require('../../lib/configuration-transport.js');
-const { runWithWorkflowEffect, createWorkflowEffectGate } = require('../../lib/workflow-effect-context.js');
-const { guardAppThemeReads, markThemeReadGuarded, withThemeReadScope } = require('../../lib/app-theme-reads.js');
+const { withConfigurationWrite, configurationSendOnce } = require('../../host/configuration-transport.js');
+const { runWithWorkflowEffect, createWorkflowEffectGate } = require('../../host/workflow-effect-context.js');
+const { guardAppThemeReads, markThemeReadGuarded, withThemeReadScope } = require('../../host/app-theme-reads.js');
 const { canonicalJson } = require('../../../engine/contract/canonical.js');
 const { createCompatMakerSdkFactory } = require('../../../engine/compat/sdk-v1-over-v2.js');
 const { METHODS, OPTIONS_AT } = require('../../../engine/context/scope-lineage.js');
-const MCT = require('../../lib/managed-create-transport.js');
-const MCB = require('../../lib/managed-create-batch.js');
-const { notStartedAnswer, dataverseErrorCode } = require('../../lib/managed-feature-contract.js');
-const { apiPath } = require('../../lib/workflow-effect-context.js');
+const MCT = require('../../host/managed-create-transport.js');
+const MCB = require('../../host/managed-create-batch.js');
+const { notStartedAnswer, dataverseErrorCode } = require('../../host/managed-feature-contract.js');
+const { apiPath } = require('../../host/workflow-effect-context.js');
 
 // The vendored v2 SDK: the Node adapters load first (they install the headless `window` the core needs at load).
 const V2_NODE = require('../../vendor/cds-maker-sdk.v2.node.cjs');
@@ -77,7 +77,7 @@ const denied = [];
 
 const TOKEN = 'test-token-0123456789abcdefghijklmnopqrstuvwxyz';
 const sha256Of = (body) => crypto.createHash('sha256').update(canonicalJson(body), 'utf8').digest('hex');
-// The host lib/workflow-effect-context.js builds its kit with, so both sides screen with the same functions. Bytes reach it
+// The host host/workflow-effect-context.js builds its kit with, so both sides screen with the same functions. Bytes reach it
 // from the realm as a plain Uint8Array copy (the bridge does not keep Node's Buffer), so any view is read as the Buffer it
 // stands for — what that host does with a Buffer.
 const KIT_HOST = {
@@ -88,7 +88,7 @@ const KIT_HOST = {
 };
 
 // The content readers of the managed create set facet (engine/gates/managed-create-set.js checkCreateKit): the functions
-// lib/managed-create-transport.js reads answers, change sets and hashes with, so both sides judge content alike. They
+// host/managed-create-transport.js reads answers, change sets and hashes with, so both sides judge content alike. They
 // stay host code and cross into the realm through the bridge.
 const MC_KIT = Object.freeze({
   apiPath, sentProjection: MCT.sentProjection, answerOf: MCT.answerOf, batchConfig: MCB.batchConfig, parseCustomApiChangeset: MCB.parseCustomApiChangeset,

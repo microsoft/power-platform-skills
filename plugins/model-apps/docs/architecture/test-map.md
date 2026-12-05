@@ -11,11 +11,11 @@ ported.
 `node scripts/run-tests.js --area <area> [--layer <layer>] [--kind <kind>]` runs only the stamped files that match (a quicker loop
 while you work; never the merge gate, which is the whole suite: `node scripts/run-tests.js`).
 
-673 stamped files; 488 older files carry no stamp yet.
+675 stamped files; 488 older files carry no stamp yet.
 
 | Area | behaviour | golden | guard | pin | transition | Files |
 |---|---:|---:|---:|---:|---:|---:|
-| architecture | 3 | 0 | 29 | 3 | 0 | 35 |
+| architecture | 4 | 0 | 29 | 4 | 0 | 37 |
 | build | 128 | 41 | 8 | 24 | 23 | 224 |
 | cli | 11 | 16 | 6 | 6 | 0 | 39 |
 | download | 19 | 8 | 0 | 3 | 3 | 33 |
@@ -33,6 +33,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 
 - unit
   - behaviour
+    - `scripts/tests/move-module-evidence.test.js`
     - `scripts/tests/move-module.test.js`
   - guard
     - `engine/tests/create-kinds-register.test.js`
@@ -54,6 +55,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/test-stamps.test.js`
   - pin
     - `scripts/tests/managed-create-chain-pin.test.js`
+    - `scripts/tests/released-paths.test.js`
 - root
   - behaviour
     - `scripts/tests/protected-operation-seam.test.js`
@@ -547,14 +549,14 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 
 - unit
   - behaviour
-    - `engine/tests/gate-claim-ownership.test.js`
-    - `engine/tests/gate-create-run.test.js`
-    - `engine/tests/gate-dispatch.test.js`
-    - `engine/tests/gate-run.test.js`
     - `engine/tests/publication-barrier.test.js`
     - `engine/tests/publication-pin-screen.test.js`
     - `engine/tests/scope-lineage.test.js`
+    - `scripts/tests/gate-claim-ownership.test.js`
+    - `scripts/tests/gate-create-run.test.js`
+    - `scripts/tests/gate-dispatch.test.js`
     - `scripts/tests/gate-managed-create.test.js`
+    - `scripts/tests/gate-run.test.js`
     - `scripts/tests/managed-standalone-fence-engine.test.js`
     - `scripts/tests/run-scope-ambient-gates.test.js`
     - `scripts/tests/workflow-effect-batch-reading.test.js`
@@ -565,19 +567,19 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/publication-barrier-matrix.test.js`
     - `scripts/tests/withhold-all-batch-golden.test.js`
   - pin
-    - `engine/tests/hand-off-order.test.js`
     - `scripts/tests/ambient-scope-pins.test.js`
     - `scripts/tests/hand-off-order-managed-create.test.js`
+    - `scripts/tests/hand-off-order.test.js`
     - `scripts/tests/managed-standalone-fence-pin.test.js`
     - `scripts/tests/publication-barrier-capture.test.js`
 - root
   - behaviour
-    - `engine/tests/combined-seven.test.js`
-    - `engine/tests/decided-dispatch.test.js`
-    - `engine/tests/teardown-root.test.js`
-    - `engine/tests/write-root.test.js`
     - `scripts/tests/combined-seven-managed.test.js`
+    - `scripts/tests/combined-seven.test.js`
+    - `scripts/tests/decided-dispatch.test.js`
     - `scripts/tests/gate-replay.test.js`
+    - `scripts/tests/teardown-root.test.js`
+    - `scripts/tests/write-root.test.js`
   - guard
     - `scripts/tests/read-only-surface.test.js`
 - recorded
@@ -839,10 +841,10 @@ test seam is ported; a behaviour they still hold moves into a root or unit test 
 ### engine-core
 
 - unit
-  - `engine/tests/ownership-records.test.js`
   - `scripts/tests/canonical-equal-parity.test.js`
   - `scripts/tests/codec-inflate.test.js`
   - `scripts/tests/hash-engine-parity.test.js`
+  - `scripts/tests/ownership-records.test.js`
   - `scripts/tests/request-scope-characterization.test.js`
   - `scripts/tests/url-service-parity.test.js`
 - root

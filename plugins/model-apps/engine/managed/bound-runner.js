@@ -1,7 +1,7 @@
 'use strict';
 
 // The bound runner a family's build site takes from the engine route's carrier, and the refusal it gets when the carrier
-// answers none (scripts/lib/dashboard-recovery-workspace.js keeps the workspace coordinators, which refuse the same way).
+// answers none (scripts/host/dashboard-recovery-workspace.js keeps the workspace coordinators, which refuse the same way).
 // It reads nothing but the carrier it is handed.
 
 // The composition's own refusal code: the same string as engine/gates/build-ports.js TERMINAL_CODES.NOT_COMPOSED, kept a literal

@@ -9,7 +9,7 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const BUNDLE_TEXT = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs');
 // The migration's pure intent helpers, used to drive the generic surface in the CONTRACT tests below.
 const { formEventsRegionIntent, findFieldCellPointer } = require('../../engine/features/forms/artifact-intent.js');
@@ -73,7 +73,7 @@ test('vendored bundle exports createMakerSdk', () => {
 
 // The SDK's genPage compiler takes TypeScript from its host, and its `loadNodeTypeScript` helper loads
 // it with a dynamic import that esbuild would otherwise follow: the compiler then made up 3.5 MB of a
-// 4.4 MB bundle. The plugin passes its own compiler (lib/maker-sdk.js), so `_vendor-build/build.js` marks
+// 4.4 MB bundle. The plugin passes its own compiler (host/maker-sdk.js), so `_vendor-build/build.js` marks
 // `typescript` external. A rebuild that drops that flag inlines it again, and this fails on the size of the text.
 test('the vendored bundle does not carry the TypeScript compiler, and loading one fails closed', async () => {
   const text = fs.readFileSync(BUNDLE_TEXT, 'utf8');
@@ -137,7 +137,7 @@ test('vendored SDK exposes the AI methods', () => {
 });
 
 test('vendored SDK exposes the consolidation methods', () => {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
   const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(require('os').tmpdir()), instanceUrl: 'https://x/', httpClient: { get: async () => ({}), post: async () => ({}), patch: async () => ({}), delete: async () => ({}), put: async () => ({}) } });
   for (const m of ['resolveArtifact', 'findArtifact', 'deleteAppCascade', 'seedRecordGraph', 'enrichDefaultViews']) {
     assert.strictEqual(typeof sdk[m], 'function', `sdk.${m} should be a function`);
@@ -291,7 +291,7 @@ test('CONTRACT: name-based SDK methods accept logical/unique names verbatim (nev
 
 test('CONTRACT: free-text sitemap titles/URLs are XML-escaped, not rejected (a safe DOM factory must escape VALUES, only validate NAMES)', async () => {
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
-  const { appDef } = require('../lib/sdk-build.js');
+  const { appDef } = require('../host/sdk-build.js');
   const spec = {
     solution: { uniqueName: 'EscA', publisherPrefix: 'new' },
     app: { name: 'R&D <Ops> "Hub"', description: 'a & b < c > d' },
@@ -655,7 +655,7 @@ test('CONTRACT: the vendored bundle still carries the exact SDK role-ownership m
 // the serialized payload can, so assert the bytes the SDK would POST.
 test('CONTRACT: a platform-ref VectorIcon on an Entity subarea reaches the serialized sitemap XML', async () => {
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
-  const { appDef } = require('../lib/sdk-build.js');
+  const { appDef } = require('../host/sdk-build.js');
   const { buildSmokeSpec } = require('../smoke-eval.js');
   const spec = buildSmokeSpec('t');
   const def = appDef(spec, { forms: {}, views: {}, charts: {}, dashboards: {}, pages: {} });
@@ -701,7 +701,7 @@ test('CONTRACT: a platform-ref VectorIcon on an Entity subarea reaches the seria
 
 // Establishes WHERE the bare-Fluent-token guard lives, by pushing a hand-built siteMap that bypasses
 // appDef entirely. The vendored SDK happily serializes `VectorIcon="Grid"` onto an Entity subarea —
-// it has no such guard — which is exactly why `appDef` must drop it (lib/sdk-build.js) and why the
+// it has no such guard — which is exactly why `appDef` must drop it (host/sdk-build.js) and why the
 // drop cannot be delegated to the bundle. If a future re-vendor ADDS a guard, this test fails and
 // tells us the defense moved, rather than silently leaving two layers that both assume the other.
 test('CONTRACT: the vendored SDK does NOT filter a bare Fluent VectorIcon — appDef is the only guard', async () => {

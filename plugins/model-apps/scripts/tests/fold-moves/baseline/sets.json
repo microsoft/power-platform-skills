@@ -83,6 +83,13 @@
       "fs",
       "path"
     ],
+    "scripts/host/app-component-scope.js": [
+      "crypto"
+    ],
+    "scripts/host/app-operation-lease.js": [
+      "fs",
+      "path"
+    ],
     "scripts/host/app-read-download.js": [
       "buffer",
       "crypto",
@@ -90,6 +97,10 @@
       "path"
     ],
     "scripts/host/app-source-path.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/host/apply-snapshot-store.js": [
       "fs",
       "path"
     ],
@@ -111,11 +122,64 @@
       "path",
       "vm"
     ],
+    "scripts/host/dashboard-create-answers.js": [
+      "crypto"
+    ],
+    "scripts/host/dashboard-create-journal.js": [
+      "crypto",
+      "fs",
+      "path"
+    ],
+    "scripts/host/dashboard-recovery-workspace.js": [
+      "fs"
+    ],
+    "scripts/host/declared-form-io.js": [
+      "path"
+    ],
+    "scripts/host/detect-browser.js": [
+      "child_process",
+      "fs",
+      "os",
+      "path"
+    ],
     "scripts/host/engine-build-host.js": [
+      "util"
+    ],
+    "scripts/host/feature-flags.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/host/genpage-sdk.js": [
+      "crypto",
+      "fs",
+      "path",
       "util"
     ],
     "scripts/host/injected-socket.js": [
       "https"
+    ],
+    "scripts/host/managed-epoch-hold.js": [
+      "path"
+    ],
+    "scripts/host/managed-feature-contract.js": [
+      "crypto"
+    ],
+    "scripts/host/managed-fragments.js": [
+      "crypto",
+      "fs",
+      "path"
+    ],
+    "scripts/host/managed-restore-report.js": [
+      "crypto",
+      "fs"
+    ],
+    "scripts/host/managed-standalone-fence.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/host/modelapps-hook-utils.js": [
+      "fs",
+      "path"
     ],
     "scripts/host/node-command-run.js": [
       "crypto",
@@ -210,6 +274,15 @@
       "fs",
       "path"
     ],
+    "scripts/host/ordinary-view-continuation.js": [
+      "crypto",
+      "fs",
+      "path"
+    ],
+    "scripts/host/page-file-targets.js": [
+      "fs",
+      "path"
+    ],
     "scripts/host/page-operations-node.js": [
       "fs",
       "path"
@@ -220,129 +293,84 @@
     "scripts/host/plan-request.js": [
       "path"
     ],
+    "scripts/host/plugin-version.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/host/private-folder.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/host/process-owner.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/host/safe-fs.js": [
+      "crypto",
+      "fs",
+      "path"
+    ],
     "scripts/host/solution-settings-node.js": [
       "crypto",
       "fs",
       "path",
       "timers"
     ],
+    "scripts/host/stable-view-refusal.js": [
+      "fs",
+      "path"
+    ],
     "scripts/host/teardown-records.js": [
       "path"
+    ],
+    "scripts/host/temp-workspace.js": [
+      "crypto",
+      "fs",
+      "os",
+      "path"
+    ],
+    "scripts/host/typescript-compiler.js": [
+      "crypto",
+      "fs",
+      "path",
+      "vm",
+      "zlib"
     ],
     "scripts/host/web-resource-content.js": [
       "fs"
     ],
-    "scripts/host/workspace-configuration-memory.js": [
-      "fs"
-    ],
-    "scripts/launch-playwright-mcp.js": [
-      "os",
-      "path"
-    ],
-    "scripts/lib/app-component-scope.js": [
-      "crypto"
-    ],
-    "scripts/lib/app-operation-lease.js": [
-      "fs",
-      "path"
-    ],
-    "scripts/lib/apply-snapshot-store.js": [
-      "fs",
-      "path"
-    ],
-    "scripts/lib/dashboard-create-answers.js": [
-      "crypto"
-    ],
-    "scripts/lib/dashboard-create-journal.js": [
+    "scripts/host/windows-folder-acl.js": [
       "crypto",
       "fs",
       "path"
     ],
-    "scripts/lib/dashboard-recovery-workspace.js": [
+    "scripts/host/workflow-effect-context.js": [
+      "crypto"
+    ],
+    "scripts/host/workspace-configuration-memory.js": [
       "fs"
+    ],
+    "scripts/host/workspace-paths.js": [
+      "fs",
+      "path"
+    ],
+    "scripts/host/zip-read.js": [
+      "zlib"
+    ],
+    "scripts/launch-playwright-mcp.js": [
+      "os",
+      "path"
     ],
     "scripts/lib/dataverse-auth.js": [
       "fs",
       "http",
       "https"
     ],
-    "scripts/lib/declared-form-io.js": [
-      "path"
-    ],
-    "scripts/lib/detect-browser.js": [
-      "child_process",
-      "fs",
-      "os",
-      "path"
-    ],
-    "scripts/lib/feature-flags.js": [
-      "fs",
-      "path"
-    ],
-    "scripts/lib/genpage-sdk.js": [
-      "crypto",
-      "fs",
-      "path",
-      "util"
-    ],
-    "scripts/lib/managed-epoch-hold.js": [
-      "path"
-    ],
-    "scripts/lib/managed-feature-contract.js": [
-      "crypto"
-    ],
-    "scripts/lib/managed-fragments.js": [
-      "crypto",
-      "fs",
-      "path"
-    ],
-    "scripts/lib/managed-restore-report.js": [
-      "crypto",
-      "fs"
-    ],
-    "scripts/lib/managed-standalone-fence.js": [
-      "fs",
-      "path"
-    ],
-    "scripts/lib/modelapps-hook-utils.js": [
-      "fs",
-      "path"
-    ],
-    "scripts/lib/ordinary-view-continuation.js": [
-      "crypto",
-      "fs",
-      "path"
-    ],
     "scripts/lib/output-redaction.js": [
       "util"
     ],
-    "scripts/lib/page-file-targets.js": [
-      "fs",
-      "path"
-    ],
-    "scripts/lib/plugin-version.js": [
-      "fs",
-      "path"
-    ],
-    "scripts/lib/private-folder.js": [
-      "fs",
-      "path"
-    ],
-    "scripts/lib/process-owner.js": [
-      "fs",
-      "os"
-    ],
     "scripts/lib/process-runner.js": [
       "child_process",
-      "fs",
-      "path"
-    ],
-    "scripts/lib/safe-fs.js": [
-      "crypto",
-      "fs",
-      "path"
-    ],
-    "scripts/lib/stable-view-refusal.js": [
       "fs",
       "path"
     ],
@@ -403,34 +431,6 @@
       "fs",
       "os",
       "path"
-    ],
-    "scripts/lib/temp-workspace.js": [
-      "crypto",
-      "fs",
-      "os",
-      "path"
-    ],
-    "scripts/lib/typescript-compiler.js": [
-      "crypto",
-      "fs",
-      "path",
-      "vm",
-      "zlib"
-    ],
-    "scripts/lib/windows-folder-acl.js": [
-      "crypto",
-      "fs",
-      "path"
-    ],
-    "scripts/lib/workflow-effect-context.js": [
-      "crypto"
-    ],
-    "scripts/lib/workspace-paths.js": [
-      "fs",
-      "path"
-    ],
-    "scripts/lib/zip-read.js": [
-      "zlib"
     ],
     "scripts/lint-app-spec.js": [
       "path"
@@ -668,6 +668,18 @@
       "vm",
       "zlib"
     ],
+    "scripts/host/app-component-scope.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "vm",
+      "zlib"
+    ],
+    "scripts/host/app-operation-lease.js": [
+      "fs",
+      "os"
+    ],
     "scripts/host/app-read-download.js": [
       "child_process",
       "fs",
@@ -691,6 +703,17 @@
       "os",
       "vm",
       "zlib"
+    ],
+    "scripts/host/apply-snapshot-store.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/host/bpf-settlement.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
     ],
     "scripts/host/build-apply-node.js": [
       "child_process",
@@ -737,18 +760,157 @@
       "vm",
       "zlib"
     ],
+    "scripts/host/build-writer/binding-groups.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/host/build-writer/run.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/host/build-writer/steps.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
     "scripts/host/bundle-engine.js": [
       "fs",
       "vm",
       "zlib"
+    ],
+    "scripts/host/changed-only-flow.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
     ],
     "scripts/host/compiler-refresh.js": [
       "fs",
       "vm",
       "zlib"
     ],
+    "scripts/host/configuration-artifacts.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/host/configuration-build.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/host/configuration-create-bindings.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/host/configuration-create-guard.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/host/configuration-create-plan.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/host/configuration-create-recovery.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/host/configuration-create-state.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/host/configuration-create-writer.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/host/configuration-protected.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/host/configuration-value-entrance.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
     "scripts/host/content-hash.js": [
       "fs"
+    ],
+    "scripts/host/create-request-body.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/host/creates-stable-build.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/host/dashboard-create-journal.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/host/dashboard-decision-command.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/host/dashboard-plain-publication.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/host/dashboard-reconcile.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/host/dashboard-recovery-workspace.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
     ],
     "scripts/host/data-fix-run.js": [
       "child_process",
@@ -759,8 +921,49 @@
       "vm",
       "zlib"
     ],
+    "scripts/host/data-fix-runner.js": [
+      "child_process",
+      "fs",
+      "os"
+    ],
+    "scripts/host/declared-bpf-io.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/host/declared-chart-io.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/host/declared-configuration-io.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/host/declared-dashboard-io.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/host/declared-form-io.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/host/declared-rule-io.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/host/declared-view-io.js": [
+      "fs",
+      "os"
+    ],
     "scripts/host/deployed-baseline.js": [
       "fs"
+    ],
+    "scripts/host/detect-browser.js": [
+      "child_process",
+      "fs",
+      "os"
     ],
     "scripts/host/download-read.js": [
       "fs",
@@ -803,8 +1006,95 @@
       "http",
       "https"
     ],
+    "scripts/host/feature-flags.js": [
+      "fs"
+    ],
+    "scripts/host/form-layout-reconcile.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/host/genpage-sdk.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/host/host-page-views.js": [
+      "fs",
+      "vm",
+      "zlib"
+    ],
     "scripts/host/injected-socket.js": [
       "https"
+    ],
+    "scripts/host/maker-sdk.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "vm",
+      "zlib"
+    ],
+    "scripts/host/managed-bindings.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/host/managed-create-batch.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/host/managed-create-context.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/host/managed-create-transport.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/host/managed-feature-contract.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/host/managed-fragments.js": [
+      "fs"
+    ],
+    "scripts/host/managed-restore-report.js": [
+      "fs"
+    ],
+    "scripts/host/managed-scope-publisher.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/host/managed-standalone-fence.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/host/modelapps-hook-utils.js": [
+      "fs"
     ],
     "scripts/host/node-command-run.js": [
       "child_process",
@@ -925,6 +1215,17 @@
       "fs",
       "os"
     ],
+    "scripts/host/ordinary-view-continuation.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/host/pac-fallback.js": [
+      "child_process",
+      "fs"
+    ],
+    "scripts/host/page-file-targets.js": [
+      "fs"
+    ],
     "scripts/host/page-operations-node.js": [
       "child_process",
       "fs",
@@ -961,10 +1262,64 @@
       "vm",
       "zlib"
     ],
+    "scripts/host/plugin-version.js": [
+      "fs"
+    ],
+    "scripts/host/power-apps-service-client.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/host/private-folder.js": [
+      "child_process",
+      "fs"
+    ],
+    "scripts/host/process-owner.js": [
+      "fs",
+      "os"
+    ],
+    "scripts/host/publication-barrier.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
+    "scripts/host/push-preview.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
     "scripts/host/read-operation.js": [
       "fs"
     ],
+    "scripts/host/rule-settlement.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
+    "scripts/host/safe-fs.js": [
+      "fs"
+    ],
     "scripts/host/sample-data-run.js": [
+      "fs"
+    ],
+    "scripts/host/sdk-build.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/host/sdk-bundle.js": [
       "fs"
     ],
     "scripts/host/sdk-first.js": [
@@ -984,6 +1339,15 @@
       "os"
     ],
     "scripts/host/solution-settings-node.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/host/stable-view-refusal.js": [
       "child_process",
       "fs",
       "http",
@@ -1014,7 +1378,26 @@
       "vm",
       "zlib"
     ],
+    "scripts/host/temp-workspace.js": [
+      "child_process",
+      "fs",
+      "os"
+    ],
+    "scripts/host/throwaway-sdk.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
     "scripts/host/translation-labels.js": [
+      "zlib"
+    ],
+    "scripts/host/typescript-compiler.js": [
+      "fs",
+      "vm",
       "zlib"
     ],
     "scripts/host/typescript-views.js": [
@@ -1029,180 +1412,46 @@
       "https",
       "os"
     ],
+    "scripts/host/verify-spec.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os",
+      "vm",
+      "zlib"
+    ],
+    "scripts/host/view-publication-recovery.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
+    ],
     "scripts/host/web-resource-content.js": [
       "fs"
+    ],
+    "scripts/host/windows-folder-acl.js": [
+      "child_process",
+      "fs"
+    ],
+    "scripts/host/workflow-drive.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https",
+      "os"
     ],
     "scripts/host/workspace-configuration-memory.js": [
       "fs"
     ],
+    "scripts/host/workspace-paths.js": [
+      "fs"
+    ],
+    "scripts/host/zip-read.js": [
+      "zlib"
+    ],
     "scripts/launch-playwright-mcp.js": [
-      "child_process",
-      "fs",
-      "os"
-    ],
-    "scripts/lib/app-component-scope.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "vm",
-      "zlib"
-    ],
-    "scripts/lib/app-operation-lease.js": [
-      "fs",
-      "os"
-    ],
-    "scripts/lib/apply-snapshot-store.js": [
-      "fs",
-      "os"
-    ],
-    "scripts/lib/bpf-settlement.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os"
-    ],
-    "scripts/lib/build-writer/binding-groups.js": [
-      "fs",
-      "os"
-    ],
-    "scripts/lib/build-writer/run.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os"
-    ],
-    "scripts/lib/build-writer/steps.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
-    ],
-    "scripts/lib/changed-only-flow.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os"
-    ],
-    "scripts/lib/configuration-artifacts.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os"
-    ],
-    "scripts/lib/configuration-build.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os"
-    ],
-    "scripts/lib/configuration-create-bindings.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os"
-    ],
-    "scripts/lib/configuration-create-guard.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os"
-    ],
-    "scripts/lib/configuration-create-plan.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os"
-    ],
-    "scripts/lib/configuration-create-recovery.js": [
-      "fs",
-      "os"
-    ],
-    "scripts/lib/configuration-create-state.js": [
-      "fs",
-      "os"
-    ],
-    "scripts/lib/configuration-create-writer.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os"
-    ],
-    "scripts/lib/configuration-protected.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os"
-    ],
-    "scripts/lib/configuration-value-entrance.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os"
-    ],
-    "scripts/lib/create-request-body.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os",
-      "vm",
-      "zlib"
-    ],
-    "scripts/lib/creates-stable-build.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os",
-      "vm",
-      "zlib"
-    ],
-    "scripts/lib/dashboard-create-journal.js": [
-      "fs",
-      "os"
-    ],
-    "scripts/lib/dashboard-decision-command.js": [
-      "fs",
-      "os"
-    ],
-    "scripts/lib/dashboard-plain-publication.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os"
-    ],
-    "scripts/lib/dashboard-reconcile.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os",
-      "vm",
-      "zlib"
-    ],
-    "scripts/lib/dashboard-recovery-workspace.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os",
-      "vm",
-      "zlib"
-    ],
-    "scripts/lib/data-fix-runner.js": [
       "child_process",
       "fs",
       "os"
@@ -1213,201 +1462,16 @@
       "http",
       "https"
     ],
-    "scripts/lib/declared-bpf-io.js": [
-      "fs",
-      "os"
-    ],
-    "scripts/lib/declared-chart-io.js": [
-      "fs",
-      "os"
-    ],
-    "scripts/lib/declared-configuration-io.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os"
-    ],
-    "scripts/lib/declared-dashboard-io.js": [
-      "fs",
-      "os"
-    ],
-    "scripts/lib/declared-form-io.js": [
-      "fs",
-      "os"
-    ],
-    "scripts/lib/declared-rule-io.js": [
-      "fs",
-      "os"
-    ],
-    "scripts/lib/declared-view-io.js": [
-      "fs",
-      "os"
-    ],
-    "scripts/lib/detect-browser.js": [
-      "child_process",
-      "fs",
-      "os"
-    ],
     "scripts/lib/feature-flags.js": [
       "fs"
-    ],
-    "scripts/lib/form-layout-reconcile.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os"
-    ],
-    "scripts/lib/genpage-sdk.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os",
-      "vm",
-      "zlib"
-    ],
-    "scripts/lib/host-page-views.js": [
-      "fs",
-      "vm",
-      "zlib"
-    ],
-    "scripts/lib/maker-sdk.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "vm",
-      "zlib"
-    ],
-    "scripts/lib/managed-bindings.js": [
-      "fs",
-      "os"
-    ],
-    "scripts/lib/managed-create-batch.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os"
-    ],
-    "scripts/lib/managed-create-context.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os"
-    ],
-    "scripts/lib/managed-create-transport.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os"
-    ],
-    "scripts/lib/managed-feature-contract.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os"
-    ],
-    "scripts/lib/managed-fragments.js": [
-      "fs"
-    ],
-    "scripts/lib/managed-restore-report.js": [
-      "fs"
-    ],
-    "scripts/lib/managed-scope-publisher.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os"
-    ],
-    "scripts/lib/managed-standalone-fence.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os"
-    ],
-    "scripts/lib/modelapps-hook-utils.js": [
-      "fs"
-    ],
-    "scripts/lib/ordinary-view-continuation.js": [
-      "fs",
-      "os"
-    ],
-    "scripts/lib/pac-fallback.js": [
-      "child_process",
-      "fs"
-    ],
-    "scripts/lib/page-file-targets.js": [
-      "fs"
-    ],
-    "scripts/lib/plugin-version.js": [
-      "fs"
-    ],
-    "scripts/lib/power-apps-service-client.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
     ],
     "scripts/lib/prepare-genpage.js": [
       "fs",
       "vm",
       "zlib"
     ],
-    "scripts/lib/private-folder.js": [
-      "child_process",
-      "fs"
-    ],
-    "scripts/lib/process-owner.js": [
-      "fs",
-      "os"
-    ],
     "scripts/lib/process-runner.js": [
       "child_process",
-      "fs"
-    ],
-    "scripts/lib/publication-barrier.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
-    ],
-    "scripts/lib/push-preview.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os",
-      "vm",
-      "zlib"
-    ],
-    "scripts/lib/rule-settlement.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os"
-    ],
-    "scripts/lib/safe-fs.js": [
-      "fs"
-    ],
-    "scripts/lib/sdk-build.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os",
-      "vm",
-      "zlib"
-    ],
-    "scripts/lib/sdk-bundle.js": [
       "fs"
     ],
     "scripts/lib/sdk-http-client.js": [
@@ -1415,15 +1479,6 @@
       "fs",
       "http",
       "https"
-    ],
-    "scripts/lib/stable-view-refusal.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os",
-      "vm",
-      "zlib"
     ],
     "scripts/lib/telemetry/lib/agent-info.js": [
       "child_process",
@@ -1484,58 +1539,6 @@
       "http",
       "https",
       "os"
-    ],
-    "scripts/lib/temp-workspace.js": [
-      "child_process",
-      "fs",
-      "os"
-    ],
-    "scripts/lib/throwaway-sdk.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os",
-      "vm",
-      "zlib"
-    ],
-    "scripts/lib/typescript-compiler.js": [
-      "fs",
-      "vm",
-      "zlib"
-    ],
-    "scripts/lib/verify-spec.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os",
-      "vm",
-      "zlib"
-    ],
-    "scripts/lib/view-publication-recovery.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os"
-    ],
-    "scripts/lib/windows-folder-acl.js": [
-      "child_process",
-      "fs"
-    ],
-    "scripts/lib/workflow-drive.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https",
-      "os"
-    ],
-    "scripts/lib/workspace-paths.js": [
-      "fs"
-    ],
-    "scripts/lib/zip-read.js": [
-      "zlib"
     ],
     "scripts/lint-app-spec.js": [
       "child_process",
@@ -1720,100 +1723,30 @@
     "engine/contract/configuration-artifacts.js -> engine/contract/app-spec.js",
     "engine/contract/form-page-embeds.js -> engine/contract/app-spec.js",
     "engine/contract/rule-settlement.js -> engine/contract/app-spec.js",
-    "scripts/lib/configuration-artifacts.js -> scripts/lib/configuration-create-plan.js",
-    "scripts/lib/configuration-create-bindings.js -> scripts/lib/configuration-artifacts.js",
-    "scripts/lib/configuration-create-plan.js -> scripts/lib/configuration-artifacts.js",
-    "scripts/lib/configuration-create-plan.js -> scripts/lib/configuration-create-bindings.js",
-    "scripts/lib/managed-create-batch.js -> scripts/lib/managed-create-transport.js",
-    "scripts/lib/managed-create-transport.js -> scripts/lib/managed-create-batch.js"
+    "scripts/host/configuration-artifacts.js -> scripts/host/configuration-create-plan.js",
+    "scripts/host/configuration-create-bindings.js -> scripts/host/configuration-artifacts.js",
+    "scripts/host/configuration-create-plan.js -> scripts/host/configuration-artifacts.js",
+    "scripts/host/configuration-create-plan.js -> scripts/host/configuration-create-bindings.js",
+    "scripts/host/managed-create-batch.js -> scripts/host/managed-create-transport.js",
+    "scripts/host/managed-create-transport.js -> scripts/host/managed-create-batch.js"
   ],
   "ambient": {
-    "scripts/lib/app-operation-lease.js": [
-      "node:fs",
-      "process.true"
-    ],
-    "scripts/lib/apply-snapshot-store.js": [
-      "node:fs",
-      "process.true"
-    ],
     "scripts/lib/cli-failure.js": [
       "process.true"
-    ],
-    "scripts/lib/dashboard-create-journal.js": [
-      "node:fs"
-    ],
-    "scripts/lib/dashboard-recovery-workspace.js": [
-      "node:fs"
     ],
     "scripts/lib/dataverse-auth.js": [
       "node:fs",
       "process.true"
     ],
-    "scripts/lib/detect-browser.js": [
-      "node:fs",
-      "process.true"
-    ],
-    "scripts/lib/feature-flags.js": [
-      "node:fs",
-      "process.true"
-    ],
-    "scripts/lib/genpage-sdk.js": [
-      "node:fs"
-    ],
     "scripts/lib/interaction-mode.js": [
       "process.true"
     ],
-    "scripts/lib/lexer-alone.js": [
-      "process.true"
-    ],
-    "scripts/lib/maker-sdk.js": [
-      "process.true"
-    ],
-    "scripts/lib/managed-fragments.js": [
-      "node:fs"
-    ],
-    "scripts/lib/managed-restore-report.js": [
-      "node:fs"
-    ],
-    "scripts/lib/managed-standalone-fence.js": [
-      "node:fs"
-    ],
-    "scripts/lib/modelapps-hook-utils.js": [
-      "node:fs"
-    ],
-    "scripts/lib/ordinary-view-continuation.js": [
-      "node:fs"
-    ],
     "scripts/lib/output-redaction.js": [
-      "process.true"
-    ],
-    "scripts/lib/page-file-targets.js": [
-      "node:fs"
-    ],
-    "scripts/lib/plugin-version.js": [
-      "node:fs"
-    ],
-    "scripts/lib/private-folder.js": [
-      "node:fs",
-      "process.true"
-    ],
-    "scripts/lib/process-owner.js": [
-      "node:fs",
       "process.true"
     ],
     "scripts/lib/process-runner.js": [
       "node:fs",
       "process.true"
-    ],
-    "scripts/lib/rename-retry.js": [
-      "process.true"
-    ],
-    "scripts/lib/safe-fs.js": [
-      "node:fs",
-      "process.true"
-    ],
-    "scripts/lib/stable-view-refusal.js": [
-      "node:fs"
     ],
     "scripts/lib/telemetry/lib/agent-info.js": [
       "node:fs",
@@ -1852,20 +1785,6 @@
     "scripts/lib/telemetry/skill-completed.js": [
       "node:fs",
       "process.true"
-    ],
-    "scripts/lib/temp-workspace.js": [
-      "node:fs",
-      "process.true"
-    ],
-    "scripts/lib/typescript-compiler.js": [
-      "node:fs"
-    ],
-    "scripts/lib/windows-folder-acl.js": [
-      "node:fs",
-      "process.true"
-    ],
-    "scripts/lib/workspace-paths.js": [
-      "node:fs"
     ]
   }
 }

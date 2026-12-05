@@ -17,7 +17,7 @@ const patterns = require('./helpers/records-patterns.js');
 const kinds = require('./helpers/records-kind-patterns.js');
 const { createNodeRecords } = require('../host/node/records.js');
 const { createNodeClock } = require('../host/node/clock.js');
-const { ownerStamp } = require('../lib/process-owner.js');
+const { ownerStamp } = require('../host/process-owner.js');
 const { deadPid } = require('./helpers/kill-target-client.js');
 
 const BASE = makeTempDir('node-records-families-');
@@ -57,8 +57,8 @@ SCENARIOS.push(
   { title: `${kinds.DASHBOARD_RECORD}: a note of the id it holds already writes nothing`, setup: (root) => plant(root, kinds.DASHBOARD_RECORD, dashboardsOf(['Sales', ID[0]])), pattern: 'dashboard-note', arg: { name: 'Sales', id: ID[0] }, outcome: 'done' },
   { title: `${kinds.UNCONFIRMED_RECORD}: a note of the id it holds already takes a revision of its own`, setup: (root) => plant(root, kinds.UNCONFIRMED_RECORD, unconfirmedOf(['Sales', ID[0], 'fedcba9876543210'])), pattern: 'unconfirmed-note', arg: { name: 'Sales', id: ID[0] }, outcome: 'done' },
 );
-// The protocol the other kinds written whole under their own lease share (lib/record-lease.js + writeFileAtomic, unlink for an
-// emptied record) — lib/managed-bindings.js (through its deps.writeFileAtomic), and the `journal` name the records namespace still
+// The protocol the other kinds written whole under their own lease share (host/record-lease.js + writeFileAtomic, unlink for an
+// emptied record) — host/managed-bindings.js (through its deps.writeFileAtomic), and the `journal` name the records namespace still
 // holds (engine/ports/records-namespace.js). These drive that protocol, not any module's writer: the records are only bytes here.
 for (const prefix of ['managed-bindings', 'journal']) {
   const name = `${prefix}.${HEX}.json`;

@@ -408,7 +408,7 @@ if (V2) {
     // (`MakerSdkOptions.typescript`); its `/node` entry offers `loadNodeTypeScript`, which loads
     // `typescript` with a dynamic import. esbuild follows that import and inlined the whole compiler:
     // 3.5 MB of a 4.4 MB bundle, measured with a metafile. The plugin passes its own compiler (the
-    // vendored one: lib/maker-sdk.js, lib/typescript-compiler.js), so nothing ever calls that loader.
+    // vendored one: host/maker-sdk.js, host/typescript-compiler.js), so nothing ever calls that loader.
     // Left external, the import stays a lazy runtime require, and a caller of `loadNodeTypeScript`
     // gets "Cannot find module 'typescript'" instead of a second copy of the compiler inside the bundle.
     external: ['typescript'],

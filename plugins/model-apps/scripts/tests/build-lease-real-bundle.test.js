@@ -1,5 +1,5 @@
 'use strict';
-// The build lease (lib/app-operation-lease.js) over the REAL vendored SDK, the plugin's own HTTP client and the stateful fake Dataverse of
+// The build lease (host/app-operation-lease.js) over the REAL vendored SDK, the plugin's own HTTP client and the stateful fake Dataverse of
 // helpers/fake-lifecycle-org.js, through the harness the lifecycle tests share (helpers/lifecycle-harness.js): two builds of one app started
 // in one workspace, the second while the first is inside a window where two builds would each create what only one may.
 //
@@ -20,7 +20,7 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, ICON_SVG } = require('./helpers/lifecycle-harness.js');
-const { appUniqueName } = require('../lib/sdk-build.js');
+const { appUniqueName } = require('../host/sdk-build.js');
 const { sha256 } = require('../../engine/support/hash.js');
 
 // One table and an app over it, with a generated icon (the spec names none). `authored` adds a web resource the spec authors; `pagesOnly` makes

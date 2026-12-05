@@ -1,10 +1,10 @@
 'use strict';
 // A second local process editing a workspace copy, as a maker's own authoring tool would while a build runs: the build's
-// lease (lib/app-operation-lease.js) excludes another build, never another SDK writing the same workspace. It sets one element
+// lease (host/app-operation-lease.js) excludes another build, never another SDK writing the same workspace. It sets one element
 // of the artifact through the SDK's public API and sends no request.
 //   node edit-local-draft.js <workspaceDir> <instanceUrl> <kind> <id> <field> <value>
 // Prints { "edited": true, "pid": <pid> } on success.
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../../lib/maker-sdk.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../host/maker-sdk.js');
 
 const [dir, origin, kind, id, field, value] = process.argv.slice(2);
 const neverSend = async () => { throw new Error('the local editor sends no request'); };

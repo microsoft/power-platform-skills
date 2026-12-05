@@ -75,7 +75,7 @@ test('every section the validators accept has a cell in both profiles, and these
     if (hosting !== 'on') assert.ok(PROFILES.hosting.reasons[key], `hosting says why ${key} is ${hosting}`);
   }
   // Field security profiles: the writer keeps a durable ownership record of each profile it created or adopted
-  // (scripts/lib/sdk-build.js provisionFieldSecurityProfiles records result.created.fieldSecurityProfiles), so hosting has them later.
+  // (scripts/host/sdk-build.js provisionFieldSecurityProfiles records result.created.fieldSecurityProfiles), so hosting has them later.
   assert.deepStrictEqual(cells.fieldSecurityProfiles, ['on', 'later']);
   assert.match(PROFILES.hosting.reasons.fieldSecurityProfiles, /ownership record/);
   const used = (spec) => featuresUsedBy(spec).map((f) => f.key).includes('fieldSecurityProfiles');

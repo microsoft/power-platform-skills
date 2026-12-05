@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=root kind=pin
-// The build's managed table publisher (lib/sdk-build.js, createManagedTablePublisher, lib/managed-scope-publisher.js): a flush with no
+// The build's managed table publisher (host/sdk-build.js, createManagedTablePublisher, host/managed-scope-publisher.js): a flush with no
 // table routed settles in a few microtasks, with no read of the run's barrier or store. (The pins of the old route's factory calls
 // went with its recordings: the route recordings are now the product route's.)
 //
@@ -61,9 +61,9 @@ const timed = (publisher) => {
   return publisher;
 };
 const wraps = {
-  'scripts/lib/sdk-build.js': (e) => { const run = e.runSdkBuild; e.runSdkBuild = function lockedRunSdkBuild(spec, opts, ...rest) { note({ ev: 'build', n: arguments.length }); return run.call(this, rec('spec', spec), rec('opts', opts), ...rest); }; },
-  'scripts/lib/managed-scope-publisher.js': (e) => { const make = e.createManagedTablePublisher; e.createManagedTablePublisher = function lockedPublisher(...args) { note({ ev: 'publisher', n: args.length, keys: Reflect.ownKeys(Object(args[0])).map(String) }); return rec('publisherObj', timed(make.call(this, rec('publisherArgs', watching(args[0])), ...args.slice(1)))); }; },
-  'scripts/lib/configuration-build.js': (e) => { const make = e.createConfigurationRuntime; e.createConfigurationRuntime = function lockedRuntime(...args) { note({ ev: 'runtime', n: args.length, keys: Reflect.ownKeys(Object(args[0])).map(String) }); return rec('runtimeObj', make.call(this, rec('parts', args[0]), ...args.slice(1))); }; },
+  'scripts/host/sdk-build.js': (e) => { const run = e.runSdkBuild; e.runSdkBuild = function lockedRunSdkBuild(spec, opts, ...rest) { note({ ev: 'build', n: arguments.length }); return run.call(this, rec('spec', spec), rec('opts', opts), ...rest); }; },
+  'scripts/host/managed-scope-publisher.js': (e) => { const make = e.createManagedTablePublisher; e.createManagedTablePublisher = function lockedPublisher(...args) { note({ ev: 'publisher', n: args.length, keys: Reflect.ownKeys(Object(args[0])).map(String) }); return rec('publisherObj', timed(make.call(this, rec('publisherArgs', watching(args[0])), ...args.slice(1)))); }; },
+  'scripts/host/configuration-build.js': (e) => { const make = e.createConfigurationRuntime; e.createConfigurationRuntime = function lockedRuntime(...args) { note({ ev: 'runtime', n: args.length, keys: Reflect.ownKeys(Object(args[0])).map(String) }); return rec('runtimeObj', make.call(this, rec('parts', args[0]), ...args.slice(1))); }; },
 };
 const done = new Set();
 const load = Module._load;

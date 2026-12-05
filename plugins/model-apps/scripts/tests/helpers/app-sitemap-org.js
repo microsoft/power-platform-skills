@@ -20,7 +20,7 @@ const path = require('node:path');
 const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
 const { dashboardXml, iframeTile } = require('./dashboard-formxml.js');
 
-const BUNDLE = path.resolve(__dirname, '..', '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', '..', 'host', 'sdk-bundle.js');
 const ENV = 'https://contoso.crm.dynamics.com';
 const APP_ID = '11111111-1111-1111-1111-111111111111';
 const APP_UNIQUE_ID = '22222222-2222-2222-2222-222222222222';

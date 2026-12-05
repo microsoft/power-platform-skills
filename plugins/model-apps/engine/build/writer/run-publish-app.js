@@ -65,7 +65,7 @@ function setupPublishAndApp(run) {
   run.solutionMembers = solutionMembers;
   const ensureInSolution = (componentId, componentType, table) => ensureSolutionComponent(provision, solutionMembers, { componentId, componentType, solutionUniqueName: sol.uniqueName }, { table });
   run.ensureInSolution = ensureInSolution;
-  // The halt factory handed to the declared business-rule and process-flow helpers (lib/rule-settlement.js, lib/bpf-settlement.js),
+  // The halt factory handed to the declared business-rule and process-flow helpers (host/rule-settlement.js, host/bpf-settlement.js),
   // which call it with { cause } only. Such a workflow is managed whole, so its stop is one finding labelled with its family and the
   // approval id the helper names (`<table>/<name>`): cliApproval reads that label to print the adoption flag.
   const declaredWorkflowStop = (family, approvalId) => (phase, label, code, { cause } = {}) => managedStop(phase, label, code, {
@@ -287,7 +287,7 @@ function setupPublishAndApp(run) {
       };
       // An app write or publish puts live the saved forms the app holds, ahead of their table's publish — which, for a table whose publish is withheld in this run (owed.barrier), would leave the
       // forms' saved labels unpublished for good. So while a table is withheld, an app that holds, or whose write adds, a form of it is not written. A declared dashboard that did not settle or publish in
-      // this run is withheld the same way (lib/dashboard-reconcile.js): a new app pins every dashboard the build resolved (and names the ones its navigation shows), and its publish would put that
+      // this run is withheld the same way (host/dashboard-reconcile.js): a new app pins every dashboard the build resolved (and names the ones its navigation shows), and its publish would put that
       // dashboard's saved layer live. Only a withheld id counts, so a build with no declared dashboard is checked as before; an existing app whose holdings are not read is held while any dashboard is withheld.
       const checkApp = async () => { if (owed.barrier.active) { await readHoldings();
         const verdict = owed.barrier.checkAppWrite({ added, held: appHolds.unread ? undefined : [...(appHolds.tables || []), ...appAdded], existingApp: !!existingAppId, addedDashboards: Object.values(result.created.dashboards || {}).filter(Boolean) });
@@ -418,7 +418,7 @@ function setupPublishAndApp(run) {
     // The page backend's placement of default views: it reads the app, and pushes and publishes it by itself only when it finds a view to pin, so it is handed the request to await
     // right before its first write, and a placement that finds nothing to pin sends nothing and asks for nothing. It pushes the app as the server holds it, not the spec's navigation,
     // so it tells the request what it sends (`write`: whether it pushes, the tables whose Main forms that push adds and the Main-form list it carries), and a backend that
-    // tells nothing is taken to add no form. The page backend's own push is limited to the views it pins (lib/app-component-scope.js), so it adds no Main form and names no table.
+    // tells nothing is taken to add no form. The page backend's own push is limited to the views it pins (host/app-component-scope.js), so it adds no Main form and names no table.
     // The backend publishes the app with its own SDK, outside publishApp, so what that publish answered (`appPublish`, on its answer or its failure) is reported to the app's
     // publication like any other app publish: an accepted one must prove an exact Main-form list again, and a failed one leaves it unproven. A placement that sent no publish
     // reports nothing, and an app with no exact list has nothing the report changes.

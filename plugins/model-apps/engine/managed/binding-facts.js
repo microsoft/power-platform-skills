@@ -6,7 +6,7 @@
 // and the completion estimate (checkCompletionBytes), with the codes and closed vocabularies they share with the store.
 //
 // The store's rules are engine/managed/managed-bindings.js, which takes these from here and hands every one of them on unchanged (as
-// does its library binding, scripts/lib/managed-bindings.js), so a caller of any path gets the same object; the file, its lease and its
+// does its library binding, scripts/host/managed-bindings.js), so a caller of any path gets the same object; the file, its lease and its
 // atomic writes are the host's file store (the writer's `stores.managedBindings`, scripts/host/node/managed-bindings-store.js). Every function here reads only what it is handed and writes nothing.
 //
 // The one thing a check here needs from the host is its output redaction, which knows the tokens the process obtained: it is
@@ -88,7 +88,7 @@ const CODES = Object.freeze({
   outcomeStale: 'managed-effect-outcome-stale',
 });
 
-// The configuration families (lib/configuration-create-bindings.js): one group per declared environment variable,
+// The configuration families (host/configuration-create-bindings.js): one group per declared environment variable,
 // connection reference, Custom API or duplicate-detection rule, holding its root and its own child rows. They exist only
 // in a version-2 store and keep the row protocol (validateRowProtocol) on their attempts.
 const ROW_FAMILIES = Object.freeze(['environmentVariable', 'connectionReference', 'customApi', 'duplicateRule']);
@@ -331,7 +331,7 @@ function declarationChecker(redact) {
 const ownedEffects = (a, effects) => (effects || []).filter((x) => x.attemptToken === a.token);
 
 /**
- * Does the attempt's own record prove that nothing it sent was carried out (lib/managed-feature-contract.js
+ * Does the attempt's own record prove that nothing it sent was carried out (host/managed-feature-contract.js
  * recoverManagedAttempt, route 1)? Only with a send window, which markSending arms in the same write that marks it
  * sending and only for an observed send: no counted mutation is still possibly applied, no answer acknowledged a root or
  * a save, and every workflow effect it owns is still unsent with no dispatch token, or fulfilled by a read (it was never

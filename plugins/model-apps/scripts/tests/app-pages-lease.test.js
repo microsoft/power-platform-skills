@@ -1,5 +1,5 @@
 'use strict';
-// The pages lock as two files (lib/app-operation-lease.js acquireAppPagesLease, still exported from lib/sdk-build.js): a hashed one keyed without
+// The pages lock as two files (host/app-operation-lease.js acquireAppPagesLease, still exported from host/sdk-build.js): a hashed one keyed without
 // regard to case, then the one every earlier release takes, spelled as the app is spelled.
 //
 // What this holds:
@@ -17,10 +17,10 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { acquireAppPagesLease } = require('../lib/sdk-build.js');
+const { acquireAppPagesLease } = require('../host/sdk-build.js');
 const { sha256 } = require('../../engine/support/hash.js');
-const { publishedRecordPath } = require('../lib/page-publish-records.js');
-const { ownerStamp } = require('../lib/process-owner.js');
+const { publishedRecordPath } = require('../host/page-publish-records.js');
+const { ownerStamp } = require('../host/process-owner.js');
 const { isTransientHalt } = require('../build-model-app.js');
 const { caseSensitiveFolder, foldsCase } = require('./helpers/case-sensitive-fs.js');
 const { acquireLegacyPagesLease } = require('./helpers/legacy-pages-lease.js');

@@ -4,7 +4,7 @@
 //
 // A decode names its mode, because today's callers need three different ones and the difference decides what a check sees:
 //   FATAL_KEEP_BOM   a sequence that is not UTF-8 is refused (null); a leading byte order mark is kept as U+FEFF.
-//                    = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }) (scripts/lib/genpage-sdk.js, configuration-create-state.js).
+//                    = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }) (scripts/host/genpage-sdk.js, configuration-create-state.js).
 //   FATAL_STRIP_BOM  refused the same way; ONE leading mark is dropped.
 //                    = new TextDecoder('utf-8', { fatal: true }) — the page write's decode (engine/features/pages/content.js, sourceText), also exported as
 //                    decodeUtf8Fatal: a page sent with a byte replaced is not the page that was checked.

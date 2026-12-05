@@ -1,11 +1,11 @@
 'use strict'; // @test area=teardown layer=root kind=behaviour
 // The teardown command line with managed publication debt in its workspace, through the real entry (teardown-model-app.js main,
 // and its own failure handler) on the engine route over the stateful fake organisation, reached through an in-memory socket
-// (helpers/teardown-engine-route.js). The entry opens the standalone managed fence (lib/managed-standalone-fence.js), and the
-// publication barrier it hands back (lib/publication-barrier.js) is the one the engine's write root screens each publication with
+// (helpers/teardown-engine-route.js). The entry opens the standalone managed fence (host/managed-standalone-fence.js), and the
+// publication barrier it hands back (host/publication-barrier.js) is the one the engine's write root screens each publication with
 // (host/teardown-apply.js, engine/gates/write-root.js). Debt the store holds for a table — an attempt not yet proved, or a publish
 // sent and never confirmed (helpers/managed-debt.js) — withholds the publish of that table; a store that cannot be read binds a
-// barrier that withholds every table (lib/publication-barrier.js createWithholdAllBarrier), so every reset publish is withheld.
+// barrier that withholds every table (host/publication-barrier.js createWithholdAllBarrier), so every reset publish is withheld.
 //
 // What the barrier decides, and where, depends on the SDK:
 //   - With the bundled SDK the engine defers the default-view resets' publish and asks the barrier, table by table, before it
@@ -39,7 +39,7 @@ const { runEntry, TOKEN } = require('./helpers/reach-cli.js');
 const { engineRoute, removeAz } = require('./helpers/teardown-engine-route.js');
 const { seededNames, named } = require('./helpers/reach-ids.js');
 const { onRoute } = require('./helpers/guarded-route.js');
-const bundledSdk = require('../lib/maker-sdk.js');
+const bundledSdk = require('../host/maker-sdk.js');
 
 after(() => probe.restore());
 after(() => removeAz());
@@ -191,7 +191,7 @@ async function built() {
   return { root, org, pristine, names: seededNames(org), harness, specPath, debt };
 }
 
-// The managed binding store file of the workspace, if any (lib/managed-bindings.js names it managed-bindings.<sha256>.json).
+// The managed binding store file of the workspace, if any (host/managed-bindings.js names it managed-bindings.<sha256>.json).
 function storeFile(harness) {
   const name = fs.readdirSync(harness.workspaceDir).find((file) => /^managed-bindings\.[0-9a-f]{64}\.json$/.test(file));
   return name ? path.join(harness.workspaceDir, name) : null;
@@ -208,9 +208,9 @@ const sdkWithoutBatchedPublish = {
 // The entry's managed fence with `then()` run once, right after the entry's own first read of the store and before the teardown takes
 // the app's build lease: what a build of this app that records a hold and lets its lease go in that window leaves behind.
 function afterFirstFenceRead(then) {
-  const real = require('../lib/managed-standalone-fence.js');
+  const real = require('../host/managed-standalone-fence.js');
   let first = true;
-  return { './lib/managed-standalone-fence.js': { ...real, openStandaloneManagedFence: (...args) => {
+  return { './host/managed-standalone-fence.js': { ...real, openStandaloneManagedFence: (...args) => {
     const fence = real.openStandaloneManagedFence(...args);
     if (first) { first = false; then(); }
     return fence;
@@ -230,7 +230,7 @@ async function teardown(env, { sdk, requires = {} } = {}) {
     measured = await probe.measure(() => runEntry('teardown-model-app.js', {
       argv: ['--env', env.org.origin, '--spec', `@${env.specPath}`, '--apply', '--allow-destructive'],
       request,
-      requires: { ...(sdk ? { './lib/maker-sdk.js': sdk } : {}), ...requires, ...engine.requires },
+      requires: { ...(sdk ? { './host/maker-sdk.js': sdk } : {}), ...requires, ...engine.requires },
       enter: engine.enter,
     }));
   } finally {
@@ -396,7 +396,7 @@ describe('teardown command line over managed publication debt (engine route)', (
 describe('teardown command line with an SDK that has no batched publish: the write root\'s screen decides (engine route)', () => {
   // DECLARED: a store that cannot be read left the retired older route with no barrier, so the publish each reset sends inline
   // (host/sdk-teardown.js resetDefaultViews.del without deferPublish) went out with no gate at all. The engine route binds a barrier that withholds every table when the holds cannot be read (host/teardown-apply.js teardownBarrier,
-  // lib/publication-barrier.js createWithholdAllBarrier): both publishes reach its screen, are answered there, and are not sent — and, as with
+  // host/publication-barrier.js createWithholdAllBarrier): both publishes reach its screen, are answered there, and are not sent — and, as with
   // a held table's publish above, the SDK's reset treats the answer as done, so the document and log are those of no debt.
   test('DECLARED: an unreadable store — the engine route withholds each child\'s inline publish', async () => {
     const env = await built();
@@ -437,7 +437,7 @@ describe('teardown command line with an SDK that has no batched publish: the wri
     const file = storeFile(env.harness);
     const held = fs.readFileSync(file);
     const run = await teardown(env, { sdk: sdkWithoutBatchedPublish });
-    // Characterized: the screen answers the withheld publish itself (lib/publication-barrier.js withheldAnswer), the SDK's reset
+    // Characterized: the screen answers the withheld publish itself (host/publication-barrier.js withheldAnswer), the SDK's reset
     // treats it as done, and the teardown reports nothing about it — no warning, the same
     // document and log as with no debt. The withheld publish shows only as the PublishXml that never arrived.
     assertCompleted(env, run, []);

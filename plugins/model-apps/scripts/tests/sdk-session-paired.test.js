@@ -1,5 +1,5 @@
 'use strict'; // @test area=hosts layer=unit kind=transition
-// The decorations every SDK a script makes is given moved out of lib/maker-sdk.js into the engine (engine/transport/sdk-session.js),
+// The decorations every SDK a script makes is given moved out of host/maker-sdk.js into the engine (engine/transport/sdk-session.js),
 // which takes what only the host has — the error type, the compiler, the url port, the token redaction, the leftover lister, where a
 // warning goes — as arguments. This pins that nothing a script can see changed: the factory as it was (inlined below, verbatim but for
 // its warned-folder set, which was one per process and is one per factory here so each comparison starts clean) and the factory as it
@@ -13,9 +13,9 @@ const os = require('node:os');
 const path = require('node:path');
 
 const { createSessionDecorator } = require('../../engine/transport/sdk-session.js');
-const makerSdk = require('../lib/maker-sdk.js');
-const bundle = require('../lib/sdk-bundle.js');
-const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
+const makerSdk = require('../host/maker-sdk.js');
+const bundle = require('../host/sdk-bundle.js');
+const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
 const { parseUrlFacts } = require('../lib/contract-host.js');
 const { redactOutput, guardWorkspaceStorage } = require('../lib/output-redaction.js');
 const { guardPageNesting } = require('../../engine/support/page-nesting.js');
@@ -23,9 +23,9 @@ const { guardTableLists } = require('../../engine/transport/collection-answers.j
 // lib/app-header-text.js, the wrapper the old factory required (removed with this move: nothing else in production used it).
 const guardAppHeaderWrites = (client, makeError) => require('../../engine/transport/app-header-writes.js').guardAppHeaderWrites(client, makeError, { parseUrl: parseUrlFacts });
 const { keepSensitiveConfigurationInMemory, legacyCopyFolders, legacyCopyWarning } = require('../host/workspace-configuration-memory.js');
-const { isThemeReadGuarded } = require('../lib/app-theme-reads.js');
+const { isThemeReadGuarded } = require('../host/app-theme-reads.js');
 
-// ---- the factory before the move (lib/maker-sdk.js withVendoredCompiler at the commit before it) ------------------------------
+// ---- the factory before the move (host/maker-sdk.js withVendoredCompiler at the commit before it) ------------------------------
 function oldFactory(write) {
   const warnedLegacyFolders = new Set();
   function warnLegacyCopies(storage) {
@@ -44,7 +44,7 @@ function oldFactory(write) {
       const made = { typescript: () => guardPageNesting(loadVendoredTypeScript(), (code, message) => new bundle.SdkError(code, message)), ...forSdk };
       let themeGuard = null;
       if (themeReads && made.httpClient) {
-        const { guardAppThemeReads } = require('../lib/app-theme-reads.js');
+        const { guardAppThemeReads } = require('../host/app-theme-reads.js');
         made.httpClient = themeGuard = guardAppThemeReads(made.httpClient, (code, message) => new bundle.SdkError(code, message));
       }
       if (made.httpClient) made.httpClient = guardTableLists(made.httpClient, (code, message) => new bundle.SdkError(code, message));
@@ -58,17 +58,17 @@ function oldFactory(write) {
         warnLegacyCopies(own);
       }
       if (connectivity && made.powerAppsServiceClient === undefined) {
-        const { createPowerAppsServiceClient } = require('../lib/power-apps-service-client.js');
+        const { createPowerAppsServiceClient } = require('../host/power-apps-service-client.js');
         made.powerAppsServiceClient = createPowerAppsServiceClient();
       }
       const sdk = create(made);
-      if (themeGuard) require('../lib/app-theme-reads.js').markThemeReadGuarded(sdk, themeGuard);
+      if (themeGuard) require('../host/app-theme-reads.js').markThemeReadGuarded(sdk, themeGuard);
       return sdk;
     };
   };
 }
 
-// ---- the factory now: the engine decorator, with the host lib/maker-sdk.js gives it (its warning written where the test reads it) --
+// ---- the factory now: the engine decorator, with the host host/maker-sdk.js gives it (its warning written where the test reads it) --
 function newFactory(write) {
   const session = createSessionDecorator({
     makeError: (code, message) => new bundle.SdkError(code, message),
@@ -77,8 +77,8 @@ function newFactory(write) {
     redact: (text) => redactOutput(text),
     listLegacyCopies: legacyCopyFolders,
     warn: (text) => write(`WARNING: ${text}\n`),
-    loadThemeReads: () => require('../lib/app-theme-reads.js'),
-    createServiceClient: () => require('../lib/power-apps-service-client.js').createPowerAppsServiceClient(),
+    loadThemeReads: () => require('../host/app-theme-reads.js'),
+    createServiceClient: () => require('../host/power-apps-service-client.js').createPowerAppsServiceClient(),
   });
   return (create) => session.decorate(create);
 }
@@ -167,7 +167,7 @@ test('old and new factory: the same options handed to create, the same client (m
   assert.ok(withTheme.answers.some((a) => a.error && a.error.code === 'APP_HEADER_NOT_PLAIN_TEXT'), 'the header guard answered');
 });
 
-test('lib/maker-sdk.js is the new factory: the same observations through its own withVendoredCompiler', async () => {
+test('host/maker-sdk.js is the new factory: the same observations through its own withVendoredCompiler', async () => {
   for (const [name, options] of Object.entries(CASES)) {
     if (/connectivity|no options|null|plain/.test(name)) continue;
     assert.deepEqual(await observe(makerSdk.withVendoredCompiler, options), await observe(newFactory(() => {}), options), name);
@@ -175,7 +175,7 @@ test('lib/maker-sdk.js is the new factory: the same observations through its own
 });
 
 // What the factory before the move read from a caller's client while it made an SDK with theme reads, recorded by running the
-// lib/maker-sdk.js of that commit over the strict client below: `get` once (is it a client?), the theme guard's marker, then the
+// host/maker-sdk.js of that commit over the strict client below: `get` once (is it a client?), the theme guard's marker, then the
 // table-list and header guards reading through the theme guard. The same trace whether or not a second read of `get` would answer.
 const CLIENT_READS_BEFORE_THE_MOVE = [
   ['get', 'get'],
@@ -202,7 +202,7 @@ function strictClient(log, flaky) {
   });
 }
 
-test('lib/maker-sdk.js with theme reads reads the caller\'s client exactly as before the move: `get` once, so an answer that changes cannot unmake the SDK', () => {
+test('host/maker-sdk.js with theme reads reads the caller\'s client exactly as before the move: `get` once, so an answer that changes cannot unmake the SDK', () => {
   for (const flaky of [false, true]) {
     for (const factory of [makerSdk.withVendoredCompiler, oldFactory(() => {}), newFactory(() => {})]) {
       const log = [];
@@ -260,7 +260,7 @@ test('old and new factory: a token the process obtained is taken out of a stored
   const probe = `
     const TOKEN = 'eyJ0eXAiOiJKV1QiLCJhbGciOi.sdk-session-paired.token';
     require('./lib/output-redaction.js').noteToken(TOKEN);
-    const { withVendoredCompiler, SdkError } = require('./lib/maker-sdk.js');
+    const { withVendoredCompiler, SdkError } = require('./host/maker-sdk.js');
     const { guardWorkspaceStorage } = require('./lib/output-redaction.js');
     const { keepSensitiveConfigurationInMemory } = require('./host/workspace-configuration-memory.js');
     const run = async (wrap) => {

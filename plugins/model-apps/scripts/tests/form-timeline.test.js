@@ -13,7 +13,7 @@ const {
 } = require('../../engine/contract/form-timeline.js');
 const { rowOccupancy, strandedRows } = require('../../engine/contract/form-occupancy.js');
 // verify's model of what a build does with the other cells of a Notes host (see the last tests here).
-const { notesHostInspector } = require('../lib/verify-spec.js');
+const { notesHostInspector } = require('../host/verify-spec.js');
 
 // The shape an older build wrote: a control with a generated id in a one-row cell.
 const oldHost = (over = {}) => ({

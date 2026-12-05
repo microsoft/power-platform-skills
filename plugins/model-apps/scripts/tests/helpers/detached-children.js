@@ -66,7 +66,7 @@ const alive = (pid) => {
  * seconds while a suite starts processes (with twelve workers starting node, about a third of the ended senders' pids were taken again
  * within 20 s, the first after under 3 s), and a sender that ended before this wait began, or between two looks, leaves its pid to whatever
  * starts next — at times another test file's own process. Ending it killed that file with no failing test, only node:test's `'test failed'`
- * some 20 s after it started, and its temporary folders left behind. Nothing cheap tells the two apart there (lib/process-owner.js
+ * some 20 s after it started, and its temporary folders left behind. Nothing cheap tells the two apart there (host/process-owner.js
  * reads a start time on Linux only), so the wait stops and leaves the process alone: a sender that really is still running is then
  * named by the removal it holds up, or by the folder it leaves (scripts/run-tests.js).
  * @param {number[]} pids

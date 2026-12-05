@@ -10,7 +10,7 @@ const assert = require('node:assert/strict');
 const { PAGE_VIEWS_CASES, PAGES } = require('./helpers/page-views-contract.js');
 const { createMemoryPageViews } = require('./helpers/memory-page-views.js');
 const hostViews = require('../host/typescript-views.js');
-const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
 const resolver = require('../../engine/features/pages/pageref-resolver.js');
 const structure = require('../../engine/features/pages/page-structure.js');
 
@@ -84,5 +84,5 @@ test('pageViews.parser: false for a set made with no loader, true for one made w
   const { createPageViews } = require('../../engine/features/pages/typescript-views.js');
   assert.equal(createPageViews().parser, false);
   assert.equal(createPageViews({ defaultLoader: loadVendoredTypeScript }).parser, true);
-  assert.equal(require('../lib/sdk-build.js').nodeWriterPorts().pageViews.parser, true);
+  assert.equal(require('../host/sdk-build.js').nodeWriterPorts().pageViews.parser, true);
 });

@@ -16,7 +16,7 @@ const path = require('node:path');
 const { provisionSolution, provisionDataModel, provisionSampleData, checkLocalizedLabelLanguages } = require('./host/entity-provision.js');
 const { createAzHttpClient } = require('./lib/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
-const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
+const { makeTempWorkspace, sdkWorkspace } = require('./host/temp-workspace.js');
 const { parseArgs, validateFlags, readAliasedFlag, readJsonArg, emitResult, readProvisionedLanguages, dataverseRequest } = require('./lib/dataverse-auth.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 
@@ -26,11 +26,11 @@ const { makeWritesBlocking } = require('./lib/output-redaction.js');
 //   provision    — header-less; used for discovery reads (findTables/findColumns/
 //                  fetchEntityMetadata/queryRecords).
 async function makeSdk(env, input) {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('./lib/maker-sdk.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('./host/maker-sdk.js');
   const httpClient = createAzHttpClient(env, nodeTransport(env));
   const sdkTempDir = makeTempWorkspace('provision-');
   const provisionTempDir = makeTempWorkspace('provision-');
-  // Both instances are ended before their folders go (lib/temp-workspace.js sdkWorkspace).
+  // Both instances are ended before their folders go (host/temp-workspace.js sdkWorkspace).
   const { holdSdk, cleanup } = sdkWorkspace([sdkTempDir, provisionTempDir]);
   let sdk;
   let provision;

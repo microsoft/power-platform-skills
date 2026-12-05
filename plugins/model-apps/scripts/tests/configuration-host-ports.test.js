@@ -11,6 +11,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const V = require('./helpers/configuration-fold-vectors.js');
+const { libOrHost } = require('./helpers/lib-or-host.js');
 const { createConfigurationArtifacts } = require('../../engine/features/configuration/configuration-artifacts.js');
 const { createConfigurationCreateBindings } = require('../../engine/features/configuration/configuration-create-bindings.js');
 const { createConfigurationCreatePlan } = require('../../engine/features/configuration/configuration-create-plan.js');
@@ -30,13 +31,13 @@ const missing = (fn) => {
 
 // The artifacts' suppliers as the old path hands them: each answers the library module it names.
 const SUPPLIERS = {
-  createPlan: () => require('../lib/configuration-create-plan.js'),
-  createState: () => require('../lib/configuration-create-state.js'),
-  writeTransport: () => require('../lib/configuration-transport.js'),
-  bodyCreates: () => require('../lib/configuration-body-creates.js'),
-  passthroughCreates: () => require('../lib/creates-passthrough.js'),
+  createPlan: () => require('../host/configuration-create-plan.js'),
+  createState: () => require('../host/configuration-create-state.js'),
+  writeTransport: () => require('../host/configuration-transport.js'),
+  bodyCreates: () => require('../host/configuration-body-creates.js'),
+  passthroughCreates: () => require('../host/creates-passthrough.js'),
   copyMemory: () => require('../host/workspace-configuration-memory.js'),
-  inventoryRefusals: () => require('../lib/connection-inventory-refusals.js'),
+  inventoryRefusals: () => require('../host/connection-inventory-refusals.js'),
 };
 const PLAN_ONLY = ['createPlan', 'createState', 'writeTransport', 'bodyCreates', 'inventoryRefusals'];
 const without = (names) => Object.fromEntries(Object.entries(SUPPLIERS).filter(([name]) => !names.includes(name)));
@@ -59,7 +60,7 @@ async function harnessOver(C) {
 }
 
 test('planning takes only the copy memory and the pass-through creates; applying without the write members is refused, nothing sent', async () => {
-  const lib = require('../lib/configuration-artifacts.js');
+  const lib = require('../host/configuration-artifacts.js');
   const spec = V.spec();
   const ref = await harnessOver(lib);
   const expected = await lib.planConfiguration(spec, { sdk: ref.h.sdk, creates: ref.h.creates });
@@ -92,7 +93,7 @@ test('a host without the write transport alone is refused that member at apply, 
 test('applying takes the write members and not the copy memory, which only planning and observing read', async () => {
   const C = createConfigurationArtifacts(untouchable(['copyMemory'], without(['copyMemory'])));
   for (const name of ['applyConfiguration', 'applyEnvironmentVariables', 'applyConnectionReferences', 'applyCustomApis', 'applyDuplicateRules', 'applySolutionVersion']) {
-    assert.deepEqual(await C[name]({ operations: [], unknown: [] }, {}), await require('../lib/configuration-artifacts.js')[name]({ operations: [], unknown: [] }, {}), name);
+    assert.deepEqual(await C[name]({ operations: [], unknown: [] }, {}), await require('../host/configuration-artifacts.js')[name]({ operations: [], unknown: [] }, {}), name);
   }
   const { h } = await harnessOver(C);
   const before = h.org.requests.length;
@@ -101,7 +102,7 @@ test('applying takes the write members and not the copy memory, which only plann
 });
 
 test('observing takes the copy memory and the inventory refusals, and no write member', async () => {
-  const lib = require('../lib/configuration-artifacts.js');
+  const lib = require('../host/configuration-artifacts.js');
   const C = createConfigurationArtifacts(untouchable(['createPlan', 'createState', 'writeTransport', 'bodyCreates', 'passthroughCreates'], without(['createPlan', 'createState', 'writeTransport', 'bodyCreates', 'passthroughCreates'])));
   const ref = await harnessOver(lib);
   const { h, norm } = await harnessOver(C);
@@ -115,12 +116,12 @@ test('observing takes the copy memory and the inventory refusals, and no write m
 
 // The create bindings' host as the old path hands it.
 function bindingsHost() {
-  const { apiPath, headerValue } = require('../lib/workflow-effect-context.js');
-  const { sentProjection } = require('../lib/managed-create-transport.js');
-  const { CODES, acceptSaved } = require('../lib/managed-create-context.js');
-  const { createIntentCatalog } = require('../lib/creates-port.js');
+  const { apiPath, headerValue } = require('../host/workflow-effect-context.js');
+  const { sentProjection } = require('../host/managed-create-transport.js');
+  const { CODES, acceptSaved } = require('../host/managed-create-context.js');
+  const { createIntentCatalog } = require('../host/creates-port.js');
   return {
-    artifacts: require('../lib/configuration-artifacts.js'),
+    artifacts: require('../host/configuration-artifacts.js'),
     apiPath: (...args) => apiPath(...args),
     headerValue: (...args) => headerValue(...args),
     sentProjection: (...args) => sentProjection(...args),
@@ -171,7 +172,7 @@ test('the create bindings hand the URL parser the arguments the module always pa
   assert.deepEqual(await B.readAllPages(dataverse, '/customapis'), { complete: true, rows: [1, 2] });
   assert.deepEqual(counts, [1]);
   counts.length = 0;
-  const A = require('../lib/configuration-artifacts.js');
+  const A = require('../host/configuration-artifacts.js');
   const s = V.spec();
   const rule = s.duplicateDetectionRules[0];
   const p = B.planOf(s, { kind: 'duplicateRule', key: rule.key, bindings: A.readDeploymentBindings({}, s), solution: s.solution.uniqueName, componentTypes: { duplicaterule: 4414, duplicaterulecondition: 4416 } });
@@ -182,8 +183,8 @@ test('the create bindings hand the URL parser the arguments the module always pa
 });
 
 test('the create plan takes its members when made', () => {
-  const lib = require('../lib/configuration-create-plan.js');
-  const host = { artifacts: require('../lib/configuration-artifacts.js'), bindings: require('../lib/configuration-create-bindings.js'), createIntentCatalog: () => ({}) };
+  const lib = require('../host/configuration-create-plan.js');
+  const host = { artifacts: require('../host/configuration-artifacts.js'), bindings: require('../host/configuration-create-bindings.js'), createIntentCatalog: () => ({}) };
   for (const name of Object.keys(host)) {
     const partial = { ...host };
     delete partial[name];
@@ -216,7 +217,7 @@ test('every collection the configuration modules export is frozen all the way do
     }
   };
   for (const name of ['artifacts', 'create-plan', 'create-bindings', 'protected-sets']) {
-    const mod = require(`../lib/configuration-${name}.js`);
+    const mod = require(libOrHost(`configuration-${name}`));
     for (const [key, value] of Object.entries(mod)) walk(value, `${name}:${key}`);
   }
   assert.deepEqual(unfrozen, []);

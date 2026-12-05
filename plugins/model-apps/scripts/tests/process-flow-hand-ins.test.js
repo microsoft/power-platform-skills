@@ -85,7 +85,7 @@ test('one refusal names every missing member, each member is read once, and the 
   const V = require('../../engine/tests/helpers/process-flow-vectors.js');
   const answers = await V.handInAnswers({
     createWorkflowDrive, createRuleSettlement, createBpfSettlement,
-    contract: require('../lib/managed-feature-contract.js'), workflowEffect: require('../lib/workflow-effect-context.js'), url: { parse: require('../lib/contract-host.js').parseUrlFacts },
+    contract: require('../host/managed-feature-contract.js'), workflowEffect: require('../host/workflow-effect-context.js'), url: { parse: require('../lib/contract-host.js').parseUrlFacts },
   });
   const refused = (where, ports) => ({ name: 'TypeError', code: 'PORT_MISSING', ports, message: `${where}: the host must supply ${ports.join(', ')}` });
   assert.deepEqual(answers, {
@@ -106,7 +106,7 @@ test('one refusal names every missing member, each member is read once, and the 
 // Through the old paths: the released settlements took the driver module's createWorkflowDriver when they loaded and called it
 // bare, so a strict double installed on that export first sees no receiver.
 test('the settlements at the old paths call the driver module\'s createWorkflowDriver bare', async () => {
-  const lib = (name) => path.join(__dirname, '..', 'lib', `${name}.js`);
+  const lib = (name) => require('./helpers/lib-or-host.js').libOrHost(name);
   const drive = require(lib('workflow-drive'));
   const original = drive.createWorkflowDriver;
   const fresh = () => { delete require.cache[lib('rule-settlement')]; delete require.cache[lib('bpf-settlement')]; };

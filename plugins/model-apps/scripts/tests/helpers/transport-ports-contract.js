@@ -15,7 +15,7 @@
 // scratch — throwaway-sdk.js and sdk-first.js make the SDK's required workspace in one:
 //   make(prefix) a folder no other call was given, empty, whose last path segment starts with `prefix`. A prefix is a name — no
 //                path separator — ending in '-' (every caller's); how a prefix without one is spelled is not promised (Node's
-//                adds the '-', lib/temp-workspace.js).
+//                adds the '-', host/temp-workspace.js).
 //   remove(dir) it and all it holds, folders inside folders too; removing a folder that is already gone does not throw.
 //
 // A fixture is what an implementation hands a case:

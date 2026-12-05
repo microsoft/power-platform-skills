@@ -321,7 +321,7 @@ async function leaseRuns(state, route) {
     const appDir = copyApp(state, `lease-${mode}-${route}`);
     const workspaceDir = path.join(appDir, '.maker-workspace');
     const holder = spawn(process.execPath, ['-e', `
-      const { withAppBuildLease } = require(${JSON.stringify(path.join(PLUGIN, 'scripts', 'lib', 'app-operation-lease.js'))});
+      const { withAppBuildLease } = require(${JSON.stringify(path.join(PLUGIN, 'scripts', 'host', 'app-operation-lease.js'))});
       withAppBuildLease({ workspaceDir: ${JSON.stringify(workspaceDir)}, appUniqueName: 'contoso_configured', warn: () => {} },
         () => new Promise((resolve) => { process.stdout.write('held\\n'); process.stdin.once('data', resolve); }));
     `], { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' } });
@@ -363,9 +363,9 @@ function rawTexts(records) {
 // receipt such a build leaves when it stops between recording the unit and sending its first request; read against that build's org.
 const UNSENT_API = 'contoso_Unsent';
 async function unsentState(tmpRoot, secrets = null) {
-  const A = require('../../lib/configuration-artifacts.js');
-  const P = require('../../lib/configuration-create-plan.js');
-  const S = require('../../lib/configuration-create-state.js');
+  const A = require('../../host/configuration-artifacts.js');
+  const P = require('../../host/configuration-create-plan.js');
+  const S = require('../../host/configuration-create-state.js');
   const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
   const state = await faultedState(tmpRoot, 'lost', 2, secrets);
   const spec = { ...state.spec, customApis: [...state.spec.customApis, { ...state.spec.customApis[0], uniqueName: UNSENT_API }] };

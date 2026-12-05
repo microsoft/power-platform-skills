@@ -51,7 +51,7 @@ const GUID = /\{?([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0
 const TIMESTAMP = /\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z?/g;
 const EPOCH_MS = /\b1[6-9]\d{11}\b/g;
 const HASH = /\b[0-9a-f]{64}\b/g;
-// An owner record — a lock's token, a workspace's record (lib/process-owner.js ownerStamp, as JSON.stringify writes it, with any
+// An owner record — a lock's token, a workspace's record (host/process-owner.js ownerStamp, as JSON.stringify writes it, with any
 // field its writer adds after it: a lock's `rnd`, a workspace's `lent`) — names the machine that wrote it, e.g.
 //   {"v":1,"pid":4242,"at":1700000000000,"host":"build-box","platform":"win32","rnd":"k3j2h1"}
 //   {"v":1,"pid":4242,"at":1700000000000,"host":"ci-7","platform":"linux","ns":"pid:[4026531836]","start":"<boot id>:4711","rnd":"k3j2h1"}
@@ -69,12 +69,12 @@ const digest = (data) => crypto.createHash('sha256').update(data).digest('hex').
  * digest, so the held replays differed only on the runs that drew such a process id. Each site is delimited so no GUID group can match
  * it (a GUID has no dots, and its groups are 4, 4, 4 and 12 characters long):
  *   - a field that names it: `"pid": 1234`, `pid=1234` (lock and owner records);
- *   - a temporary sibling `<name>.<pid>.<suffix>.tmp`, all in one path segment (lib/safe-fs.js, download-model-app.js,
- *     generate-page-manifest.js, promote-intent-pages.js, lib/apply-snapshot-store.js, lib/configuration-create-state.js,
- *     lib/temp-workspace.js), and `<file>.tmp.<pid>.<n>` (the telemetry region cache);
- *   - a run's own folder `<prefix><pid>-<6 characters>` (lib/temp-workspace.js workspaces and holds), and the `cleared-<pid>-`,
- *     `access-list-<pid>-`, `access-list-probe-<pid>-` and `skills-acl-<pid>-` names (lib/apply-snapshot-store.js, lib/private-folder.js,
- *     lib/windows-folder-acl.js).
+ *   - a temporary sibling `<name>.<pid>.<suffix>.tmp`, all in one path segment (host/safe-fs.js, download-model-app.js,
+ *     generate-page-manifest.js, promote-intent-pages.js, host/apply-snapshot-store.js, host/configuration-create-state.js,
+ *     host/temp-workspace.js), and `<file>.tmp.<pid>.<n>` (the telemetry region cache);
+ *   - a run's own folder `<prefix><pid>-<6 characters>` (host/temp-workspace.js workspaces and holds), and the `cleared-<pid>-`,
+ *     `access-list-<pid>-`, `access-list-probe-<pid>-` and `skills-acl-<pid>-` names (host/apply-snapshot-store.js, host/private-folder.js,
+ *     host/windows-folder-acl.js).
  */
 function pidSites(pid) {
   const id = String(pid);
@@ -281,7 +281,7 @@ function renderTrace(result, { root, title } = {}) {
 // Each answers a list of violations (strings), empty when the trace holds it. They read the structured events, not the text.
 
 // A record that marks a dispatch is written before the request it marks is handed over. The marks the kitchen-sink build writes are the
-// page backend's pending-create records (lib/page-ownership-records.js): "a create of this page under this id may have reached the
+// page backend's pending-create records (host/page-ownership-records.js): "a create of this page under this id may have reached the
 // environment", written BEFORE the create is sent, under the id the build minted for the page. So: the first request in the trace that
 // names a pending record's page id must come after that record.
 const PENDING_PAGE = /(^|\/)page-ownership\.pending\.[0-9a-f]{64}\.json$/;
@@ -312,7 +312,7 @@ function markBeforeSend(events) {
 //   still running behind it — a send, a record written — is work nobody will see the result of. After the run has answered (either way)
 //   only printed lines may follow.
 //   A lease is released when its lock file is removed (`*.lock` in the workspace: the build's, the pages', the apply snapshot's — written
-//   with an exclusive create and removed when the holder lets go; lib/apply-snapshot-store.js and lib/app-operation-lease.js). Only the
+//   with an exclusive create and removed when the holder lets go; host/apply-snapshot-store.js and host/app-operation-lease.js). Only the
 //   last release counts: a run takes and lets go of short locks all the time (the apply snapshot's, a dashboard's creation record's),
 //   and work between two of them is legitimate; the build's own lock is held from its first step to its last. After it, only the
 //   removal of other locks may follow.

@@ -9,7 +9,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
 const realAuth = require('../lib/dataverse-auth.js');
-const { withThrowawaySdk } = require('../lib/throwaway-sdk.js');
+const { withThrowawaySdk } = require('../host/throwaway-sdk.js');
 const { extensionSpec, grant } = require('./helpers/app-access-specs.js');
 
 const SCRIPT = path.resolve(__dirname, '..', 'write-app-spec-doc.js');
@@ -38,8 +38,8 @@ async function run({ spec = extensionSpec(), argv = ['--env', ENV], sdk, clientE
           throw exit;
         },
       },
-      // The throwaway-workspace lifecycle is the real one (lib/throwaway-sdk.js); only the SDK and the client it makes are stubs.
-      './lib/throwaway-sdk.js': {
+      // The throwaway-workspace lifecycle is the real one (host/throwaway-sdk.js); only the SDK and the client it makes are stubs.
+      './host/throwaway-sdk.js': {
         withThrowawaySdk: (options, runWith) => withThrowawaySdk({
           ...options,
           deps: {

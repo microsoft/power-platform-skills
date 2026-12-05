@@ -1,7 +1,7 @@
 'use strict';
 // The explicit managed download's restore of declared charts (charts[].reconcile "declared", createIdentity "stable-v1"): each chart a
 // committed chart group of the build's binding store proves this app CREATED is written back into charts[] as a declaration that
-// rebuilds it exactly, and every other is named. Nothing here writes, binds or publishes. It follows lib/declared-view-io.js; what
+// rebuilds it exactly, and every other is named. Nothing here writes, binds or publishes. It follows host/declared-view-io.js; what
 // differs is what a chart declaration can say and how that is proved.
 //
 // What a chart declaration can say (engine/managed/chart-reconcile.js compileChartIntent): a chart type, ONE group-by column of the chart's own
@@ -112,7 +112,7 @@ function createDeclaredChartIo(ports) {
       const name = typeof art.name === 'string' ? art.name : undefined;
       const table = lc(publication.scope && publication.scope.table);
       if (normalizeGuid(art.id) !== id || !table || lc(art.entityLogicalName) !== table) { left('wrong-table', name); continue; }
-      // The store proves the build put the row in the solution once; the solution must still hold it now (lib/managed-restore-report.js).
+      // The store proves the build put the row in the solution once; the solution must still hold it now (host/managed-restore-report.js).
       const membership = await inSolution(id, CHART_COMPONENT, table);
       if (membership) { left(membership, name); continue; }
       const live = chartReconcile.liveFull(art);

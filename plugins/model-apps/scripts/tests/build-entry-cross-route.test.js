@@ -18,8 +18,8 @@ const lostDashboard = require('./helpers/dashboard-lost-create.js');
 const { createWorkflowWire } = require('./helpers/workflow-wire.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { runRecoveryCommand } = require('../configuration-recovery.js');
-const createPlan = require('../lib/configuration-create-plan.js');
-const createState = require('../lib/configuration-create-state.js');
+const createPlan = require('../host/configuration-create-plan.js');
+const createState = require('../host/configuration-create-state.js');
 
 async function engineRun(t, spec, { folder, orgOf, answer, argv = RESUME_ARGV }) {
   const r = await mainRun(t, spec, { folder, orgOf, argv, answer: answer ? (req, text) => answer(req, text, 'engine') : null });
@@ -272,7 +272,7 @@ test('on the engine route a page naming a connection reference is written once t
         assert.strictEqual(r.fixture.log.roots.length, 1, 'the run went through the production root');
         return decided({ exit: r.settled.exitCode, stderr: r.run.cli.stderrText(), wire: r.route.wire }, r.run.printed.payload);
       }
-      // Today's page backend makes an HTTP client of its own (lib/genpage-sdk.js), whose token is the Azure CLI's: answered for this run only.
+      // Today's page backend makes an HTTP client of its own (host/genpage-sdk.js), whose token is the Azure CLI's: answered for this run only.
       const client = t.mock.method(sdkHttp, 'createAzHttpClient', (env, opts = {}) => makeClient(env, { ...opts, getToken: () => TOKEN, sleep: async () => {} }));
       try { const r = await ROUTES.today(t, app, { folder, orgOf, argv, answer: platform, inventory: true }); return decided(r, r.payload); } finally { client.mock.restore(); }
     };

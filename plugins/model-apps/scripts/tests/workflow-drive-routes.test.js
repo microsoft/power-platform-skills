@@ -1,7 +1,7 @@
 'use strict'; // @test area=gates layer=root kind=transition
-// The workflow driver (lib/workflow-drive.js driveState) on both routes, as a maker sees a run: what it exits with and
+// The workflow driver (host/workflow-drive.js driveState) on both routes, as a maker sees a run: what it exits with and
 // says, what it sends, what it leaves on disk, and what the next run then does. Today's route opens the effect with
-// lib/workflow-effect-context.js `withWorkflowEffectView` (a view in the effect's context) over a client with the ambient gate;
+// host/workflow-effect-context.js `withWorkflowEffectView` (a view in the effect's context) over a client with the ambient gate;
 // the explicit route opens the run's `workflowEffect` scope (engine/gates/gate-run.js) over a client made with the
 // run's decisions. The contract-level difference between them (a store failure inside the gate: passed on, or held by
 // the scope's owner) is declared in gate-pairs.test.js; here, through the driver, a maker sees the same on both for
@@ -15,7 +15,7 @@ const path = require('node:path');
 
 // The driver and the shared contract take `withWorkflowEffectView` from the module when they load, so the route is
 // chosen here, before either is loaded: an explicit opener when one is set, today's otherwise.
-const context = require('../lib/workflow-effect-context.js');
+const context = require('../host/workflow-effect-context.js');
 const ambientOpen = context.withWorkflowEffectView;
 let explicitOpen = null;
 let ambientOpened = 0;
@@ -23,10 +23,10 @@ context.withWorkflowEffectView = (record, fn) => (explicitOpen ? explicitOpen(re
 
 const { ORIGIN, createManagedWire, sdkOver } = require('./helpers/managed-wire.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { createWorkflowDriver } = require('../lib/workflow-drive.js');
-const { openManagedBindings } = require('../lib/managed-bindings.js');
+const { createWorkflowDriver } = require('../host/workflow-drive.js');
+const { openManagedBindings } = require('../host/managed-bindings.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
 const { createGateRun } = require('../../engine/gates/gate-run.js');
 const nodeHttp = require('node:http');
 const { evidencedEngineHttp } = require('../host/node-transport.js');

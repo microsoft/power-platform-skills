@@ -336,12 +336,12 @@ function solutionHarness({ argv, sdkFactoryThrows = null, initThrows = null, rmT
     argv: argv || [ENVU, 'my_solution', 'My Solution'],
     requires: {
       fs: fsStub,
-      // The throwaway workspace is made by the plugin's one maker of them (lib/temp-workspace.js), which works on the real file system: the harness stands
+      // The throwaway workspace is made by the plugin's one maker of them (host/temp-workspace.js), which works on the real file system: the harness stands
       // in for it with the very call the script made before it existed, so what this test pins — that it is made, and removed on every exit path — is as it was.
       // Its removal (sdkWorkspace) is the real one, removing through this stub.
-      './lib/temp-workspace.js': {
+      './host/temp-workspace.js': {
         makeTempWorkspace: (prefix) => fsStub.mkdtempSync(path.join(require('node:os').tmpdir(), prefix)),
-        sdkWorkspace: (dirs) => require('../lib/temp-workspace.js').sdkWorkspace(dirs, { rmSync: fsStub.rmSync }),
+        sdkWorkspace: (dirs) => require('../host/temp-workspace.js').sdkWorkspace(dirs, { rmSync: fsStub.rmSync }),
       },
       './lib/dataverse-auth': {
         parseArgs: real.parseArgs,
@@ -349,7 +349,7 @@ function solutionHarness({ argv, sdkFactoryThrows = null, initThrows = null, rmT
         emitResult: (ok, payload) => { emitted.push({ ok, payload }); },
       },
       './lib/sdk-http-client': { createAzHttpClient: () => ({}) },
-      './lib/maker-sdk.js': {
+      './host/maker-sdk.js': {
         // The CLI builds its store explicitly via the /node adapter, so the mocked bundle must
         // expose it. The marker carries the root so assertions can still check WHERE the throwaway
         // workspace was placed.

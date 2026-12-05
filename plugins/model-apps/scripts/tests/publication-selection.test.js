@@ -1,7 +1,7 @@
 'use strict'; // @test area=features layer=root kind=behaviour
 // Which dispatch of the lease's publication a declared dashboard's settle and publish work under. The lease's publication
 // (engine/build/apply-lease-ports.js createLeasePublication) answers one producer half per selection, and a selection is
-// made by the dashboard workspace scope (lib/dashboard-recovery-workspace.js), never by its caller: one opaque selection per
+// made by the dashboard workspace scope (host/dashboard-recovery-workspace.js), never by its caller: one opaque selection per
 // workspace the scope works through (the maker's, then the isolated one once the scope moves to it), so the settle and the
 // publish of one dashboard share one dispatch and another dashboard, or the isolated workspace, gets its own. The producer
 // half has no window, commit or end: those belong to the managed attempt's owner alone.
@@ -9,21 +9,21 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 // Every dashboard workspace scope opened, as the code that opens it receives it. sdk-build.js takes the function once, when
 // it is loaded, so the module's export is wrapped here, before anything below loads it.
-const workspaceModule = require('../lib/dashboard-recovery-workspace.js');
+const workspaceModule = require('../host/dashboard-recovery-workspace.js');
 const scopesOpened = [];
 const openScope = workspaceModule.withDashboardWorkspaceScope;
 workspaceModule.withDashboardWorkspaceScope = (options, fn) => openScope(options, (scope) => { scopesOpened.push(scope); return fn(scope); });
 const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
-const { withDashboardWorkspaceScope } = require('../lib/dashboard-recovery-workspace.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { withDashboardWorkspaceScope } = require('../host/dashboard-recovery-workspace.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { inLeasePublication } = require('./helpers/lease-publication-host.js');
 const D = require('./helpers/gate-pairs-dispatch.js');
 const { ORIGIN, createManagedWire, sdkOver } = require('./helpers/managed-wire.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
-const { createEngineEntry, runSdkBuild } = require('../lib/sdk-build.js');
+const { createEngineEntry, runSdkBuild } = require('../host/sdk-build.js');
 const { configuration, configurationView, leaseCreates } = require('./helpers/plain-configuration-lease.js');
-const { runManagedFeature, createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
+const { runManagedFeature, createAttemptSendObserver } = require('../host/managed-feature-contract.js');
 const { receiptStandIn, faceStandIn } = require('./helpers/dashboard-receipt-stand-in.js');
 
 const H = (c) => c.repeat(64);

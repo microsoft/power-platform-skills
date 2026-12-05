@@ -5,7 +5,7 @@
 // There is no apply here and no fallback to a plain solution import; engine/read/promotion-plan.js explains why.
 
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
-const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
+const { withThrowawaySdk } = require('./host/throwaway-sdk.js');
 const { createAzHttpClient } = require('./lib/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');

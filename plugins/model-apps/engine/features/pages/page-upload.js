@@ -333,7 +333,7 @@ async function deploy(context) {
   if (named.refusal) return done(false, named.refusal);
 
   // Under a turn, everything this upload will do beyond the page — the app, the solution, overwriting a changed deployed page, and the placement with the title, tables
-  // and language it writes — is frozen HERE, after every gate and before the write, and bound with the page (lib/page-turn-intent.js turnContextOf): a retry that would
+  // and language it writes — is frozen HERE, after every gate and before the write, and bound with the page (host/page-turn-intent.js turnContextOf): a retry that would
   // do any of it differently is another request and is refused with nothing written. The placement below uses these values and reads nothing again. The base
   // language a placement titles its entry in is read now, before the write, so a run that cannot read it writes nothing (without a turn it is read after the write).
   const tableList = dataSourcesOf(clearDataSources ? [] : (flags['data-sources'] || (deployed && deployed.dataSources) || [])) || [];

@@ -48,7 +48,7 @@ const { createCommandStateOrg, commandRow, APP_ID } = require('./helpers/command
 const { T, MD, ROW, API, HIDE } = require('./helpers/command-state-build-harness.js');
 const { redactOutput } = require('../lib/output-redaction.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { nodeWriterDefaults: host } = require('../lib/sdk-build.js');
+const { nodeWriterDefaults: host } = require('../host/sdk-build.js');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const ENV = 'https://contoso.crm.dynamics.com';

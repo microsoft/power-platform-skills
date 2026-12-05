@@ -3,7 +3,7 @@
 // vendored SDK reads as `fetchArtifact`/`inspectArtifact('command', '<table logical name>')`. Shared by
 // tests/feature-verify.test.js (control verification) and tests/push-preview.test.js (an existing bar's preview).
 const { makeTempDir } = require('./temp-dirs.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../../lib/maker-sdk.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../host/maker-sdk.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const TABLE_ID = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';

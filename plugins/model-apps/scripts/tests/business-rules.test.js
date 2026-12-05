@@ -16,9 +16,9 @@ const path = require('node:path');
 const fs = require('node:fs');
 
 const { validateAppSpec } = require('../host/app-spec.js');
-const { businessRuleDef } = require('../lib/sdk-build.js');
+const { businessRuleDef } = require('../host/sdk-build.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const BUNDLE_TEXT = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs');
 const dirs = [];
 test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });
@@ -455,7 +455,7 @@ test('a DateTime dataType is rejected at the spec gate, not mid-build', () => {
 
 // --- verify reconciles business rules (previously: no checks at all) ----------------------------
 
-const { verifySpec } = require('../lib/verify-spec.js');
+const { verifySpec } = require('../host/verify-spec.js');
 
 function ruleSpec(status) {
   const s = specWith([{
@@ -529,7 +529,7 @@ test('verify fails CLOSED when the workflow read itself errors', async () => {
 // does not prove another definition was created by this run, so rebuild must not delete it.
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runBuildInPlace } = require('../lib/sdk-build.js');
+const { runSdkBuild: runBuildInPlace } = require('../host/sdk-build.js');
 const runBuild = inOwnFolder(runBuildInPlace);
 
 function ruleOnlySpec() {
@@ -735,7 +735,7 @@ test('a single existing rule is left completely alone', async () => {
 // Every business-rule query must therefore filter `type eq 1`. Without it the build tried to delete
 // the activated copy (405), warned about a "duplicate" that did not exist, and verify would have
 // failed EVERY active rule. The vendored SDK's own orphan probe filters the same way.
-const { businessRuleFilter } = require('../lib/sdk-build.js');
+const { businessRuleFilter } = require('../host/sdk-build.js');
 
 test('businessRuleFilter selects the definition only', () => {
   const f = businessRuleFilter("O'Brien rule", 'CFO_WorkOrder');
@@ -753,7 +753,7 @@ test('every business-rule query constrains workflow type intentionally', () => {
   const path = require('node:path');
   for (const file of ['sdk-build.js', 'verify-spec.js']) {
     // sdk-build.js is the writer's facade; its code is in the parts it was cut into (lib/build-writer/), so it is read whole. The
-    // verify's queries are in its pass under engine/verify/ (lib/verify-spec.js only binds it), read whole too.
+    // verify's queries are in its pass under engine/verify/ (host/verify-spec.js only binds it), read whole too.
     const src = file === 'sdk-build.js' ? require('./helpers/fresh-writer.js').writerSource().text : require('./helpers/verify-pass-source.js').verifyPassSource().text;
     const raw = src.match(/category eq 2(?! and type eq 1)/g) || [];
     // The only permitted mention of `category eq 2` without `type eq 1` is inside businessRuleFilter

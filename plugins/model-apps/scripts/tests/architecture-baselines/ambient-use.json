@@ -4,21 +4,11 @@
   "groups": {
     "async_hooks": {},
     "process": {
-      "scripts/lib/app-operation-lease.js": 1,
-      "scripts/lib/apply-snapshot-store.js": 1,
       "scripts/lib/cli-failure.js": 1,
       "scripts/lib/dataverse-auth.js": 1,
-      "scripts/lib/detect-browser.js": 1,
-      "scripts/lib/feature-flags.js": 1,
       "scripts/lib/interaction-mode.js": 1,
-      "scripts/lib/lexer-alone.js": 1,
-      "scripts/lib/maker-sdk.js": 1,
       "scripts/lib/output-redaction.js": 1,
-      "scripts/lib/private-folder.js": 1,
-      "scripts/lib/process-owner.js": 1,
       "scripts/lib/process-runner.js": 1,
-      "scripts/lib/rename-retry.js": 1,
-      "scripts/lib/safe-fs.js": 1,
       "scripts/lib/telemetry/lib/agent-info.js": 1,
       "scripts/lib/telemetry/lib/emit-dispatcher.js": 1,
       "scripts/lib/telemetry/lib/emit-from-prompt.js": 1,
@@ -27,31 +17,11 @@
       "scripts/lib/telemetry/lib/telemetry-config.js": 1,
       "scripts/lib/telemetry/lib/user-config.js": 1,
       "scripts/lib/telemetry/region/region-cache.js": 1,
-      "scripts/lib/telemetry/skill-completed.js": 1,
-      "scripts/lib/temp-workspace.js": 1,
-      "scripts/lib/windows-folder-acl.js": 1
+      "scripts/lib/telemetry/skill-completed.js": 1
     },
     "fs": {
-      "scripts/lib/app-operation-lease.js": 1,
-      "scripts/lib/apply-snapshot-store.js": 1,
-      "scripts/lib/dashboard-create-journal.js": 1,
-      "scripts/lib/dashboard-recovery-workspace.js": 1,
       "scripts/lib/dataverse-auth.js": 1,
-      "scripts/lib/detect-browser.js": 1,
-      "scripts/lib/feature-flags.js": 1,
-      "scripts/lib/genpage-sdk.js": 1,
-      "scripts/lib/managed-fragments.js": 1,
-      "scripts/lib/managed-restore-report.js": 1,
-      "scripts/lib/managed-standalone-fence.js": 1,
-      "scripts/lib/modelapps-hook-utils.js": 1,
-      "scripts/lib/ordinary-view-continuation.js": 1,
-      "scripts/lib/page-file-targets.js": 1,
-      "scripts/lib/plugin-version.js": 1,
-      "scripts/lib/private-folder.js": 1,
-      "scripts/lib/process-owner.js": 1,
       "scripts/lib/process-runner.js": 1,
-      "scripts/lib/safe-fs.js": 1,
-      "scripts/lib/stable-view-refusal.js": 1,
       "scripts/lib/telemetry/lib/agent-info.js": 1,
       "scripts/lib/telemetry/lib/emit-dispatcher.js": 1,
       "scripts/lib/telemetry/lib/emit-from-prompt.js": 1,
@@ -60,11 +30,7 @@
       "scripts/lib/telemetry/lib/telemetry-config.js": 1,
       "scripts/lib/telemetry/lib/user-config.js": 1,
       "scripts/lib/telemetry/region/region-cache.js": 1,
-      "scripts/lib/telemetry/skill-completed.js": 1,
-      "scripts/lib/temp-workspace.js": 1,
-      "scripts/lib/typescript-compiler.js": 1,
-      "scripts/lib/windows-folder-acl.js": 1,
-      "scripts/lib/workspace-paths.js": 1
+      "scripts/lib/telemetry/skill-completed.js": 1
     }
   }
 }

@@ -1,5 +1,5 @@
 'use strict';
-// The create ports with stable identities, both with the same call shape as the plain pass-through (lib/creates-passthrough.js),
+// The create ports with stable identities, both with the same call shape as the plain pass-through (host/creates-passthrough.js),
 //   await creates.run({ kind, key, identity, childKeys }, async ({ id, childIds }) => actualSdkResult)
 // so a call site needs no change when the build hands it one of them instead.
 //
@@ -262,7 +262,7 @@ const HOST = Object.freeze({ createPassthroughCreates: null });
  */
 function createCreatesPorts(host) {
   // portsOnUse binds each handed function to the host object; a host that must call one with no receiver hands an arrow over it
-  // (lib/creates-port.js does).
+  // (host/creates-port.js does).
   const take = portsOnUse('createCreatesPorts', host, HOST);
 
   // mode: 'passthrough' — every kind is the plain pass-through (the build without createIdentity and without new feature declarations);

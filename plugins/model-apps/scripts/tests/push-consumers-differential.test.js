@@ -4,8 +4,8 @@
 // compat-push-result-differential.test.js proves what the push-result adapter (engine/compat/push-result.js) answers for each
 // scripted service answer and local fault on the vendored bundle. This file runs the code that READS those answers over the same scenarios
 // (helpers/push-result-scenarios.js): the build's halt for a failed push (host/push-outcome.js), the create port's reading of a
-// push (lib/creates-port.js), the declared reconcile's checked push (engine/contract/declared-reconcile.js pushChecked), the page
-// backend (lib/genpage-sdk.js), and the publish the build and the teardown owe for a deferred default-view enrichment.
+// push (host/creates-port.js), the declared reconcile's checked push (engine/contract/declared-reconcile.js pushChecked), the page
+// backend (host/genpage-sdk.js), and the publish the build and the teardown owe for a deferred default-view enrichment.
 //
 // Each consumer reads the facts: a write that may stand unknown to the workspace is never sent again and is reconciled by reading
 // that artifact back; an adopted or unchanged row is never a create; what a partial push committed is said. Until 2.30.0 the same
@@ -16,12 +16,12 @@ const H = require('./helpers/push-result-bundles.js');
 const S = require('./helpers/push-result-scenarios.js');
 const { RETRY, retryPolicyFor } = require('../host/retry-policy.js');
 const { requireSuccessfulPush, reportPartialPush } = require('../host/push-outcome.js');
-const { interpretPushResult, interpretCompositePush } = require('../lib/creates-port.js');
+const { interpretPushResult, interpretCompositePush } = require('../host/creates-port.js');
 const { pushChecked, createThroughPort } = require('../../engine/contract/declared-reconcile.js');
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
 const { runTeardown } = require('../host/sdk-teardown.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 const test = require('node:test');
 const fs = require('node:fs');
@@ -31,10 +31,10 @@ const { mapLimit } = require('../../engine/support/map-limit.js');
 const { makeRunner } = require('../host/entity-provision.js');
 const { pushFactsOf, writeReceiptWords } = require('../../engine/support/push-facts.js');
 const { markGuardedDeletes: markTypedOutcomes, typedOutcomesOf } = require('../../engine/compat/push-result.js');
-const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
+const { createPassthroughCreates } = require('../host/creates-passthrough.js');
 const { reconcileUnconfirmedPin } = require('../../engine/features/app/app-pin-recovery.js');
-const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
-const { recordPagePending, recordPageVerdict, readPendingCreations } = require('../lib/page-ownership-records.js');
+const { makeGenpageSdk } = require('../host/genpage-sdk.js');
+const { recordPagePending, recordPageVerdict, readPendingCreations } = require('../host/page-ownership-records.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { APP } = require('./helpers/app-membership-sdk.js');
 const PIN = require('./helpers/app-pin-double.js');
@@ -103,7 +103,7 @@ S.both('push-outcome: an existing row adopted after a lost create goes on with o
   assert.deepEqual(direct, decision.warnings);
 });
 
-// --- the create port's reading of a push (lib/creates-port.js) and the declared reconcile's (declared-reconcile.js pushChecked) ---
+// --- the create port's reading of a push (host/creates-port.js) and the declared reconcile's (declared-reconcile.js pushChecked) ---
 
 const NATIVE = { native: true };
 const PLAIN = { native: false };
@@ -226,7 +226,7 @@ S.both('creates-port: deliberate change — a batch item saved and not recorded 
   assert.deepEqual(portReads(rows[1], S.B, NATIVE), { thrown: 'PUSH_SAVED_NOT_RECORDED', evidence: 'saved-not-recorded' });
 });
 
-// --- the page backend (lib/genpage-sdk.js create and update) ------------------------------------------------------------------
+// --- the page backend (host/genpage-sdk.js create and update) ------------------------------------------------------------------
 // The backend settles a page write whose answer it could not use by READING the page, and sends it once more when the read finds
 // it absent or as it was. On the newer SDK, a write the adapter marks never to be sent again is not read for, not sent again and not
 // published: the backend stops with the instruction to reconcile that page.
@@ -306,7 +306,7 @@ for (const c of PAGE_CASES) {
   });
 }
 
-// --- the deferred default-view enrichment's publish (lib/sdk-build.js and engine/teardown/reset-publishes.js) --------------------
+// --- the deferred default-view enrichment's publish (host/sdk-build.js and engine/teardown/reset-publishes.js) --------------------
 // The build (with --publish) and the teardown defer the enrichment's publish and owe the FIRST pending artifact of each table. Here
 // one table's enrichment is the REAL bundle's, over the scripted views; the rest of the build is the simple mock. On the newer SDK a
 // view the record or its receipt cannot vouch for withholds the WHOLE table's publish — in this attempt, in the next one (the same
@@ -398,7 +398,7 @@ for (const c of ENRICH_CASES) {
   });
 }
 
-// The hold outlives the invocation (lib/default-view-holds.js): a NEW build of the same workspace — a new barrier, as a new CLI run
+// The hold outlives the invocation (host/default-view-holds.js): a NEW build of the same workspace — a new barrier, as a new CLI run
 // has — loads it, so the held table is neither enriched nor published again. Today's bundle holds nothing, so it records nothing.
 S.both('build enrichment: deliberate change — a held table stays held for the next invocation of the same workspace', async (bundle) => {
   const workspaceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dv-hold-'));

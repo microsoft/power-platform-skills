@@ -2,7 +2,7 @@
 /**
  * The fragments file of an explicit managed download (download-model-app.js --include-managed --managed-manifest <store>).
  *
- * The managed restore (lib/declared-form-io.js restoreManagedForms, lib/declared-bpf-io.js restoreManagedBpfs) proves a
+ * The managed restore (host/declared-form-io.js restoreManagedForms, host/declared-bpf-io.js restoreManagedBpfs) proves a
  * declared form or process flow against the environment and then has to leave some of them out of app-spec.json: the
  * declaration is proved, but it names something the download could not bring with it (the script library a form handler
  * calls, the persona a flow's securityRoles name), and a spec that names what it does not declare does not validate. Before
@@ -30,7 +30,7 @@
  * replaces, renames over, removes or links anything here. It only ever CREATES a file, once per download, under a name it has
  * never used, with an exclusive create (open `wx`: O_CREAT|O_EXCL, CREATE_NEW on Windows), which the file system itself refuses
  * when a file or folder already has that name. A name that holds anything (a link too, which Windows would otherwise follow when
- * its target is missing; see scripts/lib/exclusive-file.js) is left exactly as it is and another name is tried. With nothing due nothing is
+ * its target is missing; see scripts/host/exclusive-file.js) is left exactly as it is and another name is tried. With nothing due nothing is
  * written and nothing is removed.
  *   - Files from earlier downloads stay; each is the record of the download that wrote it, and the result and the WARNING name
  *     the one this download wrote. Deleting them is the maker's choice.
@@ -39,7 +39,7 @@
  *     was there as it was.
  */
 // I/O is the host's, through ports (createManagedFragments): the folder check and the path math (`files.safeDir`,
-// `files.joinResolved`, `files.join`), the exclusive create (`files.createNew`, whose Node half is scripts/lib/exclusive-file.js), the time a name
+// `files.joinResolved`, `files.join`), the exclusive create (`files.createNew`, whose Node half is scripts/host/exclusive-file.js), the time a name
 // is stamped with (`clock.now`) and its random part (`entropy.bytes`). What is decided — the text, the name, the attempts, every
 // refusal and its words — is here, so it runs the same with no Node built-in.
 const { takePorts } = require('../support/required-ports.js');

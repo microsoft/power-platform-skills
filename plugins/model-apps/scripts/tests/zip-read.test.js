@@ -1,5 +1,5 @@
 'use strict';
-// lib/zip-read.js: the strict reader of one entry of a ZIP archive that `--verify` uses on a translation export.
+// host/zip-read.js: the strict reader of one entry of a ZIP archive that `--verify` uses on a translation export.
 //
 // The export is read by a program that decides, from what it reads, whether a form's captions are right. A reader that guesses — takes the data's
 // place from a header that disagrees with another, inflates past the size the archive declares, skips a checksum, reads a payload that is longer
@@ -9,7 +9,7 @@
 // helpers/translation-export.js); the others each break one rule.
 const test = require('node:test');
 const assert = require('node:assert');
-const { readZipEntry, ZipReadError } = require('../lib/zip-read.js');
+const { readZipEntry, ZipReadError } = require('../host/zip-read.js');
 const { zipOf, exportZip, crc32 } = require('./helpers/translation-export.js');
 
 const XML = '<?xml version="1.0"?><Workbook>caf\u00e9 \u2014 Pesta\u00f1a Uno</Workbook>';

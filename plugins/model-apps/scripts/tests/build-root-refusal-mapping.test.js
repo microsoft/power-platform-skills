@@ -6,7 +6,7 @@
 // every exit a transport failure leaves it by, as the SDK's typed `GATE_SCOPE_REFUSED` with the marker; any other non-SDK
 // rejection is still worded as a ConnectionError of status 0 with the rejection as its `cause`. These tests pin, with the real
 // bundle, (1) how many times the SDK sends a refused call (2) what the build's retry rule (host/retry-policy.js,
-// build-model-app.js isTransientHalt) and the configuration classifier (lib/configuration-artifacts.js classifyFailure) decide
+// build-model-app.js isTransientHalt) and the configuration classifier (host/configuration-artifacts.js classifyFailure) decide
 // on the error the caller receives (3) the words a maker sees.
 //
 // A refused write is classed `nothing` ONLY when its marker proves that its scope had handed off no mutation — so no earlier
@@ -17,13 +17,13 @@
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const bundle = require('../lib/sdk-bundle.js');
+const bundle = require('../host/sdk-bundle.js');
 const { callEntryOf } = require('../../engine/context/scope-lineage.js');
 const { retryPolicyFor, RETRY } = require('../host/retry-policy.js');
 const { BuildHalt } = require('../../engine/transport/halt.js');
 const { isTransientHalt } = require('../build-model-app.js');
 const { makeRunner } = require('../host/entity-provision.js');
-const { classifyFailure } = require('../lib/configuration-artifacts.js');
+const { classifyFailure } = require('../host/configuration-artifacts.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { evidencedBuildRoot, serve } = require('./helpers/write-root-probe.js');
 
@@ -479,8 +479,8 @@ test('a teardown\'s client still words a refusal of its closed scope as a lost a
   const { createTeardownRoot } = require('../../engine/gates/write-root.js');
   const { evidencedEngineHttp } = require('../host/node-transport.js');
   const { transportOver } = require('./helpers/write-root-probe.js');
-  const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+  const { createPublicationBarrier } = require('../host/publication-barrier.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
   const server = await serve(() => ({ status: 200, body: { value: [] } }));
   const { port, evidence } = evidencedEngineHttp(server.origin, { identity: () => null, read: () => ({ token: null }) });
   const root = createTeardownRoot({ transport: transportOver(server.origin, port), evidence, source: { audience: 'dataverse', getToken: () => TOKEN }, barrier: createPublicationBarrier() });

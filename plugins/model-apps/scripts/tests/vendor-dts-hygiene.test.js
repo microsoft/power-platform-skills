@@ -7,7 +7,7 @@ const assert = require('node:assert');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
 const { stripComments, dtsProblems, exportedNames } = require('../_vendor-build/dts-hygiene.js');
 
 const VENDOR = path.resolve(__dirname, '..', 'vendor');

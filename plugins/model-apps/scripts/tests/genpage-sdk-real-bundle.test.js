@@ -1,18 +1,18 @@
 'use strict';
-// lib/genpage-sdk.js against the REAL vendored SDK bundle (not a stand-in), over a stateful fake of the Dataverse tables behind a page
+// host/genpage-sdk.js against the REAL vendored SDK bundle (not a stand-in), over a stateful fake of the Dataverse tables behind a page
 // (helpers/fake-genpage-server.js — a port of the fake the SDK's own tests drive). What these prove that the logic tests cannot: the
 // SDK itself accepts what the backend sends, the rows it writes are the ones a page is made of, an untouched push writes nothing, an
 // update writes only the rows that changed, a page that does not compile writes nothing, and a lost response on the one atomic
 // change set leaves exactly the two states the backend's settling logic assumes — landed, or nothing.
-// This file checks where lib/temp-workspace.js makes a workspace, so it works in a temp folder of its own (helpers/own-temp-folder.js): in the
+// This file checks where host/temp-workspace.js makes a workspace, so it works in a temp folder of its own (helpers/own-temp-folder.js): in the
 // suite's shared one, other test processes make and remove the plugin's workspace folder. Required first, so every path below is inside it.
 require('./helpers/own-temp-folder.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { makeGenpageSdk, pageFolderFiles, contentFingerprint } = require('../lib/genpage-sdk.js');
-const { workspaceParent } = require('../lib/temp-workspace.js');
+const { makeGenpageSdk, pageFolderFiles, contentFingerprint } = require('../host/genpage-sdk.js');
+const { workspaceParent } = require('../host/temp-workspace.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE: accountTable } = require('./helpers/fake-genpage-server.js');
 const { sha256 } = require('../../engine/support/hash.js');
 
@@ -26,7 +26,7 @@ function makeServer() {
   return server;
 }
 
-// A backend on the default path — the real bundle through lib/maker-sdk.js, on a throwaway workspace folder — whose folders are
+// A backend on the default path — the real bundle through host/maker-sdk.js, on a throwaway workspace folder — whose folders are
 // recorded, so a test can prove they exist while it works and are gone after dispose().
 function harness(server, deps = {}) {
   const made = [];
@@ -414,7 +414,7 @@ test('REAL BUNDLE: a page made the way the maker lays it out is read as one — 
 // A caller turns the bytes of its file into text once (sourceText) and checks, hashes and sends that text. The backend used to normalize it again, so a
 // file that started with two byte order marks was sent with neither, and what the build recorded as deployed was not what the SDK stored.
 test('REAL BUNDLE: text that starts with a byte order mark is stored with it — create and update — because the one normalization already ran on the bytes', async () => {
-  const { sourceText } = require('../lib/genpage-sdk.js');
+  const { sourceText } = require('../host/genpage-sdk.js');
   const server = makeServer();
   await withBackend(server, async (genpage) => {
     const canonical = sourceText(Buffer.from(`\uFEFF\uFEFF${SOURCE}`, 'utf8'));
@@ -439,7 +439,7 @@ test('REAL BUNDLE: dispose() removes the throwaway workspace the SDK worked in �
   assert.strictEqual(made.length, 1);
   assert.ok(fs.existsSync(made[0]), 'the workspace exists while the backend works');
   assert.ok(path.basename(made[0]).startsWith('genpage-'));
-  assert.strictEqual(path.dirname(made[0]), workspaceParent(), 'in the plugin\u2019s own folder of the temp directory (lib/temp-workspace.js), never the app folder');
+  assert.strictEqual(path.dirname(made[0]), workspaceParent(), 'in the plugin\u2019s own folder of the temp directory (host/temp-workspace.js), never the app folder');
   genpage.dispose();
   assert.ok(!fs.existsSync(made[0]));
   genpage.dispose();
@@ -455,7 +455,7 @@ test('REAL BUNDLE: the backend never touches the app folder: nothing is written 
 // ── What a failed send proves, and what a read proves ───────────────────────────────────────────────────────────────────────────
 // A workspace storage the test can fill up or stop: what the SDK's disk does. `control.full` is how many of the next writes fail with ENOSPC
 // (Infinity: all of them); `control.hold(method)` returns a promise to await first, to stop a call part-way.
-const { createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+const { createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
 function flakyStorage(dir, control) {
   const inner = createNodeWorkspaceStorage(dir);
   const storage = {};

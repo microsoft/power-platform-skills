@@ -1,6 +1,6 @@
 'use strict';
 // Writing a web resource the build owns, and keeping one whose write was not confirmed. Shared by the web resources,
-// app icon and page manifest writes. Moved from lib/sdk-build.js unchanged.
+// app icon and page manifest writes. Moved from host/sdk-build.js unchanged.
 
 const { odataLit } = require('../../contract/odata.js');
 const { RETRY, retryPolicyFor, refusal, serviceFailure } = require('../../transport/retry-policy.js');
@@ -15,7 +15,7 @@ const { COMPONENT_TYPE } = require('../../contract/solution-component-types.js')
 //     but publishing it failed, so whether its published content is what was sent is unconfirmed (<the failure>). …", cause: <the failure, not enumerable> }
 // The row is therefore never created again (a second create of the name is refused), and its content may be what was written, the old content, or
 // none. What the build does about it is the same at every site that writes one (the spec's web resources, the generated app icon, the page manifest):
-// it records the row — in the run's result, and in the workspace (lib/web-resource-records.js), so that the run that follows writes its content again
+// it records the row — in the run's result, and in the workspace (host/web-resource-records.js), so that the run that follows writes its content again
 // by id instead of reusing it untouched (the page manifest: unless its published copy already holds what that run would write, which it keeps) — adds it
 // to the solution as the success path does, and stops with what a run again does.
 const isUnconfirmedWrite = (e) => Boolean(e) && e.code === 'WEB_RESOURCE_UNVERIFIED' && typeof e.id === 'string' && e.id.length > 0;

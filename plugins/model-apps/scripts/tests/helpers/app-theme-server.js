@@ -23,7 +23,7 @@
 //                    identity rests on (Active), or none / an inactive one (`keys` option).
 //   solution         a record joins the solution only through the MSCRM.SolutionUniqueName header (an SDK made with
 //                    `solutionHeader: true`) or AddSolutionComponent. The default SDK is header-less, as the build's is.
-// The SDK is made over the strict theme read policy (lib/app-theme-reads.js), as maker-sdk.js makes it with themeReads.
+// The SDK is made over the strict theme read policy (host/app-theme-reads.js), as maker-sdk.js makes it with themeReads.
 // The one-row-per-layer rule is the appsetting alternate key (see `keys`):
 // https://learn.microsoft.com/power-apps/developer/data-platform/define-alternate-keys-entity
 // https://learn.microsoft.com/en-us/power-apps/maker/model-driven-apps/modern-theme-overrides
@@ -34,8 +34,8 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { appPinServer } = require('./app-pin-server.js');
 const { APP } = require('./app-membership-sdk.js');
-const { SdkError, createMakerSdk, createNodeWorkspaceStorage } = require('../../lib/sdk-bundle.js');
-const { guardAppThemeReads, markThemeReadGuarded } = require('../../lib/app-theme-reads.js');
+const { SdkError, createMakerSdk, createNodeWorkspaceStorage } = require('../../host/sdk-bundle.js');
+const { guardAppThemeReads, markThemeReadGuarded } = require('../../host/app-theme-reads.js');
 
 const THEME_DEF = '11111111-0000-4000-8000-00000000aaaa';
 const HEADER_DEF = '11111111-0000-4000-8000-00000000bbbb';
@@ -61,7 +61,7 @@ const header = (options, name) => {
 //   solutionHeader    make the SDK with solutionUniqueName (it then sends the solution header and adds members itself)
 //   keys              'active' (default) | 'absent' | 'inactive' — the appsetting key the metadata read answers
 //   images            names of image (SVG) web resources to seed, e.g. a header logo
-//   engine            also answer the entity-set lookups the build engine (lib/sdk-build.js) makes for the tables it
+//   engine            also answer the entity-set lookups the build engine (host/sdk-build.js) makes for the tables it
 //                     touches, e.g. GET /EntityDefinitions(LogicalName='appmodule') -> { "EntitySetName": "appmodules" },
 //                     so a whole runSdkBuild can run over this server
 function appThemeServer(t, { environmentTheme, row, pin = {}, solutionHeader = false, keys = 'active', images = [], engine = false } = {}) {

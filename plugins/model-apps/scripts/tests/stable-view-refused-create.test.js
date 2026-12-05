@@ -138,7 +138,7 @@ describe('a refused declared view create', { concurrency: 3 }, () => {
   // The maker SDK's local discard of view `id`'s copy (deleteArtifact), which removes nothing on the service: a step the stops name.
   async function discardCopy(folder, orgOf, id) {
     const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-    const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
+    const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
     const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(folder.workspaceDir), instanceUrl: org.ENVIRONMENT,
       httpClient: createAzHttpClient(org.ENVIRONMENT, { getToken: () => 'x'.repeat(40), request: (req) => orgOf.request(req), sleep: async () => {} }), languageCode: 1033 });
     await sdk.deleteArtifact('view', id);
@@ -349,7 +349,7 @@ describe('a refused declared view create', { concurrency: 3 }, () => {
   // The store must have counted a not-started answer on the apply's own window: an attempt it proves unsent because nothing of it was
   // counted at all (no send observed) is no refusal, whatever the reconciler's 429 said, so the stop is never the definite line.
   test('a rate-limited view create whose window counted no not-started answer is never stopped with the definite line', () => {
-    const { refusedStop } = require('../lib/stable-view-refusal.js');
+    const { refusedStop } = require('../host/stable-view-refusal.js');
     const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'refused-stop-'));
     const id = '11111111-2222-3333-4444-555555555555';
     const stopWith = (notStarted) => {

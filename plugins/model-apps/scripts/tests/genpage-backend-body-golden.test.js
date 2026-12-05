@@ -1,5 +1,5 @@
 'use strict'; // @test area=genpage layer=root kind=pin
-// A golden of every request the page backend (lib/genpage-sdk.js) sends for page sources of every byte shape it can be handed — text that is
+// A golden of every request the page backend (host/genpage-sdk.js) sends for page sources of every byte shape it can be handed — text that is
 // latin1 only, UTF-8 beyond latin1, bytes that are not UTF-8 (a lone continuation byte, an overlong form, a sequence cut at the end, an encoded
 // surrogate), NUL bytes, a BOM, CRLF and LF lines, an empty source, a null one and a 200,000-byte one — recorded from the backend before it
 // moved into the engine (fixtures/genpage-backend-bodies.json; the cases are helpers/genpage-body-cases.js). Each request is kept as its
@@ -11,7 +11,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
+const { makeGenpageSdk } = require('../host/genpage-sdk.js');
 const { CASES, runAll } = require('./helpers/genpage-body-cases.js');
 
 const FIXTURE = path.join(__dirname, 'fixtures', 'genpage-backend-bodies.json');

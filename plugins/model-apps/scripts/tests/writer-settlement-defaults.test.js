@@ -1,8 +1,8 @@
 'use strict'; // @test area=build layer=root kind=transition
 // The managed settlements the writer's feature parts use — the declared form's reconcile, the declared rule's and process flow's
 // settlements, the declared dashboard's publication, recovery and reconcile, the run's managed table publisher and the stable
-// creates — are each made over the one managed feature contract a process keeps (lib/managed-feature-contract.js), with the one
-// workflow effect context (lib/workflow-effect-context.js). Pinned here: a process makes each of those two ONCE, when the writer
+// creates — are each made over the one managed feature contract a process keeps (host/managed-feature-contract.js), with the one
+// workflow effect context (host/workflow-effect-context.js). Pinned here: a process makes each of those two ONCE, when the writer
 // loads; the settlements the parts required at their top are made then too, before any request; the ones they required where they
 // first used them are not made by loading the writer (a build that never settles a declared rule loads no rule settlement).
 
@@ -14,6 +14,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const fs = require('node:fs');
+
+// A library binding that moved, unchanged, to scripts/host/ is read there.
+const libOrHost = (file) => (fs.existsSync(path.join(__dirname, '..', 'lib', `${file}.js`)) ? `../lib/${file}.js` : `../host/${file}.js`);
 
 const ROOT = path.resolve(__dirname, '..', '..');
 
@@ -28,6 +32,8 @@ function inFreshProcess(body) {
     const effect = W.createWorkflowEffectContext;
     W.createWorkflowEffectContext = (...a) => { made.effectContext += 1; return effect(...a); };
     const loaded = () => Object.keys(require.cache).map((p) => p.replace(/\\\\/g, '/').replace(/^.*?\\/model-apps\\//, ''));
+    // A settlement module is in scripts/lib/ until the fold moves it beside the build in scripts/host/.
+    const modulePath = (m) => (require('node:fs').existsSync('./scripts/lib/' + m + '.js') ? 'scripts/lib/' : 'scripts/host/') + m + '.js';
     (async () => { ${body} })().then((out) => process.stdout.write(JSON.stringify(out)), (e) => { process.stderr.write(String(e && e.stack)); process.exit(1); });
   `;
   const r = spawnSync(process.execPath, ['-e', source], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' } });
@@ -40,9 +46,9 @@ const LAZY = ['rule-settlement', 'bpf-settlement', 'workflow-drive', 'managed-sc
 
 test('loading the writer makes one contract and one effect context, and the settlements the parts required at their top', () => {
   const out = inFreshProcess(`
-    require('./scripts/lib/sdk-build.js');
+    require('./scripts/host/sdk-build.js');
     const names = loaded();
-    const at = (m) => names.indexOf('scripts/lib/' + m + '.js');
+    const at = (m) => names.indexOf(modulePath(m));
     return { made, eager: ${JSON.stringify(EAGER)}.map((m) => at(m) >= 0), lazy: ${JSON.stringify(LAZY)}.map((m) => at(m) >= 0) };
   `);
   assert.deepEqual(out.made, { contract: 1, effectContext: 1 });
@@ -52,8 +58,8 @@ test('loading the writer makes one contract and one effect context, and the sett
 
 test('both entries keep the process\'s one contract and one effect context: loading every settlement makes no other', () => {
   const out = inFreshProcess(`
-    const sdkBuild = require('./scripts/lib/sdk-build.js');
-    for (const m of ${JSON.stringify(LAZY)}) require('./scripts/lib/' + m + '.js');
+    const sdkBuild = require('./scripts/host/sdk-build.js');
+    for (const m of ${JSON.stringify(LAZY)}) require('./' + modulePath(m));
     sdkBuild.createEngineEntry();
     return { made };
   `);
@@ -65,7 +71,7 @@ test('both entries keep the process\'s one contract and one effect context: load
 // composition makes its own. The process's library instances stay one each, beside them.
 test('a run host without the library bindings makes one contract and one effect context of its own, at its first settlement', () => {
   const out = inFreshProcess(`
-    require('./scripts/lib/sdk-build.js');
+    require('./scripts/host/sdk-build.js');
     const { createMemoryWriterPorts } = require('./scripts/tests/helpers/memory-writer-ports.js');
     const counts = [];
     const note = () => counts.push({ ...made });
@@ -112,11 +118,11 @@ const TAKEN_AT_LOAD = new Set(['reconcileDeclaredForm', ...Object.keys(SUPPLIED.
 
 test('each settlement the Node composition hands is the library binding\'s export as the old part took it: at load, or when called', () => {
   const { WRITER_DEFAULTS } = require('../../engine/ports/writer.js');
-  const { nodeWriterDefaults } = require('../lib/sdk-build.js');
+  const { nodeWriterDefaults } = require('../host/sdk-build.js');
   for (const [group, methods] of Object.entries(SUPPLIED)) {
     assert.deepEqual(Object.keys(methods), [...WRITER_DEFAULTS[group]], group);
     for (const [method, file] of Object.entries(methods)) {
-      const binding = require(`../lib/${file}.js`);
+      const binding = require(libOrHost(file));
       const real = binding[method];
       if (TAKEN_AT_LOAD.has(method)) {
         binding[method] = () => 'replaced';
@@ -156,10 +162,10 @@ const FORWARDERS = [
 ];
 
 test('every other forwarder of the Node composition passes every argument on, as many as it was given', () => {
-  const { nodeWriterDefaults, nodeWriterPorts } = require('../lib/sdk-build.js');
+  const { nodeWriterDefaults, nodeWriterPorts } = require('../host/sdk-build.js');
   const of = { defaults: nodeWriterDefaults, ports: nodeWriterPorts() };
   for (const [where, at, file, name] of FORWARDERS) {
-    const binding = require(`../lib/${file}.js`);
+    const binding = require(libOrHost(file));
     const real = binding[name];
     const seen = [];
     binding[name] = function recorder(...args) { seen.push({ self: this, args }); return 'answered'; };
@@ -185,10 +191,10 @@ test('every other forwarder of the Node composition passes every argument on, as
 
 test('calling a settlement first loads its binding then, over the process\'s one contract', () => {
   const out = inFreshProcess(`
-    const { nodeWriterDefaults } = require('./scripts/lib/sdk-build.js');
-    const at = (m) => loaded().includes('scripts/lib/' + m + '.js');
+    const { nodeWriterDefaults } = require('./scripts/host/sdk-build.js');
+    const at = (m) => loaded().includes(modulePath(m));
     const before = ['rule-settlement', 'bpf-settlement', 'managed-scope-publisher'].map(at);
-    const rule = require('./scripts/lib/rule-settlement.js');
+    const rule = require('./' + modulePath('rule-settlement'));
     const real = rule.settleDeclaredRule;
     rule.settleDeclaredRule = () => 'answered';
     const answered = nodeWriterDefaults.workflowSettlement.settleDeclaredRule({});
@@ -204,7 +210,7 @@ test('calling a settlement first loads its binding then, over the process\'s one
 test('a composition that does not hand a settlement builds what does not use it, and refuses at the entry, before any request, what will', async () => {
   const { entriesOver } = require('../../engine/build/entry-pair.js');
   const { runSdkBuild: body } = require('../../engine/build/writer/entry.js');
-  const { nodeWriterPorts, nodeWriterDefaults } = require('../lib/sdk-build.js');
+  const { nodeWriterPorts, nodeWriterDefaults } = require('../host/sdk-build.js');
   const { PHASES } = require('../../engine/support/stages.js');
   const { RETRY, retryPolicyFor } = require('../../engine/transport/retry-policy.js');
   const base = {
@@ -259,7 +265,7 @@ test('a composition that does not hand a settlement builds what does not use it,
 test('the entry and the phases read the declarations through one view: a family that answers nothing at the check is built as nothing', async () => {
   const { entriesOver } = require('../../engine/build/entry-pair.js');
   const { runSdkBuild: body } = require('../../engine/build/writer/entry.js');
-  const { nodeWriterPorts, nodeWriterDefaults } = require('../lib/sdk-build.js');
+  const { nodeWriterPorts, nodeWriterDefaults } = require('../host/sdk-build.js');
   const { AS, SPEC, chain, engineBuild } = require('./helpers/workflow-reclaim-cut.js');
   const { workflowSettlement: _, ...without } = nodeWriterDefaults;
   const entry = () => entriesOver(body, { portsOf: nodeWriterPorts, defaults: Object.freeze(without) }).createEngineEntry();
@@ -277,7 +283,7 @@ test('the stable creates\' refusal of a createIdentity is the making\'s own: a m
   const Module = require('node:module');
   const { entriesOver } = require('../../engine/build/entry-pair.js');
   const { runSdkBuild: body } = require('../../engine/build/writer/entry.js');
-  const { nodeWriterPorts, nodeWriterDefaults } = require('../lib/sdk-build.js');
+  const { nodeWriterPorts, nodeWriterDefaults } = require('../host/sdk-build.js');
   const { PHASES } = require('../../engine/support/stages.js');
   const spec = Object.freeze({
     schemaVersion: 2, minimumPluginVersion: '2.21.0', createIdentity: 'stable-v1', solution: { uniqueName: 'contoso', publisherPrefix: 'contoso' }, app: { name: 'Defaults Probe' },
@@ -324,7 +330,7 @@ test('the stable creates\' refusal of a createIdentity is the making\'s own: a m
 test('an apply needs the view recovery, the configuration runtime and the protected hookup only where their parts will call them', async () => {
   const { entriesOver } = require('../../engine/build/entry-pair.js');
   const { runSdkBuild: body } = require('../../engine/build/writer/entry.js');
-  const { nodeWriterPorts, nodeWriterDefaults } = require('../lib/sdk-build.js');
+  const { nodeWriterPorts, nodeWriterDefaults } = require('../host/sdk-build.js');
   const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
   const base = {
     schemaVersion: 2, minimumPluginVersion: '2.21.0', solution: { uniqueName: 'contoso', publisherPrefix: 'contoso' }, app: { name: 'Defaults Probe' },

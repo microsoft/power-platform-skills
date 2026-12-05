@@ -25,7 +25,7 @@
 // taken is called later. The first gate makes the kit and the effect context, once; the first call of any settlement member makes
 // them, if no gate did, and the contract, once; every member after that is a function of those same instances. A build that settles
 // nothing and screens nothing makes none.
-// The Node host does not use this: it hands the library bindings' single process-wide instances (scripts/lib/sdk-build.js
+// The Node host does not use this: it hands the library bindings' single process-wide instances (scripts/host/sdk-build.js
 // nodeWriterDefaults), so a test's replacement of a library export is still reached there.
 
 // Each factory is reached through its module object when the instances are made, not taken at load, so a proof can stand a recorder
@@ -46,7 +46,7 @@ const { PORT_MISSING, takePorts } = require('../support/required-ports.js');
 const { createCancelController } = require('../ports/cancel.js');
 const { NO_AMBIENT_SLOT } = require('../context/run-scope-gates.js');
 
-// The effect kit reads a request's path against a fixed base, as the Node host's kit does (scripts/lib/workflow-effect-context.js
+// The effect kit reads a request's path against a fixed base, as the Node host's kit does (scripts/host/workflow-effect-context.js
 // pathnameOf): a relative path and an absolute one of the same row read alike, and only the path is ever compared.
 const PATH_BASE = 'https://contoso.crm.dynamics.com';
 
@@ -79,7 +79,7 @@ function createRunSettlements(host) {
     if (made) return made;
     const contract = contractModule.createManagedFeatureContract({
       // The one refusing slot for every observer (the contract asks once per createAttemptSendObserver), as the Node host hands
-      // (lib/managed-feature-contract.js receiptStore).
+      // (host/managed-feature-contract.js receiptStore).
       receiptStore: () => NO_AMBIENT_SLOT,
       defaultTransport() { throw Object.assign(new Error('a run host hands every send observer its own transport'), { code: PORT_MISSING }); },
       // The clock port's sleep as the port declares it (engine/ports/clock.js: `sleep(ms, { cancel })`). Nothing cancels a settle
@@ -101,7 +101,7 @@ function createRunSettlements(host) {
     });
     const { kit, workflowEffectContext } = effectsOf();
     const workflowEffect = { withWorkflowEffectView: effectContext.withWorkflowEffectView, requestBodySha256: kit.requestBodySha256 };
-    // ONE drive for both settlements, as the Node host shares its one driver (lib/rule-settlement.js, lib/bpf-settlement.js).
+    // ONE drive for both settlements, as the Node host shares its one driver (host/rule-settlement.js, host/bpf-settlement.js).
     const drive = driveModule.createWorkflowDrive({ contract, workflowEffect, url });
     made = Object.freeze({
       contract,

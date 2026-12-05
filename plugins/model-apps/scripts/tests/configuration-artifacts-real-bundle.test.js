@@ -1,6 +1,6 @@
 'use strict';
 
-// lib/configuration-artifacts.js against the REAL maker-SDK bundle (lib/maker-sdk.js) and a strict
+// host/configuration-artifacts.js against the REAL maker-SDK bundle (host/maker-sdk.js) and a strict
 // in-memory org (tests/helpers/fake-config-org.js) that answers every request the SDK sends and
 // records it. These tests pin the wire: what each plan decision actually sends, that an unchanged
 // spec sends nothing, and that refusals happen before the first write.
@@ -9,13 +9,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
 const { createStableCreatePort, readFromOrg } = require('./helpers/stable-create-port.js');
-const { configurationSendOnce, withConfigurationWrite, withConfigurationWriteView, configurationWriteFacets, inConfigurationWrite } = require('../lib/configuration-transport.js');
-const { createConfigurationRuntime } = require('../lib/configuration-build.js');
-const { attachConfigurationCreateBridge } = require('../lib/configuration-create-writer.js');
-const C = require('../lib/configuration-artifacts.js');
+const { configurationSendOnce, withConfigurationWrite, withConfigurationWriteView, configurationWriteFacets, inConfigurationWrite } = require('../host/configuration-transport.js');
+const { createConfigurationRuntime } = require('../host/configuration-build.js');
+const { attachConfigurationCreateBridge } = require('../host/configuration-create-writer.js');
+const C = require('../host/configuration-artifacts.js');
 
 const SP = '/providers/Microsoft.PowerApps/apis/shared_sharepointonline';
 const SQL = '/providers/Microsoft.PowerApps/apis/shared_sql';
@@ -60,7 +60,7 @@ async function harness({ lose, unversioned, retrying = false, port = {}, ...orgO
   return { org, sdk, httpClient, creates, run };
 }
 
-// The build's create bridge (lib/configuration-create-writer.js), as build-model-app.js makeSdk attaches it, with a durable
+// The build's create bridge (host/configuration-create-writer.js), as build-model-app.js makeSdk attaches it, with a durable
 // workspace of its own for the receipts: what a configuration runtime with no accepted create port writes new rows through.
 function bridged(h) {
   attachConfigurationCreateBridge(h.sdk, { httpClient: h.httpClient, apiUrl: (p) => h.sdk.dataverse.apiUrl(p), sleep: async () => {} });
@@ -1118,7 +1118,7 @@ test('build runtime: the build\'s create port is used for configuration only whe
 });
 
 test('build runtime: with no port, or the build\'s plain pass-through, every kind is created through the default create writer at derived ids, and a rerun writes nothing', async () => {
-  const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
+  const { createPassthroughCreates } = require('../host/creates-passthrough.js');
   for (const creates of [undefined, createPassthroughCreates()]) {
     const label = creates ? 'pass-through' : 'no port';
     const h = await harness();

@@ -19,7 +19,8 @@ const path = require('node:path');
 
 const PLUGIN = path.resolve(__dirname, '..', '..', '..');
 const ENTRY = path.join(PLUGIN, 'scripts', 'configuration-recovery.js');
-const lib = (name) => require(path.join(PLUGIN, 'scripts', 'lib', `${name}.js`));
+// A library module that moved, unchanged, to scripts/host/ is read there.
+const lib = (name) => require(fs.existsSync(path.join(PLUGIN, 'scripts', 'lib', `${name}.js`)) ? path.join(PLUGIN, 'scripts', 'lib', `${name}.js`) : path.join(PLUGIN, 'scripts', 'host', `${name}.js`));
 const host = (name) => require(path.join(PLUGIN, 'scripts', 'host', `${name}.js`));
 
 async function main() {

@@ -1,9 +1,9 @@
 'use strict'; // @test area=build layer=root kind=transition
 // Verify of a spec that declares an app theme, through the real command line (verify-model-app.js main -> verifyDeployment ->
-// lib/verify-spec.js verifySpec) and through verifySpec over the entry's own reader (readerFor with isolatedReaderFor, as
+// host/verify-spec.js verifySpec) and through verifySpec over the entry's own reader (readerFor with isolatedReaderFor, as
 // verifyDeployment wires them), over the stateful fake organisation. The theme check is the only one that reads under the strict
 // theme read policy: readerFor's appTheme makes a throwaway SDK with that policy and runs verifyAppTheme through
-// lib/app-theme-reads.js ambientThemeRunFor, whose reads are sent through a theme read view of that SDK, so each request carries
+// host/app-theme-reads.js ambientThemeRunFor, whose reads are sent through a theme read view of that SDK, so each request carries
 // the operation's theme read scope. An in-process probe (helpers/reach-store-probe.js) counts the requests that carried it, so
 // each case also proves the read really went through it — and the control, a spec with no theme, that nothing does.
 //
@@ -31,9 +31,9 @@ const { seedAppTheme, THEME_IDS, THEME_DEFINITIONS_READ } = require('./helpers/a
 const { runEntry, TOKEN } = require('./helpers/reach-cli.js');
 const { seededNames, named } = require('./helpers/reach-ids.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
-const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
-const { verifySpec } = require('../lib/verify-spec.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
+const { makeGenpageSdk } = require('../host/genpage-sdk.js');
+const { verifySpec } = require('../host/verify-spec.js');
 const { readerFor, isolatedReaderFor } = require('../verify-model-app.js');
 
 after(() => probe.restore());
@@ -270,7 +270,7 @@ describe('verifySpec over the entry\'s reader with an app theme', () => {
   }
 
   test('a reader handed its own theme run checks the theme with that run, never the SDK\'s ambient one; handed none, the theme is not proven', async (t) => {
-    const owner = require('../lib/app-theme-reads.js');
+    const owner = require('../host/app-theme-reads.js');
     const real = owner.ambientThemeRunFor;
     let ambient = 0;
     t.mock.method(owner, 'ambientThemeRunFor', () => { ambient += 1; throw new Error('the ambient theme run was looked up'); });

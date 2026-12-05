@@ -1,14 +1,14 @@
 'use strict'; // @test area=build layer=root kind=behaviour
 // A declared view's and chart's stable create (createIdentity: "stable-v1") built through the engine entry on the assembled root:
-// the build body (lib/sdk-build.js) is sealed by the root's own sealer, so what it is handed beside the operations is what the
+// the build body (host/sdk-build.js) is sealed by the root's own sealer, so what it is handed beside the operations is what the
 // root carries for that lease. Its creation port is the lease's (the managed port's `creates`, engine/build/create-port.js), so each
 // create is made once through that lease's `runCreate`, pinned on the write root's barrier and pushed through the create's own
 // child, never through the build's own SDK; a build the root hands no creation port is refused at plan (creation-port-incomplete).
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createEngineEntry, openBuildBindingGroups } = require('../lib/sdk-build.js');
-const { runManagedFeature } = require('../lib/managed-feature-contract.js');
+const { createEngineEntry, openBuildBindingGroups } = require('../host/sdk-build.js');
+const { runManagedFeature } = require('../host/managed-feature-contract.js');
 const { secureBuildRoot, ORG, countingSeal } = require('./helpers/secure-build-root.js');
 const { TERMINAL } = require('./helpers/build-root-witness.js');
 const { D_KIT } = require('./helpers/gate-pairs-dispatch.js');

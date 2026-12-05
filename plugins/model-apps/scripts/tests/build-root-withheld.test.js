@@ -8,7 +8,7 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { witness, failure, reachable } = require('./helpers/build-root-witness.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const D = require('./helpers/gate-pairs-dispatch.js');
 
 const bagOf = (w) => w.counts.sealed[w.counts.sealed.length - 1].ops;

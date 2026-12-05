@@ -12,7 +12,7 @@ const { loadCli } = require('./cli-harness.js');
 const { engineAnswer, engineBody } = require('./engine-answer.js');
 const { sha256 } = require('../../../engine/support/hash.js');
 const realEntityProvision = require('../../host/entity-provision.js');
-const realSdkBuild = require('../../lib/sdk-build.js');
+const realSdkBuild = require('../../host/sdk-build.js');
 const realBaseline = require('../../host/deployed-baseline.js');
 
 const SCRIPTS = path.join(__dirname, '..', '..');
@@ -57,7 +57,7 @@ function command(folder, { argv = [], apply = true, auth, language, makeSdk, ope
   const calls = [];
   const note = (what) => { calls.push(what); return held(); };
   const sdk = { initWorkspace: async () => {}, queryRecords: async () => [] };
-  // On the engine route the SDK is made by the engine host's bases part (host/build-root-bases.js), not by the command's './lib/maker-sdk.js':
+  // On the engine route the SDK is made by the engine host's bases part (host/build-root-bases.js), not by the command's './host/maker-sdk.js':
   // the host fixture names each preparation 'bases' as it starts, so the `sdk` double is called there and a throw from it is the bases' failure.
   // The host's root parts send on their own socket (helpers/engine-answer.js), answered by an empty environment of the stateful fake
   // (helpers/route-oracle-org.js makeOrg): the reads the root makes before the build body (the destructive-apply probe, the solution's
@@ -86,7 +86,7 @@ function command(folder, { argv = [], apply = true, auth, language, makeSdk, ope
       emitResult: (ok, payload) => { printed.ok = ok; printed.payload = payload; printed.heldThen = held(); printed.at = calls.length; authCli.exports.emitResult(ok, payload); },
     },
     './host/entity-provision.js': { ...realEntityProvision, resolveAuthoringLanguage: async () => { note('language'); return language ? language(held) : 1033; } },
-    // The build command attaches the configuration create bridge (lib/configuration-create-bridge.js) to the SDK of every apply
+    // The build command attaches the configuration create bridge (host/configuration-create-bridge.js) to the SDK of every apply
     // that declares configuration, and the bridge requires a client with `post`. This harness mocks the engine, so no request is
     // ever sent; both methods throw to prove that.
     './lib/sdk-http-client.js': {
@@ -96,17 +96,17 @@ function command(folder, { argv = [], apply = true, auth, language, makeSdk, ope
       }),
       SQL_DEADLOCK_VICTIM: /Sql Number: 1205/,
     },
-    './lib/maker-sdk.js': {
+    './host/maker-sdk.js': {
       createNodeWorkspaceStorage: (dir) => ({ dir }),
       createMakerSdk: () => { note('sdk'); if (makeSdk) makeSdk(held); return sdk; },
     },
-    './lib/sdk-build.js': { ...realSdkBuild, runSdkBuild: async (s, o) => { note('engine'); return engine ? engine(held, o) : { ok: true, dryRun: false, created: {} }; } },
-    './lib/genpage-sdk.js': { ...require('../../lib/genpage-sdk.js'), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
-    './lib/verify-spec.js': { ...require('../../lib/verify-spec.js'), verifySpec: async () => { note('verify'); return verify ? verify(held) : { ok: true, checks: [], missing: [] }; } },
+    './host/sdk-build.js': { ...realSdkBuild, runSdkBuild: async (s, o) => { note('engine'); return engine ? engine(held, o) : { ok: true, dryRun: false, created: {} }; } },
+    './host/genpage-sdk.js': { ...require('../../host/genpage-sdk.js'), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
+    './host/verify-spec.js': { ...require('../../host/verify-spec.js'), verifySpec: async () => { note('verify'); return verify ? verify(held) : { ok: true, checks: [], missing: [] }; } },
     './host/deployed-baseline.js': { ...realBaseline, writeBaseline: (...a) => { note('baseline'); if (writeBaseline) writeBaseline(held); return realBaseline.writeBaseline(...a); } },
   };
   if (live) {
-    requires['./lib/changed-only-flow.js'] = { ...require('../../lib/changed-only-flow.js'), resolveLiveIdentity: async () => live };
+    requires['./host/changed-only-flow.js'] = { ...require('../../host/changed-only-flow.js'), resolveLiveIdentity: async () => live };
   }
   if (openJournal) {
     const realJournal = require('../../host/build-journal.js');

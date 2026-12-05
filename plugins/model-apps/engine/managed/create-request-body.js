@@ -5,9 +5,9 @@
 // made, field for field.
 //
 // Host-free: URLs are read through a `url` port (engine/ports/url.js: the WHATWG parse, null where parsing fails), and today's route
-// reaches the throwaway opener through `throwawaySdk`, a function answering lib/throwaway-sdk.js's exports, asked only when that
+// reaches the throwaway opener through `throwawaySdk`, a function answering host/throwaway-sdk.js's exports, asked only when that
 // route first needs it (as the module was required then before), so loading this never loads the SDK bundle.
-// scripts/lib/create-request-body.js composes both over Node and keeps the API callers had.
+// scripts/host/create-request-body.js composes both over Node and keeps the API callers had.
 
 const { normalizeGuid, canonicalJson } = require('../contract/declared-reconcile.js');
 const { requirePorts } = require('../support/required-ports.js');
@@ -28,7 +28,7 @@ function createRequestBodies(ports) {
 
   /**
    * The JSON body the SDK's push sends to create `artifact` at `id`: the same SDK, made over a throwaway workspace
-   * (lib/throwaway-sdk.js) with the same connection, language and solution, is given the draft and pushed, and its first write
+   * (host/throwaway-sdk.js) with the same connection, language and solution, is given the draft and pushed, and its first write
    * is captured and never sent (nor any write after it). Its reads go to the real connection (a view's push reads its table's
    * metadata for the layout, one GET; a chart's and a dashboard's read nothing), so the body is serialised exactly as the real
    * push serialises it — from the draft held in memory, not from any file a second process could change. Throws when that

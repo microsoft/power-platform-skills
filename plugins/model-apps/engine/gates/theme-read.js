@@ -1,7 +1,7 @@
 'use strict';
 // app.theme (Preview): the rules of the strict theme read policy, as pure decisions over an answer and the state of one
 // theme operation. Two routes use them and must agree:
-//   - the client guard (scripts/lib/app-theme-reads.js), a Proxy over the SDK's HTTP client scoped by the theme read view
+//   - the client guard (scripts/host/app-theme-reads.js), a Proxy over the SDK's HTTP client scoped by the theme read view
 //     each request carries, which the build's and verify's theme operations use;
 //   - the explicit `themeRead` facet of the gate run (engine/gates/gate-run.js), which judges the answer inside the HTTP
 //     client, for the scope the request's ticket was admitted in, and so needs no AsyncLocalStorage — what a host with
@@ -370,7 +370,7 @@ function judgeSetting(body, path) {
  * policy does not judge (not one of its shapes, or not a 2xx answer — a status the SDK reports stays the SDK's) is
  * `response` itself; a judged collection is read to its end through `nextPage(link)` and answered as ONE page with every
  * row and no continuation; a read that cannot be placed throws `incompleteRead`. `partsOf(url)` splits a URL (apiParts).
- * The steps, and the order of the checks, are the ambient guard's `get` (scripts/lib/app-theme-reads.js), with one
+ * The steps, and the order of the checks, are the ambient guard's `get` (scripts/host/app-theme-reads.js), with one
  * addition: a continuation link must name the collection it pages (pageAfter `samePath`).
  */
 async function judgeThemeAnswer(state, url, response, { partsOf, nextPage, makeError }) {

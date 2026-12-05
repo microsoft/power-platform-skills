@@ -12,8 +12,8 @@ const { createManagedCreateTransport } = require('../../engine/managed/managed-c
 const { createManagedCreateContextKit } = require('../../engine/managed/managed-create-context.js');
 const { createStableBuild } = require('../../engine/managed/creates-stable-build.js');
 const { COMPANION, createStableViewRefusal } = require('../../engine/managed/stable-view-refusal.js');
-const { createCompositePortForSpec } = require('../lib/creates-port.js');
-const { stableViewIdentityFor } = require('../lib/creates-stable-build.js');
+const { createCompositePortForSpec } = require('../host/creates-port.js');
+const { stableViewIdentityFor } = require('../host/creates-stable-build.js');
 
 const API9 = 'https://contoso.crm.dynamics.com/api/data/v9.0';
 // A host member whose every read throws: taking it is what the test sees.
@@ -46,7 +46,7 @@ test('the batch option takes only the URL parser, and a parser that answers noth
 });
 
 test('a row request answered successfully takes no rejection reader; a PATCH whose answer reader is missing is refused at its screen, unsealed', () => {
-  const host = untouchable(['rejectionReaders'], { parseUrl: (t) => new URL(t), bytesText: () => undefined, apiPath: (url) => require('../lib/workflow-effect-context.js').apiPath(url) });
+  const host = untouchable(['rejectionReaders'], { parseUrl: (t) => new URL(t), bytesText: () => undefined, apiPath: (url) => require('../host/workflow-effect-context.js').apiPath(url) });
   const kit = createManagedCreateTransport(host);
   const { store, set } = sendingSet();
   const gate = kit.createDeferredManagedCreateGate();

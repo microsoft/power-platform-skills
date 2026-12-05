@@ -1,5 +1,5 @@
 'use strict';
-// lib/pac-fallback.js — how connector.js and solution-settings.js run pac when the SDK refuses: through the process runner, within a time budget,
+// host/pac-fallback.js — how connector.js and solution-settings.js run pac when the SDK refuses: through the process runner, within a time budget,
 // with a failure that says why and carries none of pac's own header, and a JSON answer read only when it is exactly what pac prints after its banner.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { runPac, pacPayload, pacBudgetMs, pacErrorText, isPacHeaderLine, stopClaim, PAC_BANNER, PAC_READ_TIMEOUT_MS, PAC_IMPORT_TIMEOUT_MS } = require('../lib/pac-fallback.js');
+const { runPac, pacPayload, pacBudgetMs, pacErrorText, isPacHeaderLine, stopClaim, PAC_BANNER, PAC_READ_TIMEOUT_MS, PAC_IMPORT_TIMEOUT_MS } = require('../host/pac-fallback.js');
 const { spawnResultTree } = require('../lib/process-runner.js');
 const { clockStartedWith } = require('./helpers/started-clock.js');
 
@@ -79,7 +79,7 @@ test('a runPac that is given no runner starts pac through the runner that ends a
   // pac-fallback.js takes spawnResultTree from the process runner when it loads, so a copy loaded while the runner's export is a recording stand-in is the one that
   // shows which function the default is.
   const runnerPath = require.resolve('../lib/process-runner.js');
-  const modulePath = require.resolve('../lib/pac-fallback.js');
+  const modulePath = require.resolve('../host/pac-fallback.js');
   const runner = require(runnerPath);
   const original = runner.spawnResultTree;
   const calls = [];

@@ -205,7 +205,7 @@ function buildPublicationQueues() {
 
 /**
  * The build's publication paths a declared view, chart or Quick Find list can reach, each guarded by
- * the run-wide publication barrier (lib/publication-barrier.js) at the same point the integration
+ * the run-wide publication barrier (host/publication-barrier.js) at the same point the integration
  * guards it. Everything is published through the real bundle (`sdk`) or the raw client (`client`), so a
  * test counts the PublishXml requests on the wire. `publish` is the publish phase in the run
  * (`has('publish') && publish`). `barrier: null` is the build as it was before the barrier, for
@@ -223,9 +223,9 @@ function buildPublicationQueues() {
  */
 function buildPublishPaths({ sdk, client, publish, barrier = null, recordBinding }) {
   const { preAppTables, publishTablesXml } = require('../../../engine/managed/table-publish.js');
-  const { settleOwedPublishes } = require('../../lib/sdk-build.js');
+  const { settleOwedPublishes } = require('../../host/sdk-build.js');
   const { createFeatureSettlement } = require('../../../engine/contract/declared-reconcile.js');
-  const { describeWithheldApp } = require('../../lib/publication-barrier.js');
+  const { describeWithheldApp } = require('../../host/publication-barrier.js');
   const API = 'https://contoso.crm.dynamics.com/api/data/v9.2';
   const APP_ID = '0a0a0a0a-0000-4000-8000-000000000001';
   const allow = (table, path) => !barrier || barrier.allow(table, path);

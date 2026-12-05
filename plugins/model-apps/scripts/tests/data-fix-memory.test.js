@@ -45,7 +45,7 @@ const FULL_ROWS = 50000;
 const MARGIN_MB = 8;
 
 // The test's own folder, not the shared temp-dirs one: a child run out of heap can stop while the plan folder's access list is being
-// set (lib/private-folder.js: inheritance removed, the user's entry not yet granted), and a folder whose list is empty refuses its
+// set (host/private-folder.js: inheritance removed, the user's entry not yet granted), and a folder whose list is empty refuses its
 // removal (EPERM) to its own owner for good. The owner may still rewrite the list, so it is reset to the inherited one and removed again.
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'data-fix-memory-'));
 function removeTree(dir) {

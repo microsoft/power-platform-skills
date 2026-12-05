@@ -1,5 +1,5 @@
 'use strict';
-// lib/maker-sdk.js is how every script makes the bundled SDK: with the vendored TypeScript compiler as its page compiler. Without one the SDK
+// host/maker-sdk.js is how every script makes the bundled SDK: with the vendored TypeScript compiler as its page compiler. Without one the SDK
 // refuses to push a page whose source changed (GENPAGE_COMPILER_UNAVAILABLE), so a script that required the bundle directly would make an
 // instance that fails only when a page is first pushed. This pins the wiring and that no production script goes around it — and the one
 // option the factory adds, `connectivity`, which hands a caller that asks the plugin's Power Apps service client.
@@ -12,8 +12,8 @@ const assert = require('node:assert');
 const path = require('node:path');
 const { scriptsMatching } = require('./helpers/production-scripts.js');
 
-test('an SDK made through lib/maker-sdk.js is given the vendored compiler, lazily; an explicit one wins', () => {
-  const { withVendoredCompiler } = require('../lib/maker-sdk.js');
+test('an SDK made through host/maker-sdk.js is given the vendored compiler, lazily; an explicit one wins', () => {
+  const { withVendoredCompiler } = require('../host/maker-sdk.js');
   const seen = [];
   const create = withVendoredCompiler((options) => { seen.push(options); return options; });
   const made = create({ instanceUrl: 'https://contoso.crm.dynamics.com', languageCode: 3082 });
@@ -26,30 +26,30 @@ test('an SDK made through lib/maker-sdk.js is given the vendored compiler, lazil
   assert.strictEqual(create({ typescript: fake }).typescript, fake, 'a caller\'s own compiler wins');
 });
 
-test('lib/maker-sdk.js exports the bundle\'s surface, with createMakerSdk wired', () => {
-  const sdk = require('../lib/maker-sdk.js');
-  const bundle = require('../lib/sdk-bundle.js');
+test('host/maker-sdk.js exports the bundle\'s surface, with createMakerSdk wired', () => {
+  const sdk = require('../host/maker-sdk.js');
+  const bundle = require('../host/sdk-bundle.js');
   for (const name of Object.keys(bundle)) assert.ok(name in sdk, `${name} is exported`);
   assert.notStrictEqual(sdk.createMakerSdk, bundle.createMakerSdk, 'the wired factory, not the bundle\'s');
   assert.strictEqual(sdk.createNodeWorkspaceStorage, bundle.createNodeWorkspaceStorage);
 });
 
-test('no production script requires the SDK bundle itself — only lib/maker-sdk.js does, through lib/sdk-bundle.js', () => {
+test('no production script requires the SDK bundle itself — only host/maker-sdk.js does, through host/sdk-bundle.js', () => {
   // But for the hosted core handed to the engine: the Node host's command lines (host/node-command-run.js vendoredSdk) give a read-only
   // operation the core itself as its SDK port, attested by its bytes, and the engine makes its own SDK from it. Those runs only read —
   // they never push a page — so the compiler this factory wires is not one they need.
-  assert.deepStrictEqual(scriptsMatching(/require\([^)]*vendor\/cds-maker-sdk[.\w]*\.cjs/), ['host/node-command-run.js', 'lib/sdk-bundle.js']);
-  assert.deepStrictEqual(scriptsMatching(/require\([^)]*sdk-bundle\.js/), ['lib/maker-sdk.js']);
+  assert.deepStrictEqual(scriptsMatching(/require\([^)]*vendor\/cds-maker-sdk[.\w]*\.cjs/), ['host/node-command-run.js', 'host/sdk-bundle.js']);
+  assert.deepStrictEqual(scriptsMatching(/require\([^)]*sdk-bundle\.js/), ['host/maker-sdk.js']);
 });
 
 test('the SDK core is loaded by the host alone: no engine module, and no other script, names it in code', () => {
   // The engine is handed its SDK through the `sdk` port and never loads one (engine/ports/sdk.js); a host composes that port, and
   // the Node host's command lines take that port from host/node-command-run.js. Naming the file at all is what is pinned — not only a
   // literal require — so a path built and required later (`require(path.join(..., 'cds-maker-sdk.v2.core.cjs'))`) is caught too.
-  // lib/genpage-compiler-identity.js names the core and its adapters only as keys of the committed PROVENANCE.v2.json, whose hashes a
+  // host/genpage-compiler-identity.js names the core and its adapters only as keys of the committed PROVENANCE.v2.json, whose hashes a
   // page turn binds; it loads no file (the caller hands it a JSON reader), and the test above pins that it requires none.
   const naming = scriptsMatching(/cds-maker-sdk[.\w]*\.cjs/);
-  assert.deepStrictEqual(naming, ['host/node-command-run.js', 'lib/genpage-compiler-identity.js', 'lib/sdk-bundle.js']);
+  assert.deepStrictEqual(naming, ['host/genpage-compiler-identity.js', 'host/node-command-run.js', 'host/sdk-bundle.js']);
   assert.deepStrictEqual(naming.filter((label) => label.startsWith('engine/')), [], 'no engine module loads the SDK');
 });
 
@@ -58,7 +58,7 @@ test('the SDK core is loaded by the host alone: no engine module, and no other s
 const ORG = 'https://contoso.crm.dynamics.com';
 
 test('a caller that asks for connectivity is given the plugin\'s Power Apps service client, and the SDK is never told about the request itself', () => {
-  const { withVendoredCompiler } = require('../lib/maker-sdk.js');
+  const { withVendoredCompiler } = require('../host/maker-sdk.js');
   const seen = [];
   const create = withVendoredCompiler((options) => { seen.push(options); return options; });
   const made = create({ instanceUrl: ORG, connectivity: true });
@@ -71,7 +71,7 @@ test('a caller that asks for connectivity is given the plugin\'s Power Apps serv
 });
 
 test('a caller that does not ask gets exactly what it always got: no client, and no key the factory did not add before', () => {
-  const { withVendoredCompiler } = require('../lib/maker-sdk.js');
+  const { withVendoredCompiler } = require('../host/maker-sdk.js');
   const create = withVendoredCompiler((options) => options);
   for (const options of [{ instanceUrl: ORG }, { instanceUrl: ORG, connectivity: false }, { instanceUrl: ORG, connectivity: undefined }, { instanceUrl: ORG, connectivity: 0 }]) {
     const made = create(options);
@@ -82,7 +82,7 @@ test('a caller that does not ask gets exactly what it always got: no client, and
 });
 
 test('a powerAppsServiceClient the caller names wins, as an explicit compiler does — also beside connectivity', () => {
-  const { withVendoredCompiler } = require('../lib/maker-sdk.js');
+  const { withVendoredCompiler } = require('../host/maker-sdk.js');
   const create = withVendoredCompiler((options) => options);
   const own = { get() {} };
   assert.strictEqual(create({ powerAppsServiceClient: own }).powerAppsServiceClient, own);
@@ -92,7 +92,7 @@ test('a powerAppsServiceClient the caller names wins, as an explicit compiler do
 // --- the workspace storage: every file the SDK writes is written without the access tokens the process obtained (lib/output-redaction.js) ----------------------
 
 test('the workspaceStorage a caller names is handed to the SDK guarded — it is the storage in everything but the text it is asked to write — and a caller that names none is given none', async () => {
-  const { withVendoredCompiler } = require('../lib/maker-sdk.js');
+  const { withVendoredCompiler } = require('../host/maker-sdk.js');
   const create = withVendoredCompiler((options) => options);
   const written = [];
   const storage = {
@@ -120,7 +120,7 @@ test('the client module is loaded only when connectivity is asked for — an ins
   const { spawnSync } = require('node:child_process');
   const probe = [
     "const loaded = () => Object.keys(require.cache).some((k) => /power-apps-service-client\\.js$/.test(k));",
-    "const { withVendoredCompiler } = require('./lib/maker-sdk.js');",
+    "const { withVendoredCompiler } = require('./host/maker-sdk.js');",
     "const create = withVendoredCompiler((o) => o);",
     "const before = loaded();",
     "create({ instanceUrl: 'x' });",
@@ -136,7 +136,7 @@ test('the client module is loaded only when connectivity is asked for — an ins
 test('REAL BUNDLE: with connectivity the SDK reads connections (it reaches the org); without it the three reads are refused before any request', async () => {
   const fs = require('node:fs');
   const os = require('node:os');
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'maker-sdk-connectivity-'));
   try {
     const requests = [];

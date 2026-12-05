@@ -955,6 +955,11 @@ function checkEngineGraph(pluginRoot = PLUGIN_ROOT, { sameTier = ENGINE_SAME_TIE
 // reported there.
 
 const ALIAS_SKIP_DIRS = new Set(['tests', 'vendor', '_vendor-build', 'node_modules', 'fixtures']);
+// The files kept at paths a released version told makers and agents to run or read (released-paths.js) are re-exports too, but no
+// move's alias: they stay because a released skill, README or command names them, not because an importer still does, so they have
+// none, and the old export object must stay the module's own. That one list classifies and guards them (released-paths.test.js), so
+// this measure leaves them out rather than ratchet them as aliases a move left with no importer.
+const { KEPT_PATHS: KEPT_FOR_RELEASED_PATHS } = require('./released-paths.js');
 
 // The importers read: the plugin itself, and, in a repository laid out as plugins/<name>, PCF (which copies and requires
 // model-apps modules) and the evaluation code of both. Keys: plugin-relative inside the plugin, repository-relative
@@ -1087,6 +1092,7 @@ function measureLeafAliases(pluginRoot, baseline = {}) {
   const tracked = new Map(); // absolute path -> plugin-relative key
   for (const abs of listSources(path.join(pluginRoot, 'scripts', 'lib'), ALIAS_SKIP_DIRS)) {
     const rel = relOf(abs);
+    if (KEPT_FOR_RELEASED_PATHS.has(rel)) continue;
     const src = fs.readFileSync(abs, 'utf8');
     const target = aliasTarget(src, abs, pluginRoot);
     if (rel in declaredWrappers) {
@@ -1195,10 +1201,10 @@ function nodePortsFactoryShape(pluginRoot) {
 }
 
 // The engine tests allowed by name, while the fold is relaxed, to reach the Node ports through a shared test helper and a
-// split binding (a helper recording page ownership through scripts/lib/page-ownership-records.js, which takes its ports from
+// split binding (a helper recording page ownership through scripts/host/page-ownership-records.js, which takes its ports from
 // scripts/host/node/ports.js). It is EMPTY: no engine test reaches the Node ports through a test helper any more, and the cases
-// that drive the managed binding store moved beside it under scripts/tests. (This list measures that route only: an engine test
-// that requires a scripts/lib module directly, such as engine/tests/ownership-records.test.js, is outside what it counts.) Shrink-only: a file or helper not listed is reported, an entry whose
+// that drive the managed binding store moved beside it under scripts/tests, as did the tests that compose the publication barrier,
+// the page ownership records or the withhold-all ports through their scripts/host composition. Shrink-only: a file or helper not listed is reported, an entry whose
 // route is gone is reported as stale, and the strict run (MODEL_APPS_FOLD_STRICT=1) ignores the list. An entry is never
 // added back: an engine test that needs the store's ports is written under scripts/tests.
 const HOST_NODE_FOLD_ALLOWED = Object.freeze([
@@ -1206,7 +1212,7 @@ const HOST_NODE_FOLD_ALLOWED = Object.freeze([
 ].map(([file, helpers]) => Object.freeze({
   file,
   helpers: Object.freeze(helpers.map((h) => `scripts/tests/helpers/${h}`)),
-  binding: 'scripts/lib/page-ownership-records.js',
+  binding: 'scripts/host/page-ownership-records.js',
 })));
 // The splits recorded beside a plugin tree (its own scripts/tests/fold-moves/), so a fixture tree is read with its own records.
 const splitsOf = (root) => fold.readSplits(path.join(root, 'scripts', 'tests', 'fold-moves'));
@@ -1933,11 +1939,11 @@ function readBaseline(name, baselineDir = BASELINE_DIR, { env = process.env } = 
  * @returns {{ worse: string[], stale: string[] }} worse: the code got worse; stale: the code got better and
  * the baseline must be lowered.
  */
-// While the fold is relaxed (fold-switch.js), a module cut into parts in a folder of its own (FOLD_SPLITS: lib/sdk-build.js into
+// While the fold is relaxed (fold-switch.js), a module cut into parts in a folder of its own (FOLD_SPLITS: host/sdk-build.js into
 // lib/build-writer/) is no move: its old file stays as the facade, so no recorded move renames its keys, and each fact it had now
 // shows under the part that holds the code, e.g.
 //   leaf-aliases  uses › scripts/host/app-components.js <- engine/build/writer/app-header.js :: appComponentsFor
-//   was           uses › scripts/host/app-components.js <- scripts/lib/sdk-build.js :: appComponentsFor
+//   was           uses › scripts/host/app-components.js <- scripts/host/sdk-build.js :: appComponentsFor
 // Only for a presence ratchet (every value 1, `presence`): such a new key is carried when the same key naming the file the part was
 // cut from is in the baseline. A count ratchet (size-budget, …) gets no such pass, because a count can grow when it is spread over
 // parts. The integrator's strict run (MODEL_APPS_FOLD_STRICT=1) compares exactly and records the parts' keys.

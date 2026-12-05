@@ -1,5 +1,5 @@
 'use strict';
-// The pages phase. Moved from lib/sdk-build.js unchanged.
+// The pages phase. Moved from host/sdk-build.js unchanged.
 
 const { leftOnDiskWarning } = require('../../support/left-on-disk.js');
 // From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
@@ -7,7 +7,7 @@ const { formIdentityKey, statedPageBindings } = require('../../contract/app-spec
 const { pagesStatingBindings } = require('../../features/pages/page-binding-targets.js');
 const { requireSuccessfulPush, reportPartialPush } = require('../../features/tables/entity-provision.js');
 // The page backend stays on the host: the engine route hands it as opts.genpage, else the phase makes one with the composition's maker
-// (`callInputs.defaults.genpageSdk`, lib/genpage-sdk.js makeGenpageSdk on Node). Its pure helpers are the engine's, which lib/genpage-sdk.js re-exports.
+// (`callInputs.defaults.genpageSdk`, host/genpage-sdk.js makeGenpageSdk on Node). Its pure helpers are the engine's, which host/genpage-sdk.js re-exports.
 const { unescapePacName, holdsWhatWasSent, describeDivergence } = require('../../features/app/genpage-sdk.js');
 const { hasFormPageEmbeds } = require('../../contract/form-page-embeds.js');
 const { runFormPageEmbeds } = require('../../features/app/form-page-embeds.js');
@@ -91,7 +91,7 @@ async function pagesPhase(callInputs, attemptState) {
     // `opts.typescript` is the caller's TypeScript provider (engine/features/pages/typescript-provider.js): the backend takes it as `typescript` — the namespace or the SDK's
     // provider function, as given — and compiles every page with it. Absent, the backend loads the vendored compiler lazily, as before.
     // The maker is the composition's (engine/ports/writer.js WRITER_DEFAULTS genpageSdk), called here with the arguments the phase always
-    // handed lib/genpage-sdk.js makeGenpageSdk, so the backend is made at the same moment, from the same options.
+    // handed host/genpage-sdk.js makeGenpageSdk, so the backend is made at the same moment, from the same options.
     const genpage = opts.genpage || callInputs.defaults.genpageSdk(opts.env, { throttle: opts.throttle, publicationBarrier: opts.publicationBarrier, ...(opts.transport || {}), ...typescriptProviderOptions(opts.typescript).backend });
     pagesRun.genpage = genpage;
     const appUnique = appUniqueName(spec);
@@ -317,7 +317,7 @@ async function pagesPhase(callInputs, attemptState) {
         haltOnPageBindingConflicts(await judgePageBindings(provision, madeUnchecked, bindingReadsOfAttempt), opts.warn, scheduledByConfiguration(spec, phases));
         runner.stopIfRefused('preflight');
       }
-      // The configuration gate (lib/configuration-build.js beforePages): a page that names a DECLARED connection reference or Custom API is written
+      // The configuration gate (host/configuration-build.js beforePages): a page that names a DECLARED connection reference or Custom API is written
       // only when this run observed the item usable (a reference with a proven connection, a Custom API with an implementation). What the data-model
       // step read back decides; an item it did not read is read now (GET only). The same pages the binding check judges, plus the targets this phase
       // makes (madeUnchecked). Nothing has been written in this phase yet. A page naming only undeclared items is untouched (warned about as before).
@@ -548,7 +548,7 @@ async function pagesPhase(callInputs, attemptState) {
       // view is already pinned, so a rebuild that changed no page's tables costs one read. A page works without its views, so a failure to pin is a warning, not a halt.
       // It adds those views and NOTHING else of the app's components. The SDK's app push, which carries the pin, would also add every active Main form, public view and chart of each table the
       // navigation opens — undoing this build's own `app.mainForms` list, and putting back what the app's maker took out of the app — so the backend limits it to the views it pins
-      // (lib/app-component-scope.js). The sitemap push above is the build's own — it owns the whole app, and carries `mainFormsByTable` — and is not limited.
+      // (host/app-component-scope.js). The sitemap push above is the build's own — it owns the whole app, and carries `mainFormsByTable` — and is not limited.
       // When it does write — a view the app lost is pinned again — it pushes and publishes the app inside the backend, which is the one writer of the app that a changed-only re-upload
       // of a page has (it runs this phase alone, with no app step and no finalizer), so it is handed the request to send before it writes (appWriters.placeViews). It pushes the app as the
       // server holds it and not the spec's navigation, so the request is made for the tables of THAT navigation, which the backend reports to it.

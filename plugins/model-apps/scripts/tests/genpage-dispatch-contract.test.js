@@ -617,7 +617,7 @@ test('AGENTS.md says a page write whose outcome is not known is never sent again
   assert.match(agents, /A \*publish\* that fails after a write is not an error: it is returned \(`publish\.kind: 'failed'`\) with the page's id, because the caller must still record that the page exists\./);
   assert.match(agents, /halts on it as `pages-publish-failed` \(re-runnable: the page is reused and published, not written again\)/);
   // The retired claims are in none of the places that could carry them, nor in the backend's own comments.
-  for (const [name, text] of [['AGENTS.md', agents], ['lib/genpage-sdk.js', squash(fs.readFileSync(path.join(PLUGIN, 'scripts', 'lib', 'genpage-sdk.js'), 'utf8'))]]) {
+  for (const [name, text] of [['AGENTS.md', agents], ['host/genpage-sdk.js', squash(fs.readFileSync(path.join(PLUGIN, 'scripts', 'host', 'genpage-sdk.js'), 'utf8'))]]) {
     assert.doesNotMatch(text, /cannot create anything|So it is retried\.|a time out is retried once, and so is an \*\*update\*\*/i, `${name} still says a second send of an update is harmless`);
     assert.doesNotMatch(text, /POWER_PLATFORM_SKILLS_PAC_TIMEOUT_MS|time-bounded|runPac/, `${name} still describes the pac wrapper's time limits`);
   }
@@ -636,7 +636,7 @@ test('AGENTS.md says a SQL deadlock victim is run again by the build — the gen
   assert.doesNotMatch(policy, /NOT here, on purpose: the SQL deadlock victim/, 'host/retry-policy.js still says a deadlock victim is not recovered');
 });
 
-// What the /genpage skill tells the agent to do when a page write cannot say what it did. The page is written through the SDK (lib/genpage-sdk.js), so there is no pac process to stall,
+// What the /genpage skill tells the agent to do when a page write cannot say what it did. The page is written through the SDK (host/genpage-sdk.js), so there is no pac process to stall,
 // no time limit of its own and no `pac model genpage upload` to compose: the advice follows what the backend reports (`outcome`, `pageId`, `code`) — AGENTS.md has the behaviour,
 // scripts/tests/genpage-sdk.test.js and genpage-upload.test.js run it, and this pins that the skill says it.
 test('the genpage skill gives the advice for a page write whose answer was lost, in the backend\'s own terms', () => {

@@ -10,7 +10,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
-const { annotateLivePlan, planFor } = require(path.join(__dirname, '..', 'lib', 'sdk-build.js'));
+const { annotateLivePlan, planFor } = require(path.join(__dirname, '..', 'host', 'sdk-build.js'));
 const { relationshipSchemaName, manyToManySchemaName } = require(path.join(__dirname, '..', 'host', 'app-spec.js'));
 
 // A minimal provision double. `tables` maps logical -> { columns: [], relationships: [] }; `rows`

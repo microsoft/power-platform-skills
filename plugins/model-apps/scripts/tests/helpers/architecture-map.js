@@ -17,6 +17,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const arch = require('./architecture');
+const { KEPT_PATHS } = require('./released-paths.js');
 
 const DOC = path.join(arch.PLUGIN_ROOT, 'docs', 'architecture', 'current-structure.md');
 const SDK = 'scripts/vendor/cds-maker-sdk.v2.core.cjs';
@@ -27,26 +28,43 @@ const BUCKETS = [
   ['Build orchestration and data model', /^(sdk-build|entity-provision|configuration-build|table-publish|publish-xml|app-components|app-pin-recovery|app-publication-policy|app-theme|app-theme-reads|app-component-scope|field-security|lookup-(labels|cell-labels)|view-filter-labels|solution-membership|page-solution|unsynced-edits|relationship-metadata|table-schema-metadata|system-solutions|workflow-drive|form-page-embeds|page-binding-targets|command-state-(read|run|transport)|changed-only-flow|page-manifest|sitemap-pages|page-reference-guard|app-sitemap-dangling|app-roles|status-reasons-keys)\.js$/],
   ['Declared and managed reconcile, stable creates', /^((view|chart|command|dashboard|form-layout|web-resource)-reconcile|quick-find|reconcile-common|rule-settlement|bpf-settlement|managed-.*|creates-.*|create-request-body|configuration-(artifacts|create-bindings|protected|transport|value-entrance)|declared-.*-io|publication-barrier|workflow-effect-context|deferred-workflow-gate|persona-restore|savedquery-published|systemform-published|formxml-layers|form-caption-diagnostics|query-completeness|dashboard-recovery-workspace)\.js$/],
   ['Verify, download, teardown and read-only operations', /^(verify-spec|chart-verify|feature-verify|translation-labels|hydrate-spec|download-column-options|sdk-teardown|push-preview|solution-inventory|promotion-plan|data-fix-runner|readonly-operations|lookup-metadata|schema-facts|import-job-proof)\.js$/],
-  ['Transport: HTTP, retry, throttling, auth, compiler', /^(sdk-http-client|retry-policy|throttle-budget|batch-request|collection-answers|dataverse-auth|power-apps-service-client|maker-sdk|throwaway-sdk|sdk-first|pac-fallback|typescript-(compiler|provider|views)|compiler-refresh|workspace-storage-guard|workspace-configuration-memory)\.js$/],
+  ['Transport: HTTP, retry, throttling, auth, compiler', /^(sdk-http-client|retry-policy|throttle-budget|batch-request|collection-answers|dataverse-auth|power-apps-service-client|maker-sdk|throwaway-sdk|dataverse-origin|sdk-first|pac-fallback|typescript-(compiler|provider|views)|compiler-refresh|workspace-storage-guard|workspace-configuration-memory)\.js$/],
   ['Local state: workspace records, leases, file safety', /^(app-operation-lease|record-lease|standalone-page-lease|apply-snapshot.*|deployed-baseline|.*-records|page-turn-(store|intent)|workspace-(binding|paths)|safe-fs|rename-retry|temp-workspace|process-owner|private-folder|windows-folder-acl|exit-cleanup|left-on-disk|app-source-path|build-journal|genpage-base|page-file-targets)\.js$/],
   ['Generative page backend and page analysis', /^(genpage-sdk|genpage-plan-semantics|plan-sections|prepare-genpage|source-literals|griffel-styles|page-scroll|page-structure|page-nesting|page-content|page-name-taken|pageref-resolver|strict-xml|zip-read)\.js$/],
   ['Previews and document rendering', /^(app-preview|form-preview|app-spec-doc)\.js$/],
-  ['CLI, process and host plumbing', /^(cli-failure|output-redaction|process-runner|interaction-mode|feature-flags|detect-browser|modelapps-hook-utils|utf8-stream)\.js$/],
+  ['CLI, process and host plumbing', /^(cli-failure|contract-host|output-redaction|process-runner|interaction-mode|feature-flags|detect-browser|modelapps-hook-utils|utf8-stream)\.js$/],
 ];
 const TELEMETRY = 'Telemetry (scripts/lib/telemetry/, a copy of the repository\'s shared library plus routing)';
+// A file kept at a path a released version told makers to run or read (released-paths.js) is a re-export with no logic, so it is
+// counted on its own row rather than in the bucket its name would match, and never as unclassified.
+const KEPT = 'Kept for released commands and references (re-exports, no logic; helpers/released-paths.js)';
 const UNCLASSIFIED = 'Not yet classified';
 
 // Where state lives on disk. Each row names the module that owns it and a literal that module must still
-// contain, so the row fails the drift test when the code moves on.
+// contain, so the row fails the drift test when the code moves on. A scripts/host module that only binds an
+// engine module to Node ports owns its state through that engine module, so the literal may also sit in a
+// module the named one requires directly by a relative path (one level, never further).
 const STATE = [
-  { where: '`<app folder>/.maker-workspace/`', what: 'the SDK workspace of one app (its `manifest.json` proves it is one)', module: 'scripts/lib/workspace-paths.js', literal: '.maker-workspace' },
+  { where: '`<app folder>/.maker-workspace/`', what: 'the SDK workspace of one app (its `manifest.json` proves it is one)', module: 'scripts/host/workspace-paths.js', literal: '.maker-workspace' },
   { where: '`.maker-workspace/last-applied.json`', what: 'the spec last applied or downloaded, stamped with its environment and app', module: 'scripts/host/deployed-baseline.js', literal: 'last-applied.json' },
-  { where: '`.maker-workspace/apply-snapshot.json`', what: 'the identity-bound snapshot a `--changed-only` apply is gated on, written under `apply-snapshot.lock`', module: 'scripts/lib/apply-snapshot-store.js', literal: 'apply-snapshot.json' },
+  { where: '`.maker-workspace/apply-snapshot.json`', what: 'the identity-bound snapshot a `--changed-only` apply is gated on, written under `apply-snapshot.lock`', module: 'scripts/host/apply-snapshot-store.js', literal: 'apply-snapshot.json' },
   { where: '`<dir>/build-status.json`', what: 'a best-effort snapshot of the running build, overwritten each step', module: 'scripts/host/build-journal.js', literal: 'build-status.json' },
-  { where: '`<workspace>/default-view-holds.json`', what: 'per environment, the default views that may hold a write the workspace did not record (newer SDK bundle only); their table is neither enriched nor published, and a teardown stops, until the maker fetches each view with overwrite, reviews it, and removes its entry by hand', module: 'scripts/lib/default-view-holds.js', literal: 'default-view-holds.json' },
-  { where: 'lease files in the workspace folder', what: 'keep two builds of one app from writing at the same time', module: 'scripts/lib/app-operation-lease.js', literal: 'lease' },
+  { where: '`<workspace>/default-view-holds.json`', what: 'per environment, the default views that may hold a write the workspace did not record (newer SDK bundle only); their table is neither enriched nor published, and a teardown stops, until the maker fetches each view with overwrite, reviews it, and removes its entry by hand', module: 'scripts/host/default-view-holds.js', literal: 'default-view-holds.json' },
+  { where: 'lease files in the workspace folder', what: 'keep two builds of one app from writing at the same time', module: 'scripts/host/app-operation-lease.js', literal: 'lease' },
   { where: '`~/.power-platform-skills/`', what: 'per-user telemetry choice, region cache and local diagnostic mirror', module: 'scripts/lib/telemetry/region/region-cache.js', literal: '.power-platform-skills' },
 ];
+
+// e.g. `const pure = require('../../engine/state/deployed-baseline.js');` in a binding; only './' or '../'
+// specifiers are followed, so a package or built-in name is never read.
+function ownsLiteral(abs, literal) {
+  const text = fs.readFileSync(abs, 'utf8');
+  if (text.includes(literal)) return true;
+  for (const [, spec] of text.matchAll(/require\(\s*'(\.{1,2}\/[^']+)'\s*\)/g)) {
+    const dep = path.resolve(path.dirname(abs), spec);
+    if (fs.existsSync(dep) && fs.statSync(dep).isFile() && fs.readFileSync(dep, 'utf8').includes(literal)) return true;
+  }
+  return false;
+}
 
 const approx = (n) => {
   const step = n >= 1000 ? 100 : 10;
@@ -61,11 +79,11 @@ function measureStructure(root = arch.PLUGIN_ROOT) {
   const entries = fs.readdirSync(entryDir).filter((f) => f.endsWith('.js')).map((f) => path.join(entryDir, f));
   const entryLines = entries.map(lineCount).sort((a, b) => b - a);
 
-  const buckets = new Map([...BUCKETS.map(([name]) => [name, { modules: 0, lines: 0 }]), [TELEMETRY, { modules: 0, lines: 0 }], [UNCLASSIFIED, { modules: 0, lines: 0, names: [] }]]);
+  const buckets = new Map([...BUCKETS.map(([name]) => [name, { modules: 0, lines: 0 }]), [TELEMETRY, { modules: 0, lines: 0 }], [KEPT, { modules: 0, lines: 0 }], [UNCLASSIFIED, { modules: 0, lines: 0, names: [] }]]);
   for (const abs of arch.listSources(path.join(root, 'scripts', 'lib'))) {
     const key = rel(abs);
     const base = path.basename(abs);
-    const hit = key.startsWith('scripts/lib/telemetry/') ? [TELEMETRY] : BUCKETS.find(([, re]) => re.test(base)) || [UNCLASSIFIED];
+    const hit = key.startsWith('scripts/lib/telemetry/') ? [TELEMETRY] : KEPT_PATHS.has(key) ? [KEPT] : BUCKETS.find(([, re]) => re.test(base)) || [UNCLASSIFIED];
     const b = buckets.get(hit[0]);
     b.modules++;
     b.lines += lineCount(abs);
@@ -87,7 +105,7 @@ function measureStructure(root = arch.PLUGIN_ROOT) {
 
   const state = STATE.map((row) => {
     const abs = path.join(root, ...row.module.split('/'));
-    const ok = fs.existsSync(abs) && fs.readFileSync(abs, 'utf8').includes(row.literal);
+    const ok = fs.existsSync(abs) && ownsLiteral(abs, row.literal);
     return { ...row, ok };
   });
 
@@ -167,10 +185,10 @@ function renderStructure(m) {
   p();
   p('`scripts/vendor/cds-maker-sdk.v2.core.cjs` is the headless maker SDK\'s hosted core, which requires no module, and');
   p('`scripts/vendor/cds-maker-sdk.v2.node.cjs` its Node adapters (the file-system workspace store and the compiler loader; see');
-  p('`scripts/vendor/PROVENANCE.v2.json`). Both are reached only through `scripts/lib/sdk-bundle.js`, which gives them the v1 call shape');
+  p('`scripts/vendor/PROVENANCE.v2.json`). Both are reached only through `scripts/host/sdk-bundle.js`, which gives them the v1 call shape');
   p('the scripts still use (`engine/compat/sdk-v1-over-v2.js`). The adapters require Node\'s `fs`, so every module that reaches the SDK');
   p('can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeScript compiler, loaded only through');
-  p('`scripts/lib/typescript-compiler.js`.');
+  p('`scripts/host/typescript-compiler.js`.');
   p();
   p(`- Modules that require the SDK directly: ${m.sdk.direct.length}`);
   for (const k of m.sdk.direct) p(`  - \`${k}\``);

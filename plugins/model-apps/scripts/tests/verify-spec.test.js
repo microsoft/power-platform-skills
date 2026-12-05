@@ -1,7 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { verifySpec, hasElement, parseFetchXml, liveNavEntries, subareaDashboardHasLauncher } = require('../lib/verify-spec.js');
+const { verifySpec, hasElement, parseFetchXml, liveNavEntries, subareaDashboardHasLauncher } = require('../host/verify-spec.js');
 const { sitemapXmlFor } = require('../verify-model-app.js');
 const { SDK_ROLE_MARKER } = require('../host/app-spec.js');
 const { parseTranslationWorkbook, readTranslationLabels } = require('../host/translation-labels.js');
@@ -3616,7 +3616,7 @@ test('REAL BUNDLE: verify fails a column deployed with another type, says so by 
   const os = require('node:os');
   const path = require('node:path');
   const { readerFor } = require('../verify-model-app.js');
-  const B = require(path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js'));
+  const B = require(path.resolve(__dirname, '..', 'host', 'sdk-bundle.js'));
   const label = (l) => ({ UserLocalizedLabel: { Label: l, LanguageCode: 1033 }, LocalizedLabels: [{ Label: l, LanguageCode: 1033 }] });
   const run = async (spec) => {
     const dir = fsx.mkdtempSync(path.join(os.tmpdir(), 'verify-types-'));
@@ -3667,7 +3667,7 @@ test('REAL BUNDLE: verify holds declared date behaviours, table flags and field 
   const os = require('node:os');
   const path = require('node:path');
   const { readerFor } = require('../verify-model-app.js');
-  const B = require(path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js'));
+  const B = require(path.resolve(__dirname, '..', 'host', 'sdk-bundle.js'));
   const PROFILE = '11111111-1111-4111-8111-111111111111';
   const USER = '33333333-3333-4333-8333-333333333333';
   const label = (l) => ({ UserLocalizedLabel: { Label: l, LanguageCode: 1033 }, LocalizedLabels: [{ Label: l, LanguageCode: 1033 }] });
@@ -3804,7 +3804,7 @@ test('verifySpec: a spec without configuration fields adds no configuration sect
   assert.ok(!(r.unverified || []).some((u) => /configuration/.test(u)), 'nothing configuration-related is unverified');
 });
 
-// --- managed bindings (lib/managed-bindings.js readManagedManifest): a bound view or chart is held to its bound id ---------------------
+// --- managed bindings (host/managed-bindings.js readManagedManifest): a bound view or chart is held to its bound id ---------------------
 
 test('verifySpec: a bound view or chart is read by its bound id; a pending or unusable group is unverified, never a pass', async () => {
   const VIEW_ID = '11111111-2222-4333-8444-555555555555';
@@ -3860,7 +3860,7 @@ test('readManagedManifest: read-only; no store and a non-https target are empty,
   const fs = require('node:fs');
   const path = require('node:path');
   const { makeTempDir } = require('./helpers/temp-dirs.js');
-  const { openManagedBindings, readManagedManifest, PREFIX } = require('../lib/managed-bindings.js');
+  const { openManagedBindings, readManagedManifest, PREFIX } = require('../host/managed-bindings.js');
   const dir = makeTempDir('verify-managed-');
   const args = { workspaceDir: dir, environment: 'https://contoso.crm.dynamics.com', appUniqueName: 'contoso_app', solutionUniqueName: 'Contoso' };
   assert.deepStrictEqual(readManagedManifest(args), { revision: 0, groups: [], pending: [], invalid: [] });

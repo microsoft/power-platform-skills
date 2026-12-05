@@ -129,7 +129,7 @@ module.exports = {
     const errors = payload && Array.isArray(payload.errors) ? payload.errors : payload && payload.error !== undefined ? [payload.error] : [];
     return engineError(CODES.PLAN_REFUSED, 'the build refused to plan this App Spec', { outcome: 'nothing', details: { errors } });
   },
-  // The answer (result-schema.js), the dry-run payload of scripts/lib/sdk-build.js runSdkBuildPhases and the configuration-create
+  // The answer (result-schema.js), the dry-run payload of scripts/host/sdk-build.js runSdkBuildPhases and the configuration-create
   // summary build-model-app.js adds. What the plan lists is drawn from the spec (labels, descriptions, the app's name) and is
   // authored; phases, states and codes are engine values. Everything the environment, a read or the SDK said is a diagnostic: why a
   // state is unknown (a failed read's message — sdk-build.js annotateLivePlan), a preview's error, the push preview's per-artifact

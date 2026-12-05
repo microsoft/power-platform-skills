@@ -12,7 +12,7 @@ const { validateProvisionInput } = require('../../engine/features/tables/provisi
 const { phaseInputs } = (() => { const m = require('../../engine/contract/phase-diff.js'); return { phaseInputs: m.PHASE_INPUTS || m.phaseInputs }; })();
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace, subgridLabel, viewDef } = require('../lib/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace, subgridLabel, viewDef } = require('../host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { notRoundTrippedSummary, notRoundTrippedWarning } = require('../download-model-app.js');
 const { currentReadSdk } = require('./helpers/app-membership-sdk.js');
@@ -601,7 +601,7 @@ test('the dry-run plan never shows a table as an empty quoted label', () => {
     return s;
   };
   const tableLine = (s) => {
-    const { planFor } = require('../lib/sdk-build.js');
+    const { planFor } = require('../host/sdk-build.js');
     return (planFor(s, {}) || []).map((x) => x.label).find((l) => /^table /.test(l));
   };
   for (const absent of [undefined, '', { 9999: '' }]) {

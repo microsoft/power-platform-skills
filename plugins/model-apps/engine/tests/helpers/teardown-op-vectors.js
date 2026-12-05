@@ -119,7 +119,7 @@ function memoryJournal(world, log) {
       const inFlight = world.snapshot.inFlight.filter((id) => id !== teardownId);
       if (!(options && options.keep) && inFlight.length === 0) world.snapshot = null;
       else world.snapshot = { tombstoned: true, inFlight };
-      // Another teardown of this workspace still listed, its process id in use (lib/apply-snapshot-store.js releaseTombstone's answer).
+      // Another teardown of this workspace still listed, its process id in use (host/apply-snapshot-store.js releaseTombstone's answer).
       if (world.othersRunning) return { ok: true, left: 1, others: [{ pid: 99999 }], staleMs: 600000, reason: '1 other teardown running' };
       return { ok: true, left: inFlight.length };
     },

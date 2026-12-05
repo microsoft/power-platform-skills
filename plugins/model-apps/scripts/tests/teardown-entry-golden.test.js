@@ -25,7 +25,7 @@ const { assertGolden, GOLDEN_DIR, UPDATE } = require('./helpers/golden.js');
 const { readGoldenText } = require('./helpers/golden-text.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { runOn } = require('./helpers/teardown-socket-run.js');
-const { workspaceParent } = require('../lib/temp-workspace.js');
+const { workspaceParent } = require('../host/temp-workspace.js');
 const { scenarios, ENVIRONMENT } = require('./helpers/teardown-entry-scenarios.js');
 
 const NAME = 'teardown-entry-vectors.json';
@@ -56,7 +56,7 @@ function files(tree, prefix = '', out = {}) {
 // cut run's child — its pid, and the random suffix of the temporary workspace it left (`teardown-47908-4L0LaW (pid 47908)`) — and
 // a path under the run's folder in the platform's separators (`<run>\temp\…`); those are written as `<pid>`, `<random>` and `/`.
 // The folder the temp workspaces are made in is named by the platform: Windows `power-platform-skills-model-apps`, POSIX adds the
-// user's id (`…-1001`; lib/temp-workspace.js workspaceParent) — this machine's name for it is written as `<temp-workspaces>`.
+// user's id (`…-1001`; host/temp-workspace.js workspaceParent) — this machine's name for it is written as `<temp-workspaces>`.
 const TEMP_PARENT = path.basename(workspaceParent());
 function said(text) {
   return String(text)
@@ -70,7 +70,7 @@ function said(text) {
 //   - an empty folder in home: Windows makes AppData/Roaming under a home it is handed, and nothing is written in it (temp is kept as it
 //     is: the empty folders of a workspace a cut run left there are that run's own);
 //   - the temp workspaces' folder name (above), in a file's path;
-//   - a process stamp's `"platform"` (lib/process-owner.js ownerStamp: a lease lock, a temp workspace's owner file), which runOn keeps
+//   - a process stamp's `"platform"` (host/process-owner.js ownerStamp: a lease lock, a temp workspace's owner file), which runOn keeps
 //     and which is process.platform — its pid, and Linux's `ns`/`start`, runOn already sets aside.
 function pruned(tree) {
   if (!tree) return tree;

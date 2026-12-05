@@ -1,6 +1,6 @@
 'use strict'; // @test area=features layer=root kind=behaviour
-// A declared dashboard's create on the engine route (lib/dashboard-reconcile.js createReceipted, wired by
-// lib/dashboard-recovery-workspace.js createWiring): the body its push would send is asked of its selection's dry create (the
+// A declared dashboard's create on the engine route (host/dashboard-reconcile.js createReceipted, wired by
+// host/dashboard-recovery-workspace.js createWiring): the body its push would send is asked of its selection's dry create (the
 // lease face's `dry`, never worked out over the SDK it was given), the whole local draft is compared and hashed first, the
 // apply's own `prepareDashboardReceipt` is handed both hashes before anything is sent, and the one create POST runs inside the
 // one-use receipt it returns, on the facet that receipt hands, pinned to the body the dry create answered. A missing piece is an
@@ -17,11 +17,11 @@ const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createManagedWire, sdkOver } = require('./helpers/managed-wire.js');
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
-const { openManagedContext } = require('../lib/managed-bindings.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { createAttemptSendObserver, runManagedFeature } = require('../lib/managed-feature-contract.js');
-const { withDashboardWorkspaceScope, boundCoordinator, declaredScope } = require('../lib/dashboard-recovery-workspace.js');
-const { expectedCreateBody } = require('../lib/create-request-body.js');
+const { openManagedContext } = require('../host/managed-bindings.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { createAttemptSendObserver, runManagedFeature } = require('../host/managed-feature-contract.js');
+const { withDashboardWorkspaceScope, boundCoordinator, declaredScope } = require('../host/dashboard-recovery-workspace.js');
+const { expectedCreateBody } = require('../host/create-request-body.js');
 const { receiptStandIn } = require('./helpers/dashboard-receipt-stand-in.js');
 const { ENV, APP, SOL, catalogFor, declared, settle } = require('./helpers/dashboard-maker-run.js');
 

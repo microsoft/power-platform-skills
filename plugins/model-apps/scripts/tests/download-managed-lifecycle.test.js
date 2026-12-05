@@ -18,8 +18,8 @@ processRunner.spawnResultTree = (command, args, options) => (pacStandIn && comma
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, appUniqueName, publishesOf } = require('./helpers/lifecycle-harness.js');
 const { main } = require('../download-model-app.js');
-const { PREFIX } = require('../lib/managed-bindings.js');
-const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
+const { PREFIX } = require('../host/managed-bindings.js');
+const { readDeploymentBindings } = require('../host/configuration-artifacts.js');
 const { validateAppSpec } = require('../host/app-spec.js');
 
 const roots = [];
@@ -320,7 +320,7 @@ test('protected configuration restored by a managed download rebuilds completely
 // one read, and the connection id is in nothing the download writes or prints, even in a failed read's message.
 async function withDefaultReader(origin, run) {
   const auth = require('../lib/dataverse-auth.js');
-  const makerSdk = require('../lib/maker-sdk.js');
+  const makerSdk = require('../host/maker-sdk.js');
   const saved = { getAuthTokenAsync: auth.getAuthTokenAsync, getPowerAppsTokenAsync: auth.getPowerAppsTokenAsync, createMakerSdk: makerSdk.createMakerSdk };
   const reader = { mode: 'sdk', listed: [], sdk: 0, pac: [] };
   auth.getAuthTokenAsync = async () => 'synthetic-dataverse-token';
@@ -433,7 +433,7 @@ test('a reference a page names is restored only when the connections prove it bo
   const referenceRows = () => JSON.stringify([...org.rowsOf('connectionreferences').values()].map((r) => r.data));
   const rowsBefore = referenceRows();
   const fromDownload = org.mark();
-  const reason = require('../lib/managed-restore-report.js').REASONS['page-unready'];
+  const reason = require('../host/managed-restore-report.js').REASONS['page-unready'];
   const left = (dl) => dl.payload.managedConnectionReferences.omitted.map((o) => [o.key, o.code, o.reason]);
 
   // The connection is there and is one of the reference's connector: restored, and its rebuild writes the page through the gate.

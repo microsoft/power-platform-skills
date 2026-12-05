@@ -1,5 +1,5 @@
 'use strict'; // @test area=genpage layer=root kind=pin
-// The moments at which the page backend (lib/genpage-sdk.js) and the app component limit (lib/app-component-scope.js) take what they reach
+// The moments at which the page backend (host/genpage-sdk.js) and the app component limit (host/app-component-scope.js) take what they reach
 // outside themselves, and the receiver each is called with — recorded from the code before it moved into the engine
 // (helpers/record-genpage-backend-captures.js, fixtures/genpage-backend-captures.json) — and probed here at the old paths: a replacement
 // made AFTER the file loaded is seen where the base looked the member up when it ran, and not seen where the base took it at load.
@@ -13,11 +13,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const nodeBuffer = require('node:buffer');
-const { FIXTURE, PROBE } = require('./helpers/record-genpage-backend-captures.js');
-const pageTurnIntent = require('../lib/page-turn-intent.js');
-const makerSdk = require('../lib/maker-sdk.js');
-const genpageSdk = require('../lib/genpage-sdk.js');
-const { makeAppComponentScope } = require('../lib/app-component-scope.js');
+// FILES are the two files as the table names them (`from`): their paths at the recorded commit, kept as recorded.
+const { FIXTURE, PROBE, FILES: [RECORDED_BINDING] } = require('./helpers/record-genpage-backend-captures.js');
+const pageTurnIntent = require('../host/page-turn-intent.js');
+const makerSdk = require('../host/maker-sdk.js');
+const genpageSdk = require('../host/genpage-sdk.js');
+const { makeAppComponentScope } = require('../host/app-component-scope.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE: accountTable } = require('./helpers/fake-genpage-server.js');
 
 const SOURCE = "import * as React from 'react';\nexport default function Page() { return <div>Hello</div>; }\n";
@@ -51,14 +52,14 @@ function probe() {
 
 test('receivers: every function the base took at load and called bare is called with no receiver, as the base called it', () => {
   const { receivers, direct } = probe();
-  const binding = require('../lib/genpage-sdk.js');
+  const binding = require('../host/genpage-sdk.js');
   const engineFile = fs.readFileSync(path.join(PLUGIN, 'engine', 'features', 'app', 'genpage-backend.js'), 'utf8');
   const engineTakes = (row) => {
     const at = path.relative(path.join(PLUGIN, 'engine', 'features', 'app'), libFile(row.module)).split(path.sep).join('/');
     const line = engineFile.split(/\r?\n/).find((l) => l.startsWith('const {') && l.includes(`require('${at.startsWith('.') ? at : `./${at}`}')`));
     return Boolean(line && new RegExp(`[{,]\\s*${row.name}\\s*[,}]`).test(line));
   };
-  const rows = TABLE.rows.filter((row) => row.from === 'scripts/lib/genpage-sdk.js' && row.moment === 'load' && row.receiver === 'bare');
+  const rows = TABLE.rows.filter((row) => row.from === RECORDED_BINDING && row.moment === 'load' && row.receiver === 'bare');
   assert.ok(rows.length > 40, 'the table lists the binding\'s load-time functions');
   const unaccounted = [];
   for (const row of rows) {
@@ -158,7 +159,7 @@ test('accesses: each operation reads the members of a module it loads when neede
 test('load: a library function the backend took when it loaded is the one it still holds after the library export is replaced', async () => {
   const original = pageTurnIntent.normalizeTurnId;
   await swap(pageTurnIntent, 'normalizeTurnId', () => () => 'replaced', () => {
-    assert.strictEqual(require('../lib/genpage-sdk.js').normalizeTurnId, original);
+    assert.strictEqual(require('../host/genpage-sdk.js').normalizeTurnId, original);
   });
 });
 
@@ -176,7 +177,7 @@ test('call, module: a page id is minted by node:crypto randomUUID as it stands w
   assert.ok(seen.every((self) => self === crypto), 'called as a method of node:crypto');
 });
 
-test('call, bare: the SDK is made by lib/maker-sdk.js createMakerSdk as it stands when the first operation runs, called with no receiver', async () => {
+test('call, bare: the SDK is made by host/maker-sdk.js createMakerSdk as it stands when the first operation runs, called with no receiver', async () => {
   const seen = [];
   const genpage = genpageSdk.makeGenpageSdk(INSTANCE, { httpClient: server().http() });
   try {
@@ -214,7 +215,7 @@ test('call, bare: a workspace folder is removed by node:fs rmSync as it stands w
   assert.deepStrictEqual(seen, [undefined]);
 });
 
-test('app limit — call, bare: a refusal is made with lib/maker-sdk.js SdkError as it stands when the request is refused', async () => {
+test('app limit — call, bare: a refusal is made with host/maker-sdk.js SdkError as it stands when the request is refused', async () => {
   const scope = makeAppComponentScope();
   const wrapped = scope.wrap({ post: async () => ({ status: 204 }), postRaw: async () => ({ status: 204 }) });
   class Probe extends makerSdk.SdkError {}

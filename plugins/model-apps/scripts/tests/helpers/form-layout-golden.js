@@ -10,8 +10,8 @@
 const { guid, createHarness, seedForm, NOTES_CLASS_ID } = require('./form-store-harness.js');
 const { createManagedWire, sdkOver, ORIGIN } = require('./managed-wire.js');
 const { makeTempDir } = require('./temp-dirs.js');
-const { openManagedContext } = require('../../lib/managed-bindings.js');
-const { createPublicationBarrier } = require('../../lib/publication-barrier.js');
+const { openManagedContext } = require('../../host/managed-bindings.js');
+const { createPublicationBarrier } = require('../../host/publication-barrier.js');
 const { createIntentCatalog } = require('../../../engine/contract/creates-catalog.js');
 const { compileFormIntent } = require('../../../engine/features/forms/artifact-intent.js');
 

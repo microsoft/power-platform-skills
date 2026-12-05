@@ -2,7 +2,7 @@
 // The entry's own parts of the build root (scripts/host/engine-build-parts.js), composed into a real root over a loopback
 // Dataverse: the readers are the host's page backend and verify's isolated reader, each over the client the root hands it and
 // sending nothing when it is made; the terminal part is the configuration family's own value POST, removal code and value entrance,
-// and the managed feature runner (lib/managed-feature-contract.js) itself;
+// and the managed feature runner (host/managed-feature-contract.js) itself;
 // and the production factory refuses a composition that leaves a part out, before anything is sent.
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
@@ -26,14 +26,14 @@ const { FAMILIES } = require('../host/build-root-leases.js');
 const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
 const { makeTestCertificate } = require('./helpers/test-certificate.js');
 const { loopbackAgent } = require('./helpers/write-root-probe.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const bindings = require('../lib/configuration-create-bindings.js');
-const entrance = require('../lib/configuration-value-entrance.js');
-const contract = require('../lib/managed-feature-contract.js');
-const context = require('../lib/managed-create-context.js');
-const protectedModule = require('../lib/configuration-protected.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const bindings = require('../host/configuration-create-bindings.js');
+const entrance = require('../host/configuration-value-entrance.js');
+const contract = require('../host/managed-feature-contract.js');
+const context = require('../host/managed-create-context.js');
+const protectedModule = require('../host/configuration-protected.js');
 const { checkedRunOf } = require('../lib/managed-checked-run.js');
-const { openManagedContext } = require('../lib/managed-bindings.js');
+const { openManagedContext } = require('../host/managed-bindings.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { witness, answer } = require('./helpers/build-root-witness.js');
 
@@ -304,12 +304,12 @@ test('the local draft check answers true only for a pending create whose draft h
 // The private reader of an engine-route activation reclaim (engine/features/process-flows/workflow-reclaim-workspace.js, composed here). Every SDK and storage
 // it makes, and every disposal, is seen through the modules the part calls at each use; every file, socket and process call made
 // while an operation runs is recorded, so a scratch SDK that touched a disk, opened its own transport or ran a process is caught.
-const makerSdk = require('../lib/maker-sdk.js');
+const makerSdk = require('../host/maker-sdk.js');
 const memoryStorage = require('../../engine/support/memory-storage.js');
 const lifetime = require('../../engine/transport/sdk-lifetime.js');
 const { createWorkflowWire, ORIGIN: WF_ORIGIN } = require('./helpers/workflow-wire.js');
 const { clientOver } = require('./helpers/managed-wire.js');
-const { compileRuleIntent } = require('../lib/rule-settlement.js');
+const { compileRuleIntent } = require('../host/rule-settlement.js');
 
 const WRITE_LIKE = /write|append|mkdir|mkdtemp|rm|unlink|rename|copy|cp$|truncate|symlink|link|utimes|chmod|chown|open/i;
 async function trapped(work) {

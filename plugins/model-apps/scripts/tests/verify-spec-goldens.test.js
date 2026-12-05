@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=unit kind=pin
-// The verify pass (lib/verify-spec.js `verifySpec`), pinned against passes recorded from the code before it moved into the engine
+// The verify pass (host/verify-spec.js `verifySpec`), pinned against passes recorded from the code before it moved into the engine
 // (golden/verify-spec-goldens.json.gz, made by engine/tests/helpers/verify-goldens-replay.js's encoding): every recorded pass,
 // replayed over the reads it made, reports what it reported — or throws what it threw — and takes the same reads in the same
 // order. The records are the passes this plugin's own tests make, chosen so that together they run every block of the pass and
@@ -23,7 +23,7 @@ const os = require('node:os');
 const path = require('node:path');
 const zlib = require('node:zlib');
 const { replay } = require('../../engine/tests/helpers/verify-goldens-replay.js');
-const { verifySpec } = require('../lib/verify-spec.js');
+const { verifySpec } = require('../host/verify-spec.js');
 
 const FIXTURE = path.join(__dirname, 'golden', 'verify-spec-goldens.json.gz');
 const { records } = JSON.parse(zlib.gunzipSync(fs.readFileSync(FIXTURE)).toString('utf8'));

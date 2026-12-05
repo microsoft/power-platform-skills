@@ -98,7 +98,7 @@ test('verification exceptions fail the eval rather than skip', async () => {
   // Isolate the injected plugin export in a child process: a scorer failure must also reach the
   // runner's exit code, without altering the production module or another test's require cache.
   const runner = path.join(__dirname, '..', 'run-app-builder.js');
-  const verifierPath = path.join(__dirname, '..', '..', '..', '..', 'plugins', 'model-apps', 'scripts', 'lib', 'verify-spec.js');
+  const verifierPath = path.join(__dirname, '..', '..', '..', '..', 'plugins', 'model-apps', 'scripts', 'host', 'verify-spec.js');
   const child = spawnSync(process.execPath, ['-e', `
     require(${JSON.stringify(verifierPath)}).verifySpec = async () => { throw new Error('verifier regression'); };
     process.argv = [process.execPath, ${JSON.stringify(runner)}, '--eval', '6'];
@@ -852,7 +852,7 @@ test('2.21.0 authoring expectations pass on their fixtures and fail when the spe
 });
 
 // Fixture 11's prompt asks for a High Priority view filtered on Priority 5. The view builder reads `filters[]` entries of
-// `{ attr, op, value }` (plugins/model-apps/scripts/lib/sdk-build.js, the saved-query builder) and ignores any other spelling:
+// `{ attr, op, value }` (plugins/model-apps/scripts/host/sdk-build.js, the saved-query builder) and ignores any other spelling:
 // the fixture once wrote `filter[].column/operator`, and its view then showed every active shipment. So the fixture must carry
 // exactly the read shape, and the check must tell it from the old spelling, a wrong value and a missing filter.
 test('fixture 11 filters its High Priority view on Priority 5 in the shape the view builder reads', () => {
@@ -1116,7 +1116,7 @@ test('configuration expectations pass on their fixture, fail when the spec drift
 
   // The runner grades the spec alone, so the per-environment half of the fixture is checked here: its
   // deployment-settings file binds every declared reference and gives every secret its value, with no error.
-  const { readDeploymentBindings } = require('../../../../plugins/model-apps/scripts/lib/configuration-artifacts.js');
+  const { readDeploymentBindings } = require('../../../../plugins/model-apps/scripts/host/configuration-artifacts.js');
   const settings = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'fixtures', '18-configuration-items', 'deployment-settings.json'), 'utf8'));
   const bindings = readDeploymentBindings(settings, fixtureSpec);
   assert.deepStrictEqual(bindings.errors, []);

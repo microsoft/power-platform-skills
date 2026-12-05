@@ -6,20 +6,20 @@
 // unobserved route. It hands the runner no owner, send observer or barrier of its own. With no runner handed (today's route)
 // the settle is today's. On the engine route its solution membership leaves through the sender the lifecycle hands the
 // membership callback as a second argument; without one, through the build's own SDK as today.
-// The site wiring runs the real build (lib/sdk-build.js) over the fake build org with a stand-in carrier; the lifecycle runs on
+// The site wiring runs the real build (host/sdk-build.js) over the fake build org with a stand-in carrier; the lifecycle runs on
 // the real lease publication, dispatch and binding store (helpers/bound-runner-lease.js), the form's own resolve / plan / apply /
 // prove replaced by one POST through the run's view.
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
-const { runSdkBuild, createEngineEntry } = require('../lib/sdk-build.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+const { runSdkBuild, createEngineEntry } = require('../host/sdk-build.js');
 const { configuration, configurationView, leaseCreates } = require('./helpers/plain-configuration-lease.js');
 const { standInTablePublication } = require('./helpers/stand-in-table-publication.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { runManagedFeature, createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
-const { reconcileDeclaredForm } = require('../lib/form-layout-reconcile.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { runManagedFeature, createAttemptSendObserver } = require('../host/managed-feature-contract.js');
+const { reconcileDeclaredForm } = require('../host/form-layout-reconcile.js');
 const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 const { gatedClient } = require('./helpers/gated-fake-client.js');

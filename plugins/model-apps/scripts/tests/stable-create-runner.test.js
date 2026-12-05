@@ -7,7 +7,7 @@
 // runner handed (today's route) the settle is today's, with the build's own send observer.
 // A row's solution membership is sent through the sender the lifecycle hands over the attempt's own window (the direct add for a
 // new root, the build's checked add otherwise), never the build's own SDK; a recovery, a no-op and today's route get none.
-// The site wiring runs the real build (lib/sdk-build.js) over the fake build org with a stand-in carrier; the lifecycle runs on
+// The site wiring runs the real build (host/sdk-build.js) over the fake build org with a stand-in carrier; the lifecycle runs on
 // the real lease publication, dispatch and binding store (helpers/bound-runner-lease.js, helpers/epoch-grant-lease.js), with
 // the family's own plan, apply and membership, its preflight and proof stood in and its change one POST through the run's view.
 require('./helpers/own-temp-folder.js');
@@ -16,7 +16,7 @@ const assert = require('node:assert/strict');
 // The engine route is sealed here with this build's own publication barrier as the root's (`publicationBarrier` of the lease):
 // with `gate` it gates the fake org's transport, standing in for the gated barrier the root hands; without, it gates no
 // transport, and a stable create stops at its draft's tie to the request (creates-stable-build.js materialised): pinned below.
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 // A test that reads the store's writes sets `storeTap`: the store the build opens is then handed out through it. The build opens it
 // through the rules its binding-group openers make over the writer's file store (engine/build/writer/binding-groups.js), so each set
 // of rules made from here on has its opener wrapped.
@@ -30,18 +30,18 @@ rulesModule.createManagedBindings = (...args) => {
   return rules;
 };
 const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
-const { runSdkBuild, createEngineEntry } = require('../lib/sdk-build.js');
-const { runManagedFeature, createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
-const { createStableCreates } = require('../lib/creates-stable-build.js');
-const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+const { runSdkBuild, createEngineEntry } = require('../host/sdk-build.js');
+const { runManagedFeature, createAttemptSendObserver } = require('../host/managed-feature-contract.js');
+const { createStableCreates } = require('../host/creates-stable-build.js');
+const { createPassthroughCreates } = require('../host/creates-passthrough.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 const { gatedClient } = require('./helpers/gated-fake-client.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { lease, halt, errorOf, codesOf, H, APP, FP } = require('./helpers/bound-runner-lease.js');
 const { compileViewIntent } = require('../../engine/contract/view-reconcile.js');
 const G = require('./helpers/epoch-grant-lease.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
 const { configuration, configurationView, leaseCreates } = require('./helpers/plain-configuration-lease.js');
 const { standInTablePublication } = require('./helpers/stand-in-table-publication.js');
 
@@ -121,7 +121,7 @@ function standIn(membership) {
 // follows, a test sets `handedPort` and the stable adapter the build makes is handed it as the root will. A creation port has the
 // lease's shape: `run({kind, key, id}, work)`, its `work` handed a frozen child of exactly `materialised` (the adapter's own pin of
 // the request to its draft) and `pushArtifact` (the build's SDK push); `runs` keeps each target.
-const stableModule = require('../lib/creates-stable-build.js');
+const stableModule = require('../host/creates-stable-build.js');
 let made = null;
 let handedPort = null;
 // The adapter runs each create scoped (runScoped): its own `materialised` is handed to that create's work, never found in an

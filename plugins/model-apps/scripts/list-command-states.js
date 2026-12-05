@@ -34,7 +34,7 @@
 // Exit codes: 0 read; 1 usage error (stderr names the flag and the usage, stdout stays empty) or a failed read.
 
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
-const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
+const { withThrowawaySdk } = require('./host/throwaway-sdk.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { createAzHttpClient } = require('./lib/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');

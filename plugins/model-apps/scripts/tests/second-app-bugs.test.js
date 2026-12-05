@@ -10,7 +10,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 
 const { validateAppSpec } = require('../host/app-spec.js');
-const { verifySpec } = require('../lib/verify-spec.js');
+const { verifySpec } = require('../host/verify-spec.js');
 
 // --- AB#6689110: a requested row summary must not verify clean when it does not exist ------------
 
@@ -135,7 +135,7 @@ test('AB#6689110 follow-up: build, verify and teardown share ONE ai opt-in predi
   // rather than a candidate selector (teardown gated on `spec.ai.summaries` and planned no removal
   // for an `appFeatures`-only spec, stranding a row summary that then blocked the table delete).
   // Pin the predicate itself so the next caller cannot invent a third spelling.
-  const { specOptsIntoAi } = require('../lib/ai-app-settings.js');
+  const { specOptsIntoAi } = require('../host/ai-app-settings.js');
   assert.strictEqual(specOptsIntoAi({ ai: { appFeatures: { formFill: true } } }), true);
   assert.strictEqual(specOptsIntoAi({ ai: {} }), true, 'an empty ai block is still an opt-in');
   assert.strictEqual(specOptsIntoAi({}), false);
@@ -212,7 +212,7 @@ test('AB#6688906: a platform icon PATH ending .svg is not flagged', () => {
 
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 

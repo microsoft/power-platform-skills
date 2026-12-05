@@ -43,10 +43,10 @@ test('a host that is not the frozen engine host by identity is refused at the en
 
 // The three modules a test replaces at the build's entry, each given as a getter that logs when the command requires it, into the same log as the
 // sign-in and language doubles: the order in which a maker's run loads them, and how often.
-const ENTRY_LOADED = ['./host/workspace-binding.js', './verify-model-app.js', './lib/maker-sdk.js'];
+const ENTRY_LOADED = ['./host/workspace-binding.js', './verify-model-app.js', './host/maker-sdk.js'];
 function tracedEntry(log, { failing } = {}) {
   const sdk = { initWorkspace: async () => {}, findArtifact: async () => null, queryRecords: async () => [] };
-  const stand = { './lib/maker-sdk.js': { createNodeWorkspaceStorage: (dir) => ({ dir }), createMakerSdk: () => { log.push('sdk'); return sdk; } } };
+  const stand = { './host/maker-sdk.js': { createNodeWorkspaceStorage: (dir) => ({ dir }), createMakerSdk: () => { log.push('sdk'); return sdk; } } };
   const modules = {};
   for (const id of ENTRY_LOADED) {
     Object.defineProperty(modules, id, { enumerable: true, get() {
@@ -65,7 +65,7 @@ test('the binding and verifier modules load once, with the command and before si
   assert.deepStrictEqual(await settle(run), { exitCode: 0 });
   // The legacy-copy check takes the maker SDK as it reaches it, after sign-in and the language read; the engine host makes the run's SDKs
   // over its own lease, so the entry's maker SDK constructs none.
-  assert.deepStrictEqual(log, [...ENTRY_LOADED.slice(0, 2).map((id) => `load ${id}`), 'auth', 'language', 'load ./lib/maker-sdk.js'],
+  assert.deepStrictEqual(log, [...ENTRY_LOADED.slice(0, 2).map((id) => `load ${id}`), 'auth', 'language', 'load ./host/maker-sdk.js'],
     'nothing loaded a second time as the host is made; the maker SDK only after sign-in and the language read');
 });
 
@@ -109,7 +109,7 @@ test('the engine host is made once with a frozen EngineInput: the entry pair\'s 
 // entries copied as the input is made, so nothing the command still holds (its options, their Sets and Maps, the parse's error list) is
 // reachable from the engine, and a later change to any of them is not seen.
 test('the engine input carries the configuration carrier, a snapshot of the validated tokens and bindings, and nothing else new', async () => {
-  const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
+  const { readDeploymentBindings } = require('../host/configuration-artifacts.js');
   const got = [];
   const fixture = Object.freeze({ make: async (input) => { got.push(input); throw Object.assign(new Error('fixture stop'), { code: 'fixture-stop' }); } });
   const folder = folderFor(SPEC);
@@ -176,13 +176,13 @@ test('over a root the build makes no connections reader and no publication barri
 });
 
 test('the binding store is latched once, as it opens on the first attempt, however many attempts run; groups handed in are never latched', async () => {
-  const realSdkBuild = require('../lib/sdk-build.js');
+  const realSdkBuild = require('../host/sdk-build.js');
   for (const injected of [false, true]) {
     const groups = { store: undefined, sentinel: true };
     let opened = 0;
     const latched = [];
     const folder = folderFor(SPEC);
-    const run = command(folder, { modules: { './lib/sdk-build.js': { ...realSdkBuild, openBuildBindingGroups: () => { opened += 1; return groups; } } } });
+    const run = command(folder, { modules: { './host/sdk-build.js': { ...realSdkBuild, openBuildBindingGroups: () => { opened += 1; return groups; } } } });
     let attempts = 0;
     const deps = {
       log: () => {}, warn: () => {}, latchBindingGroups: (g) => latched.push(g), ...(injected ? { bindingGroups: groups } : {}),
@@ -251,7 +251,7 @@ const PAGE_SPEC = { ...JSON.parse(JSON.stringify(SPEC)), pages: [{ key: 'overvie
 // The build command over a fixture engine host whose body is the entry pair's: `fails` makes the body refuse (a halt that is not retried);
 // `modules` adds test-loader modules; the collision check is left on, as a maker's apply has it. The old two-argument runner (sdk-build.js runSdkBuild), which no route takes, only logs that it ran.
 function engineCommand(log, spec, { fails = false, work, leases, settle, end, rows, changedOnly = false, openJournal, modules = {}, host = fixtureEngineHost(log, { leases, settle, end, rows }) } = {}) {
-  const realSdkBuild = require('../lib/sdk-build.js');
+  const realSdkBuild = require('../host/sdk-build.js');
   const bodies = [];
   const body = async (s, o, ops) => {
     bodies.push({ o, ops });
@@ -262,7 +262,7 @@ function engineCommand(log, spec, { fails = false, work, leases, settle, end, ro
   const folder = folderFor(spec);
   if (spec.pages) fs.writeFileSync(require('node:path').join(folder.appDir, 'OverviewPage.tsx'), 'export default function OverviewPage() { return null; }\n');
   const run = command(folder, { openJournal, modules: {
-    './lib/sdk-build.js': { ...realSdkBuild, createEngineEntry: entriesOver(body).createEngineEntry, runSdkBuild: async () => { log.push('old runner'); return { ok: true, dryRun: false, created: {} }; } },
+    './host/sdk-build.js': { ...realSdkBuild, createEngineEntry: entriesOver(body).createEngineEntry, runSdkBuild: async () => { log.push('old runner'); return { ok: true, dryRun: false, created: {} }; } },
     './host/engine-build-host.js': { engineBuildHost: host },
     ...modules,
   } });
@@ -272,7 +272,7 @@ function engineCommand(log, spec, { fails = false, work, leases, settle, end, ro
 
 test('on the engine route the collision discovery and each attempt run in attempt leases over the operations this invocation\'s pair sealed, with the lease\'s page backend, disposed however the attempt ends; the page verify runs in a post lease over its readers; the root ends before the baseline is written', async () => {
   const realVerify = require('../verify-model-app.js');
-  const verifySpecModule = require('../lib/verify-spec.js');
+  const verifySpecModule = require('../host/verify-spec.js');
   for (const [what, spec, fails] of [['no pages', SPEC, false], ['a page', PAGE_SPEC, false], ['a refused build', SPEC, true], ['a refused page build', PAGE_SPEC, true]]) {
     const log = [];
     const leases = [];
@@ -280,7 +280,7 @@ test('on the engine route the collision discovery and each attempt run in attemp
     const verified = [];
     const { run, input, bodies, folder } = engineCommand(log, spec, { fails, leases, modules: {
       './verify-model-app.js': { ...realVerify, readerFor: (provision, app, o) => { const reader = Object.freeze({ reader: 'for verify' }); readers.push({ provision, o, reader }); return reader; } },
-      './lib/verify-spec.js': { ...verifySpecModule, verifySpec: async (s, reader) => { verified.push(reader); return { ok: true, checks: [], missing: [] }; } },
+      './host/verify-spec.js': { ...verifySpecModule, verifySpec: async (s, reader) => { verified.push(reader); return { ok: true, checks: [], missing: [] }; } },
     } });
     if (fails) await assert.rejects(run.cli.exports.runBuildCommand(input), /refused/, what);
     else { const out = await run.cli.exports.runBuildCommand(input); assert.strictEqual(out.ok, true, `${what}: ${String(JSON.stringify(out.payload)).slice(0, 600)} ${JSON.stringify(log)}`); }
@@ -453,7 +453,7 @@ test('a failure met while ending that its primary error cannot carry is reported
 async function realRootHost(log, readers) {
   const { createBuildHostForTest } = require('../../engine/tests/helpers/build-host-for-test.js');
   const { makeBuildBases } = require('../host/build-root-bases.js');
-  const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+  const { createPublicationBarrier } = require('../host/publication-barrier.js');
   const { evidencedBuildRoot, serve } = require('./helpers/write-root-probe.js');
   const { DEFAULTS, TERMINAL, noDryCreate, noRootReads } = require('./helpers/build-root-witness.js');
   const table = (path) => /EntityDefinitions\(LogicalName='(\w+)'\)/.exec(path);
@@ -522,7 +522,7 @@ test('on the engine route, a final halt reports what the run withheld from publi
     assert.ok(handed.length > 0 && handed.every((b) => b === root.publicationBarrier && typeof b.withheld === 'function'), 'every attempt is handed the root\'s own barrier');
     const withheld = root.withheld();
     assert.deepStrictEqual(withheld.map((w) => [w.table, w.blockedBy]), [['contoso_order', ['the order form']]], 'the root ends with what the body withheld');
-    const { describeWithheld } = require('../lib/publication-barrier.js');
+    const { describeWithheld } = require('../host/publication-barrier.js');
     for (const w of withheld) assert.ok(run.cli.stderrText().includes(describeWithheld(w)), `the final halt reports it: ${run.cli.stderrText()}`);
   } finally { await server.close(); }
 });
@@ -531,7 +531,7 @@ test('on the engine route, a final halt reports what the run withheld from publi
 // `post(root, work, halt, inner)` (the root's own by default; `inner` is the root as made, its end uncounted): what the run sent from the moment the post lease was asked, what it threw, and
 // how often its root ended. `attempt(root, kind, work, n)` answers its n-th attempt lease the same way.
 async function haltOwingAPublish({ post = (root, work) => root.withAttempt('post', work), attempt, retry = false, owing = true } = {}) {
-  const { BuildHalt } = require('../lib/sdk-build.js');
+  const { BuildHalt } = require('../host/sdk-build.js');
   const log = [];
   const { host: real, ends, roots, server } = await realRootHost(log);
   const owed = ['view', '6e1d2b3c-0000-4000-8000-0000000000d1', ['view Owed Projects']];
@@ -625,7 +625,7 @@ test('on the engine route a changed-only apply reads the live app in a pre lease
     'settle returned, baseline absent',
   ]);
   assert.deepStrictEqual(leases.map((l) => l.kind), ['pre', 'attempt', 'attempt', 'post']);
-  const snapshot = require('../lib/apply-snapshot-store.js').readSnapshot(folder.workspaceDir);
+  const snapshot = require('../host/apply-snapshot-store.js').readSnapshot(folder.workspaceDir);
   assert.strictEqual(snapshot.appId, 'app-made', 'the baseline records the identity read before the end, and none is read after it');
   assert.strictEqual(snapshot.eligible, true);
 });
@@ -643,7 +643,7 @@ test('on the engine route a root that fails to end turns a build that applied in
       assert.deepStrictEqual(log.filter((l) => l.startsWith('end') || l.startsWith('settle')), ['end returned', 'settle returned, baseline absent'], `${what}: ended once`);
       assert.strictEqual(fs.existsSync(approvalFile(folder)), endFails, `${what}: the consent is consumed only after an end that succeeded`);
       assert.strictEqual(fs.existsSync(baselinePath(folder.workspaceDir)), !endFails, `${what}: the deployed baseline likewise`);
-      if (changedOnly) assert.strictEqual(require('../lib/apply-snapshot-store.js').readSnapshot(folder.workspaceDir).eligible, !endFails, `${what}: the changed-only baseline likewise`);
+      if (changedOnly) assert.strictEqual(require('../host/apply-snapshot-store.js').readSnapshot(folder.workspaceDir).eligible, !endFails, `${what}: the changed-only baseline likewise`);
       if (changedOnly) assert.strictEqual((out.payload.changedOnly || {}).decision, 'full', `${what}: the changed-only decision is reported`);
       if (endFails) assert.strictEqual(out.payload.rootEnd, failed, `${what}: the failed end is reported beside the result`);
     }
@@ -652,12 +652,12 @@ test('on the engine route a root that fails to end turns a build that applied in
 
 test('on the engine route a changed-only apply whose page verify failed reports its decision and the failed verify: no consent is consumed, no deployed baseline is written and nothing is blessed', async () => {
   const realVerify = require('../verify-model-app.js');
-  const verifySpecModule = require('../lib/verify-spec.js');
+  const verifySpecModule = require('../host/verify-spec.js');
   const log = [];
   const { run, input, folder } = engineCommand(log, PAGE_SPEC, { changedOnly: true, modules: {
     ...identityOverLeases(log),
     './verify-model-app.js': { ...realVerify, readerFor: () => Object.freeze({ reader: 'for verify' }) },
-    './lib/verify-spec.js': { ...verifySpecModule, verifySpec: async () => ({ ok: false, checks: [{ kind: 'page', name: 'overview' }], missing: [{ kind: 'page', name: 'overview' }] }) },
+    './host/verify-spec.js': { ...verifySpecModule, verifySpec: async () => ({ ok: false, checks: [{ kind: 'page', name: 'overview' }], missing: [{ kind: 'page', name: 'overview' }] }) },
   } });
   approve(folder);
   const out = await run.cli.exports.runBuildCommand(input);
@@ -668,7 +668,7 @@ test('on the engine route a changed-only apply whose page verify failed reports 
   assert.ok(!log.includes('post reads appmodule'), 'no Before runs for a failed verify');
   assert.strictEqual(fs.existsSync(approvalFile(folder)), true, 'the consent is kept');
   assert.strictEqual(fs.existsSync(baselinePath(folder.workspaceDir)), false, 'no deployed baseline');
-  assert.notStrictEqual((require('../lib/apply-snapshot-store.js').readSnapshot(folder.workspaceDir) || {}).eligible, true, 'nothing blessed');
+  assert.notStrictEqual((require('../host/apply-snapshot-store.js').readSnapshot(folder.workspaceDir) || {}).eligible, true, 'nothing blessed');
 });
 
 test('on the engine route the collision discovery reads only through an attempt lease, on a plain apply and on a changed-only full build alike, and the command makes no SDK of its own', async () => {
@@ -699,7 +699,7 @@ test('the engine host takes an apply only: a plan or a preview given it is refus
 const loggedJournal = (log, closed) => () => Object.freeze({ path: null, statusPath: null, record() {}, close(entry) { closed.push(entry); log.push(`journal ${entry.status}`); } });
 
 test('over no root the build reads none of the engine route\'s end: no root-end on its result and no end hook on its deps beyond seeing it has none, whether it succeeds, fails or halts', async () => {
-  const realSdkBuild = require('../lib/sdk-build.js');
+  const realSdkBuild = require('../host/sdk-build.js');
   const outcomes = [
     ['a success', async () => ({ ok: true, dryRun: false, created: {} }), 'complete'],
     ['a result that failed', async () => ({ ok: false, dryRun: false, errors: ['no'] }), 'done'],
@@ -725,10 +725,10 @@ test('over no root the build reads none of the engine route\'s end: no root-end 
     for (const hook of ['settle', 'settleHalt']) assert.ok(!read.includes(hook), `${what}: ${hook} is not read`);
     assert.ok(read.filter((k) => k === 'complete').length <= 1, `${what}: the end is looked for once, to see the build has none`);
   }
-  // The changed-only full apply (lib/changed-only-flow.js; a resolved identity and no snapshot) over the same build: the flow reads the build's deps once (to hand them on
+  // The changed-only full apply (host/changed-only-flow.js; a resolved identity and no snapshot) over the same build: the flow reads the build's deps once (to hand them on
   // with the Before that reads a fresh app's identity at the build's end) and then the build once. The deps are recorded as the build gets them, the flow's copy:
   // over no root the build reads none of the engine route's end, so it never calls that Before and the identity is looked up once, by the flow, before the build.
-  const { runChangedOnlyApply } = require('../lib/changed-only-flow.js');
+  const { runChangedOnlyApply } = require('../host/changed-only-flow.js');
   for (const [what, body, status] of outcomes) {
     const folder = folderFor(SPEC);
     const run = command(folder);
@@ -1031,12 +1031,12 @@ test('on the engine route the inline verify reads a dashboard\'s tiles only thro
   assert.ok(touched.length > 0, 'without the engine\'s readers a reader still reads a dashboard through the shared SDK when it has no isolate');
   // The same through the command: the page verify in a post lease with no isolate is handed a reader that refuses a dashboard's tiles.
   const realVerify = require('../verify-model-app.js');
-  const verifySpecModule = require('../lib/verify-spec.js');
+  const verifySpecModule = require('../host/verify-spec.js');
   const log = [];
   const verified = [];
   const { run, input } = engineCommand(log, PAGE_SPEC, { host: fixtureEngineHost(log, { isolate: false }), modules: {
     './verify-model-app.js': { ...realVerify, readerFor: () => ({ dashboardComponents: async () => { throw new Error('the shared SDK was read'); } }) },
-    './lib/verify-spec.js': { ...verifySpecModule, verifySpec: async (s, reader) => { verified.push(reader); return { ok: true, checks: [], missing: [] }; } },
+    './host/verify-spec.js': { ...verifySpecModule, verifySpec: async (s, reader) => { verified.push(reader); return { ok: true, checks: [], missing: [] }; } },
   } });
   assert.strictEqual((await run.cli.exports.runBuildCommand(input)).ok, true, JSON.stringify(log));
   assert.strictEqual(verified.length, 1, 'the page verify ran once');
@@ -1049,7 +1049,7 @@ test('on the engine route page work needs the lease\'s page backend: an existing
   const { fresh } = require('./helpers/build-reach.js');
   const { inOwnFolder } = require('./helpers/own-app-folder.js');
   let ambient = 0;
-  t.mock.method(require('../lib/genpage-sdk.js'), 'makeGenpageSdk', () => { ambient += 1; throw new Error('a page backend was made over the environment'); });
+  t.mock.method(require('../host/genpage-sdk.js'), 'makeGenpageSdk', () => { ambient += 1; throw new Error('a page backend was made over the environment'); });
   const refusal = (e) => e.code === BUILD_ENTRY_CODES.REFUSED && /page backend/.test(e.message);
   let disposals = 0;
   const backend = Object.freeze({ enumerateEnv: async () => ({ ok: true, pages: [] }), dispose: async () => { disposals += 1; return {}; } });
@@ -1075,7 +1075,7 @@ test('on the engine route page work needs the lease\'s page backend: an existing
     }
   }
   // The body itself, entered for an apply that may work pages and handed no page backend, refuses before it reads anything.
-  const { createEngineEntry } = fresh(require.resolve('../lib/sdk-build.js'));
+  const { createEngineEntry } = fresh(require.resolve('../host/sdk-build.js'));
   const touched = [];
   const sdk = new Proxy({}, { get: (_t, key) => { touched.push(String(key)); return undefined; } });
   const pair = createEngineEntry();
@@ -1161,7 +1161,7 @@ function languagesOverRequest(log) {
 }
 // The body's readers of the languages, as the body calls them with what it is handed (`provisionedLanguages`): the localized-label check
 // before anything is written (host/entity-provision.js checkLocalizedLabelLanguages), and a dashboard write that adds a tile, which reads
-// them for its settle (lib/dashboard-reconcile.js tileCaptionLanguages).
+// them for its settle (host/dashboard-reconcile.js tileCaptionLanguages).
 const languageReaders = (spec, tile) => async (o) => {
   await require('../host/entity-provision.js').checkLocalizedLabelLanguages(spec, o.provisionedLanguages);
   if (tile) await o.provisionedLanguages();
@@ -1204,16 +1204,16 @@ test('the engine route\'s identity read is refused, not sent, when the sign-in c
 test('on the engine route declared business rules and process flows are taken in: with no workflow port handed, the body entered through the sealed entry builds on to the lease\'s SDK, for a fresh effect and a stored one alike, and no workflow effect is opened over the process', async (t) => {
   const { BUILD_ENTRY_CODES } = require('../../engine/build/entry-pair.js');
   const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
-  const { openManagedBindings } = require('../lib/managed-bindings.js');
+  const { openManagedBindings } = require('../host/managed-bindings.js');
   let opened = 0;
-  t.mock.method(require('../lib/workflow-effect-context.js'), 'runWithWorkflowEffect', async () => { opened += 1; throw new Error('a workflow effect was opened over the process'); });
+  t.mock.method(require('../host/workflow-effect-context.js'), 'runWithWorkflowEffect', async () => { opened += 1; throw new Error('a workflow effect was opened over the process'); });
   // The body and the workflow driver bind the opener when they load, so they are loaded again over the observed one and kept for the run
   // (the body loads the settlement modules only when a rule or a flow is reached).
-  const chain = ['sdk-build.js', 'managed-feature-contract.js', 'workflow-drive.js', 'rule-settlement.js', 'bpf-settlement.js'].map((f) => require.resolve(`../lib/${f}`));
+  const chain = ['host/sdk-build.js', 'host/managed-feature-contract.js', 'host/workflow-drive.js', 'host/rule-settlement.js', 'host/bpf-settlement.js'].map((f) => require.resolve(`../${f}`));
   const kept = chain.map((f) => require.cache[f]);
   t.after(() => chain.forEach((f, i) => { if (kept[i]) require.cache[f] = kept[i]; else delete require.cache[f]; }));
   chain.forEach((f) => { delete require.cache[f]; });
-  const { createEngineEntry } = require('../lib/sdk-build.js');
+  const { createEngineEntry } = require('../host/sdk-build.js');
   const { configuration, configurationView } = require('./helpers/plain-configuration-lease.js');
   const was = { rules: DECLARED_FEATURES.rules, bpf: DECLARED_FEATURES.bpf };
   t.after(() => Object.assign(DECLARED_FEATURES, was));
@@ -1286,12 +1286,12 @@ test('on the engine route a build that applied is ended by the command with its 
 
 test('on the engine route an advisory verify that cannot run is a warning: the build still succeeds and its root is ended with that success', async () => {
   const realVerify = require('../verify-model-app.js');
-  const verifySpecModule = require('../lib/verify-spec.js');
+  const verifySpecModule = require('../host/verify-spec.js');
   const log = [];
   const calls = [];
   const { run, input } = engineCommand(log, SPEC, { host: tracedHost(log, calls), modules: {
     './verify-model-app.js': { ...realVerify, readerFor: () => Object.freeze({}) },
-    './lib/verify-spec.js': { ...verifySpecModule, verifySpec: async () => { throw new Error('the verify read failed'); } },
+    './host/verify-spec.js': { ...verifySpecModule, verifySpec: async () => { throw new Error('the verify read failed'); } },
   } });
   input.opts.verify = true;
   const out = await run.cli.exports.runBuildCommand(input);

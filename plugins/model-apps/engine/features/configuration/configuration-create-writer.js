@@ -1,9 +1,9 @@
 'use strict';
 // The default build's writer for NEW configuration rows (#807): environment variable definitions and values, connection
 // references, Custom APIs with their request parameters and response properties, and duplicate-detection rules with their
-// conditions. Every new row is ONE flat POST at the stable id lib/configuration-create-plan.js compiled for it, sent once:
+// conditions. Every new row is ONE flat POST at the stable id host/configuration-create-plan.js compiled for it, sent once:
 //
-//   prepare the unit (lib/configuration-create-state.js prepareCreateUnit: a durable receipt BEFORE anything is sent)
+//   prepare the unit (host/configuration-create-state.js prepareCreateUnit: a durable receipt BEFORE anything is sent)
 //   for each new row, in the compiled order (a root before its children):
 //     seal the row as dispatched (saved and read back BEFORE the socket call: from here on it is "possibly sent")
 //     POST /<entity set>   the compiled body, byte for byte, through withConfigurationWriteView's view (no HTTP retry of any kind)
@@ -16,13 +16,13 @@
 //
 // Nothing here pushes an SDK artifact, calls updateElement, or retries: a lost answer, a 4xx after the seal, a mismatched
 // read or a failed receipt transition stops the build with a configuration-create-* code and leaves the receipt, which the
-// next build's preflight (lib/configuration-create-recovery.js preflightConfigurationCreates) refuses to continue past. A
+// next build's preflight (host/configuration-create-recovery.js preflightConfigurationCreates) refuses to continue past. A
 // later 404 for a dispatched row never authorizes a second POST.
 //
 // Requests go through the build's own authenticated HttpClient (lib/sdk-http-client.js createAzHttpClient), not the SDK's
 // solution-scoped client: that client adds MSCRM.SolutionUniqueName to every write, and a value row or the publication
 // action must never carry it. build-model-app.js makeSdk attaches that client to the build's SDK through
-// lib/configuration-create-bridge.js.
+// host/configuration-create-bridge.js.
 //
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/create-entity-web-api
 // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/publishduplicaterule
@@ -279,7 +279,7 @@ function createDefaultConfigurationWriter(options = {}) {
    *   executeCreateUnit({ handle, unit }, { membership? }) -> { rootId, childIds: { <slot>: id }, created: [rowId] }
    * `membership(items)` is the caller's existing ensure-and-prove over [{ kind, key, id }] (value rows are never passed);
    * it answers the items NOT proven members, and any is configuration-create-membership-incomplete. Every stop throws a
-   * configuration-create-* halt (lib/configuration-create-state.js configurationCreateHalt).
+   * configuration-create-* halt (host/configuration-create-state.js configurationCreateHalt).
    */
   async function executeCreateUnit(compiled, { membership } = {}) {
     const handle = compiled && compiled.handle;

@@ -1,5 +1,5 @@
 'use strict';
-// A stand-in for the page backend (lib/genpage-sdk.js `makeGenpageSdk`) for tests of its CALLERS — download, verify, the build's pages
+// A stand-in for the page backend (host/genpage-sdk.js `makeGenpageSdk`) for tests of its CALLERS — download, verify, the build's pages
 // phase, the standalone upload. It answers what the real backend answers, from pages held in memory, so a caller test says what it
 // protects (a name read from the environment, a page created under a minted id, a read that fails) and not how a page is stored.
 // The backend itself is tested in genpage-sdk*.test.js, against a stand-in SDK and against the real bundle.

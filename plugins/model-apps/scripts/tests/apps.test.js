@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
 const realAuth = require('../lib/dataverse-auth.js');
-const { withThrowawaySdk } = require('../lib/throwaway-sdk.js');
+const { withThrowawaySdk } = require('../host/throwaway-sdk.js');
 
 const SCRIPT = path.resolve(__dirname, '..', 'apps.js');
 const ENV = 'https://contoso.crm.dynamics.com';
@@ -46,7 +46,7 @@ const isPublished = (app) => (app.published === undefined ? app.componentstate =
 // says what the rollback left; `hooks.makeSdk(cfg, index)` runs as each SDK is made, and may throw; `hooks.read(path)` runs before each read of
 // the SDK's Dataverse client and may throw, which is how a read fails; `hooks.describe(id)` and `hooks.defaultViews(tables)` do the same for the page backend's two reads (the tables a page reads, and
 // the default public view of each table) and `hooks.disposeBackend()` runs as it is disposed. `deps` replaces what the throwaway-SDK helper builds the SDK from
-// (`makerSdk`). The helper itself — the folder, its removal, one client for every instance — is the real one (lib/throwaway-sdk.js); only the SDK and
+// (`makerSdk`). The helper itself — the folder, its removal, one client for every instance — is the real one (host/throwaway-sdk.js); only the SDK and
 // the client it makes are stubs. The stubbed emitResult ends the run the way the real one does (process.exit).
 async function run(argv, w = world(), hooks = {}, deps = {}) {
   const events = [];
@@ -154,11 +154,11 @@ async function run(argv, w = world(), hooks = {}, deps = {}) {
     return sdk;
   };
   const requires = {
-    // The page backend (lib/genpage-sdk.js), which the create asks for the tables each page reads and the default public view of each: a stand-in that answers from the world and records its reads
+    // The page backend (host/genpage-sdk.js), which the create asks for the tables each page reads and the default public view of each: a stand-in that answers from the world and records its reads
     // in order with the rest. `disposals` counts how often it was disposed, and `backends` how often one was made, with the options it was made with.
-    './lib/genpage-sdk.js': {
+    './host/genpage-sdk.js': {
       // A pure function of a stored name, not part of the backend: the real one.
-      unescapePacName: require('../lib/genpage-sdk.js').unescapePacName,
+      unescapePacName: require('../host/genpage-sdk.js').unescapePacName,
       makeGenpageSdk: (env, backendDeps) => {
         backends.push({ env, deps: backendDeps });
         return {
@@ -198,7 +198,7 @@ async function run(argv, w = world(), hooks = {}, deps = {}) {
         throw exit;
       },
     },
-    './lib/throwaway-sdk.js': {
+    './host/throwaway-sdk.js': {
       withThrowawaySdk: (options, runWith) => withThrowawaySdk({
         ...options,
         deps: {

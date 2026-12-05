@@ -13,7 +13,7 @@
 //   diagnostics  { line(text) }                                  one line the maker should see (keep-primary's report)
 //   lag          { now(), sleep(ms), random() }                  the table provisioning's waits for a table just made (engine/features/tables/
 //                entity-provision.js provisionDataModel): a plain wait with no cancel, its own clock reading and its own jitter draws — not
-//                clock and entropy, whose sleep is cancellable and whose draws are another stream (scripts/lib/sdk-build.js says why)
+//                clock and entropy, whose sleep is cancellable and whose draws are another stream (scripts/host/sdk-build.js says why)
 //   leases       { workspaceOf, withBuild, acquirePages, isBuildActive }   the build's locks
 //   pageViews    { guessedPageViews(src, options?) }             engine/ports/page-views.js: what a page's source names as views; its plain
 //                `parser` marker, when a boolean, is kept on what is taken (takeWriterPorts), so the writer's entry can refuse a reader
@@ -27,7 +27,7 @@
 //                keeps, each the shape its engine/state (or engine/features/views) factory makes; and three host stores, each the
 //                shape its host's store half has (two with no engine factory yet; the managed binding store's rules are the engine's):
 //                  viewContinuations { readRecord(dir, file), amendRecord(dir, file, change), holdsDraftFile(dir, id) }   the record
-//                  of an ordinary view create that stopped with its outcome unknown (lib/ordinary-view-continuation.js):
+//                  of an ordinary view create that stopped with its outcome unknown (host/ordinary-view-continuation.js):
 //                    readRecord      the record `file` of workspace `dir`, or null when there is none; throws for one it cannot trust
 //                    amendRecord     run change(current) under the record's lease and make what it answers so (null: nothing, false:
 //                                    remove, an object: write), read back; throws when the lease is not taken, change throws, or the
@@ -37,7 +37,7 @@
 //                  sha256Hex, uuid, now, parseUrl, redact }   the FILE side of the binding store of record, whose rules the engine holds
 //                  (engine/managed/managed-bindings.js createManagedBindings(store)); each member's contract is engine/ports/managed-bindings-store.js
 //                  refusedViewCreates { placeOf(store, token), readAt(at), underLease(at, change), fileOf(at) }   the companion record of
-//                  a stable view create that service protection limits refused before it ran (lib/stable-view-refusal.js):
+//                  a stable view create that service protection limits refused before it ran (host/stable-view-refusal.js):
 //                    placeOf     where attempt `token`'s companion of binding store `store` lives ({ root, base, name, storeSha256 },
 //                                beside the store's `file`), or null for a store kept nowhere or no token
 //                    readAt      the companion at `at`, or null when there is none; throws for one it cannot trust
@@ -54,7 +54,7 @@
 // that composes the writer wrongly is refused by name, with nothing read, sent or written, and the writer keeps only what was taken —
 // each member, each store and each method read once, every method bound to its own port, all frozen. It never reads the host's object
 // again: a set backed by getters, or one that changes after it was read, would otherwise pass the check and then fail after the build
-// sent something, or in a cleanup (engine/support/required-ports.js takePorts). The Node composition is scripts/lib/sdk-build.js
+// sent something, or in a cleanup (engine/support/required-ports.js takePorts). The Node composition is scripts/host/sdk-build.js
 // nodeWriterPorts; the in-memory one, scripts/tests/helpers/memory-writer-ports.js.
 //
 // The writer's latches that outlive one attempt and end with the invocation (`run.invocation`) are not ports: they are made by the
@@ -62,11 +62,11 @@
 //
 // Nor are the makers of what an attempt uses when its options hand none (WRITER_DEFAULTS, takeWriterDefaults): the publication barrier
 // (`opts.publicationBarrier`) and the command states' publication observer (`opts.commandStateObserver`). The composition hands them
-// (scripts/lib/sdk-build.js nodeWriterDefaults: lib/publication-barrier.js createPublicationBarrier and host/command-state-run.js
+// (scripts/host/sdk-build.js nodeWriterDefaults: host/publication-barrier.js createPublicationBarrier and host/command-state-run.js
 // createCommandStatePublicationObserver), and the attempt calls one exactly where it made its own before — so the object is the same
 // and is made at the same moment — and the writer requires neither module. Two more are handed the same way and called only where
-// they are used: the genpage SDK of a pages part handed none (`opts.genpage`: lib/genpage-sdk.js makeGenpageSdk, called by the pages
-// phase with the part's arguments) and the ambient route's theme run (lib/app-theme-reads.js ambientThemeRunFor, called by run-notes).
+// they are used: the genpage SDK of a pages part handed none (`opts.genpage`: host/genpage-sdk.js makeGenpageSdk, called by the pages
+// phase with the part's arguments) and the ambient route's theme run (host/app-theme-reads.js ambientThemeRunFor, called by run-notes).
 
 const { takePorts, PORT_MISSING } = require('../support/required-ports.js');
 const { LEASE_METHODS } = require('./leases.js');
@@ -152,8 +152,8 @@ function takeWriterInvocation(where, invocation) {
 
 // Each a function that makes a new one: publicationBarrier() → the attempt's publication barrier, commandStateObserver() → the command
 // states' publication observer of an attempt that applies command states, genpageSdk(...args) → the genpage SDK of a pages part, made
-// from the arguments lib/genpage-sdk.js makeGenpageSdk takes. themeRun(sdk) answers the ambient route's theme run of that SDK (on Node
-// lib/app-theme-reads.js ambientThemeRunFor: one run per SDK, so a whole-build retry with the same SDK keeps what the theme proved); the
+// from the arguments host/genpage-sdk.js makeGenpageSdk takes. themeRun(sdk) answers the ambient route's theme run of that SDK (on Node
+// host/app-theme-reads.js ambientThemeRunFor: one run per SDK, so a whole-build retry with the same SDK keeps what the theme proved); the
 // engine route asks its lease's theme port instead, and never this.
 // A member is a function (null here) or a group of functions (the list of the methods the writer calls on it, as WRITER_PORTS names a
 // port's), taken as takePorts takes a port: read once, each function bound to what held it, all frozen as handed.
@@ -161,7 +161,7 @@ function takeWriterInvocation(where, invocation) {
 // The managed settlements of the feature parts are groups made over ONE managed feature contract (engine/managed/
 // managed-feature-contract.js), the one a host keeps for all its runs: its halt-once memory and its confirmation table are that
 // instance's, so every group a host hands is made over the same one (on Node the library bindings' single instances, each looked up
-// when called; scripts/lib/sdk-build.js nodeWriterDefaults).
+// when called; scripts/host/sdk-build.js nodeWriterDefaults).
 //   managedContract     confirmUncertainPublication(options): the contract's read-only confirmation of an uncertain publish
 //                       (the dashboards part, for a stored dashboard the spec no longer declares); createManagedTablePublisher(args,
 //                       wiring?): the run's managed table publisher over that contract (engine/managed/managed-scope-publisher.js)
@@ -171,14 +171,14 @@ function takeWriterInvocation(where, invocation) {
 //   dashboardSettlement openPlainDashboardPublication(args), withDashboardWorkspaceScope(args, fn), boundCoordinator(bound, scope),
 //                       settleDeclaredDashboard(args), publishDeclaredDashboard(args) (engine/features/dashboards: the plain
 //                       publication, the recovery workspace and the reconcile, each made once over the contract)
-//   stableCreates       createStableCreates(args, runner?, creationPort?): the stable create identities (lib/creates-stable-build.js)
+//   stableCreates       createStableCreates(args, runner?, creationPort?): the stable create identities (host/creates-stable-build.js)
 //   configuration       the configuration kinds' host half: assertCreatesClear(workspaceDir, { spec, env, languageCode, phases,
 //                       quarantineAcknowledgment }) → { quarantineIds, acknowledged, deferredUnits }, the create receipt guard an apply
 //                       runs under its build lease before the attempt sends anything (it reads the workspace's receipt files);
 //                       protectedConfigurationFor, called with (gate, store, { env, approvals, retirements }) → the protected hookup
 //                       over a deferred managed-create gate and its binding store, made with the host's not-found code and protected
 //                       maker; createConfigurationRuntime(args, view?, scope?), sweepPendingConfiguration(spec, opts) and
-//                       carriedConfiguration(bound, ops) (lib/configuration-build.js: the runtime of the configuration kinds, the
+//                       carriedConfiguration(bound, ops) (host/configuration-build.js: the runtime of the configuration kinds, the
 //                       sweep of an earlier build's unfinished attempt, and the view and scope an engine lease carries)
 //   provisioning        provisionSolution({ sdk, provision, runner, solution }): the solution step's create-or-reuse of the solution
 //                       (engine/features/tables/entity-provision.js); on Node the library binding's export as the writer loaded

@@ -11,8 +11,8 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { verifySpec } = require('../lib/verify-spec.js');
-const { resolveRoleBusinessUnit } = require('../lib/sdk-build.js');
+const { verifySpec } = require('../host/verify-spec.js');
+const { resolveRoleBusinessUnit } = require('../host/sdk-build.js');
 const { readerFor } = require('../verify-model-app.js');
 const { SDK_ROLE_MARKER } = require('../host/app-spec.js');
 const { turn, hash, instrument, callKeys } = require('./helpers/read-probe.js');
@@ -407,7 +407,7 @@ test('endPageReads starts nothing after it — no read of a page, no listing —
 // taken back. So the reader asks the backend to close that workspace: the read still in flight is refused its next write, and the folder is removed (once
 // the storage calls under way have settled) before endPageReads answers — a verify CLI that exits right after has left no folder of page sources behind.
 test('endPageReads closes and removes the workspace the page reads were writing into before it answers — the read in flight is cut short and cannot put it back — and starts nothing after it', async () => {
-  const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
+  const { makeGenpageSdk } = require('../host/genpage-sdk.js');
   const { FakeGenPageServer, INSTANCE } = require('./helpers/fake-genpage-server.js');
   const server = new FakeGenPageServer();
   server.seedPage(PAGE_OVERVIEW, { name: 'Overview', source: 'export default function Overview() { return null; }\n' });
@@ -466,8 +466,8 @@ test('endPageReads waits for the backend to close its workspace only for a bound
 // dispose() is verify's last act before the process exits, so it has to JOIN that cleanup: answering while the page's source is still on disk would end the
 // process with the source left behind.
 test('the final dispose() joins the cleanup a bounded endPageReads left draining — it answers only once the workspace, and the page source in it, are gone', { timeout: 30000 }, async () => {
-  const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
-  const { createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+  const { makeGenpageSdk } = require('../host/genpage-sdk.js');
+  const { createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
   const { FakeGenPageServer, INSTANCE } = require('./helpers/fake-genpage-server.js');
   const server = new FakeGenPageServer();
   server.seedPage(PAGE_OVERVIEW, { name: 'Overview', source: 'export default function Overview() { return null; }\n' });
@@ -683,7 +683,7 @@ test('the reader reaches every other SDK member unchanged — methods keep their
 
 // --- the real SDK bundle behind the reader ---------------------------------------------------------------
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 
 function recordingHttpClient() {
   const gets = [];

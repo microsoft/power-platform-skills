@@ -9,7 +9,7 @@
 //     from the one function that is its pac code — which is reached from the script's `fromPac` hook (the SDK refused) or, for the one form the
 //     SDK has no read of, from its pac-only path. THAT the hook is reached only when the SDK refuses is what each script's own tests run
 //     (list-connections-sdk, connector, solution-settings and the real-bundle tests); what is pinned here is that no other code path can start
-//     these commands behind the rule's back, and that the generic helpers (lib/pac-fallback.js, host/sdk-first.js) name none of them.
+//     these commands behind the rule's back, and that the generic helpers (host/pac-fallback.js, host/sdk-first.js) name none of them.
 //
 // This is deliberately not a plugin-wide allowlist of `pac` commands: other scripts still run others, and that list is pinned where they are.
 const test = require('node:test');
@@ -171,8 +171,8 @@ for (const { script, pattern, holders } of PAC_STARTS) {
   });
 }
 
-test('the generic helpers name none of the commands: lib/pac-fallback.js runs what it is given, host/sdk-first.js decides only when to ask', () => {
-  for (const helper of ['lib/pac-fallback.js', 'host/sdk-first.js']) {
+test('the generic helpers name none of the commands: host/pac-fallback.js runs what it is given, host/sdk-first.js decides only when to ask', () => {
+  for (const helper of ['host/pac-fallback.js', 'host/sdk-first.js']) {
     for (const { command, named } of MOVED) assert.doesNotMatch(code(helper), named, `${helper} names ${command}`);
     assert.doesNotMatch(code(helper), LIST_LANGUAGES, `${helper} names pac model list-languages`);
   }

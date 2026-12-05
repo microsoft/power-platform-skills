@@ -79,7 +79,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
   // The approval record binds the run that SHOWED a list. Two builds can share a workspace, so this run
   // consumes or replaces only a record it found at its start (`seen`) or wrote itself (`owned`), by
   // content fingerprint, and does the check and the change under the workspace lease the apply snapshot
-  // uses (lib/apply-snapshot-store.js). Without that, a build that finished with nothing kept deleted
+  // uses (host/apply-snapshot-store.js). Without that, a build that finished with nothing kept deleted
   // the record another build had just written for its refusal, and that build's approved re-run was
   // bound to nothing. Captured before any discovery, from the same read the gate compares with.
   const approvalAtStart = opts.apply && opts.workspaceDir ? readApprovalRecord(opts.workspaceDir) : { exists: false, fingerprint: null };
@@ -163,7 +163,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
   // created. Non-transient halts (e.g. a bad spec / genuine 400) are NOT retried.
   const maxRetries = opts.maxRetries != null ? opts.maxRetries : (opts.apply ? 3 : 0);
   // The runner is always handed in (runBuildCommand gives the host's `built.runBuild`); with no default, no caller reaches the old two-argument
-  // entry (lib/sdk-build.js runSdkBuild) by leaving it out. A test that drives this directly takes its runner from tests/helpers/build-host-for-test.js.
+  // entry (host/sdk-build.js runSdkBuild) by leaving it out. A test that drives this directly takes its runner from tests/helpers/build-host-for-test.js.
   const runBuild = typeof deps.runBuild === 'function' ? deps.runBuild : (() => { throw new TypeError('buildModelApp: deps.runBuild is the build runner the host hands in'); })();
   // The create port feature creates go through (a field security profile today). A plain pass-through: it gives no fence, so a
   // whole-build retry after a lost answer to a create can create a second row of the same name, as for every other create.
@@ -283,7 +283,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
         // dashboard write that creates a tile (each new tile is sent with its caption in every one of these languages).
         provisionedLanguages: deps.provisionedLanguages,
         warn: deps.warn,
-        genpage: deps.genpage, // injectable seam for tests (lib/genpage-sdk.js's shape); else made from env
+        genpage: deps.genpage, // injectable seam for tests (host/genpage-sdk.js's shape); else made from env
         transport: deps.transport, // the socket that page backend sends on (host/node-transport.js); absent, lib/dataverse-auth.js makeRequest
         typescript: deps.typescript, // the caller's TypeScript provider (engine/features/pages/typescript-provider.js); absent → the vendored compiler, loaded lazily
         workspaceDir: opts.workspaceDir, // lease/staging live under the real workspace dir

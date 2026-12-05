@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const { inOwnWorkspace } = require('./helpers/own-app-folder.js');
 const { buildModelApp: buildModelAppInPlace, isTransientHalt, discoverOpDiffState, parseLanguageCode, assertSnapshotInvalidated } = require('./helpers/build-host-for-test.js');
 const buildModelApp = inOwnWorkspace(buildModelAppInPlace);
-const { verifySpec } = require(path.join(__dirname, '..', 'lib', 'verify-spec.js'));
+const { verifySpec } = require(path.join(__dirname, '..', 'host', 'verify-spec.js'));
 const { resolveLanguageCode } = require(path.join(__dirname, '..', 'host', 'entity-provision.js'));
 const { validateAppSpec, normalizeLanguageCode } = require(path.join(__dirname, '..', 'host', 'app-spec.js'));
 const { readProvisionedLanguages } = require(path.join(__dirname, '..', 'lib', 'dataverse-auth.js'));
@@ -543,7 +543,7 @@ test('transient auto-retry: a refusal whose message quotes a name that reads as 
 // Live-captured words, renamed onto the support-desk sample: a view pushed moments after the build created the relationship whose lookup the view names. `new_CustomerId` is declared with mixed case; Dataverse
 // reports the logical (lower-case) name.
 const LAG_WORDS = "The column, fetchxml, has invalid fetch.  Error : 'new_ticket' entity doesn't contain attribute with Name = 'new_customerid' and NameMapping = 'Logical' (look up";
-const lagAnswer = (words, code = '0x80041103', status = 400) => new (require('../lib/maker-sdk.js').ConnectionError)('https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid', status, words, { error: { ...(code ? { code } : {}), message: words } });
+const lagAnswer = (words, code = '0x80041103', status = 400) => new (require('../host/maker-sdk.js').ConnectionError)('https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid', status, words, { error: { ...(code ? { code } : {}), message: words } });
 
 test('isTransientHalt: the lag is run again when the service names it by its code and the spec creates the column — and by nothing the answer\'s words say', () => {
   const spec = desk;
@@ -605,7 +605,7 @@ test('transient auto-retry: an attempt that noted a final push outcome is never 
   // A sibling's write whose outcome is final (engine/managed/final-outcome-veto.js notes it on the invocation's barrier) vetoes the run:
   // running the attempt again would send that write again, whichever error the limiter reported.
   const { noteFinalOutcome } = require('../../engine/support/push-facts.js');
-  const publicationBarrier = require('../lib/publication-barrier.js').createPublicationBarrier();
+  const publicationBarrier = require('../host/publication-barrier.js').createPublicationBarrier();
   const { sdk } = mockSdk();
   const sent = [];
   const push = sdk.pushArtifact;
@@ -1213,7 +1213,7 @@ const publishAnswerError = ({ status = 429, code = '0x8004F064', url = 'https://
   return Object.assign(new Error(`HTTP ${status} from ${url}: ${message}`), { name: 'ConnectionError', code: 'CONNECTION_ERROR', statusCode: status, url, cause: body });
 };
 const secondsOf = (sleeps) => sleeps.map((ms) => Math.floor(ms / 1000));
-// The publish the lock's wait is for, as the build raises it (lib/sdk-build.js): a web resource written and not confirmed (`WEB_RESOURCE_UNVERIFIED` with its id,
+// The publish the lock's wait is for, as the build raises it (host/sdk-build.js): a web resource written and not confirmed (`WEB_RESOURCE_UNVERIFIED` with its id,
 // whose next run writes it again by id, or reads the page manifest's copy and writes it again where it differs, before it publishes). And one it is not for: a
 // generative page saved and not published (the halt `pages-publish-failed`), whose next run does not compare the compiled runtime the service publishes, so it keeps
 // the ordinary wait. Each carries the publish's answer as its cause.
@@ -1322,7 +1322,7 @@ test('retry loop: a lock-refused publish whose next run is not proven to write o
 });
 
 // A generative page saved and not published (the halt `pages-publish-failed`) is not one of the publishes the lock's wait is for: its next run reads the page by id and
-// compares the source, but not the compiled runtime the service publishes (lib/genpage-sdk.js, planEdits), so a page whose compiled row an import replaced during a
+// compares the source, but not the compiled runtime the service publishes (host/genpage-sdk.js, planEdits), so a page whose compiled row an import replaced during a
 // longer wait would be published as it is. It keeps the 2.27.0 waits exactly — even with a lock code and a Retry-After on the answer.
 test('retry loop: a generative page whose publish the customization lock refused keeps the ordinary 3, 6, 12 s and the same four runs, as in 2.27.0', async () => {
   const all = await throttleDriver({ failures: () => pageRefused({ code: '0x80071151' }) });
@@ -2225,7 +2225,7 @@ test('--deployment-settings: an unreadable file, bad JSON or a bad entry stops t
       const cli = loadCli(path.join(__dirname, '..', 'build-model-app.js'), {
         argv: ['--env', 'https://contoso.crm.dynamics.com', '--spec', `@${specPath}`, '--apply', '--deployment-settings', path.join(dir, file)],
         env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
-        requires: { './lib/maker-sdk.js': { createMakerSdk: () => { reached.push('sdk'); return {}; }, createNodeWorkspaceStorage: () => { reached.push('workspace'); return {}; } } },
+        requires: { './host/maker-sdk.js': { createMakerSdk: () => { reached.push('sdk'); return {}; }, createNodeWorkspaceStorage: () => { reached.push('workspace'); return {}; } } },
       });
       await assert.rejects(cli.main(), (e) => e.exitCode === 1, file);
       assert.match(cli.stderrText(), why, file);
@@ -2245,7 +2245,7 @@ test('--deployment-settings without a value is refused by the flag contract befo
     const cli = loadCli(path.join(__dirname, '..', 'build-model-app.js'), {
       argv: ['--env', 'https://contoso.crm.dynamics.com', '--spec', `@${specPath}`, '--apply', '--deployment-settings'],
       env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
-      requires: { './lib/maker-sdk.js': { createMakerSdk: () => { reached.push('sdk'); return {}; }, createNodeWorkspaceStorage: () => { reached.push('workspace'); return {}; } } },
+      requires: { './host/maker-sdk.js': { createMakerSdk: () => { reached.push('sdk'); return {}; }, createNodeWorkspaceStorage: () => { reached.push('workspace'); return {}; } } },
     });
     await assert.rejects(cli.main(), (e) => e.exitCode === 1);
     assert.match(cli.stderrText(), /deployment-settings/);
@@ -2263,7 +2263,7 @@ test('--authorize: a key the spec does not declare is refused before anything ru
     const cli = loadCli(path.join(__dirname, '..', 'build-model-app.js'), {
       argv: ['--env', 'https://contoso.crm.dynamics.com', '--spec', `@${specPath}`, '--apply', '--authorize', 'isSecured:new_ticket.new_priority'],
       env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
-      requires: { './lib/maker-sdk.js': { createMakerSdk: () => { reached.push('sdk'); return {}; }, createNodeWorkspaceStorage: () => { reached.push('workspace'); return {}; } } },
+      requires: { './host/maker-sdk.js': { createMakerSdk: () => { reached.push('sdk'); return {}; }, createNodeWorkspaceStorage: () => { reached.push('workspace'); return {}; } } },
     });
     await assert.rejects(cli.main(), (e) => e.exitCode === 1);
     assert.match(cli.stderrText(), /--authorize: 'isSecured:new_ticket\.new_priority' consents to a change the spec does not declare/);
@@ -2697,9 +2697,9 @@ test('destructive gate: a record the build cannot lock is left in place, and an 
   // The record's check and change happen under the workspace lease. A lease another writer holds
   // (the test holds it here) means the record may be changing under this build. The builds borrow a build lease taken
   // before the workspace lease is held: a build that takes its own takes the workspace lease first, at its start.
-  const { acquireLease, releaseLease } = require('../lib/apply-snapshot-store.js');
-  const { withAppBuildLease } = require('../lib/app-operation-lease.js');
-  const { appUniqueName } = require('../lib/sdk-build.js');
+  const { acquireLease, releaseLease } = require('../host/apply-snapshot-store.js');
+  const { withAppBuildLease } = require('../host/app-operation-lease.js');
+  const { appUniqueName } = require('../host/sdk-build.js');
   const { sdk } = mockSdk();
   const workspaceDir = makeTestWorkspace('lease-held');
   try {
@@ -3946,7 +3946,7 @@ test('#587 a plain --apply calls the snapshot guard before building', () => {
   assert.ok(command.indexOf('if (!opts.apply) {') > -1 && command.indexOf('if (!opts.apply) {') < command.indexOf('return runApplyCommand('), 'a dry run returns before the apply');
 });
 
-// --- --preview-push: what the dry run prints of the push preview (lib/push-preview.js), and what the engine is handed ---
+// --- --preview-push: what the dry run prints of the push preview (host/push-preview.js), and what the engine is handed ---
 const previewDryRun = async (pushPreview, { opts = {}, deps = {} } = {}) => {
   const logs = [];
   const handed = [];

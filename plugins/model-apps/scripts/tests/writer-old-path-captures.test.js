@@ -18,9 +18,9 @@ const ROOT = path.resolve(__dirname, '..', '..');
 
 // [module, export, the build that calls it]: the guard every apply, the runtime a spec with a solution version, its sweep one without.
 const CAPTURED = [
-  ['lib/configuration-create-guard', 'assertConfigurationCreatesClear'],
-  ['lib/configuration-build', 'createConfigurationRuntime'],
-  ['lib/configuration-build', 'sweepPendingConfiguration'],
+  ['host/configuration-create-guard', 'assertConfigurationCreatesClear'],
+  ['host/configuration-build', 'createConfigurationRuntime'],
+  ['host/configuration-build', 'sweepPendingConfiguration'],
   ['host/entity-provision', 'provisionSolution'],
 ];
 
@@ -34,7 +34,7 @@ function probe(preload, workspace) {
       const real = binding[name];
       binding[name] = function replaced(...args) { called.push(name); return real.apply(this, args); };
     }
-    const { runSdkBuild } = require('./scripts/lib/sdk-build.js');
+    const { runSdkBuild } = require('./scripts/host/sdk-build.js');
     const { makeSimpleMockSdk } = require('./scripts/tests/helpers/mock-sdk.js');
     const spec = (version) => ({
       schemaVersion: 2, minimumPluginVersion: '2.21.0', solution: { uniqueName: 'contoso', publisherPrefix: 'contoso', ...(version ? { version: '1.0.0.0' } : {}) },
@@ -60,9 +60,9 @@ test('each retained writer path takes, when it loads, the library functions it t
   const all = CAPTURED.map(([, name]) => name).sort();
   const expected = {
     '': all,
-    './scripts/lib/sdk-build.js': [],
-    './scripts/lib/build-writer/steps.js': all.filter((name) => name !== 'provisionSolution'),
-    './scripts/lib/build-writer/run.js': ['assertConfigurationCreatesClear'],
+    './scripts/host/sdk-build.js': [],
+    './scripts/host/build-writer/steps.js': all.filter((name) => name !== 'provisionSolution'),
+    './scripts/host/build-writer/run.js': ['assertConfigurationCreatesClear'],
   };
   for (const [preload, called] of Object.entries(expected)) {
     const out = probe(preload, makeTempDir('writer-old-path-captures'));

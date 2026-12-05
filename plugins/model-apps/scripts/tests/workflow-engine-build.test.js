@@ -18,14 +18,14 @@ const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const { createWorkflowWire, ORIGIN } = require('./helpers/workflow-wire.js');
 const { sdkOver } = require('./helpers/managed-wire.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { createAttemptSendObserver } = require('../host/managed-feature-contract.js');
 const { createDeferredWorkflowGate } = require('../lib/deferred-workflow-gate.js');
-const { runSdkBuild, openBuildBindingGroups } = require('../lib/sdk-build.js');
-const { workflowLifecycleRunner } = require('../lib/workflow-drive.js');
+const { runSdkBuild, openBuildBindingGroups } = require('../host/sdk-build.js');
+const { workflowLifecycleRunner } = require('../host/workflow-drive.js');
 const { isTransientHalt } = require('../build-model-app.js');
-const rules = require('../lib/rule-settlement.js');
-const flows = require('../lib/bpf-settlement.js');
+const rules = require('../host/rule-settlement.js');
+const flows = require('../host/bpf-settlement.js');
 // The two routes' builds of one declared rule or flow (`engineBuild`, `todayBuild`), shared with the hard-cut child.
 const { RULE, FLOW, AS, SPEC, declared, chain, engineBuild, todayBuild, CUTS, cutThenReopen } = require('./helpers/workflow-reclaim-cut.js');
 

@@ -14,7 +14,7 @@ const path = require('node:path');
 const { makeBuildBases } = require('../host/build-root-bases.js');
 const { composeBuildHost, COMMAND_CONSTRUCTION } = require('../host/build-root.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { workspaceParent } = require('../lib/temp-workspace.js');
+const { workspaceParent } = require('../host/temp-workspace.js');
 const { witness, RESULTS, FAMILIES, failure, reads, reachable } = require('./helpers/build-root-witness.js');
 
 test('each lease\'s SDKs are derived from the bases over that lease\'s own view: each base hands one transport wrap per lease, and each read goes out once, through the run', async () => {
@@ -135,7 +135,7 @@ test('ports that are not exactly their family\'s frozen members are refused not-
 
 test('the bases are made when the first lease is asked for and released once, when the root ends, with the identity unknown as well', async () => {
   const parent = workspaceParent();
-  // Only this process's throwaways (`model-app-<pid>-<random>`, lib/temp-workspace.js): the folder is shared with other test files' processes.
+  // Only this process's throwaways (`model-app-<pid>-<random>`, host/temp-workspace.js): the folder is shared with other test files' processes.
   const listed = () => (fs.existsSync(parent) ? fs.readdirSync(parent).filter((n) => n.startsWith(`model-app-${process.pid}-`)) : []);
   const before = listed();
   const w = await witness({ whoAmI: { status: 403, data: {} } });
@@ -183,7 +183,7 @@ function heardBases() {
   return { heard, bases };
 }
 // This process's own throwaways in the plugin's shared temp folder (`model-app-<pid>-<random>`), never another test process's. The folder is
-// lib/temp-workspace.js workspaceParent's: on Linux and macOS its name ends in the user id.
+// host/temp-workspace.js workspaceParent's: on Linux and macOS its name ends in the user id.
 const throwawaysIn = () => { const parent = workspaceParent(); return fs.existsSync(parent) ? fs.readdirSync(parent).filter((n) => n.startsWith(`model-app-${process.pid}-`)) : []; };
 
 test('a root the engine command constructs prepares its two bases once, at make, over its own session and before any lease, hands the command neither, and every lease reuses that pair until the root ends', async () => {

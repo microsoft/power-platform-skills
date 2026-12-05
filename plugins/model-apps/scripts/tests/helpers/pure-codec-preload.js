@@ -2,11 +2,11 @@
 // Preloaded (`node --require`) into a test file of the suite so that every archive it reads is inflated by the pure decoder of
 // engine/codec instead of Node's zlib — the way scripts/tests/zip-read-codec.test.js runs the suite's existing archive tests
 // as a host without zlib would run them:
-//   - scripts/lib/zip-read.js reads through PURE_CODEC (the codec port, as a bare host supplies it);
+//   - scripts/host/zip-read.js reads through PURE_CODEC (the codec port, as a bare host supplies it);
 //   - `zlib.inflateRawSync` itself answers from engine/codec/inflate.js, with Node's contract (`maxOutputLength`, `info`, and
 //     the same errors and codes), for the inflating that does not go through the port: the vendored SDK's promotion codec
 //     (scripts/host/node/promotion-codec.js NODE_CODEC), which the SDK holds privately.
-// With ZIP_CODEC_RECORD_DIR set, each distinct read of lib/zip-read.js is written there — the archive, the name and limits
+// With ZIP_CODEC_RECORD_DIR set, each distinct read of host/zip-read.js is written there — the archive, the name and limits
 // asked, and the answer — so the test can ask the same of zlib and of a bare JavaScript context; and how often each of the two
 // was used is written there when the process exits, so the test knows the run went through them at all.
 const fs = require('node:fs');
@@ -16,7 +16,7 @@ const crypto = require('node:crypto');
 const { constants: { MAX_LENGTH } } = require('node:buffer');
 const { inflateRaw } = require('../../../engine/codec/inflate.js');
 const { PURE_CODEC } = require('../../../engine/codec/zip-read.js');
-const shim = require('../../lib/zip-read.js');
+const shim = require('../../host/zip-read.js');
 const { outcomeOf } = require('./archive-corpus.js');
 
 const recordDir = process.env.ZIP_CODEC_RECORD_DIR;

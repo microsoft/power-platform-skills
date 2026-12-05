@@ -112,7 +112,7 @@ function readCatalog(root = PLUGIN_ROOT) {
 // descriptor. Read with the plugin's vendored TypeScript parser, so a require in a string, a comment or a template is not one.
 //   { 'spec.lint': ['../features/app/lint-report.js'], 'spec.validate': [], … }
 function implementationRequires(root = PLUGIN_ROOT, catalog = readCatalog(root)) {
-  const { loadVendoredTypeScript } = require(path.join(PLUGIN_ROOT, 'scripts', 'lib', 'typescript-compiler.js'));
+  const { loadVendoredTypeScript } = require(path.join(PLUGIN_ROOT, 'scripts', 'host', 'typescript-compiler.js'));
   const ts = loadVendoredTypeScript();
   const out = {};
   for (const e of catalog.filter((c) => c.module)) {

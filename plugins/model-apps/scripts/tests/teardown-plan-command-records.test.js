@@ -47,7 +47,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const oracle = require('./helpers/teardown-plan-oracle.js');
-const pages = require('../lib/page-ownership-records.js');
+const pages = require('../host/page-ownership-records.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { WHOLE_PLAN } = require('../host/app-teardown-plan.js');
 const { LOCAL_RECORD_LIMITS } = require('../host/node-command-run.js');
@@ -131,7 +131,7 @@ const goneAChanged = (change) => (built, ws) => {
   fs.writeFileSync(file, change(fs.readFileSync(file)));
 };
 // A third teardown receipt whose environment fingerprint is an ARRAY holding the run's fingerprint string, under the name its own
-// identity hashes to (lib/page-ownership-records.js recordName), so that only the field's type is wrong.
+// identity hashes to (host/page-ownership-records.js recordName), so that only the field's type is wrong.
 const ODD_PAGE = '55555555-0000-4000-8000-000000000003';
 function withArrayFingerprint(built, ws) {
   withGone(built, ws);

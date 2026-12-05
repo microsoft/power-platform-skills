@@ -37,7 +37,7 @@ const nameOf = (id) => {
 };
 const dashed = (h) => `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 const toRun = runFolderNormaliser(spec.root);
-// The plugin's temp folder carries `-<uid>` on POSIX (lib/temp-workspace.js); a path under the run's folder is written with forward
+// The plugin's temp folder carries `-<uid>` on POSIX (host/temp-workspace.js); a path under the run's folder is written with forward
 // slashes, whatever the platform's separator (as it is and JSON-escaped).
 const norm = (text) => withoutUid(slashRunPaths(toRun(String(text)))).replace(/\r\n/g, '\n')
   .replace(GUID, nameOf).replace(/(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])/gi, (hex) => nameOf(dashed(hex)));
@@ -77,7 +77,7 @@ const relOf = (p) => {
   const rel = inCaseAs(p);
   // The second path of a rename, a link or a copy can be outside the case: its place is all that is recorded of it.
   if (rel === null) return '<outside the case>';
-  // A safe write's temporary sibling is named `.<name>.<pid>.<random hex>.tmp` (lib/safe-fs.js): the pid and the hex differ every run.
+  // A safe write's temporary sibling is named `.<name>.<pid>.<random hex>.tmp` (host/safe-fs.js): the pid and the hex differ every run.
   return norm(rel).replace(/[0-9a-f]{64}/g, '<hash>').replace(/\.\d+\.[0-9a-f]{8}\.tmp$/, '.<pid>.<random>.tmp');
 };
 const fromNodeInternals = () => {

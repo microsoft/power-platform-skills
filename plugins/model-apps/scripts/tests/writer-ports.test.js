@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
-// The writer's ports as each host composes them (engine/ports/writer.js): the Node composition (scripts/lib/sdk-build.js nodeWriterPorts)
+// The writer's ports as each host composes them (engine/ports/writer.js): the Node composition (scripts/host/sdk-build.js nodeWriterPorts)
 // and the in-memory one (helpers/memory-writer-ports.js) have the contract's shape, the `leases` port of each conforms
 // (engine/tests/port-conformance/leases.js; the memory one is also run in engine/tests/port-conformance.test.js), and the Node one hands
 // the writer the library bindings' OWN functions and stores: a build lease is recognised by identity, so a second instance of a lease or
@@ -17,8 +17,8 @@ const { registerLeasesConformance } = require('../../engine/tests/port-conforman
 const { registerClockConformance } = require('../../engine/tests/port-conformance/clock.js');
 const { registerLagConformance } = require('../../engine/tests/port-conformance/lag.js');
 const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
-const { nodeWriterPorts } = require('../lib/sdk-build.js');
-const lease = require('../lib/app-operation-lease.js');
+const { nodeWriterPorts } = require('../host/sdk-build.js');
+const lease = require('../host/app-operation-lease.js');
 
 registerLeasesConformance('node writer ports', async () => ({
   port: nodeWriterPorts().leases,
@@ -173,12 +173,12 @@ test('in a bare V8 context too, the writer\'s ports and latches are taken once',
   assertTakenOnce(exports.writer.takeWriterPorts, exports.writer.takeWriterInvocation, createMemoryWriterPorts().ports, exports.store.takeStoreMembers);
 });
 
-// The binding-group openers (scripts/lib/build-writer/binding-groups.js) ask the lease port for the workspace when the caller names
+// The binding-group openers (scripts/host/build-writer/binding-groups.js) ask the lease port for the workspace when the caller names
 // none. A workspace the port cannot resolve (an app folder that is not a path) is read as before: the opener stops on an unreadable
 // store, and the protected-configuration question answers yes (fail closed). Only a caller that names no workspace and hands no lease
 // port is refused, as a missing port, before anything is read.
 test('the binding-group openers keep their refusals: a workspace the lease port cannot resolve is an unreadable store', () => {
-  const { openBuildBindingGroups, protectedConfigurationInPlay } = require('../lib/sdk-build.js');
+  const { openBuildBindingGroups, protectedConfigurationInPlay } = require('../host/sdk-build.js');
   const spec = { app: { name: 'Probe' }, solution: { uniqueName: 'contoso', publisherPrefix: 'contoso' } };
   const leaseOnly = Object.freeze({ leases: Object.freeze({ workspaceOf: lease.applyWorkspaceOf }) });
   const given = { apply: true, env: 'https://contoso.crm.dynamics.com', appDir: 42, ports: leaseOnly };
@@ -196,10 +196,10 @@ test('the Node leases and stores are the library bindings\' own, one instance pe
   assert.equal(a.leases.acquirePages, lease.acquireAppPagesLease);
   assert.equal(a.leases.isBuildActive, lease.isBuildLeaseActive);
   assert.equal(a.leases.workspaceOf, lease.applyWorkspaceOf);
-  assert.equal(a.stores.pageOwnership, require('../lib/page-ownership-records.js'));
-  assert.equal(a.stores.pagePublish, require('../lib/page-publish-records.js'));
-  assert.equal(a.stores.webResources, require('../lib/web-resource-records.js'));
-  assert.equal(a.stores.dashboardCreations, require('../lib/dashboard-creation-records.js'));
+  assert.equal(a.stores.pageOwnership, require('../host/page-ownership-records.js'));
+  assert.equal(a.stores.pagePublish, require('../host/page-publish-records.js'));
+  assert.equal(a.stores.webResources, require('../host/web-resource-records.js'));
+  assert.equal(a.stores.dashboardCreations, require('../host/dashboard-creation-records.js'));
   for (const key of ['pageOwnership', 'pagePublish', 'webResources', 'dashboardCreations']) assert.equal(a.stores[key], b.stores[key], key);
   for (const key of ['withBuild', 'acquirePages', 'isBuildActive', 'workspaceOf']) assert.equal(a.leases[key], b.leases[key], key);
 });
@@ -214,7 +214,7 @@ test('a capability one composition\'s lease made is held for another composition
 });
 
 test('the default-view holds store forwards to the library binding at each call, so naming it loads nothing', () => {
-  const holds = require('../lib/default-view-holds.js');
+  const holds = require('../host/default-view-holds.js');
   const seen = [];
   const own = { defaultViewHolds: holds.defaultViewHolds, holdPersistedDefaultViews: holds.holdPersistedDefaultViews };
   try {

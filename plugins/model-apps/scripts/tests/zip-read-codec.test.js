@@ -5,7 +5,7 @@
 //   - the corpus of tests/helpers/archive-corpus.js, against the answers recorded in golden/zip-read-corpus.json from the
 //     reader as it was before it took a codec;
 //   - every archive the suite's existing archive tests read: those tests are run again with tests/helpers/pure-codec-preload.js,
-//     which makes lib/zip-read.js inflate with the pure codec, and must pass unchanged; each archive they read is recorded,
+//     which makes host/zip-read.js inflate with the pure codec, and must pass unchanged; each archive they read is recorded,
 //     and read again with zlib and in the bare context, which must answer what the pure codec answered.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -16,7 +16,7 @@ const { runNestedTestRun } = require('./helpers/nested-test-run.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { corpus, outcomeOf } = require('./helpers/archive-corpus.js');
 const { loadBare } = require('./helpers/bare-context.js');
-const shim = require('../lib/zip-read.js');
+const shim = require('../host/zip-read.js');
 const engine = require('../../engine/codec/zip-read.js');
 
 const ROOT = path.join(__dirname, '..', '..');
@@ -65,7 +65,7 @@ test('a codec that throws is a refusal in the reader\u2019s words, and only OUTP
   assert.equal(answer('a string'), "ZipReadError: the entry 'CrmTranslations.xml' did not inflate (a string)");
 });
 
-// The suite's existing tests that read an archive through lib/zip-read.js, and promotion-plan.test.js, whose vendored SDK
+// The suite's existing tests that read an archive through host/zip-read.js, and promotion-plan.test.js, whose vendored SDK
 // inflates through `zlib.inflateRawSync` (the preload answers that from the pure decoder too).
 const EXISTING = ['zip-read', 'translation-labels', 'form-label-language-real-bundle', 'verify-spec', 'verify-model-app', 'promotion-plan'];
 

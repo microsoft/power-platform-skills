@@ -1,5 +1,5 @@
 'use strict';
-// The data model and configuration phases. Moved from lib/sdk-build.js unchanged.
+// The data model and configuration phases. Moved from host/sdk-build.js unchanged.
 
 // The engine half of the table provisioning, not its library binding (host/entity-provision.js): the binding's one addition to this call
 // is Node's Date.now, setTimeout and Math.random for the waits after a table is made, and this phase hands the writer's lag port

@@ -1,5 +1,5 @@
 'use strict';
-// The protected create driver of the configuration families (lib/configuration-create-bindings.js), which the build uses
+// The protected create driver of the configuration families (host/configuration-create-bindings.js), which the build uses
 // under the opt-in: its plan, its exact and namesake reads, its classifier of the SDK's own requests, and one full create set
 // through the real SDK, the real send-once gate and the real binding store against the fake org.
 const test = require('node:test');
@@ -9,14 +9,14 @@ const path = require('path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
-const { configurationSendOnce } = require('../lib/configuration-transport.js');
-const { createDeferredManagedCreateGate } = require('../lib/managed-create-transport.js');
-const { CODES, createManagedCreateContext } = require('../lib/managed-create-context.js');
-const { openManagedBindings } = require('../lib/managed-bindings.js');
-const A = require('../lib/configuration-artifacts.js');
-const B = require('../lib/configuration-create-bindings.js');
-const { parseCustomApiChangeset, batchConfig } = require('../lib/managed-create-batch.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
+const { configurationSendOnce } = require('../host/configuration-transport.js');
+const { createDeferredManagedCreateGate } = require('../host/managed-create-transport.js');
+const { CODES, createManagedCreateContext } = require('../host/managed-create-context.js');
+const { openManagedBindings } = require('../host/managed-bindings.js');
+const A = require('../host/configuration-artifacts.js');
+const B = require('../host/configuration-create-bindings.js');
+const { parseCustomApiChangeset, batchConfig } = require('../host/managed-create-batch.js');
 
 const SOL = 'ContosoSol';
 const SP = '/providers/Microsoft.PowerApps/apis/shared_sharepointonline';

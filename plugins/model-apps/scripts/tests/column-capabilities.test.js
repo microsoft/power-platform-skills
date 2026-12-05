@@ -32,7 +32,7 @@ const fs = require('node:fs');
 const { validateAppSpec, INTEGER_FORMATS } = require('../host/app-spec.js');
 const { makeRunner, provisionDataModel } = require('../host/entity-provision.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 
 function specWith(columns) {
   return {

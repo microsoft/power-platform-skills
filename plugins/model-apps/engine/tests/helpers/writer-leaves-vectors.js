@@ -119,7 +119,7 @@ function sdkOf(log, answers) {
   };
 }
 
-// The run's record of unconfirmed web resources (lib/web-resource-records.js): idOf / note / clear, in memory.
+// The run's record of unconfirmed web resources (host/web-resource-records.js): idOf / note / clear, in memory.
 function unconfirmedOf(log, held = {}, { noteFails = false } = {}) {
   const ids = new Map(Object.entries(held));
   return {
@@ -254,7 +254,7 @@ async function sitemapAnswers(ensureSitemapInSolution) {
   return out;
 }
 
-// The page creation records (lib/page-ownership-records.js) the identity reads take, in memory: each read logged with its
+// The page creation records (host/page-ownership-records.js) the identity reads take, in memory: each read logged with its
 // arguments, answering the scenario's value or throwing its error.
 function pageOwnershipOf(log, { ownership, pending }) {
   const answer = (v) => { if (v instanceof Error) throw v; return v; };
@@ -293,7 +293,7 @@ function pageIdentityAnswers(setupPageIdentity) {
   return out;
 }
 
-// The page publish receipts (lib/page-publish-records.js), in memory: the recorded map, its writes logged; sameFileVersions compares
+// The page publish receipts (host/page-publish-records.js), in memory: the recorded map, its writes logged; sameFileVersions compares
 // two Map<row id, version> as equal sets.
 function pagePublishOf(log, { published = new Map(), writeFails = false }) {
   return {

@@ -1,7 +1,7 @@
 'use strict';
 // What the explicit managed download (--include-managed) reports it left out, decided with no host: the fixed reasons, one
 // omission, and the not-round-tripped inventory without what the restore put back (engine/managed/managed-restore-report.js holds
-// the membership check; scripts/lib/managed-restore-report.js holds the store's fingerprint and says why the seam exists).
+// the membership check; scripts/host/managed-restore-report.js holds the store's fingerprint and says why the seam exists).
 //
 // What a family adapter answers is one shape, so the CLI can name every item it left out the same way:
 //   { restored: [key], omitted: [{ kind, id?, key?, name?, code, reason }] }

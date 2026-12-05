@@ -1,5 +1,5 @@
 'use strict';
-// Seeds a managed binding store (lib/managed-bindings.js) with the debt an earlier run of the build can leave behind, through
+// Seeds a managed binding store (host/managed-bindings.js) with the debt an earlier run of the build can leave behind, through
 // the store's own operations, so a test of a later entry (a build, a page edit, a teardown) meets exactly what discovery would:
 //   pending    an attempt marked sending whose change is not proved (its table is held); cknowledged also records that the
 //              create's answer came back (an acknowledged attempt that was never committed);
@@ -7,7 +7,7 @@
 // The expectation is a placeholder hash no real row matches, so a proof of it always fails.
 
 const crypto = require('node:crypto');
-const { openManagedBindings } = require('../../lib/managed-bindings.js');
+const { openManagedBindings } = require('../../host/managed-bindings.js');
 
 const PLACEHOLDER = 'a'.repeat(64);
 

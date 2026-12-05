@@ -40,7 +40,7 @@
 //   { "ok": false, "error": "<message>", "code": "<SDK error code, when it has one>" } and stderr the message.
 
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
-const { withThrowawaySdk } = require('./lib/throwaway-sdk.js');
+const { withThrowawaySdk } = require('./host/throwaway-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { languageName } = require('./host/lcid-cultures.js');
 const { runReadOperation } = require('./host/read-operation.js');
@@ -50,7 +50,7 @@ const USAGE = 'Usage: node scripts/list-languages.js --env <envUrl>';
 
 /** The languages of `env` (engine/operations/language-list.js), named in this host's English; `httpClient` is a test seam. */
 async function readLanguages(env, httpClient) {
-  // The SDK needs a workspace although this read never touches it; the throwaway one is lib/throwaway-sdk.js's.
+  // The SDK needs a workspace although this read never touches it; the throwaway one is host/throwaway-sdk.js's.
   return withThrowawaySdk({ env, httpClient, clientDeps: nodeTransport(env), prefix: 'list-languages-' }, async (make) => {
     const environment = { environmentLanguages: () => make().getEnvironmentLanguages(), languageName: (code) => languageName(code) };
     return runReadOperation('language.list', {}, { capabilities: ['environment'], environment });

@@ -15,7 +15,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { runTeardown } = require('../host/sdk-teardown.js');
-const { appUniqueName } = require('../lib/sdk-build.js');
+const { appUniqueName } = require('../host/sdk-build.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const PAGE = '11111111-1111-4111-8111-111111111111';

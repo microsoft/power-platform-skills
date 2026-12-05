@@ -1,5 +1,5 @@
 'use strict';
-// get-lookup-metadata.js over the REAL vendored SDK (lib/maker-sdk.js, the throwaway workspace) and a stub HTTP transport answering the
+// get-lookup-metadata.js over the REAL vendored SDK (host/maker-sdk.js, the throwaway workspace) and a stub HTTP transport answering the
 // raw Web API shapes: the SDK's own table metadata read (the main read, the attribute casts — LookupAttributeMetadata carries each
 // lookup's Targets — and its own relationship reads), then the plugin's lookup-details ManyToOne read, paged with an absolute
 // @odata.nextLink. A mock of the SDK would keep passing against a bundle whose projection no longer carried `targets`.

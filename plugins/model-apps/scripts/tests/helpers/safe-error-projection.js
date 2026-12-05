@@ -43,7 +43,7 @@ function projectionDifferences(sdk, codes) {
   return differences;
 }
 
-// The adapters file installs the headless `window` the core reads while it loads, so it is required first (as lib/sdk-bundle.js does).
+// The adapters file installs the headless `window` the core reads while it loads, so it is required first (as host/sdk-bundle.js does).
 function loadVendored(vendorDir) {
   const adapters = require(path.join(vendorDir, NODE_FILE));
   const core = require(path.join(vendorDir, CORE_FILE));

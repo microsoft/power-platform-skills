@@ -10,7 +10,7 @@
 
 require('./helpers/own-temp-folder.js');
 const checkedRuns = require('../lib/managed-checked-run.js');
-const protectedSets = require('../lib/configuration-protected-sets.js');
+const protectedSets = require('../host/configuration-protected-sets.js');
 
 const contexts = [];
 const realCheckedRunOf = checkedRuns.checkedRunOf;
@@ -23,8 +23,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const G = require('./helpers/gate-pairs.js');
 const { engineBuildParts } = require('../host/engine-build-parts.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { openManagedContext } = require('../lib/managed-bindings.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { openManagedContext } = require('../host/managed-bindings.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { witness, TERMINAL, failure } = require('./helpers/build-root-witness.js');
 

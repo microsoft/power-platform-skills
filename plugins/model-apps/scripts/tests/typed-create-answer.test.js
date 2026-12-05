@@ -11,7 +11,7 @@ const assert = require('node:assert/strict');
 require('../vendor/cds-maker-sdk.v2.node.cjs');
 const V2 = require('../vendor/cds-maker-sdk.v2.core.cjs');
 const { createPushResultAdapter } = require('../../engine/compat/push-result.js');
-const { ConnectionError } = require('../lib/maker-sdk.js');
+const { ConnectionError } = require('../host/maker-sdk.js');
 const { retryPolicyFor, RETRY } = require('../host/retry-policy.js');
 const { unansweredCreateHalt, lostViewAnswer, viewRerunHalt, requireSuccessfulPush, viewCreatesIn } = require('../host/push-outcome.js');
 
@@ -100,7 +100,7 @@ test('an adopted row is told as the ordinary create\'s lost answer only where th
 
 test('two builds in one process: the second build\'s declared row is never told as an earlier attempt\'s create', () => {
   const id = '6a4c7a0e-3c55-4c1b-8b8e-1f0a7a2e0c05';
-  // The first build pushes an ordinary view at `id` (in-process, no workspace record), as lib/sdk-build.js does.
+  // The first build pushes an ordinary view at `id` (in-process, no workspace record), as host/sdk-build.js does.
   let sent = 0;
   viewCreatesIn({}, () => assert.fail('no record is loaded')).push({}, () => { sent += 1; }, { type: 'view', id, name: 'Open Projects' });
   assert.strictEqual(sent, 1);

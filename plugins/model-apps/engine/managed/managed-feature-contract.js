@@ -69,7 +69,7 @@ const CREATION_RECORD_UNSETTLED = 'dashboard-creation-record-unsettled';
 const WORKFLOW_EDIT_REFUSED = 'workflow-edit-refused';
 // withWorkflowEffect's refusal of a state change its attempt already found made without sending it (fulfillEffect).
 const WORKFLOW_EFFECT_FULFILLED = 'workflow-effect-fulfilled';
-// A publication that may have been sent and is not yet proved live (lib/managed-bindings.js UNCERTAIN). The instance's passedOnce: per store, the dispatches a fresh run's one confirmation pass already read (view-publication-recovery.js); the run never reads them again.
+// A publication that may have been sent and is not yet proved live (host/managed-bindings.js UNCERTAIN). The instance's passedOnce: per store, the dispatches a fresh run's one confirmation pass already read (view-publication-recovery.js); the run never reads them again.
 const UNCERTAIN_PUBLICATION = new Set(['dispatching', 'unconfirmed']);
 // What a publish that no read shows is, when the saved layer is still exactly what it shipped. Two causes read alike and
 // no read tells them apart, so it stays unconfirmed (fail closed) and only the words name the case. One is a publish that
@@ -167,7 +167,7 @@ const REQUIRED_STEPS = new Set(['preflight', 'resolve', 'plan', 'prove', 'member
  *                               publish scopes, so for the dashboard family every known id (and the committed, pending
  *                               and planned root) is held and quarantined as a dashboard scope even when no scope was
  *                               given: a dashboard whose creation is not settled has a retained id and no scope yet;
- *   store                       the managed binding handle (lib/managed-bindings.js), opened with the barrier;
+ *   store                       the managed binding handle (host/managed-bindings.js), opened with the barrier;
  *   barrier?                    the publication barrier; defaults to the store's forwarded barrier operations;
  *   halt(phase, label, code, { cause })  the build's halt FACTORY: it returns the error to throw (the build's
  *                               managedStop returns a never-retry halt and does not throw it);
@@ -257,7 +257,7 @@ const REQUIRED_STEPS = new Set(['preflight', 'resolve', 'plan', 'prove', 'member
  *   beforeCommit?()             optional: run after membership and before the commit, on a send and on every recovery.
  *                               A throw is a required failure (quarantined, the attempt and its hold kept, nothing
  *                               committed). The dashboard feature checks here that the retained local copy it worked
- *                               around is still the one it read (lib/dashboard-recovery-workspace.js);
+ *                               around is still the one it read (host/dashboard-recovery-workspace.js);
  *   sendObserver?               the build's createAttemptSendObserver, already wrapped around its transport (refused
  *                               otherwise). markSending then arms the attempt's send window and `apply` runs inside it,
  *                               so an attempt whose window shows nothing carried out (a local failure before any
@@ -891,7 +891,7 @@ function commit(store, token, baseGeneration, proved, adoptionApproved) {
 /**
  * Persist `effect` (a workflowEffects record, without token and state) as definitely-unsent under its attempt, then
  * run `fn(record, undefined, view)` in its transport context: what `fn` sends through `view(sdk)` or `view(client)` is judged in it, the one
- * matching workflow write sent once and any other mutation refused unsent (lib/workflow-effect-context.js withWorkflowEffectView).
+ * matching workflow write sent once and any other mutation refused unsent (host/workflow-effect-context.js withWorkflowEffectView).
  * `workflowConditionalEdits`: the feature's edit switch. `false` checks the effect first (editSwitchRequired, given
  * `observedState`) and refuses one that needs the switch with `workflow-edit-refused`, nothing recorded or sent;
  * `true` records it as before. A workflow feature passes it on EVERY call — its direct replay path through
@@ -1152,7 +1152,7 @@ function publishAnswerFailure(answer, dispatched, scopeKey) {
  * that were already live has no such witness: it stays blocked, in every run, until the maker accepts the risk with
  * that dispatch's typed approval (store.acceptUncertainPublication, publicationRiskApproval). Nothing releases it by time.
  *
- * `carry: true` is a PLAIN publish of the scope that the barrier routed here (lib/managed-scope-publisher.js): the build
+ * `carry: true` is a PLAIN publish of the scope that the barrier routed here (host/managed-scope-publisher.js): the build
  * saved something on a table a managed group publishes in and wants that table published. It is sent even when no debt
  * is owed or due, under every check above — the coverage, the reads, the drift refusal, the pending and withhold rules —
  * so a plain publish can never put a covered group's unproved saved layer live. With no debt in it, the send journals

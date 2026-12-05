@@ -191,7 +191,7 @@ deterministic, idempotent, narrated SDK build. Create and **edit share one path*
    │  --verify: auto-reconciles spec vs deployed after apply           │
    └──────────────┬────────────────────────────────────────────────────┘
                   │  ALL Dataverse access via the vendored headless SDK
-                  v          scripts/vendor/cds-maker-sdk.v2.core.cjs (through scripts/lib/sdk-bundle.js)
+                  v          scripts/vendor/cds-maker-sdk.v2.core.cjs (through scripts/host/sdk-bundle.js)
    ┌────────────────────────┐   (metadata cached under <app-folder>/.maker-workspace/)
    │ Verify & iterate       │   STAGE: verify — verify-model-app.js re-checks
    │                        │   (read-only; non-zero on anything missing)
@@ -236,7 +236,7 @@ command states alone; any other partial apply is refused before it reads.
 
 **One apply at a time (build lease):** each `--apply` run — the data pre-build (run 1), the full build
 (run 2) and a `--changed-only` apply — holds the app's build lease in its workspace
-(`<workspace>/app-build.<hash>.lock`, `lib/app-operation-lease.js`) from before its auth check to its
+(`<workspace>/app-build.<hash>.lock`, `host/app-operation-lease.js`) from before its auth check to its
 result: a second apply of the same app in that workspace stops at once with `build-locked`, before it
 reads or writes anything. Page generation between run 1 and run 2 holds no lease; run 2 takes a new one
 and rediscovers state. Inside run 2 the pages phase also holds the two pages locks

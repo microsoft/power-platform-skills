@@ -6,7 +6,7 @@
 //     store() answers a binding store kept in a fresh, made folder (an object whose `file` is the store's file there; the companion
 //     reads nothing else of it); plant(at, text) leaves `text` at the companion's place `at`.
 //
-// A record is the one the library binding writes (scripts/lib/stable-view-refusal.js): its exact fields, for the store and attempt its
+// A record is the one the library binding writes (scripts/host/stable-view-refusal.js): its exact fields, for the store and attempt its
 // file name hashes, so a host that checks what it reads (the Node one does) reads it back.
 
 const test = require('node:test');

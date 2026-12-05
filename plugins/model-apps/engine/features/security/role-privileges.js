@@ -122,7 +122,7 @@ function compareRolePrivileges(declared, entityPrivileges, actualByPrivilegeId) 
 }
 
 // The privilege set a role holds after the SDK writes `requests` into it — EXACTLY, not as a subset: what the explicit managed
-// download proves before it writes a persona read from a role (lib/persona-restore.js), because a build REPLACES a persona
+// download proves before it writes a persona read from a role (engine/features/app/persona-restore.js), because a build REPLACES a persona
 // role's privileges with this set (ReplacePrivilegesRole), so a persona that compiles to anything else changes the role.
 //   `requests`: [{ entity, access: [...], scope? }] — a PersonaRoleSpec's job privileges and additionalPrivileges, flattened
 //               as the SDK flattens them (createPersonaRole).

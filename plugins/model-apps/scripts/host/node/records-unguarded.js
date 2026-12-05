@@ -5,12 +5,12 @@
 //   'distrust-marker'   create  as markDistrusted: '<name>.tmp' written, then renamed with renameWithRetry. Same bytes there:
 //                               done (a lost reply); other bytes: conflict.
 //                       retire  as clearDistrust: unlink; absent is done.
-//   'page-ownership'    create-if-absent  as saveRecord (lib/page-ownership-records.js): the record read first; absent →
+//   'page-ownership'    create-if-absent  as saveRecord (host/page-ownership-records.js): the record read first; absent →
 //                               writeFileAtomic (fsynced temporary, renamed with renameWithRetry), done; the same bytes there →
 //                               kept; other bytes → conflict (today's saveRecord returns the record there, or throws for a
 //                               creation receipt with another name: the caller decides, from a read).
 //                       retire  as completePendingCreations / completePageDeletions: unlink; absent is done.
-//   'page-published'    replace  as writePublishedPages (lib/page-publish-records.js): writeFileAtomic, no read first.
+//   'page-published'    replace  as writePublishedPages (host/page-publish-records.js): writeFileAtomic, no read first.
 //   'deployed-baseline' replace  as writeBaseline (host/deployed-baseline.js): writeFileAtomic { retryLock: false } — one
 //                               rename, never retried; best-effort, as today.
 // Each commits at its rename (a retirement at its unlink); a rename that fails answers `uncertain`, any earlier failure rejects.
@@ -30,8 +30,8 @@ const { unguardedAllows, identityProblem, recordRule, PUBLISH_ACTIONS } = requir
 const { readableBytes } = require('../../../engine/ports/shape.js');
 const { ownedCopy } = require('../../../engine/support/bytes.js');
 const fs = require('node:fs');
-const { writeFileAtomic } = require('../../lib/apply-snapshot-store.js');
-const { renameWithRetry } = require('../../lib/rename-retry.js');
+const { writeFileAtomic } = require('../apply-snapshot-store.js');
+const { renameWithRetry } = require('../rename-retry.js');
 
 // Every unguarded action the adapter can serve, per kind: the namespace's rows, all of them.
 const FULL_GRANT = Object.freeze({

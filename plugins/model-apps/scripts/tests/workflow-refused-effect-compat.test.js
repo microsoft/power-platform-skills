@@ -12,7 +12,7 @@ const { witness } = require('./helpers/build-root-witness.js');
 const { makers: { workflow } } = require('../../engine/build/lease-makers.js');
 const { createWorkflowWire } = require('./helpers/workflow-wire.js');
 const { AS, leaseRoot, wireAnswer, writes, end, settleOver } = require('./helpers/workflow-port-settle.js');
-const bundle = require('../lib/sdk-bundle.js');
+const bundle = require('../host/sdk-bundle.js');
 
 const GATE_REFUSAL = Symbol.for('power-platform-skills.gate-refusal');
 

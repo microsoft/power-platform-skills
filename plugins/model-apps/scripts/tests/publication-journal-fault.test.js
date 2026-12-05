@@ -11,8 +11,8 @@
 // reached the barrier, with no fault at all, is still recorded unconfirmed and refused.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { publishManagedScope, confirmUncertainPublication } = require('../lib/managed-feature-contract.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { publishManagedScope, confirmUncertainPublication } = require('../host/managed-feature-contract.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { SCENARIOS, TOKEN, GROUP, OWN_FAILURE } = require('./helpers/publication-journal-fault-scenarios.js');
 
 const M = { publishManagedScope, confirmUncertainPublication, createPublicationBarrier };

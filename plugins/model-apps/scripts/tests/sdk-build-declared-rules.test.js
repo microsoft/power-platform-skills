@@ -1,12 +1,12 @@
 'use strict';
 // Declared business rules (businessRules[].reconcile: "declared") wired into the build: the spec gate, the business-rules phase's
-// dispatch to the managed rule helper (lib/rule-settlement.js settleDeclaredRule), the halt it is given, the workflow effect gate the
+// dispatch to the managed rule helper (host/rule-settlement.js settleDeclaredRule), the halt it is given, the workflow effect gate the
 // build binds to its store (lib/deferred-workflow-gate.js), the "cannot host rules" skip, and a stored attempt whose declaration
-// left the spec. Everything runs through the real engine (lib/sdk-build.js runSdkBuild), the real vendored SDK and the plugin's real
+// left the spec. Everything runs through the real engine (host/sdk-build.js runSdkBuild), the real vendored SDK and the plugin's real
 // client over an in-memory workflow table (helpers/workflow-wire.js) that enforces If-Match, with the CLI's transport shape: the
 // publication barrier with the send observer inside it, and the gate on the client.
 // The round trip is here too: the typed approval (build-model-app.js authorizationKeys), verify's check of a bound rule
-// (lib/verify-spec.js over verify-model-app.js readerFor) and the explicit managed download's restore (download-model-app.js main), each
+// (host/verify-spec.js over verify-model-app.js readerFor) and the explicit managed download's restore (download-model-app.js main), each
 // over the same wire, and the whole CLI assembly (build-model-app.js buildModelApp) from the printed approval to the download.
 // The build path is behind engine/contract/declared-features.js; each test sets it explicitly and restores it.
 
@@ -14,11 +14,11 @@ const test = require('node:test');
 // First: the managed download's seam must be in place before anything loads the engine's operations (helpers/managed-download.js).
 const { managedDownload } = require('./helpers/managed-download.js');
 const assert = require('node:assert/strict');
-const { runSdkBuild } = require('../lib/sdk-build.js');
+const { runSdkBuild } = require('../host/sdk-build.js');
 const { validateAppSpec } = require('../host/app-spec.js');
-const { openManagedBindings } = require('../lib/managed-bindings.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
+const { openManagedBindings } = require('../host/managed-bindings.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { createAttemptSendObserver } = require('../host/managed-feature-contract.js');
 const { createDeferredWorkflowGate } = require('../lib/deferred-workflow-gate.js');
 const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
 const { RETRY } = require('../host/retry-policy.js');
@@ -28,13 +28,13 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { configureWithViews } = require('./helpers/sdk-views.js');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
 const { buildModelApp, authorizationKeys } = require('./helpers/build-host-for-test.js');
 const { readerFor, isolatedReaderFor } = require('../verify-model-app.js');
-const { verifySpec } = require('../lib/verify-spec.js');
-const { readVerifyManifest } = require('../lib/declared-form-io.js');
-const { storeFileName } = require('../lib/managed-bindings.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+const { verifySpec } = require('../host/verify-spec.js');
+const { readVerifyManifest } = require('../host/declared-form-io.js');
+const { storeFileName } = require('../host/managed-bindings.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
 
 const SOLUTION = 'BR';
 const APP = 'new_brapp';
@@ -475,7 +475,7 @@ test('a declared rule an earlier run sent is not counted as created by the run t
 // --- the deferred gate -------------------------------------------------------------------------------------------------------
 
 test('the deferred gate passes everything until bound, refuses a write inside an effect while unbound, and binds to one store only', async () => {
-  const { MISMATCH } = require('../lib/workflow-effect-context.js');
+  const { MISMATCH } = require('../host/workflow-effect-context.js');
   const { openWorkflowEffect } = require('../../engine/context/workflow-effect-gate.js');
   const gate = createDeferredWorkflowGate();
   const patch = { method: 'PATCH', url: `${ORIGIN}/api/data/v9.2/workflows(11111111-1111-4111-8111-111111111111)`, body: '{}' };

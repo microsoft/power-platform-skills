@@ -3,8 +3,8 @@
 // (`createRun`, engine/gates/create-run.js) on the per-run object (engine/gates/gate-run.js), loaded normally and inside a
 // bare V8 context (no AsyncLocalStorage, no URL; engine/tests/helpers/gate-run-world.js), with the set's rows sealed in the
 // managed binding store over a workspace folder (helpers/managed-rows.js) and the library's content kit. The create run's
-// cases that need neither are engine/tests/gate-create-run.test.js. The pairs against the ambient route (lib/managed-create-transport.js,
-// lib/creates-stable-build.js) are scripts/tests/gate-pairs-create.test.js; this file holds what the explicit side alone
+// cases that need neither are scripts/tests/gate-create-run.test.js. The pairs against the ambient route (host/managed-create-transport.js,
+// host/creates-stable-build.js) are scripts/tests/gate-pairs-create.test.js; this file holds what the explicit side alone
 // must do: the sequences the ambient route cannot reach (a seal held at the close, a pin set after its create ended,
 // a scope opened from a closed one) and the wiring faults it refuses.
 
@@ -15,14 +15,14 @@ const os = require('node:os');
 const path = require('node:path');
 const S = require('../../engine/tests/helpers/scope-fixtures.js');
 const R = require('./helpers/managed-rows.js');
-const MCT = require('../lib/managed-create-transport.js');
-const MCB = require('../lib/managed-create-batch.js');
-const { notStartedAnswer, dataverseErrorCode } = require('../lib/managed-feature-contract.js');
-const { apiPath } = require('../lib/workflow-effect-context.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const CB = require('../lib/configuration-create-bindings.js');
-const CA = require('../lib/configuration-artifacts.js');
-const { createManagedCreateContext } = require('../lib/managed-create-context.js');
+const MCT = require('../host/managed-create-transport.js');
+const MCB = require('../host/managed-create-batch.js');
+const { notStartedAnswer, dataverseErrorCode } = require('../host/managed-feature-contract.js');
+const { apiPath } = require('../host/workflow-effect-context.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const CB = require('../host/configuration-create-bindings.js');
+const CA = require('../host/configuration-artifacts.js');
+const { createManagedCreateContext } = require('../host/managed-create-context.js');
 const B = require('./helpers/managed-batch.js');
 const HP = require('../../engine/tests/helpers/hand-off-points.js');
 const {
@@ -318,7 +318,7 @@ for (const [where, E] of REALMS) {
 
   // ---- a real configuration producer, through a set opened explicitly ----
 
-  // The environment variable value the protected create driver posts after its definition (lib/configuration-create-bindings.js
+  // The environment variable value the protected create driver posts after its definition (host/configuration-create-bindings.js
   // postPlannedVariableValue), driven unchanged against the set's view through the adapter a producer is handed: bound to
   // the set's child view it is the set's sealed, acknowledged row; bound to the root (a producer that captured its parent)
   // it leaves as any write, unsealed — the facet is the view the producer is given, so the witness keeps both.

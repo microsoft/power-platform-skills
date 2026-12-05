@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=root kind=transition
-// Locks on the exact-epoch hold (lib/managed-epoch-hold.js through engine/gates/epoch-hold.js) that a change granting a managed
+// Locks on the exact-epoch hold (host/managed-epoch-hold.js through engine/gates/epoch-hold.js) that a change granting a managed
 // attempt's late sends must leave as they are:
 //   - today's (ambient) route never asks a store to hold an epoch: its attempt is counted by the ambient send observer, and its
 //     sends are never fenced, so a grant can change nothing there; nor does it load the engine route's lifecycle, build
@@ -16,10 +16,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { openManagedContext } = require('../lib/managed-bindings.js');
-const { runManagedFeature, createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+const { openManagedContext } = require('../host/managed-bindings.js');
+const { runManagedFeature, createAttemptSendObserver } = require('../host/managed-feature-contract.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
 const { holdThrough } = require('../../engine/gates/epoch-hold.js');
 const { grantLease, settled } = require('./helpers/epoch-grant-lease.js');
 const { checkBuildRouteEdges, BUILD_ROUTE_SELECTION, BUILD_ROUTE_SITES } = require('./helpers/architecture.js');

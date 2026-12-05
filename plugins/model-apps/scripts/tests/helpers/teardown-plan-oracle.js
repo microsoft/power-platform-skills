@@ -11,7 +11,7 @@
 //              `files` and is still a write. The process's TEMP/TMP/TMPDIR is a folder of the work folder, so that scratch is inside
 //              what the record normalizes and shows.
 //   workspace  the build's workspace beside the spec (`app/.maker-workspace`), as the case leaves it: the page-ownership receipts the
-//              build wrote, none, an empty folder, or receipts the case writes with today's writers (lib/page-ownership-records.js) —
+//              build wrote, none, an empty folder, or receipts the case writes with today's writers (host/page-ownership-records.js) —
 //              a teardown receipt, a pending creation, staging and unrelated names, a malformed or misnamed receipt, a name in another
 //              case, more receipts than a bounded listing takes, a folder that is a link.
 // The plan reads the receipts to decide which generative pages the app's teardown would remove; the record pins that decision through
@@ -30,7 +30,7 @@ const { execFile } = require('node:child_process');
 const { createLifecycleOrg } = require('./fake-lifecycle-org.js');
 const { createLifecycleHarness, kitchenSinkSpec, appUniqueName } = require('./lifecycle-harness.js');
 const { installFakePac, envWithOnlyOnPath } = require('./fake-pac.js');
-const pages = require('../../lib/page-ownership-records.js');
+const pages = require('../../host/page-ownership-records.js');
 const { install } = require('./stub-listing.js');
 
 const { ORG, TOKEN, requestRecord, bytesRecord, filesOf, assertConsistent, restartGuids, serve, normalizer, socketRecord } = download;
@@ -172,7 +172,7 @@ add('unauthorized', {
 // A spec the structural validation refuses: nothing is sent.
 add('invalid-spec', { workspace: (built, ws) => { copyBuilt(built, ws); }, spec: (spec) => { delete spec.solution; return spec; } });
 
-// What a scratch name holds that differs from run to run, and only that (lib/temp-workspace.js names them): the hold file of the
+// What a scratch name holds that differs from run to run, and only that (host/temp-workspace.js names them): the hold file of the
 // plugin's temporary folder (.hold-<machine>-<pid>-<6 hex>), the folder-permission probe (power-platform-skills-acl-<pid>-<hex>.txt),
 // the scratch prefix (	eardown-<pid>-), and an atomic write's staging name (<file>.<pid or time>.<base 36>.tmp). The rest of a
 // line is kept as it is, so a write to any other name, or anywhere else, is in the record.
@@ -309,7 +309,7 @@ async function deleteMembership(def, record, org, { app, work, env }) {
   const preview = answer.plan.map((label) => deletes.exec(label)).filter(Boolean).map((m) => m[1].toLowerCase()).sort();
   const { planTeardown, KIND_HANDLERS } = require('../../host/sdk-teardown.js');
   const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../../lib/maker-sdk.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../../host/maker-sdk.js');
   const { migrateAppSpec } = require('../../host/app-spec.js');
   const spec = migrateAppSpec(JSON.parse(fs.readFileSync(path.join(app, 'app-spec.json'), 'utf8')));
   const at = (def.extra || []).indexOf('--workspace');
@@ -324,7 +324,7 @@ async function deleteMembership(def, record, org, { app, work, env }) {
   try {
     const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(scratch), instanceUrl: org.origin, httpClient: createAzHttpClient(org.origin, { getToken: () => TOKEN, request, sleep: async () => {} }) });
     await sdk.initWorkspace();
-    // The apply reads the records in the order the volume lists them (lib/page-ownership-records.js, fs.readdirSync), and that order
+    // The apply reads the records in the order the volume lists them (host/page-ownership-records.js, fs.readdirSync), and that order
     // can decide which key a page is taken under; the preview reads them in name order. So the resolver runs in the order the run's
     // folder listed in and in its reverse, and the preview must match both: a preview that succeeds says what the apply deletes in any
     // order. Only the order and the records that appear later are taken from the run's listing: the names a listing is padded with
@@ -366,7 +366,7 @@ const recordText = (record) => `${JSON.stringify(record, null, 2)}\n`;
 // request with its raw headers, and its sockets. It is the same on every platform and is compared exactly everywhere. The FILE
 // EFFECTS are the files the work folder holds afterwards and every mutation the process attempted. They were recorded on Windows,
 // where the plugin's temporary folder gets an access list (a probe file) and is held while it is judged (a hold file); elsewhere
-// that folder is `-<uid>`-suffixed and made with neither (lib/temp-workspace.js), so the same run attempts other writes there.
+// that folder is `-<uid>`-suffixed and made with neither (host/temp-workspace.js), so the same run attempts other writes there.
 // They are compared exactly on Windows only. On every platform they are held to what they prove: the work folder outside its
 // temporary folder is exactly as the case left it; nothing the run made is left in the temporary folder; every attempted write is in the
 // temporary folder; and the plan makes its scratch with `mkdtemp` in the plugin's folder there, and every scratch folder mkdtemp

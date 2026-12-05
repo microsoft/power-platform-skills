@@ -18,7 +18,7 @@ const { readDescriptionInventory, notRoundTrippedSummary, notRoundTrippedWarning
 const { hydrateSpec } = require('./helpers/node-read.js');
 const { currentReadSdk, APP, CURRENT } = require('./helpers/app-membership-sdk.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const VIEW_ID = '00000000-0000-4000-8000-0000000000bb';
 const VIEW_NAME = 'Accounts with a reachable contact';
 

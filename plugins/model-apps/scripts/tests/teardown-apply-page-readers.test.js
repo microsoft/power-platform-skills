@@ -32,10 +32,10 @@ const { seededNames, named } = require('./helpers/reach-ids.js');
 const { engineRoute, removeAz } = require('./helpers/teardown-engine-route.js');
 const { seedManagedDebt } = require('./helpers/managed-debt.js');
 const { getAuthToken } = require('../lib/dataverse-auth.js');
-const { readPageOwnership, recordPageCreation, recordPagePending, recordPageTeardown } = require('../lib/page-ownership-records.js');
+const { readPageOwnership, recordPageCreation, recordPagePending, recordPageTeardown } = require('../host/page-ownership-records.js');
 const nodeCommandRun = require('../host/node-command-run.js');
-const snapStore = require('../lib/apply-snapshot-store.js');
-const realTempWorkspace = require('../lib/temp-workspace.js');
+const snapStore = require('../host/apply-snapshot-store.js');
+const realTempWorkspace = require('../host/temp-workspace.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { answersTypedOutcomes } = require('../../engine/compat/push-result.js');
 
@@ -55,7 +55,7 @@ const PAGES_STEP = 'generative pages proven for this app';
 // (compat guardedDeletesOf), today's does not. On the guarded route a page step whose read refuses stops the run in the guard's words,
 // which carry the reader's own words in parentheses; the preview says the reader's words alone on both routes. The guard's words are
 // written out here, not built by engine/teardown/delete-outcomes.js (the code under test), so a change to them shows in this file.
-const GUARDED = answersTypedOutcomes(require('../lib/sdk-bundle.js'));
+const GUARDED = answersTypedOutcomes(require('../host/sdk-bundle.js'));
 const refusal = (words) => (GUARDED
   ? `kept what this step would delete: the read that finds its rows failed (${words}), so whether any is still there is unknown; the teardown stops here — nothing after this step runs, and a re-run reads them again`
   : words);
@@ -192,7 +192,7 @@ function workspaceDelta(dir, before, after) {
   }
   return out;
 }
-// The temp folders the SDK's throwaway workspaces are made in (lib/temp-workspace.js), as names: a run must leave none of its own.
+// The temp folders the SDK's throwaway workspaces are made in (host/temp-workspace.js), as names: a run must leave none of its own.
 function tempLeftovers() {
   const parent = realTempWorkspace.workspaceParent();
   return fs.existsSync(parent) ? fs.readdirSync(parent).filter((name) => name.startsWith('teardown-')).sort() : [];

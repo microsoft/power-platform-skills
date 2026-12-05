@@ -5,9 +5,9 @@
 //   environment — this run's side of the environment, as the caller handed it: its SDK, printer and options (the managed fence it
 //                 opened, the engine route's page-ownership readers), and the engine route's end under the lease (`ending`,
 //                 engine/teardown/apply-end.js leaseSettlement; null for a caller handing its own SDK, whose run ends as it always did);
-//   journal     — the workspace's durable state on this machine: the build lease (lib/app-operation-lease.js), the changed-only
-//                 tombstone and its heartbeat (lib/apply-snapshot-store.js), the configuration create evidence
-//                 (lib/configuration-create-guard.js), and the folders a lease makes.
+//   journal     — the workspace's durable state on this machine: the build lease (host/app-operation-lease.js), the changed-only
+//                 tombstone and its heartbeat (host/apply-snapshot-store.js), the configuration create evidence
+//                 (host/configuration-create-guard.js), and the folders a lease makes.
 //
 // The caller's `deps` and `opts` are read here once, as the command line's own run read them: nothing of either before the spec is
 // validated, the SDK only when the steps start, and the caller's under-lease work only when it is due; the run's steps are scripts/host/sdk-teardown.js runTeardown, the
@@ -48,7 +48,7 @@ const journalOf = ({ topmostMissingDir, snapStore, assertTeardownClear, withAppB
 });
 
 // The environment port of one run. `held` is the caller's options, replaced by the managed fence's reread under the lease
-// (lib/managed-standalone-fence.js rereadManagedFence); the run's steps read the barrier, the fence's failure and the page readers from it.
+// (host/managed-standalone-fence.js rereadManagedFence); the run's steps read the barrier, the fence's failure and the page readers from it.
 // The steps are handed the caller's own spec object (the operation's is the engine's copy of it), as they always were.
 function environmentOf(spec, opts, deps, ending, { runTeardown, openStandaloneManagedFence, rereadManagedFence }) {
   // In the order the command line's run read them: its printer first. The SDK and the under-lease work are read when they are used, so a

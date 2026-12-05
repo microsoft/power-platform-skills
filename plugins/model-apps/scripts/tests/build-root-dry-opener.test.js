@@ -10,11 +10,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const https = require('node:https');
-const throwaway = require('../lib/throwaway-sdk.js');
+const throwaway = require('../host/throwaway-sdk.js');
 
 const ORIGINAL = throwaway.withThrowawaySdk;
-const makerSdk = require('../lib/maker-sdk.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const makerSdk = require('../host/maker-sdk.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { LEASE_CODES, TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
@@ -27,8 +27,8 @@ const { evidencedBuildRoot, loopbackAgent } = require('./helpers/write-root-prob
 const D = require('./helpers/gate-pairs-dispatch.js');
 const { MC_KIT } = require('./helpers/gate-pairs.js');
 const { secureBuildRoot } = require('./helpers/secure-build-root.js');
-const { createEngineEntry, openBuildBindingGroups } = require('../lib/sdk-build.js');
-const { runManagedFeature } = require('../lib/managed-feature-contract.js');
+const { createEngineEntry, openBuildBindingGroups } = require('../host/sdk-build.js');
+const { runManagedFeature } = require('../host/managed-feature-contract.js');
 const { witness, DEFAULTS, FAMILIES, SPEC, TERMINAL, failure, answer: emptyAnswer } = require('./helpers/build-root-witness.js');
 
 const VIEW_ID = 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1';

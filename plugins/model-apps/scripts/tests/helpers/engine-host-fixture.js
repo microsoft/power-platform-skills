@@ -20,7 +20,7 @@ const BASES = path.join(__dirname, '..', '..', 'host', 'build-root-bases.js');
 /**
  * @param {{ agents: { https: import('node:https').Agent } }} socket
  * @param {{ trace?: string[], makerSdk?: object }} [options] `trace`: a shared log the fixture appends `parts` and `root` to as the host
- *   reaches them; `makerSdk`: the lib/maker-sdk.js module the production bases part is loaded over (the real one by default)
+ *   reaches them; `makerSdk`: the host/maker-sdk.js module the production bases part is loaded over (the real one by default)
  * @returns {{ host: object, exports: object, log: { required: string[], parts: unknown[][], roots: unknown[] } }}
  */
 function engineHostOver(socket, { trace = [], makerSdk } = {}) {
@@ -29,7 +29,7 @@ function engineHostOver(socket, { trace = [], makerSdk } = {}) {
   if (!ownHttps) throw new Error('the engine host fixture needs a socket with its own https agent under `agents`');
   const realParts = require('../../host/engine-build-parts.js');
   const realRoot = require('../../host/build-root.js');
-  // `makerSdk`: a test's watch on the SDKs the bases part makes (its lib/maker-sdk.js module), for a test that counts the SDKs a build
+  // `makerSdk`: a test's watch on the SDKs the bases part makes (its host/maker-sdk.js module), for a test that counts the SDKs a build
   // makes or the workspaces it prepares. The production bases part is then loaded over that module and nothing else.
   const madeBases = makerSdk ? basesOver(makerSdk) : null;
   const log = { required: [], parts: [], roots: [], writeRoots: [], built: [], ends: [], order: [], bases: [] };
@@ -74,9 +74,9 @@ function engineHostOver(socket, { trace = [], makerSdk } = {}) {
   return { host: exports.engineBuildHost, exports, log };
 }
 
-// The production bases part (host/build-root-bases.js makeBuildBases) loaded over `makerSdk` (a lib/maker-sdk.js-shaped module): bound at
+// The production bases part (host/build-root-bases.js makeBuildBases) loaded over `makerSdk` (a host/maker-sdk.js-shaped module): bound at
 // the host's maker port (host/node/maker-ports.js), which is where the part makes its SDKs and workspace stores — an override of
-// lib/maker-sdk.js on the part itself would bind a module the part never requires, and the real SDK would run unseen.
+// host/maker-sdk.js on the part itself would bind a module the part never requires, and the real SDK would run unseen.
 function basesOver(makerSdk) {
   const { nodeMakerPorts } = require('../../host/node/maker-ports.js');
   const port = { nodeMakerPorts: () => nodeMakerPorts(() => makerSdk) };

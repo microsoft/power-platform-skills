@@ -22,7 +22,7 @@
 //   genpage.dispose({ waitMs })             close the backend and remove its throwaway workspaces -> a promise of { left } (await it before the process ends)
 //   genpage.discardWorkspaces({ waitMs })   the same for the workspaces made so far, leaving the backend open for the next operation
 //
-// The SDK is made through lib/maker-sdk.js — which carries the vendored page compiler — on a THROWAWAY workspace folder that dispose()
+// The SDK is made through host/maker-sdk.js — which carries the vendored page compiler — on a THROWAWAY workspace folder that dispose()
 // removes: a page is read from the server at the start of every operation (`fetchArtifact(…, { overwrite: true })`), so nothing in
 // a workspace could answer it, and a copy left holding an unpushed edit by an operation that failed could only get in the way of the
 // next. `deps.sdk` is a seam: a caller that already holds an SDK on its own throwaway workspace (verify, download) lends it, and
@@ -38,7 +38,7 @@
 // only when every send it made is accounted for (see `open` in create and the loop in update).
 // This file is the backend's logic with nothing of the host in it: no Node built-in, no Buffer, timer, clock or random source of its
 // own, and no state shared by two backends. What it reaches outside itself is handed in once, by the host that makes it
-// (scripts/lib/genpage-sdk.js on Node), and taken with takePorts when the backend is made:
+// (scripts/host/genpage-sdk.js on Node), and taken with takePorts when the backend is made:
 //   library   the Node bindings it took when it loaded: the app component limit, the throwaway workspace folder, the page turn intent
 //             and its compiler identity, the binding lists' merge, `withCause`, and isDeepStrictEqual
 //   pageView  the server reads of a page (engine/read/genpage-view.js, which a feature module may not require)
@@ -140,7 +140,7 @@ function createGenpageBackend(host) {
     'ARTIFACT_NOT_FOUND', 'ARTIFACT_LANGUAGE_MISMATCH', 'ARTIFACT_PROJECTION_STALE',
   ]);
 
-  // A typed error of the SDK itself. The class is the bundle's own (through lib/maker-sdk.js, which every script makes its SDK by), loaded
+  // A typed error of the SDK itself. The class is the bundle's own (through host/maker-sdk.js, which every script makes its SDK by), loaded
   // when the first error is classified so a caller that never has one never parses the bundle for it.
   function isSdkError(error) {
     const { SdkError } = modules.makerSdk();
@@ -202,7 +202,7 @@ function createGenpageBackend(host) {
   //     malformed (a change set never closed, a part with no status line or one cut off) as proving nothing — is the change set the
   //     service refused, and `refused({ status, outer, url })` says so. An answer that is cut off or incomplete inside, mixes statuses or carries any other status proves nothing about the change set and is not heard.
   // The answer itself is returned as it came, and every other request is the client's own. A client that has no `postRaw` is returned as it is: the SDK refuses to write a page through it anyway.
-  // The wrapper is a delegating Proxy over an empty target, as the app-component scope that goes over it (lib/app-component-scope.js) and the table-list and app header guards the SDK factory puts
+  // The wrapper is a delegating Proxy over an empty target, as the app-component scope that goes over it (host/app-component-scope.js) and the table-list and app header guards the SDK factory puts
   // over both (engine/transport/collection-answers.js, engine/transport/app-header-writes.js) are: `postRaw` is the watch's, and every other member is read from the CLIENT at the moment it is read, a method bound to the
   // client. So a client whose methods keep private state (a class with `#fields`) runs them on itself, a getter reads with the client as its receiver, a method the SDK holds detached from its
   // receiver still reaches the client, and a frozen client is never written to. (An `Object.create(client)` with `postRaw` assigned on it ran every other method with the wrapper as `this` —
@@ -260,7 +260,7 @@ function createGenpageBackend(host) {
   // ── A turn id the CALLER holds (`turnId`) ──
   // One id per complete intended edit, kept by the caller before it sends and given again when the same request is retried: the SDK derives the ids of the turn's two message
   // rows from it, so a send a later run repeats addresses the same rows, and the conversation holds the turn once. The id is BOUND, before anything is sent under it, to the
-  // complete request (lib/page-turn-intent.js) in a store the caller owns (`deps.turnBindings`: lib/page-turn-store.js, or a host's adapter of the same shape), and every later
+  // complete request (host/page-turn-intent.js) in a store the caller owns (`deps.turnBindings`: host/page-turn-store.js, or a host's adapter of the same shape), and every later
   // use of it — by this backend, another process, or a run after a crash — that asks for anything else is refused with nothing written (GENPAGE_TURN_ID_REUSED). The store is
   // read before the SDK is made and before anything is sent. A create retried under a recorded id resumes the create its record names (it reads that page before sending).
   // Without a turn id NOTHING here runs: an update mints its own identity per call (newTurnId) as it always did, and no store is needed.
@@ -279,7 +279,7 @@ function createGenpageBackend(host) {
     return token;
   }
   // What compiles a page is part of what a turn binds: the vendored compiler's identity (the v2 SDK core and adapters, and TypeScript) is read from the committed
-  // provenance at run time, and a record bound when the retired v1 SDK compiled pages is recognised and refused with advice (lib/genpage-compiler-identity.js, handed in by the binding).
+  // provenance at run time, and a record bound when the retired v1 SDK compiled pages is recognised and refused with advice (host/genpage-compiler-identity.js, handed in by the binding).
   const { bundledCompilerIdentity, boundByRetiredSdk } = compiler.vendoredCompiler();
 
   // This attempt changed nothing, but an earlier one under the same id may be a create whose page only the turn's record names: run without the id, or under a new one, the
@@ -502,7 +502,7 @@ function createGenpageBackend(host) {
 
   // One app push, which the SDK may REPORT as not saved instead of throwing it. Its notes go to `warnings`.
   // The push is limited to the components the edit owns — the views it pins, `owned.views` — and to the sitemap: the SDK (the bundle's `appApi.update`) follows its sitemap write with an AddAppComponents of
-  // everything it derives from the app's Entity sub-areas (every active Main form, public view and chart of each table), which puts back what the app's maker took out of it. See lib/app-component-scope.js.
+  // everything it derives from the app's Entity sub-areas (every active Main form, public view and chart of each table), which puts back what the app's maker took out of it. See host/app-component-scope.js.
   async function pushApp(sdk, appId, warnings, scope, owned) {
     const pushed = await scope.limit(appId, owned, () => sdk.pushArtifact('app', appId));
     if (!pushed || pushed.saved !== true) {
@@ -543,7 +543,7 @@ function createGenpageBackend(host) {
     // The workspace folders made here, each with the guard its SDK works through (workspace-storage-guard.js), removed by release().
     const made = [];
     const byLanguage = new Map();
-    // What a page edit of an app may add to the app's components, held at the transport of every SDK this backend makes (lib/app-component-scope.js).
+    // What a page edit of an app may add to the app's components, held at the transport of every SDK this backend makes (host/app-component-scope.js).
     const appScope = makeAppComponentScope();
     // The SDKs whose transport is `appScope`'s: those this backend made. A lent SDK (`deps.sdk`, or one `deps.createSdk` makes) has a transport of its own, so a push through it is not limited.
     const madeHere = new WeakSet();
@@ -626,7 +626,7 @@ function createGenpageBackend(host) {
         throw turnUnavailable(turnId, `turn ${turnId} cannot be held to one request here: no turn record store was given, and a turn id that is not recorded before the send could later carry another edit`);
       }
       const read = await turnStoreCall(turnId, 'read', () => store.get(turnId));
-      // Only null is "no record" (the store contract, lib/page-turn-store.js); anything else — undefined included — is a record, and is held to be a complete one.
+      // Only null is "no record" (the store contract, host/page-turn-store.js); anything else — undefined included — is a record, and is held to be a complete one.
       const held = read === null ? null : validateTurnRecord(read, turnId);
       const wanted = operation === 'update' ? pageId : request.explicitPageId && request.explicitPageId.toLowerCase();
       if (held) {
@@ -697,7 +697,7 @@ function createGenpageBackend(host) {
           const create = deps.createSdk || (async (options) => {
             const { createMakerSdk, createNodeWorkspaceStorage, SdkError } = modules.makerSdk();
             const { createAzHttpClient } = modules.httpClient();
-            // The folder is made through the plugin's one maker of them (lib/temp-workspace.js): it goes in the plugin's own temp folder with a record of whose it is,
+            // The folder is made through the plugin's one maker of them (host/temp-workspace.js): it goes in the plugin's own temp folder with a record of whose it is,
             // so a run that is killed — and cannot remove it, here, in dispose() — has it removed by the next run (the folder holds the source of every page this run reads).
             const dir = makeTempWorkspace('genpage-', { mkdtempSync: deps.mkdtempSync });
             // The SDK reaches the disk only through its storage, so closing this one (dispose) is closing the workspace: a read or an
@@ -712,15 +712,15 @@ function createGenpageBackend(host) {
               // The SDK's transport, limited for a page edit of an app (see appScope above and `pushApp`), and watched, so a refused page write's Retry-After reaches this backend, and so does what a change set
               // refused as a whole proved (watchThrottles): the SDK's error for either carries no headers and no part. The watch is the inner layer, next to the transport, so what it hears is what the service
               // answered: a post the limit answers itself (an AddAppComponents left with nothing to add) never reached the service.
-              // `deps.publicationBarrier` (lib/managed-standalone-fence.js): the managed debt of the app's workspace, checked at every publish request this transport sends, as a build's is.
+              // `deps.publicationBarrier` (host/managed-standalone-fence.js): the managed debt of the app's workspace, checked at every publish request this transport sends, as a build's is.
               // `deps.request`: the socket the client sends on, which an entry script composes (host/node-transport.js); absent, the client's own default. `deps.getToken`: the caller's signer (an operation's own tokens); absent, the client's own sign-in.
               httpClient: appScope.wrap(watchThrottles(deps.httpClient || (deps.createHttpClient || createAzHttpClient)(env, { throttle: deps.throttle, ...(deps.publicationBarrier ? { request: deps.publicationBarrier.gateRequest(deps.request) } : deps.request ? { request: deps.request } : {}), ...(deps.getToken ? { getToken: deps.getToken } : {}) }), (ms) => { asked = Math.max(asked, ms); }, deps.now, (found) => { refusal = found; })),
               // A page's file downloads overlap (four at a time): a read of a page is its rows' bytes, one request each.
               readConcurrency: 4,
               ...(options.languageCode ? { languageCode: options.languageCode } : {}),
               // A caller's compiler (`deps.typescript`, in the SDK's shape: engine/features/pages/typescript-provider.js), the one it prepared the page with (lib/prepare-genpage.js), behind the
-              // same nesting guard the vendored one is given (lib/maker-sdk.js): the SDK would otherwise be handed it bare, and a page nested too deeply would surface as a
-              // RangeError. Given none, lib/maker-sdk.js gives the vendored compiler, as before.
+              // same nesting guard the vendored one is given (host/maker-sdk.js): the SDK would otherwise be handed it bare, and a page nested too deeply would surface as a
+              // RangeError. Given none, host/maker-sdk.js gives the vendored compiler, as before.
               ...(deps.typescript ? { typescript: () => guardPageNesting(resolveTypescriptProvider(deps.typescript), (code, message) => new SdkError(code, message)) } : {}),
             });
             // Ended when its workspace is retired (retire, below; engine/transport/sdk-lifetime.js).
@@ -885,7 +885,7 @@ function createGenpageBackend(host) {
 
     const label = (name, id) => (name ? `"${name}" (${id})` : String(id));
     // The hash of the compiled output the page's DRAFT holds right now — read just BEFORE the publish, so it is what the publish copies — for a caller that asked (`runtimeEvidence: true`) because it keeps a record of what it
-    // published and certifies the RUNTIME in it (lib/page-publish-records.js; `publishedDiffers` compares the published copy with it). It is evidence and nothing more: a read that fails, or a page with no compiled row, answers
+    // published and certifies the RUNTIME in it (host/page-publish-records.js; `publishedDiffers` compares the published copy with it). It is evidence and nothing more: a read that fails, or a page with no compiled row, answers
     // `undefined`, and the caller then has nothing to certify with.
     async function runtimeEvidenceOf(sdk, id, args) {
       if (!args || args.runtimeEvidence !== true) return undefined;
@@ -1356,7 +1356,7 @@ function createGenpageBackend(host) {
       // The push changes the sitemap and adds the views pinned here — NOTHING else of the app's components. The SDK's own push would also add every
       // active Main form, public view and chart of each table the navigation opens (and each dashboard it names), which puts back what the app's
       // maker took out of the app and publishes it; the transport it is given limits its AddAppComponents to the views this edit owns (`appScope`,
-      // lib/app-component-scope.js). It is the same for the build's pin of its pages' tables, which is this call with no page.
+      // host/app-component-scope.js). It is the same for the build's pin of its pages' tables, which is this call with no page.
       // The sub-area goes in the first group that already holds a page, else the first group of the first area (an app has at least
       // one: the SDK refuses a navigation without an area that holds a group). Sitemap titles are written in the SDK's language
       // (`languageCode`, default the SDK's own).
@@ -1370,7 +1370,7 @@ function createGenpageBackend(host) {
       // published and proven, as with `finish`; for pages the saved navigation already names, the published navigation is read once, and the app is published, and proven, only when
       // it does not show every page asked for (an app that was never published, or whose published navigation cannot be read, does not show them). Pages both layers name are left exactly as they are.
       // `beforeAppWrite` is an async function the caller wants run, and awaited, once, right before this call first writes the app — its push, or its publish when there is nothing to push — and not at all
-      // for a placement that writes and publishes nothing. The build uses it to publish the tables whose forms the app's publish would otherwise leave their saved labels out of (lib/sdk-build.js
+      // for a placement that writes and publishes nothing. The build uses it to publish the tables whose forms the app's publish would otherwise leave their saved labels out of (host/sdk-build.js
       // publishTablesBeforeApp): this call pushes and publishes the app by itself, so only it knows when that is about to happen, and what it is about to send. The edits are by then made in this
       // operation's workspace copy only, so a hook that throws leaves the app as it was, and the call throws what the hook threw.
       // The hook is told what the write is: `{ pushes, entityTables, mainFormsByTable }`. `pushes` says whether the app is pushed (false: it is only published, so nothing is added to it); `entityTables` are the
@@ -1526,7 +1526,7 @@ function createGenpageBackend(host) {
       // (`GENPAGE_NAVIGATION_WOULD_BE_EMPTY`) unless the caller says `allowEmpty`, a deliberate choice of the same kind as the build's `--allow-destructive` for a spec that empties a navigation.
       // One app edit at most, as for `placeInApp`: the app is read, the entries are taken out, it is pushed and published, and the PUBLISHED navigation is read back. Nothing is ADDED to the app's components: the SDK's push
       // would add every active Main form, public view and chart of each table the remaining navigation opens, which puts back what the app's maker took out of it, so the push is limited to the sitemap (`appScope`,
-      // lib/app-component-scope.js). The publish is not optional. The app's users see the page
+      // host/app-component-scope.js). The publish is not optional. The app's users see the page
       // until the app is published, so a removal that was saved and not published is not one — and the platform keeps an app's reference to a page until a sitemap without it is published (sdk-teardown.js records the
       // measurement), so the page cannot be deleted before that, which is what a removal is usually for. That holds for an app that was NEVER published as well: nothing runs from it, but the removal publishes it all the same —
       // everything the app has saved goes live — and a warning says so.
@@ -1746,7 +1746,7 @@ function createGenpageBackend(host) {
       },
 
       // The unique name of an app, read from its SAVED layer (RetrieveUnpublishedMultiple), so an app that was never published is found too: what names the
-      // app's pages lease (lib/app-operation-lease.js) for a page edit made outside a build (host/standalone-page-lease.js). null when no app has that id.
+      // app's pages lease (host/app-operation-lease.js) for a page edit made outside a build (host/standalone-page-lease.js). null when no app has that id.
       //   GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,uniquename&$filter=appmoduleid eq <id>
       //   -> { value: [{ appmoduleid: '<id>', uniquename: 'contoso_sales' }] }
       // Only the row whose id is the one asked for is read, so an answer that ignored the filter cannot name another app's lease.
@@ -1810,7 +1810,7 @@ function createGenpageBackend(host) {
         return { added: true };
       },
 
-      // The versionnumber of EVERY file row of each page — what the build's publish record compares (lib/page-publish-records.js has the measured facts and why this read is the plain one). A page is a
+      // The versionnumber of EVERY file row of each page — what the build's publish record compares (host/page-publish-records.js has the measured facts and why this read is the plain one). A page is a
       // `uxagentprojects` row and its `uxagentprojectfiles` rows; one plain query per PAGE_VERSION_CHUNK pages, followed to its last page:
       //   GET /uxagentprojectfiles?$select=uxagentprojectfileid,versionnumber,_uxagentprojectid_value&$filter=_uxagentprojectid_value eq <id> or _uxagentprojectid_value eq <id>
       //   { "value": [ { "uxagentprojectfileid": "…", "versionnumber": 1234567, "_uxagentprojectid_value": "…" }, … ] }
@@ -1853,7 +1853,7 @@ function createGenpageBackend(host) {
       //   GET /uxagentprojects?$select=uxagentprojectid,versionnumber&$filter=uxagentprojectid eq <id> or uxagentprojectid eq <id>
       //   { "value": [ { "uxagentprojectid": "…", "versionnumber": 1234500 }, … ] }
       // A file row cannot show what the page's row holds — its NAME is there, not in a file — so a page renamed and published from elsewhere moves no file's version. The build's publish record keeps this version
-      // beside the files' (lib/page-publish-records.js): a write to the row moves it as a write to a file moves that file's, and the SAME plain read must be used when it is recorded and when it is checked.
+      // beside the files' (host/page-publish-records.js): a write to the row moves it as a write to a file moves that file's, and the SAME plain read must be used when it is recorded and when it is checked.
       //   -> { ok: true, versions: Map<page id (lower case), version (digits) | null> } | { ok: false, error }
       // A page whose row cannot be taken as one known version is `null`, "not known": no row came back (a page that has no published copy has none in the plain read), a row listed twice, a version that is no whole
       // number or too large to be one exactly. A read that fails is `ok: false`, never an empty answer.
@@ -1888,7 +1888,7 @@ function createGenpageBackend(host) {
         return { ok: true, versions: new Map([...versions].map(([id, version]) => [id, unknown.has(id) ? null : version])) };
       },
 
-      // What the PUBLISHED copy of a page differs from `args` in: the content a caller that keeps a record of what it published (the build: lib/page-publish-records.js) needs to see held before it records a publish.
+      // What the PUBLISHED copy of a page differs from `args` in: the content a caller that keeps a record of what it published (the build: host/page-publish-records.js) needs to see held before it records a publish.
       //   args: what `update` takes — only the content fields count (the source, and the name, data sources, model and bindings given); an omitted one is the page's own and cannot differ. `specBindings: true`
       //   reads the binding lists as an App Spec's, as `update` does, so the published copy of a page that holds more than a spec states is not reported as differing from it
       //   expected: `{ runtimeSha256 }` — the hash of the compiled output the DRAFT held when it was published (what `create` and `update` answer with `runtimeEvidence: true`); the published copy's compiled output must hash to it

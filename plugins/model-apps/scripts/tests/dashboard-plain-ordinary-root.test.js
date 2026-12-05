@@ -1,5 +1,5 @@
 'use strict'; // @test area=features layer=root kind=behaviour
-// A plain dashboard's owed publish on the engine route is the root's ordinary publish (lib/dashboard-plain-publication.js publish):
+// A plain dashboard's owed publish on the engine route is the root's ordinary publish (host/dashboard-plain-publication.js publish):
 // registered with the lease for its dashboard and a hold token of its own, under a claim only the journal mints and the root
 // spends once (host/build-root-leases.js), and sent under that selection's permit through the permit's scope. Its record reads
 // `may-have-been-applied` before the PublishXml leaves, and only an equal published layer read back settles it: a 204 does not.
@@ -8,8 +8,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { plainDashboardBuild, dashboardsOf, recordsIn: records, RECORD, BOARD, SOLUTION } = require('./helpers/plain-dashboard-root.js');
-const { openPlainDashboardPublication } = require('../lib/dashboard-plain-publication.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { openPlainDashboardPublication } = require('../host/dashboard-plain-publication.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { TERMINAL_CODES, LEASE_CODES } = require('../../engine/gates/build-ports.js');
 const { witness, TERMINAL } = require('./helpers/build-root-witness.js');
 

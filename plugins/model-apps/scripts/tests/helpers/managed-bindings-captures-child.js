@@ -1,5 +1,5 @@
 'use strict';
-// Child of managed-bindings-captures.test.js. It drives the managed binding store of the plugin at argv[2] (scripts/lib/managed-bindings.js,
+// Child of managed-bindings-captures.test.js. It drives the managed binding store of the plugin at argv[2] (scripts/host/managed-bindings.js,
 // the old path) in the workspace argv[3], and answers, as JSON on stdout, what argv[4] asks:
 //
 //   load | open | call   Wrap every library function and global the store reaches (TARGETS) at that moment — before the store module
@@ -23,8 +23,9 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 
 const [plugin, workspace, mode] = process.argv.slice(2);
-const lib = (name) => require(path.join(plugin, 'scripts', 'lib', name));
-const STORE_FILES = ['scripts/lib/managed-bindings.js', 'scripts/host/node/managed-bindings-store.js', 'engine/managed/managed-bindings.js',
+// A module since moved from scripts/lib to scripts/host is found there.
+const lib = (name) => require(require('./lib-or-host.js').libOrHost(name, path.join(plugin, 'scripts')));
+const STORE_FILES = ['scripts/host/managed-bindings.js', 'scripts/host/node/managed-bindings-store.js', 'engine/managed/managed-bindings.js',
   'engine/managed/binding-facts.js'];
 const PASS_THROUGH = [__filename.split(path.sep).join('/'), 'engine/support/required-ports.js'];
 

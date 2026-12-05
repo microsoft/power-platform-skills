@@ -113,7 +113,7 @@ test('a usage refusal, a runtime refusal and a throw after admission carry the c
 test('a warning hook that throws after a dead owner\'s lock was taken over answers unknown, never nothing', async () => {
   const { appDir, workspaceDir } = appFolder();
   const holder = spawn(process.execPath, ['-e', `
-    const { withAppBuildLease } = require(${JSON.stringify(path.join(PLUGIN, 'scripts', 'lib', 'app-operation-lease.js'))});
+    const { withAppBuildLease } = require(${JSON.stringify(path.join(PLUGIN, 'scripts', 'host', 'app-operation-lease.js'))});
     withAppBuildLease({ workspaceDir: ${JSON.stringify(workspaceDir)}, appUniqueName: ${JSON.stringify(W.appUniqueName(W.defaultSpec()))}, warn: () => {} },
       () => new Promise(() => process.stdout.write('held\\n')));
   `], { stdio: ['ignore', 'pipe', 'inherit'], env: OPT_OUT });

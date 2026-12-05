@@ -1,14 +1,14 @@
 'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // The managed binding store's hold of an attempt's exact send epoch through a synchronous hand-off (managed-bindings.js
-// `holdEpoch`, lib/managed-epoch-hold.js): the file reread under the record lease, the hand-off run once inside it, and
+// `holdEpoch`, host/managed-epoch-hold.js): the file reread under the record lease, the hand-off run once inside it, and
 // the lease let go as soon as the hand-off returns. A run's check of the epoch before its socket is only a pre-check when
 // it rereads the file without the lease: another run can claim the attempt between that read and the port call.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { openManagedBindings, CODES } = require('../lib/managed-bindings.js');
-const { withRecordLease } = require('../lib/record-lease.js');
+const { openManagedBindings, CODES } = require('../host/managed-bindings.js');
+const { withRecordLease } = require('../host/record-lease.js');
 const path = require('node:path');
 const R = require('./helpers/managed-rows.js');
 
@@ -85,7 +85,7 @@ test('another run\'s claim since the mark, an attempt no longer sending or gone,
   assert.equal(codeOf(() => l.store.holdEpoch(l.token, 0, () => {})), 'TypeError', 'an epoch that is not one is not held');
 });
 
-// The file store's half of the window's epoch hold (the gate's half, on a memory store, is engine/tests/gate-dispatch.test.js
+// The file store's half of the window's epoch hold (the gate's half, on a memory store, is scripts/tests/gate-dispatch.test.js
 // "the exact epoch of a window is held through the port call"): an attempt set's window, its dispatch counted, then another
 // run's claim written to the store file after that note. The lease rereads the file and refuses: the hand-off never runs, and
 // the count the note made stays — the write may have left as far as the store knows. Control: no claim, it runs once.

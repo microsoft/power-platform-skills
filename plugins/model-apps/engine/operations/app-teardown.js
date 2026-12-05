@@ -22,7 +22,7 @@
 //     runTeardown(spec, { apply, workspaceDir, env }, { emit, warn }) → the run's result: the steps, on the host's SDK, with the
 //       managed fence and the page-ownership readers the host holds (engine/teardown/run.js runTeardown);
 //     applying() → the caller's `apply` option as it stands now: read again at each moment the command line's run read it (below);
-//     rereadFence() — the managed fence read again under the lease (scripts/lib/managed-standalone-fence.js rereadManagedFence);
+//     rereadFence() — the managed fence read again under the lease (scripts/host/managed-standalone-fence.js rereadManagedFence);
 //     log(line), warn(message), emit(event) — the host's printer; `emit` is not called when the host asks the operation to count
 //       (`options.tally`: it handed no printer of its own, so the steps are printed and counted here, as the command line does);
 //     underLease(result, { workspaceCreated }) — the host's work that must still exclude a build (the command line's --clear-workspace);

@@ -3,13 +3,13 @@
 // V8's default stack runs out in TypeScript's recursive parse at roughly a thousand nested elements (fewer on the first compile of a process, whose frames are
 // larger), and the compiler then throws a bare `RangeError: Maximum call stack size exceeded` out of `transpileModule`. These tests drive the REAL SDK bundle and
 // the vendored compiler over the fake of the tables behind a page (helpers/fake-genpage-server.js), so what is proven is what a push does, on whichever runtime runs them.
-// This file checks where lib/temp-workspace.js makes a workspace, so it works in a temp folder of its own (helpers/own-temp-folder.js), required first.
+// This file checks where host/temp-workspace.js makes a workspace, so it works in a temp folder of its own (helpers/own-temp-folder.js), required first.
 require('./helpers/own-temp-folder.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { makeGenpageSdk, writeOutcome, PRE_WRITE_REFUSALS } = require('../lib/genpage-sdk.js');
+const { makeGenpageSdk, writeOutcome, PRE_WRITE_REFUSALS } = require('../host/genpage-sdk.js');
 const { guardPageNesting, isStackOverflow, PAGE_NESTING_TOO_DEEP, PAGE_NESTING_MESSAGE } = require('../../engine/support/page-nesting.js');
-const { SdkError, createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+const { SdkError, createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
 const { pageStructure, pageStructureProblems } = require('../host/page-structure.js');
 const { guessedPageViews, parseViews } = require('../host/typescript-views.js');
 const { validatePageOutput } = require('../genpage-worker-output.js');
@@ -189,7 +189,7 @@ test('the gates keep today\'s answers for every page that is not one the parser 
 // checker and its own walks — while the factory's guard covers only the compiler's entry points. Whichever layer fires, the maker sees ONE refusal: the plugin's code and words,
 // `outcome: 'nothing'`, never run again. This drives the real bundle with the vendored compiler UNguarded, so it is the SDK's own refusal that reaches the backend.
 test('the SDK\'s own compile-depth refusal reaches the maker as PAGE_NESTING_TOO_DEEP, wrote nothing, and is never sent again — on create and on update', async () => {
-  const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
+  const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
   const { retryPolicyFor, RETRY } = require('../host/retry-policy.js');
   const server = makeServer();
   const folder = makeTempDir('nest-sdk-');

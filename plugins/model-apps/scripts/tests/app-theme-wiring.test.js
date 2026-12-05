@@ -10,13 +10,13 @@ const path = require('node:path');
 
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { childConfigDir } = require('./helpers/temp-dirs.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { membershipSpec, membershipSdk, APP } = require('./helpers/app-membership-sdk.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 const theme = require('../../engine/features/app/app-theme.js');
 const { classifyAppShell } = require('../../engine/build/changed-only/classify.js');
-const { verifySpec } = require('../lib/verify-spec.js');
+const { verifySpec } = require('../host/verify-spec.js');
 const { readerFor } = require('../verify-model-app.js');
 const { planTeardown } = require('../host/sdk-teardown.js');
 const { appMembershipWarnings, validateAppSpec } = require('../host/app-spec.js');
@@ -174,8 +174,8 @@ test('a dry run lists the theme as one app step and applies nothing', async (t) 
 });
 
 test('the SDK factory guards theme reads only when asked (themeReads), innermost, and does not pass the option on', () => {
-  const { withVendoredCompiler } = require('../lib/maker-sdk.js');
-  const { isThemeReadGuarded } = require('../lib/app-theme-reads.js');
+  const { withVendoredCompiler } = require('../host/maker-sdk.js');
+  const { isThemeReadGuarded } = require('../host/app-theme-reads.js');
   const passed = [];
   const factory = withVendoredCompiler((options) => { passed.push(options); return {}; });
   const httpClient = { get: async () => ({ status: 200, body: { value: [] } }) };
@@ -289,14 +289,14 @@ test('the wiring loads the theme modules only for a spec that declares a theme (
   const { spawnSync } = require('node:child_process');
   const script = `
     const { inOwnFolder } = require('./helpers/own-app-folder.js');
-    const { runSdkBuild } = require('../lib/sdk-build.js');
+    const { runSdkBuild } = require('../host/sdk-build.js');
     const { membershipSpec, membershipSdk } = require('./helpers/app-membership-sdk.js');
     const { validateAppSpec, appMembershipWarnings } = require('../host/app-spec.js');
     (async () => {
       const spec = membershipSpec();
       validateAppSpec(spec); appMembershipWarnings(spec);
       await inOwnFolder(runSdkBuild)(spec, { sdk: membershipSdk({ existing: true }).sdk, apply: true, phases: ['app-shell'] });
-      const loaded = Object.keys(require.cache).filter((f) => /[\\\\/](lib[\\\\/]app-theme-reads|features[\\\\/]app[\\\\/]app-theme(-identity)?)\\.js$/.test(f));
+      const loaded = Object.keys(require.cache).filter((f) => /[\\\\/](host[\\\\/]app-theme-reads|features[\\\\/]app[\\\\/]app-theme(-identity)?)\\.js$/.test(f));
       process.stdout.write('\\nLOADED=' + JSON.stringify(loaded) + '\\n');
     })().catch((e) => { process.stderr.write(String(e && e.stack)); process.exit(1); });`;
   // Without NODE_TEST_CONTEXT: the child loads node:test (helpers/own-app-folder.js → temp-dirs.js), and under this run's context it
@@ -310,7 +310,7 @@ test('the wiring loads the theme modules only for a spec that declares a theme (
   assert.ok(line, run.stdout);
   assert.doesNotMatch(run.stdout, /[\u0000-\u0008\u000e-\u001f]/, 'no node:test v8 frame on the child\'s stdout');
   assert.deepEqual(JSON.parse(line.slice('LOADED='.length)), []);
-  for (const file of [['scripts', 'lib', 'app-theme-reads.js'], ['engine', 'features', 'app', 'app-theme.js'], ['engine', 'features', 'app', 'app-theme-identity.js']]) {
+  for (const file of [['scripts', 'host', 'app-theme-reads.js'], ['engine', 'features', 'app', 'app-theme.js'], ['engine', 'features', 'app', 'app-theme-identity.js']]) {
     assert.ok(fs.existsSync(path.join(__dirname, '..', '..', ...file)), file.join('/'));
   }
 });

@@ -19,7 +19,7 @@ const PLUGIN = path.resolve(__dirname, '..', '..', '..', '..', '..');
 const { parseArgs, readJsonArg } = require(path.join(PLUGIN, 'scripts', 'lib', 'dataverse-auth.js'));
 const { migrateAppSpec } = require(path.join(PLUGIN, 'scripts', 'host', 'app-spec.js'));
 const { nodeTransport } = require(path.join(PLUGIN, 'scripts', 'host', 'node-transport.js'));
-const { openStandaloneManagedFence } = require(path.join(PLUGIN, 'scripts', 'lib', 'managed-standalone-fence.js'));
+const { openStandaloneManagedFence } = require(path.join(PLUGIN, 'scripts', 'host', 'managed-standalone-fence.js'));
 
 const entities = (...tables) => `<importexportxml><entities>${tables.map((t) => `<entity>${t}</entity>`).join('')}</entities></importexportxml>`;
 const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8', Accept: 'application/json' };

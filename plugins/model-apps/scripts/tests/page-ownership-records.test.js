@@ -15,7 +15,7 @@ function workspace(t) {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
-const lib = () => require('../lib/page-ownership-records.js');
+const lib = () => require('../host/page-ownership-records.js');
 
 // The reset remedy must preserve every non-reconstructible store, not only SDK cache. Page receipts
 // retain pending creates and deletion progress; resource receipts retain the id needed to rewrite an
@@ -27,9 +27,9 @@ test('the workspace-reset advice keeps the baseline, approval and every page, re
   lib().recordPageCreation(dir, APP, 'overview', ID, 'Overview', ENV_A);
   lib().recordPagePending(dir, APP, 'detail', OTHER, 'Detail', ENV_A, 'a'.repeat(64));
   lib().recordPageTeardown(dir, APP, [{ id: ID, key: 'overview', name: 'Overview' }], ENV_A);
-  const { openUnconfirmedWebResources, unconfirmedRecordPath } = require('../lib/web-resource-records.js');
+  const { openUnconfirmedWebResources, unconfirmedRecordPath } = require('../host/web-resource-records.js');
   assert.equal(openUnconfirmedWebResources({ workspaceDir: dir, environment: ENV_A }).note('contoso_/reset.js', ID), true);
-  const { openDashboardCreations, dashboardCreationRecordPath } = require('../lib/dashboard-creation-records.js');
+  const { openDashboardCreations, dashboardCreationRecordPath } = require('../host/dashboard-creation-records.js');
   assert.equal(openDashboardCreations({ workspaceDir: dir, environment: ENV_A, appUniqueName: APP, solutionUniqueName: 'ContosoPages' }).note('Overview', OTHER), true);
   const written = fs.readdirSync(dir);
   assert.equal(written.length, 5);

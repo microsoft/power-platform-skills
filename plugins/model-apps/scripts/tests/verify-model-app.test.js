@@ -7,7 +7,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { spawnSync } = require('node:child_process');
 const { readerFor, appIdFor } = require('../verify-model-app.js');
-const { verifySpec } = require('../lib/verify-spec.js');
+const { verifySpec } = require('../host/verify-spec.js');
 const { validateFlagsFromParsed } = require('./helpers/fake-auth.js');
 const { appSpec, column, nameColumn } = require('./helpers/column-gate-specs.js');
 const dashboardReads = require('./helpers/dashboard-two-language-reads.js');
@@ -328,13 +328,13 @@ function loadVerifyCli({ parseResult, verifyResult = { ok: true, checks: [], mis
   const customRequire = (id) => {
     if (id === 'node:fs') return fakeFs;
     if (id === 'node:path') return path;
-    // The throwaway workspaces are made by the plugin's one maker of them (lib/temp-workspace.js), which works on the real file system: the harness stands
+    // The throwaway workspaces are made by the plugin's one maker of them (host/temp-workspace.js), which works on the real file system: the harness stands
     // in for it with the very call the script made before it existed, so what this test pins — each is made under the OS temp folder, by name, and removed — is as it was.
     // Their removal (sdkWorkspace) is the real one, removing through the fake fs.
-    if (id === './lib/temp-workspace.js') {
+    if (id === './host/temp-workspace.js') {
       return {
         makeTempWorkspace: (prefix) => fakeFs.mkdtempSync(path.join(os.tmpdir(), prefix)),
-        sdkWorkspace: (dirs) => require('../lib/temp-workspace.js').sdkWorkspace(dirs, { rmSync: fakeFs.rmSync }),
+        sdkWorkspace: (dirs) => require('../host/temp-workspace.js').sdkWorkspace(dirs, { rmSync: fakeFs.rmSync }),
       };
     }
     if (id === './lib/dataverse-auth.js') {
@@ -357,7 +357,7 @@ function loadVerifyCli({ parseResult, verifyResult = { ok: true, checks: [], mis
       // can tell the one request the run sends only once (the translation export).
       return { createAzHttpClient: (env, deps) => { const client = { env }; events.push({ type: 'createAzHttpClient', client, deps }); return client; } };
     }
-    if (!realGates && id === './lib/verify-spec.js') {
+    if (!realGates && id === './host/verify-spec.js') {
       return {
         verifySpec: async (spec, read, opts) => {
           events.push({ type: 'verifySpec', spec, hasReader: typeof read.findTable === 'function', opts });
@@ -371,7 +371,7 @@ function loadVerifyCli({ parseResult, verifyResult = { ok: true, checks: [], mis
     if (id === '../engine/contract/odata.js') {
       return { odataLit: (value) => String(value).replace(/'/g, "''") };
     }
-    if (id === './lib/genpage-sdk.js') {
+    if (id === './host/genpage-sdk.js') {
       // The page backend the CLI makes: what it was made for and what it was given are recorded, so a test can tell that it works in a workspace of its
       // own (it is lent no SDK) through the run's own HTTP client, and that it is disposed before the result is printed.
       return {
@@ -393,7 +393,7 @@ function loadVerifyCli({ parseResult, verifyResult = { ok: true, checks: [], mis
         parseManifestBase64: () => null,
       };
     }
-    if (id === './lib/maker-sdk.js') {
+    if (id === './host/maker-sdk.js') {
         return {
           // The CLI builds its store explicitly via the /node adapter now, so the mocked bundle
           // must expose it too. The marker carries the root so the assertions below can still
@@ -1365,7 +1365,7 @@ test('entityPrivileges REAL BUNDLE: the SDK method exists and returns the shape 
   // The seam that matters. A hand-written SDK stub proves only that the mapping is self-consistent;
   // it would stay green if `getEntityPrivileges` were renamed or dropped by a re-vendor, or if it
   // returned a different shape. Drive the actual bundle over a fake Dataverse instead.
-  const { createMakerSdk, createNodeWorkspaceStorage } = require(path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js'));
+  const { createMakerSdk, createNodeWorkspaceStorage } = require(path.resolve(__dirname, '..', 'host', 'sdk-bundle.js'));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'entpriv-real-'));
   const urls = [];
   const httpClient = {
@@ -1838,7 +1838,7 @@ test('readerFor + verifySpec: on two layers in two languages, a dashboard that c
 // the reader hands verify is the tiles the SDK reads out of the saved layer. `publishedVersion` is the published row's `@odata.etag`
 // when given (the row answers none otherwise) and `version` the saved layer's; `reads` is the order the stub was asked in.
 async function readDashboardThroughRealBundle(t, id, published, draft, { publishedVersion, version = 'W/"7"' } = {}) {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require(path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js'));
+  const { createMakerSdk, createNodeWorkspaceStorage } = require(path.resolve(__dirname, '..', 'host', 'sdk-bundle.js'));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-dash-layers-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const reads = [];
@@ -2501,8 +2501,8 @@ test('verify CLI: two same-named declared views on one row fail, naming both key
 
 // The same CLI over a reader that answers each savedquery read by its filter, as the service does: by the row's id, or by its table and
 // name. The verdict is again the exit code of the shared result helper, in a child of its own.
-const { createStableCreates } = require('../lib/creates-stable-build.js');
-const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
+const { createStableCreates } = require('../host/creates-stable-build.js');
+const { createPassthroughCreates } = require('../host/creates-passthrough.js');
 const TICKET_CODE = column({ schemaName: 'new_code', displayName: 'Code', type: 'Text' });
 const ticketView = (name, key, columns = ['new_name']) => ({ entity: 'new_ticket', name, ...(key === undefined ? {} : { key }), reconcile: 'declared', activeOnly: false, columns });
 const ticketRow = (savedqueryid, name, columns = ['new_name']) => ({

@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=unit kind=golden
-// `--preview-push` (lib/push-preview.js): what a push of each prepared artifact would do, read in a throwaway folder over a read-only
+// `--preview-push` (host/push-preview.js): what a push of each prepared artifact would do, read in a throwaway folder over a read-only
 // client. Pinned here as a golden of plain data, captured from the module before it took its folder and its SDK loader as ports, so a
 // change that alters one finding, one projected field, one SDK call or its order, or when the folder is made and removed fails: each
 // case's SDK is scripted through the module's own `deps.makerSdk` seam and its every call traced, beside the folder's make and
@@ -24,11 +24,11 @@ const vectorText = (v) => `${[
   ...v.summaries.map((x) => JSON.stringify({ summary: x })),
 ].join('\n')}\n`;
 
-// The Node folder: lib/temp-workspace.js's maker and fs.rmSync, both traced and neither touching the disk. The maker is replaced
+// The Node folder: host/temp-workspace.js's maker and fs.rmSync, both traced and neither touching the disk. The maker is replaced
 // before the module is loaded (it may take it at load), and fs.rmSync is replaced for the case's own folder only.
 function nodeObserver() {
   const observe = { trace: [] };
-  const temp = require('../lib/temp-workspace.js');
+  const temp = require('../host/temp-workspace.js');
   let n = 0;
   temp.makeTempWorkspace = (prefix) => {
     n += 1;
@@ -48,7 +48,7 @@ function nodeObserver() {
 
 test('the push preview findings, projections, SDK calls and throwaway folder match the golden (Node)', async () => {
   const observe = nodeObserver();
-  assertGolden(NAME, vectorText(await pushPreviewVectors(require('../lib/push-preview.js'), pushPreviewCases(), observe)));
+  assertGolden(NAME, vectorText(await pushPreviewVectors(require('../host/push-preview.js'), pushPreviewCases(), observe)));
 });
 
 test('the golden compares the same under a CRLF checkout', () => {

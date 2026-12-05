@@ -65,7 +65,7 @@ function withMarker(source) {
 // prepareCompilerRefresh({ pageId, localSource, expectedBaseSha256?, receipt? }, { genpage, typescript? }) -> frozen
 //   { pageId, action: 'refresh', marker, baseSha256, proposedSource, proposedSha256, diff, writes: 0 }   the reviewed change to make
 //   { pageId, action: 'none', reason, baseSha256, writes: 0 }                                          the marker is there and a receipt proves its output
-// `genpage` is the page backend (lib/genpage-sdk.js); only its `read` is called. `typescript` is the compiler provider the SDK compiles with (default: the vendored one,
+// `genpage` is the page backend (host/genpage-sdk.js); only its `read` is called. `typescript` is the compiler provider the SDK compiles with (default: the vendored one,
 // loaded only when needed). `expectedBaseSha256`, when given, is the hash of the source the caller reviewed against: the page must still hold it.
 async function prepareCompilerRefresh(input = {}, deps = {}) {
   // Both ports are refused at entry, before the page is read: the backend that reads the deployed source, and `typescript`, a

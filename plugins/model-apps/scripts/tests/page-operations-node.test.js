@@ -13,7 +13,7 @@ const { PAGE_UPLOAD_PORTS } = require('../../engine/contract/page-upload-ports.j
 const pageCommand = require('../../engine/operations/page-command.js');
 const memory = require('../../engine/tests/helpers/page-upload-memory.js');
 const { pageOperationPorts, runPageLine, nodeHands, HANDS } = require('../host/page-operations-node.js');
-const { acquireAppPagesLease, applyWorkspaceOf } = require('../lib/app-operation-lease.js');
+const { acquireAppPagesLease, applyWorkspaceOf } = require('../host/app-operation-lease.js');
 const { createEngine } = require('../../engine/index.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 

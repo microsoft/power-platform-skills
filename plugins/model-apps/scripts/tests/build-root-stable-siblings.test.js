@@ -15,9 +15,9 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const asyncHooks = require('node:async_hooks');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { createMakerSdk } = require('../lib/sdk-bundle.js');
-const { runSdkBuild } = require('../lib/sdk-build.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createMakerSdk } = require('../host/sdk-bundle.js');
+const { runSdkBuild } = require('../host/sdk-build.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { buildModelApp } = require('./helpers/build-host-for-test.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 const { gatedClient } = require('./helpers/gated-fake-client.js');
@@ -127,7 +127,7 @@ async function todays(spec) {
 // 20, 22 and 24 make more promises than Node 26 does: as measured on each, the same 244 more on every fixture here.
 // On the SDK that answers typed push outcomes the requests are the same, and two things moved, both of it: the build reads
 // `opts.workspaceDir` and `opts.env` once more, for the default-view holds it keeps only for a typed provisioning SDK
-// (lib/sdk-build.js, lib/default-view-holds.js), and the SDK itself makes more promises — 502, 502, 462 and 486 more turns, the same
+// (host/sdk-build.js, host/default-view-holds.js), and the SDK itself makes more promises — 502, 502, 462 and 486 more turns, the same
 // on Node 24 and Node 26. The final-outcome veto then added 110 more turns on this SDK, with the same requests, reads, order and
 // rows: it reads the table of each artifact a push sends, beside that push (engine/managed/final-outcome-veto.js tableBefore), so a final
 // answer can still name the table to hold. On this SDK that read is local, but it waits for the artifact's own lock and reads the
@@ -166,8 +166,8 @@ for (const [name, spec] of Object.entries(FIXTURES)) {
 // (engine/managed/stable-create-lane.js), one whole worker at a time, while each phase's fan-out keeps the default concurrency. Two in flight at
 // once had both stopped at the membership handoff with nothing joined. The engine's parts are loaded here, never by the locks above.
 const engine = () => {
-  const { createEngineEntry, openBuildBindingGroups } = require('../lib/sdk-build.js');
-  const { runManagedFeature } = require('../lib/managed-feature-contract.js');
+  const { createEngineEntry, openBuildBindingGroups } = require('../host/sdk-build.js');
+  const { runManagedFeature } = require('../host/managed-feature-contract.js');
   const { secureBuildRoot, ORG, countingSeal } = require('./helpers/secure-build-root.js');
   const { TERMINAL } = require('./helpers/build-root-witness.js');
   const { D_KIT } = require('./helpers/gate-pairs-dispatch.js');

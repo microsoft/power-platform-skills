@@ -1,6 +1,6 @@
 'use strict';
 // Publishing the tables and the app a build saved, and what a halted attempt still owes of it.
-// Moved from lib/sdk-build.js unchanged.
+// Moved from host/sdk-build.js unchanged.
 
 const { makeRunner, reportPartialPush } = require('../../features/tables/entity-provision.js');
 const { publishTablesXml, readSavedNotPublished, describeSavedNotPublished } = require('../../managed/table-publish.js');

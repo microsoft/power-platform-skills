@@ -1,5 +1,5 @@
 'use strict';
-// lib/process-owner.js: who made a lock or a workspace, and whether that process is gone. The verdict is one-sided on purpose — every doubt is "keep" — so
+// host/process-owner.js: who made a lock or a workspace, and whether that process is gone. The verdict is one-sided on purpose — every doubt is "keep" — so
 // these tests spend most of their words on what must NOT be called gone. Real processes decide what a kill leaves; the rest is the table of what each
 // answer of the machine means (the Linux reads are fed the text the kernel gives, since the suite also runs where there is no /proc).
 const { test } = require('node:test');
@@ -8,8 +8,8 @@ const { spawn } = require('node:child_process');
 const os = require('node:os');
 const {
   STAMP_VERSION, processAlive, probeProcess, parseProcStat, ownerStamp, isOwnerStamp, ownerState, describeOwner,
-} = require('../lib/process-owner.js');
-const { processAlive: storesProcessAlive } = require('../lib/apply-snapshot-store.js');
+} = require('../host/process-owner.js');
+const { processAlive: storesProcessAlive } = require('../host/apply-snapshot-store.js');
 const { deadPid } = require('./helpers/kill-target-client.js');
 const killsWith = (t, code) => t.mock.method(process, 'kill', () => { throw Object.assign(new Error(`kill ${code}`), { code }); });
 
@@ -211,7 +211,7 @@ test('ownerState: a start the machine reports that is not a start (a malformed r
   assert.strictEqual(ownerStamp({ ...LINUX, startOf: () => ({ token: `${BOOT}:5`, state: 'S' }) }).start, `${BOOT}:5`);
 });
 
-// A workspace's record may say it was LENT to another program (lib/temp-workspace.js `makeTempWorkspace(prefix, { lent: true })`). That is the workspace maker's word, read by the workspace maker
+// A workspace's record may say it was LENT to another program (host/temp-workspace.js `makeTempWorkspace(prefix, { lent: true })`). That is the workspace maker's word, read by the workspace maker
 // and as strictly as it likes: this module is about the maker PROCESS, so the verdict on a stamp is the same with it or without it — the maker's death is a fact about the maker, and what it
 // means for a folder that was handed to a program that outlives it is not decided here.
 test('a `lent` in a record is not this module\'s to read: the record is as believable with it as without it, and the verdict on the maker is the same', () => {

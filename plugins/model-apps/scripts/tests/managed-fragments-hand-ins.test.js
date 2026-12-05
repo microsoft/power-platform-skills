@@ -1,5 +1,5 @@
 'use strict'; // @test area=download layer=unit kind=pin
-// What lib/managed-fragments.js asks of Node while it writes the fragments file, held to what it asked before its logic moved into
+// What host/managed-fragments.js asks of Node while it writes the fragments file, held to what it asked before its logic moved into
 // the engine (fixtures/managed-fragments-hand-ins.json, recorded by this file from that code). The `path`, `fs` and `crypto` module
 // objects and the global `Date` are instrumented for one settleFragments call at a time, and the table is every member READ (the
 // moment it is taken), every call (its arguments, as paths under the run's folder, and its receiver), every time the clock is read
@@ -21,7 +21,7 @@ const crypto = require('node:crypto');
 const FIXTURE = path.join(__dirname, 'fixtures', 'managed-fragments-hand-ins.json');
 const RECORD = process.env.MANAGED_FRAGMENTS_HAND_INS_RECORD === '1';
 const LIB = path.join(__dirname, '..', 'lib');
-const BINDING = path.join(LIB, 'managed-fragments.js');
+const BINDING = path.join(LIB, '..', 'host', 'managed-fragments.js');
 const FIXED = Date.parse('2026-11-03T17:14:12.667Z');
 const ITEMS = [{ family: 'form', key: 'k', reason: 'r', needs: [{ webResource: 'x_/a.js' }], paste: { forms: [{ name: 'F' }] } }];
 const answers = {};
@@ -106,7 +106,7 @@ function instrumented(faults = {}) {
   });
   restores.push(() => { globalThis.Date = RealDate; });
   // The two guards, replaced before the module loads (it takes them then) and recorded as one call each.
-  const safeFs = require(path.join(LIB, 'safe-fs.js'));
+  const safeFs = require(path.join(LIB, '..', 'host', 'safe-fs.js'));
   const redaction = require(path.join(LIB, 'output-redaction.js'));
   const realSafe = safeFs.assertSafeOutputDir;
   const realRedact = redaction.redactFileData;

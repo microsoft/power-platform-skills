@@ -113,7 +113,7 @@ function planFile(p) {
   return implemented ? normalizePageFile(implemented) : pageFile(p);
 }
 
-// The rule is the one lib/page-file-targets.js applies, shared with /genpage's pre-dispatch gate and the plan
+// The rule is the one host/page-file-targets.js applies, shared with /genpage's pre-dispatch gate and the plan
 // validator; its lexical half is engine/features/pages/page-file-rules.js. No disk check is handed in: this
 // module is PURE, so only the lexical and collision checks run here — the realpath check is I/O and belongs
 // to check-page-files.js, which the genpage flow runs before it dispatches workers. Collisions are named

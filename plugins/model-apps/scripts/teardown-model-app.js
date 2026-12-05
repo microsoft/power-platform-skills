@@ -20,16 +20,16 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { lazyFunctions } = require('../engine/support/lazy-functions.js'); const { validateAppSpec, migrateAppSpec, usablePluginVersion, comparablePluginVersion } = lazyFunctions(() => require('./host/app-spec.js'));
 const { runTeardown } = lazyFunctions(() => require('./host/sdk-teardown.js'));
-const { checkWorkspaceClearable } = require('./lib/workspace-paths.js');
+const { checkWorkspaceClearable } = require('./host/workspace-paths.js');
 const { processSocket } = require('./host/node-transport.js');
-const { openStandaloneManagedFence, rereadManagedFence } = lazyFunctions(() => require('./lib/managed-standalone-fence.js'));
+const { openStandaloneManagedFence, rereadManagedFence } = lazyFunctions(() => require('./host/managed-standalone-fence.js'));
 const { parseArgs, validateFlags, readJsonArg, emitResult } = require('./lib/dataverse-auth.js');
-const snapStore = require('./lib/apply-snapshot-store.js');
-const { checkPageOwnershipClearable } = require('./lib/page-ownership-records.js');
-const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
+const snapStore = require('./host/apply-snapshot-store.js');
+const { checkPageOwnershipClearable } = require('./host/page-ownership-records.js');
+const { makeTempWorkspace, sdkWorkspace } = require('./host/temp-workspace.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
-const { withAppBuildLease } = require('./lib/app-operation-lease.js');
-const { assertTeardownClear } = lazyFunctions(() => require('./lib/configuration-create-guard.js'));
+const { withAppBuildLease } = require('./host/app-operation-lease.js');
+const { assertTeardownClear } = lazyFunctions(() => require('./host/configuration-create-guard.js'));
 const { applyOnEngine } = require('./host/teardown-apply-end.js');
 const { TEARDOWN_FLAGS, teardownArguments } = require('./host/teardown-arguments.js');
 // The teardown itself is the engine's app.teardown (engine/operations/app-teardown.js), run over this machine's ports
@@ -76,14 +76,14 @@ function runOnEngine(host) {
 // The engine route's SDK in a throwaway folder: a failed construction (it builds the filesystem adapter) removes the folder quietly,
 // so its own error is the one emitted; a made one's folder goes to `keep`, retired by the owner (host/teardown-apply-end.js applyOnEngine).
 function sdkOver(env, client, keep) {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('./lib/maker-sdk.js'), sdkTempDir = makeTempWorkspace('teardown-'), workspace = sdkWorkspace(sdkTempDir);
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('./host/maker-sdk.js'), sdkTempDir = makeTempWorkspace('teardown-'), workspace = sdkWorkspace(sdkTempDir);
   let sdk;
   try { sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(sdkTempDir), instanceUrl: env, httpClient: client }); } catch (error) { workspace.cleanup({ quietly: true }); throw error; }
   return keep(workspace).holdSdk(sdk);
 }
 
 // The --clear-workspace step (engine/teardown/apply-end.js), with the entry's own collaborators.
-const CLEAR_PARTS = Object.freeze({ snapStore, assertTeardownClear, checkWorkspaceClearable, checkPageOwnershipClearable, assertDashboardRecordsClear: lazyFunctions(() => require('./lib/dashboard-create-journal.js')).assertDashboardRecordsClear, assertOrdinaryViewsClear: (dir) => require('./lib/ordinary-view-continuation.js').assertClear(dir) });
+const CLEAR_PARTS = Object.freeze({ snapStore, assertTeardownClear, checkWorkspaceClearable, checkPageOwnershipClearable, assertDashboardRecordsClear: lazyFunctions(() => require('./host/dashboard-create-journal.js')).assertDashboardRecordsClear, assertOrdinaryViewsClear: (dir) => require('./host/ordinary-view-continuation.js').assertClear(dir) });
 
 // --apply runs on the engine route over the process socket (host/node-transport.js processSocket: Node's global https agent, so
 // keep-alive, the shared pool and the proxy settings are as before); a preview ignores it.
@@ -102,7 +102,7 @@ async function runEntry(host) {
   // refusal is a failed preview, never a fallback).
   if (!apply) return emitResult(...(await require('./host/app-teardown-plan.js').planForTeardown({ env, spec, workspaceDir, log: (m) => process.stderr.write(m + '\n'), cliEmit })));
   // The managed debt a build of this app left in its workspace, read before the client exists so the client's transport is gated by it from
-  // its first request (lib/managed-standalone-fence.js); the read that decides is made under the build lease (lib/managed-standalone-fence.js rereadManagedFence).
+  // its first request (host/managed-standalone-fence.js); the read that decides is made under the build lease (host/managed-standalone-fence.js rereadManagedFence).
   let managed;
   try {
     managed = { publicationBarrier: openStandaloneManagedFence({ environment: env, workspaceDir, spec }).barrier };

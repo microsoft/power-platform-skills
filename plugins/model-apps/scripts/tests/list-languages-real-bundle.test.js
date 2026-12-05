@@ -16,7 +16,7 @@ const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const auth = require('../lib/dataverse-auth.js');
 const { readLanguages } = require('../list-languages.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const ENV = 'https://contoso.crm.dynamics.com';
 
 const json = (statusCode, body) => ({ statusCode, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });

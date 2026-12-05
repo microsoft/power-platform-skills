@@ -31,7 +31,7 @@
 // every body to the bundled SDK's own payloads, with only the nesting split removed.
 //
 // These rules require neither configuration-artifacts.js nor configuration-create-bindings.js: both are handed in by the host
-// (on Node, scripts/lib/configuration-create-plan.js hands the two Node bindings, which are where the order they load in is
+// (on Node, scripts/host/configuration-create-plan.js hands the two Node bindings, which are where the order they load in is
 // kept).
 
 //

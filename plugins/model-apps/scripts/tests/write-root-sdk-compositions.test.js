@@ -1,6 +1,6 @@
 'use strict'; // @test area=hosts layer=root kind=behaviour
 // PROBES of the write root as it is today (engine/gates/write-root.js), with the real v1-compatible SDK
-// (scripts/lib/sdk-bundle.js `createMakerSdk`) over the evidenced Node port and a loopback server: which ways of handing the SDK a
+// (scripts/host/sdk-bundle.js `createMakerSdk`) over the evidenced Node port and a loopback server: which ways of handing the SDK a
 // root's client construct, which of them send under the root's tickets — through the gate, each attempt naming its logical send
 // (`root.attempts()[i].offer`) — and what the SDK's own pager does through the root when a page is answered 503 and retried.
 // These state facts, not a design: a composition this file shows to work by accident is marked so, and nothing here is a promise
@@ -9,7 +9,7 @@
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const bundle = require('../lib/sdk-bundle.js');
+const bundle = require('../host/sdk-bundle.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { evidencedRoot, serve, settle } = require('./helpers/write-root-probe.js');
 

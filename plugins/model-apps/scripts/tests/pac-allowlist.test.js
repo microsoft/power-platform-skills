@@ -8,18 +8,18 @@
 //   pac connection list             list-connections.js: when the SDK refuses the read (an org in a cloud or behind a route it does
 //                                   not serve), pac answers instead (host/sdk-first.js decides when).
 //   pac model genpage list-connector-operations | get-connector-schema
-//                                   connector.js, through lib/pac-fallback.js: the same, for a connector's operations and schemas, and
+//                                   connector.js, through host/pac-fallback.js: the same, for a connector's operations and schemas, and
 //                                   for a tabular connector's table columns. The argv is built by pacArgs of
 //                                   engine/features/app/connector-request.js, which starts nothing: connector.js is its one caller.
 //   pac solution create-settings | import
 //                                   host/solution-settings-node.js (the Node ports of the solution.settings operation, whose rules —
-//                                   engine/features/solution/settings-run.js — decide when pac is asked), through lib/pac-fallback.js: a settings template made offline from a zip — the one
+//                                   engine/features/solution/settings-run.js — decide when pac is asked), through host/pac-fallback.js: a settings template made offline from a zip — the one
 //                                   start no SDK refusal precedes, so it is named (NAMED_ROUTES) — and the import features the SDK does not apply.
 //   pac --version, pac auth who     lib/telemetry/lib: the shared telemetry library (a byte copy of shared/telemetry/lib) reads
 //                                   pac's version and signed-in identity for its event dimensions; changing that is the shared
 //                                   library's business, not this plugin's.
 // A "start" is a call whose first argument is a literal that names pac (any quote) — `pac`, `pac.exe`, `pac.cmd`, a path ending in one
-// of them, in any letter case — or, for exec and execSync, a command line that begins with such a name. lib/pac-fallback.js's runPac is
+// of them, in any letter case — or, for exec and execSync, a command line that begins with such a name. host/pac-fallback.js's runPac is
 // the one wrapper that takes its argv from a caller, so its calls are pinned as well. Comments are not code (helpers/production-scripts.js).
 // The files read are the plugin's scripts AND its hooks, in `.js`, `.cjs` and `.mjs` (helpers/production-scripts.js): a pac started from a hook, or from a module with another extension,
 // fails the same way.
@@ -83,7 +83,7 @@ const PRODUCTION = scan(SOURCES);
 // the sources to show that it no longer holds.
 const ALLOWED_STARTS = [
   'check-auth.js: org who',
-  'lib/pac-fallback.js: <args>',
+  'host/pac-fallback.js: <args>',
   'lib/telemetry/lib/agent-info.js: --version',
   'lib/telemetry/lib/pac-auth.js: auth who',
   'list-connections.js: connection list',
@@ -100,7 +100,7 @@ const ALLOWED_LITERAL_FILES = [
   'engine/features/solution/settings-run.js',
   'engine/operations/connection-list.js',
   'engine/transport/sdk-first.js',
-  'lib/pac-fallback.js',
+  'host/pac-fallback.js',
   'lib/telemetry/lib/agent-info.js',
   'lib/telemetry/lib/pac-auth.js',
   'list-connections.js',
@@ -212,7 +212,7 @@ for (const [kind, name] of NEW_FILE_KINDS) {
 
 test('the files the scan reads are the plugin\u2019s scripts and every one of its hooks — and no hook starts pac itself', () => {
   const labels = SOURCES.map(([name]) => name);
-  assert.ok(labels.includes('lib/pac-fallback.js') && labels.includes('check-auth.js'), 'the scripts');
+  assert.ok(labels.includes('host/pac-fallback.js') && labels.includes('check-auth.js'), 'the scripts');
   const hooks = fs.readdirSync(HOOKS_DIR).filter((name) => /\.(?:js|cjs|mjs)$/.test(name)).map((name) => `hooks/${name}`);
   assert.ok(hooks.length >= 4, `the plugin has hooks: ${hooks.join(', ')}`);
   for (const hook of hooks) assert.ok(labels.includes(hook), `${hook} is read`);

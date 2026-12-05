@@ -1,5 +1,5 @@
 'use strict';
-// A small in-memory stand-in for the SDK calls lib/genpage-sdk.js makes, for LOGIC tests of that module: what it does with each answer
+// A small in-memory stand-in for the SDK calls host/genpage-sdk.js makes, for LOGIC tests of that module: what it does with each answer
 // the SDK can give, including answers the stateful fake server (helpers/fake-genpage-server.js, which drives the REAL bundle) cannot
 // produce on demand — a replayed create the SDK REPORTS as `ARTIFACT_ALREADY_EXISTS`, a `VERSION_CONFLICT`, a refusal from `updateElement`.
 //
@@ -32,7 +32,7 @@ const clone = (value) => (value === undefined ? undefined : JSON.parse(JSON.stri
 // The SDK's own error classes, from the bundle every script makes its SDK through: the backend tells a typed SdkError (what the SDK raises
 // before it writes) from any other error (a filesystem error has a string `code` too), so a stand-in that threw plain objects would be
 // answered as the "other" kind.
-const { SdkError, ConnectionError } = require('../../lib/maker-sdk.js');
+const { SdkError, ConnectionError } = require('../../host/maker-sdk.js');
 
 function sdkError(code, message, extra = {}) {
   return Object.assign(new SdkError(code, message), extra);

@@ -398,13 +398,13 @@ function loadTeardownCli({
   const customRequire = (id) => {
     if (id === 'node:fs') return fakeFs;
     if (id === 'node:path') return path;
-    // The throwaway workspace is made by the plugin's one maker of them (lib/temp-workspace.js), which works on the real file system: the harness stands
+    // The throwaway workspace is made by the plugin's one maker of them (host/temp-workspace.js), which works on the real file system: the harness stands
     // in for it with the very call the script made before it existed, so what this test pins — where the workspace is, and that it is removed — is as it was.
     // Its removal (sdkWorkspace) is the real one, removing through the fake fs.
-    if (id === './lib/temp-workspace.js') {
+    if (id === './host/temp-workspace.js') {
       return {
         makeTempWorkspace: (prefix) => fakeFs.mkdtempSync(path.join('D:\\Projects\\power-platform-skills-sdk\\.test-workspace', prefix)),
-        sdkWorkspace: (dirs) => require('../lib/temp-workspace.js').sdkWorkspace(dirs, { rmSync: fakeFs.rmSync }),
+        sdkWorkspace: (dirs) => require('../host/temp-workspace.js').sdkWorkspace(dirs, { rmSync: fakeFs.rmSync }),
       };
     }
     if (id === 'node:os') return { tmpdir: () => 'D:\\Projects\\power-platform-skills-sdk\\.test-workspace' };
@@ -420,15 +420,15 @@ function loadTeardownCli({
         },
       };
     }
-    // The managed fence of the app's workspace (lib/managed-standalone-fence.js) reads the real file system: the harness answers that no build left a
+    // The managed fence of the app's workspace (host/managed-standalone-fence.js) reads the real file system: the harness answers that no build left a
     // store there, which is what every case here is about, and records the workspace it was asked about.
-    if (id === './lib/managed-standalone-fence.js') {
-      const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-      return { ...require('../lib/managed-standalone-fence.js'), openStandaloneManagedFence: (o) => { events.push({ type: 'managedFence', workspaceDir: o.workspaceDir }); return { barrier: createPublicationBarrier(), absent: true, debt: [] }; } };
+    if (id === './host/managed-standalone-fence.js') {
+      const { createPublicationBarrier } = require('../host/publication-barrier.js');
+      return { ...require('../host/managed-standalone-fence.js'), openStandaloneManagedFence: (o) => { events.push({ type: 'managedFence', workspaceDir: o.workspaceDir }); return { barrier: createPublicationBarrier(), absent: true, debt: [] }; } };
     }
     // The app build lease works on the real file system, which the harness's workspace paths are not: it stands in for the lease with a
     // recorded call around the held work.
-    if (id === './lib/app-operation-lease.js') {
+    if (id === './host/app-operation-lease.js') {
       return {
         withAppBuildLease: async (o, fn) => {
           events.push({ type: 'appLease', workspaceDir: o.workspaceDir, appUniqueName: o.appUniqueName });
@@ -441,7 +441,7 @@ function loadTeardownCli({
     if (id === '../engine/support/lazy-functions.js') return require('../../engine/support/lazy-functions.js');
     if (id === '../engine/contract/app-unique-name.js') return require('../../engine/contract/app-unique-name.js');
     if (id === '../engine/teardown/delete-outcomes.js') return require('../../engine/teardown/delete-outcomes.js');
-    if (id === './lib/configuration-create-guard.js') {
+    if (id === './host/configuration-create-guard.js') {
       return {
         assertTeardownClear: (dir) => {
           const n = events.filter((e) => e.type === 'assertTeardownClear').length + 1;
@@ -451,14 +451,14 @@ function loadTeardownCli({
         },
       };
     }
-    if (id === './lib/configuration-artifacts.js') return require('../lib/configuration-artifacts.js');
+    if (id === './host/configuration-artifacts.js') return require('../host/configuration-artifacts.js');
     if (id === './host/teardown-apply-end.js') return require('../host/teardown-apply-end.js');
     if (id === '../engine/teardown/lines.js') return require('../../engine/teardown/lines.js');
     if (id === './host/teardown-app-run.js') return require('../host/teardown-app-run.js');
     if (id === './host/engine-node-core.js') return require('../host/engine-node-core.js');
     if (id === './host/teardown-records.js') return require('../host/teardown-records.js');
-    if (id === './lib/dashboard-create-journal.js') return require('../lib/dashboard-create-journal.js');
-    if (id === './lib/ordinary-view-continuation.js') return require('../lib/ordinary-view-continuation.js');
+    if (id === './host/dashboard-create-journal.js') return require('../host/dashboard-create-journal.js');
+    if (id === './host/ordinary-view-continuation.js') return require('../host/ordinary-view-continuation.js');
     if (id === './host/teardown-arguments.js') return require('../host/teardown-arguments.js');
     if (id === '../engine/features/tables/field-security.js') return require('../../engine/features/tables/field-security.js');
     if (id === './host/sdk-teardown.js') {
@@ -471,7 +471,7 @@ function loadTeardownCli({
         },
       };
     }
-    if (id === './lib/workspace-paths.js') {
+    if (id === './host/workspace-paths.js') {
       return {
         WORKSPACE_DIR_NAME: '.maker-workspace',
         checkWorkspaceClearable: (dir) => {
@@ -482,7 +482,7 @@ function loadTeardownCli({
         },
       };
     }
-    if (id === './lib/page-ownership-records.js') {
+    if (id === './host/page-ownership-records.js') {
       return { checkPageOwnershipClearable: () => ({ ok: true }) };
     }
     if (id === './lib/sdk-http-client.js') {
@@ -537,7 +537,7 @@ function loadTeardownCli({
         },
       };
     }
-    if (id === './lib/apply-snapshot-store.js') {
+    if (id === './host/apply-snapshot-store.js') {
       return {
         tombstoneSnapshot: (workspaceDir) => { events.push({ type: 'tombstoneSnapshot', workspaceDir }); return { ok: true, generation: 'g-tomb', teardownId: 'td-1' }; },
         deleteSnapshot: (workspaceDir) => events.push({ type: 'deleteSnapshot', workspaceDir }),
@@ -558,7 +558,7 @@ function loadTeardownCli({
         TEARDOWN_BEAT_MS: 60000,
       };
     }
-    if (id === './lib/maker-sdk.js') {
+    if (id === './host/maker-sdk.js') {
         return {
           // The CLI builds its store explicitly via the /node adapter now, so the mocked bundle
           // must expose it too. The marker carries the root so the assertions below can still
@@ -989,8 +989,8 @@ test('teardown CLI entrypoint reports SDK startup failures after removing the th
 
 // ---- #changed-only snapshot lifecycle: tombstone-before-delete + delete-after-clean-teardown ----------
 const os = require('node:os');
-const snap = require('../lib/apply-snapshot.js');
-const snapStore = require('../lib/apply-snapshot-store.js');
+const snap = require('../host/apply-snapshot.js');
+const snapStore = require('../host/apply-snapshot-store.js');
 
 function eligibleSnap(ws, appId) {
   const env = snap.makeEnvelope({ orgId: 'o', envUrl: 'https://e', appUniqueName: 'a', appId }, { generation: 'g' });
@@ -1104,7 +1104,7 @@ test('teardown --apply refuses to delete anything when the snapshot cannot be fe
     eligibleSnap(ws, 'app-1');
     // Another live, young writer holds the workspace lease when the teardown fences the snapshot, so the tombstone cannot be written. It is taken
     // at the fence, not before the teardown starts: the teardown's build lease takes the workspace lease at its start and would wait for it there
-    // instead (lib/app-operation-lease.js).
+    // instead (host/app-operation-lease.js).
     let held = null;
     const realTombstone = snapStore.tombstoneSnapshot;
     snapStore.tombstoneSnapshot = (...args) => {

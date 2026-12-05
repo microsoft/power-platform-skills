@@ -547,9 +547,9 @@ function setupSpec(spec, { prior = null, chain = null, envOptions = {}, files = 
 function priorStubs() {
   const lib = (name) => path.join(__dirname, '..', '..', 'lib', name);
   return {
-    './lib/changed-only-flow.js': { ...require(lib('changed-only-flow.js')), resolveLiveIdentity: async () => null },
+    './host/changed-only-flow.js': { ...require(path.join(__dirname, '..', '..', 'host', 'changed-only-flow.js')), resolveLiveIdentity: async () => null },
     './host/entity-provision.js': { ...require(path.join(__dirname, '..', '..', 'host', 'entity-provision.js')), resolveAuthoringLanguage: async () => 1033 },
-    './lib/genpage-sdk.js': { ...require(lib('genpage-sdk.js')), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
+    './host/genpage-sdk.js': { ...require(path.join(__dirname, '..', '..', 'host', 'genpage-sdk.js')), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
     './lib/telemetry/skill-completed.js': { ...require(lib(path.join('telemetry', 'skill-completed.js'))), emitSkillCompleted: async () => {} },
   };
 }
@@ -572,26 +572,26 @@ function spec(extra = {}) {
 // plugin frames of every write. A scenario that does not opt in records exactly as before.
 const REACH_WITNESS = Object.freeze({
   modules: [
-    { file: 'scripts/lib/configuration-create-writer.js', exports: [{ name: 'createDefaultConfigurationWriter', returns: ['executeCreateUnit', 'publishNewRuleOnce'] }] },
-    { file: 'scripts/lib/configuration-create-bindings.js', exports: ['postPlannedVariableValue'] },
+    { file: 'scripts/host/configuration-create-writer.js', exports: [{ name: 'createDefaultConfigurationWriter', returns: ['executeCreateUnit', 'publishNewRuleOnce'] }] },
+    { file: 'scripts/host/configuration-create-bindings.js', exports: ['postPlannedVariableValue'] },
     { file: 'engine/features/web-resources/web-resource-reconcile.js', exports: ['applyWebResourceUpdate'] },
-    { file: 'scripts/lib/dashboard-reconcile.js', exports: ['settleDeclaredDashboard', 'publishDeclaredDashboard'] },
-    { file: 'scripts/lib/managed-scope-publisher.js', exports: [{ name: 'createManagedTablePublisher', returns: ['flush'] }] },
+    { file: 'scripts/host/dashboard-reconcile.js', exports: ['settleDeclaredDashboard', 'publishDeclaredDashboard'] },
+    { file: 'scripts/host/managed-scope-publisher.js', exports: [{ name: 'createManagedTablePublisher', returns: ['flush'] }] },
     { file: 'scripts/host/translation-labels.js', exports: ['readTranslationLabels'] },
     { file: 'engine/managed/membership.js', exports: ['ensureSolutionComponent'] },
   ],
   sdk: ['pushArtifact', 'setSolutionVersion', 'addSolutionComponent', 'setAppTheme', 'createWebResource', 'updateWebResource'],
   sends: ['^(POST|PATCH|PUT|DELETE) '],
-  transport: ['engine/transport/', 'engine/compat/', 'scripts/lib/publication-barrier.js', 'scripts/lib/managed-feature-contract.js'],
+  transport: ['engine/transport/', 'engine/compat/', 'scripts/host/publication-barrier.js', 'scripts/host/managed-feature-contract.js'],
 });
 
 // The page scenarios' witnesses: REACH_WITNESS's, and the page backend's own producers — the create, update and read of what
-// lib/genpage-sdk.js makeGenpageSdk returns and its environment-wide page list, each entered synchronously by its caller (the build's
+// host/genpage-sdk.js makeGenpageSdk returns and its environment-wide page list, each entered synchronously by its caller (the build's
 // createPage, its pages phase, the inline verify's existence read), so the scope names both — and the SDK's page publishes and reads, which the backend makes through the same
 // factory. Apart from REACH_WITNESS, so the recordings that opt into that one record exactly as before.
 const PAGE_WITNESS = Object.freeze({
   ...REACH_WITNESS,
-  modules: [...REACH_WITNESS.modules, { file: 'scripts/lib/genpage-sdk.js', exports: [{ name: 'makeGenpageSdk', returns: ['create', 'update', 'read', 'enumerateEnv'] }] }],
+  modules: [...REACH_WITNESS.modules, { file: 'scripts/host/genpage-sdk.js', exports: [{ name: 'makeGenpageSdk', returns: ['create', 'update', 'read', 'enumerateEnv'] }] }],
   sdk: [...REACH_WITNESS.sdk, 'publishArtifact', 'fetchArtifact'],
 });
 

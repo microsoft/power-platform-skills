@@ -48,7 +48,7 @@ const row = (flags = {}) => ({ ...NONE, ...flags });
 // command line's own composition (the engine host for the build, the plan host for the plan), with a spec that has no stable creates and no protected
 // configuration, so neither reads the configuration, workflow or dashboard-receipt stores and nothing enters one. Its verify, data and teardown drives touch no store (the teardown
 // plan through the registered operation, dispatched natively over the Node host's ports). The build's publish of the plain dashboard it
-// created (lib/dashboard-plain-publication.js) carries its permit on the request (a scoped view), so it enters no permit store either.
+// created (host/dashboard-plain-publication.js) carries its permit on the request (a scoped view), so it enters no permit store either.
 const OP_DRIVER_REACH = {
   // The plan runs on the plan host (host/build-plan-host.js): no root and no gates, so it reads none of the configuration, workflow
   // or dashboard-receipt stores the older route read (always empty there), nor a publication permit store (the barrier reads its
@@ -73,7 +73,7 @@ const OP_DRIVER_REACH = {
 const READ_DRIVER_REACH = {
   'app.read': row(),
   // Outside any operation: the builds of the lifecycle trail the driver downloads from. They are gated, as the command line's are, and
-  // publish the plain dashboard they create with its permit on the request (lib/dashboard-plain-publication.js); they reach no store, so
+  // publish the plain dashboard they create with its permit on the request (host/dashboard-plain-publication.js); they reach no store, so
   // the census has no row outside an operation: one appears here if they start to.
 };
 
@@ -182,8 +182,8 @@ async function driveCommandLine(census, dir) {
   const { loadCli } = require('./helpers/cli-harness.js');
   const { createConfigOrg } = require('./helpers/fake-config-org.js');
   const { main: downloadMain } = require('../download-model-app.js');
-  const { PREFIX } = require('../lib/managed-bindings.js');
-  const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
+  const { PREFIX } = require('../host/managed-bindings.js');
+  const { readDeploymentBindings } = require('../host/configuration-artifacts.js');
   const realAuth = require('../lib/dataverse-auth.js');
   const realHttp = require('../lib/sdk-http-client.js');
   const realPlan = require('../host/app-teardown-plan.js');
@@ -269,7 +269,7 @@ async function driveCommandLine(census, dir) {
 
 async function driveStaleCreate(census, dir) {
   const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-  const { createDeferredManagedCreateGate, withManagedCreateSetView } = require('../lib/managed-create-transport.js');
+  const { createDeferredManagedCreateGate, withManagedCreateSetView } = require('../host/managed-create-transport.js');
   const { ENV, URL_API, open, apiPlan, apiExpected, apiBody, apiClassifier } = require('./helpers/managed-rows.js');
   // One sending Custom API attempt, a gate bound to it (as build-model-app.js composes it for a build), and a client
   // whose socket answers `first` to the first send and 204 after.
@@ -319,7 +319,7 @@ async function driveStaleCreate(census, dir) {
 // pinned stable view (creates-stable-build.js pins its draft) and a PublishXml refused by the service protection limits.
 async function driveRetriedWrites(census) {
   const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-  const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+  const { createPublicationBarrier } = require('../host/publication-barrier.js');
   const ENV = 'https://contoso.crm.dynamics.com';
   const VIEW = 'a1d1e2a3-8ac8-5f10-8300-6ddd477124af';
   const entitiesOf = (body) => [...JSON.parse(body).ParameterXml.matchAll(/<entity>(\w+)<\/entity>/g)].map((m) => m[1]);

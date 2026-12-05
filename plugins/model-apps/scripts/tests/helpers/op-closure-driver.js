@@ -19,7 +19,7 @@
 // as fake-power-platform-preload.js replaces them, because the scripts take both by destructuring as they load.
 //
 // With OP_CLOSURE_COVERAGE=1 it also takes V8 precise coverage around each step, and reports per operation the lines of each
-// first-party module it executed (and, for scripts/lib/sdk-build.js, its top-level functions): analysis only, never in a test.
+// first-party module it executed (and, for scripts/host/sdk-build.js, its top-level functions): analysis only, never in a test.
 const { installOps } = require('./op-closure.js');
 
 const hook = installOps();
@@ -27,14 +27,14 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-// A temp folder of the drive's own. The scratch folders (lib/temp-workspace.js) share one parent in the temp folder, which another process
+// A temp folder of the drive's own. The scratch folders (host/temp-workspace.js) share one parent in the temp folder, which another process
 // removes when it ends with nothing left in it, and whose dead workspaces any run sweeps: on a shared temp folder whether an operation makes
-// that parent again (on Windows: lib/windows-folder-acl.js) or sweeps another run's leftovers would depend on what else is running, and the
+// that parent again (on Windows: host/windows-folder-acl.js) or sweeps another run's leftovers would depend on what else is running, and the
 // list would change with it. os.tmpdir() reads the variables at each call, so setting them here moves every scratch folder of the drive.
 const privateTemp = fs.mkdtempSync(path.join(os.tmpdir(), 'op-closure-tmp-'));
 for (const name of ['TEMP', 'TMP', 'TMPDIR']) process.env[name] = privateTemp;
 // Made once outside every operation, so the parent and its privacy verdict exist before the first step: no operation is charged with them.
-require('../../lib/temp-workspace.js').makeTempWorkspace('op-closure-warm-');
+require('../../host/temp-workspace.js').makeTempWorkspace('op-closure-warm-');
 // After temp-workspace.js's own end-of-process cleanup, which the call above registered.
 process.once('exit', () => { try { fs.rmSync(privateTemp, { recursive: true, force: true }); } catch { /* the next run makes its own */ } });
 
@@ -72,17 +72,17 @@ const { createLifecycleOrg } = require('./fake-lifecycle-org.js');
 const { createLifecycleHarness, seedForeignWork, kitchenSinkSpec } = require('./lifecycle-harness.js');
 const { lifecycleSteps, editedSpec } = require('./lifecycle-trail-format.js');
 const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../../lib/maker-sdk.js');
-const { makeGenpageSdk } = require('../../lib/genpage-sdk.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../host/maker-sdk.js');
+const { makeGenpageSdk } = require('../../host/genpage-sdk.js');
 const { buildModelApp, runBuildCommand } = require('./build-host-for-test.js');
-const { verifySpec } = require('../../lib/verify-spec.js');
+const { verifySpec } = require('../../host/verify-spec.js');
 // The App Spec binding and the version module it loads (plugin-version.js), loaded here outside every operation as verify-spec.js
 // loaded them before its pass moved into the engine (which takes the pure contract directly): which operation first loads a module is
 // load order, not work, and charging app.plan with it would make its list depend on what else the driver required.
 require('../../host/app-spec.js');
 const { readerFor } = require('../../verify-model-app.js');
 const { commandVerifyEnvironment } = require('../../host/verify-node.js');
-const { appUniqueName } = require('../../lib/sdk-build.js');
+const { appUniqueName } = require('../../host/sdk-build.js');
 const { PHASES } = require('../../../engine/support/stages.js');
 const { createNodeEngine } = require('../../host/engine-node-core.js');
 

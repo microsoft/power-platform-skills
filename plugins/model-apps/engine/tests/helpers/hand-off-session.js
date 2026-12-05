@@ -1,5 +1,5 @@
 'use strict';
-// The logging session of the hand-off order pins (engine/tests/hand-off-order.test.js and its managed create half,
+// The logging session of the hand-off order pins (scripts/tests/hand-off-order.test.js and its managed create half,
 // scripts/tests/hand-off-order-managed-create.test.js): the helpers whose calls are the port call's forms — request-form.js
 // `requestHeaders`, `requestTarget` and utf8.js `encodeUtf8` — are wrapped to log BEFORE any module that reads them is
 // loaded, so every module's own binding of them is the logging one. Require this module first in a test file (each test file

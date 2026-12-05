@@ -15,7 +15,7 @@ const { createNodeUrl } = require('../host/node/url.js');
 const { createCancelController } = require('../../engine/ports/cancel.js');
 const { createWriteRoot, WRITE_ROOT_CODES: C } = require('../../engine/gates/write-root.js');
 const { NAMES: SEND_NAMES } = require('./helpers/inherited-send-names-preload.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const D = require('./helpers/gate-pairs-dispatch.js');
 
 const TOKEN = 'eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.write-root-evidence-sentinel';

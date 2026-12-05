@@ -13,21 +13,21 @@ const { createConfigOrg } = require('./helpers/fake-config-org.js');
 const { validateAppSpec, CONFIGURATION_IDENTITY_MIN_VERSION } = require('../host/app-spec.js');
 const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
-const { configurationSendOnce } = require('../lib/configuration-transport.js');
-const { createDeferredManagedCreateGate } = require('../lib/managed-create-transport.js');
-const { createManagedCreateContext } = require('../lib/managed-create-context.js');
-const { openManagedBindings, managedManifestView, storeFileName } = require('../lib/managed-bindings.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
+const { configurationSendOnce } = require('../host/configuration-transport.js');
+const { createDeferredManagedCreateGate } = require('../host/managed-create-transport.js');
+const { createManagedCreateContext } = require('../host/managed-create-context.js');
+const { openManagedBindings, managedManifestView, storeFileName } = require('../host/managed-bindings.js');
 const { readerFor } = require('../verify-model-app.js');
-const { createConfigurationRuntime } = require('../lib/configuration-build.js');
-const { readDeploymentBindings, configurationAuthorizationKeys, authorizeFlags, configurationHaltMessage } = require('../lib/configuration-artifacts.js');
-const C = require('../lib/configuration-artifacts.js');
-const { runSdkBuild } = require('../lib/sdk-build.js');
+const { createConfigurationRuntime } = require('../host/configuration-build.js');
+const { readDeploymentBindings, configurationAuthorizationKeys, authorizeFlags, configurationHaltMessage } = require('../host/configuration-artifacts.js');
+const C = require('../host/configuration-artifacts.js');
+const { runSdkBuild } = require('../host/sdk-build.js');
 const { STAGES } = require('../../engine/support/stages.js');
 const { RETRY } = require('../host/retry-policy.js');
-const B = require('../lib/configuration-create-bindings.js');
-const P = require('../lib/configuration-protected.js');
-const { attachConfigurationCreateBridge } = require('../lib/configuration-create-writer.js');
+const B = require('../host/configuration-create-bindings.js');
+const P = require('../host/configuration-protected.js');
+const { attachConfigurationCreateBridge } = require('../host/configuration-create-writer.js');
 
 const SOL = 'ContosoSol';
 function baseSpec(extra = {}) {
@@ -944,7 +944,7 @@ test('a workspace copy an earlier version left, which the SDK refuses, stops the
   const h = await harness();
   const spec = apiSpec();
   await created(h, spec);
-  const bundle = require('../lib/sdk-bundle.js');
+  const bundle = require('../host/sdk-bundle.js');
   const { LEGACY_COPY_CODE } = require('../host/workspace-configuration-memory.js');
   // The refusal the workspace overlay raises at the SDK's first touch of a legacy copy it cannot prove clean
   // (host/workspace-configuration-memory.js): an overwrite fetch is refused the same way, so an overwrite approval
@@ -2410,7 +2410,7 @@ test('a read-only acceptance needs an attempt begun with its expected proof, nev
   const base = await B.readConfigurationRow(h.sdk.dataverse, 'customApi', id);
   const types = await B.readComponentTypes(h.sdk.dataverse);
   const planned = B.planOf(spec, { kind: 'customApi', key: 'contoso_Calc', solution: SOL, componentTypes: types.types, bases: new Map([[id, base]]), boundIdOf: () => id, asIs: true });
-  const built = require('../lib/managed-create-context.js').buildRowPlan(planned.plan);
+  const built = require('../host/managed-create-context.js').buildRowPlan(planned.plan);
   const [unbegun] = h.store.prepareAttemptSet([built.prepare]);
   const [capture0] = approved.ctx.captureReadOnly([unbegun]);
   const observation0 = await B.observe(h.sdk.dataverse, planned);
@@ -2845,7 +2845,7 @@ const said = (out) => `${out.halt ? `${out.halt.code}: ${out.halt.message}` : ''
 
 test('a resumed variable value opens its captured configuration scope before the managed send', async (t) => {
   const { callClock, fresh, binding, measureCall } = require('./helpers/build-reach.js');
-  const transport = require('../lib/configuration-transport.js');
+  const transport = require('../host/configuration-transport.js');
   const events = [];
   const error = new Error('managed value stopped before sending');
   let mark;
@@ -2856,7 +2856,7 @@ test('a resumed variable value opens its captured configuration scope before the
       try { return measureCall(mark, real, receiver, args); } catch (seen) { thrown = seen; throw seen; }
     },
   });
-  const protectedModule = fresh(require.resolve('../lib/configuration-protected.js'));
+  const protectedModule = fresh(require.resolve('../host/configuration-protected.js'));
   opener.replace();
   const send = B.postPlannedVariableValue;
   t.mock.method(B, 'postPlannedVariableValue', function (...args) {

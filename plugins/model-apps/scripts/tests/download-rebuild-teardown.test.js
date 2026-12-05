@@ -6,12 +6,12 @@ const os = require('node:os');
 const path = require('node:path');
 const { runDownload } = require('./helpers/handed-sdk-download.js');
 const { migrateAppSpec, validateAppSpec } = require('../host/app-spec.js');
-const { runSdkBuild, appUniqueName } = require('../lib/sdk-build.js');
+const { runSdkBuild, appUniqueName } = require('../host/sdk-build.js');
 const { planTeardown } = require('../host/sdk-teardown.js');
 const { teardownModelApp: engineTeardownModelApp } = require('../teardown-model-app.js');
 const teardownModelApp = (spec, opts, deps) => engineTeardownModelApp(spec, { env: ENV, ...opts }, deps);
-const snapshot = require('../lib/apply-snapshot.js');
-const snapshotStore = require('../lib/apply-snapshot-store.js');
+const snapshot = require('../host/apply-snapshot.js');
+const snapshotStore = require('../host/apply-snapshot-store.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 const { currentReadSdk } = require('./helpers/app-membership-sdk.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
@@ -329,7 +329,7 @@ test('downloaded ownership survives rebuild and teardown planning', async () => 
     assert.deepStrictEqual(fs.readFileSync(snapshotStore.snapshotPath(workspaceDir)), before, 'approval refusal leaves eligibility untouched');
 
     // Another writer holds the workspace lease when the teardown fences the snapshot. It is taken at the fence, not before the teardown starts:
-    // the teardown's own lease takes the workspace lease first, at its start, and would wait for it there instead (lib/app-operation-lease.js).
+    // the teardown's own lease takes the workspace lease first, at its start, and would wait for it there instead (host/app-operation-lease.js).
     const realTombstone = snapshotStore.tombstoneSnapshot;
     let lease = null;
     snapshotStore.tombstoneSnapshot = (...args) => {
@@ -600,7 +600,7 @@ test('with the earlier spec gone, a download into an empty folder mints the keys
 
 // A page id does not say which app a key belongs to — a page can be in several apps, each with its own page manifest and so its own keys — so a spec in the working
 // folder is the earlier keys of THIS app only when it says it is of this app (`app.uniqueName`). An authored spec derives its identity from its publisher prefix and
-// name (appUniqueName in lib/sdk-build.js) and writes none, and it can hold the page ids of this app with the keys of another.
+// name (appUniqueName in host/sdk-build.js) and writes none, and it can hold the page ids of this app with the keys of another.
 test('a spec of another app that names no app.uniqueName cannot give the pages of a deployed copy each other\'s keys, and the download says the file was not used', async () => {
   const { stderr } = await redeployAfterRedownload({ [OVERVIEW_ID]: 'work-order', [DETAIL_ID]: 'work-order-2' }, {
     beforeRedownload: async ({ sourceDir, first, rekeyed, portable }) => {

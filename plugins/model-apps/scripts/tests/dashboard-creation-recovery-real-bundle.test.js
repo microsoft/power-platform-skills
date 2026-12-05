@@ -6,8 +6,8 @@
 // Without a record, a lone match is reused without adding it to the solution; teardown keeps it, and a solution export leaves it out.
 //
 // The bundled SDK sends the workspace's own id as `systemform.formid` on the create, so the build knows the id before the request. A build
-// records it in the workspace before the push — today in its dashboard record (lib/dashboard-create-journal.js); a released build wrote the
-// older record of lib/dashboard-creation-records.js, which a build still reads and clears, and never writes for a new create. A later build
+// records it in the workspace before the push — today in its dashboard record (host/dashboard-create-journal.js); a released build wrote the
+// older record of host/dashboard-creation-records.js, which a build still reads and clears, and never writes for a new create. A later build
 // reads that exact id in the SAVED layer before it looks anything up by name, and adds that row to the solution — never another row, never on
 // a name alone — and deletes nothing on either record's word.
 //
@@ -16,7 +16,7 @@
 // requests, so the fake holds what the service would after the fault. A process that dies is a build whose request never answers, left
 // unsettled — nothing of it runs after that moment — and the next build is a new SDK on the same workspace, as a new process is.
 //
-//   1. the record itself (lib/dashboard-creation-records.js)
+//   1. the record itself (host/dashboard-creation-records.js)
 //   2. a build stopped between the create and the membership add — killed, or (a released build's record) the id reported back changed —
 //      and the next build
 //   3. what the record never does: adopt a namesake, add a row that is no longer the one it recorded, delete anything, decide a teardown
@@ -29,16 +29,16 @@ const path = require('node:path');
 const { makeTempDir, withoutPath } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
 const { isTransientHalt } = require('../build-model-app.js');
 const { sha256 } = require('../../engine/support/hash.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
 const { dashboardNameKey } = require('../host/app-spec.js');
 const { leaveLocksOfKilledBuild } = require('./helpers/killed-build-locks.js');
 
 // Loaded where it is used, so that every test below fails on its own assertion when the module is not there.
-const records = () => require('../lib/dashboard-creation-records.js');
-const { applyDashboardDecision, parseDashboardDecision } = require('../lib/dashboard-create-journal.js');
+const records = () => require('../host/dashboard-creation-records.js');
+const { applyDashboardDecision, parseDashboardDecision } = require('../host/dashboard-create-journal.js');
 
 const keyIn = (text, action) => { const m = new RegExp(`${action}:dashboard-create:[0-9a-f-]{36}/[0-9a-f]{32}`).exec(text); assert.ok(m, `a ${action} key in: ${text}`); return m[0]; };
 const decide = (env, token) => applyDashboardDecision({ workspaceDir: env.harness.workspaceDir, environment: env.org.origin, appUniqueName: APP, solutionUniqueName: SOLUTION, leaseOk: () => true }, parseDashboardDecision([token]));
@@ -311,7 +311,7 @@ async function dieAtMembership(env, buildSpec = spec, { released = false } = {})
   if (released) asReleased(env, { [BOARD]: { id } });
   return id;
 }
-// What a released build leaves where today's leaves its dashboard record: the older record of lib/dashboard-creation-records.js.
+// What a released build leaves where today's leaves its dashboard record: the older record of host/dashboard-creation-records.js.
 function asReleased(env, dashboards) {
   for (const name of fs.readdirSync(env.harness.workspaceDir)) if (name.startsWith('dashboard-publication.')) fs.rmSync(path.join(env.harness.workspaceDir, name));
   plantRecord(recordFile(env), env, dashboards);
@@ -705,7 +705,7 @@ const FIRST_BUILD_WRITES = {
   'POST systemforms': 1, // the dashboard
   'POST AddSolutionComponent': 4, // the dashboard, the app icon, the app and its site map
   'POST webresourceset': 1, // the generated app icon
-  // The dashboard's own publish (lib/dashboard-plain-publication.js): its captions read blank in the window after the create, the
+  // The dashboard's own publish (host/dashboard-plain-publication.js): its captions read blank in the window after the create, the
   // default model of the doubles; then the solution's, the app's and the site map's.
   'POST PublishXml': 4,
   'POST appmodules': 1, 'POST sitemaps': 1, 'POST AddAppComponents': 1, 'POST appmodules/appmoduleroles_association/$ref': 1, 'POST appsettings': 1,

@@ -1,5 +1,5 @@
 'use strict';
-// The app shell phase: the app module, its site map and its header. Moved from lib/sdk-build.js unchanged.
+// The app shell phase: the app module, its site map and its header. Moved from host/sdk-build.js unchanged.
 
 const { requireSuccessfulPush, reportPartialPush } = require('../../features/tables/entity-provision.js');
 // MEMBERSHIP authority (the app's live sitemap) + the cross-app shared-page scan. fetchSitemap is

@@ -1,5 +1,5 @@
 'use strict'; // @test area=engine-core layer=root kind=behaviour
-// The exact-epoch hold with a grant (lib/managed-epoch-hold.js): an attempt that has left `sending` may still send its
+// The exact-epoch hold with a grant (host/managed-epoch-hold.js): an attempt that has left `sending` may still send its
 // workflow activation (`state-pending`) or its solution membership (`saved`), but only for the invocation whose keyed
 // writes are the file's whole history since its keyed claim. That continuity is witnessed in memory (never in the file) and
 // owned by the claim's private key; any other write — another run's claim or write, an unkeyed or another key's write on the
@@ -9,8 +9,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { openManagedBindings, CODES } = require('../lib/managed-bindings.js');
-const { withRecordLease } = require('../lib/record-lease.js');
+const { openManagedBindings, CODES } = require('../host/managed-bindings.js');
+const { withRecordLease } = require('../host/record-lease.js');
 const R = require('./helpers/managed-rows.js');
 const { holdThrough } = require('../../engine/gates/epoch-hold.js');
 

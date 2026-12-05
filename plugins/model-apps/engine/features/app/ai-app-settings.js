@@ -58,7 +58,7 @@ async function resolveAppModuleId(read, appUniqueName) {
  * `wait(ms)` answers a promise that settles after about `ms` milliseconds; it is called only between two reads of a retried
  * proof (`opts.attempts` > 1 with a non-zero delay). It is required on every call all the same, and checked before the first read:
  * whether a proof will retry is known only after it has read, so a missing port found then would surface after the reads it
- * should have prevented. The Node binding (scripts/lib/ai-app-settings.js) always hands one.
+ * should have prevented. The Node binding (scripts/host/ai-app-settings.js) always hands one.
  */
 async function proveAppOverride(read, appModuleId, setting, opts = {}, wait) {
   requirePorts('proveAppOverride', { wait }, { wait: null });

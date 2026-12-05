@@ -7,7 +7,7 @@
 //     as its `cause` is transient — EXCEPT a code that says a write was sent and its outcome is unknown (OUTCOME_UNKNOWN_CODES), which
 //     is never run again, because a run again re-sends the write the SDK refused to re-send; and the codes that wrap a failure
 //     (WRAPPED_SERVICE_CODES, CAUSE_WRAPPER_CODES), which are judged by what they wrap;
-//   - whether a failed page push wrote nothing (lib/genpage-sdk.js, writeOutcome / PRE_WRITE_REFUSALS);
+//   - whether a failed page push wrote nothing (host/genpage-sdk.js, writeOutcome / PRE_WRITE_REFUSALS);
 //   - which step a maker is told to take (host/entity-provision.js, operatorRemedy).
 // A code the SDK adds lands in the first rule's default — a refusal over a clean failure, run again over a transient one — which is
 // right for most codes and WRONG for one that says a write's outcome is unknown. This uptake brought three new codes the skill could
@@ -41,7 +41,7 @@
 //
 // WHEN THIS FAILS: a code the bundle has and the fixture does not is NEW — decide, in this order: does its SDK message say a write may
 // have committed (add it to OUTCOME_UNKNOWN_CODES in host/retry-policy.js, category `outcome-unknown`)? does it wrap a failure? is it a page
-// refusal raised before any write (PRE_WRITE_REFUSALS in lib/genpage-sdk.js)? does a maker need a step only a person can take
+// refusal raised before any write (PRE_WRITE_REFUSALS in host/genpage-sdk.js)? does a maker need a step only a person can take
 // (operatorRemedy in host/entity-provision.js)? Then add it to the fixture with its category. A code the fixture has and the bundle does not
 // was REMOVED or renamed: every branch of the plugin on it (the message lists the files) is now dead — move it to the new code.
 const test = require('node:test');
@@ -49,11 +49,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { judgeFailure } = require('../host/retry-policy.js');
-const { writeOutcome } = require('../lib/genpage-sdk.js');
-const { SdkError, ConnectionError } = require('../lib/maker-sdk.js');
+const { writeOutcome } = require('../host/genpage-sdk.js');
+const { SdkError, ConnectionError } = require('../host/maker-sdk.js');
 
 const SCRIPTS = path.resolve(__dirname, '..');
-const BUNDLE = path.join(SCRIPTS, 'lib', 'sdk-bundle.js');
+const BUNDLE = path.join(SCRIPTS, 'host', 'sdk-bundle.js');
 const BUNDLE_TEXT = path.join(SCRIPTS, 'vendor', 'cds-maker-sdk.v2.core.cjs');
 const FIXTURE = path.join(__dirname, 'fixtures', 'sdk-error-codes.json');
 const CATEGORIES = ['connection', 'outcome-unknown', 'wraps-failure', 'page-pre-write', 'typed', 'diagnostic'];
@@ -106,7 +106,7 @@ function describeCodeDrift(bundleCodes, fixture, mentions) {
     lines.push(`The bundled SDK has ${added.length} code(s) fixtures/sdk-error-codes.json does not classify:`);
     for (const code of added) lines.push(`  ${code}${mentions.has(code) ? ` (named by ${[...mentions.get(code)].join(', ')})` : ''}`);
     lines.push('  For each: if its SDK message says a write may have committed, add it to OUTCOME_UNKNOWN_CODES (host/retry-policy.js); if it is a page',
-      '  refusal raised before any write, to PRE_WRITE_REFUSALS (lib/genpage-sdk.js); if a maker must act, give it a step (operatorRemedy,',
+      '  refusal raised before any write, to PRE_WRITE_REFUSALS (host/genpage-sdk.js); if a maker must act, give it a step (operatorRemedy,',
       '  host/entity-provision.js). Then add it to the fixture with its category (see the header of this test).');
   }
   if (removed.length) {
@@ -201,9 +201,9 @@ test('SDK codes (meta): the scan finds a code in every form the bundle raises on
   assert.deepEqual([...codesIn('e[e.TWO_COLUMN=1]="TWO_COLUMN";throw new SdkError("TWO_COLUMN", "bad")')], ['TWO_COLUMN'], 'a code that is also an enum member name is a code');
   assert.deepEqual([...codesIn('(function(e){e[e.ONE_COLUMN=0]="ONE_COLUMN"})(x)')], [], 'an enum reverse mapping alone is not');
   assert.deepEqual([...codesIn('Object.defineProperty(t,"FOO_UNREADABLE_CODE",{enumerable:!0,get:function(){return r.FOO_UNREADABLE_CODE}});r.FOO_UNREADABLE_CODE="FOO_UNREADABLE"')], ['FOO_UNREADABLE'], 'an export\'s property name is not a code; the constant\'s value is');
-  const mentions = new Map([['OLD_CODE', new Set(['lib/sdk-build.js'])]]);
+  const mentions = new Map([['OLD_CODE', new Set(['host/sdk-build.js'])]]);
   const drift = describeCodeDrift(new Set(['KEPT', 'NEW_CODE']), { KEPT: 'typed', OLD_CODE: 'typed' }, mentions);
   assert.match(drift, /does not classify:\n {2}NEW_CODE\n/);
-  assert.match(drift, /no longer has 1 code\(s\)[^\n]*\n {2}OLD_CODE — still named by lib\/sdk-build\.js/);
+  assert.match(drift, /no longer has 1 code\(s\)[^\n]*\n {2}OLD_CODE — still named by host\/sdk-build\.js/);
   assert.equal(describeCodeDrift(new Set(['KEPT']), { KEPT: 'typed' }, mentions), '');
 });

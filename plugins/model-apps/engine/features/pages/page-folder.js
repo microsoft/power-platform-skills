@@ -1,7 +1,7 @@
 'use strict';
 // The files of a page's folder in an app folder, as `download` writes them and a rebuild reads them back, and the page name read
 // back from a row pac wrote. Pure: text in, text out — the read (download-model-app.js readModelApp) runs these for every page it
-// writes, so they live in the engine; lib/genpage-sdk.js re-exports them for the page backend and the scripts that used them there.
+// writes, so they live in the engine; host/genpage-sdk.js re-exports them for the page backend and the scripts that used them there.
 
 // pac stores every ASCII `"` in a page name as `\"` — in the page's row and in a navigation title it writes (live-measured:
 // `Say "hi" now` became `Say \"hi\" now` in both) — and changes nothing else. This is the inverse: the name pac was given.

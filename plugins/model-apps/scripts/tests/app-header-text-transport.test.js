@@ -1,6 +1,6 @@
 'use strict';
 // REAL BUNDLE + REAL CLIENT: the app header's guard (engine/transport/app-header-writes.js) at the boundary that matters — the bundled SDK, made the way every script makes it
-// (lib/maker-sdk.js), over the plugin's own HTTP client (createAzHttpClient) with only its two outside dependencies faked: the token and the HTTP request.
+// (host/maker-sdk.js), over the plugin's own HTTP client (createAzHttpClient) with only its two outside dependencies faked: the token and the HTTP request.
 //
 // The guard was first built for the SDK's own `patch`. The SDK writes through two more doors a caller can reach — `dataverse.postBatch(body, boundary)`, which sends a change set the
 // caller rendered through the client's `postRaw`, and `dataverse.patchRaw` — and `dataverse.post` sends the same text a `postRaw` would, so a PATCH of an app module row whose name or
@@ -12,7 +12,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage, SdkError } = require('../lib/maker-sdk.js');
+const { createMakerSdk, createNodeWorkspaceStorage, SdkError } = require('../host/maker-sdk.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { API, APP, renderChangeSet } = require('./helpers/batch-bodies.js');
 
@@ -173,7 +173,7 @@ test('REAL BUNDLE + REAL CLIENT: the change set the SDK itself renders (createCo
 
 // The SDK deletes an app and its sitemap in ONE change set, each under the row token it read, and so sends a batch that names the app module table without writing its texts. The bare bundle and the
 // bundle made through the factory (which has the guard) are run over the same fake platform: what the guard lets through must be what the bundle sends, byte for byte but for the ids it makes up.
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const DELETE_APP_UNIQUE_ID = '22222222-2222-2222-2222-222222222222';
 const DELETE_SITEMAP_ID = '33333333-3333-3333-3333-333333333333';
 const { appSitemapLinkRows } = require('./helpers/app-sitemap-link-rows.js');
@@ -210,7 +210,7 @@ const withoutIds = (text) => String(text).replace(/batch_[0-9a-f-]{36}/g, 'batch
 test('REAL BUNDLE + REAL CLIENT: the SDK\'s own app delete — a change set that names the app module table — goes out exactly as the bare bundle sends it, and is read as two conditional deletes', async () => {
   const { readBatchRequest } = require('../../engine/codec/batch.js');
   const bare = await deleteAppOver(require(BUNDLE));
-  const guarded = await deleteAppOver(require('../lib/maker-sdk.js'));
+  const guarded = await deleteAppOver(require('../host/maker-sdk.js'));
   assert.strictEqual(bare.result.success, true, JSON.stringify(bare.result.failures));
   assert.strictEqual(guarded.result.success, true, JSON.stringify(guarded.result.failures));
   const traffic = ({ wire }) => wire.map((req) => [req.method, req.url, withoutIds(req.body), withoutIds(req.headers['Content-Type'])]);

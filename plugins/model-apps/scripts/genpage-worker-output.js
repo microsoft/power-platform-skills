@@ -19,8 +19,8 @@ const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { STAMP_SUFFIX } = require('../engine/features/pages/worker-output.js');
 
 // What the gate's host works with, taken now, when this script is loaded, as the gate always took them: the `fs` and `path` modules
-// (their methods are looked up at each call) and the page readers host/page-structure.js fixed as it loaded (lib/host-page-views.js).
-const NODE = Object.freeze({ fs, path, pageViews: require('./lib/host-page-views.js').structureViews() });
+// (their methods are looked up at each call) and the page readers host/page-structure.js fixed as it loaded (host/host-page-views.js).
+const NODE = Object.freeze({ fs, path, pageViews: require('./host/host-page-views.js').structureViews() });
 const host = () => require('./host/worker-output-node.js').workerOutputHost(NODE);
 
 // The library surface keeps the base's names and arity; each reads its argument's fields once, here, and hands the gate a plain record.

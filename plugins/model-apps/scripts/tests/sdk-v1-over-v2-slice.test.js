@@ -3,7 +3,7 @@
 //
 // One vertical slice — a publisher and a solution, a table with two columns (one of them naming no label language), a declared view
 // created and pushed, then its column set changed and pushed again, one publish, and the teardown of the view, the table and the
-// solution — is driven through the plugin's own guarded factory (lib/maker-sdk.js withVendoredCompiler) twice, over the same stateful
+// solution — is driven through the plugin's own guarded factory (host/maker-sdk.js withVendoredCompiler) twice, over the same stateful
 // fake Dataverse (helpers/fake-lifecycle-org.js):
 //   v1   the vendored v1 bundle's createMakerSdk — the ORACLE
 //   v2   the compat entry over the v2 bundle (scripts/vendor/cds-maker-sdk.v2.core.cjs, with the Node adapters beside it)
@@ -17,7 +17,7 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { withVendoredCompiler } = require('../lib/maker-sdk.js');
+const { withVendoredCompiler } = require('../host/maker-sdk.js');
 const { compileViewIntent, viewCreateArtifact } = require('../../engine/managed/view-reconcile.js');
 const { createCompatMakerSdkFactory } = require('../../engine/compat/sdk-v1-over-v2.js');
 
@@ -245,7 +245,7 @@ test('the v1 private members the plugin reached into are not on the compat entry
 });
 
 // A guard of the shared factory (collection-answers.js, app-header-writes.js) refuses a request by throwing the bundle's SdkError from
-// inside the transport; the SDK passes an SdkError through and wraps anything else as a transport failure. lib/maker-sdk.js builds that
+// inside the transport; the SDK passes an SdkError through and wraps anything else as a transport failure. host/maker-sdk.js builds that
 // error from the V1 bundle's class, so over v2 it is NOT the SDK's SdkError: the refusal's code is lost behind CONNECTION_ERROR. The
 // factory has to construct guard errors from the bundle it wraps when it switches.
 test('a guard refusal built from the v1 SdkError is masked as a transport failure by the v2 SDK', { skip }, async () => {

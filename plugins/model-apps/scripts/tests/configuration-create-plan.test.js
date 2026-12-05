@@ -1,5 +1,5 @@
 'use strict';
-// The closed, flat create units of the default configuration path (lib/configuration-create-plan.js): the single-row bodies
+// The closed, flat create units of the default configuration path (host/configuration-create-plan.js): the single-row bodies
 // at stable ids, held to the bundled SDK's own payloads for the same declaration; the public projections a receipt keeps and
 // a read proves; the classification of a planned operation; the baseline of an existing root; and the check of a stored unit.
 const test = require('node:test');
@@ -9,11 +9,11 @@ const path = require('path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
-const { configurationSendOnce } = require('../lib/configuration-transport.js');
-const A = require('../lib/configuration-artifacts.js');
-const B = require('../lib/configuration-create-bindings.js');
-const P = require('../lib/configuration-create-plan.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
+const { configurationSendOnce } = require('../host/configuration-transport.js');
+const A = require('../host/configuration-artifacts.js');
+const B = require('../host/configuration-create-bindings.js');
+const P = require('../host/configuration-create-plan.js');
 
 const SOL = 'ContosoSol';
 const SP = '/providers/Microsoft.PowerApps/apis/shared_sharepointonline';
@@ -220,8 +220,8 @@ test('ids are the stable create identity: the same in another process, independe
   const mine = ROOTS.map(([kind, key]) => P.deriveConfigurationCreateIds(s, { kind, key, bindings: A.readDeploymentBindings(deploy(), s), solution: SOL }));
   const lib = path.join(__dirname, '..', 'lib');
   const script = [
-    `const A = require(${JSON.stringify(path.join(lib, 'configuration-artifacts.js'))});`,
-    `const P = require(${JSON.stringify(path.join(lib, 'configuration-create-plan.js'))});`,
+    `const A = require(${JSON.stringify(path.join(lib, '..', 'host', 'configuration-artifacts.js'))});`,
+    `const P = require(${JSON.stringify(path.join(lib, '..', 'host', 'configuration-create-plan.js'))});`,
     'const [s, dep, roots, sol] = JSON.parse(process.argv[1]);',
     'process.stdout.write(JSON.stringify(roots.map(([kind, key]) => P.deriveConfigurationCreateIds(s, { kind, key, bindings: A.readDeploymentBindings(dep, s), solution: sol }))));',
   ].join('\n');

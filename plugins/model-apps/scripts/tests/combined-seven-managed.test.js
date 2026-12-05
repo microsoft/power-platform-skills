@@ -1,8 +1,8 @@
 'use strict'; // @test area=gates layer=root kind=behaviour
-// The write facets TOGETHER through the write root in the strict bundle (engine/tests/combined-seven.test.js, whose root this
+// The write facets TOGETHER through the write root in the strict bundle (scripts/tests/combined-seven.test.js, whose root this
 // file runs: engine/tests/helpers/combined-root.js), where a managed create set is one of them. The set's rows are sealed by
-// the managed binding store over a workspace folder (lib/managed-bindings.js through helpers/managed-rows.js) and its content
-// kit is the library's (lib/managed-create-transport.js, lib/managed-create-batch.js), so these cases stay beside the host's
+// the managed binding store over a workspace folder (host/managed-bindings.js through helpers/managed-rows.js) and its content
+// kit is the library's (host/managed-create-transport.js, host/managed-create-batch.js), so these cases stay beside the host's
 // modules until the store and the kit have engine homes; the rest of the proof runs on the memory host alone.
 //
 // Built here: configuration (the root's command), a workflow effect nested beneath it, a theme read, a create run's pin and
@@ -16,15 +16,15 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const S = require('../../engine/tests/helpers/scope-fixtures.js');
 const D = require('../../engine/tests/helpers/dispatch-fixtures.js');
 const R = require('./helpers/managed-rows.js');
 const B = require('./helpers/managed-batch.js');
-const MCT = require('../lib/managed-create-transport.js');
-const MCB = require('../lib/managed-create-batch.js');
-const { notStartedAnswer, dataverseErrorCode } = require('../lib/managed-feature-contract.js');
-const { apiPath } = require('../lib/workflow-effect-context.js');
+const MCT = require('../host/managed-create-transport.js');
+const MCB = require('../host/managed-create-batch.js');
+const { notStartedAnswer, dataverseErrorCode } = require('../host/managed-feature-contract.js');
+const { apiPath } = require('../host/workflow-effect-context.js');
 const C = require('../../engine/tests/helpers/combined-root.js');
 const { ORIGIN, API, APP, VIEW_ID, ENV_VALUE, PUBLISHERS, ACCOUNT, sha256Of, settle, deferred, realmClean, msg, twice } = C;
 

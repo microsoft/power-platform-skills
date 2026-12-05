@@ -1,6 +1,6 @@
 'use strict';
 // One attempt's phases: the prologue, the run's shared state, the steps, and what is settled after them.
-// Moved from lib/sdk-build.js unchanged.
+// Moved from host/sdk-build.js unchanged.
 
 const { PHASES } = require('../../support/stages.js');
 const { bindingReads } = require('../../features/pages/page-binding-targets.js');
@@ -115,12 +115,12 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
       }
     }
     plan.forEach((p, i) => emit({ phase: p.phase, status: p.state === 'reuse' ? 'skip' : 'skip', label: p.label, state: p.state, stateWhy: p.stateWhy, n: i + 1, total: plan.length }));
-    // --preview-push: what a push of each planned artifact would do, read-only (lib/push-preview.js). Only on a
+    // --preview-push: what a push of each planned artifact would do, read-only (host/push-preview.js). Only on a
     // live plan — it names the artifacts the probe found — and only when asked: a dry run without it loads
     // neither module and sends nothing more.
     let preview;
     if (opts.previewPush === true && canProbe) {
-      // The host's preview where it hands one (WRITER_DEFAULTS_OPTIONAL pushPreview: on Node lib/push-preview.js, looked up here, its two
+      // The host's preview where it hands one (WRITER_DEFAULTS_OPTIONAL pushPreview: on Node host/push-preview.js, looked up here, its two
       // functions as they stand now, called bare, as the run took them before it moved), else one over the writer's scratch folder and
       // maker SDK ports.
       const { runPushPreview, previewItemsFromPlan } = run.defaults.pushPreview ? run.defaults.pushPreview() : (() => {
@@ -326,7 +326,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
     }
   };
   run.planStable = planStable;
-  // The configuration kinds' runtime (lib/configuration-build.js), or null for a spec that uses none of them; built before the first write. An engine body
+  // The configuration kinds' runtime (host/configuration-build.js), or null for a spec that uses none of them; built before the first write. An engine body
   // (`ops` given) first takes its lease's carried view and write scope once, used or not (carriedConfiguration; null on a plain lease); today's call is exact.
   const configuration = defaults.configuration;
   let cv, scope; if (ops !== undefined) ({ view: cv, scope } = configuration.carriedConfiguration(bound, ops));
@@ -344,7 +344,7 @@ async function runSdkBuildPhases(spec, opts, owed, ops, bound, ports, invocation
     : null;
   run.commandStateRun = commandStateRun;
   if (commandStateRun) await commandStateRun.preflight();
-  // The web resources an earlier run of this build wrote and could not confirm were published (lib/web-resource-records.js), read at first use: the
+  // The web resources an earlier run of this build wrote and could not confirm were published (host/web-resource-records.js), read at first use: the
   // spec's web resources and the generated app icon are written again by id when they are in it, and the page manifest is written again by its id where
   // its published copy is not what the run wants (kept where it is: persistPageManifest). One per run of the phases, so the
   // build's own re-run of a halt reads what the attempt before it recorded.

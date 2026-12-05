@@ -1,7 +1,7 @@
 'use strict';
 // lib/prepare-genpage.js — preparing a page without deploying it — and the compiler a caller hands in, threaded through every parse a page write makes:
 // the structure gate (host/page-structure.js, through host/typescript-views.js, which keeps its views apart per compiler), the preparation's own parse check, and
-// the SDK the page backend makes (lib/genpage-sdk.js). Run against the REAL vendored SDK bundle for the write, so a caller's compiler is proven to be the one
+// the SDK the page backend makes (host/genpage-sdk.js). Run against the REAL vendored SDK bundle for the write, so a caller's compiler is proven to be the one
 // the SDK compiles with, and the preparation's content hash to be the one the write answers.
 require('./helpers/own-temp-folder.js');
 const { test } = require('node:test');
@@ -11,8 +11,8 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { prepareGenpage } = require('../lib/prepare-genpage.js');
 const { pageStructure } = require('../host/page-structure.js');
-const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
-const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
+const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
+const { makeGenpageSdk } = require('../host/genpage-sdk.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE } = require('./helpers/fake-genpage-server.js');
 
 const ts = loadVendoredTypeScript();
@@ -116,7 +116,7 @@ test('prepare with a caller\'s compiler needs no file system: nothing it loads o
   const script = `
     const Module = require('node:module');
     const path = require('node:path');
-    const ts = require(${JSON.stringify(path.join(lib, 'typescript-compiler.js'))}).loadVendoredTypeScript();
+    const ts = require(${JSON.stringify(path.join(lib, '..', 'host', 'typescript-compiler.js'))}).loadVendoredTypeScript();
     const asked = [];
     const load = Module._load;
     Module._load = function (request, parent, isMain) { asked.push(request); return load.apply(this, arguments); };
@@ -134,7 +134,7 @@ test('prepare with a caller\'s compiler needs no file system: nothing it loads o
   const out = JSON.parse(run.stdout);
   const fileSystem = (request) => /^(node:)?fs(\/promises)?$/.test(request) || /typescript-compiler\.js$/.test(request);
   assert.deepStrictEqual(out.withInjected.filter(fileSystem), [], `asked for: ${out.withInjected.join(', ')}`);
-  assert.ok(out.withInjected.includes('../host/typescript-views.js'), 'the watch saw the preparation load its parser');
+  assert.ok(out.withInjected.includes('./typescript-views.js'), 'the watch saw the preparation load its parser');
   assert.strictEqual(out.ok, true);
   assert.strictEqual(out.same, true);
   // The control: with no compiler handed in, the vendored one is required where it is first needed — the watch would have seen it.

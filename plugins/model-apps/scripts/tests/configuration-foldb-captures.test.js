@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=root kind=transition
-// What the protected configuration write modules (lib/configuration-protected.js, -value-entrance.js, -build.js, -create-writer.js,
+// What the protected configuration write modules (host/configuration-protected.js, -value-entrance.js, -build.js, -create-writer.js,
 // -create-guard.js and declared-configuration-io.js) take from the modules they use, and when: an export replaced in a module they
 // require (their own old paths among them) reaches a build or does not, read at the call or taken at the load, called on the module
 // or on nothing, with how many arguments; and the Node globals they reach (URL, setTimeout), with how many arguments. (What the guards
@@ -54,7 +54,8 @@ function probe(moment) {
     const crypto = require('node:crypto');
     const Module = require('node:module');
     const LIBRARY = ${JSON.stringify(LIBRARY)};
-    const file = (name) => path.join(process.cwd(), ...name.split('/')) + '.js';
+    // The names are the modules' recorded (old) paths; a module since moved from scripts/lib to scripts/host is found there.
+    const file = (name) => { const at = path.join(process.cwd(), ...name.split('/')) + '.js'; return fs.existsSync(at) ? at : at.replace(path.join('scripts', 'lib') + path.sep, path.join('scripts', 'host') + path.sep); };
     const files = new Map(LIBRARY.map((name) => [file(name), name]));
     let open = false;
     const reads = new Set();
@@ -149,7 +150,7 @@ function inChild(body) {
 
 test('the receipt guard reads the page bindings table its old path exports at each call: a table replaced after loading decides the next call', () => {
   const answers = inChild(`
-    const G = require('./scripts/lib/configuration-create-guard.js');
+    const G = require('./scripts/host/configuration-create-guard.js');
     const pageBindings = require('./scripts/host/page-bindings.js');
     const spec = { pages: [{ key: 'calc', source: { kind: 'tsx', codeFile: 'pages/Calc.tsx' }, actionBindings: [{ name: 'contoso_Calc' }] }] };
     const before = G.createDeclarationsOf(spec);
@@ -167,10 +168,10 @@ test('protected configuration halts with the pending code it read after the tran
   // Each getter changes what the next read sees, once: the transport's swaps the managed bindings' code table, the sets' moves the
   // stage on. The code a halt carries names the table it was read from and the stage it was read at.
   const code = inChild(`
-    for (const name of ['configuration-create-bindings', 'configuration-value-entrance', 'configuration-artifacts', 'managed-create-context', 'managed-bindings', 'configuration-transport', 'configuration-protected-sets']) require('./scripts/lib/' + name + '.js');
-    const bindings = require('./scripts/lib/managed-bindings.js');
-    const transport = require('./scripts/lib/configuration-transport.js');
-    const sets = require('./scripts/lib/configuration-protected-sets.js');
+    for (const name of ['configuration-create-bindings', 'configuration-value-entrance', 'configuration-artifacts', 'managed-create-context', 'managed-bindings', 'configuration-transport', 'configuration-protected-sets']) require(require('node:fs').existsSync('./scripts/lib/' + name + '.js') ? './scripts/lib/' + name + '.js' : './scripts/host/' + name + '.js');
+    const bindings = require('./scripts/host/managed-bindings.js');
+    const transport = require('./scripts/host/configuration-transport.js');
+    const sets = require('./scripts/host/configuration-protected-sets.js');
     let stage = 'loaded';
     const table = (name) => Object.defineProperty({ ...bindings.CODES }, 'pending', { enumerable: true, get: () => name + ':' + stage });
     const next = table('next-table');
@@ -182,7 +183,7 @@ test('protected configuration halts with the pending code it read after the tran
     };
     once(transport, 'withConfigurationWriteView', () => { bindings.CODES = next; stage = 'after-transport'; });
     once(sets, 'setThroughPort', () => { stage = 'after-sets'; });
-    const P = require('./scripts/lib/configuration-protected.js');
+    const P = require('./scripts/host/configuration-protected.js');
     const store = { snapshot: () => ({ units: () => [{ family: 'environmentVariable', key: 'contoso_gone', invalid: true }] }) };
     return P.pendingSweep({ spec: {}, store }).halts.map((halt) => halt.code);
   `);
@@ -191,9 +192,9 @@ test('protected configuration halts with the pending code it read after the tran
 
 test('the create writer re-exports the create bridge\'s functions as the bridge module holds them once the writer has read the plan\'s tables', () => {
   const answers = inChild(`
-    for (const name of ['configuration-create-plan', 'configuration-create-bindings', 'configuration-create-state', 'configuration-transport', 'configuration-create-bridge']) require('./scripts/lib/' + name + '.js');
-    const plan = require('./scripts/lib/configuration-create-plan.js');
-    const bridge = require('./scripts/lib/configuration-create-bridge.js');
+    for (const name of ['configuration-create-plan', 'configuration-create-bindings', 'configuration-create-state', 'configuration-transport', 'configuration-create-bridge']) require(require('node:fs').existsSync('./scripts/lib/' + name + '.js') ? './scripts/lib/' + name + '.js' : './scripts/host/' + name + '.js');
+    const plan = require('./scripts/host/configuration-create-plan.js');
+    const bridge = require('./scripts/host/configuration-create-bridge.js');
     const attach = bridge.attachConfigurationCreateBridge;
     const kinds = plan.CONFIGURATION_CREATE_KIND_TABLE;
     let done = false;
@@ -201,7 +202,7 @@ test('the create writer re-exports the create bridge\'s functions as the bridge 
       if (!done) { done = true; bridge.attachConfigurationCreateBridge = (...args) => attach(...args); }
       return kinds;
     } });
-    const W = require('./scripts/lib/configuration-create-writer.js');
+    const W = require('./scripts/host/configuration-create-writer.js');
     return {
       replaced: bridge.attachConfigurationCreateBridge !== attach,
       attach: W.attachConfigurationCreateBridge === bridge.attachConfigurationCreateBridge,

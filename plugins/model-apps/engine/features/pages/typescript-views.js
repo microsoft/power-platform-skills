@@ -5,7 +5,7 @@
 // WHY. The lexer has no parser, so some of what it decides is a guess (a `/` after a `}`, a `<` that opens an element or type parameters, …), and it says where
 // (`onAmbiguity`). Where a guess was wrong, its view of the page — which characters are code, which are a string's, a comment's, a regex's or JSX text — is wrong
 // from there on, so the navigation oracle trusts nothing at or after the first guess. A parser settles every one of those guesses, and the plugin ships one: the
-// TypeScript compiler the pages are compiled with (scripts/lib/typescript-compiler.js, 5.8, the version the maker portal compiles with). It is loaded lazily, and only for a
+// TypeScript compiler the pages are compiled with (scripts/host/typescript-compiler.js, 5.8, the version the maker portal compiles with). It is loaded lazily, and only for a
 // page on which the lexer guessed — pages that do are rare, so the cost (~200 ms and ~20 MB once per process, a few milliseconds a page) is paid by those alone.
 //
 // WHAT IT BUILDS. The same two views the lexer builds, character for character, from the tokens of TypeScript's parse (every token of the tree, read with the

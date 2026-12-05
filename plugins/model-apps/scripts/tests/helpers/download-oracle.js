@@ -288,7 +288,7 @@ function withBackingTables(org, wire, request) {
   };
 }
 const dataPath = (url) => { const at = url.indexOf('/api/data/'); return at < 0 ? url : decodeURIComponent(url.slice(url.indexOf('/', at + '/api/data/'.length))); };
-// The binding store's file name prefix (lib/managed-bindings.js PREFIX): `managed-bindings.<hash>.json` in the build's workspace.
+// The binding store's file name prefix (host/managed-bindings.js PREFIX): `managed-bindings.<hash>.json` in the build's workspace.
 const STORE_PREFIX = 'managed-bindings.';
 
 // `kitchen` declares an extra table (app.tables), so its download carries app membership; `bare` is the same app without it, so its
@@ -497,7 +497,7 @@ const CONFIGURATION_SETTINGS = {
   ConnectionReferences: [{ LogicalName: 'contoso_sp', ConnectionId: 'contoso-connection-1', ConnectorId: SP }],
 };
 function configurationBuild(spec) {
-  const { readDeploymentBindings } = require('../../lib/configuration-artifacts.js');
+  const { readDeploymentBindings } = require('../../host/configuration-artifacts.js');
   const configurationBindings = readDeploymentBindings(CONFIGURATION_SETTINGS, spec);
   assert.deepEqual(configurationBindings.errors, [], 'the settings bind the spec');
   return { configurationBindings, connections: [{ connectionId: 'contoso-connection-1', connectorId: SP, displayName: 'SharePoint' }] };
@@ -514,7 +514,7 @@ const WORKFLOW_GATE = () => ({ workflowGate: true });
 // from the command line's own managed read before it moved onto the engine's app.read.
 const DECLARED_API = { uniqueName: 'contoso_Ping', binding: 'global', requestParameters: [{ uniqueName: 'In', type: 'string' }], responseProperties: [{ uniqueName: 'Out', type: 'string' }] };
 function customApiBuild(spec) {
-  const { readDeploymentBindings } = require('../../lib/configuration-artifacts.js');
+  const { readDeploymentBindings } = require('../../host/configuration-artifacts.js');
   const configurationBindings = readDeploymentBindings({}, spec);
   assert.deepEqual(configurationBindings.errors, [], 'no settings bind the spec');
   return { configurationBindings };
@@ -535,7 +535,7 @@ Object.assign(APPS, {
   'managed-persona': { spec: personaSpec, workflows: true, backingTables: true, buildOptions: WORKFLOW_GATE, prepare: () => {} },
 });
 const MANAGED = ['--include-managed', '--managed-manifest', '<store>'];
-// The fragments file's name carries the time and random digits (lib/managed-fragments.js): this pins both in the command line's process.
+// The fragments file's name carries the time and random digits (host/managed-fragments.js): this pins both in the command line's process.
 const FRAGMENTS_NAME = path.join(__dirname, 'fragments-name-preload.js');
 add('managed-views-charts', { app: 'managed-views', managed: {}, extra: MANAGED });
 add('managed-form', { app: 'managed-form', managed: {}, extra: MANAGED });
@@ -617,7 +617,7 @@ async function runCase(def, { root, scripts = SCRIPTS, preloads: extra = [], env
     const server = await serve({ request }, def.answers ? def.answers({ az, bin, store }) : undefined);
   const log = `${work}-spy.json`;
   // The command line gets a temp folder of the case's own. A download sweeps the plugin's folder in its temp folder for the workspaces of runs
-  // that are gone and names each one on stderr (lib/temp-workspace.js): in a temp folder shared with other processes — test files run side by
+  // that are gone and names each one on stderr (host/temp-workspace.js): in a temp folder shared with other processes — test files run side by
   // side, and one may kill a child or have its removal refused by Windows — a case swept and named another process's leftovers, and its stderr
   // depended on what else was running.
   const temp = `${work}-tmp`;

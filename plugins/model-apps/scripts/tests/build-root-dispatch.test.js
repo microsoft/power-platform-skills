@@ -11,7 +11,7 @@ const { createWriteRoot } = require('../../engine/gates/write-root.js');
 const { ROLES } = require('../../engine/gates/roles.js');
 const { createMemoryHost } = require('../../engine/tests/helpers/memory-host.js');
 const { offerBinding } = require('../../engine/tests/helpers/offer-binding.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const D = require('./helpers/gate-pairs-dispatch.js');
 const S = require('./helpers/request-scope-scenarios.js');
 
@@ -21,7 +21,7 @@ const ACCOUNTS = '/api/data/v9.2/accounts';
 const codeOf = (fn) => { try { fn(); return 'no refusal'; } catch (e) { return e.code || `${e.name}: ${e.message}`; } };
 const settled = (p) => Promise.resolve(p).then((r) => (r && r.status) || r, (e) => e.code || `${e.name}: ${e.message}`);
 
-// A root over the memory host, as engine/tests/write-root.test.js composes one: each port call is recorded as an attempt.
+// A root over the memory host, as scripts/tests/write-root.test.js composes one: each port call is recorded as an attempt.
 function world({ barrier = null, roles = ['dataverse'] } = {}) {
   const host = createMemoryHost({ credentials: 'engine' });
   const attempts = [];

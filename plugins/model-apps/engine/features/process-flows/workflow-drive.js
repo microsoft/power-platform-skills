@@ -4,7 +4,7 @@
 // declaration and change it with the same three kinds of write — a create, a body write, a state change — so how a
 // write is sent once, proved by reading and never sent again lives here, once.
 //
-//   - Every write runs inside `withWorkflowEffect` with its persisted effect record (lib/workflow-effect-context.js):
+//   - Every write runs inside `withWorkflowEffect` with its persisted effect record (host/workflow-effect-context.js):
 //     the record is durable BEFORE the send, the gate lets exactly the matching request through once, and any other
 //     mutation inside the same call is refused unsent.
 //   - A stored record that is still `definitely-unsent` is sent under that same record (`withWorkflowEffectView`), so

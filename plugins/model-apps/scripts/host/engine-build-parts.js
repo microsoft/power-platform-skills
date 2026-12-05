@@ -6,34 +6,34 @@
 // added later is one more entry there.
 
 const { sdkFirst, connectivity, connectivityRouteRefusal } = require('./sdk-first.js');
-const { TOKEN_UNAVAILABLE } = require('../lib/power-apps-service-client.js');
+const { TOKEN_UNAVAILABLE } = require('./power-apps-service-client.js');
 const { connectionRowFromSdk, listConnectionsWithPac } = require('../list-connections.js');
 const { fallbackUnlessCancelled } = require('../../engine/gates/build-ports.js');
 // Called through the module at each call, not destructured: a reference taken at load would keep whatever `makeGenpageSdk` was when
 // this file was first required, so a test that replaces it on the module (tests/build-command-order.test.js) would see its calls only
 // if it happened to load this file, and every later test would keep the first test's replacement.
-const genpage = require('../lib/genpage-sdk.js');
+const genpage = require('./genpage-sdk.js');
 const { isolatedReaderFor } = require('../verify-model-app.js');
-const { postPlannedVariableValue, DELETE_CODE, NOT_FOUND_CODE, readDefaultConfigurationRow: defaultRowRead } = require('../lib/configuration-create-bindings.js');
+const { postPlannedVariableValue, DELETE_CODE, NOT_FOUND_CODE, readDefaultConfigurationRow: defaultRowRead } = require('./configuration-create-bindings.js');
 const { readLocalCreateState: localCreateState } = require('../../engine/managed/creates-local.js');
 const { intentSha256 } = require('../../engine/contract/declared-reconcile.js');
 const { EDIT_CODES } = require('../../engine/gates/edit-writer.js');
 // Called through the modules at each call, not destructured, so a test watching either export sees each call and what it was handed.
-const managedCreateContext = require('../lib/managed-create-context.js');
-const configurationProtected = require('../lib/configuration-protected.js');
-const { classifierFor, acceptValueResult } = require('../lib/configuration-value-entrance.js');
+const managedCreateContext = require('./managed-create-context.js');
+const configurationProtected = require('./configuration-protected.js');
+const { classifierFor, acceptValueResult } = require('./configuration-value-entrance.js');
 // Called through the module at each call, not destructured, so a test watching the throwaway opener sees each one.
-const throwaway = require('../lib/throwaway-sdk.js');
+const throwaway = require('./throwaway-sdk.js');
 // The reclaim workspace's factories, called through their modules at each call for the same reason; its SDK is made through the
-// host's one factory (node/maker-ports.js), which reads lib/maker-sdk.js at each call too, through the loader handed in here. `maker` is that module object, also kept for its error class.
-const maker = require('../lib/maker-sdk.js');
+// host's one factory (node/maker-ports.js), which reads host/maker-sdk.js at each call too, through the loader handed in here. `maker` is that module object, also kept for its error class.
+const maker = require('./maker-sdk.js');
 const makerPorts = require('./node/maker-ports.js').nodeMakerPorts(() => maker);
 const memoryStorage = require('../../engine/support/memory-storage.js');
 const lifetime = require('../../engine/transport/sdk-lifetime.js');
 const { reclaimWorkspaceOver } = require('../../engine/features/process-flows/workflow-reclaim-workspace.js');
-const { captureCreateBody } = require('../lib/create-request-body.js');
-const { runManagedFeature } = require('../lib/managed-feature-contract.js');
-const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
+const { captureCreateBody } = require('./create-request-body.js');
+const { runManagedFeature } = require('./managed-feature-contract.js');
+const { createPassthroughCreates } = require('./creates-passthrough.js');
 const { writeRootOver } = require('./build-write-parts.js');
 const { makeBuildBases } = require('./build-root-bases.js');
 const { makers } = require('../../engine/build/lease-makers.js');
@@ -141,7 +141,7 @@ const clientOf = (client, which) => {
   return client;
 };
 // The dry create's workspace and recipe (engine/build/dry-opener.js says what the root keeps): for each call, one throwaway SDK in a
-// fresh workspace (lib/throwaway-sdk.js, as the isolated reader's), made with what the root predicted, and the one recipe
+// fresh workspace (host/throwaway-sdk.js, as the isolated reader's), made with what the root predicted, and the one recipe
 // (create-request-body.js `captureCreateBody`) over the lease's GET-only read. The SDK's client is filled with the recipe's own
 // capturing client when the recipe asks for its SDK: no other client reaches the workspace. Nothing is sent when it is made.
 function dryCreateOver(get, env) {
@@ -227,7 +227,7 @@ function protectedConfigurationFor(gate, store, { env, approvals, retirements } 
 const TERMINAL = Object.freeze({
   postValue: postPlannedVariableValue, deleteCode: DELETE_CODE, classifierFor, acceptValueResult, runManagedFeature, protectedConfigurationFor,
   plainCreates: () => Object.freeze(createPassthroughCreates()),
-  consumeOrdinaryClaim: (claim, bound) => require('../lib/dashboard-plain-publication.js').consumeOrdinaryClaim(claim, bound),
+  consumeOrdinaryClaim: (claim, bound) => require('./dashboard-plain-publication.js').consumeOrdinaryClaim(claim, bound),
 });
 
 /**

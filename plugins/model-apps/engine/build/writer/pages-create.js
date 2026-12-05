@@ -6,7 +6,7 @@
 // From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { normalizePageSource } = require('../../contract/app-spec.js');
 const { pagesMadeUnchecked } = require('../../features/pages/page-binding-targets.js');
-// The page backend's pure half (lib/genpage-sdk.js re-exports these same functions; the backend itself stays on the host).
+// The page backend's pure half (host/genpage-sdk.js re-exports these same functions; the backend itself stays on the host).
 const { suppliedButBlank, sourceText } = require('../../features/app/genpage-sdk.js');
 // Structural nav oracle — used in the §9 PAGEREF_ scan/parity/resolve pipeline. `extractNavTargets`
 // classifies every generative navigateTo pageId at a REAL call site (never a decoy string / comment GUID).

@@ -13,7 +13,7 @@ const path = require('node:path');
 const { appFolder } = require('./helpers/build-command-harness.js');
 const entry = require('./helpers/engine-entry-route.js');
 const { makeOrg, spec: orgSpec } = require('./helpers/route-oracle-org.js');
-const realSdkBuild = require('../lib/sdk-build.js');
+const realSdkBuild = require('../host/sdk-build.js');
 const realEngineDeps = require('../host/engine-build-deps.js');
 const { entriesOver } = require('../../engine/build/entry-pair.js');
 const { makeRunner, provisionDataModel } = require('../host/entity-provision.js');
@@ -21,7 +21,7 @@ const { makeRunner, provisionDataModel } = require('../host/entity-provision.js'
 const TRANSIENT = 'CustomizationLockException: try again later';
 const TABLE = 'contoso_project';
 const LONG = { ...entry.PROJECT, primaryAttribute: { ...entry.PROJECT.primaryAttribute, maxLength: 200 } };
-// What a halt carries is not enumerable (lib/sdk-build.js runSdkBuild), so the test body's halts carry it the same way.
+// What a halt carries is not enumerable (host/sdk-build.js runSdkBuild), so the test body's halts carry it the same way.
 const carrying = (error, fields) => { for (const [k, v] of Object.entries(fields)) Object.defineProperty(error, k, { value: v }); return error; };
 const finalHalt = (fields = {}) => carrying(new realSdkBuild.BuildHalt('refused', { phase: 'data-model', statusCode: 400 }), fields);
 
@@ -73,13 +73,13 @@ async function run(t, route, spec, { orgOf, folder, body, argv = entry.RESUME_AR
   let exit;
   let stderr;
   if (route === 'today') {
-    const r = await entry.todayRun(spec, { folder, orgOf, argv, answer, requires: { './lib/sdk-build.js': { ...realSdkBuild, runSdkBuild: stub } } });
+    const r = await entry.todayRun(spec, { folder, orgOf, argv, answer, requires: { './host/sdk-build.js': { ...realSdkBuild, runSdkBuild: stub } } });
     exit = r.exit;
     stderr = r.stderr;
   } else {
     const counted = (built) => Object.freeze({ withAttempt: (kind, work) => { leases.push(kind); return built.withAttempt(kind, work); } });
     const engineBuildDeps = settlingDeps((built, ...rest) => { const made = realEngineDeps.engineBuildDeps(counted(built), ...rest); return deps ? deps(made) : made; });
-    const r = await entry.mainRun(t, spec, { argv, folder, orgOf, answer, modules: { './lib/sdk-build.js': { ...realSdkBuild, createEngineEntry: entriesOver(stub).createEngineEntry }, './host/engine-build-deps.js': { ...realEngineDeps, engineBuildDeps } } });
+    const r = await entry.mainRun(t, spec, { argv, folder, orgOf, answer, modules: { './host/sdk-build.js': { ...realSdkBuild, createEngineEntry: entriesOver(stub).createEngineEntry }, './host/engine-build-deps.js': { ...realEngineDeps, engineBuildDeps } } });
     // main() rejects with a halt, which the command line's handler prints and exits on (build-model-app.js `main().catch(reportMainFailure)`).
     const { thrown } = r.settled;
     if (thrown) { try { await r.run.cli.exports.reportMainFailure(thrown); } catch (e) { if (e.exitCode === undefined) throw e; exit = e.exitCode; } } else exit = r.settled.exitCode;

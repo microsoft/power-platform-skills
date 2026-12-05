@@ -11,7 +11,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { loadVendoredTypeScript } = require('../../scripts/lib/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('../../scripts/host/typescript-compiler.js');
 
 const PORTS = path.join(__dirname, '..', 'ports');
 const CONSUMER = path.join(PORTS, '__consumer__.ts');

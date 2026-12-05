@@ -25,18 +25,18 @@ function hostApplyCaptures() {
   const plan = require('./build-plan-ports.js').hostCaptures();
   const { nodeTransport } = require('./node-transport.js');
   const { dataverseRequest, readProvisionedLanguages, readOrgLanguageCode, preflightAuth, dataverseOrigin } = require('../lib/dataverse-auth.js');
-  const { createEngineEntry, protectedConfigurationInPlay, appUniqueName } = lazyFunctions(() => require('../lib/sdk-build.js'));
+  const { createEngineEntry, protectedConfigurationInPlay, appUniqueName } = lazyFunctions(() => require('./sdk-build.js'));
   const { validateAppSpec, normalizeLanguageCode } = lazyFunctions(() => require('./app-spec.js'));
   const { resolveAuthoringLanguage } = lazyFunctions(() => require('./entity-provision.js'));
   const { openJournal } = lazyFunctions(() => require('./build-journal.js'));
   const { readBaseline, baselineForBuild, writeBaseline } = lazyFunctions(() => require('./deployed-baseline.js'));
-  const { runChangedOnlyApply, resolveLiveIdentity } = lazyFunctions(() => require('../lib/changed-only-flow.js'));
-  const { makeGenpageSdk } = lazyFunctions(() => require('../lib/genpage-sdk.js'));
-  const { verifySpec } = lazyFunctions(() => require('../lib/verify-spec.js'));
+  const { runChangedOnlyApply, resolveLiveIdentity } = lazyFunctions(() => require('./changed-only-flow.js'));
+  const { makeGenpageSdk } = lazyFunctions(() => require('./genpage-sdk.js'));
+  const { verifySpec } = lazyFunctions(() => require('./verify-spec.js'));
   const { probeWorkspaceBindingError } = require('./workspace-binding.js');
   const { engineBuildDeps } = require('./engine-build-deps.js');
-  const { applyWorkspaceOf } = require('../lib/app-operation-lease.js');
-  const applySnapshotStore = require('../lib/apply-snapshot-store.js');
+  const { applyWorkspaceOf } = require('./app-operation-lease.js');
+  const applySnapshotStore = require('./apply-snapshot-store.js');
   // The gates and the build's spec check are the engine's rules (engine/build/apply-rules.js) over the same functions the entry's are.
   const { gatePredicates, validateForBuild } = createApplyRules({
     protectedConfigurationInPlay: (...args) => protectedConfigurationInPlay(...args),
@@ -55,12 +55,12 @@ function hostApplyCaptures() {
     acknowledgeQuarantines: plan.acknowledgeQuarantines, assertConfigurationCreatesClear: plan.assertConfigurationCreatesClear,
     assertLegacyConfigurationCopiesClean: plan.assertLegacyConfigurationCopiesClean, confinedReader: plan.confinedReader,
     openJournal, readBaseline, baselineForBuild, persistAppliedBaseline: entry.persistAppliedBaseline,
-    protectedConfigurationFull: () => require('../lib/changed-only-flow.js').PROTECTED_CONFIGURATION_FULL,
+    protectedConfigurationFull: () => require('./changed-only-flow.js').PROTECTED_CONFIGURATION_FULL,
     assertSnapshotInvalidated, applySnapshotStore,
     createEngineEntry, transport, nodeTransport, dataverseRequest, readProvisionedLanguages, readOrgLanguageCode, preflightAuth: signedPreflight,
     resolveAuthoringLanguage, dataverseOrigin, appUniqueName, gates: gatePredicates, makeGenpageSdk, verifySpec,
     inlineVerifyReader: entry.inlineVerifyReader, engineBuildDeps, validateForBuild, runChangedOnlyApply, resolveLiveIdentity,
-    probeWorkspaceBindingError, makerSdk: () => require('../lib/maker-sdk.js'),
+    probeWorkspaceBindingError, makerSdk: () => require('./maker-sdk.js'),
     buildModelApp: entry.buildModelApp, discoverOpDiffState: entry.discoverOpDiffState,
   });
   return hostBindings;
@@ -71,7 +71,7 @@ function hostApplyCaptures() {
 const engineMake = (made) => require('./engine-build-host.js').engineBuildHost.make(made);
 
 /**
- * The `app.build` ports: `files` (with `appLease`, the app's build lease, lib/app-operation-lease.js withAppBuildLease) and
+ * The `app.build` ports: `files` (with `appLease`, the app's build lease, host/app-operation-lease.js withAppBuildLease) and
  * `environment`, the apply's ports as the build command makes them (host/build-apply-ports.js applyPortsOver). They are made once per
  * process, at the first call: the Node engine host (host/engine-node-host.js) hands the engine forwarders that call this only when an
  * apply first calls a member, so an engine that runs no apply never loads this module.
@@ -80,8 +80,8 @@ let nodePorts = null;
 function nodeApplyPorts() {
   if (nodePorts) return nodePorts;
   const made = require('./build-apply-ports.js').applyPortsOver(hostApplyCaptures, stderrReport, engineMake);
-  const { withAppBuildLease } = require('../lib/app-operation-lease.js');
-  const { assertBuildWorkspace } = require('../lib/safe-fs.js');
+  const { withAppBuildLease } = require('./app-operation-lease.js');
+  const { assertBuildWorkspace } = require('./safe-fs.js');
   // The workspace checks the command line makes before its lease (a link at the workspace's name or at its journal's), made here before
   // this lease too: the operation calls its lease port first, so a direct request is refused before it reads, signs in or writes.
   const appLease = (scope, operation) => {

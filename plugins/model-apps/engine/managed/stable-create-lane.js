@@ -8,7 +8,7 @@
 // fan-outs runs whole, from before its first prepare to after its own publication, while the fan-out itself (runner.mapLimit and its
 // concurrency) is unchanged.
 //
-// lib/creates-stable-build.js makes one lane per coordinator, and only for a coordinator made with a managed runner and a store,
+// host/creates-stable-build.js makes one lane per coordinator, and only for a coordinator made with a managed runner and a store,
 // which today's route never hands it: there this module is never loaded and the workers overlap as before.
 //
 //   - FIFO with one holder, private to the instance: one lane spans both phases and every table (no module-level or per-table queue).

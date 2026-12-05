@@ -178,7 +178,7 @@ async function prepareRefresh({ pageId, file, expectedBaseSha256, outputFile }, 
   const { environment, files } = takePorts('prepare-compiler-refresh', ports, PAGE_COMMAND_PORTS['prepare-compiler-refresh']);
   let target = null;
   const source = files.resolve(file);
-  // The reviewed source is the base of the change, so the proposal is never written over it — under ANY of its names (lib/safe-fs.js sameFile: a case alias, a short name,
+  // The reviewed source is the base of the change, so the proposal is never written over it — under ANY of its names (host/safe-fs.js sameFile: a case alias, a short name,
   // a linked folder, a hard link, or a --file that links to the output). parseCommand already refused the same spelling; this asks the file system. Asked before the
   // environment is, and again just before the write, when the output may have been made since.
   const refuseIfSource = () => {

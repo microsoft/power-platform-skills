@@ -12,7 +12,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { AUTHORING_CODES } = require('../../engine/contract/dataverse-operations.js');
-const { dataverseOperationsDisabledMessage } = require('../lib/feature-flags.js');
+const { dataverseOperationsDisabledMessage } = require('../host/feature-flags.js');
 const { USAGE, CATALOGUE_UNAVAILABLE } = require('../list-dataverse-operations.js');
 
 const PLUGIN = path.join(__dirname, '..', '..');

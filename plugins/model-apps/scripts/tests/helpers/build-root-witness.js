@@ -7,7 +7,7 @@ const { makers: PRODUCTION } = require('../../../engine/build/lease-makers.js');
 const { createBuildHostForTest } = require('../../../engine/tests/helpers/build-host-for-test.js');
 const { makeTempDir } = require('./temp-dirs.js');
 const { evidencedBuildRoot, serve } = require('./write-root-probe.js');
-const { createPassthroughCreates } = require('../../lib/creates-passthrough.js');
+const { createPassthroughCreates } = require('../../host/creates-passthrough.js');
 
 const TOKEN = 'eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.build-root-witness';
 // The Power Apps source is given only when a test reserves the connectivity role: the compat connection is made from it.

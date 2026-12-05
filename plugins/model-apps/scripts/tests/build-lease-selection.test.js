@@ -16,7 +16,7 @@ const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const { createWriteRoot } = require('../../engine/gates/write-root.js');
 const { createMemoryHost } = require('../../engine/tests/helpers/memory-host.js');
 const { offerBinding } = require('../../engine/tests/helpers/offer-binding.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const D = require('./helpers/gate-pairs-dispatch.js');
 const S = require('./helpers/request-scope-scenarios.js');
 const { witness, failure } = require('./helpers/build-root-witness.js');
@@ -326,8 +326,8 @@ test('an isolated workspace whose dry create cannot be bound is not registered, 
   });
 });
 
-// The build body opens its dashboard workspace scope in the build writer (lib/sdk-build.js and its parts, lib/build-writer/). A scope there names a declared create target only through
-// declaredScope (lib/dashboard-recovery-workspace.js), and its publisher is handed only the four members of the face its
+// The build body opens its dashboard workspace scope in the build writer (host/sdk-build.js and its parts, lib/build-writer/). A scope there names a declared create target only through
+// declaredScope (host/dashboard-recovery-workspace.js), and its publisher is handed only the four members of the face its
 // selection answers (publisherOf), never the face itself: the publisher must never be handed `dry`.
 test('a workspace scope the build body opens names a declared create target only through declaredScope, and its publisher is handed only the four members', () => {
   const body = require('./helpers/fresh-writer.js').writerSource().text;
@@ -337,14 +337,14 @@ test('a workspace scope the build body opens names a declared create target only
   assert.ok(scopes.some((m) => m[1]), 'the dashboard scope names its declared create target');
   assert.match(body, /publication: publication \? publisherOf\(publication\(workspaceScope\.selection\)\) : undefined/, 'the publisher is handed the four members; move the pin with the hand-off');
   assert.doesNotMatch(body, /publication: publication \? publication\(workspaceScope\.selection\) :/, 'never the whole face');
-  const { publisherOf } = require('../lib/dashboard-recovery-workspace.js');
+  const { publisherOf } = require('../host/dashboard-recovery-workspace.js');
   const face = Object.freeze({ ready: () => 1, receiptReady: () => 2, receipt: () => 3, permit: () => 4, dry: () => 5 });
   const handed = publisherOf(face);
   assert.deepEqual([Reflect.ownKeys(handed).sort(), Object.isFrozen(handed)], [['permit', 'ready', 'receipt', 'receiptReady'], true]);
   assert.deepEqual(['ready', 'receiptReady', 'receipt', 'permit'].map((k) => handed[k] === face[k]), [true, true, true, true]);
 });
 
-// A managed table publish (lib/managed-scope-publisher.js) selects a short-lived provision workspace of purpose 'managed-table', and
+// A managed table publish (host/managed-scope-publisher.js) selects a short-lived provision workspace of purpose 'managed-table', and
 // its permit hands the work no gate child: ONE frozen {post}, over that child's provision Dataverse client (`provisionOf(child)`),
 // that sends only `/PublishXml` with a string ParameterXml (the codec's request, engine/codec/publish-xml.js), and nothing once the
 // work has settled. The gate still screens what the request names. Its face keeps the four members; every other purpose is as it was.

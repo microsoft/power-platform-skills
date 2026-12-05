@@ -3,7 +3,7 @@
 // members its path uses, before it fills a barrier or asks the workspace, each group read once and each member once (a host that hands
 // one wrongly is refused PORT_MISSING, by `<group>.<member>`, with nothing of that read done); and, in a bare V8 context
 // (engine/tests/helpers/bare-vm.js: no Node built-in, no require outside engine/), the fence made over the engine's own binding store
-// rules and barriers, over memory ports, answers what its Node binding (lib/managed-standalone-fence.js) answers over the same store on
+// rules and barriers, over memory ports, answers what its Node binding (host/managed-standalone-fence.js) answers over the same store on
 // disk. A planted mutant that reaches a Node global fails that proof. Results cross realms, so they are compared as JSON text.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -13,11 +13,11 @@ const { makeStandaloneFence, APP_WRITE_WITHHELD } = require('../../engine/manage
 const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
 const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { storeFileName } = require('../lib/managed-bindings.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
-const pinScreenPorts = require('../lib/publication-pin-screen-ports.js');
-const withholdAllPorts = require('../lib/withhold-all-batch-ports.js');
-const node = require('../lib/managed-standalone-fence.js');
+const { storeFileName } = require('../host/managed-bindings.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
+const pinScreenPorts = require('../host/publication-pin-screen-ports.js');
+const withholdAllPorts = require('../host/withhold-all-batch-ports.js');
+const node = require('../host/managed-standalone-fence.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const SPEC = { app: { name: 'Contoso', uniqueName: 'contoso_app' }, solution: { uniqueName: 'contososolution', publisherPrefix: 'contoso' } };

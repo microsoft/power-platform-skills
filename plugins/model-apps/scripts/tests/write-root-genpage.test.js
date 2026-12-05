@@ -1,5 +1,5 @@
 'use strict'; // @test area=hosts layer=root kind=behaviour
-// PROBES of the write root as it is today (engine/gates/write-root.js) with the page backend (scripts/lib/genpage-sdk.js
+// PROBES of the write root as it is today (engine/gates/write-root.js) with the page backend (scripts/host/genpage-sdk.js
 // `makeGenpageSdk`, on its default path: the real bundle, a throwaway workspace) given a root's client as its `httpClient`, over
 // the evidenced Node port and a loopback server that answers as the fake page service does (helpers/fake-genpage-server.js). They
 // state which of the root's clients the backend can create and read a page through, what the backend says when the root refuses,
@@ -8,7 +8,7 @@
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
+const { makeGenpageSdk } = require('../host/genpage-sdk.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE } = require('./helpers/fake-genpage-server.js');
 const { evidencedRoot, serve, settle } = require('./helpers/write-root-probe.js');
 
@@ -80,7 +80,7 @@ test('the page backend over a client the view\'s bind made: a page is created, p
 });
 
 // The backend never hands the SDK the client it was given: it wraps it first (genpage-sdk.js `watchThrottles`, a Proxy over a target
-// of its own, and lib/app-component-scope.js `wrap`), so the SDK's shim never proxies the frozen member itself. Nothing in the
+// of its own, and host/app-component-scope.js `wrap`), so the SDK's shim never proxies the frozen member itself. Nothing in the
 // backend or the root names this composition.
 test('the page backend over a FROZEN view member also creates a page through the gate — only because the backend wraps the client before the SDK sees it', async () => {
   const { server } = await pageService();

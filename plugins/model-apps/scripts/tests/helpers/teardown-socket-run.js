@@ -18,11 +18,11 @@
 //             none is allowed.
 // ONE normalisation, the same for every run, in NAMED fields only, and nothing else is changed:
 //   - in stdout, stderr and the files (names and contents) of workspace, temp and home: the run's own folder (each run has its
-//     own) is `<run>`, and the name of a temp workspace (lib/temp-workspace.js, `teardown-17468-AbC123`) is `<pid>-<random>`
+//     own) is `<run>`, and the name of a temp workspace (host/temp-workspace.js, `teardown-17468-AbC123`) is `<pid>-<random>`
 //     (its six characters chosen by the platform, not by the process's seeded streams); and a workspace a scenario's killed process
 //     left (its pid written to the transcript as `leftover`), named in a sweep's warning as `teardown-<pid>-<random> (pid <pid>)`,
 //     is `<leftover>-<random>` and `(pid <leftover>)`: each run's child makes its own, so its pid is each run's own;
-//   - in the files of workspace and temp: a `"pid":` field (a killed run's lease lock, lib/app-operation-lease.js, e.g.
+//   - in the files of workspace and temp: a `"pid":` field (a killed run's lease lock, host/app-operation-lease.js, e.g.
 //     `{"v":1,"pid":17468,"at":1735689600000,"host":"oracle-host","platform":"win32","rnd":"…"}`, its tombstone's `teardowns`
 //     entry, a temp workspace's owner file) is `"pid":<pid>`, and the Linux-only `"ns"` and `"start"` fields of such a stamp are
 //     dropped;
@@ -79,7 +79,7 @@ function normalised(run, pid, seen, leftovers = []) {
   const local = (text) => left.reduce((t, [name, said]) => t.replace(name, '<leftover>-<random>').replace(said, '(pid <leftover>)'),
     forms.reduce((t, form) => t.split(form).join('<run>'), text).replace(tempName, '<pid>-<random>'));
   const field = new RegExp(`("pid":\\s*)${pid}(?![0-9])`, 'g');
-  // A Linux owner stamp (lib/process-owner.js ownerStamp) also carries the process's pid namespace and its boot id and start ticks
+  // A Linux owner stamp (host/process-owner.js ownerStamp) also carries the process's pid namespace and its boot id and start ticks
   // after `platform` — `"platform":"linux","ns":"pid:[4026531836]","start":"<boot id>:25548"` — which are each run's own child's,
   // as its pid is. They are dropped, with their comma, so a stamp reads as it does on every other system.
   const owner = (text) => text.replace(field, '$1<pid>')

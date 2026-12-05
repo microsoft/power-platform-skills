@@ -13,10 +13,10 @@ const { createWriteRoot } = require('../../../engine/gates/write-root.js');
 const { createMemoryHost } = require('../../../engine/tests/helpers/memory-host.js');
 const { offerBinding } = require('../../../engine/tests/helpers/offer-binding.js');
 const { makeTempDir } = require('./temp-dirs.js');
-const { openManagedContext } = require('../../lib/managed-bindings.js');
-const { runManagedFeature } = require('../../lib/managed-feature-contract.js');
-const { createPublicationBarrier } = require('../../lib/publication-barrier.js');
-const { environmentFingerprint } = require('../../lib/page-ownership-records.js');
+const { openManagedContext } = require('../../host/managed-bindings.js');
+const { runManagedFeature } = require('../../host/managed-feature-contract.js');
+const { createPublicationBarrier } = require('../../host/publication-barrier.js');
+const { environmentFingerprint } = require('../../host/page-ownership-records.js');
 const D = require('./gate-pairs-dispatch.js');
 const S = require('./request-scope-scenarios.js');
 

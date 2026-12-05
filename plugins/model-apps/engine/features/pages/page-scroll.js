@@ -42,7 +42,7 @@
 // (Fluent) does inside itself — its `className`/`style` are read, as Fluent v9 applies them to the component's root slot, but its children are
 // content that never provides the scroll context.
 //
-// It reads the page with the TypeScript parser the plugin vendors (lib/typescript-compiler.js), not with the source-literals lexer: it needs
+// It reads the page with the TypeScript parser the plugin vendors (host/typescript-compiler.js), not with the source-literals lexer: it needs
 // the JSX tree and has to follow one component into another (`GeneratedComponent → PageErrorBoundary → PageBody`), which a lexer cannot.
 // Loading the parser costs ~0.2 s, once per command, and only for a file that has a default export.
 

@@ -17,8 +17,8 @@ drivers.selectLeasePort = (...args) => (onSelect && onSelect(...args)) || realSe
 const { createTerminalAuthority, TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const { createProtectedHookup } = require('../host/build-protected-hookup.js');
 const { engineBuildParts } = require('../host/engine-build-parts.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { openManagedContext } = require('../lib/managed-bindings.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { openManagedContext } = require('../host/managed-bindings.js');
 const { checkedRunOf } = require('../lib/managed-checked-run.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { evidencedBuildRoot } = require('./helpers/write-root-probe.js');
@@ -50,16 +50,16 @@ function productionModules() {
 test('today\'s route makes its protected hookup in one place, and only the engine host\'s make loads the root\'s composition parts, which the build command cannot reach without the engine edge', () => {
   assert.deepEqual(checkBuildRouteEdges().failures, [], 'the engine edge is the one selection site and the engine host\'s make');
   const modules = productionModules();
-  // The Node host's supplier of the writer's configuration default (lib/sdk-build.js nodeWriterDefaults.configuration) is the
+  // The Node host's supplier of the writer's configuration default (host/sdk-build.js nodeWriterDefaults.configuration) is the
   // library's maker handed in, forwarded as written here: it is what the build asks through, not a second ask, so its one
   // forwarding line is not counted (a second call anywhere in that file still is).
   const SUPPLIER = "protectedConfigurationFor: (...args) => require('./managed-create-context.js').protectedConfigurationFor(";
-  const asked = (file, text) => (file === 'scripts/lib/sdk-build.js' ? text.split(SUPPLIER).join('') : text);
+  const asked = (file, text) => (file === 'scripts/host/sdk-build.js' ? text.split(SUPPLIER).join('') : text);
   const calls = modules.map(([file, text]) => [file, asked(file, text)]).filter(([, text]) => /protectedConfigurationFor\(/.test(text)).map(([file, text]) => [file, text.match(/protectedConfigurationFor\(/g).length]);
-  // The build writer is lib/sdk-build.js and the parts it was cut into (lib/build-writer/, and engine/build/writer/ for the parts
+  // The build writer is host/sdk-build.js and the parts it was cut into (host/build-writer/, and engine/build/writer/ for the parts
   // moved on into the engine): across all of it, the hookup is asked for
   // once, by the run's feature state.
-  const writer = calls.filter(([file]) => file === 'scripts/lib/sdk-build.js' || file.startsWith('scripts/lib/build-writer/') || file.startsWith('engine/build/writer/'));
+  const writer = calls.filter(([file]) => file === 'scripts/host/sdk-build.js' || file.startsWith('scripts/host/build-writer/') || file.startsWith('engine/build/writer/'));
   assert.deepEqual(writer, [['engine/build/writer/run-feature-state.js', 1]], 'the build asks for its hookup once');
   // The parts reach only through `require('./engine-build-parts.js')`, which only the engine host's `make` writes; with the build
   // command's one selection edge cut, nothing on today's route reaches that module, so a member the parts add reaches no build that
@@ -74,7 +74,7 @@ test('today\'s route makes its protected hookup in one place, and only the engin
   // The root's own modules name the hookup maker only as the terminal part's member, which reaches no route (above).
   const root = ['scripts/host/build-root.js', 'scripts/host/build-protected-hookup.js', 'engine/build/apply-root.js', 'engine/build/apply-protected-hookup.js'];
   for (const [file] of calls) {
-    assert.ok(['engine/build/writer/run-feature-state.js', 'scripts/lib/managed-create-context.js', 'scripts/host/engine-build-parts.js', ...root].includes(file), `${file} asks for a protected hookup`);
+    assert.ok(['engine/build/writer/run-feature-state.js', 'scripts/host/managed-create-context.js', 'scripts/host/engine-build-parts.js', ...root].includes(file), `${file} asks for a protected hookup`);
   }
 });
 
@@ -101,7 +101,7 @@ test('a lease\'s terminal port fixes protected or missing once, when it is made:
 const ENV = 'https://contoso.crm.dynamics.com';
 const ROOT_SOURCES = Object.freeze({ dataverse: Object.freeze({ audience: 'dataverse', getToken: () => 'token' }) });
 
-// A real store (lib/managed-bindings.js), a real build write root's run made with the managed create kit, and the real terminal
+// A real store (host/managed-bindings.js), a real build write root's run made with the managed create kit, and the real terminal
 // maker counted: `made` lists each call's arguments, `answer` may replace what the maker answers.
 function cellWorld({ managed = true, kit = true, answer = null, run = null, ...rest } = {}) {
   const configuration = Object.hasOwn(rest, 'configuration') ? rest.configuration : CONFIGURATION;
@@ -292,7 +292,7 @@ test('the root binds a protected build\'s accepted store to its run at the latch
 });
 test('a lease\'s port is handed the deployment bindings as the two lookups the configuration code reads: each list of entries rebuilt into a Map, none kept as none, and a malformed list refused not-composed with no port made', () => {
   const { engineInput } = require('../../engine/build/host-select.js');
-  const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
+  const { readDeploymentBindings } = require('../host/configuration-artifacts.js');
   const carrierOf = (configurationBindings) => engineInput({
     env: ENV, spec: {}, workspaceDir: makeTempDir('root-hookup-bindings-'), authoringLanguageCode: 1033, throttle: null, seal: () => {}, bootstrap: {},
     opts: { apply: true, configurationBindings }, gates: { workflow: () => false, managed: () => true },

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 // Bulk data repair of existing rows: plan (GET-only), apply an approved plan, resume its notAttempted rows, revert.
-// lib/data-fix-runner.js holds the rules; this is the command line around it. Business values — before/after, row names,
+// host/data-fix-runner.js holds the rules; this is the command line around it. Business values — before/after, row names,
 // the filter text — go only to the private files under <app-dir>/.data-fix/<planId>/; stdout carries counts, codes,
 // digests and paths. This plugin sends no telemetry from this command.
 //
@@ -18,7 +18,7 @@ const { createAzHttpClient } = require('./lib/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { findingOf } = require('../engine/support/readonly-operations.js');
-const runner = require('./lib/data-fix-runner.js');
+const runner = require('./host/data-fix-runner.js');
 // The engine's host is loaded when a verb runs, not for --help or a refused flag (the entry scripts' lazy-loading rule).
 const { lazyFunctions } = require('../engine/support/lazy-functions.js');
 const { runDataFixOnEngine, dataFixInput } = lazyFunctions(() => require('./host/data-fix-run.js'));

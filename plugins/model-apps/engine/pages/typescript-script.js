@@ -1,7 +1,7 @@
 'use strict';
 // The TypeScript compiler from the text of its script, for a host that hands the compiler in as text. The plugin ships `typescript@5.8.3`'s `lib/typescript.js`
 // minified as a plain SCRIPT (scripts/vendor/typescript/): evaluated, its top-level `var ts` is the namespace. Unpacking and checking that file needs a file
-// system, brotli and a hash, which are the host's (scripts/lib/typescript-compiler.js does it in Node); what is left — turning the checked text into the namespace and
+// system, brotli and a hash, which are the host's (scripts/host/typescript-compiler.js does it in Node); what is left — turning the checked text into the namespace and
 // refusing anything that is not TypeScript of the expected version — is this, and it needs nothing but the language.
 //
 // The text is evaluated as the body of a function, so `var ts` is that function's local and is returned, and nothing is left on the global object. A host that

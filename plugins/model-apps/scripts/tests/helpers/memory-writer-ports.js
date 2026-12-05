@@ -1,5 +1,5 @@
 'use strict';
-// The WriterPorts (engine/ports/writer.js) over memory: the same shape as the Node composition (scripts/lib/sdk-build.js nodeWriterPorts),
+// The WriterPorts (engine/ports/writer.js) over memory: the same shape as the Node composition (scripts/host/sdk-build.js nodeWriterPorts),
 // with the workspace records kept by the engine's own store factories (engine/state, engine/features/views) over an in-memory `files` and
 // `locks` (memory-state-ports.js), the locks of an in-memory `leases` port (engine/tests/helpers/memory-leases.js), and the diagnostics
 // collected rather than printed. One call is one host: its stores and its leases are made once, so a capability one part takes is
@@ -11,7 +11,7 @@
 //     `pageViews` is the memory page readers' fixture (memory-page-views.js: the engine's readers over `ts`, a TypeScript namespace, or
 //     none: no parser to give); `scratch` the memory scratch fixture (memory-transport-ports.js); `continuations`, `bindings` and `refusals` the three
 //     host stores' fixtures (memory-writer-host-stores.js). `makerSdk` is the module `makerSdk.load()` answers — a test's double of
-//     lib/maker-sdk.js — and `makerSdkLoads()` how many times it was asked for; with none handed in, load() throws, naming the option.
+//     host/maker-sdk.js — and `makerSdkLoads()` how many times it was asked for; with none handed in, load() throws, naming the option.
 //     `settlements` is the composition's managed settlements (engine/build/run-settlements.js: managedContract, formSettlement,
 //     workflowSettlement, made()), made from these ports as a run host without the Node library bindings makes them: one contract
 //     and one workflow effect context per composition, made at the first call of a member. Handed to a build only as a test hands it.

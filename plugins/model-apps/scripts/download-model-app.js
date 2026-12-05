@@ -27,20 +27,20 @@
 // no binding store, so the downloaded folder holds no bindings: a rebuild from it finds each form by name and needs adopt:form:<key>
 // (each dashboard: adopt:dashboard:<key>; each business rule: adopt:rule:<table>/<name>; each flow: adopt:bpf:<table>/<name>).
 // A declared form's handler library the spec does not declare is downloaded with the form, as an `external` web resource, when it is
-// this publisher's own unmanaged script (lib/declared-form-io.js libraryEntry; `managedForms.libraries`).
+// this publisher's own unmanaged script (host/declared-form-io.js libraryEntry; `managedForms.libraries`).
 // A persona a declared flow's securityRoles name that the downloaded spec lacks is read from its role and written into personas[] only
-// when a rebuild provably leaves that role exactly as it is (lib/persona-restore.js; `managedBpfs.personas`).
+// when a rebuild provably leaves that role exactly as it is (engine/features/app/persona-restore.js; `managedBpfs.personas`).
 // A declared view (views[].reconcile "declared") a stable build (createIdentity "stable-v1") created, settled and still proves is
 // written into views[] as a declaration inverted from the row, pinned to its id, only when it compiles back to the row exactly and
-// the build's planner answers noChange for it (lib/declared-view-io.js; `managedViews`), and is then no longer named as left out;
+// the build's planner answers noChange for it (host/declared-view-io.js; `managedViews`), and is then no longer named as left out;
 // any other is named in `managedViews.omitted` and stays in the not-round-tripped report.
 // A declared chart a stable build created is restored the same way into charts[], without an id (a chart declaration has none: the
 // store's key selects the row), only when verify's content checks pass on its published row and the planner answers noChange
-// (lib/declared-chart-io.js; `managedCharts`); any other is named in `managedCharts.omitted`.
+// (host/declared-chart-io.js; `managedCharts`); any other is named in `managedCharts.omitted`.
 // A declared form or flow that is proved but left out only for what the download cannot bring (the script library a form handler
 // calls, the persona a flow's securityRoles name) is written ready to paste, with what it still needs, to
 // a NEW file `<out>/.maker-workspace/managed-fragments-<UTC time>-<random>.json` (`managedFragments.file` in the result;
-// lib/managed-fragments.js). It is created exclusively, so it never replaces, moves or removes a file, and with nothing to write
+// host/managed-fragments.js). It is created exclusively, so it never replaces, moves or removes a file, and with nothing to write
 // nothing is written. So that a failure to write it leaves the folder as it was, the download (every CLI download) writes the
 // page tree to a staging folder inside <out> and publishes it only after the restore, the validation and the fragments file have succeeded.
 // Off by default, so a download without them makes the reads it always made.
@@ -66,7 +66,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { assertSafeOutputDir, assertPlainFileTarget } = require('./lib/safe-fs.js');
+const { assertSafeOutputDir, assertPlainFileTarget } = require('./host/safe-fs.js');
 const { generatedFolders } = require('./host/node/page-tree-swap.js');
 const { parseArgs, validateFlags, emitResult, preflightAuth, readLanguageCodeFlag } = require('./lib/dataverse-auth.js');
 const { nodeTransport } = require('./host/node-transport.js');

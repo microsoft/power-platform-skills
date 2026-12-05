@@ -38,12 +38,12 @@ const fn = () => () => {};
 const MODULES = {
   'configuration-value-entrance': {
     make: createConfigurationValueEntrance,
-    made: () => ({ bindings: require('../lib/configuration-create-bindings.js') }),
+    made: () => ({ bindings: require('../host/configuration-create-bindings.js') }),
     onUse: [],
   },
   'configuration-create-writer': {
     make: createConfigurationCreateWriter,
-    made: () => ({ plan: require('../lib/configuration-create-plan.js'), bindings: require('../lib/configuration-create-bindings.js'), state: require('../lib/configuration-create-state.js'), withConfigurationWriteView: fn() }),
+    made: () => ({ plan: require('../host/configuration-create-plan.js'), bindings: require('../host/configuration-create-bindings.js'), state: require('../host/configuration-create-state.js'), withConfigurationWriteView: fn() }),
     onUse: ['wait'],
     // The create bridge has a module of its own with no requires; the old path re-exports it beside the writer.
     alongside: ['attachConfigurationCreateBridge', 'configurationCreateBridgeOf'],
@@ -57,30 +57,33 @@ const MODULES = {
   },
   'configuration-build': {
     make: createConfigurationBuild,
-    made: () => ({ artifacts: require('../lib/configuration-artifacts.js'), BuildHalt: require('../host/entity-provision.js').BuildHalt, RETRY: require('../host/retry-policy.js').RETRY }),
+    made: () => ({ artifacts: require('../host/configuration-artifacts.js'), BuildHalt: require('../host/entity-provision.js').BuildHalt, RETRY: require('../host/retry-policy.js').RETRY }),
     onUse: ['createWriter', 'createState', 'createPlan', 'bodyCreates', 'createRecovery', 'parseUrl'],
   },
   'configuration-protected': {
     make: createConfigurationProtected,
     made: () => ({
-      bindings: require('../lib/configuration-create-bindings.js'), entrance: require('../lib/configuration-value-entrance.js'), artifacts: require('../lib/configuration-artifacts.js'),
+      bindings: require('../host/configuration-create-bindings.js'), entrance: require('../host/configuration-value-entrance.js'), artifacts: require('../host/configuration-artifacts.js'),
       defaultApprovalToken: fn(), attemptProvenUnsent: fn(), withConfigurationWriteView: fn(),
       setThroughPort: fn(), portSetRefusal: fn(), sealOperationSeam: fn(), leaseBindingsOf: fn(), sealLeasePorts: fn(), portValuePair: fn(), portCheckedAnswer: fn(),
       // A value, read once when the module is made: refused last, with the rest, when absent.
-      pendingCode: require('../lib/managed-bindings.js').CODES.pending,
+      pendingCode: require('../host/managed-bindings.js').CODES.pending,
     }),
     onUse: ['wait', 'copyMemory'],
   },
   'declared-configuration-io': {
     make: createDeclaredConfigurationIo,
     made: () => ({
-      readManagedFormFile: fn(), bindings: require('../lib/configuration-create-bindings.js'), protectedConfiguration: require('../lib/configuration-protected.js'),
+      readManagedFormFile: fn(), bindings: require('../host/configuration-create-bindings.js'), protectedConfiguration: require('../host/configuration-protected.js'),
       omission: fn(), compareVersions: fn(), isPluginVersion: fn(), namedByPages: fn(), connectionInventory: fn(), pagesStatingBindings: fn(),
     }),
     onUse: [],
   },
 };
 const madeOver = (name) => MODULES[name].make(untouchable(MODULES[name].onUse, MODULES[name].made()));
+
+// Each module's old path; one since moved from scripts/lib to scripts/host is read there.
+const oldPath = (name) => { try { return require.resolve(`../lib/${name}.js`); } catch { return require.resolve(`../host/${name}.js`); } };
 
 test('each module takes the members it held from loading when it is made, and is refused, by name, without one', () => {
   for (const [name, { make, made, alongside = [] }] of Object.entries(MODULES)) {
@@ -93,7 +96,7 @@ test('each module takes the members it held from loading when it is made, and is
     }
     const instance = madeOver(name);
     assert.ok(Object.isFrozen(instance), `${name} answers a frozen surface`);
-    assert.deepEqual(Object.keys(require(`../lib/${name}.js`)).filter((key) => !alongside.includes(key)), Object.keys(instance), `${name}: the old path exports it name for name`);
+    assert.deepEqual(Object.keys(require(oldPath(name))).filter((key) => !alongside.includes(key)), Object.keys(instance), `${name}: the old path exports it name for name`);
   }
 });
 
@@ -147,7 +150,7 @@ test('protected configuration\'s port takes one argument: a second one is ignore
   const leases = [];
   const host = { ...MODULES['configuration-protected'].made(), wait: fn(), copyMemory: fn(), leaseBindingsOf: (given) => { leases.push(given); return given; } };
   const forged = { configurationPort: { claimValue: fn(), valueWrite: fn() }, managedPort: { set: fn() } };
-  for (const surface of [createConfigurationProtected(host), require('../lib/configuration-protected.js')]) {
+  for (const surface of [createConfigurationProtected(host), require('../host/configuration-protected.js')]) {
     const port = surface.protectedConfigurationPort;
     assert.equal(port.length, 1);
     assert.equal(typeof port({}, 'not bindings'), 'object', 'a second argument that is no lease is not refused: it is not read');
@@ -158,7 +161,7 @@ test('protected configuration\'s port takes one argument: a second one is ignore
 });
 
 test('an entry called with no options fails as it always did once its members are taken', async () => {
-  const lib = require('../lib/configuration-protected.js');
+  const lib = require('../host/configuration-protected.js');
   const textOf = async (call) => { try { await call(); } catch (e) { return `${e.name}: ${e.message}`; } return 'no error'; };
   assert.equal(await textOf(() => lib.preflightProtectedConfiguration()), 'TypeError: Cannot destructure property \'spec\' of \'undefined\' as it is undefined.');
   assert.equal(await textOf(() => lib.protectedConfigurationPort()), 'TypeError: Cannot destructure property \'spec\' of \'undefined\' as it is undefined.');

@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=unit kind=golden
-// The DEFAULT path of lib/temp-workspace.js — what every production caller reaches: no options, `{ mkdtempSync }` (undefined in production) or
+// The DEFAULT path of host/temp-workspace.js — what every production caller reaches: no options, `{ mkdtempSync }` (undefined in production) or
 // `{ lent: true }` — pinned as the module behaved before strict allocation was added to it. Strict allocation and its sweep of what a strict maker leaves
 // are opt-in and reached by no production caller; this test is what shows that adding them changed nothing a caller of the default path can observe.
 //
@@ -24,11 +24,11 @@ const path = require('node:path');
 const Module = require('node:module');
 const { assertGolden, GOLDEN_DIR, UPDATE } = require('./helpers/golden.js');
 
-const LIB = path.join(__dirname, '..', 'lib', 'temp-workspace.js');
+const LIB = path.join(__dirname, '..', 'host', 'temp-workspace.js');
 // The last commit whose temp-workspace.js had no strict allocation.
 const BASE = '3f81a92aff12072e25bb670f2ffc2cfc3f142e25';
 const GOLDEN = 'temp-workspace-default-path.json';
-const { PARENT_NAME } = require('../lib/temp-workspace.js');
+const { PARENT_NAME } = require('../host/temp-workspace.js');
 const PID = 4242;
 const DEAD = 999;
 const OWNER = { pid: PID, hostname: () => 'host-a', platform: 'win32', now: () => 1700000000000, probe: (pid) => (pid === PID ? 'alive' : 'gone') };
@@ -45,7 +45,7 @@ function instance(text) {
 
 function baseText() {
   try {
-    return execFileSync('git', ['cat-file', 'blob', `${BASE}:plugins/model-apps/scripts/lib/temp-workspace.js`], { cwd: __dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    return execFileSync('git', ['cat-file', 'blob', `${BASE}:plugins/model-apps/scripts/host/temp-workspace.js`], { cwd: __dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   } catch {
     return null;
   }

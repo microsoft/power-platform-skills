@@ -24,7 +24,7 @@
 //
 // The managed feature contract is HANDED IN (viewPublicationRecovery({ contract })), never required: the confirmation runs on the
 // contract instance of the run that hands it. The Node route hands in the one process-wide instance
-// (scripts/lib/view-publication-recovery.js). Its `confirmUncertainPublication` is read once, as the factory is called.
+// (scripts/host/view-publication-recovery.js). Its `confirmUncertainPublication` is read once, as the factory is called.
 
 const { takePorts } = require('../support/required-ports.js');
 const { blockedPublication } = require('./binding-facts.js');

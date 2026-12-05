@@ -1,6 +1,6 @@
 'use strict';
 // Publication of managed forms and dashboards: the holds, quarantines and publication debt of the managed settlement
-// (lib/managed-feature-contract.js, lib/managed-bindings.js) on the run's publication barrier (lib/publication-barrier.js),
+// (host/managed-feature-contract.js, host/managed-bindings.js) on the run's publication barrier (host/publication-barrier.js),
 // through the plugin's real HTTP client and the barrier's real transport gate, counting the PublishXml requests that
 // reach the wire. A table publish ships everything saved on the table, and a dashboard publish everything saved on the
 // dashboard, so a scope whose managed change is not proved must not be published by anyone in the run — a sibling's
@@ -11,14 +11,14 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createManagedWire, sdkOver } = require('./helpers/managed-wire.js');
-const { openManagedContext, openManagedBindings, CODES, COMPLETION_BASE_BYTES, publicationRiskApproval, publicationRemedy } = require('../lib/managed-bindings.js');
-const { runManagedFeature, publishManagedScope, confirmUncertainPublication, createAttemptSendObserver, notStartedAnswer, existingRowDispatches, rowsCreatedByAttempt, withWorkflowEffect, editSwitchRequired, WORKFLOW_EFFECT_FULFILLED, PUBLICATION_UNCONFIRMED, PUBLICATION_UNVERIFIED, CREATION_RECORD_UNSETTLED, LAYER_READER_MISSING, PUBLICATION_SETTLE_DELAYS_MS } = require('../lib/managed-feature-contract.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { openManagedContext, openManagedBindings, CODES, COMPLETION_BASE_BYTES, publicationRiskApproval, publicationRemedy } = require('../host/managed-bindings.js');
+const { runManagedFeature, publishManagedScope, confirmUncertainPublication, createAttemptSendObserver, notStartedAnswer, existingRowDispatches, rowsCreatedByAttempt, withWorkflowEffect, editSwitchRequired, WORKFLOW_EFFECT_FULFILLED, PUBLICATION_UNCONFIRMED, PUBLICATION_UNVERIFIED, CREATION_RECORD_UNSETTLED, LAYER_READER_MISSING, PUBLICATION_SETTLE_DELAYS_MS } = require('../host/managed-feature-contract.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { readSystemFormPublication, readSystemFormLayers, readSystemFormRootPresence, systemFormLayerSha256, systemFormRootLayerSha256 } = require('../../engine/managed/systemform-published.js');
 const { publishTablesXml } = require('../../engine/managed/table-publish.js');
-const { createWorkflowEffectGate, requestBodySha256 } = require('../lib/workflow-effect-context.js');
+const { createWorkflowEffectGate, requestBodySha256 } = require('../host/workflow-effect-context.js');
 const { postPublishXml } = require('../../engine/codec/publish-xml.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
@@ -484,8 +484,8 @@ test('a table publish the customization lock refused names the lock in its stop;
     const s = await setup();
     committedForm(s, { id: MAIN, key: 'account/main', publishedXml: '<form v="1"/>', savedXml: '<form v="2"/>' });
     s.wire.script((e) => /PublishXml/.test(e.path), answer);
-    // The build's own table publisher (lib/managed-scope-publisher.js), which is what sent the live publish.
-    const publisher = require('../lib/managed-scope-publisher.js').createManagedTablePublisher({ store: s.store, barrier: s.barrier, client: s.sdk.dataverse, halt });
+    // The build's own table publisher (host/managed-scope-publisher.js), which is what sent the live publish.
+    const publisher = require('../host/managed-scope-publisher.js').createManagedTablePublisher({ store: s.store, barrier: s.barrier, client: s.sdk.dataverse, halt });
     s.barrier.route('account', 'test');
     const halted = await publisher.flush(['account']).then(() => null, (e) => e);
     const stop = require('../host/retry-policy.js').causeChain(halted).filter((e) => e.code === 'managed-publication-unconfirmed').pop();
@@ -514,7 +514,7 @@ test('a managed publish over a solution-bound SDK keeps its permit through each 
     if (kind === 'client') out = await publishForms(s.sdk, s.store, s.barrier, [MAIN_G]);
     if (kind === 'dashboard') out = await publishDashboard(s.sdk, s.store, s.barrier, 'dashboard', 'service', DASH2);
     if (kind === 'table publisher') {
-      const publisher = require('../lib/managed-scope-publisher.js').createManagedTablePublisher({ store: s.store, barrier: s.barrier, client: s.sdk.dataverse, halt });
+      const publisher = require('../host/managed-scope-publisher.js').createManagedTablePublisher({ store: s.store, barrier: s.barrier, client: s.sdk.dataverse, halt });
       s.barrier.route('account', 'test');
       await publisher.flush(['account']);
       out = s.store.readGroup('form', 'account/main').committed.publication.state;
@@ -2316,7 +2316,7 @@ test('declaration: a replacement declaration the store refuses keeps the prepare
 });
 
 // A carried publish: the build saved something unmanaged on a table and publishes it through the barrier
-// (lib/managed-scope-publisher.js routes it here with `carry: true`). The table's managed groups owe nothing, yet the
+// (host/managed-scope-publisher.js routes it here with `carry: true`). The table's managed groups owe nothing, yet the
 // one request ships their saved layers too, so it is journaled on them, with the layers read just before it leaves.
 const carryTable = (sdk, store, barrier) => publishManagedScope({
   store, barrier, scope: ACCOUNT, groups: [], client: sdk.dataverse, path: 'table account', carry: true,
@@ -3278,7 +3278,7 @@ for (const family of ['rule', 'bpf']) {
 }
 
 test('the engine route\'s table publisher names a table failed only after the dispatch mark is recorded: a mark that fails sends nothing and names none', async () => {
-  const { createManagedTablePublisher } = require('../lib/managed-scope-publisher.js');
+  const { createManagedTablePublisher } = require('../host/managed-scope-publisher.js');
   const s = await setup();
   await runManagedFeature({ ...ports(s.wire, s.sdk, { key: 'account/main', id: MAIN, formxml: '<form v="1"/>' }), store: s.store, barrier: s.barrier });
   const provision = Object.freeze({});
@@ -3295,11 +3295,11 @@ test('the engine route\'s table publisher names a table failed only after the di
   assert.deepEqual(told, [{ published: [], withheld: [], failed: [] }]);
   assert.equal(s.wire.publishes('account').length, 0, 'nothing was sent');
 });
-// The next run's one read-only pass over a view's table publish an earlier run lost (lib/view-publication-recovery.js), over the
+// The next run's one read-only pass over a view's table publish an earlier run lost (host/view-publication-recovery.js), over the
 // real store, barrier, layer readers and table publisher. Proof needs every group of the dispatch to show what it shipped and one
 // layer the publish changed; whatever stays uncertain is said unproved with that dispatch's own approval and nothing else.
-const { visit: visitLostViewPublish } = require('../lib/view-publication-recovery.js');
-const { createManagedTablePublisher } = require('../lib/managed-scope-publisher.js');
+const { visit: visitLostViewPublish } = require('../host/view-publication-recovery.js');
+const { createManagedTablePublisher } = require('../host/managed-scope-publisher.js');
 const LOST_VIEWS = [['account/active', '41414141-4141-4414-8414-414141414141'], ['account/open', '42424242-4242-4424-8424-424242424242'], ['contact/active', '43434343-4343-4434-8434-434343434343']];
 const lostViewRow = (id, v, table = 'account') => ({ savedqueryid: id, name: id.slice(0, 2), description: null, returnedtypecode: table, fetchxml: `<fetch v="${v}"/>`, layoutxml: '<grid/>' });
 // A view saved changed and committed owing its table's publish, as the views phase leaves it before that publish.

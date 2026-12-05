@@ -1,13 +1,13 @@
 'use strict';
 // Declared business process flows (businessProcessFlows[].reconcile: "declared") wired into the build: the spec gate, the
-// business-process-flows phase's dispatch to the managed flow helper (lib/bpf-settlement.js settleDeclaredBpf), the halt it is
+// business-process-flows phase's dispatch to the managed flow helper (host/bpf-settlement.js settleDeclaredBpf), the halt it is
 // given, the workflow effect gate the build binds to its store (lib/deferred-workflow-gate.js), the backing table it hands to the
 // role grants, and a stored attempt whose declaration left the spec. Everything runs through the real engine
-// (lib/sdk-build.js runSdkBuild), the real vendored SDK and the plugin's real client over an in-memory workflow table
+// (host/sdk-build.js runSdkBuild), the real vendored SDK and the plugin's real client over an in-memory workflow table
 // (helpers/workflow-wire.js) that enforces If-Match, with the CLI's transport shape: the publication barrier with the send
 // observer inside it, and the gate on the client.
 // The round trip is here too: the typed approval (build-model-app.js authorizationKeys), verify's check of a bound flow
-// (lib/verify-spec.js over verify-model-app.js readerFor) and the explicit managed download's restore (download-model-app.js main), each
+// (host/verify-spec.js over verify-model-app.js readerFor) and the explicit managed download's restore (download-model-app.js main), each
 // over the same wire, and the whole CLI assembly (build-model-app.js buildModelApp) from the printed approval to the download.
 // The build path is behind engine/contract/declared-features.js; each test sets it explicitly and restores it.
 
@@ -15,13 +15,13 @@ const test = require('node:test');
 // First: the managed download's seam must be in place before anything loads the engine's operations (helpers/managed-download.js).
 const { managedDownload } = require('./helpers/managed-download.js');
 const assert = require('node:assert/strict');
-const { runSdkBuild, personaRoleSpecFor } = require('../lib/sdk-build.js');
+const { runSdkBuild, personaRoleSpecFor } = require('../host/sdk-build.js');
 const { validateAppSpec, BPF_ROLE_ACCESS } = require('../host/app-spec.js');
 const { JOB_NAME } = require('../../engine/features/app/persona-restore.js');
 const { withRoles, CHILD_BU, ORG_OWNED } = require('./helpers/role-wire.js');
-const { openManagedBindings, attemptProvenUnsent } = require('../lib/managed-bindings.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
+const { openManagedBindings, attemptProvenUnsent } = require('../host/managed-bindings.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { createAttemptSendObserver } = require('../host/managed-feature-contract.js');
 const { createDeferredWorkflowGate } = require('../lib/deferred-workflow-gate.js');
 const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
 const { RETRY } = require('../host/retry-policy.js');
@@ -31,13 +31,13 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { configureWithViews } = require('./helpers/sdk-views.js');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
 const { buildModelApp, authorizationKeys } = require('./helpers/build-host-for-test.js');
 const { readerFor, isolatedReaderFor } = require('../verify-model-app.js');
-const { verifySpec } = require('../lib/verify-spec.js');
-const { readVerifyManifest } = require('../lib/declared-form-io.js');
-const { storeFileName } = require('../lib/managed-bindings.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+const { verifySpec } = require('../host/verify-spec.js');
+const { readVerifyManifest } = require('../host/declared-form-io.js');
+const { storeFileName } = require('../host/managed-bindings.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
 
 const SOLUTION = 'BP';
 const APP = 'new_bpapp';
@@ -375,7 +375,7 @@ test('a stored flow change still waiting to be proved after its declaration left
 
 test('a settled flow whose stored backing table the settlement does not answer has it read by id, and one that cannot be read stops the run unmapped', async () => {
   await withBpf(true, async () => {
-    const settlement = require('../lib/bpf-settlement.js');
+    const settlement = require('../host/bpf-settlement.js');
     const real = settlement.settleDeclaredBpf;
     settlement.settleDeclaredBpf = async (args) => ({ ...(await real(args)), uniqueName: null });
     try {
@@ -1136,7 +1136,7 @@ for (const [what, plant, refusal] of [
 
 
 test('the fragments file is made by an exclusive create under a new name: a name that is taken, even at the last moment, is left as it is and another is used', () => {
-  const { settleFragments } = require('../lib/managed-fragments.js');
+  const { settleFragments } = require('../host/managed-fragments.js');
   const ITEMS = [{ family: 'bpf', key: GROUP }];
   const at = new Date('2026-11-03T17:14:12.667Z');
   const nameOf = (suffix) => `managed-fragments-20261103T171412Z-${suffix}.json`;
@@ -1268,7 +1268,7 @@ test('the fragments file is made by an exclusive create under a new name: a name
 });
 
 test('the fragments file is written in the folder that was checked: a parent junction retargeted after the check, to a folder whose .maker-workspace is a junction elsewhere, does not move the write there', () => {
-  const { settleFragments } = require('../lib/managed-fragments.js');
+  const { settleFragments } = require('../host/managed-fragments.js');
   const linkType = process.platform === 'win32' ? 'junction' : 'dir';
   const name = 'managed-fragments-20261103T182124Z-aaaaaa.json';
   const checked = makeTempDir('declared-bpf-');

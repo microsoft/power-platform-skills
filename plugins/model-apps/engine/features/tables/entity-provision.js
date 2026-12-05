@@ -1794,7 +1794,7 @@ async function findExistingTable(provision, schemaName, { hasLocalizedLabels = f
   if (typeof (provision && provision.findTables) !== 'function') return null;
   // The fallback is a read of the whole table list, and its answer decides between "reuse" and "create": `findTables`
   // reads a 2xx that is no list of tables (a sign-in or proxy page, `{}`, `null`) as "no tables", so — the narrow read
-  // having been inconclusive too — a table that exists would be created again. lib/maker-sdk.js refuses such an answer
+  // having been inconclusive too — a table that exists would be created again. host/maker-sdk.js refuses such an answer
   // (TABLES_UNREADABLE), and that is as inconclusive as the narrow read was: the build stops here, before any create, as
   // it does for a localized table above; a plan reads it as `unknown`. Any other failure of the read is the read's own.
   let hits;

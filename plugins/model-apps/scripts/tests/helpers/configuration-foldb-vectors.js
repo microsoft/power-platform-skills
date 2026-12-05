@@ -1,6 +1,6 @@
 'use strict';
 
-// The protected configuration write modules (lib/configuration-protected.js, -value-entrance.js, -build.js, -create-writer.js,
+// The protected configuration write modules (host/configuration-protected.js, -value-entrance.js, -build.js, -create-writer.js,
 // -create-guard.js and declared-configuration-io.js) driven end to end against the REAL maker-SDK bundle, the strict in-memory org
 // (helpers/fake-config-org.js), the real send-once gate and a real binding store, as a build under `configurationIdentity:
 // "stable-v1"` makes them: each kind created, unchanged, updated, refused and adopted; a fault at each write in turn (an answer lost
@@ -18,11 +18,11 @@ const path = require('node:path');
 const V = require('./configuration-fold-vectors.js');
 const { createConfigOrg } = require('./fake-config-org.js');
 const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../../lib/maker-sdk.js');
-const { configurationSendOnce } = require('../../lib/configuration-transport.js');
-const { createDeferredManagedCreateGate } = require('../../lib/managed-create-transport.js');
-const { createManagedCreateContext } = require('../../lib/managed-create-context.js');
-const { openManagedBindings } = require('../../lib/managed-bindings.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../host/maker-sdk.js');
+const { configurationSendOnce } = require('../../host/configuration-transport.js');
+const { createDeferredManagedCreateGate } = require('../../host/managed-create-transport.js');
+const { createManagedCreateContext } = require('../../host/managed-create-context.js');
+const { openManagedBindings } = require('../../host/managed-bindings.js');
 const { appUniqueName } = require('../../../engine/contract/app-unique-name.js');
 
 const SOL = 'ContosoSol';
@@ -30,8 +30,12 @@ const APP = 'contoso_configured';
 // What the deployment settings bind under the protected route: none of it may reach a record, an error or a file.
 const SECRETS = ['v1.contoso.com', 'v2.contoso.com', 'conn-1', 'conn-2'];
 
-// The library modules are read through their old paths at each use, so a capture probe that replaces an export sees each read.
-const lib = (name) => require(`../../lib/${name}.js`);
+// The library modules are read through their old paths at each use, so a capture probe that replaces an export sees each read. A
+// module since moved from scripts/lib to scripts/host is read at its new path.
+const lib = (name) => {
+  const old = path.join(__dirname, '..', '..', 'lib', `${name}.js`);
+  return require(fs.existsSync(old) ? old : path.join(__dirname, '..', '..', 'host', `${name}.js`));
+};
 
 // The App Spec of a protected build: every protected kind, each with a field the deployment settings bind.
 const protectedSpec = (over = {}) => ({
@@ -374,7 +378,7 @@ async function recoveryCase(env, kind, at, resolution) {
   return { h, record, dirs: h.dirs, faulted: h.state.faulted && env.norm.text(h.state.faulted), writes: h.state.writes };
 }
 
-// A protected build, then the download's restore of its configuration from the binding store it wrote (lib/declared-configuration-io.js),
+// A protected build, then the download's restore of its configuration from the binding store it wrote (host/declared-configuration-io.js),
 // over a fresh SDK; once as built, once after a row changed outside the plugin, once with the store of another environment.
 async function restoreCase(env) {
   const h = await protectedHarness(env);

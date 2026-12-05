@@ -17,14 +17,14 @@ function pluginHost(name) { return require(path.join(__dirname, '..', '..', '..'
 const { migrateAppSpec, validateAppSpec, lookupColumnsFor, normalizePageSource, SDK_ROLE_MARKER, FORM_TYPE_CODE, formLayoutNames, subgridRelationshipName, choiceValueMap } = pluginHost('app-spec.js');
 const { lintAppSpec } = pluginEngine('contract/spec-lint.js');
 const { isDeclaredView, compileViewIntent } = pluginEngine('managed/view-reconcile.js');
-const { planFor, PHASES, appDef, viewDef, chartDef, compileFormIntent, formFieldLogicals, defaultViewColumns, enrichesDefaultViews, subgridLabel, personaRoleSpecFor, businessRuleDef, bpfDef, dashboardTileOpts, dashboardComponent } = pluginLib('sdk-build.js');
-const { compileRuleIntent, isDeclaredRule } = pluginLib('rule-settlement.js');
+const { planFor, PHASES, appDef, viewDef, chartDef, compileFormIntent, formFieldLogicals, defaultViewColumns, enrichesDefaultViews, subgridLabel, personaRoleSpecFor, businessRuleDef, bpfDef, dashboardTileOpts, dashboardComponent } = pluginHost('sdk-build.js');
+const { compileRuleIntent, isDeclaredRule } = pluginHost('rule-settlement.js');
 const { subgridSectionIntent, isNonFieldControl } = pluginEngine('features/forms/artifact-intent.js');
 const { SUBGRID_CLASS_ID, splitSubgrids, columnItems } = pluginEngine('contract/form-subgrid-placement.js');
 const { TIMELINE_CLASS_ID, wantsTimeline } = pluginEngine('contract/form-timeline.js');
 const { decodeXmlEntities } = pluginEngine('features/app/sitemap-pages.js');
 const { schemaFacts } = pluginEngine('features/tables/schema-facts.js');
-const { verifySpec } = pluginLib('verify-spec.js');
+const { verifySpec } = pluginHost('verify-spec.js');
 const { formOrderSpecOf, isMainForm, plannedMainFormSequence } = pluginEngine('contract/form-order.js');
 // Round-trip (edit/download) + teardown oracles: both plugin primitives are PURE — planTeardown does
 // no I/O, and hydrateSpec takes an injected `read`, so we can grade the compared hydration subset
@@ -37,10 +37,10 @@ const { hydrateSpec: hydrateWith } = pluginEngine('features/app/hydrate-spec.js'
 const { entityFromMetadata, parseDownloadedPages, assignPageKeys, nodeReadServices } = pluginLib2('download-model-app.js');
 // hydrateSpec takes the URL parser a read is handed and has no default: this grades it handed the one a command-line download is.
 const hydrateSpec = (read) => hydrateWith(read, nodeReadServices());
-const { unescapePacName } = pluginLib('genpage-sdk.js');
+const { unescapePacName } = pluginHost('genpage-sdk.js');
 const { classifyChanges } = pluginEngine('build/changed-only/classify.js');
 const { annotateContentHashes, pageSourceFileErrors } = pluginHost('content-hash.js');
-const { makeEnvelope, markEligible, parseEnvelope, serializeEnvelope, isFastPathEligible } = pluginLib('apply-snapshot.js');
+const { makeEnvelope, markEligible, parseEnvelope, serializeEnvelope, isFastPathEligible } = pluginHost('apply-snapshot.js');
 
 // Retain the legacy optional resolver path for older plugin checkouts. The current verifier also
 // requires this module, so its absence is already a required-plugin load error on current versions.

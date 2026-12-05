@@ -13,7 +13,7 @@ const { PHASES } = require('../../engine/support/stages.js');
 const { entriesOver } = require('../../engine/build/entry-pair.js');
 const { runSdkBuild: body } = require('../../engine/build/writer/entry.js');
 const { MANAGED_BINDINGS_STORE_METHODS } = require('../../engine/ports/managed-bindings-store.js');
-const sdkBuild = require('../lib/sdk-build.js');
+const sdkBuild = require('../host/sdk-build.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { configuration, configurationView } = require('./helpers/plain-configuration-lease.js');
 
@@ -150,7 +150,7 @@ test('a dry run reads none of the store\'s members: an inspect getter that write
 // what it sends over a store whose getters never changed. Over a Dataverse the whole build runs against (fake-app-build-org.js) and the
 // real maker SDK; the app shell only, unpublished.
 test('a dry run then an apply on the same sealed pair: the apply takes the store as if no dry run had come first, and sends the same', async () => {
-  const makerSdk = require('../lib/maker-sdk.js');
+  const makerSdk = require('../host/maker-sdk.js');
   const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
   const { leaseCreates } = require('./helpers/plain-configuration-lease.js');
   const shell = { ...spec, appShell: { areas: [{ label: 'Main', groups: [{ label: 'Main', subAreas: [{ entity: 'contoso_order' }] }] }] } };

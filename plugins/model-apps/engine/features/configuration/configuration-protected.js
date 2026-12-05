@@ -1816,7 +1816,7 @@ function protectedVerifyPort({ spec, manifest, dataverse, solution, bindings }) 
 }
 
 /**
- * The explicit managed download's proof that ONE declaration it rebuilt from the service (lib/declared-configuration-io.js) is the
+ * The explicit managed download's proof that ONE declaration it rebuilt from the service (host/declared-configuration-io.js) is the
  * item its committed binding holds, unchanged, so a rebuild of the downloaded spec sends nothing for it. Read-only, over the same
  * exact location and judgment the build's preflight uses (locateItem, judgeBoundShape), with no deployment settings (the download
  * writes none, and a rebuild without them is the no-settings rebuild):
@@ -1832,7 +1832,7 @@ function protectedVerifyPort({ spec, manifest, dataverse, solution, bindings }) 
  *     connected flag is not part of its declaration (which connection is private, and is bound per environment), so either value
  *     proves it.
  * Answers { ok: true, values, valueFilled, defaultSet, defaultFilled, valueSchemaSet, connected[, binding] } or { ok: false, code } with a code of
- * lib/managed-restore-report.js. Every flag is read from the rows this proof proved, in this one pass, so what a download says of an
+ * host/managed-restore-report.js. Every flag is read from the rows this proof proved, in this one pass, so what a download says of an
  * item's readiness is what it proved, never an earlier read a change in between could leave behind:
  *   - `values`: how many value rows a variable has (0 or 1); `valueFilled`: whether that row holds a value the build's readiness
  *     counts; `defaultSet` / `defaultFilled`: whether the variable's definition has a default, and one the readiness counts;

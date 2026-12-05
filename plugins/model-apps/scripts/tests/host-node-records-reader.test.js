@@ -103,7 +103,7 @@ test('a linked folder, a file in its place and a non-folder parent are refused',
   await assert.rejects(createNodeRecordReader({ root: file, clock }).port.list('page-ownership.'));
 
   // A folder under a file: POSIX answers ENOTDIR, which is not absence and is refused; Windows answers ENOENT (the path is not
-  // found), which is absence, as it is for today's reader (lib/page-ownership-records.js workspaceRoot).
+  // found), which is absence, as it is for today's reader (host/page-ownership-records.js workspaceRoot).
   const under = path.join(file, 'inner');
   let code;
   try { fs.lstatSync(under); } catch (error) { code = error.code; }

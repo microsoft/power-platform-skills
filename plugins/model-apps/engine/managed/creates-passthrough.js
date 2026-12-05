@@ -1,7 +1,7 @@
-// `newId` is the host's entropy (scripts/host/node/ports.js `entropy.uuid` in Node, through the binding scripts/lib/creates-passthrough.js):
+// `newId` is the host's entropy (scripts/host/node/ports.js `entropy.uuid` in Node, through the binding scripts/host/creates-passthrough.js):
 'use strict';
 // The create port every feature helper sends its creates through (its Node binding, which supplies the id source, is
-// scripts/lib/creates-passthrough.js):
+// scripts/host/creates-passthrough.js):
 //   creates.run({ kind, key, identity, childKeys }, execute)
 // (field-security.js's applyFieldSecurity is the first caller; the build hands the port to the engine as `opts.creates`).
 //
@@ -24,7 +24,7 @@
 const { pushFactsOf, neverResend, createdEvidence, wroteNothing, mayHaveWritten } = require('../support/push-facts.js');
 const { requirePorts } = require('../support/required-ports.js');
 
-// `newId` is the host's entropy (scripts/host/node/ports.js `entropy.uuid` in Node, through the binding scripts/lib/creates-passthrough.js):
+// `newId` is the host's entropy (scripts/host/node/ports.js `entropy.uuid` in Node, through the binding scripts/host/creates-passthrough.js):
 // this module takes no id source of its own, so a host that composes it without one is refused by name (PORT_MISSING) before any create.
 // The ports are checked before they are read, so a caller that hands in none (undefined, null) is refused by name as well.
 function createPassthroughCreates(ports) {

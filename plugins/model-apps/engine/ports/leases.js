@@ -16,7 +16,7 @@
 //   isBuildActive(capability, workspaceDir, appUniqueName) -> boolean
 //     Whether `capability` is a build lease of this port, still held, for that workspace and app. Never throws: anything else is false.
 //
-// The Node implementation is scripts/lib/app-operation-lease.js (held in files beside the workspace, so the locks hold across processes);
+// The Node implementation is scripts/host/app-operation-lease.js (held in files beside the workspace, so the locks hold across processes);
 // the in-memory one, engine/tests/helpers/memory-leases.js. Conformance: engine/tests/port-conformance/leases.js.
 
 const { requirePorts } = require('../support/required-ports.js');

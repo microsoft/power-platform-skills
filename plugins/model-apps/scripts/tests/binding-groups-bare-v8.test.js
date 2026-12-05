@@ -1,7 +1,7 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
 // The binding-group openers the engine now holds (engine/build/writer/binding-groups.js) in a bare V8 context
 // (engine/tests/helpers/bare-vm.js: no Node built-in, no require outside engine/), making the store's rules
-// (engine/managed/managed-bindings.js) there over the in-memory binding file store (`stores.managedBindings`, helpers/memory-writer-ports.js), answer what their Node binding (lib/build-writer/binding-groups.js) answers
+// (engine/managed/managed-bindings.js) there over the in-memory binding file store (`stores.managedBindings`, helpers/memory-writer-ports.js), answer what their Node binding (host/build-writer/binding-groups.js) answers
 // over a store on disk holding the same envelope: no store, a pending attempt (a hold on the barrier), an attempt the store cannot vouch
 // for (a quarantine), a file that is not a store (the unreadable halt, and "in play" fail-closed), and a caller that names no workspace
 // and hands no lease port (PORT_MISSING). Results cross realms, so they are compared as JSON text.
@@ -12,9 +12,9 @@ const path = require('node:path');
 const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
 const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { storeFileName } = require('../lib/managed-bindings.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
-const node = require('../lib/build-writer/binding-groups.js');
+const { storeFileName } = require('../host/managed-bindings.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
+const node = require('../host/build-writer/binding-groups.js');
 const { MANAGED_BINDINGS_STORE_METHODS } = require('../../engine/ports/managed-bindings-store.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

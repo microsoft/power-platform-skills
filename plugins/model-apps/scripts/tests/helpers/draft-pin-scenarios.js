@@ -1,5 +1,5 @@
 'use strict';
-// The create pins of a stable create (lib/creates-stable-build.js `materialised`, the publication barrier's pinCreate) driven
+// The create pins of a stable create (host/creates-stable-build.js `materialised`, the publication barrier's pinCreate) driven
 // through the plugin's real HTTP client over the barrier's transport gate, as the CLI composes them: one create's draft
 // materialised once, twice with the same body, twice with another body, pushed with another body, and two drafts in one create;
 // each create is followed, after it ended, by a push of its row with another body (what a later, unrelated push sends). Each
@@ -7,11 +7,11 @@
 //   send POST <collection> <body>
 // Scenarios take the module's factories, so one set of scenarios can be run over two versions of it.
 //
-// The body a draft's push must carry is the SDK's serialisation of the draft (lib/create-request-body.js expectedCreateBody),
+// The body a draft's push must carry is the SDK's serialisation of the draft (host/create-request-body.js expectedCreateBody),
 // which creates-stable-build.js takes when it loads: it is replaced HERE, before any version of that module is loaded, by the
 // fake workspace's own answer (a draft { id, name } becomes { name, savedqueryid: id }).
 
-const crb = require('../../lib/create-request-body.js');
+const crb = require('../../host/create-request-body.js');
 
 crb.expectedCreateBody = (sdk, family, id, artifact) => sdk.expected(family, id, artifact);
 

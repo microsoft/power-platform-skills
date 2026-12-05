@@ -554,7 +554,7 @@ test('gate dispatch pairs: a service protection 429 to a receipt\'s own create i
 
 test('a receipt create\'s 429 is read as not started, by the gate and by the ambient reader alike, only when complete, service-protection coded, unconditional and the receipt\'s own', () => {
   const RE = require('../../engine/gates/receipt-evidence.js');
-  const { notStartedAnswer } = require('../lib/managed-feature-contract.js');
+  const { notStartedAnswer } = require('../host/managed-feature-contract.js');
   const spec = { rootId: D.ROOT, bodySha256: G.sha256Of(D.FORM) };
   const create = (over = {}) => ({ method: 'POST', url: D.FORMS, headers: { 'content-type': 'application/json' }, body: JSON.stringify(D.FORM), ...over });
   const readers = (req, res, s = spec) => [RE.notStartedEvidence(req, res, s), notStartedAnswer(req, res, s)];
@@ -669,7 +669,7 @@ test('gate dispatch pairs: matrix rows — a two-publish $batch first, a permit 
 // gateRequest (the ambient route) and one through publishScreen().screen, must hand the transport the same request
 // (trimmed alike) or answer the same local answer, and record the same withheld scopes.
 test('barrier differential: publishScreen screens exactly what gateRequest screens, with the same answers and withheld records', async () => {
-  const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+  const { createPublicationBarrier } = require('../host/publication-barrier.js');
   const json = (o) => JSON.stringify(o);
   const post = (path, body) => ({ method: 'POST', url: `${S.API}/${path}`, headers: { 'content-type': 'application/json' }, body });
   const corpus = [
@@ -755,7 +755,7 @@ test('barrier differential: every trim the real barrier makes is read as a cut t
   const fs = require('node:fs');
   const path = require('node:path');
   const T = require('../../engine/gates/publish-trim.js');
-  const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+  const { createPublicationBarrier } = require('../host/publication-barrier.js');
   const json = (o) => JSON.stringify(o);
   const xml = (tables, dashboards = [], { pad = '', upper = false, tail = '<nodes/>' } = {}) => {
     const e = tables.map((t) => `<entity>${pad}${upper ? t.toUpperCase() : t}${pad}</entity>`).join(pad);
@@ -822,7 +822,7 @@ test('barrier differential: every trim the real barrier makes is read as a cut t
 // each must hand it the cut it is reading and act on what it answers: the stand-in passes the scan's answer through, then
 // answers "nothing left" for a cut that holds text, which the barrier must withhold and the gate must not rebuild.
 test('the barrier and the gate\'s trim each read a cut publish\'s emptiness by calling the shared scan, and act on its answer', () => {
-  const files = ['../../engine/gates/publication-answers.js', '../../engine/gates/publish-trim.js', '../../engine/gates/publication-barrier.js', '../lib/publication-barrier.js'].map((f) => require.resolve(f));
+  const files = ['../../engine/gates/publication-answers.js', '../../engine/gates/publish-trim.js', '../../engine/gates/publication-barrier.js', '../host/publication-barrier.js'].map((f) => require.resolve(f));
   const saved = files.map((f) => require.cache[f]);
   const read = (scan) => {
     for (const f of files) delete require.cache[f];
@@ -860,7 +860,7 @@ test('barrier differential: the gate reads a publish and its targets as the barr
   const fs = require('node:fs');
   const path = require('node:path');
   const P = require('../../engine/gates/publish-request.js');
-  const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+  const { createPublicationBarrier } = require('../host/publication-barrier.js');
   const port = createPublicationBarrier().publishScreen();
   const API = 'https://contoso.crm.dynamics.com/api/data/v9.2';
   const px = (x) => JSON.stringify({ ParameterXml: x });
@@ -1211,7 +1211,7 @@ test('gate dispatch strengthened: audience — the receipt\'s create and the per
   assert.equal(handoffs(own.explicit.trace), 2, `control: their own connection\n${own.explicit.trace.join('\n')}`);
 });
 
-// A receipt's create through a percent-spelled target: today's route decodes the path once (lib/managed-feature-contract.js
+// A receipt's create through a percent-spelled target: today's route decodes the path once (host/managed-feature-contract.js
 // canonicalOperationPath) and records the create as the receipt's; the explicit route cannot read the path as one
 // (publish-request.js pathOf), so it refuses the create before the port, the store untouched — the approved difference,
 // fail-closed on a target that is not canonical. Through the canonical target both routes record the same.
@@ -1230,7 +1230,7 @@ test('gate dispatch strengthened: a percent-spelled receipt target — today\'s 
 });
 
 // A receipt's create answered 200 or 201 with an empty object and no row id: today's route reads it as the create's
-// complete answer and records it (lib/managed-feature-contract.js createAnswered), as it always did; the explicit route
+// complete answer and records it (host/managed-feature-contract.js createAnswered), as it always did; the explicit route
 // cannot tell from it which row was made (engine/gates/receipt-evidence.js), so it records the create's dispatch and does
 // not acknowledge it — left unacknowledged, and so never replayed as made. The service is documented to answer a create
 // with a 204 naming the row in OData-EntityId, or a 201 with the row: the two controls, a reply naming the row and the

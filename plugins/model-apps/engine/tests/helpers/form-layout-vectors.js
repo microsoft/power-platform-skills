@@ -1,7 +1,7 @@
 'use strict';
 // Scenarios of the declared form layout settlement (engine/features/forms/form-layout-reconcile.js: reconcileDeclaredForm and
 // publishDeclaredFormTable) over in-memory ports only, so the same scenarios run on the Node library binding
-// (scripts/lib/form-layout-reconcile.js, over the library's one contract instance) and on the engine's own settlement handed the
+// (scripts/host/form-layout-reconcile.js, over the library's one contract instance) and on the engine's own settlement handed the
 // engine's own contract inside the bare-V8 realm (helpers/form-layout-hosted.js), and must answer the same:
 //   created    a new form created at the catalog's id, its table published and read back, a rerun that changes nothing,
 //              an edit that adds a field, and its publish;

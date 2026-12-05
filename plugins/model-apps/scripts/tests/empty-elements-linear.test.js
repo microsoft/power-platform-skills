@@ -1,6 +1,6 @@
 'use strict'; // @test area=engine-core layer=unit kind=golden
 
-// Before a trimmed publish leaves, the barrier (lib/publication-barrier.js screenPublish) and the gate's trim
+// Before a trimmed publish leaves, the barrier (host/publication-barrier.js screenPublish) and the gate's trim
 // (engine/gates/publish-trim.js publishesSomething) ask whether anything is left in it once its empty elements are gone.
 // They answered by replacing EMPTY_ELEMENT with '' until the text stopped changing: one pass a level of nesting, so the
 // deepest ParameterXml within the publish budget (some 37,000 levels) took over eleven seconds in each. Both now read it
@@ -126,7 +126,7 @@ test('the scan answers as the fixpoint for every recorded ParameterXml, as sent 
 });
 
 test('the barrier and the gate\'s trim read a cut publish\'s emptiness with the scan, at the deepest the budget allows', () => {
-  const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+  const { createPublicationBarrier } = require('../host/publication-barrier.js');
   const { applyTrim } = require('../../engine/gates/publish-trim.js');
   const S = require('./helpers/request-scope-scenarios.js');
   const levels = Math.floor((P.PUBLISH_TEXT_BUDGET - JSON.stringify({ ParameterXml: doc('<entities><entity>account</entity></entities><y>z</y>') }).length) / 7);

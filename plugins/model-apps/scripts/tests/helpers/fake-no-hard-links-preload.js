@@ -1,6 +1,6 @@
 'use strict';
 // `node --require` for a test of what `template` does on a file system that cannot make a hard link — a FAT or exFAT volume, some network shares and FUSE mounts. On Windows FAT and exFAT,
-// CreateHardLinkW fails with ERROR_INVALID_FUNCTION, which libuv reports as EISDIR (the code lib/safe-fs.js reads as "this file system cannot link"); other file systems answer ENOTSUP or EPERM.
+// CreateHardLinkW fails with ERROR_INVALID_FUNCTION, which libuv reports as EISDIR (the code host/safe-fs.js reads as "this file system cannot link"); other file systems answer ENOTSUP or EPERM.
 const fs = require('node:fs');
 
 fs.linkSync = function linkSync(existing, created) {

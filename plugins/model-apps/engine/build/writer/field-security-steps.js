@@ -1,6 +1,6 @@
 'use strict';
 // The build's field security steps: the profile labels, the check before sample data is written into secured columns,
-// and the profile create and assignment steps. Moved from lib/sdk-build.js unchanged.
+// and the profile create and assignment steps. Moved from host/sdk-build.js unchanged.
 
 // From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { sampleRecordsFor } = require('../../contract/app-spec.js');

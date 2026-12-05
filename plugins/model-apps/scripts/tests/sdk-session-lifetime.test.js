@@ -2,7 +2,7 @@
 // The v2 SDK's authoring session claims its workspace storage OBJECT until it is disposed: a second session on the same object
 // is refused with SESSION_STORAGE_IN_USE (the SDK's migration guide, "Dispose the session"). v1 had no lifecycle, and the plugin's
 // callers make an SDK per operation and never dispose it. This holds why that stays safe on v2: the plugin's factory
-// (lib/maker-sdk.js) hands every SDK its own guarded wrapper of the storage it is given, so no two sessions ever share a storage
+// (host/maker-sdk.js) hands every SDK its own guarded wrapper of the storage it is given, so no two sessions ever share a storage
 // object — even when a caller passes the same one twice, or several operations in one process open the same workspace folder.
 // The session an undisposed SDK keeps is subscribed only to its own connection (the compatibility entry makes one per SDK), so
 // it is released with the SDK.
@@ -12,8 +12,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const bundle = require('../lib/sdk-bundle.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+const bundle = require('../host/sdk-bundle.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const httpClient = {

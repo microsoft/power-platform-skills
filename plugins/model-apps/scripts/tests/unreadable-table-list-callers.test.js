@@ -6,7 +6,7 @@
 //   sdk-build.js      the business process flow's name check: does a table already hold the name the flow derives
 //   verify-model-app  the verifier's catalog: is each declared table there, or missing
 //
-// The SDK's findTables() reads a 2xx answer with no `value` list as "no tables" (`body.value ?? []`), and a sign-in or proxy page, `{}` and `null` are such answers. lib/maker-sdk.js now holds the one read
+// The SDK's findTables() reads a 2xx answer with no `value` list as "no tables" (`body.value ?? []`), and a sign-in or proxy page, `{}` and `null` are such answers. host/maker-sdk.js now holds the one read
 // to being a list (engine/transport/collection-answers.js), so each caller meets a failure — TABLES_UNREADABLE — where it used to meet an empty environment. These tests run the REAL bundle and the REAL HTTP client over a
 // fake that records every request, and each caller's own code on top; every one of them drew the wrong conclusion before. `{ "value": [] }` is still an empty answer, and on the normal path the same
 // requests go out in the same order as when the bundle's own factory makes the SDK.
@@ -16,15 +16,15 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const bundle = require('../lib/sdk-bundle.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+const bundle = require('../host/sdk-bundle.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
 const { runTeardown } = require('../host/sdk-teardown.js');
 const { findExistingTable, provisionDataModel, BuildHalt } = require('../host/entity-provision.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace, annotateLivePlan, planFor } = require('../lib/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace, annotateLivePlan, planFor } = require('../host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
-const { verifySpec } = require('../lib/verify-spec.js');
+const { verifySpec } = require('../host/verify-spec.js');
 const { readerFor } = require('../verify-model-app.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 
@@ -88,7 +88,7 @@ function createOrg({ tables = [], list, narrow, deleteAnswer, nextPage } = {}) {
   return org;
 }
 
-// An SDK over `org`, made by `factory`: lib/maker-sdk.js's (the way every script makes one), or the bundle's own, which is what each caller was handed before the table list was held to being a list.
+// An SDK over `org`, made by `factory`: host/maker-sdk.js's (the way every script makes one), or the bundle's own, which is what each caller was handed before the table list was held to being a list.
 async function makeSdk(t, org, factory = createMakerSdk) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'table-list-callers-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));

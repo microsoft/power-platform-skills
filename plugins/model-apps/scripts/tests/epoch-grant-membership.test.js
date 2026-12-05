@@ -15,9 +15,9 @@ const { grantLease, standInFeature, sent, settled, ENV, APP, MAIN, OTHER, SOL, H
 const { witness, reachable, TERMINAL } = require('./helpers/build-root-witness.js');
 const { D_KIT } = require('./helpers/gate-pairs-dispatch.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { openManagedContext } = require('../lib/managed-bindings.js');
-const { runManagedFeature } = require('../lib/managed-feature-contract.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { openManagedContext } = require('../host/managed-bindings.js');
+const { runManagedFeature } = require('../host/managed-feature-contract.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 
 const MEMBER = { componentId: MAIN, componentType: 60, solutionUniqueName: SOL };
 const committed = (out) => !!(out && out.result && out.result.committed === true);

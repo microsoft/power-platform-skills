@@ -12,7 +12,7 @@ const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { seededChooser } = require('./helpers/schedule-replay.js');
 const { checkInvariants } = require('./helpers/replay-trace.js');
-const { createMakerSdk, ConnectionError } = require('../lib/maker-sdk.js');
+const { createMakerSdk, ConnectionError } = require('../host/maker-sdk.js');
 const {
   TABLE, twoCharts, bodyOf, sends, indexOf, answerAt, sendAt, lineAt, lines, isChartCreate, named, isPublish, chartRows, firstAsked, lastAsked,
   refuseFirstChart, holdSecondChart, loseFirstViewPatch, sharedMembershipShape, ...scenarios

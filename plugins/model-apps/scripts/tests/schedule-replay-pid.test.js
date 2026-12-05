@@ -5,7 +5,7 @@
 // recordings on such a run only. The whole check runs here under planted process ids — those two, and 98, a run of digits inside an id
 // in the recordings — so a mask that reaches past the run's own sites fails on every run, not only when the system hands out such an id.
 // Each check runs with a temporary directory of its own. A planted id names no live process, and the plugin's throwaway workspaces
-// are named for the pid that made them (`<prefix>-<pid>-<six characters>`, lib/temp-workspace.js): in the shared temporary directory a
+// are named for the pid that made them (`<prefix>-<pid>-<six characters>`, host/temp-workspace.js): in the shared temporary directory a
 // sweep by any concurrent run takes such a live workspace as a killed run's leftover, and the child's own sweep works through other
 // runs' leftovers — either changes the seeded run's file history. Measured alongside the other replay files: with the shared directory
 // a check differed (only in the random part of a temporary name) in each of three runs; with a private directory, in none of three.

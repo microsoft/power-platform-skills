@@ -9,7 +9,7 @@
 //     refusalText({ status, data }, context) — the established refusal line for a server's answer (the command line's own wording,
 //       the 401 identity advice included), or null when there is none;
 //     readDeploymentBindings, configurationContext, planConfiguration, applyConfiguration — the configuration helper the App Spec
-//       build writes `connectionReferences` through (the host's lib/configuration-artifacts.js), the context with the host's create port.
+//       build writes `connectionReferences` through (the host's host/configuration-artifacts.js), the context with the host's create port.
 const CONNECTION_REFERENCE_PORTS = Object.freeze({
   environment: Object.freeze(['client', 'withThrowawaySdk', 'refusalText', 'readDeploymentBindings', 'configurationContext', 'planConfiguration', 'applyConfiguration']),
 });

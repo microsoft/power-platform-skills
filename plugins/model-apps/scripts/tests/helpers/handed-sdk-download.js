@@ -7,7 +7,7 @@
 // fails the download entry if it makes an SDK or a client of its own.
 const fs = require('node:fs');
 const path = require('node:path');
-const { assertSafeOutputDir, assertPlainFileTarget, writeFileSafe } = require('../../lib/safe-fs.js');
+const { assertSafeOutputDir, assertPlainFileTarget, writeFileSafe } = require('../../host/safe-fs.js');
 const {
   writePageTree, assertPageTreeReplaceable, makePageStage, removePageStage, stagedReadbackRefused,
 } = require('../../host/node/page-tree-swap.js');
@@ -15,7 +15,7 @@ const { requireDataverseOrigin, webApiUrl } = require('../../lib/dataverse-auth.
 const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
 const { nodeTransport } = require('../../host/node-transport.js');
 const { nodeReadServices, loadPageParser } = require('../../host/download-read.js');
-const { makeTempWorkspace, sdkWorkspace } = require('../../lib/temp-workspace.js');
+const { makeTempWorkspace, sdkWorkspace } = require('../../host/temp-workspace.js');
 const { validatedDownloadConcurrency } = require('../../../engine/read/download-basics.js');
 const { readModelApp } = require('../../../engine/read/model-app.js');
 const { readNavigationLanguage: readNavigationLanguageFrom } = require('../../../engine/read/navigation-language.js');
@@ -39,7 +39,7 @@ async function makeDownloadSdk(env, deps = {}) {
   try {
     const { createMakerSdk, createNodeWorkspaceStorage } = (deps.createMakerSdk && deps.createNodeWorkspaceStorage)
       ? deps
-      : require('../../lib/maker-sdk.js');
+      : require('../../host/maker-sdk.js');
     const transport = deps.transport || nodeTransport(env);
     // A theme capture goes through the explicit theme read session (helpers/download-theme-reads.js), every request sent through its run;
     // a client made elsewhere (`deps.httpClient`) cannot be put under its fence, so there the capture is refused (no port).

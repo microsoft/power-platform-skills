@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
-// A stable create's draft pins (lib/creates-stable-build.js `materialised`): one pin per draft of a create. A draft
+// A stable create's draft pins (host/creates-stable-build.js `materialised`): one pin per draft of a create. A draft
 // materialised again with the same body keeps the pin it has, and one materialised again with another body is refused —
 // so no pin is ever replaced and left set, and a later push of the row after the create ended is never answered by a pin
 // nobody releases. Every scenario of helpers/draft-pin-scenarios.js is pinned to its whole outcome and trace: the two
@@ -8,8 +8,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 // The helper replaces the create body's serialisation before creates-stable-build.js is loaded.
 const { SCENARIOS, V1 } = require('./helpers/draft-pin-scenarios.js');
-const { createStableCreates } = require('../lib/creates-stable-build.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createStableCreates } = require('../host/creates-stable-build.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 
 const M = { createStableCreates, createPublicationBarrier };
 const send = (name, id = V1) => `send POST savedqueries {"name":"${name}","savedqueryid":"${id}"}`;

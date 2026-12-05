@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
-// The default-view hold outlives the invocation (lib/default-view-holds.js): a table whose enrichment left a view that may hold an
+// The default-view hold outlives the invocation (host/default-view-holds.js): a table whose enrichment left a view that may hold an
 // unrecorded write is held in the workspace, so a LATER build neither enriches it again nor publishes it, and a later teardown stops,
 // not ok, before it resets or deletes anything. Each invocation below gets a fresh barrier, as a new CLI run does.
 const test = require('node:test');
@@ -8,8 +8,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { enrichTableDefaultViews } = require('../../engine/features/views/default-view-enrich-step.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { defaultViewHolds, holdPersistedDefaultViews, readDefaultViewHolds } = require('../lib/default-view-holds.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { defaultViewHolds, holdPersistedDefaultViews, readDefaultViewHolds } = require('../host/default-view-holds.js');
 const { runTeardown } = require('../host/sdk-teardown.js');
 const { markGuardedDeletes } = require('../../engine/compat/push-result.js');
 
@@ -97,7 +97,7 @@ test('a workspace with no hold file holds nothing for any environment; once one 
 });
 
 test('a table whose held views were all released by hand (an empty list) neither stops the teardown nor warns', (t) => {
-  const { stopHeldTeardown } = require('../lib/default-view-holds.js');
+  const { stopHeldTeardown } = require('../host/default-view-holds.js');
   const workspaceDir = workspace(t);
   defaultViewHolds({ workspaceDir, environment: ENV, apply: true }).record('cnt_child', [VIEW]);
   defaultViewHolds({ workspaceDir, environment: ENV, apply: true }).record('cnt_other', []);

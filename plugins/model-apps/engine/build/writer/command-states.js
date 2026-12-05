@@ -1,5 +1,5 @@
 'use strict';
-// How a build treats the spec's command states, and a dry run's plan of them. Moved from lib/sdk-build.js unchanged.
+// How a build treats the spec's command states, and a dry run's plan of them. Moved from host/sdk-build.js unchanged.
 
 const { PHASES } = require('../../support/stages.js');
 const { commandStateMode, createCommandStateRun } = require('../../features/commands/command-state-run.js');

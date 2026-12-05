@@ -1,13 +1,13 @@
 'use strict'; // @test area=build layer=entry kind=behaviour
 // What the engine route owes a maker's run when it is reached from the real entry (main(), runBuildCommand) on the engine route, with
-// the real body (lib/sdk-build.js) on the production root and its production parts over an in-memory socket
+// the real body (host/sdk-build.js) on the production root and its production parts over an in-memory socket
 // (helpers/engine-entry-route.js). Each test names the behaviour the route keeps at the entry, where the root's own tests pin it on
 // a witness or over doubles.
 //
-// The run's publication barriers are counted from their one factory. The body (lib/sdk-build.js) and the write parts
+// The run's publication barriers are counted from their one factory. The body (host/sdk-build.js) and the write parts
 // (host/build-write-parts.js) take `createPublicationBarrier` when they are loaded, so the count is installed here, before anything
 // that loads them; each test file runs in its own process, so no other file sees it.
-const barrierModule = require('../lib/publication-barrier.js');
+const barrierModule = require('../host/publication-barrier.js');
 const barriersMade = [];
 const createBarrier = barrierModule.createPublicationBarrier;
 barrierModule.createPublicationBarrier = (...args) => {
@@ -17,7 +17,7 @@ barrierModule.createPublicationBarrier = (...args) => {
 };
 // The same way, the body's opening of a plain dashboard's publication is heard (it takes `openPlainDashboardPublication` when it is
 // loaded): `onPlainOpened` sees what the body hands it — the root's ordinary port and the run's barrier — and changes nothing.
-const plainModule = require('../lib/dashboard-plain-publication.js');
+const plainModule = require('../host/dashboard-plain-publication.js');
 const openPlain = plainModule.openPlainDashboardPublication;
 let onPlainOpened = null;
 plainModule.openPlainDashboardPublication = (args) => {
@@ -30,12 +30,12 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { test } = require('node:test');
 const assert = require('node:assert');
-const realSdkBuild = require('../lib/sdk-build.js');
+const realSdkBuild = require('../host/sdk-build.js');
 const { openBuildBindingGroups } = realSdkBuild;
 const { describeWithheld } = barrierModule;
 const { appFolder } = require('./helpers/build-command-harness.js');
 const { engineHostOver } = require('./helpers/engine-host-fixture.js');
-const { workspaceParent } = require('../lib/temp-workspace.js');
+const { workspaceParent } = require('../host/temp-workspace.js');
 const realJournal = require('../host/build-journal.js');
 const entry = require('./helpers/engine-entry-route.js');
 const { engineEntryOver, tokenFor, ENVIRONMENT, POWER_APPS, PUBLISH, RESUME_ARGV, mainRun, todayRun, ok, bindingStore, ruleSpec, workflowsOn, PROJECT, plainDashboardSpec, dashboardCreates, dashboardJournal } = entry;
@@ -115,7 +115,7 @@ test('on the engine route the run makes one publication barrier, the write parts
     },
   };
   const before = barriersMade.length;
-  const run = await mainRun(t, org.spec(), { modules: { './lib/sdk-build.js': sdkBuild } });
+  const run = await mainRun(t, org.spec(), { modules: { './host/sdk-build.js': sdkBuild } });
   ok(run);
   const made = barriersMade.slice(before);
   assert.strictEqual(made.length, 1, `one barrier was made: ${made.map((m) => m.by).join(' | ')}`);
@@ -395,9 +395,9 @@ test('from main(), a rerun whose reclaimed activation mark is refused because an
 });
 
 test('on the engine route an advisory verify that cannot run is a warning: the build reached from the real entry still succeeds, its writes made', async (t) => {
-  const realVerifySpec = require('../lib/verify-spec.js');
+  const realVerifySpec = require('../host/verify-spec.js');
   const failing = { ...realVerifySpec, verifySpec: async () => { throw new Error('the verify read failed'); } };
-  const r = await mainRun(t, declaredSpec(), { argv: [...PUBLISH, '--verify'], modules: { './lib/verify-spec.js': failing } });
+  const r = await mainRun(t, declaredSpec(), { argv: [...PUBLISH, '--verify'], modules: { './host/verify-spec.js': failing } });
   ok(r);
   assert.match(r.run.cli.stderrText(), /verify step could not run \(build itself succeeded\): the verify read failed/);
   assert.ok(writesOf(r.route.wire)['POST savedqueries'] > 0, 'the build wrote before its verify');
@@ -495,12 +495,12 @@ test('on the engine route a protected build whose environment variable and conne
   assert.deepStrictEqual(run.run.printed.payload.created.configuration, today.payload.created.configuration, 'today\'s configuration outcome');
 });
 
-// The protected port's create identity lookup (its resolve) reads the identity's row through lib/configuration-create-bindings.js. A throw
+// The protected port's create identity lookup (its resolve) reads the identity's row through host/configuration-create-bindings.js. A throw
 // planted there, only while that lookup is on the stack, stands for a lookup that fails: by a typed failure of a read or the store, or by a
 // defect of the code itself. `writesAfter` is every request that is not a read sent once the lookup has thrown.
 const RESOLVE_FRAME = /at (async )?Object\.resolve \([^)]*configuration-protected\.js/;
 async function resolveThrowing(t, thrown) {
-  const bindings = require('../lib/configuration-create-bindings.js');
+  const bindings = require('../host/configuration-create-bindings.js');
   const spec = boundSpec();
   const world = boundWorld(spec);
   const read = bindings.readConfigurationRow;
@@ -574,7 +574,7 @@ const CHANGED_ONLY = [...RESUME_ARGV, '--changed-only'];
 const httpClient = require('../lib/sdk-http-client.js');
 const makeClient = httpClient.createAzHttpClient;
 const { TOKEN } = require('./helpers/reach-cli.js');
-const snapshots = require('../lib/apply-snapshot-store.js');
+const snapshots = require('../host/apply-snapshot-store.js');
 
 // One world per route: its own app folder and organisation. `step(argv)` runs one apply there and answers how it ended, what it decided
 // and the deployed baseline it left. The organisation mints each page's id at random, so an id is named by the order it was first seen in
@@ -590,7 +590,7 @@ function worldOn(t, route, spec) {
       const out = await mainRun(t, spec, { folder, orgOf, argv });
       return { exit: out.settled.exitCode, payload: out.run.printed.payload, stderr: out.run.cli.stderrText() };
     }
-    // Today's page backend makes an HTTP client of its own (lib/genpage-sdk.js), whose token is the Azure CLI's: answered for this run only.
+    // Today's page backend makes an HTTP client of its own (host/genpage-sdk.js), whose token is the Azure CLI's: answered for this run only.
     const client = t.mock.method(httpClient, 'createAzHttpClient', (env, opts = {}) => makeClient(env, { ...opts, getToken: () => TOKEN, sleep: async () => {} }));
     try {
       const out = await todayRun(spec, { folder, orgOf, argv });
@@ -628,7 +628,7 @@ test('on the engine route a changed-only apply decides and records as today\'s r
 });
 
 // A generation that moves after the inner build succeeded, as a teardown or another build would move it: just before the flow writes
-// the snapshot that would bless this run (lib/changed-only-flow.js, its compare-and-swap), so the inner build and its end are done.
+// the snapshot that would bless this run (host/changed-only-flow.js, its compare-and-swap), so the inner build and its end are done.
 function moveBeforeTheSnapshotWrite(t) {
   const cas = snapshots.casWriteSnapshot;
   const armed = { on: false };
@@ -675,7 +675,7 @@ test('on the engine route a generation that moves after the inner build succeede
   assert.deepStrictEqual(seen.engine, seen.today);
 });
 
-// A fast page apply is blessed only by a verify that ran and passed (lib/changed-only-flow.js: a fast decision needs `verify.ok`, where a full
+// A fast page apply is blessed only by a verify that ran and passed (host/changed-only-flow.js: a fast decision needs `verify.ok`, where a full
 // one accepts no verify at all). The inline verify is answered as failed for the fast step alone, through the command's own verify module, so
 // the cold build before it is the real one and leaves the baseline the failed fast apply must not overwrite. After it the next apply cannot
 // trust the snapshot and builds in full again.
@@ -684,9 +684,9 @@ test('on the engine route a fast changed-only page apply whose verify fails exit
   const folder = appFolder(spec);
   writePage(folder, 'Kitchen');
   const orgOf = org.makeOrg();
-  const verifyModule = require('../lib/verify-spec.js');
+  const verifyModule = require('../host/verify-spec.js');
   const failing = { on: false, calls: 0 };
-  const modules = { './lib/verify-spec.js': { ...verifyModule, verifySpec: async (...args) => {
+  const modules = { './host/verify-spec.js': { ...verifyModule, verifySpec: async (...args) => {
     if (!failing.on) return verifyModule.verifySpec(...args);
     failing.calls += 1;
     return { ok: false, checks: [{ kind: 'page', name: 'overview' }], missing: [{ kind: 'page', name: 'overview' }] };
@@ -723,7 +723,7 @@ test('on the engine route a fast changed-only page apply whose verify fails exit
   assert.notStrictEqual(lastApplied(folder), baseline, 'the edited page is recorded');
 });
 
-// The identity a changed-only snapshot is bound to (lib/changed-only-flow.js resolveLiveIdentity, identityMatches): the organisation
+// The identity a changed-only snapshot is bound to (host/changed-only-flow.js resolveLiveIdentity, identityMatches): the organisation
 // (WhoAmI) and the app (found by its unique name). A snapshot recorded against another organisation or another app, or an app deleted
 // since, says nothing about what this environment holds, so a changed-only apply over it cannot be fast or a no-op: it falls back to a
 // full build: every page is built again (an unchanged one is read and left as it is) and the site map is written again. Only the fallback that proved it made a fresh app (the deleted one) records
@@ -813,7 +813,7 @@ function treeOf(dir) {
   }
   return out;
 }
-// The throwaway workspaces the bases make (lib/temp-workspace.js: `model-app-<pid>-<random>` in the plugin's own temp folder), by name.
+// The throwaway workspaces the bases make (host/temp-workspace.js: `model-app-<pid>-<random>` in the plugin's own temp folder), by name.
 // Only this process's: the folder is shared, and another test file's process makes `model-app-` throwaways of its own there.
 const throwaways = () => (fs.existsSync(workspaceParent()) ? fs.readdirSync(workspaceParent()).filter((n) => n.startsWith(`model-app-${process.pid}-`)) : []);
 const journalEvents = (tree, folder) => (tree['build-log.jsonl'] ? fs.readFileSync(path.join(folder.workspaceDir, 'build-log.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l).event) : []);
@@ -927,12 +927,12 @@ test('on the engine route a journal that cannot be opened ends the root once and
 });
 
 // ---- The page source is removed where the pages phase ends ----------------------------------------------------------------------------
-// The attempt's page backend is its lease's, and its throwaway workspace (lib/genpage-sdk.js: `genpage-<pid>-<random>` in the plugin's temp
+// The attempt's page backend is its lease's, and its throwaway workspace (host/genpage-sdk.js: `genpage-<pid>-<random>` in the plugin's temp
 // folder, holding every page's source) is removed by the pages phase as it ends, before it releases the app's pages lock, as today's route
 // removes the backend it makes itself: a failure in a later phase must find no page source left behind.
-const makerSdk = require('../lib/maker-sdk.js');
+const makerSdk = require('../host/maker-sdk.js');
 const STORAGE_CALLS = ['readText', 'writeTextAtomic', 'deleteFile', 'deleteByPrefix', 'ensureContainer', 'exists'];
-// The app's pages lock (lib/sdk-build.js acquireAppPagesLease: `app-pages.<hash>.lock` in the app's workspace) is held.
+// The app's pages lock (host/sdk-build.js acquireAppPagesLease: `app-pages.<hash>.lock` in the app's workspace) is held.
 const pagesLocked = (folder) => fs.existsSync(folder.workspaceDir) && fs.readdirSync(folder.workspaceDir).some((n) => n.startsWith('app-pages.'));
 // Whether a page workspace holds the page's own source (a file is read only while it is still there: the workspace is being written).
 const holdsPage = (dir) => {
@@ -948,7 +948,7 @@ async function until(done, what) {
 }
 
 // One page apply from main() on the engine route whose page work is watched; `result` settles with the run:
-//   made       each page workspace this process made, in order (lib/genpage-sdk.js takes its storage from lib/maker-sdk.js);
+//   made       each page workspace this process made, in order (host/genpage-sdk.js takes its storage from host/maker-sdk.js);
 //   storage    `storage(name, args, call)` answers each of their storage calls (`call()` makes the real one);
 //   seen       at each request the run sends: whether the pages lock is held, which page workspaces are on disk and hold the page, and stderr by then;
 //   face       ace(genpage): operations that stand in for the backend's own in the body's view of it;
@@ -986,7 +986,7 @@ function watchedPageRun(t, { argv = PUBLISH, storage = (name, args, call) => cal
     seen.push({ url: `${req.method} ${req.url.replace(/^.*\/api\/data\/v9\.\d\//, '')}`, locked, on: made.filter((d) => fs.existsSync(d)), source: locked ? made.filter(holdsPage) : [], stderr: started ? started.run.cli.stderrText() : '' });
     return answer(req);
   } });
-  started = route.main(spec, { argv, folder, modules: { './lib/sdk-build.js': body } });
+  started = route.main(spec, { argv, folder, modules: { './host/sdk-build.js': body } });
   const result = started.result.then((settled) => {
     const firstLocked = seen.findIndex((s) => s.locked);
     const after = firstLocked < 0 ? undefined : seen.slice(firstLocked).find((s) => !s.locked);

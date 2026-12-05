@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { commandDef, chartDef, runSdkBuild: runSdkBuildWithRealWaits, planFor, resolvePhases, compileFormIntent, formFieldLogicals, viewDef, appDef, defaultViewColumns, enrichesDefaultViews, artifactIdentityQuery, resolveExistingFormId, FORM_TYPE_CODE, dashboardTileOpts, PHASES, appUniqueName, personaRoleSpecFor } = require('../lib/sdk-build.js');
+const { commandDef, chartDef, runSdkBuild: runSdkBuildWithRealWaits, planFor, resolvePhases, compileFormIntent, formFieldLogicals, viewDef, appDef, defaultViewColumns, enrichesDefaultViews, artifactIdentityQuery, resolveExistingFormId, FORM_TYPE_CODE, dashboardTileOpts, PHASES, appUniqueName, personaRoleSpecFor } = require('../host/sdk-build.js');
 const { validateAppSpec } = require('../host/app-spec.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createGatedDashboards } = require('./helpers/gated-dashboards.js');
@@ -16,7 +16,7 @@ const { RETRY } = require('../host/retry-policy.js');
 //
 // The page backend a test hands the build (`genpageCli`) is written as a double of the CLI wrapper the pages phase used before pages
 // went through the SDK: `{ enumerateEnv, upload(o) }`, `upload` answering a create (no `pageId`) or an update (the page it is sent
-// to) with `{ pageId }`. The build takes a backend of lib/genpage-sdk.js's shape (`genpage`: enumerateEnv, create, update), so the
+// to) with `{ pageId }`. The build takes a backend of host/genpage-sdk.js's shape (`genpage`: enumerateEnv, create, update), so the
 // double is adapted here: each write reaches `upload` as `{ name, pageId?, model, dataSources, prompt, agentMessage, source }` and is
 // answered as a page that was written and published.
 function pageBackend(double) {
@@ -857,7 +857,7 @@ test('field security: a created profile whose content is not proven stops the bu
 });
 
 test('field security: through the pass-through create port the profile carries the ids the port minted, and a lost create answer halts the build', async () => {
-  const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
+  const { createPassthroughCreates } = require('../host/creates-passthrough.js');
   const MINTED = '55555555-5555-4555-8555-555555555555';
   const ids = [MINTED, '66666666-6666-4666-8666-666666666666'];
   const run = fieldSecurityRun({ port: false });
@@ -3151,7 +3151,7 @@ test('dashboards: a lone same-named dashboard outside the solution is reused, wi
 // own dashboard can sort beyond it — and reuse, verify and teardown would all decide without it. A full
 // page is re-read in full, and membership is then asked in bounded chunks.
 test('dashboards: a full lookup page is re-read in full, so the app\'s own cannot hide beyond it', async () => {
-  const { findDashboardsByName, dashboardsInSolution } = require('../lib/sdk-build.js');
+  const { findDashboardsByName, dashboardsInSolution } = require('../host/sdk-build.js');
   const foreign = Array.from({ length: 10 }, (_, i) => ({ id: `d-foreign-${i}`, name: 'Ops' }));
   const all = [...foreign, { id: 'd-ours', name: 'Ops' }];
   const asRows = () => all.map((d) => ({ formid: d.id, name: d.name }));
@@ -3219,7 +3219,7 @@ test('dashboards: a build whose client the publication barrier does not gate sen
 });
 
 // Solution membership is the only later proof that a dashboard is this app's. A dashboard whose add to the solution failed was once
-// deleted again; no build deletes a dashboard now (lib/dashboard-plain-publication.js). The row stays, published, and so does its record
+// deleted again; no build deletes a dashboard now (host/dashboard-plain-publication.js). The row stays, published, and so does its record
 // entry, which notes the add as uncertain: the next build reads membership and adds it, under the same id, without a second create.
 test('dashboards: a dashboard the build cannot add to its solution is kept with its record, and the next build adds it', async () => {
   const { isTransientHalt } = require(path.join(__dirname, '..', 'build-model-app.js'));
@@ -3430,7 +3430,7 @@ test('app-shell: a page subarea resolves to a GenPage subarea with the built gen
   assert.strictEqual(sub.genPageId, 'gp-1');
 });
 
-// A page placed on its own (lib/genpage-sdk.js placeInApp, and apps.js around a first page) is a sub-area of the same shape the build writes for a page of an App Spec: both come from
+// A page placed on its own (host/genpage-sdk.js placeInApp, and apps.js around a first page) is a sub-area of the same shape the build writes for a page of an App Spec: both come from
 // genPageSubArea (engine/features/app/genpage-subarea.js), so a navigation holds one shape of GenPage entry whoever put the page there.
 test('app-shell: the GenPage subarea the build writes is the one genPageSubArea builds — a page placed on its own has the same shape', () => {
   const { genPageSubArea, genPageSubAreaId } = require('../../engine/features/app/genpage-subarea.js');
@@ -6652,7 +6652,7 @@ test('ai-features phase: a row still absent after the same three reads --verify 
 });
 
 test('the override proof budget is one value for the build and --verify, with the one pair of test seams both take', () => {
-  const { AI_PROOF_BUDGET, proofBudget } = require('../lib/ai-app-settings.js');
+  const { AI_PROOF_BUDGET, proofBudget } = require('../host/ai-app-settings.js');
   assert.deepStrictEqual({ ...AI_PROOF_BUDGET }, { attempts: 3, delayMs: 500 });
   assert.ok(Object.isFrozen(AI_PROOF_BUDGET), 'neither caller can change what the other waits for');
   assert.deepStrictEqual(proofBudget(), { attempts: 3, delayMs: 500 });
@@ -6730,7 +6730,7 @@ test('ai-features phase: with --publish, an app publish that FAILS twice leaves 
 
 // The SDK's ConnectionError for an app publish the customization lock refused:
 //   HTTP 429 from https://x/api/data/v9.2/PublishXml: Cannot start the requested operation [PublishXml] because there is another [EntityCustomization] running at this moment.
-const lockedPublish = () => ({ kind: 'failed', error: new (require('../lib/maker-sdk.js').ConnectionError)('https://x/api/data/v9.2/PublishXml', 429, 'Cannot start the requested operation [PublishXml] because there is another [EntityCustomization] running at this moment.', { error: { code: '0x80071151', message: 'Cannot start the requested operation [PublishXml] because there is another [EntityCustomization] running at this moment.' } }) });
+const lockedPublish = () => ({ kind: 'failed', error: new (require('../host/maker-sdk.js').ConnectionError)('https://x/api/data/v9.2/PublishXml', 429, 'Cannot start the requested operation [PublishXml] because there is another [EntityCustomization] running at this moment.', { error: { code: '0x80071151', message: 'Cannot start the requested operation [PublishXml] because there is another [EntityCustomization] running at this moment.' } }) });
 test('publish phase: an app publish the customization lock refused leaves the build incomplete and names the lock; any other refusal, or a later publish that answers, does not', async () => {
   // It is not sent again (a lock's 429 is not proven unsent), so the runtime keeps serving the old copy: the run must not read as done.
   for (const [label, answers, incomplete] of [['locked', [lockedPublish], true], ['refused otherwise', [failedPublish], false], ['locked, then published by the ai-features pass', [lockedPublish, verifiedPublish], false]]) {
@@ -6786,7 +6786,7 @@ test('table publish: a refusal by the customization lock names the lock, and in 
   const locked = ((halt && halt.incomplete) || []).filter((e) => e.code === 'TABLE_PUBLISH_LOCKED');
   assert.ok(locked.length > 0, halt ? halt.message : 'the build ended as done');
   for (const e of locked) assert.match(e.message, /^table \S+: its publish was refused \(the customization lock was held: HTTP 429 0x80071151, another \[EntityCustomization\] was running\); the change is saved .*re-run the build to publish it$/);
-  const before = require('../lib/sdk-build.js').reconciledPublishHalt([{ target: ['form', 'form-1', 'form Customer'], error: lockedPublish().error }]);
+  const before = require('../host/sdk-build.js').reconciledPublishHalt([{ target: ['form', 'form-1', 'form Customer'], error: lockedPublish().error }]);
   assert.match(before.message, /^publish form Customer FAILED before the app was written: .* \(the customization lock was held: HTTP 429 0x80071151, another \[EntityCustomization\] was running\) — the build stopped there/);
 });
 
@@ -7125,7 +7125,7 @@ test('pages: crash-after-create convergence — a manifest id in EXISTENCE but N
   const appUnique = appUniqueName(spec);
   const appDir = stagePages(spec.pages);
   const workspaceDir = path.join(appDir, '.maker-workspace');
-  require('../lib/page-ownership-records.js').recordPageCreation(workspaceDir, appUnique, 'overview', GP_O, 'Overview', 'https://x');
+  require('../host/page-ownership-records.js').recordPageCreation(workspaceDir, appUnique, 'overview', GP_O, 'Overview', 'https://x');
   try {
     const existing = Buffer.from(JSON.stringify({ schemaVersion: 1, pages: [{ key: 'overview', name: 'Overview', pageId: GP_O }] }), 'utf8').toString('base64');
     // EXISTENCE has GP_O (created + manifested); the SITEMAP is empty (the finalizer died before the subarea).
@@ -10241,12 +10241,12 @@ test('form topology: an authored section named like a sub-grid host never takes 
   assert.deepStrictEqual(sectionAdds(calls).map((c) => c.args[3].name), ['section_grid_new_ticket'], 'the authored section is created');
 });
 
-// --- --preview-push (build-model-app.js): the dry run hands lib/push-preview.js the artifacts its live probe found ---
-const PUSH_PREVIEW_PATH = require.resolve('../lib/push-preview.js');
+// --- --preview-push (build-model-app.js): the dry run hands host/push-preview.js the artifacts its live probe found ---
+const PUSH_PREVIEW_PATH = require.resolve('../host/push-preview.js');
 // Stands a fake runPushPreview in for the real one for the length of `fn`; the dry run requires the module lazily, so
 // it gets these exports. The real previewItemsFromPlan stays: the items the build makes are the ones it would send.
 async function withPushPreviewStub(runPushPreview, fn) {
-  require('../lib/push-preview.js');
+  require('../host/push-preview.js');
   const mod = require.cache[PUSH_PREVIEW_PATH];
   const real = mod.exports;
   mod.exports = { ...real, runPushPreview };
@@ -10326,12 +10326,12 @@ test('--preview-push: without the flag, or on a plan with no live probe, the pre
     const r = await runSdkBuild(makeSpec(), { sdk: previewEnvironment(), ...opts });
     assert.strictEqual(r.dryRun, true);
     assert.ok(!('pushPreview' in r), JSON.stringify(Object.keys(r)));
-    assert.ok(!(PUSH_PREVIEW_PATH in require.cache), 'lib/push-preview.js was not required');
+    assert.ok(!(PUSH_PREVIEW_PATH in require.cache), 'host/push-preview.js was not required');
   }
 });
 
 test('--preview-push: the target of each plan item — a reused view with the build\'s reconcile edits, a created chart by its definition, nothing else', () => {
-  const { previewTargetOf } = require('../lib/sdk-build.js');
+  const { previewTargetOf } = require('../host/sdk-build.js');
   const spec = makeSpec();
   const id = PREVIEW_FORM_ID;
   const viewKey = { kind: 'view', entity: 'new_ticket', name: 'Active Tickets' };
@@ -10370,8 +10370,8 @@ test('--preview-push: the target of each plan item — a reused view with the bu
 });
 
 test('--preview-push: repeated plan keys are made unique without taking a key another plan step carries, in either order', () => {
-  const { previewItemsForPlan } = require('../lib/sdk-build.js');
-  const { previewItemsFromPlan, validatePreviewItems } = require('../lib/push-preview.js');
+  const { previewItemsForPlan } = require('../host/sdk-build.js');
+  const { previewItemsFromPlan, validatePreviewItems } = require('../host/push-preview.js');
   const spec = makeSpec();
   const form = (name) => ({ key: { kind: 'form', entity: 'new_customer', name }, state: 'reuse', liveId: PREVIEW_FORM_ID });
   for (const [names, keys] of [
@@ -10387,8 +10387,8 @@ test('--preview-push: repeated plan keys are made unique without taking a key an
 });
 
 test('field security over the engine entry: the profile is created through the lease\'s own create port, under the ids it allocated; the command\'s port is never called', async () => {
-  const { createEngineEntry } = require('../lib/sdk-build.js');
-  const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
+  const { createEngineEntry } = require('../host/sdk-build.js');
+  const { createPassthroughCreates } = require('../host/creates-passthrough.js');
   const { configuration, configurationView } = require('./helpers/plain-configuration-lease.js');
   // The engine deps hand the body the command's options without the root's own: its create port among them.
   const { withoutRootOwned } = require('../host/engine-build-deps.js');

@@ -1,5 +1,5 @@
 'use strict';
-// Lexical scopes of a JavaScript file parsed by the vendored TypeScript compiler (scripts/lib/typescript-compiler.js), for the
+// Lexical scopes of a JavaScript file parsed by the vendored TypeScript compiler (scripts/host/typescript-compiler.js), for the
 // two tools that must know whether a name is FREE — declared nowhere around its use, so it reaches the global object or, in a
 // CommonJS module, the wrapper's parameters: the engine bundler (scripts/host/bundle-engine.js, which finds the loader by its
 // binding, not its spelling) and the strict scan of the bundle (engine/tests/helpers/strict-realm.js).

@@ -9,7 +9,7 @@
 //   1. Factory options. Every option a script passes to createMakerSdk — found by scanning the call sites, so a new one is forced into
 //      SKILL_FACTORY_OPTIONS — is READ by the bundle's own createMakerSdk (an options object that records the keys read of it). The
 //      bundle reads each option by name at construction (measured: it never spreads or enumerates the object, so an option it does not
-//      know is never read — the meta test proves an unknown key is not reported as read). lib/maker-sdk.js adds two (the compiler, the
+//      know is never read — the meta test proves an unknown key is not reported as read). host/maker-sdk.js adds two (the compiler, the
 //      Power Apps service client) and keeps the plugin's own (`connectivity`, `themeReads`) from reaching the SDK.
 //   2. Per-call options with no trace on a fault-free request: `overwrite` (fetchArtifact discards a dirty local copy), `publish:false` and
 //      `excludeViewIds` (enrichDefaultViews defers its publish and leaves the author's views alone), and the read options of queryRecords
@@ -41,13 +41,13 @@ const { productionScripts, scriptLabel, withoutComments } = require('./helpers/p
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { seedForeignWork, FOREIGN } = require('./helpers/lifecycle-harness.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const makerSdk = require('../lib/maker-sdk.js');
+const makerSdk = require('../host/maker-sdk.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 
 // Every option the scripts pass to createMakerSdk, and where its effect is pinned. Alphabetical, one per line.
 const SKILL_FACTORY_OPTIONS = {
-  callEntryOf: 'engine/tests/gate-claim-ownership.test.js — the SDK of a gate run opens each of its own calls at the client\'s call entry; sdk-v1-over-v2-slice.test.js — without it an ungated client is touched as before',
+  callEntryOf: 'scripts/tests/gate-claim-ownership.test.js — the SDK of a gate run opens each of its own calls at the client\'s call entry; sdk-v1-over-v2-slice.test.js — without it an ungated client is touched as before',
   createRecovery: 'form-create-recovery-real-bundle.test.js — a lost-answer Main form create is adopted with it, and halts without it',
   httpClient: 'every real-bundle test — the transport',
   instanceUrl: 'every real-bundle test — the environment the requests go to',
@@ -56,12 +56,12 @@ const SKILL_FACTORY_OPTIONS = {
   solutionUniqueName: 'table-columns-in-create.test.js — each column request carries MSCRM.SolutionUniqueName; form-create-recovery-real-bundle.test.js — which instance carries it',
   workspaceStorage: 'workspace-projection-real-bundle.test.js — where the workspace copies are kept',
 };
-// What lib/maker-sdk.js adds to every instance (and which a caller may name to override).
+// What host/maker-sdk.js adds to every instance (and which a caller may name to override).
 const FACTORY_ADDED_OPTIONS = {
   powerAppsServiceClient: 'connectivity-real-bundle.test.js — the client of the connection and connector reads, for a caller that asks for `connectivity`',
   typescript: 'genpage-sdk-real-bundle.test.js — every page create the backend makes is compiled through it',
 };
-// The plugin's own requests to lib/maker-sdk.js, and where what each asks for is pinned; they must never reach the SDK.
+// The plugin's own requests to host/maker-sdk.js, and where what each asks for is pinned; they must never reach the SDK.
 const PLUGIN_ONLY_OPTIONS = {
   connectivity: 'connectivity-real-bundle.test.js — the Power Apps service client the connection and connector reads use',
   themeReads: 'app-theme-wiring.test.js — the strict theme read policy wraps the client innermost, only when asked; app-theme-real-bundle.test.js — what it judges',
@@ -163,7 +163,7 @@ test('SDK options: the bundled SDK\'s createMakerSdk reads every option the skil
   assert.deepEqual(ignored, [], `The bundled SDK no longer reads these options, so what each asked for is silently lost: ${ignored.map((k) => `${k} (${SKILL_FACTORY_OPTIONS[k] || FACTORY_ADDED_OPTIONS[k]})`).join('; ')}`);
 });
 
-test('SDK options: lib/maker-sdk.js gives the SDK its compiler and keeps the plugin\'s own options (`connectivity`, `themeReads`) from reaching it', () => {
+test('SDK options: host/maker-sdk.js gives the SDK its compiler and keeps the plugin\'s own options (`connectivity`, `themeReads`) from reaching it', () => {
   let given;
   const create = makerSdk.withVendoredCompiler((options) => { given = options; return {}; });
   // Every plugin-only option is passed, with a transport, so each one's own handling runs (themeReads wraps the client).
@@ -190,11 +190,11 @@ test('SDK options: fetchArtifact, enrichDefaultViews, queryRecords and findTable
     return { read, value, sent: org.since(mark) };
   };
 
-  // lib/sdk-build.js, lib/genpage-sdk.js: a fetch that takes the environment's copy over the workspace's (workspace-projection-real-bundle.test.js pins the effect).
+  // host/sdk-build.js, host/genpage-sdk.js: a fetch that takes the environment's copy over the workspace's (workspace-projection-real-bundle.test.js pins the effect).
   const fetched = await call((o) => sdk.fetchArtifact('app', FOREIGN.app, o), { overwrite: true });
   assert.ok(fetched.read.has('overwrite'), 'fetchArtifact reads `overwrite`');
 
-  // lib/sdk-build.js (views phase, with --publish): the default views are saved, their publish left to the build's one envelope.
+  // host/sdk-build.js (views phase, with --publish): the default views are saved, their publish left to the build's one envelope.
   const deferred = await call((o) => sdk.enrichDefaultViews('fabrikam_widget', WIDGET_COLUMNS, o), { excludeViewIds: [], publish: false });
   assert.deepEqual([...deferred.read].sort(), ['excludeViewIds', 'publish'], 'enrichDefaultViews reads both options');
   assert.ok(deferred.value.updated.length > 0, `the table's generated default views were enriched: ${JSON.stringify(deferred.value)}`);
@@ -220,11 +220,11 @@ test('SDK options: fetchArtifact, enrichDefaultViews, queryRecords and findTable
 // ignores it, passes every read check. Each option below is asserted by what it changes in the requests or the result, with and without
 // it where the difference is the point. The options whose effect another test already owns are named in SKILL_FACTORY_OPTIONS.
 
-// What lib/genpage-sdk.js passes it for: a page's file downloads overlap (four at a time). The page backend is made as the scripts make
+// What host/genpage-sdk.js passes it for: a page's file downloads overlap (four at a time). The page backend is made as the scripts make
 // it, and its four file downloads are held at a gate that opens when all four are in flight at once — or after a second, so an SDK that
 // sends them one by one is measured (as one in flight at a time) instead of hanging.
 test('SDK option effects: the page backend\'s readConcurrency overlaps a page\'s file downloads (four in flight at once)', async () => {
-  const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
+  const { makeGenpageSdk } = require('../host/genpage-sdk.js');
   const org = createLifecycleOrg();
   await seedForeignWork(org);
   const FILE_DOWNLOAD = /\/uxagentprojectfiles\([^)]*\)\/filecontent/;
@@ -253,7 +253,7 @@ test('SDK option effects: the page backend\'s readConcurrency overlaps a page\'s
   assert.equal(most, 4, `the four downloads were in flight at once (most at once: ${most})`);
 });
 
-// What lib/sdk-build.js passes it for: the default-view enrichment leaves the author's own views alone. The other maker's table has its
+// What host/sdk-build.js passes it for: the default-view enrichment leaves the author's own views alone. The other maker's table has its
 // generated pair; with the Active view excluded only the Inactive one is enriched — and without the option both are.
 test('SDK option effects: enrichDefaultViews leaves an excluded view untouched, and enriches it when it is not excluded', async () => {
   const org = createLifecycleOrg();
@@ -278,7 +278,7 @@ test('SDK option effects: enrichDefaultViews leaves an excluded view untouched, 
   assert.deepEqual(both.patched, [active, inactive].map((id) => id.toLowerCase()).sort(), 'without the option the pair is written');
 });
 
-// What lib/genpage-sdk.js and lib/sdk-build.js pass it for: fetching takes the environment's copy over the workspace's. A copy edited in
+// What host/genpage-sdk.js and host/sdk-build.js pass it for: fetching takes the environment's copy over the workspace's. A copy edited in
 // the workspace is handed back as it is without the option, and replaced by the environment's with it.
 test('SDK option effects: fetchArtifact with overwrite replaces an edited workspace copy; without it the edit is handed back', async () => {
   const org = createLifecycleOrg();
@@ -295,7 +295,7 @@ test('SDK option effects: fetchArtifact with overwrite replaces an edited worksp
 });
 
 // The read options of queryRecords, on a transport that records each URL and answers the solution list in two pages: select, filter,
-// orderBy (lib/sdk-build.js reads business process flows in order) and top reach the query; paginate follows the continuation link to
+// orderBy (host/sdk-build.js reads business process flows in order) and top reach the query; paginate follows the continuation link to
 // the end, and a read without it stops at the first page. findTables' top caps what it answers (host/entity-provision.js).
 test('SDK option effects: queryRecords puts select, filter, orderBy and top in the query, paginate reads every page, and findTables honours top', async () => {
   const ORG = 'https://contoso.crm.dynamics.com';

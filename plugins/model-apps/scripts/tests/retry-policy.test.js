@@ -9,7 +9,7 @@ const {
 } = require('../host/retry-policy.js');
 const { BuildHalt } = require('../host/entity-provision.js');
 const { isTransientHalt } = require('../build-model-app.js');
-const { SdkError, ConnectionError } = require('../lib/maker-sdk.js');
+const { SdkError, ConnectionError } = require('../host/maker-sdk.js');
 
 const LABEL = 'SQL Timeout 503 try again later';
 const URL_WITH_LABEL = `https://contoso.crm.dynamics.com/api/data/v9.2/roles?$filter=name eq '${LABEL}'`;
@@ -61,7 +61,7 @@ test('judgeFailure: an explicit never wins over everything the failure carries, 
 // 429, a reset — as the cause, and says the write MAY have committed and is never sent again. A whole build run again would send it again, so
 // these are never run again, whatever the cause says; any other typed error beside a 503 still is (the control).
 test('judgeFailure: an SDK write whose outcome is unknown is never run again, even when the answer it lost was a 503 or a reset', () => {
-  const bundle = require('../lib/sdk-bundle.js');
+  const bundle = require('../host/sdk-bundle.js');
   const lost = (status) => new ConnectionError('https://contoso.crm.dynamics.com/api/data/v9.2/contoso_tasks(contoso_key=\'A-1\')', status, status ? 'Service Unavailable' : 'Request failed: read ECONNRESET');
   for (const status of [503, 429, 0]) {
     const upsert = new bundle.UpsertOutcomeUnknownError('contoso_task', { contoso_key: 'A-1' }, status, undefined, 'The upsert of contoso_task may have been written; it was not sent again.', lost(status));
@@ -583,7 +583,7 @@ test('a publish the lock refused: the client records the Retry-After the answer 
   assert.strictEqual((await http.get('https://contoso.crm.dynamics.com/api/data/v9.2/accounts')).body[HTTP_RETRY_AFTER], undefined, 'a success is the caller\'s data, untouched');
 
   const sdkError = (statusCode, url, body) => Object.assign(new Error(`HTTP ${statusCode} from ${url}: x`), { code: 'CONNECTION_ERROR', statusCode, url, cause: body });
-  // The publish whose target the next run proves by id first, as the build raises it (lib/sdk-build.js): a web resource written and not confirmed.
+  // The publish whose target the next run proves by id first, as the build raises it (host/sdk-build.js): a web resource written and not confirmed.
   const WR_ID = '2b857bb3-fc46-4be3-987a-0d002c6ea843';
   const unconfirmed = (cause, id = WR_ID) => Object.assign(new Error('unconfirmed'), { code: 'WEB_RESOURCE_UNVERIFIED', ...(id ? { id } : {}), cause });
   const halt = (cause) => new BuildHalt('web-resources failed', { phase: 'web-resources', code: 'WEB_RESOURCE_UNVERIFIED', recoverable: true, cause: unconfirmed(cause) });

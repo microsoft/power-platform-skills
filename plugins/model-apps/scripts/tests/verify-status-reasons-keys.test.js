@@ -10,7 +10,7 @@
 // One read each, for a table that declares any, and none for a table that declares neither (the request pins below).
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { verifySpec } = require('../lib/verify-spec.js');
+const { verifySpec } = require('../host/verify-spec.js');
 const { readerFor } = require('../verify-model-app.js');
 const { readChoiceAttributes } = require('../../engine/features/tables/filter-labels.js');
 const { statusReasonTargets } = require('../host/entity-provision.js');

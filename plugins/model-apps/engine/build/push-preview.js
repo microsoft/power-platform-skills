@@ -5,7 +5,7 @@
 // Why a separate, isolated preparation. The bundled SDK's `previewPush(type, id)` answers for an artifact that is in
 // ITS workspace with the local edits that would be pushed. The build's own workspace holds the maker's real sync state,
 // so previewing there would either preview edits nobody asked about (its dirty list is shared) or leave edits behind
-// that a later push would send. So this module makes a throwaway workspace (lib/throwaway-sdk.js), fetches each named
+// that a later push would send. So this module makes a throwaway workspace (host/throwaway-sdk.js), fetches each named
 // artifact FRESH into it, applies the prepared typed edits locally (`updateElement`/`addElement`/`removeElement`/
 // `moveElement`, or `createArtifact` for one the build would create; `liveEdits` computes them over the fetched copy,
 // for a change that depends on what is live), and previews exactly that set. Nothing is
@@ -40,7 +40,7 @@ const { GUID_RE, READ_ONLY_WRITE_REFUSED, readOnlyHttpClient, findingOf, publicE
 const { takePorts } = require('../support/required-ports.js');
 
 // The artifact types the SDK's push (and therefore its preview) covers. `genPage` is left out on purpose: a page's
-// local copy is made by the page backend (lib/genpage-sdk.js), not by pointer edits, so a prepared page edit here
+// local copy is made by the page backend (host/genpage-sdk.js), not by pointer edits, so a prepared page edit here
 // would not be the edit the build sends.
 const PREVIEW_TYPES = Object.freeze([
   'form', 'view', 'businessRule', 'app', 'command', 'chart', 'dashboard', 'bpf',
@@ -200,7 +200,7 @@ async function preparePushPreview(ports, { env, httpClient, items, solutionUniqu
         }
         for (const edit of item.edits || []) await applyEdit(handle.sdk, item.type, id, edit);
         if (item.liveEdits) {
-          // The caller's change computed over the copy just fetched (lib/sdk-build.js previewTargetOf: the build's own
+          // The caller's change computed over the copy just fetched (host/sdk-build.js previewTargetOf: the build's own
           // reconcile of an existing view), so the preview is of the push the build would send, not of the live row as
           // it stands. Checked as fixed edits are; one that cannot be computed or applied leaves this item not prepared.
           const edits = await item.liveEdits(await handle.sdk.getArtifact(item.type, id));
@@ -373,7 +373,7 @@ async function runPushPreview(ports, options) {
 }
 
 /**
- * Maps dry-run plan items (lib/sdk-build.js annotateLivePlan output: `{ key: { kind, ... }, state }`) to preview items.
+ * Maps dry-run plan items (host/sdk-build.js annotateLivePlan output: `{ key: { kind, ... }, state }`) to preview items.
  * `resolve(item)` is the caller's — the build knows the artifact ids and the definitions it would send — and returns
  * `{ type, id, edits }`, `{ type, id, liveEdits }`, `{ type, create }`, or null when it has no typed artifact to name
  * WITH the change it would make (never an unedited live artifact for one it may edit). Every item whose live

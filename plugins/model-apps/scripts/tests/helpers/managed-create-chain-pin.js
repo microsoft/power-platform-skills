@@ -8,6 +8,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const LIB = path.resolve(__dirname, '..', '..', 'lib');
+const HOST = path.resolve(__dirname, '..', '..', 'host');
+// A library module that moved, unchanged, to scripts/host/ is read there: the same module at its new path.
+const libOrHost = (name) => (fs.existsSync(path.join(LIB, `${name}.js`)) ? path.join(LIB, `${name}.js`) : path.join(HOST, `${name}.js`));
 const GOLDEN = path.resolve(__dirname, '..', 'fixtures', 'managed-create-chain-pin.json');
 const MODULES = ['managed-create-set-scope', 'managed-create-batch', 'managed-create-transport', 'managed-create-context', 'creates-port',
   'stable-view-refusal', 'creates-stable-build', 'managed-standalone-fence', 'managed-checked-run', 'connection-inventory-refusals',
@@ -43,7 +46,7 @@ const json = (v) => JSON.parse(JSON.stringify(v === undefined ? null : v));
 const GUID = '5e4a0b1c-0000-4000-8000-000000000001';
 const OTHER = '5e4a0b1c-0000-4000-8000-000000000002';
 function answers() {
-  const lib = (name) => require(path.join(LIB, `${name}.js`));
+  const lib = (name) => require(libOrHost(name));
   const { sentProjection, answerOf } = lib('managed-create-transport');
   const { batchConfig } = lib('managed-create-batch');
   const { defaultApprovalToken, expectedOf, buildRowPlan, classifyRecovery, acceptSaved } = lib('managed-create-context');
@@ -88,7 +91,7 @@ function shapes() {
   const out = {};
   for (const name of MODULES) {
     // A module whose library path was removed when it moved (nothing outside the tests required it there) is read where it moved.
-    const at = path.join(LIB, `${name}.js`);
+    const at = libOrHost(name);
     const m = require(fs.existsSync(at) ? at : path.resolve(LIB, '..', '..', 'engine', 'managed', `${name}.js`));
     out[name] = Object.fromEntries(Object.keys(m).sort().map((k) => [k, shapeOf(m[k])]));
   }

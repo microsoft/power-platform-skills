@@ -1,5 +1,5 @@
 'use strict';
-// The publish permit of the publication barrier (lib/publication-barrier.js withSendPermit) driven through the plugin's
+// The publish permit of the publication barrier (host/publication-barrier.js withSendPermit) driven through the plugin's
 // real HTTP client over the barrier's transport gate, as the CLI composes them, one scenario per kind of answer — an
 // ordinary permitted publish, a refusal, a withheld publish, a 401, a $batch — and the two cases where the permit's own
 // callback throws and the caller swallows the failure and publishes again. Each scenario answers its callers' outcomes
@@ -22,7 +22,7 @@ const bodyText = (b) => (b === undefined || b === null ? '' : Buffer.isBuffer(b)
 
 // One barrier, one client over it, and the fake service behind the gate: `answer(n, req)` scripts the n-th answer that
 // reaches the socket; any other is 204 with no body. The barrier holds the permit's scope, as a managed publication does
-// before it asks for its permit (lib/managed-feature-contract.js publishManagedScope).
+// before it asks for its permit (host/managed-feature-contract.js publishManagedScope).
 function world(createPublicationBarrier, answer = null) {
   const trace = [];
   const barrier = createPublicationBarrier();

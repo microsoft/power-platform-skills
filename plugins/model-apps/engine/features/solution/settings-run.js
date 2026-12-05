@@ -52,7 +52,7 @@ async function writeTemplate(request, text, settings, extra, deps) {
   } catch (err) {
     let failure = err;
     if (err && err.code === 'IO_ERROR' && err.reason === 'exists') failure = outExists(request.outPath, err.leftoverNote);
-    // The exclusive write needs a hard link (lib/safe-fs.js), which a FAT or exFAT volume and some network shares do not have. --force does not: it renames a finished copy over the target, which
+    // The exclusive write needs a hard link (host/safe-fs.js), which a FAT or exFAT volume and some network shares do not have. --force does not: it renames a finished copy over the target, which
     // is also what lets it replace a file, so it works there — and a file system that cannot link says so only to a run that did not ask for that.
     else if (err && err.code === 'IO_ERROR' && err.reason === 'no-hard-links') err.message += ' Or pass --force: it replaces the file at --out by renaming a finished copy over it, which needs no hard link.';
     throw withKnownWarnings(failure, [...((extra && extra.warnings) || []), ...writeWarnings]);

@@ -1,7 +1,7 @@
 'use strict';
 
 // The two generative-page reads a download makes — the environment's page list and one page as the server holds it — over an SDK
-// it is handed. The page backend (scripts/lib/genpage-sdk.js) answers its `enumerateEnv` and `read` with these, around its own
+// it is handed. The page backend (scripts/host/genpage-sdk.js) answers its `enumerateEnv` and `read` with these, around its own
 // SDK and its throttle budget; a download that reads through an SDK it was handed, with no budget of its own, gets the same
 // answers and the same errors from `genpageReadView(sdk)`. Nothing here sends anything the SDK does not send.
 

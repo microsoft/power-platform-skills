@@ -1,6 +1,6 @@
 'use strict'; // @test area=hosts layer=unit kind=guard
 // The plugins run on the v2 SDK (vendor/cds-maker-sdk.v2.core.cjs; model-apps also its Node adapters, cds-maker-sdk.v2.node.cjs): model-apps through the compatibility entry
-// (lib/sdk-bundle.js → engine/compat/sdk-v1-over-v2.js), pcf on the bundle's native families (pcf lib/pcf-dataverse.js).
+// (host/sdk-bundle.js → engine/compat/sdk-v1-over-v2.js), pcf on the bundle's native families (pcf lib/pcf-dataverse.js).
 // The v1 bundle (vendor/cds-maker-sdk.cjs) is still committed — tests compare the two, and the workspace-upgrade tests read
 // what it wrote — but nothing that ships may load it: two bundles in one process have two sets of error classes, so an
 // `instanceof` in the plugin would stop matching what the SDK throws, and a v1 path would bypass every v2 guard.
@@ -61,7 +61,7 @@ test('loading every shipped library module and making each plugin\'s SDK loads t
     const child = `
       const fs = require('fs'); const path = require('path');
       const [modelApps, pcf, workspace] = process.argv.slice(1);
-      const libs = [path.join(modelApps, 'scripts', 'lib'), path.join(modelApps, 'engine'), path.join(pcf, 'scripts', 'lib')];
+      const libs = [path.join(modelApps, 'scripts', 'lib'), path.join(modelApps, 'scripts', 'host'), path.join(modelApps, 'engine'), path.join(pcf, 'scripts', 'lib')];
       const failed = []; let loaded = 0;
       const exit = process.exit; process.exit = (code) => { throw new Error('process.exit(' + code + ') while loading'); };
       const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) {
@@ -76,7 +76,7 @@ test('loading every shipped library module and making each plugin\'s SDK loads t
       const httpClient = { get: async () => ({ status: 200, headers: {}, body: { value: [] } }), post: async () => ({ status: 204, headers: {}, body: {} }),
         patch: async () => ({ status: 204, headers: {}, body: {} }), put: async () => ({ status: 204, headers: {}, body: {} }), delete: async () => ({ status: 204, headers: {}, body: {} }) };
       (async () => {
-        const { createMakerSdk, createNodeWorkspaceStorage } = require(path.join(modelApps, 'scripts', 'lib', 'maker-sdk.js'));
+        const { createMakerSdk, createNodeWorkspaceStorage } = require(path.join(modelApps, 'scripts', 'host', 'maker-sdk.js'));
         const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(workspace), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient });
         const pcfSdk = await require(path.join(pcf, 'scripts', 'lib', 'pcf-dataverse.js')).makePcfSdk('https://contoso.crm.dynamics.com', workspace, httpClient);
         if (sdk && typeof sdk.dispose === 'function') await sdk.dispose();

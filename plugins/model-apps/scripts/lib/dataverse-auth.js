@@ -173,7 +173,7 @@ function tokenFailureMessage(envUrl, fallback) {
 // The audience of the Power Apps service — the Business Application Platform API that names an environment's runtime endpoint, and the
 // classic Power Apps API behind it, which lists connections and serves a connector's definition. It is not a Dataverse origin, so it
 // cannot go through getAuthToken (which refuses anything but one); it is a fixed constant here so no caller's text is ever a `--resource`.
-// Only lib/power-apps-service-client.js uses the token, and sends it only to the hosts it allows.
+// Only host/power-apps-service-client.js uses the token, and sends it only to the hosts it allows.
 const POWER_APPS_RESOURCE = 'https://service.powerapps.com/';
 
 /** The Azure CLI token for the Power Apps service, or null — `az` missing, slow or signed out. Same memo and `opts` as getAuthToken. */

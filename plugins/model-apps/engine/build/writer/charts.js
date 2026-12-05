@@ -1,5 +1,5 @@
 'use strict';
-// The charts phase. Moved from lib/sdk-build.js unchanged.
+// The charts phase. Moved from host/sdk-build.js unchanged.
 
 // From the engine half directly: host/entity-provision.js re-exports it unchanged.
 const { requireSuccessfulPush } = require('../../features/tables/entity-provision.js');

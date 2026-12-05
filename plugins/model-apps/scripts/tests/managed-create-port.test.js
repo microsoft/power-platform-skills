@@ -1,22 +1,22 @@
 'use strict'; // @test area=engine-core layer=root kind=behaviour
 // A managed view or chart create (engine/managed/view-reconcile.js and engine/managed/chart-reconcile.js, under the stable creates of
-// lib/creates-stable-build.js) sends through a managed create port when the build root hands one on the reconciler context
+// host/creates-stable-build.js) sends through a managed create port when the build root hands one on the reconciler context
 // (`ctx.managedPort.creates`): the create's pin (`materialised`) and its push run on the child the port hands the create's work, and
 // nothing goes through the build's own SDK. Without one, the create runs as it always has.
 //
 // The pins are real: the stable creates' `materialised` over the publication barrier, and the push a POST through the plugin's
 // HTTP client over the barrier's transport gate, so a push whose body is not the draft's is refused at the transport. The body a
-// draft's push must carry (lib/create-request-body.js expectedCreateBody) is replaced before the stable creates load, by the
+// draft's push must carry (host/create-request-body.js expectedCreateBody) is replaced before the stable creates load, by the
 // fake workspace's own answer: a draft { id, name } becomes { name, <idField>: id }.
 
-const crb = require('../lib/create-request-body.js');
+const crb = require('../host/create-request-body.js');
 
 crb.expectedCreateBody = async (sdk, family, id, artifact) => ({ name: artifact.name, [family.idField]: id });
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createStableCreates } = require('../lib/creates-stable-build.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createStableCreates } = require('../host/creates-stable-build.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { applyViewReconcile } = require('../../engine/managed/view-reconcile.js');
 const { applyChartReconcile } = require('../../engine/managed/chart-reconcile.js');

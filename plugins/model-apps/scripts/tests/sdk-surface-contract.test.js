@@ -23,7 +23,7 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const LIB_DIR = path.resolve(__dirname, '..', 'lib');
 const SCRIPTS_DIR = path.resolve(__dirname, '..');
 
@@ -85,7 +85,7 @@ const SKILL_SDK_SURFACE = [
   'findArtifact',
   'findColumns',
   'findTables',
-  // `scripts/genpage.js types` writes the RuntimeTypes a page is authored against (lib/genpage-sdk.js `runtimeTypes`): the SDK's own generator, one read of the
+  // `scripts/genpage.js types` writes the RuntimeTypes a page is authored against (host/genpage-sdk.js `runtimeTypes`): the SDK's own generator, one read of the
   // tables' metadata that loads no compiler — in place of `pac model genpage generate-types`.
   'generateGenPageRuntimeTypes',
   'getAiReadiness',
@@ -97,7 +97,7 @@ const SKILL_SDK_SURFACE = [
   // connectivity reads, which need the factory's `connectivity` option); `scripts/list-connections.js` lists the connections.
   'getConnectorOperationSchema',
   'getDeploymentSettingsTemplate',
-  // The push preview (lib/push-preview.js) previews exactly the set it prepared in its throwaway workspace, and these
+  // The push preview (host/push-preview.js) previews exactly the set it prepared in its throwaway workspace, and these
   // name that set; `previewPush` answers per artifact.
   'getDirtyArtifacts',
   'getEntityPrivileges',
@@ -122,7 +122,7 @@ const SKILL_SDK_SURFACE = [
   'listConnections',
   'listConnectorOperations',
   'moveElement',
-  // Declared business rules and business process flows (lib/rule-settlement.js, lib/bpf-settlement.js) stage the workflow row's
+  // Declared business rules and business process flows (host/rule-settlement.js, host/bpf-settlement.js) stage the workflow row's
   // write first (preparePush sends nothing and returns exactly what will be sent), save its id and body before anything is
   // sent, then send exactly that preparation (pushPrepared, under the artifact lock; refused if the local copy changed since).
   'preparePush',
@@ -162,7 +162,7 @@ const SKILL_SDK_SURFACE = [
   // the SDK's connection and so forgets the metadata the SDK cached for the table itself. That the cache is forgotten is pinned on the
   // real bundle by table-columns-in-create.test.js ("a debt's update ... the metadata the SDK cached for the table is forgotten").
   'setEntityIcon',
-  // App Spec `solution.version` (lib/configuration-artifacts.js): the SDK writes the solution row's version, so a bundle
+  // App Spec `solution.version` (host/configuration-artifacts.js): the SDK writes the solution row's version, so a bundle
   // that drops it would turn a declared version into a silent no-op.
   'setSolutionVersion',
   // Wave 2 header/navigation refresh (`app.headerNavigationRefresh`). Used instead of a raw setting

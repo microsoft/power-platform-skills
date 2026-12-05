@@ -17,12 +17,12 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const { appDef } = require('../lib/sdk-build.js');
+const { appDef } = require('../host/sdk-build.js');
 const { adoptLiveSitemap, chromeByTargetKey, describeSitemapNotes } = require('../../engine/features/app/sitemap-merge.js');
-const { subareaDashboardHasLauncher, subareaHasDashboard } = require('../lib/verify-spec.js');
+const { subareaDashboardHasLauncher, subareaHasDashboard } = require('../host/verify-spec.js');
 const { deployedIdsFor } = require('../host/deployed-baseline.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const APP_ID = '11111111-1111-1111-1111-111111111111';
 const APP_UNIQUE = 'new_eventcenter';
 const APP_IDUNIQUE = '33333333-3333-3333-3333-333333333333';

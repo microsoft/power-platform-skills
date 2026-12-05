@@ -1,6 +1,6 @@
 'use strict'; // @test area=build layer=root kind=pin
 // The command line's build makes ONE workflow effect kit (engine/context/workflow-effect-gate.js createWorkflowEffectKit): the Node
-// library's (scripts/lib/workflow-effect-context.js), which its run transport is handed (scripts/host/build-write-parts.js
+// library's (scripts/host/workflow-effect-context.js), which its run transport is handed (scripts/host/build-write-parts.js
 // `effectGates`) instead of making a second of its own (engine/transport/run-transport.js). Driven over the committed route
 // recordings of a new business rule and a new process flow (a replay through the build entry, checked against its recording, so the
 // wire is unchanged), with a preload that counts each kit made and notes the kind of every body and address the kits are asked to

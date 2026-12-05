@@ -116,7 +116,7 @@ const everyAddress = (answer) => Object.fromEntries(ACTIONS.flatMap((action) => 
 // answer for an address that is no URL — is the one answer the screens read: the create pin and the withhold-all screen refuse it
 // as an address they cannot read (undefined, and the batch's 409), as they refused one Node's URL could not parse; the outer
 // classifier, handed no base, refuses it typed (the Node binding's own adapter answers the address's text there instead, as the
-// screen did before its parser was taken from its caller: scripts/lib/publication-pin-screen.js).
+// screen did before its parser was taken from its caller: scripts/host/publication-pin-screen.js).
 const refused = (cause) => ({ code: 'gate-scope-refused', message: UNCLASSIFIED, cause });
 const ODD_PORT_EXPECTED = {
   ...Object.fromEntries(ODD_ANSWERS.map(([name, answer]) => {

@@ -22,7 +22,7 @@ const forwardRequest = https.request;
 const sent = [];
 
 // Modules listed in builtin-socket.json that send on the built-in socket from inside an entry script's process.
-const LISTED_CALLERS = ['/scripts/lib/telemetry/skill-completed.js', '/scripts/lib/power-apps-service-client.js'];
+const LISTED_CALLERS = ['/scripts/lib/telemetry/skill-completed.js', '/scripts/host/power-apps-service-client.js'];
 
 function viaOf(stack) {
   const at = String(stack).replace(/\\/g, '/');

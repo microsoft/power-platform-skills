@@ -32,7 +32,7 @@ const { portsOnUse } = require('../../support/required-ports.js');
 const { USAGE, UsageError, argumentsOf } = require('./configuration-recovery-arguments.js');
 const { CONFIGURATION_RECOVER_PORTS } = require('../../contract/configuration-recover-ports.js');
 
-// The SDK's Dataverse API root (see scripts/lib/app-component-scope.js: the SDK's client posts under /api/data/v9.0).
+// The SDK's Dataverse API root (see scripts/host/app-component-scope.js: the SDK's client posts under /api/data/v9.0).
 const API_ROOT = '/api/data/v9.0';
 
 const lower = (s) => String(s).toLowerCase();

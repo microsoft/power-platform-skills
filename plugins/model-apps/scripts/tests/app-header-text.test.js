@@ -189,7 +189,7 @@ test('a text that is not plain reads as what it is — a text per language, or t
 // --- the wiring: every SDK a script makes ------------------------------------------------------------------------------------------------------------------
 
 test('every SDK the plugin makes is given the guarded client, the bundle\'s own SdkError is the refusal, and a caller that names no client gets none', async () => {
-  const { withVendoredCompiler, SdkError } = require('../lib/maker-sdk.js');
+  const { withVendoredCompiler, SdkError } = require('../host/maker-sdk.js');
   const create = withVendoredCompiler((options) => options);
   const { client, calls } = recordingClient();
   const made = create({ instanceUrl: 'https://contoso.crm.dynamics.com', httpClient: client });

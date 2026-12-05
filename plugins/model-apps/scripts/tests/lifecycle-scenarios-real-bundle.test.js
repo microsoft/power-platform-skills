@@ -251,9 +251,9 @@ test('dashboard publication in verify: a created dashboard whose publish never l
   assert.match(check.detail, /has changes that are not published/);
 });
 
-// The plain dashboard path of the build (scripts/lib/sdk-build.js, a dashboard the spec does not declare under `reconcile: "declared"`).
+// The plain dashboard path of the build (scripts/host/sdk-build.js, a dashboard the spec does not declare under `reconcile: "declared"`).
 // After a create, its published captions may still read blank when verify runs (9.2.26115.1, at no known time), and an app publish does not
-// publish them (live-verified). So the build settles the publication of the dashboard it created (lib/dashboard-plain-publication.js):
+// publish them (live-verified). So the build settles the publication of the dashboard it created (host/dashboard-plain-publication.js):
 // under the doubles' default, the window still open, it publishes that one dashboard, and its own verify passes.
 test('dashboard outside the declared path: the build publishes the dashboard it creates, whose published captions may still read blank when verify runs', async () => {
   const app = representativeAppSpec();

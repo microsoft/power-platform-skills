@@ -1,5 +1,5 @@
 'use strict'; // @test area=engine-core layer=root kind=behaviour
-// The managed table publisher on the engine route (lib/managed-scope-publisher.js, its second argument). Handed the lease's
+// The managed table publisher on the engine route (host/managed-scope-publisher.js, its second argument). Handed the lease's
 // publication selector, its workspace scopes, the provision SDK and the run's own barrier, each table's publish opens ONE
 // short-lived provision workspace scope of purpose 'managed-table', registers a fresh selection in it, hands that selection's
 // producer to publishManagedScope, and sends its one PublishXml over the facet the permit hands its work, never over the parent
@@ -13,9 +13,9 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { ORIGIN } = require('./helpers/command-state-org.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { openManagedContext } = require('../lib/managed-bindings.js');
-const { createManagedTablePublisher } = require('../lib/managed-scope-publisher.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { openManagedContext } = require('../host/managed-bindings.js');
+const { createManagedTablePublisher } = require('../host/managed-scope-publisher.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { transferRequestScope } = require('../../engine/context/request-scope.js');
 

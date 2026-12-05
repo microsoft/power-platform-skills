@@ -1,8 +1,8 @@
 'use strict'; // @test area=gates layer=root kind=transition
 // The explicit managed create set facet (`managedCreateSet`, engine/gates/gate-run.js and create-facets.js over engine/gates/managed-create-set.js)
 // and the explicit create run handle (`createRun`, over engine/gates/create-run.js) against the ambient route every
-// caller uses today — lib/managed-create-transport.js (runWithManagedCreateSet, composeWriteGates, AsyncLocalStorage) and
-// lib/creates-stable-build.js (port.run, materialised, its pin scopes in an AsyncLocalStorage) — paired in the harness
+// caller uses today — host/managed-create-transport.js (runWithManagedCreateSet, composeWriteGates, AsyncLocalStorage) and
+// host/creates-stable-build.js (port.run, materialised, its pin scopes in an AsyncLocalStorage) — paired in the harness
 // of gate-pairs.test.js (helpers/gate-pairs.js): one scenario run in both modes, each recorded as one ordered trace, the
 // explicit side the engine bundle evaluated in a strict realm. Each pair is parity, strengthened (with the control that
 // gives the ambient trace back) or a witness, as gate-pairs.test.js's head defines them; each rule also has a mutation
@@ -568,20 +568,20 @@ test('create set pairs: the witnesses fail when the explicit side answers the PA
 });
 // ==== the create run: one stable create's pin scope (createRun) ====
 
-// The body a draft's push must carry is the SDK's serialisation of the draft (lib/create-request-body.js
-// expectedCreateBody): replaced here, before lib/creates-stable-build.js is loaded (it takes the function when it loads), by
+// The body a draft's push must carry is the SDK's serialisation of the draft (host/create-request-body.js
+// expectedCreateBody): replaced here, before host/creates-stable-build.js is loaded (it takes the function when it loads), by
 // the scenario's fake SDK's own answer, which both sides then read — the ambient hook through the module, the explicit
 // one through the host's `prepare` below.
-const CRB_PATH = require.resolve('../lib/create-request-body.js');
-const CSB_PATH = require.resolve('../lib/creates-stable-build.js');
+const CRB_PATH = require.resolve('../host/create-request-body.js');
+const CSB_PATH = require.resolve('../host/creates-stable-build.js');
 assert.equal(require.cache[CSB_PATH], undefined, 'creates-stable-build.js is loaded after the stub below, not before');
 require(CRB_PATH).expectedCreateBody = (sdk, family, id, artifact) => sdk.expected(family, id, artifact);
 const { createStableCreates } = require(CSB_PATH);
 const { readLocalCreateState } = require('../../engine/managed/creates-local.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { intentSha256 } = require('../../engine/contract/declared-reconcile.js');
 
-// The protected families, as lib/creates-stable-build.js FAMILY names their collection and id field.
+// The protected families, as host/creates-stable-build.js FAMILY names their collection and id field.
 const FAMILIES = Object.freeze({
   view: Object.freeze({ collection: 'savedqueries', idField: 'savedqueryid' }),
   chart: Object.freeze({ collection: 'savedqueryvisualizations', idField: 'savedqueryvisualizationid' }),
@@ -608,7 +608,7 @@ function workspace() {
   w.draft = (kind, id, name) => { const artifact = { id, name }; drafts.set(id, { kind, artifact }); return { kind, id, artifact }; };
   return w;
 }
-// The explicit hook's host half (`prepare`), as lib/creates-stable-build.js materialised reads its evidence: the local
+// The explicit hook's host half (`prepare`), as host/creates-stable-build.js materialised reads its evidence: the local
 // draft is the one just made, the barrier gates a transport, and the body the push must carry.
 const hostPrepare = (w, barrier) => async ({ kind, id, artifact, family }, refuse) => {
   const local = await readLocalCreateState(w.sdk, kind, id);

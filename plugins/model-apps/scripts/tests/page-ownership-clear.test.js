@@ -4,13 +4,13 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const ownership = require('../lib/page-ownership-records.js');
-const snapshots = require('../lib/apply-snapshot-store.js');
+const ownership = require('../host/page-ownership-records.js');
+const snapshots = require('../host/apply-snapshot-store.js');
 const { loadCli } = require('./helpers/cli-harness.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 const { withPageType } = require('./helpers/page-component-type.js');
 const { isFormScan, noFormRows } = require('./helpers/form-scan.js');
-const { withAppBuildLease, buildLockName } = require('../lib/app-operation-lease.js');
+const { withAppBuildLease, buildLockName } = require('../host/app-operation-lease.js');
 const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
@@ -25,7 +25,7 @@ const SPEC = Object.freeze({
   appShell: { areas: [{ label: 'Main', groups: [{ label: 'Help', subAreas: [{ url: 'https://contoso.example/help', title: 'Help' }] }] }] },
 });
 const ID = '11111111-1111-4111-8111-111111111111';
-// A record of a view create as lib/ordinary-view-continuation.js writes one, at the path its scope hashes to.
+// A record of a view create as host/ordinary-view-continuation.js writes one, at the path its scope hashes to.
 const VIEW_ID = '22222222-2222-4222-8222-222222222222';
 function viewRecord({ phase = 'sent', app = APP, env = ENV, name = 'Open Projects', ...over } = {}) {
   const { sha256 } = require('../../engine/support/hash.js');
@@ -63,7 +63,7 @@ async function runClear(dir, { sdk, spec = SPEC, realEngine = false, store } = {
       ...(!realEngine ? {
         './host/sdk-teardown.js': { runTeardown: async () => ({ ok: true, dryRun: false, deleted: {} }) },
       } : {}),
-      ...(store ? { './lib/apply-snapshot-store.js': store } : {}),
+      ...(store ? { './host/apply-snapshot-store.js': store } : {}),
       './lib/dataverse-auth.js': {
         ...require('../lib/dataverse-auth.js'),
         readJsonArg: () => spec,
@@ -72,7 +72,7 @@ async function runClear(dir, { sdk, spec = SPEC, realEngine = false, store } = {
       // The teardown root (host/teardown-apply.js) with no Dataverse role behind it: the owner is run as the root runs it, and its end
       // is clean. The SDK below is the run's whole service, so the clear step is what these cases measure.
       './host/teardown-apply.js': { openTeardownApply: () => ({ own: settledOwner }) },
-      './lib/maker-sdk.js': {
+      './host/maker-sdk.js': {
         createNodeWorkspaceStorage: () => ({}),
         createMakerSdk: () => sdk || ({ initWorkspace: async () => {} }),
       },
@@ -116,11 +116,11 @@ test('clear-workspace still clears a genuine disposable workspace without owners
 });
 
 // A dashboard record of any app (a create that may still take effect, a kept or given-up id), or another app's build lock (that build may be
-// writing one now), keeps the workspace whole (lib/dashboard-create-journal.js assertDashboardRecordsClear).
+// writing one now), keeps the workspace whole (host/dashboard-create-journal.js assertDashboardRecordsClear).
 for (const [name, plant, said] of [
   ['a dashboard record of another app', (dir) => fs.writeFileSync(path.join(dir, `dashboard-publication.${'b'.repeat(64)}.json`), '{}'), /dashboard records \(dashboard-publication\.b+\.json\).*may still take effect/],
   ["another app's build lock", (dir) => fs.writeFileSync(path.join(dir, buildLockName('contoso_other')), '{}'), /a build of another app holds its lock in the workspace/],
-  // A view create stopped with its outcome unknown (lib/ordinary-view-continuation.js): removing its record makes the next build create a second
+  // A view create stopped with its outcome unknown (host/ordinary-view-continuation.js): removing its record makes the next build create a second
   // view. A file of that name the build cannot read is kept on its own account, never cleared as if it were a finished record.
   ['an unreadable view create record', (dir) => fs.writeFileSync(path.join(dir, `ordinary-view-create.${'c'.repeat(64)}.json`), '{}'), /view create record this build cannot read \(ordinary-view-create\.c+\.json/],
   ['a view create record held at its name by a link', (dir) => { const real = path.join(dir, '..', 'elsewhere.json'); fs.writeFileSync(real, viewRecord({ phase: 'proved' }).text); fs.linkSync(real, path.join(dir, viewRecord().file)); }, /view create record this build cannot read/],
@@ -198,7 +198,7 @@ test('clear-workspace runs under the app build lease: a build of the app started
   await assert.rejects(atClear.build, (e) => e.code === 'build-locked');
 });
 
-// A build of ANOTHER app holds no lock the teardown holds. It takes the workspace's lease before its own lock (lib/app-operation-lease.js), and the
+// A build of ANOTHER app holds no lock the teardown holds. It takes the workspace's lease before its own lock (host/app-operation-lease.js), and the
 // clear holds that lease from its checks through the move of the folder, so a build of another app cannot start in a folder about to move — and one
 // already running is seen by the clear's look at the build locks, made under that lease, before anything moves. Each point of the clear is reached
 // through its own hooks (`beforeRename`, `beforeRemove`), never by timing; the build's wait between two tries is counted, and nothing waits for real.
@@ -353,7 +353,7 @@ for (const outcome of ['deleted', 'confirmed absent']) {
         state.creates++;
       },
     });
-    await require('../lib/sdk-build.js').runSdkBuild(spec, {
+    await require('../host/sdk-build.js').runSdkBuild(spec, {
       sdk, apply: true, env: ENV, appDir, workspaceDir: dir, phases: ['pages'],
       changedOnly: { resolvedAppId: appId, skipSitemapFinalize: true },
       genpage,

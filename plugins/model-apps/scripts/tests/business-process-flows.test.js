@@ -22,13 +22,13 @@ const fs = require('node:fs');
 const { validateAppSpec } = require('../host/app-spec.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { bpfDef, bpfFilter, runSdkBuild: runSdkBuildInPlace, planFor, PHASES } = require('../lib/sdk-build.js');
+const { bpfDef, bpfFilter, runSdkBuild: runSdkBuildInPlace, planFor, PHASES } = require('../host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
-const { verifySpec } = require('../lib/verify-spec.js');
+const { verifySpec } = require('../host/verify-spec.js');
 const { planTeardown, KIND_HANDLERS } = require('../host/sdk-teardown.js');
 const { PHASES: STAGE_PHASES, STAGES } = require('../../engine/support/stages.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const BUNDLE_TEXT = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs');
 const dirs = [];
 test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });
@@ -288,8 +288,8 @@ test('every BPF query in build, verify, teardown and the BPF settlement goes thr
   assert.strictEqual([...central.matchAll(/category eq 4/g)].length, 1, 'bpf-def.js defines the filter exactly once');
   assert.match(central, /^function bpfFilter\(/m, 'the one definition is bpfFilter');
   // The teardown's queries are in its pure half (engine/teardown/apply.js), which host/sdk-teardown.js binds to the Node ports; the
-  // BPF settlement's are in its pure half too, which lib/bpf-settlement.js binds. The verify's are in the pass under engine/verify/
-  // (lib/verify-spec.js only binds it), read whole.
+  // BPF settlement's are in its pure half too, which host/bpf-settlement.js binds. The verify's are in the pass under engine/verify/
+  // (host/verify-spec.js only binds it), read whole.
   for (const file of ['sdk-build.js', 'verify-spec.js', '../../engine/teardown/apply.js', '../../engine/features/process-flows/bpf-settlement.js']) {
     // sdk-build.js is the writer's facade; its code is in the parts it was cut into (lib/build-writer/), so it is read whole.
     const src = file === 'sdk-build.js' ? require('./helpers/fresh-writer.js').writerSource().text

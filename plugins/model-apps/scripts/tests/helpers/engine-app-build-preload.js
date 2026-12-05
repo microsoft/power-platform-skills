@@ -53,7 +53,7 @@ const load = Module._load;
 Module._load = function loadThroughEngine(request, parent, isMain) {
   const from = parent && parent.filename ? fold(parent.filename) : null;
   if (from === ENTRY && request === '../engine/build/apply-run.js') return { runApplyCommand: (input) => runThroughEngine(input) };
-  if (from === ENTRY && request === './lib/app-operation-lease.js') {
+  if (from === ENTRY && request === './host/app-operation-lease.js') {
     const real = Reflect.apply(load, this, [request, parent, isMain]);
     const withAppBuildLease = (lease, body) => (Object.prototype.hasOwnProperty.call(lease, 'buildLease') ? real.withAppBuildLease(lease, body) : body(undefined));
     return { ...real, withAppBuildLease };

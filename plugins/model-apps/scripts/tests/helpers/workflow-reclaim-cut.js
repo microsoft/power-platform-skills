@@ -29,12 +29,12 @@ const { D_KIT } = require('./gate-pairs-dispatch.js');
 const { makeTempDir } = require('./temp-dirs.js');
 const { configuration, leaseCreates } = require('./plain-configuration-lease.js');
 const { DECLARED_FEATURES } = require('../../../engine/contract/declared-features.js');
-const { createPublicationBarrier } = require('../../lib/publication-barrier.js');
-const { createAttemptSendObserver, runManagedFeature } = require('../../lib/managed-feature-contract.js');
+const { createPublicationBarrier } = require('../../host/publication-barrier.js');
+const { createAttemptSendObserver, runManagedFeature } = require('../../host/managed-feature-contract.js');
 const { createDeferredWorkflowGate } = require('../../lib/deferred-workflow-gate.js');
-const { runSdkBuild, openBuildBindingGroups, createEngineEntry } = require('../../lib/sdk-build.js');
-const rules = require('../../lib/rule-settlement.js');
-const flows = require('../../lib/bpf-settlement.js');
+const { runSdkBuild, openBuildBindingGroups, createEngineEntry } = require('../../host/sdk-build.js');
+const rules = require('../../host/rule-settlement.js');
+const flows = require('../../host/bpf-settlement.js');
 const RULE = {
   entity: 'new_ticket', name: 'Hide notes when closed', reconcile: 'declared',
   conditions: [{ key: 'closed', field: 'new_status', operator: 'Equals', value: '100000001', dataType: 'Picklist' }],
@@ -238,7 +238,7 @@ async function cutThenReopen(kind, cut, { edit = null } = {}) {
   if (edit) edit(dirs(root).sdkDir);
   const before = treeOf(dirs(root).sdkDir);
   fs.writeFileSync(path.join(root, 'job.json'), JSON.stringify({ kind, cut, root }));
-  // The killed child dies holding the build's private temporary workspace (lib/temp-workspace.js), which any later run sweeps from
+  // The killed child dies holding the build's private temporary workspace (host/temp-workspace.js), which any later run sweeps from
   // the plugin's folder of its temp folder and reports on stderr. Its temp folder is the cut's own, so no other test (one running a
   // command at that moment, whose output is its golden) can see what it leaves; the reopens need only the store, copy and rows.
   const temp = path.join(root, 'temp');
@@ -282,7 +282,7 @@ async function cutChild(jobFile) {
   };
   // The reclaim's private SDK is made through this module's factory when it is asked for (engine-build-parts), so its create plan's
   // `createArtifact` is observed here; the lease's own SDKs are observed by `engineBuild` itself.
-  const makerSdk = require('../../lib/maker-sdk.js');
+  const makerSdk = require('../../host/maker-sdk.js');
   const make = makerSdk.createMakerSdk;
   makerSdk.createMakerSdk = (options) => new Proxy(make(options), { get: (t, key) => {
     const v = Reflect.get(t, key);

@@ -22,7 +22,7 @@ const SVG_SQUARE = 'PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdC
 
 // A canonical smoke spec exercising the shipped features: an entity with columns (so default views
 // enrich), raster + SVG web resources, and two subareas that pin BOTH directions of the entity
-// `vectorIcon` contract (see appDef in lib/sdk-build.js):
+// `vectorIcon` contract (see appDef in host/sdk-build.js):
 //   1. a PLATFORM REF (`/WebResources/<name>.svg`) — emitted verbatim, so a custom nav glyph and the
 //      download->build round-trip survive. This is the shape a real app carries.
 //   2. a BARE Fluent TOKEN ("Grid") — deliberately DROPPED on an entity subarea, because that shape

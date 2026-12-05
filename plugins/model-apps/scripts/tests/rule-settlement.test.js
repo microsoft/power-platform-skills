@@ -1,5 +1,5 @@
 'use strict';
-// Declared business rules on the managed settlement (lib/rule-settlement.js settleDeclaredRule), through the REAL
+// Declared business rules on the managed settlement (host/rule-settlement.js settleDeclaredRule), through the REAL
 // vendored SDK and the plugin's REAL HTTP client with the workflow-effect gate, over an in-memory workflow table
 // (helpers/workflow-wire.js). Every request is counted: a rule the plugin manages is one workflow row, a write is sent
 // once inside its persisted effect, an answer that is lost is proved by reading, and an edit of a rule that already
@@ -11,21 +11,21 @@ const fs = require('node:fs');
 const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createWorkflowWire, stepNames, ORIGIN } = require('./helpers/workflow-wire.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { openManagedBindings, classifyPersisted, CODES, DECLARATION_MAX_BYTES } = require('../lib/managed-bindings.js');
-const { createWorkflowEffectGate } = require('../lib/workflow-effect-context.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
+const { openManagedBindings, classifyPersisted, CODES, DECLARATION_MAX_BYTES } = require('../host/managed-bindings.js');
+const { createWorkflowEffectGate } = require('../host/workflow-effect-context.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { createAttemptSendObserver } = require('../host/managed-feature-contract.js');
 const { createIntentCatalog } = require('../../engine/contract/creates-catalog.js');
 const { BuildHalt } = require('../host/entity-provision.js');
 const { RETRY } = require('../host/retry-policy.js');
-const { businessRuleDef } = require('../lib/sdk-build.js');
-const { settleDeclaredRule, compileRuleIntent, validateDeclaredRule } = require('../lib/rule-settlement.js');
+const { businessRuleDef } = require('../host/sdk-build.js');
+const { settleDeclaredRule, compileRuleIntent, validateDeclaredRule } = require('../host/rule-settlement.js');
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
 const { largestRule } = require('./helpers/workflow-largest.js');
 const { carryToViews } = require('./helpers/sdk-views.js');
-const { createWorkflowDriver } = require('../lib/workflow-drive.js');
+const { createWorkflowDriver } = require('../host/workflow-drive.js');
 
 const APP = 'contoso_app';
 const SOL = 'contoso_solution';
@@ -39,7 +39,7 @@ const approve = (rule = RULE) => new Set([`rule:${rule.entity}/${rule.name}`]);
 const withCondition = (rule, value) => ({ ...rule, conditions: [{ ...rule.conditions[0], value }] });
 const getToken = () => 'x'.repeat(40);
 
-// The build's managedStop, as lib/sdk-build.js makes it: it answers a never-retry halt and does not throw it.
+// The build's managedStop, as host/sdk-build.js makes it: it answers a never-retry halt and does not throw it.
 const managedStop = (phase, label, code, { cause } = {}) => new BuildHalt(`${label}: ${code}`, { phase, code, recoverable: false, retry: RETRY.NEVER, cause });
 
 // One build process: a fresh store handle, barrier, gated client and SDK over the shared wire and workspace.
@@ -364,7 +364,7 @@ test('a same-name rule the plugin does not manage needs adopt approval and a who
 });
 
 test('every new workflow effect carries the edit switch to the shared gate as a boolean', async (t) => {
-  const contract = require('../lib/managed-feature-contract.js');
+  const contract = require('../host/managed-feature-contract.js');
   const real = contract.withWorkflowEffect;
   const seen = [];
   contract.withWorkflowEffect = (args, fn) => { seen.push([args.effect.effect, args.workflowConditionalEdits]); return real(args, fn); };
@@ -912,7 +912,7 @@ test('a create that failed on this side before any request is sent again under i
 // The shared edit gate exempts the attempt's own activation only on a fresh read that found its row Draft
 // (editSwitchRequired `observedState`): every new effect says what the read before it observed.
 test('the default activation of its own create carries the Draft its fresh read observed; no other effect claims a read', async (t) => {
-  const contract = require('../lib/managed-feature-contract.js');
+  const contract = require('../host/managed-feature-contract.js');
   const real = contract.withWorkflowEffect;
   const seen = [];
   contract.withWorkflowEffect = (args, fn) => { seen.push([args.effect.effect, args.effect.desiredState || null, args.observedState]); return real(args, fn); };
@@ -924,7 +924,7 @@ test('the default activation of its own create carries the Draft its fresh read 
 // A refusal of the shared gate is thrown before its effect is recorded: no effect exists to look up, so the driver
 // must not answer it as a write failure (that path reads the effect it expects to have been recorded).
 test('a refusal of the shared edit gate is the coded refusal of the run: nothing recorded or sent after it, and the attempt finishes later', async (t) => {
-  const contract = require('../lib/managed-feature-contract.js');
+  const contract = require('../host/managed-feature-contract.js');
   const real = contract.withWorkflowEffect;
   const reached = [];
   // The read the activation was planned on is withheld from the shared gate only, so the gate itself refuses.
@@ -976,7 +976,7 @@ test('the authored rule is recorded with the attempt and committed apart from th
 // The first process can be stopped inside that activation: its effect is recorded and the write's callback throws before
 // any request leaves, so a later process finds the create confirmed and the activation definitely unsent.
 async function heldAtActivation(wire, dir, decl = RULE) {
-  const contract = require('../lib/managed-feature-contract.js');
+  const contract = require('../host/managed-feature-contract.js');
   const real = contract.withWorkflowEffect;
   contract.withWorkflowEffect = (args, fn) => real(args, args.effect.effect === 'state'
     ? async () => { throw Object.assign(new Error('stopped before the activation left'), { code: 'LOCAL_STOP' }); } : fn);
@@ -1052,7 +1052,7 @@ for (const recovery of [false, true]) {
 test('an activation recorded without a row version is never sent; once the maker activates the proved row it settles with no write', async () => {
   const wire = createWorkflowWire();
   const dir = makeTempDir('rule-settle-');
-  const contract = require('../lib/managed-feature-contract.js');
+  const contract = require('../host/managed-feature-contract.js');
   const real = contract.withWorkflowEffect;
   // Stop before the activation is recorded, then record it as an unconditional activation was recorded before.
   contract.withWorkflowEffect = (args, fn) => (args.effect.effect === 'state'
@@ -1228,7 +1228,7 @@ for (const mode of ['found-at-activation', 'already-active', 'sent']) {
 test('an activation another process found made while this one was about to record it is met: nothing is sent, and the attempt commits', async () => {
   const wire = createWorkflowWire();
   const dir = makeTempDir('rule-met-race-');
-  const contract = require('../lib/managed-feature-contract.js');
+  const contract = require('../host/managed-feature-contract.js');
   const real = contract.withWorkflowEffect;
   // Between this run's read and its record of the activation, the maker activates the row and another process of the
   // same attempt records that fact.
@@ -1297,7 +1297,7 @@ function denseRule(name, applies) {
 }
 
 test('the completion bound is never cut down: a dense rule near the limit is reserved whole, and one beyond it is refused by its plan before anything is recorded or sent', async () => {
-  const { COMPLETION_MAX_BYTES } = require('../lib/managed-bindings.js');
+  const { COMPLETION_MAX_BYTES } = require('../host/managed-bindings.js');
   const wire = createWorkflowWire();
   const dir = makeTempDir('rule-dense-');
   // Near the limit: what the commit adds to the store from the first write on stays within the attempt's reservation.
@@ -1379,8 +1379,8 @@ test('an activation another process records as made while this one replays it is
 // nothing — not as the availability answer that skips a rule, nor as a 4xx that proves a write refused — even when its chain also
 // carries that code or that status. Inert on today's bundle, whose errors carry no facts.
 test('a typed final error is never an availability refusal, nor an answered refusal, whatever its chain also says', () => {
-  const { isAvailabilityRefusal } = require('../lib/rule-settlement.js');
-  const { answeredRefusal } = require('../lib/workflow-drive.js');
+  const { isAvailabilityRefusal } = require('../host/rule-settlement.js');
+  const { answeredRefusal } = require('../host/workflow-drive.js');
   const unavailable = { code: 'BUSINESS_RULE_API_UNAVAILABLE' };
   const refused = { code: 'CONNECTION_ERROR', statusCode: 403 };
   assert.deepEqual([isAvailabilityRefusal(Object.assign(new Error('x'), unavailable)), !!answeredRefusal(Object.assign(new Error('x'), refused))], [true, true], 'control: without facts, both are refusals');

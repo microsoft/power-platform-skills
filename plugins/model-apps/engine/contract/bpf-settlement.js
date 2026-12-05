@@ -1,5 +1,5 @@
 'use strict';
-// The pure App Spec contract half of scripts/lib/bpf-settlement.js, which re-exports these names.
+// The pure App Spec contract half of scripts/host/bpf-settlement.js, which re-exports these names.
 const { ACTIVE, DRAFT } = require('./workflow-states.js');
 
 const MAX_DESCRIPTION = 2000;

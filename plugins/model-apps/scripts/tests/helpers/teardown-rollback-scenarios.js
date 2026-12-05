@@ -20,8 +20,8 @@ const empty = () => ({ status: 204 });
 
 function setup({ runDir, environment }) {
   // Required here, not at the top: the child loads this module before the plugin's own modules, and the record writer loads the
-  // snapshot store, which takes its liveness check at load (lib/apply-snapshot-store.js). preload must be first to it.
-  const { recordPageCreation, recordPagePending } = require('../../lib/page-ownership-records.js');
+  // snapshot store, which takes its liveness check at load (host/apply-snapshot-store.js). preload must be first to it.
+  const { recordPageCreation, recordPagePending } = require('../../host/page-ownership-records.js');
   base().setup({ runDir, environment });
   const ws = path.join(runDir, 'app', '.maker-workspace');
   recordPageCreation(ws, APP, 'overview', PAGE, PAGE_NAME, environment);
@@ -71,15 +71,15 @@ function pageAnswer(req, state) {
 
 // What a restart is told of the child that was interrupted: the parent awaited that child, so its process is gone — but the
 // number it ran under may already name another process (a busy machine reuses process ids), and the liveness checks are taken
-// once, when the plugin's modules load (lib/apply-snapshot-store.js, lib/app-operation-lease.js). So the probe is fixed before any
+// once, when the plugin's modules load (host/apply-snapshot-store.js, host/app-operation-lease.js). So the probe is fixed before any
 // of them loads, and decides alone what the restart reads: `ownerAlive` false, the child is gone in every check (its lock is taken
 // over and its tombstone entry dropped); true, its lock's owner stamp still reads gone (the stamp's start identity tells a reused
-// id apart, lib/process-owner.js ownerState) while the bare id its tombstone entry carries reads alive, as a reused id does.
+// id apart, host/process-owner.js ownerState) while the bare id its tombstone entry carries reads alive, as a reused id does.
 function preload(ownerAlive) {
   return ({ plugin }) => {
     const { exited } = readOrg(path.join(process.cwd(), ORG_FILE));
     if (exited === undefined) return;
-    const owner = plugin('scripts/lib/process-owner.js');
+    const owner = plugin('scripts/host/process-owner.js');
     if (require.cache[owner]) throw new Error('teardown-rollback-scenarios: the liveness check loaded before the restart\'s probe was fixed');
     const checks = require(owner);
     const { ownerState, processAlive } = checks;
@@ -110,7 +110,7 @@ function scenario(point, { ownerAlive = false } = {}) {
         if (shared.state.gone.has(APP_ROW) && shared.state.gone.has(PAGE_ROW)) shared.stop();
         return read(...args);
       };
-      const local = require(plugin('scripts/lib/page-ownership-records.js'));
+      const local = require(plugin('scripts/host/page-ownership-records.js'));
       local.readPageOwnership = atScan(local.readPageOwnership);
       const host = require(plugin('scripts/host/teardown-records.js'));
       const readers = host.teardownPageReaders;

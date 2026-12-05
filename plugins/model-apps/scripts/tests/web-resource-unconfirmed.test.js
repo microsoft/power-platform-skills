@@ -6,7 +6,7 @@
 // confirm the content it throws WebResourceUnverifiedError — after the row exists, with its id, and with the failure as its non-enumerable `cause`. A
 // second create of the name is refused. Before the build handled it, the step threw before it recorded the row or added it to the solution, and every
 // run after that found the name and reused the row untouched: outside the solution, its content never confirmed. Now the build records the row (in the
-// run's result, and in the workspace: lib/web-resource-records.js), adds it to the solution, and stops with what a run again does — which is to write the
+// run's result, and in the workspace: host/web-resource-records.js), adds it to the solution, and stops with what a run again does — which is to write the
 // content again by id (the page manifest: unless its published copy already holds that content, which is kept), never to create the name again. Held here:
 //   1. the record itself;
 //   2. the build's retry policy for the error: it is judged by the failure it carries, and when it carries none — the read-back differed — it is run again;
@@ -19,15 +19,15 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
-const { createMakerSdk: createClientSdk } = require('../lib/maker-sdk.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+const { createMakerSdk: createClientSdk } = require('../host/maker-sdk.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { runSdkBuild, appUniqueName } = require('../lib/sdk-build.js');
-const { withAppBuildLease } = require('../lib/app-operation-lease.js');
+const { runSdkBuild, appUniqueName } = require('../host/sdk-build.js');
+const { withAppBuildLease } = require('../host/app-operation-lease.js');
 const { requireSuccessfulPush } = require('../host/entity-provision.js');
 const { buildModelApp, isTransientHalt } = require('./helpers/build-host-for-test.js');
 const { retryPolicyFor, judgeFailure, RETRY } = require('../host/retry-policy.js');
-const { openUnconfirmedWebResources, readUnconfirmedWebResources, unconfirmedRecordPath, PREFIX } = require('../lib/web-resource-records.js');
+const { openUnconfirmedWebResources, readUnconfirmedWebResources, unconfirmedRecordPath, PREFIX } = require('../host/web-resource-records.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 
 const dirs = [];
@@ -281,7 +281,7 @@ for (const stalePublished of [false, true]) {
 
     fs.writeFileSync(path.join(s.dir, 'last-applied.json'), '{"baseline":"keep"}\n');
     fs.writeFileSync(path.join(s.dir, 'destructive-approval.json'), '{"approved":"keep"}\n');
-    const pages = require('../lib/page-ownership-records.js');
+    const pages = require('../host/page-ownership-records.js');
     pages.recordPageCreation(s.dir, 'contoso_reset', 'overview', ID_A, 'Overview', s.org.origin);
     pages.recordPagePending(s.dir, 'contoso_reset', 'detail', ID_B, 'Detail', s.org.origin, 'a'.repeat(64));
     pages.recordPageTeardown(s.dir, 'contoso_reset', [{ id: ID_A, key: 'overview', name: 'Overview' }], s.org.origin);
@@ -442,7 +442,7 @@ test('the build\'s own re-run of a publish the lock refused waits for the lock, 
 // same id, since it is the same row. A's clear comes after that: it must take only the entry A verified, so that the next build writes B's content again
 // by id instead of reusing the row with A's content published.
 //
-// A build of this release can no longer run inside another of the same app and workspace: the build lease (lib/app-operation-lease.js) refuses it
+// A build of this release can no longer run inside another of the same app and workspace: the build lease (host/app-operation-lease.js) refuses it
 // before it writes anything. The record's revisions are still what guards against a writer the lease does not hold back — a build of an earlier
 // release, which takes no build lease — so B runs here with A's lease, which an apply borrows when it is handed it, and so runs beside A as such a
 // writer would.
@@ -619,7 +619,7 @@ test('the generated icon recovers by id inside the build retry loop without crea
 // resource of the app's fake. The page's identity is the manifest, the page list, and the workspace's creation receipts: what a run after an unconfirmed
 // manifest write does is proven here — it binds the page it created by its receipt, creates no second page, and writes the manifest again by id where its
 // published copy is not what the run wants, or keeps that copy where it is.
-const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
+const { makeGenpageSdk } = require('../host/genpage-sdk.js');
 const { FakeGenPageServer, ACCOUNT_TABLE } = require('./helpers/fake-genpage-server.js');
 const PAGE_CODE = "import * as React from 'react';\nexport default function Overview() { return <div>Overview</div>; }\n";
 const MANIFEST = 'contoso_publishreview_pagemanifest';

@@ -50,7 +50,7 @@ function runCase(name) {
     });
     // The run folder in what was printed as `<run>`: as made and as the system resolves it (macOS reaches the temporary folder through
     // a link, /var → /private/var; a Windows runner through a short name, RUNNER~1), each in either spelling of its separators. The
-    // plugin's own temporary folder carries the user id on Linux and macOS (lib/temp-workspace.js) and none on Windows: the id is dropped.
+    // plugin's own temporary folder carries the user id on Linux and macOS (host/temp-workspace.js) and none on Windows: the id is dropped.
     const spellings = [...new Set([fs.realpathSync.native(run), run])].flatMap((p) => [p, p.replace(/\\/g, '/')]);
     const scrub = (text) => spellings.reduce((t, p) => t.split(p).join('<run>'), text)
       .replace(/power-platform-skills-model-apps-\d+/g, 'power-platform-skills-model-apps').replace(/\r\n/g, '\n');

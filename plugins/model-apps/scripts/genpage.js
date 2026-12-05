@@ -4,7 +4,7 @@
 // page — through the bundled SDK, with the Azure CLI token every other script reads with. Writing a page (create and update) is genpage-upload.js's; pulling
 // a whole app into an editable spec is download-model-app.js's; this is for one page, or the pages of one app, at a time.
 //
-// WHY. The SDK reads, writes and deletes a page itself, and lib/genpage-sdk.js is the plugin's one page backend over it. What the skills still ran
+// WHY. The SDK reads, writes and deletes a page itself, and host/genpage-sdk.js is the plugin's one page backend over it. What the skills still ran
 // through pac were the listing, the download, the type generator and the placement of a page in an app. Doing them here means no page operation needs the
 // Power Platform CLI — its sign-in, its time limits, an output to parse — and that the bytes of a page are the ones the environment stores.
 //
@@ -73,13 +73,13 @@
 // existence list, which is what the "look for the page before creating it again" step of an unknown create needs), so `--include-unpublished` changes nothing there and is accepted for the
 // commands that still carry it. With --app-id it is the app's navigation, in the layer above.
 //
-// download. Writes <output-directory>/<page id>/{page.tsx, config.json, prompt.txt}, the layout pac used and edit-flow.md reads, from the page as the SDK reads it (lib/genpage-sdk.js
+// download. Writes <output-directory>/<page id>/{page.tsx, config.json, prompt.txt}, the layout pac used and edit-flow.md reads, from the page as the SDK reads it (host/genpage-sdk.js
 // `pageFolderFiles`; prompt.txt is left out for a page with no prompt, which a rebuild reads as "no prompt supplied"). The BYTES differ from pac's: pac wrote every file with a UTF-8 byte order
 // mark and appended a final CRLF; the SDK keeps the stored text exactly (a BOM or a final CRLF in the page, if it has one, is the page's), and the base marker hashes a page with those
 // stripped (host/genpage-base.js), so a page downloaded here and one downloaded by pac hash alike. pac also wrote `page.js`, the compiled output, which nothing reads: the SDK compiles
 // a page itself on every push. pac REQUIRED --app-id; here it is optional, and when it is given the pages are refused unless that app's SAVED navigation names every one (what the designer holds,
 // and what genpage-upload.js proves membership against), before anything is read or written. Every page is read before any file is written, so a page that cannot be read leaves the folder as it was.
-// Files are written by lib/safe-fs.js: a link, a junction or a hard link at the folder or at a file's name is refused — one whose target is missing included, so the refusal still comes before the first page is
+// Files are written by host/safe-fs.js: a link, a junction or a hard link at the folder or at a file's name is refused — one whose target is missing included, so the refusal still comes before the first page is
 // written — and a file is replaced by a temp file and a rename, never written through.
 // An existing file is overwritten — as pac did — and `replaced` says which.
 //
@@ -92,10 +92,10 @@
 //   - the TableRegistrations and EnumRegistrations entries, the row types and the `const enum`s are those of pac's file for the columns both type;
 //   - it is LF with no byte order mark (pac wrote a BOM and CRLF) and starts with a blank line.
 // `--detail colors|descriptions` adds the SDK's comments (option colours and maximum lengths, then table and column descriptions); the default `none` is the text a compiled page is made from.
-// A table the environment does not have is `GENPAGE_TABLE_NOT_FOUND`, naming it in `table` — the SDK's 404 of that table's own metadata read, told from any other 404 by the request it names (lib/genpage-sdk.js
+// A table the environment does not have is `GENPAGE_TABLE_NOT_FOUND`, naming it in `table` — the SDK's 404 of that table's own metadata read, told from any other 404 by the request it names (host/genpage-sdk.js
 // `missingTableOf`) — and no file is made. The output name is checked before the environment is asked: a link at it, or a linked folder (a dangling one too), is refused.
 //
-// add-to-app. lib/genpage-sdk.js `placeInApp`: the page becomes a GenPage sub-area of the app's navigation (titled with the name the page was given, or --title as typed), and the default public view of each table the
+// add-to-app. host/genpage-sdk.js `placeInApp`: the page becomes a GenPage sub-area of the app's navigation (titled with the name the page was given, or --title as typed), and the default public view of each table the
 // page reads joins the app's components, so the maker's "/" picker lists the table (pac's upload pinned those views; the SDK's page write does not). The app is then published and the page proven to show in
 // the published navigation. A page the navigation already names is left alone — its entry is not touched — with two exceptions, which are the one app edit and the one publish this makes: a view of a table the page
 // reads that the app lacks is pinned, and a placement that was saved and never published is published (the rule genpage-upload.js follows for a page it created and could not finish: the page is shown, in the
@@ -138,7 +138,7 @@
 // source change a person reviews — one comment line, `// model-apps compiler refresh: iterator-v1`, appended to the local source — which the ordinary upload then writes, so the SDK
 // compiles the page again with its current settings. This command PREPARES it and writes nothing to the environment: it reads the page once, checks that --file holds the source the page
 // holds (and, with --expected-base-sha256, that the page still holds the source the review was made against), checks that the source parses before and after the line, and prints the
-// diff, the proposed source and both hashes. --output-file writes the proposed source to that file (lib/safe-fs.js, its name checked before the environment is asked), never to the page
+// diff, the proposed source and both hashes. --output-file writes the proposed source to that file (host/safe-fs.js, its name checked before the environment is asked), never to the page
 // and never over --file. Nothing picks pages for a refresh: no output proves which compiler made it, so it is run only for a page the maker names, never in bulk. Its refusals, each with
 // `outcome: "nothing"` (exit 1, one line): `COMPILER_REFRESH_SOURCE_UNREADABLE` (--file or the page cannot be read, or the page is held as raw files), `COMPILER_REFRESH_BASE_MISMATCH`
 // (download the page and review again), `COMPILER_REFRESH_PARSE_FAILED` and `COMPILER_REFRESH_MARKER_UNPROVEN` (the source already carries the line and nothing here proves its output
@@ -149,13 +149,13 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
-const { makeGenpageSdk, dataSourcesOf, GUID_RE } = require('./lib/genpage-sdk.js');
+const { makeGenpageSdk, dataSourcesOf, GUID_RE } = require('./host/genpage-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
-const { assertSafeOutputDir, assertPlainFileTarget, writeFileSafe, removeFileSafe, sameFile } = require('./lib/safe-fs.js');
+const { assertSafeOutputDir, assertPlainFileTarget, writeFileSafe, removeFileSafe, sameFile } = require('./host/safe-fs.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 const { withStandalonePagesLease } = require('./host/standalone-page-lease.js');
-const { openStandaloneAppWriteFence } = require('./lib/managed-standalone-fence.js');
+const { openStandaloneAppWriteFence } = require('./host/managed-standalone-fence.js');
 const { prepareCompilerRefresh } = require('./host/compiler-refresh.js');
 
 // How long the backend's cleanup is waited for before the process ends: a storage call that never settles must not keep the script alive.
@@ -360,7 +360,7 @@ async function main(argv = process.argv.slice(2), deps = {}) {
     if (!(error instanceof UsageError)) throw error;
     return (deps.usageError || exitWithUsage)(error.message, error.verb);
   }
-  // The managed debt of the app's workspace (lib/managed-standalone-fence.js): a navigation edit writes and publishes the app, which puts live the
+  // The managed debt of the app's workspace (host/managed-standalone-fence.js): a navigation edit writes and publishes the app, which puts live the
   // saved forms the app holds, so while a build's managed change is unproved or may have been sent unconfirmed, the edit is refused before anything
   // is written. It is read twice: now, so an edit that cannot run builds no backend, and again under the app's leases before the edit's first read
   // or write (`underLease`) — that second read is the one that decides, and it fills the barrier the backend's transport is gated by. No store in

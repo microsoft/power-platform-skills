@@ -14,8 +14,8 @@ const lib = path.resolve(__dirname, '..', '..', 'lib');
 const options = JSON.parse(process.env.FAKE_VERIFY || '{}');
 
 require(path.join(lib, 'sdk-http-client.js')).createAzHttpClient = (env) => ({ env });
-const makerSdk = require(path.join(lib, 'maker-sdk.js'));
+const makerSdk = require(path.join(lib, '..', 'host', 'maker-sdk.js'));
 makerSdk.createNodeWorkspaceStorage = (root) => ({ root });
 makerSdk.createMakerSdk = () => ({ initWorkspace: async () => {} });
-require(path.join(lib, 'genpage-sdk.js')).makeGenpageSdk = () => ({ dispose: async () => ({ left: options.left || [] }) });
-require(path.join(lib, 'verify-spec.js')).verifySpec = async () => options.result;
+require(path.join(lib, '..', 'host', 'genpage-sdk.js')).makeGenpageSdk = () => ({ dispose: async () => ({ left: options.left || [] }) });
+require(path.join(lib, '..', 'host', 'verify-spec.js')).verifySpec = async () => options.result;

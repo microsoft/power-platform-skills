@@ -1,6 +1,6 @@
 'use strict';
-// The configuration create receipt guard module (lib/configuration-create-guard.js, #807) over a REAL receipt written by
-// lib/configuration-create-state.js: what it builds from an App Spec, its acknowledgment of quarantines, teardown's stricter check and
+// The configuration create receipt guard module (host/configuration-create-guard.js, #807) over a REAL receipt written by
+// host/configuration-create-state.js: what it builds from an App Spec, its acknowledgment of quarantines, teardown's stricter check and
 // the engine's one-attempt use of an acknowledgment. What each entry point does with it is in configuration-create-entry-guards.test.js.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -9,11 +9,11 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { ENV } = require('./helpers/build-command-harness.js');
 const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
-const A = require('../lib/configuration-artifacts.js');
-const P = require('../lib/configuration-create-plan.js');
-const S = require('../lib/configuration-create-state.js');
-const G = require('../lib/configuration-create-guard.js');
-const { runSdkBuild } = require('../lib/sdk-build.js');
+const A = require('../host/configuration-artifacts.js');
+const P = require('../host/configuration-create-plan.js');
+const S = require('../host/configuration-create-state.js');
+const G = require('../host/configuration-create-guard.js');
+const { runSdkBuild } = require('../host/sdk-build.js');
 const { runRecoveryCommand } = require('../configuration-recovery.js');
 const { RETRY } = require('../host/retry-policy.js');
 

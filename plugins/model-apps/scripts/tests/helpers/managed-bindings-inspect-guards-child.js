@@ -1,5 +1,5 @@
 'use strict';
-// Child of managed-bindings-inspect-guards.test.js. It opens the managed binding store of the plugin at argv[2] (scripts/lib/managed-bindings.js,
+// Child of managed-bindings-inspect-guards.test.js. It opens the managed binding store of the plugin at argv[2] (scripts/host/managed-bindings.js,
 // the old path) in the workspace argv[3], with `fs.lstatSync` answering a stats double for the store's own record (and the real
 // lstat for every other path), once per double in DOUBLES. Answers, as JSON on stdout, for each double: what the open did (returned, or
 // threw with its `code` and message, the record's file name read as <file>), and which of the double's members were read, in order.
@@ -10,7 +10,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const [plugin, workspace] = process.argv.slice(2);
-const lib = (name) => require(path.join(plugin, 'scripts', 'lib', name));
+// A module since moved from scripts/lib to scripts/host is found there.
+const lib = (name) => require(require('./lib-or-host.js').libOrHost(name, path.join(plugin, 'scripts')));
 const ENV = 'https://contoso.crm.dynamics.com';
 const scope = { workspaceDir: workspace, environment: ENV, appUniqueName: 'contoso_guards', solutionUniqueName: 'ContosoGuards' };
 

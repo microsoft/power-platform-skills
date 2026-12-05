@@ -8,18 +8,18 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { performance } = require('node:perf_hooks');
 const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
-const { createPublicationBarrier } = require('../../lib/publication-barrier.js');
-const { createMakerSdk: createVendoredMakerSdk, createNodeWorkspaceStorage } = require('../../lib/maker-sdk.js');
+const { createPublicationBarrier } = require('../../host/publication-barrier.js');
+const { createMakerSdk: createVendoredMakerSdk, createNodeWorkspaceStorage } = require('../../host/maker-sdk.js');
 const { buildModelApp } = require('./build-host-for-test.js');
-const { verifySpec } = require('../../lib/verify-spec.js');
+const { verifySpec } = require('../../host/verify-spec.js');
 const { readerFor } = require('../../verify-model-app.js');
-const { appUniqueName, protectedConfigurationInPlay } = require('../../lib/sdk-build.js');
-const { createDeferredManagedCreateGate, composeWriteGates } = require('../../lib/managed-create-transport.js');
+const { appUniqueName, protectedConfigurationInPlay } = require('../../host/sdk-build.js');
+const { createDeferredManagedCreateGate, composeWriteGates } = require('../../host/managed-create-transport.js');
 const { createDeferredWorkflowGate } = require('../../lib/deferred-workflow-gate.js');
-const { configurationSendOnce } = require('../../lib/configuration-transport.js');
-const { usesConfiguration } = require('../../lib/configuration-artifacts.js');
+const { configurationSendOnce } = require('../../host/configuration-transport.js');
+const { usesConfiguration } = require('../../host/configuration-artifacts.js');
 const { connectionRowFromSdk } = require('../../list-connections.js');
-const { makeGenpageSdk } = require('../../lib/genpage-sdk.js');
+const { makeGenpageSdk } = require('../../host/genpage-sdk.js');
 const { PHASES } = require('../../../engine/support/stages.js');
 const download = require('../../download-model-app.js');
 const { teardownModelApp } = require('../../teardown-model-app.js');
@@ -141,7 +141,7 @@ function kitchenSinkSpec() {
 
 // The commands of the lifecycle against one fake environment. `root` is a temporary folder the caller removes; the app folder in it
 // holds the page's source, and its `.maker-workspace` is the build's, as the CLI makes it next to app-spec.json.
-// `createMakerSdk` is the factory every command makes its SDK with: the vendored bundle's (lib/maker-sdk.js) unless a test hands in
+// `createMakerSdk` is the factory every command makes its SDK with: the vendored bundle's (host/maker-sdk.js) unless a test hands in
 // another — workspace-upgrade-real-bundle.test.js makes the workspace with the PREVIOUS release's bundle and reads it with this one.
 // `observer` lets a schedule replay (schedule-replay.js) watch and hold what the commands do; without one nothing changes:
 //   transport(request)  wraps the fake's transport once, for every client the commands make (below a gated build's publication barrier);
@@ -169,7 +169,7 @@ function createLifecycleHarness(org, root, { createMakerSdk = createVendoredMake
   // `gated`: the build's client sends through the publication barrier the build is handed, as build-model-app.js makeSdk wires the
   // CLI's (publicationBarrier.gateRequest). A stable build (createIdentity "stable-v1") needs it: it refuses to send a create it cannot
   // tie to its draft at the transport (creates-stable-build.js), and a plain dashboard create is published only when the barrier gates
-  // the transport (lib/dashboard-plain-publication.js). On by default, as the CLI always gates; a test of the ungated client passes false.
+  // the transport (host/dashboard-plain-publication.js). On by default, as the CLI always gates; a test of the ungated client passes false.
   // `configurationBindings`: what build-model-app.js main reads from --deployment-settings (readDeploymentBindings) — the current values
   // and connections the build binds to the spec's protected configuration. None by default, as a build without the option has none.
   // Protected configuration in play (configurationIdentity "stable-v1", or a store still holding its state) is wired as main wires it:

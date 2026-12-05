@@ -1,5 +1,5 @@
 'use strict';
-// The configuration write's send-once rule, as an explicit scope facet (see lib/configuration-transport.js for why the
+// The configuration write's send-once rule, as an explicit scope facet (see host/configuration-transport.js for why the
 // rule exists). Inside a scope whose `configurationWrite` facet is true, every mutating request is sent once; reads keep
 // their retry; with no such scope the answer is false and the request keeps the retry behaviour it always had.
 

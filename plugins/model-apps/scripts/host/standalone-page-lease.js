@@ -1,7 +1,7 @@
 'use strict';
 // The pages lease for a page edit made OUTSIDE a build: `genpage.js add-to-app` / `remove-from-app` (and their --draft forms) and the placing
 // `genpage-upload.js` write an app's navigation just as the build's pages phase does, so they take the same lease the build takes
-// (lib/app-operation-lease.js acquireAppPagesLease) for the whole edit — read, write and publish — and the build lease a whole apply takes
+// (host/app-operation-lease.js acquireAppPagesLease) for the whole edit — read, write and publish — and the build lease a whole apply takes
 // (withAppBuildLease). A build of the app, or another standalone edit of it, then refuses with `build-locked` or `pages-locked` instead of
 // interleaving its writes with this one.
 //
@@ -13,7 +13,7 @@
 // The app's unique name is read from the service (genpage.appUniqueName: one GET of the saved layer), because a standalone edit is given only the
 // app's id; the lock file names are derived from that name exactly as a build derives them from its spec, so both name the same file. An app whose
 // name cannot be read is refused before anything is written (fail closed: an edit under no lease is the race this exists to stop).
-const { acquireAppPagesLease, applyWorkspaceOf, withAppBuildLease } = require('../lib/app-operation-lease.js');
+const { acquireAppPagesLease, applyWorkspaceOf, withAppBuildLease } = require('./app-operation-lease.js');
 const { genpageError } = require('../../engine/features/pages/content.js');
 
 const GENPAGE_APP_LEASE_UNRESOLVED = 'GENPAGE_APP_LEASE_UNRESOLVED';
@@ -49,7 +49,7 @@ async function withStandalonePagesLease(opts, fn) {
   };
   const ws = applyWorkspaceOf({ workspaceDir: opts.workspaceDir, appDir: opts.appDir });
   // The build lease too, in the order a build takes them (build, then pages): a build holds the pages lease only in its pages phase, and its views
-  // and charts phases — which leave managed debt in this workspace's binding store (lib/managed-standalone-fence.js) — run outside it. Holding the
+  // and charts phases — which leave managed debt in this workspace's binding store (host/managed-standalone-fence.js) — run outside it. Holding the
   // build lease for the whole edit keeps every build of this app in this workspace out, so the store the edit reads under the leases (`fn`'s
   // managed fence) stays the store until the edit has written and published.
   let entered = false;

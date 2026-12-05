@@ -15,20 +15,20 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { AsyncLocalStorage } = require('node:async_hooks');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { workspaceParent } = require('../lib/temp-workspace.js');
+const { workspaceParent } = require('../host/temp-workspace.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
 const { seedAppTheme, THEME_IDS } = require('./helpers/app-theme-seed.js');
 const { seededNames, named } = require('./helpers/reach-ids.js');
 const { TOKEN } = require('./helpers/reach-cli.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
 const { isolatedReaderFor } = require('../verify-model-app.js');
 const { inlineVerifyReader } = require('../build-model-app.js');
 const { witness, noDryCreate, noRootReads } = require('./helpers/build-root-witness.js');
 const { makers: PRODUCTION_MAKERS } = require('../../engine/build/lease-makers.js');
 const { engineBuildDeps } = require('../host/engine-build-deps.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { ensureAppThemeMembership } = require('../../engine/features/app/app-theme.js');
 
 const APP = 'contoso_kitchensink';
@@ -158,7 +158,7 @@ test('today\'s inline verify after a build checks the theme with these reads, ea
 // opened, as the build's theme work would; `alsoOver(lease, handed)` runs after the check, in the lease; `after(w, kept)` once the
 // lease has ended, before the root does. `reopened` is the root's 'provision' run as a later attempt lease opens it.
 async function engineThemeCheck(env, t, { build, alsoOver, after } = {}) {
-  const owner = require('../lib/app-theme-reads.js');
+  const owner = require('../host/app-theme-reads.js');
   let ambient = 0;
   t.mock.method(owner, 'ambientThemeRunFor', () => { ambient += 1; throw new Error('the ambient theme run was looked up'); });
   t.mock.method(owner, 'guardAppThemeReads', () => { ambient += 1; throw new Error('the ambient theme decorator was installed'); });
@@ -375,7 +375,7 @@ test('a pre lease and an attempt lease carry neither a theme run selector nor a 
   }
 });
 
-// The throwaway folders verify's isolated reader makes, in the order they are made: lib/temp-workspace.js names each
+// The throwaway folders verify's isolated reader makes, in the order they are made: host/temp-workspace.js names each
 // `<prefix><pid>-<random>` in the plugin's own temp folder, e.g. `verify-theme-4242-AbC123`. Only the verify's are kept, never the
 // bases' or a harness's. `kindOf` is the prefix a folder was made with.
 function throwawaysMade(t) {
@@ -515,7 +515,7 @@ test('today\'s asks of verify\'s isolated reader read the options as they always
 // A name alone, as the engine's lease gives it over the lease's own client (host/engine-build-parts.js), may be either of the two
 // names verify knows and makes no theme policy; any other is refused before a folder or an SDK is made.
 test('verify\'s isolated reader names its throwaway from themeReads as it always did, takes a name alone only when it is one of the two, and refuses any other before anything is made', async (t) => {
-  const owner = require('../lib/app-theme-reads.js');
+  const owner = require('../host/app-theme-reads.js');
   let guarded = 0;
   const real = owner.guardAppThemeReads;
   t.mock.method(owner, 'guardAppThemeReads', (...args) => { guarded += 1; return real(...args); });

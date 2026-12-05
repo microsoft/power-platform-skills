@@ -4,10 +4,10 @@
 // (savedqueryvisualization) row, as the layer reader of a managed view or chart group (engine/managed/layer-readers.js).
 //
 // WHY A VIEW OR CHART IS READ AT ALL. A table publish ships the saved layer of everything on the table. A managed view or
-// chart group (a declared view or chart with `createIdentity`, lib/creates-stable-build.js) owes its table's publish of
+// chart group (a declared view or chart with `createIdentity`, host/creates-stable-build.js) owes its table's publish of
 // exactly the saved layer it proved (`publication.desiredSha256` is this reader's saved hash), and any publish of that
 // table — its own, a sibling's, or a plain publish the build routes through the managed publisher
-// (lib/managed-scope-publisher.js) — puts every covered group's saved layer live. So before that publish is sent, each
+// (host/managed-scope-publisher.js) — puts every covered group's saved layer live. So before that publish is sent, each
 // covered view's or chart's saved layer must be shown equal to what it owes, or to its published one (publishManagedScope:
 // "any other group a saved layer equal to its published one or to its desired hash").
 //
@@ -99,7 +99,7 @@ async function readSavedQueryLayers(family, client, group) {
 /**
  * readSavedQueryLayers with the rows it hashed: { saved, published, savedSha256, publishedSha256 }, each row holding the compared
  * fields and the description; `published` is null for a row that was never published. The managed download's chart restore
- * (lib/declared-chart-io.js) checks the published chart's XML with the verifier through it, so the XML it checks is the very
+ * (host/declared-chart-io.js) checks the published chart's XML with the verifier through it, so the XML it checks is the very
  * row whose hash it compared.
  */
 async function readSavedQueryLayerRows(family, client, group) {

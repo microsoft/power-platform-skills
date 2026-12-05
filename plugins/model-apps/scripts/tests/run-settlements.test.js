@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { entriesOver } = require('../../engine/build/entry-pair.js');
 const { runSdkBuild: body } = require('../../engine/build/writer/entry.js');
-const { nodeWriterDefaults } = require('../lib/sdk-build.js');
+const { nodeWriterDefaults } = require('../host/sdk-build.js');
 const { createMemoryWriterPorts } = require('./helpers/memory-writer-ports.js');
 const { AS, chain, engineBuild } = require('./helpers/workflow-reclaim-cut.js');
 
@@ -82,8 +82,8 @@ test('every run settlement passes every argument on, as many as it was given, an
 });
 
 // The run settlements take no async context: every send observer's receipts and the run host's workflow effect get the one
-// run-scope-gates.js NO_AMBIENT_SLOT, as the Node host hands it (lib/managed-feature-contract.js receiptStore,
-// lib/workflow-effect-context.js). So an ambient enter refuses unsent (RUN_SCOPE_MISSING), and a run carries its receipt and its
+// run-scope-gates.js NO_AMBIENT_SLOT, as the Node host hands it (host/managed-feature-contract.js receiptStore,
+// host/workflow-effect-context.js). So an ambient enter refuses unsent (RUN_SCOPE_MISSING), and a run carries its receipt and its
 // effect on its requests — no observer can read another's receipt and no run host another's effect, in one run host or two.
 const { createHash } = require('node:crypto');
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');

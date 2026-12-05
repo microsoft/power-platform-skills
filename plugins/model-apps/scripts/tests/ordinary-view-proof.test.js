@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=root kind=behaviour
-// The life of the address an ordinary view create keeps once its outcome was lost (lib/ordinary-view-continuation.js), across
+// The life of the address an ordinary view create keeps once its outcome was lost (host/ordinary-view-continuation.js), across
 // separate maker commands: every run below — the stopped create, its rerun, a teardown, the next build — is a command in an OS
 // process of its own (helpers/ordinary-view-processes.js), over one organisation and one folder, on the engine route (the real entry,
 // main()) or today's route, and each sequence is run from one route into the other as well.
@@ -164,7 +164,7 @@ test('a proved view deleted by a real teardown is created afresh by the next bui
 
 // A build run while another holds the record's lock (another build of the workspace): nothing the run decides about the record can be saved.
 async function whileHeld(at, run) {
-  const { acquireLease, releaseLease } = require('../lib/apply-snapshot-store.js');
+  const { acquireLease, releaseLease } = require('../host/apply-snapshot-store.js');
   const lease = acquireLease(at.folder.workspaceDir, { file: `${locators(at.folder)[0]}.lock` });
   assert.ok(lease.ok, 'the lock is held');
   try {

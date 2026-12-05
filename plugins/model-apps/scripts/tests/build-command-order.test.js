@@ -8,13 +8,13 @@ const { setImmediate: nextTurn } = require('node:timers/promises');
 const { appFiles, command, json, watch } = require('./helpers/build-command-capture.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { spec } = require('./helpers/route-oracle-org.js');
-const store = require('../lib/apply-snapshot-store.js');
+const store = require('../host/apply-snapshot-store.js');
 const journal = require('../host/build-journal.js');
-const engine = require('../lib/sdk-build.js');
-const changedOnly = require('../lib/changed-only-flow.js');
-const verify = require('../lib/verify-spec.js');
-const pages = require('../lib/genpage-sdk.js');
-const maker = require('../lib/maker-sdk.js');
+const engine = require('../host/sdk-build.js');
+const changedOnly = require('../host/changed-only-flow.js');
+const verify = require('../host/verify-spec.js');
+const pages = require('../host/genpage-sdk.js');
+const maker = require('../host/maker-sdk.js');
 const http = require('../lib/sdk-http-client.js');
 const { TOKEN } = require('./helpers/reach-cli.js');
 
@@ -130,7 +130,7 @@ function fixture(t, { app = spec(), org = createLifecycleOrg(), reply, runAttemp
         if (endpoint === '/WhoAmI') trace.push('identity WhoAmI');
         if (endpoint === '/appmodules' && trace.at(-1) === 'identity WhoAmI') trace.push('identity app');
         if (endpoint.endsWith('.ExportTranslation')) trace.push('export translation');
-        // The fresh app's identity, read once when the build ends (lib/changed-only-flow.js endDeps.before), after the verify is journalled.
+        // The fresh app's identity, read once when the build ends (host/changed-only-flow.js endDeps.before), after the verify is journalled.
         if (endpoint === '/appmodules' && req.method === 'GET' && /\$select=appmoduleid&/.test(req.url) &&
           trace.slice(traceStart).some((event) => event.startsWith('journal verify'))) trace.push('new identity read');
         if (endpoint === '/uxagentprojects' && req.method === 'GET' && trace.slice(traceStart).includes('verify')) trace.push('verify page wire');
@@ -154,7 +154,7 @@ function fixture(t, { app = spec(), org = createLifecycleOrg(), reply, runAttemp
 }
 
 // Every order below is the engine route's, pinned as it is: nothing a run does is filtered out of it. The steps only the earlier build
-// construction had are still traced (`full attempt` / `fast attempt`: the build body's two-argument entry, lib/sdk-build.js
+// construction had are still traced (`full attempt` / `fast attempt`: the build body's two-argument entry, host/sdk-build.js
 // runSdkBuild), and `only` keeps them in every trace it compares, so one that comes back fails the order it lands in rather than passing
 // unseen. The run's one identity is the sign-in check's WhoAmI (engine/build/host-select.js engineBootstrap); a fresh app's id is read
 // once more when the build ends (`new identity read`); and the root disposes its two SDKs (`dispose build SDK`) when it ends, after any
@@ -425,7 +425,7 @@ test('today a halt reported from a pending write halts the journal, keeps approv
 test('today an early auth refusal opens no gates, SDK or journal and the next invocation in that workspace can build', async (t) => {
   let calls = 0;
   const f = fixture(t, { authVerdict: () => ++calls === 1 ? { ok: false, error: 'sign in first' } : { ok: true } });
-  watch(t, require('../lib/publication-barrier.js'), 'createPublicationBarrier', () => f.trace.push('barrier'));
+  watch(t, require('../host/publication-barrier.js'), 'createPublicationBarrier', () => f.trace.push('barrier'));
   // No `createAttemptSendObserver` watch: the engine route never makes that observer (its send windows are opened by its dispatch
   // facets, host/dispatch-facets.js), so a watch on it could not show it was live in the positive control below.
   const first = await f.run(['--verify']);

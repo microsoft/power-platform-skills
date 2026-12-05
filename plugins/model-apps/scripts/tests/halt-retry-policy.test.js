@@ -28,13 +28,13 @@ const { WRITER_DIRS } = require('./helpers/fresh-writer.js');
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const {
   runSdkBuild: runSdkBuildInPlace, haltOnUnpublishedAppHeader, acquireAppPagesLease, refuseUnpushedAppCopy, assertAuthorizedSitemapRewrite, reconciledPublishHalt,
-} = require('../lib/sdk-build.js');
+} = require('../host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { BuildHalt, makeRunner, requireSuccessfulPush, findExistingTable, resolveLanguageCode, checkLocalizedLabelLanguages } = require('../host/entity-provision.js');
 const { buildModelApp, isTransientHalt } = require('./helpers/build-host-for-test.js');
-const { SdkError, ConnectionError, createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+const { SdkError, ConnectionError, createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
 const { serviceFailure } = require('../host/retry-policy.js');
-const { acquireLease } = require('../lib/apply-snapshot-store.js');
+const { acquireLease } = require('../host/apply-snapshot-store.js');
 const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
 
 const SCRIPTS = path.join(__dirname, '..');
@@ -56,7 +56,7 @@ const POLICY = {
   // An ordinary form or view create answered 408/425/429/502/503/504 or ended by a timeout once it could have left (host/push-outcome.js unansweredCreateHalt): it may have landed, and a run
   // again drafts it under a new id, so it is final whatever the answer would say. The SDK raises the same code for a create whose answer it sees was lost.
   'ARTIFACT_CREATE_OUTCOME_UNKNOWN': { kinds: ['never'] },
-  // A rerun that found the record of a view create an earlier run stopped, and cannot prove it may send that create again at its id (lib/ordinary-view-continuation.js):
+  // A rerun that found the record of a view create an earlier run stopped, and cannot prove it may send that create again at its id (host/ordinary-view-continuation.js):
   // a run again finds the same record, draft and row, and only the maker's check of that id changes them (lost-create-resend.test.js holds each refusal end to end).
   'view-continuation-refused': { kinds: ['never'] },
   'version-conflict': { kinds: ['never'] },
@@ -71,14 +71,14 @@ const POLICY = {
   'relationship-name-taken': { kinds: ['never'], via: 'entity-provision.test.js' },
   'view-filter-label-unresolved': { kinds: ['by-failure'], via: 'view-filter-labels.test.js' },
   'pages-locked': { kinds: ['never'] },
-  // The build lease (lib/app-operation-lease.js): another build of the app holds the workspace, or a lease handed to an apply is not a live one for it.
+  // The build lease (host/app-operation-lease.js): another build of the app holds the workspace, or a lease handed to an apply is not a live one for it.
   // Running the phases again releases neither, and the refusal quotes the lock's path, which holds the maker's folder.
   'build-locked': { kinds: ['never'] },
   'build-lease-invalid': { kinds: ['never'] },
   // The workspace's lease is held at a build's start: by a --clear-workspace that is moving the folder, or by a writer that does not let go within the bounded wait.
   // Running the phases again takes it no sooner, and the refusal quotes the lease's path, which holds the maker's folder.
   'workspace-busy': { kinds: ['never'] },
-  // The managed binding store (lib/managed-bindings.js) exists and cannot be trusted: a run again reads the same file. Held through the real engine and CLI openers.
+  // The managed binding store (host/managed-bindings.js) exists and cannot be trusted: a run again reads the same file. Held through the real engine and CLI openers.
   'managed-binding-store-unreadable': { kinds: ['never'], via: 'create-stable-identities.test.js' },
   'publication-risk-accepted': { kinds: ['never'], via: 'sdk-build-declared-forms.test.js' },
   'publication-risk-record-unconfirmed': { kinds: ['never'], via: 'sdk-build-declared-forms.test.js' },
@@ -136,17 +136,17 @@ const POLICY = {
   // "exact" Main forms on an app that existed before the run, without --allow-destructive (sdk-build.js appWriters.push): a removal from the app's membership that needs
   // the maker's authority. Raised before the push writes anything, and a run again has no more authority than this one, so it is never run again. Held with the real app SDK.
   'APP_MAIN_FORMS_EXACT_UNAUTHORIZED': { kinds: ['never'], via: 'app-pin-recovery-build.test.js' },
-  // The configuration kinds (lib/configuration-build.js): a spec that declares an item twice stops at preflight, before any write; a page that names a connection
+  // The configuration kinds (host/configuration-build.js): a spec that declares an item twice stops at preflight, before any write; a page that names a connection
   // reference or a Custom API the configuration step did not leave usable stops before the first page write. A run again reads the same spec and the same items.
   'configuration-intent-invalid': { kinds: ['never'], via: 'configuration-artifacts-real-bundle.test.js' },
   'configuration-prerequisite-not-applied': { kinds: ['never'], via: 'configuration-artifacts-real-bundle.test.js' },
   // On the engine route the build opens by having the lease's workflow port bind the store its owner latched, when a rule or flow is declared or the store
-  // holds a workflow effect (lib/workflow-drive.js bindWorkflowPort). A port that cannot bind — nothing latched, a lease no longer running — stops it before
+  // holds a workflow effect (host/workflow-drive.js bindWorkflowPort). A port that cannot bind — nothing latched, a lease no longer running — stops it before
   // any request: running the phases again in the same attempt meets the same port. The phases' own stop of this code is managedStop's (DYNAMIC, never).
   'workflow-state-path-unavailable': { kinds: ['never'], via: 'workflow-engine-build.test.js' },
 };
 // The sites whose code is an expression, on purpose: the code is decided at run time, so the policy cannot be read off a literal.
-// The build writer's are in the parts lib/sdk-build.js was cut into (lib/build-writer/), each where its phase is.
+// The build writer's are in the parts host/sdk-build.js was cut into (lib/build-writer/), each where its phase is.
 const DYNAMIC = [
   { file: '../engine/build/writer/run-feature-state.js', expr: 'stopCode', kind: 'by-failure', what: 'a declared artifact that did not settle (managedStop): the code of its own first finding; never retried, save an identity read that met the metadata-cache lag of a table this invocation created (isFreshTableReadLag, #796), which the build\'s bounded retry rides out' },
   { file: '../engine/features/tables/entity-provision.js', expr: 'shown.code', kind: 'by-failure', what: 'the runner wraps every failed step with the code of what failed (command-state-contract.js checkedDisplay: the error\'s own, or `sdk-error`; a table publication\'s error in a build with commandStates keeps its own only when it has a system code\'s shape)' },
@@ -169,12 +169,12 @@ const NOT_HALTS = [
 ];
 // The files whose errors are all made by host/retry-policy.js (see the scan): the engine and the table provisioning, and every module
 // whose body was moved out of either unchanged (the readers, projections, scheduler and leaves the build and verify share). The engine is
-// the facade lib/sdk-build.js and EVERY part it was cut into, listed from both of the writer's folders — lib/build-writer/ and the parts
+// the facade host/sdk-build.js and EVERY part it was cut into, listed from both of the writer's folders — host/build-writer/ and the parts
 // moved from it into engine/build/writer/ (helpers/fresh-writer.js WRITER_DIRS) — so a part a later cut adds, or a move carries into the
 // engine, is scanned too. Named from scripts/, as ENGINE_FILES names them.
 const WRITER_PARTS = WRITER_DIRS.flatMap((dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.js')).sort().map((f) => path.relative(SCRIPTS, path.join(dir, f)).split(path.sep).join('/')));
 const ENGINE_FILES = [
-  'lib/sdk-build.js', ...WRITER_PARTS, '../engine/features/tables/entity-provision.js', 'lib/dashboard-plain-publication.js', '../engine/features/forms/dashboard-create-projection.js',
+  'host/sdk-build.js', ...WRITER_PARTS, '../engine/features/tables/entity-provision.js', 'host/dashboard-plain-publication.js', '../engine/features/forms/dashboard-create-projection.js',
   '../engine/features/process-flows/bpf-def.js', '../engine/transport/halt.js', '../engine/features/process-flows/business-rule-filter.js', '../engine/features/commands/commands-by-entity.js', '../engine/features/dashboards/dashboard-lookup.js', '../engine/features/views/default-view-enrichment.js',
   '../engine/features/forms/form-lookup.js', '../engine/features/tables/language-code.js', '../engine/support/map-limit.js', '../engine/features/app/persona-role-spec.js', '../engine/managed/push-outcome.js', '../engine/features/security/role-lookup.js',
   '../engine/contract/solution-component-types.js', '../engine/features/tables/status-reason-targets.js', '../engine/features/views/view-def.js', '../engine/features/charts/visualization-support.js', '../engine/features/web-resources/web-resource-content.js',
@@ -227,7 +227,7 @@ test('a halt built without the constructor (an object with phase, code and recov
 
 test('the build\'s engine makes no bare `new Error(`: every failure it raises says what a run again may do (refusal, serviceFailure)', () => {
   // The scan reads the parts in both of the writer's folders: one moved into the engine is still read, not dropped from the list.
-  for (const dir of ['lib/build-writer/', '../engine/build/writer/']) assert.ok(WRITER_PARTS.some((f) => f.startsWith(dir)), `no writer part read from ${dir}`);
+  for (const dir of ['host/build-writer/', '../engine/build/writer/']) assert.ok(WRITER_PARTS.some((f) => f.startsWith(dir)), `no writer part read from ${dir}`);
   const bare = scanBareErrors(SCRIPTS, ENGINE_FILES).map((b) => `${b.file}:${b.line}`);
   assert.deepStrictEqual(bare, [], 'use refusal(message) for a deterministic refusal and serviceFailure(message, …) for a failure of the service (host/retry-policy.js)');
 });

@@ -10,7 +10,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const { grantLease, settled, MAIN, OTHER, H, ENV, APP, SOL } = require('./helpers/epoch-grant-lease.js');
-const { openManagedContext } = require('../lib/managed-bindings.js');
+const { openManagedContext } = require('../host/managed-bindings.js');
 
 const ACCOUNT = Object.freeze({ type: 'table', table: 'account' });
 const KEY = 'account/main';

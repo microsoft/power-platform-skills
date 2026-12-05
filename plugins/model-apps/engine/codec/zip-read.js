@@ -1,6 +1,6 @@
 'use strict';
 // A strict reader of ONE entry of a ZIP archive held in memory, in plain ECMAScript: bytes in, bytes out. What `--verify`
-// needs to open a translation export (engine/verify/translation-labels.js), and no more. scripts/lib/zip-read.js is the Node
+// needs to open a translation export (engine/verify/translation-labels.js), and no more. scripts/host/zip-read.js is the Node
 // host's entry to it and supplies zlib as the codec; a host without zlib gets ./inflate.js, which answers what zlib answers.
 //
 // WHY ITS OWN READER. The plugin has no dependency to read an archive with, and the export is read by a program that decides,

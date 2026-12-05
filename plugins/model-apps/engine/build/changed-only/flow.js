@@ -24,13 +24,13 @@
 // Made over a host (createChangedOnlyFlow); the text below is the module's as it was, kept at its indent inside the factory. What it
 // reads of the machine it reads through its host, each port taken by the entrance that uses it before that entrance reads its arguments
 // (portsOnUse), so a host that hands one wrongly is refused typed PORT_MISSING with nothing read:
-//   snapshotStore   the workspace's apply-snapshot store (scripts/lib/apply-snapshot-store.js on Node: files under a snapshot lease), and
+//   snapshotStore   the workspace's apply-snapshot store (scripts/host/apply-snapshot-store.js on Node: files under a snapshot lease), and
 //                   teardownStaleMs(), how long a teardown that stopped being seen still counts as running.
-//   lease           withAppBuildLease and applyWorkspaceOf, the app's build lease and the workspace it names (scripts/lib/app-operation-lease.js).
-//   generations     the envelope's members that mint a generation from entropy (scripts/lib/apply-snapshot.js); its others are pure.
+//   lease           withAppBuildLease and applyWorkspaceOf, the app's build lease and the workspace it names (scripts/host/app-operation-lease.js).
+//   generations     the envelope's members that mint a generation from entropy (scripts/host/apply-snapshot.js); its others are pure.
 //                   makeEnvelope(identity) takes a producer, so the host picks its maker before the identity is read, as before.
 //   annotateContentHashes            the spec's content hashes, over the app's source files (scripts/host/content-hash.js).
-//   assertConfigurationCreatesClear  the configuration create receipt guard, over the workspace's receipts (scripts/lib/configuration-create-guard.js).
+//   assertConfigurationCreatesClear  the configuration create receipt guard, over the workspace's receipts (scripts/host/configuration-create-guard.js).
 //   clock()         now, in milliseconds since the epoch: how long ago a running teardown was last seen.
 //   sleep(ms)       a blocking wait, between two attempts to invalidate a snapshot another writer holds the lease of.
 
@@ -241,7 +241,7 @@ function deployedPageKeys(snapshot) {
 // content is read, before the snapshot and the distrust markers are read, and before the live identity is resolved (a WhoAmI). A second apply of
 // the same app in this workspace is refused there (`build-locked`), and reads nothing — it would otherwise decide fast/full/noop from a snapshot
 // the running build is about to change. Everything below runs under the lease, and the builds it starts borrow it: one lease for the whole flow,
-// let go when it returns or throws. The workspace is resolved once (lib/app-operation-lease.js applyWorkspaceOf), so the lease and the flow name
+// let go when it returns or throws. The workspace is resolved once (host/app-operation-lease.js applyWorkspaceOf), so the lease and the flow name
 // the same folder.
 async function runChangedOnlyApply(input) {
   const { lease } = take('lease', 'snapshotStore', 'generations', 'annotateContentHashes', 'assertConfigurationCreatesClear', 'clock', 'sleep');

@@ -12,7 +12,7 @@
 
 // The completion takes withConfigurationWrite when its module is first loaded, so the count is installed before anything
 // requires it: a call made from the completion on the port's route is a scope the completion opened itself.
-const T = require('../lib/configuration-transport.js');
+const T = require('../host/configuration-transport.js');
 const realWrite = T.withConfigurationWrite;
 const writesFromCompletion = [];
 T.withConfigurationWrite = function withConfigurationWrite(...args) {
@@ -22,14 +22,14 @@ T.withConfigurationWrite = function withConfigurationWrite(...args) {
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
+const { readDeploymentBindings } = require('../host/configuration-artifacts.js');
 const { createTerminalAuthority } = require('../../engine/gates/build-ports.js');
-const B = require('../lib/configuration-create-bindings.js');
-const E = require('../lib/configuration-value-entrance.js');
+const B = require('../host/configuration-create-bindings.js');
+const E = require('../host/configuration-value-entrance.js');
 const { configSpec, configHarness, withContext, configPass, shapeOf } = require('./helpers/protected-config-harness.js');
-const { withManagedCreateSetView } = require('../lib/managed-create-transport.js');
+const { withManagedCreateSetView } = require('../host/managed-create-transport.js');
 const { checkedRunOf } = require('../lib/managed-checked-run.js');
-const { protectedLeasePort } = require('../lib/configuration-protected-sets.js');
+const { protectedLeasePort } = require('../host/configuration-protected-sets.js');
 
 const KV = '/subscriptions/00000000-0000-4000-8000-000000000001/resourceGroups/rg/providers/Microsoft.KeyVault/vaults/vault-sample/secrets/key-sample';
 const SPEC = configSpec({ customApis: [], environmentVariables: [{ schemaName: 'contoso_Key', type: 'secret' }] });

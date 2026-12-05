@@ -1,5 +1,5 @@
 'use strict';
-// The configuration row families of the managed binding store (lib/managed-bindings.js ROW_FAMILIES, `rowProtocol`):
+// The configuration row families of the managed binding store (host/managed-bindings.js ROW_FAMILIES, `rowProtocol`):
 // a version-2 file that an old-family-only workspace never gets, sets of attempts prepared, sent and committed in one
 // write each, every row sealed once before its request leaves, and ownership proved row by row — a root's
 // acknowledgement or approval never mints a child.
@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { CODES, managedManifestView, readManagedManifest } = require('../lib/managed-bindings.js');
+const { CODES, managedManifestView, readManagedManifest } = require('../host/managed-bindings.js');
 const { ENV, APP, SOL, FP, H, API, REQ, FORM, API_KEY, REQ_KEY, PROOF, open, rec, codeOf, apiPlan, apiExpected, apiConsumer, settleForm } = require('./helpers/managed-rows.js');
 
 const API2 = '55555555-5555-4555-8555-555555555555';

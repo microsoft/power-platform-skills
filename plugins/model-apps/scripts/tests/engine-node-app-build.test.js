@@ -83,7 +83,7 @@ test('the engine refuses before the lease and loads nothing of the build until a
   const work = fs.mkdtempSync(path.join(root, 'refuse-'));
   const script = `
     const fs = require('fs');
-    const build = () => Object.keys(require.cache).map((k) => k.replace(/\\\\/g, '/')).filter((k) => /scripts\\/build-model-app\\.js$|scripts\\/host\\/build-apply-ports\\.js$|engine\\/build\\/|scripts\\/lib\\/sdk-build\\.js$/.test(k)).map((k) => k.split('/').slice(-2).join('/')).sort();
+    const build = () => Object.keys(require.cache).map((k) => k.replace(/\\\\/g, '/')).filter((k) => /scripts\\/build-model-app\\.js$|scripts\\/host\\/build-apply-ports\\.js$|engine\\/build\\/|scripts\\/host\\/sdk-build\\.js$/.test(k)).map((k) => k.split('/').slice(-2).join('/')).sort();
     const { createNodeEngine } = require('./scripts/host/engine-node-host.js');
     const engine = createNodeEngine({ env: process.env, defaults: true });
     const afterStart = build();

@@ -41,7 +41,7 @@ const managedCreateSet = require('../../engine/gates/managed-create-set.js');
     return screenSet(...args);
   };
 }
-const { openManagedBindings } = require('../lib/managed-bindings.js');
+const { openManagedBindings } = require('../host/managed-bindings.js');
 
 const SCRIPTS = path.join(__dirname, '..');
 const APP = 'contoso_dataprobe';
@@ -114,9 +114,9 @@ function environment({ lose = null } = {}) {
 
 const STUBS = {
   // The changed-only flow's live identity (a WhoAmI and an app lookup the org does not model): none.
-  './lib/changed-only-flow.js': { ...require('../lib/changed-only-flow.js'), resolveLiveIdentity: async () => null },
+  './host/changed-only-flow.js': { ...require('../host/changed-only-flow.js'), resolveLiveIdentity: async () => null },
   './host/entity-provision.js': { ...require('../host/entity-provision.js'), resolveAuthoringLanguage: async () => 1033 },
-  './lib/genpage-sdk.js': { ...require('../lib/genpage-sdk.js'), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
+  './host/genpage-sdk.js': { ...require('../host/genpage-sdk.js'), makeGenpageSdk: () => ({ dispose: async () => ({ left: [] }) }) },
   './lib/telemetry/skill-completed.js': { ...require('../lib/telemetry/skill-completed.js'), emitSkillCompleted: async () => {} },
 };
 

@@ -22,7 +22,7 @@ const { nodeTransport } = require('./host/node-transport');
 const { odataLit } = require('../engine/contract/odata.js');
 const { createNodeEngine } = require('./host/engine-node-core.js');
 const { findPublisher: findPublisherWith } = require('../engine/features/solution/provision.js');
-const { makeTempWorkspace, sdkWorkspace } = require('./lib/temp-workspace.js');
+const { makeTempWorkspace, sdkWorkspace } = require('./host/temp-workspace.js');
 const { makeWritesBlocking } = require('./lib/output-redaction.js');
 
 /**
@@ -96,7 +96,7 @@ async function main() {
   let error;
   const workspace = sdkWorkspace(sdkTempDir);
   try {
-    const { createMakerSdk, createNodeWorkspaceStorage } = require('./lib/maker-sdk.js');
+    const { createMakerSdk, createNodeWorkspaceStorage } = require('./host/maker-sdk.js');
     const httpClient = createAzHttpClient(envUrl, nodeTransport(envUrl));
     const sdk = workspace.holdSdk(createMakerSdk({
       workspaceStorage: createNodeWorkspaceStorage(sdkTempDir), // unused workspace (no metadata persistence needed)

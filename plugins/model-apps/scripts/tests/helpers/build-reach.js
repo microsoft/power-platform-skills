@@ -14,7 +14,7 @@ function callClock(trace) {
   return (event) => trace.push([event, turn]);
 }
 
-// The writer (lib/sdk-build.js and the modules it was cut into) binds its dependencies at load in every part, so a fresh writer is the whole
+// The writer (host/sdk-build.js and the modules it was cut into) binds its dependencies at load in every part, so a fresh writer is the whole
 // writer loaded again (helpers/fresh-writer.js): a fresh facade alone would hand back the parts as first loaded.
 function fresh(file, during = (exports) => exports) {
   const writer = require('./fresh-writer.js');
@@ -79,12 +79,12 @@ const routeOf = (s) => `${s.method} ${String(s.url).replace(/^https?:\/\/[^/]+\/
 const frameOf = ([file, fn]) => `${file}#${fn}`;
 const fileOf = (frame) => frame.split('#')[0];
 // A recorded file is the one a marker names, or — only while the fold is relaxed (helpers/fold-switch.js) — the file a FOLD_SPLITS part was
-// cut out of: a recording made before lib/sdk-build.js was cut into lib/build-writer/ names the facade for a frame a marker now names by its
-// part. Read through the fold (record-route-oracle.js readFixture), that facade path arrives as '<split:scripts/lib/sdk-build.js>' (the
+// cut out of: a recording made before host/sdk-build.js was cut into lib/build-writer/ names the facade for a frame a marker now names by its
+// part. Read through the fold (record-route-oracle.js readFixture), that facade path arrives as '<split:scripts/host/sdk-build.js>' (the
 // split recorded in fold-moves/U03.json), so both spellings of the origin are the same file. The function must still be the same. The
 // integrator's strict run (MODEL_APPS_FOLD_STRICT=1) compares exactly, against recordings made after the cut.
 // A marker names a module where it lives now; the recording, read through the fold, names it as foldProvenance does (a recorded move
-// renamed, a recorded split's source or product as '<split:source>', e.g. scripts/lib/genpage-sdk.js, whose pure half went to
+// renamed, a recorded split's source or product as '<split:source>', e.g. scripts/host/genpage-sdk.js, whose pure half went to
 // engine/features/app/genpage-sdk.js). So the marker's path is folded the same way before it is compared; the function after '#'
 // is still compared exactly, and the producer's own source line still pins the file the marker names (exchangeOf).
 const fold = require('./fold-switch.js');
@@ -123,7 +123,7 @@ const sameFrame = (recorded, wanted, source) => recorded === wanted
   || (recorded.slice(recorded.indexOf('#')) === wanted.slice(wanted.indexOf('#')) && sameFile(fileOf(recorded), fileOf(wanted))
     && (!source || declares(source, fileOf(wanted), wanted.slice(wanted.indexOf('#') + 1))));
 // `want` (frame strings, innermost first) appears in `frames` in that order, not necessarily adjacent: e.g.
-// ['scripts/lib/configuration-create-writer.js#sendCompiledRow', 'scripts/lib/configuration-create-writer.js#publishNewRuleOnce'].
+// ['scripts/host/configuration-create-writer.js#sendCompiledRow', 'scripts/host/configuration-create-writer.js#publishNewRuleOnce'].
 function framesInclude(frames, want, source) {
   let i = 0;
   for (const f of (frames || []).map(frameOf)) if (i < want.length && sameFrame(f, want[i], source)) i += 1;

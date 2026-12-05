@@ -27,7 +27,7 @@
 //     need to be.
 // The bundle's own decision (which URLs name one environment) is deliberately NOT re-implemented in the plugin:
 // a stub that mimicked it would stay green if the SDK changed it.
-// This file checks where lib/temp-workspace.js makes a workspace, so it works in a temp folder of its own (helpers/own-temp-folder.js): in the
+// This file checks where host/temp-workspace.js makes a workspace, so it works in a temp folder of its own (helpers/own-temp-folder.js): in the
 // suite's shared one, other test processes make and remove the plugin's workspace folder. Required first, so every path below is inside it.
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
@@ -42,14 +42,14 @@ const { withPlanHostMakerSdk, withPlanHostSocket } = require('./helpers/plan-hos
 const { scriptsMatching } = require('./helpers/production-scripts.js');
 const { pastTransientRefusal } = require('./helpers/transient-fs.js');
 const { isWorkspaceOrgMismatch, workspaceBindingError, workspaceBindingNote } = require('../host/workspace-binding.js');
-const { recordPageCreation } = require('../lib/page-ownership-records.js');
-const { workspaceParent } = require('../lib/temp-workspace.js');
+const { recordPageCreation } = require('../host/page-ownership-records.js');
+const { workspaceParent } = require('../host/temp-workspace.js');
 
 const scriptsDir = path.join(__dirname, '..');
-const BUNDLE = path.join(scriptsDir, 'lib', 'sdk-bundle.js');
+const BUNDLE = path.join(scriptsDir, 'host', 'sdk-bundle.js');
 const V1_BUNDLE = path.join(scriptsDir, 'vendor', 'cds-maker-sdk.cjs');
-// What the scripts make their SDK with: the bundle, given the vendored compiler (lib/maker-sdk.js).
-const FACTORY = path.join(scriptsDir, 'lib', 'maker-sdk.js');
+// What the scripts make their SDK with: the bundle, given the vendored compiler (host/maker-sdk.js).
+const FACTORY = path.join(scriptsDir, 'host', 'maker-sdk.js');
 const WORKSPACE_ENV = 'https://contoso.crm.dynamics.com';
 const RUN_ENV = 'https://fabrikam.crm.dynamics.com';
 // A folder that does not exist, for halts built from a hand-made error: nothing in the plugin looks inside it.
@@ -607,7 +607,7 @@ function readOnlyAnswer(requests = []) {
 function loadBuild(argv, { requests = [], sdkTempDirs = [], answer = null } = {}) {
   const authCli = loadCli(path.join(scriptsDir, 'lib', 'dataverse-auth.js'));
   const real = require(FACTORY);
-  // Taken now: withPlanHostMakerSdk puts this very module's functions on lib/maker-sdk.js for the run, so a later read of `real` is this one.
+  // Taken now: withPlanHostMakerSdk puts this very module's functions on host/maker-sdk.js for the run, so a later read of `real` is this one.
   const { createMakerSdk, createNodeWorkspaceStorage } = real;
   const makerSdk = {
     ...real,
@@ -628,7 +628,7 @@ function loadBuild(argv, { requests = [], sdkTempDirs = [], answer = null } = {}
       './lib/dataverse-auth.js': { ...authCli.exports, preflightAuth: async () => ({ ok: true }) },
       './host/entity-provision.js': { resolveAuthoringLanguage: async () => 1033 },
       './lib/sdk-http-client.js': { createAzHttpClient: () => inertClient(requests), SQL_DEADLOCK_VICTIM: /Sql Number: 1205/ },
-      './lib/maker-sdk.js': makerSdk,
+      './host/maker-sdk.js': makerSdk,
       ...answered.host().modules,
     },
   });
@@ -677,7 +677,7 @@ function loadUnreachableBuild(argv, { requests = [], languageReads = [] }) {
         readOrgLanguageCode: (url, _request, failed) => auth.readOrgLanguageCode(url, async () => { languageReads.push(url); throw new Error(UNREACHABLE); }, failed),
       },
       './lib/sdk-http-client.js': { createAzHttpClient: () => inertClient(requests), SQL_DEADLOCK_VICTIM: /Sql Number: 1205/ },
-      './lib/maker-sdk.js': { ...real, createMakerSdk: (options) => real.createMakerSdk({ ...options, httpClient: inertClient(requests) }) },
+      './host/maker-sdk.js': { ...real, createMakerSdk: (options) => real.createMakerSdk({ ...options, httpClient: inertClient(requests) }) },
     },
   });
 }
@@ -834,7 +834,7 @@ test('a dry run from a folder that belongs to its own environment says nothing a
 test('a dry run still reports what changed since the last apply, from the folder\u2019s baseline, without opening the folder', async () => {
   const { writeBaseline } = require('../host/deployed-baseline.js');
   const { migrateAppSpec } = require('../host/app-spec.js');
-  const { appUniqueName } = require('../lib/sdk-build.js');
+  const { appUniqueName } = require('../host/sdk-build.js');
   const app = appFolder();
   const spec = migrateAppSpec(JSON.parse(fs.readFileSync(app.spec, 'utf8')));
   // A folder a build finished in, as far as the preview can tell: the baseline, and no SDK workspace in it.
@@ -1085,12 +1085,12 @@ function loadVerify(argv, { requests = [], sdkDirs = [], verifySpec = null } = {
   const requires = {
     './lib/dataverse-auth.js': authCli.exports,
     './lib/sdk-http-client.js': { createAzHttpClient: () => inertClient(requests) },
-    './lib/maker-sdk.js': {
+    './host/maker-sdk.js': {
       createMakerSdk: real.createMakerSdk,
       createNodeWorkspaceStorage: (dir) => { sdkDirs.push(dir); return real.createNodeWorkspaceStorage(dir); },
     },
   };
-  if (verifySpec) requires['./lib/verify-spec.js'] = { verifySpec };
+  if (verifySpec) requires['./host/verify-spec.js'] = { verifySpec };
   const cli = loadCli(path.join(scriptsDir, 'verify-model-app.js'), { argv, requires });
   return { cli, output: () => `${authCli.stdoutText()}${authCli.stderrText()}` };
 }
@@ -1127,7 +1127,7 @@ test('verify does not bind a folder that has no workspace yet to the environment
 test('verify still reads the build\u2019s baseline from the folder, for the environment it describes', async () => {
   const { writeBaseline } = require('../host/deployed-baseline.js');
   const { migrateAppSpec } = require('../host/app-spec.js');
-  const { appUniqueName } = require('../lib/sdk-build.js');
+  const { appUniqueName } = require('../host/sdk-build.js');
   const app = appFolder();
   const spec = migrateAppSpec(JSON.parse(fs.readFileSync(app.spec, 'utf8')));
   // A folder built against WORKSPACE_ENV: the SDK's own workspace is bound to it, and the baseline is stamped with it.

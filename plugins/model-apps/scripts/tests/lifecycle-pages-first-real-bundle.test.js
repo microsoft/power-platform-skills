@@ -9,7 +9,7 @@
 //
 // A new app used to be created BEFORE its pages, its first navigation without them, so a navigation of pages only could not be
 // built at all (2.17.0 refused it before writing anything: app-navigation-empty). The build now creates the pages first and then the
-// app, whose first navigation holds them (lib/sdk-build.js, `createAppWithPages`). The fake does not model the platform's refusal, so
+// app, whose first navigation holds them (host/sdk-build.js, `createAppWithPages`). The fake does not model the platform's refusal, so
 // the seam in front of it adds it, and the cases pin, by what reached the wire and what the environment holds:
 //   * built from nothing: the page is created before the app, the one sitemap ever created holds it, no navigation without an entry
 //     is ever sent (so no temporary entry exists), and the app is published with the page in it; verify passes;
@@ -26,7 +26,7 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, seedForeignWork, diffContents } = require('./helpers/lifecycle-harness.js');
-const { readPageOwnership } = require('../lib/page-ownership-records.js');
+const { readPageOwnership } = require('../host/page-ownership-records.js');
 
 const APP_UNIQUE = 'contoso_pagesfirst';
 const PAGE_NAME = 'Kitchen Page';

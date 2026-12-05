@@ -16,7 +16,7 @@ const readGolden = () => fs.readFileSync(GOLDEN, 'utf8').replace(/\r\n/g, '\n');
 const text = (vectors) => `${JSON.stringify(vectors, null, 1)}\n`;
 
 test('the withhold-all screen answers what the golden holds (Node, library module)', () => {
-  const vectors = withholdVectors(require('../lib/withhold-all-batch.js'), (numbers) => Buffer.from(numbers));
+  const vectors = withholdVectors(require('../host/withhold-all-batch.js'), (numbers) => Buffer.from(numbers));
   if (process.env.UPDATE_GOLDENS === '1') fs.writeFileSync(GOLDEN, text(vectors));
   assert.equal(text(vectors), readGolden());
 });

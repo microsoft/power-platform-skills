@@ -6,8 +6,8 @@ const fs = require('node:fs');
 const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
-const libPath = path.join(__dirname, '..', 'lib', 'feature-flags.js');
-// The command line the skills and agents run; lib/feature-flags.js is the module code requires.
+const libPath = path.join(__dirname, '..', 'host', 'feature-flags.js');
+// The command line the skills and agents run; host/feature-flags.js is the module code requires.
 const cliPath = path.join(__dirname, '..', 'feature-flags.js');
 const lib = require(libPath);
 const {
@@ -166,7 +166,7 @@ test('nothing the plugin ships asks for the custom-api flag: no script, hook, ag
   assert.deepEqual(found, []);
   // Every root is read down to its tests, helpers and fixtures: a known file from each is among the files scanned.
   for (const file of [
-    'plugins/model-apps/scripts/list-custom-apis.js', 'plugins/model-apps/scripts/lib/feature-flags.js', 'plugins/model-apps/hooks/hooks.json',
+    'plugins/model-apps/scripts/list-custom-apis.js', 'plugins/model-apps/scripts/host/feature-flags.js', 'plugins/model-apps/hooks/hooks.json',
     'plugins/model-apps/agents/genpage-customapi-builder.md', 'plugins/model-apps/skills/genpage/SKILL.md', 'plugins/model-apps/references/custom-api.md',
     'plugins/model-apps/scripts/tests/list-custom-apis.test.js', 'plugins/model-apps/scripts/tests/helpers/fake-custom-api-preload.js',
     'plugins/pcf/scripts/check-auth.js', 'plugins/pcf/AGENTS.md',
@@ -192,7 +192,7 @@ test('the custom-api flag scan finds a caller planted in any root — a pcf scri
   const probe = {
     cli: `node "\${PLUGIN_ROOT}/scripts/feature-flags.js" ${FLAG}\n`,
     library: `'use strict';\nmodule.exports = (flags) => flags.isEnabled('${FLAG}');\n`,
-    helper: `const { exitIf${'CustomApi'}Disabled } = require('./lib/feature-flags.js');\n`,
+    helper: `const { exitIf${'CustomApi'}Disabled } = require('./host/feature-flags.js');\n`,
     variable: `if (process.env.${VARIABLE} === '0') process.exit(3);\n`,
     shell: `if ($env:${VARIABLE} -eq '0') { exit 3 }\n`,
     prose: `\`${VARIABLE}\` is ignored.\n`,
@@ -347,11 +347,18 @@ test('CLI without a flag name exits 2 with usage', () => {
   assert.match(res.stderr, /Usage:/);
 });
 
-// The command line is scripts/feature-flags.js, one call into scripts/lib/feature-flags.js — the Node binding of the engine's flag rules, which
-// code requires and which holds the command line — and the binding still answers when run itself, because a run that read an older skill or the README may call it by that path. Both
-// give exactly the bytes and exit codes the command line gave before the entry existed: a probe prints `enabled` (0) or `disabled` (1), a call
+// The command line has two real entry paths: scripts/feature-flags.js, the one the skills and the README now give, and scripts/lib/feature-flags.js,
+// the one released versions gave (`node scripts/lib/feature-flags.js --list` in their README, `node "${PLUGIN_ROOT}/scripts/lib/feature-flags.js"
+// <flag>` in the genpage skill and its agents), which a session that read an older skill, or an automation written from it, still runs. Both are
+// one call into scripts/host/feature-flags.js — the Node binding of the engine's flag rules, which code requires and which holds the command
+// line — and both give exactly the bytes and exit codes the released command line gave: a probe prints `enabled` (0) or `disabled` (1), a call
 // without a flag name prints the constant usage line (2), and --list prints three lines per known flag and exits 0.
-test('the entry scripts/feature-flags.js and the old path scripts/lib/feature-flags.js print the same bytes and exit the same way', () => {
+// The two paths are spelled here segment by segment, from the plugin root, and never read from the fold's move records: a move of the file, or
+// the move tool following one, must not be able to make this test run some other path and still pass.
+const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
+const RELEASED_ENTRY_PATHS = [['scripts', 'feature-flags.js'], ['scripts', 'lib', 'feature-flags.js']];
+test('both real entry paths, scripts/feature-flags.js and the released scripts/lib/feature-flags.js, print the released bytes and exit codes', () => {
+  assert.deepEqual(RELEASED_ENTRY_PATHS.map((parts) => parts.join('/')), ['scripts/feature-flags.js', 'scripts/lib/feature-flags.js']);
   const env = { ...process.env };
   for (const name of Object.keys(env)) if (name.startsWith('GENPAGE_ENABLE_')) delete env[name];
   const list = describe({ env: {} })
@@ -362,19 +369,31 @@ test('the entry scripts/feature-flags.js and the old path scripts/lib/feature-fl
     [['custom-telemetry'], {}, 0, 'enabled\n', ''],
     [['custom-telemetry'], { GENPAGE_ENABLE_CUSTOM_TELEMETRY: '0' }, 1, 'disabled\n', ''],
     [['dataverse-operations'], {}, 1, 'disabled\n', ''],
-    [['dataverse-operations'], { GENPAGE_ENABLE_DATAVERSE_OPERATIONS: 'true' }, 0, 'enabled\n', ''],
+    [['dataverse-operations'], { GENPAGE_ENABLE_DATAVERSE_OPERATIONS: '1' }, 0, 'enabled\n', ''],
+    [['dataverse-operations'], { GENPAGE_ENABLE_DATAVERSE_OPERATIONS: '0' }, 1, 'disabled\n', ''],
     [['no-such-flag'], {}, 1, 'disabled\n', ''],
     [[], {}, 2, '', 'Usage: node feature-flags.js <flag> | --list\n'],
     [['--list'], {}, 0, list, ''],
   ];
-  for (const script of [cliPath, libPath]) {
+  for (const parts of RELEASED_ENTRY_PATHS) {
+    const script = path.join(PLUGIN_ROOT, ...parts);
+    assert.ok(fs.statSync(script).isFile(), `${parts.join('/')} is there`);
     for (const [argv, extra, status, stdout, stderr] of cases) {
-      // Run from another folder: the skills call the script by its full path, so the flag file must not be looked up from the working folder.
+      // A fresh process each time, run from another folder: the skills call the script by its full path, so the flag file must not be looked
+      // up from the working folder.
       const res = spawnSync(process.execPath, [script, ...argv], { encoding: 'utf8', env: { ...env, ...extra }, cwd: makeTempDir('feature-flags-cli-') });
-      const label = `${path.basename(path.dirname(script))}/feature-flags.js ${argv.join(' ')} ${JSON.stringify(extra)}`;
+      const label = `${parts.join('/')} ${argv.join(' ')} ${JSON.stringify(extra)}`;
       assert.deepEqual([res.status, res.stdout, res.stderr], [status, stdout, stderr], label);
     }
   }
+});
+
+// The released path holds no second copy: a caller that requires it gets the binding's own functions and objects, so there is one flag catalogue
+// and one module instance whichever path a caller names.
+test('requiring the released path scripts/lib/feature-flags.js gives the binding\'s own exports, nothing more', () => {
+  const released = require(path.join(PLUGIN_ROOT, ...RELEASED_ENTRY_PATHS[1]));
+  assert.deepEqual(Object.keys(released), Object.keys(lib));
+  for (const name of Object.keys(lib)) assert.equal(released[name], lib[name], name);
 });
 
 // --- known-flag registry + describe() + validation --------------------------

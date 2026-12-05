@@ -161,7 +161,7 @@ test('REAL BUNDLE: --type custom lists the tables the platform flags IsCustomEnt
 
 // If a re-vendored SDK changed what customOnly keeps — or dropped the option — the script would print another list than the SDK's own. This pins them equal.
 test('REAL BUNDLE: --type custom is exactly what sdk.findTables(term, { customOnly: true }) answers, for the whole list and for each term', async () => {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
   const org = createFakeAppsOrg({ tables: FIXTURE });
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tables-type-'));
   try {

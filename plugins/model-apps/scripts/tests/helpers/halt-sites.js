@@ -15,7 +15,7 @@
 //      (`...(cond ? { retry: … } : { retry: … })`) whose every branch declares one.
 //   2. A halt-shaped object literal that is NOT an argument of that constructor — an object with `phase:`, `code:` and `recoverable:` keys, which is how
 //      a halt built by another route (`Object.assign(new Error(m), { phase, code, recoverable })`, a subclass, a helper) would carry them.
-//   3. `new Error(` in the build's two engine files (lib/sdk-build.js, host/entity-provision.js): every failure the engine raises is made by
+//   3. `new Error(` in the build's two engine files (host/sdk-build.js, host/entity-provision.js): every failure the engine raises is made by
 //      `refusal(…)` or `serviceFailure(…)` of host/retry-policy.js, which say what a run again may do, so a bare `new Error(` there decides nothing.
 // The scan reads CODE only: comments, string literals, template text and regular expressions are blanked first (same length, newlines kept), so a halt
 // mentioned in prose or in a message is not a site.

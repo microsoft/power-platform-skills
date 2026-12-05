@@ -54,7 +54,9 @@
 // prose uses ('lib/x.js' for scripts/lib/x.js), so a move and its move back leave the text as it was. A test file stays a
 // test file (*.test.js): no move turns one into product code.
 // Never touched: the ratchet baselines, the generated documents, the recordings, the vendored bundles, fold-moves/ (each is
-// regenerated or re-recorded at integration).
+// regenerated or re-recorded at integration), and captured evidence — records of old commits, evaluation fixtures' recorded
+// runs, and regions of live files marked as recorded (EVIDENCE_EVALS, KEEP_BEGIN). A sorted JSON list it renames an entry of
+// (SORTED_JSON) is re-sorted.
 // What the tool cannot rewrite is listed in the report with its file and line. A listed reference in CODE of product files
 // (not tests, docs or evaluations) stops the move unless --force; a listed one in a comment never stops it (a comment cannot
 // break the plugin, and it is fixed by hand or by the next unit). A batch is atomic, its pcf step included: any refusal
@@ -85,11 +87,47 @@ const NEVER = [
   // rewrite of either makes the record say something that commit never said.
   'scripts/tests/fixtures/verify-entry-captures.json',
   'scripts/tests/fixtures/output-redaction-fe40289db.js.txt',
-  // The tool's own source and test name example paths.
+  // The captures the write-scripts recorder took at one commit: each names the module that wrote, where it was then.
+  'scripts/tests/fixtures/write-scripts-captures.json',
+  // Records of what a named older commit or the released plugin did, each holding that commit's paths: the page-ownership records the
+  // released writer wrote (its provenance names the writer's file), the page backend's captures (record-genpage-backend-captures.js
+  // --check replays them against their commit), the stable creates' edges (record-stable-publication-edges.js, run on their commit),
+  // the dashboard paths' call surface and the recovery command's captures, both recorded from the code before its fold. A test that
+  // holds today's tree to one translates on its own side (fold-switch.js currentPath); the recorders' own input paths are kept by
+  // KEEP_BEGIN regions.
+  'scripts/tests/fixtures/teardown-plan-released/',
+  'scripts/tests/fixtures/genpage-backend-captures.json',
+  'scripts/tests/fixtures/stable-publication-edges.json',
+  'scripts/tests/fixtures/dashboard-old-path-shapes.json',
+  'scripts/tests/fixtures/configuration-recovery-captures.json',
+  // The tool's own source and tests name example paths (and the keep markers below, in strings).
   'scripts/tests/helpers/move-module.js',
   'scripts/tests/move-module.test.js',
+  'scripts/tests/move-module-evidence.test.js',
 ];
 const NEVER_EVALS = ['engine/recordings/'];
+// Captured evidence is never rewritten: a path in it names a file where it was when the run, commit or recording happened, and a
+// rewrite makes the record say something that never happened. Two kinds besides the lists above:
+//   - an evaluation fixture's tool-results.json and workflow-log.md (evals/<plugin>/<skill>/fixtures/<case>/…) hold the commands
+//     one recorded run of a skill made, e.g. `- Command: node scripts\lib\feature-flags.js --list`, whatever folder it is in;
+//   - a region of a live file between a comment line holding KEEP_BEGIN and one holding KEEP_END (`// move-module: keep as
+//     recorded` … `// move-module: end keep`), for prose a recording carries in its header (the route oracle's SCOPE) or an example
+//     quoting such a record. Code outside a region is repointed as usual, so a file is never frozen whole for one quotation. A
+//     region left open, an end with no begin, or a begin inside a region stops the tool: a misplaced marker would silently
+//     freeze, or silently expose, the rest of the file.
+const EVIDENCE_EVALS = /(?:^|\/)fixtures\/(?:[^/]+\/)*(?:tool-results\.json|workflow-log\.md)$/;
+const KEEP_BEGIN = 'move-module: keep as recorded';
+const KEEP_END = 'move-module: end keep';
+// A marker counts only as the whole text of a comment line (//, #, /* or *, <!--), so prose ABOUT the markers is no marker.
+const markerLine = (marker) => new RegExp(`^\\s*(?://|#|/?\\*|<!--)\\s*${marker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`);
+// Sorted JSON lists a rename can put out of order, by plugin-relative path -> the top-level key of the list, an object (its keys)
+// or an array (its strings), one entry per line. Each is written sorted in code-unit order by its own writer, and a test compares
+// it with that order (run-tests.test.js "the record is sorted by file"; page-upload-pins.test.js compares the sorted capture list),
+// so the tool re-sorts a list it renamed an entry of — only when it was sorted before, and keeping every line's own bytes.
+const SORTED_JSON = new Map([
+  ['scripts/tests/helpers/test-durations.json', 'seconds'],
+  ['scripts/tests/golden/page-upload-pins.json', 'captures'],
+]);
 // Code that runs as the product: a reference the tool cannot rewrite here would break the plugin, so it stops the move.
 const PRODUCT = /^(?:scripts\/(?!tests\/)[^/]+\.c?js$|scripts\/(?:lib|host)\/|engine\/(?!tests\/)|hooks\/)/;
 
@@ -139,7 +177,7 @@ function scanFiles(L) {
   walk(path.join(L.repoRoot, '.github', 'workflows'), () => false, files);
   walk(L.evalsRoot, (abs, isDir) => {
     const rel = posix(path.relative(L.evalsRoot, abs)) + (isDir ? '/' : '');
-    return NEVER_EVALS.some((p) => rel.startsWith(p));
+    return NEVER_EVALS.some((p) => rel.startsWith(p)) || (!isDir && EVIDENCE_EVALS.test(rel));
   }, files);
   return files.filter((abs) => fs.statSync(abs).size <= MAX_TEXT);
 }
@@ -501,6 +539,68 @@ function residue(text, rel, pairs, moved = new Map(), plugin = 'model-apps', { j
 const blocks = (r) => r.product && r.code;
 
 /**
+ * The kept regions of a file (see KEEP_BEGIN): [startOffset, endOffset, firstLine, lastLine] each, marker lines included.
+ * Throws on a region left open, an end with no begin, or a begin inside a region.
+ */
+function keptRegions(text, rel) {
+  if (!text.includes(KEEP_BEGIN) && !text.includes(KEEP_END)) return [];
+  const begin = markerLine(KEEP_BEGIN);
+  const end = markerLine(KEEP_END);
+  const regions = [];
+  let open = null;
+  let offset = 0;
+  text.split('\n').forEach((line, i) => {
+    if (begin.test(line)) {
+      if (open) throw new Error(`${rel}:${i + 1}: "${KEEP_BEGIN}" inside the region opened at line ${open.line}`);
+      open = { at: offset, line: i + 1 };
+    } else if (end.test(line)) {
+      if (!open) throw new Error(`${rel}:${i + 1}: "${KEEP_END}" with no "${KEEP_BEGIN}" before it`);
+      regions.push([open.at, offset + line.length, open.line, i + 1]);
+      open = null;
+    }
+    offset += line.length + 1;
+  });
+  if (open) throw new Error(`${rel}:${open.line}: "${KEEP_BEGIN}" is never closed by "${KEEP_END}"`);
+  return regions;
+}
+
+// One sorted list of a SORTED_JSON file, read line by line so a re-sort keeps every other byte (indent, spacing, line ends): the
+// list opens on a line of its own (`  "seconds": {`, ` "captures": [`) and closes on a line at the same indent (`  },`, ` ]`), and
+// each line between is exactly one entry (`    "engine/tests/a.test.js": 0.6,`, `  "lib/x.js:f | import | bare | 1"`).
+// Anything else is refused: re-sorting a list the tool cannot read entry by entry would be a guess.
+function readSortedList(text, key, rel) {
+  const lines = text.split('\n');
+  const open = lines.findIndex((l) => new RegExp(`^(\\s*)"${key}"\\s*:\\s*[[{]\\r?$`).test(l));
+  if (open === -1) throw new Error(`${rel}: no "${key}" list opening on a line of its own; cannot re-sort it`);
+  const indent = /^\s*/.exec(lines[open])[0];
+  const isArray = lines[open].trimEnd().endsWith('[');
+  const closing = new RegExp(`^${indent}${isArray ? '\\]' : '\\}'},?\\r?$`);
+  const close = lines.findIndex((l, i) => i > open && closing.test(l));
+  if (close === -1) throw new Error(`${rel}: the "${key}" list is never closed at its own indent; cannot re-sort it`);
+  const items = lines.slice(open + 1, close).map((line, i) => {
+    const cr = line.endsWith('\r');
+    const body = (cr ? line.slice(0, -1) : line).replace(/,\s*$/, '');
+    let sortKey;
+    try {
+      const parsed = JSON.parse(isArray ? `[${body}]` : `{${body}}`);
+      const entries = isArray ? parsed : Object.keys(parsed);
+      if (entries.length === 1 && typeof entries[0] === 'string') sortKey = entries[0];
+    } catch { /* refused below */ }
+    if (sortKey === undefined) throw new Error(`${rel}:${open + i + 2}: not one "${key}" entry on its own line; cannot re-sort it`);
+    return { sortKey, body, cr };
+  });
+  return { lines, open, close, items };
+}
+
+function resortList(before, after, key, rel) {
+  if (!inOrder(readSortedList(before, key, rel).items.map((x) => x.sortKey))) return after;
+  const list = readSortedList(after, key, rel);
+  const sorted = [...list.items].sort((a, b) => codeUnitSort(a.sortKey, b.sortKey));
+  const lines = sorted.map((x, i) => `${x.body}${i < sorted.length - 1 ? ',' : ''}${x.cr ? '\r' : ''}`);
+  return [...list.lines.slice(0, list.open + 1), ...lines, ...list.lines.slice(list.close)].join('\n');
+}
+
+/**
  * The rewrites a batch of moves makes, without writing anything.
  * @param {Map<string,string>} moves absolute old path -> absolute new path
  * @returns {{ files: { abs: string, to: string, before: string, after: string }[], residue: object[] }}
@@ -525,16 +625,23 @@ function planRewrites(L, moves) {
     const before = fs.readFileSync(abs, 'utf8');
     const to = placeOf(moves, abs);
     const js = /\.(?:c?js|mjs|ts)$/.test(abs);
+    const rel = abs.startsWith(L.pluginRoot + path.sep) ? relOf(L, abs) : posix(path.relative(L.repoRoot, abs));
+    // Captured evidence inside a live file (KEEP_BEGIN … KEEP_END): no rewrite starts there and no residue is listed from there.
+    const kept = keptRegions(before, rel);
+    const inKept = (at) => kept.some(([s, e]) => at >= s && at < e);
+    const lineKept = (line) => kept.some(([, , a, b]) => line >= a && line <= b);
     const unproven = [];
     const edits = js ? codeEdits(before, path.resolve(abs), to, moves, { consumers, unproven }) : [];
     // In code a backslash path is never rewritten (its escaping is the code's own business): it is left to the residue list.
     const textEdits = [...pathEdits(before, rootPairs, { plugin: L.plugin, ...(js ? { seps: ['/'], relative: false } : {}) }), ...(/\.md$/i.test(abs) ? pathEdits(before, shortPairs, { short: true, plugin: L.plugin }) : [])];
-    const after = edits.length || textEdits.length ? applyEdits(before, [...edits, ...textEdits]) : before;
-    const rel = abs.startsWith(L.pluginRoot + path.sep) ? relOf(L, abs) : posix(path.relative(L.repoRoot, abs));
-    const stale = pairs.length ? residue(after, rel, pairs, rooted, L.plugin, { js }) : [];
+    const allEdits = [...edits, ...textEdits].filter(([s]) => !inKept(s));
+    let after = allEdits.length ? applyEdits(before, allEdits) : before;
+    if (after !== before && SORTED_JSON.has(rel)) after = resortList(before, after, SORTED_JSON.get(rel), rel);
+    const stale = (pairs.length ? residue(after, rel, pairs, rooted, L.plugin, { js }) : []).filter((r) => !lineKept(r.line));
     // A string codeEdits could not prove is listed by its line, unless a plugin-relative rewrite (scripts/lib/x.js) took it.
     const lines = before.split('\n');
     for (const s of unproven) {
+      if (inKept(s)) continue;
       if (textEdits.some(([a]) => a >= s && a <= before.indexOf(before[s], s + 1))) continue;
       const line = before.slice(0, s).split('\n').length;
       if (stale.some((r) => r.line === line)) continue;
@@ -1026,6 +1133,12 @@ function renameRecordings(L) {
 //   - an entry whose new key already exists with a DIFFERENT value refuses the whole step (nothing written): merging the two
 //     would either drop a measure or grant one, and that is a person's decision. Equal values collapse into one, which only ever
 //     removes an allowance;
+//   - one exception to that refusal: an old path recorded by two units, the first a split recorded as a move that left a
+//     binding at the old path (scripts/lib/build-writer/run.js -> engine/build/writer/run.js), the second a move of that
+//     binding (-> scripts/host/build-writer/run.js). The records are read in file-name order, not in the order the units ran,
+//     so the old key may resolve to the split's product, which the baseline already measures under its own key with another
+//     value: two files measured at once, so the old one is not that one. Its key then goes to the old path's other recorded
+//     destination, when exactly one is free;
 //   - an object or list whose keys / items were in code-unit order (the order every --lower writes) is re-sorted after the
 //     rename; any other keeps its order, the renamed entry in its own place;
 //   - a file is rewritten only when something in it was renamed, with its own line endings, and only when it reads as its writer
@@ -1035,7 +1148,7 @@ const BASELINES_REL = 'scripts/tests/architecture-baselines';
 const inOrder = (list) => list.every((x, i) => i === 0 || list[i - 1] <= x);
 const codeUnitSort = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
-function rekeyValue(value, moves, where, renamed) {
+function rekeyValue(value, moves, where, renamed, alternatives = new Map()) {
   if (Array.isArray(value)) {
     const strings = value.every((v) => typeof v === 'string');
     const out = [];
@@ -1044,7 +1157,7 @@ function rekeyValue(value, moves, where, renamed) {
     const kept = new Set(value.filter((v) => typeof v === 'string' && fold.renameString(v, moves) === v));
     const added = new Set();
     for (const item of value) {
-      if (typeof item !== 'string') { out.push(rekeyValue(item, moves, `${where}[]`, renamed)); continue; }
+      if (typeof item !== 'string') { out.push(rekeyValue(item, moves, `${where}[]`, renamed, alternatives)); continue; }
       const next = fold.renameString(item, moves);
       if (next === item) { out.push(item); continue; }
       renamed.push(`${where}: ${item} -> ${next}`);
@@ -1056,10 +1169,21 @@ function rekeyValue(value, moves, where, renamed) {
   }
   if (!value || typeof value !== 'object') return value;
   const keys = Object.keys(value);
+  const targetOf = new Map(keys.map((k) => [k, fold.renameString(k, moves)]));
+  for (const key of keys) {
+    const next = targetOf.get(key);
+    const others = alternatives.get(key) || [];
+    if (next === key || !others.length) continue;
+    const clash = keys.some((k) => k !== key && targetOf.get(k) === next && !util.isDeepStrictEqual(value[k], value[key]));
+    if (!clash) continue;
+    const taken = new Set(targetOf.values());
+    const free = others.filter((o) => !taken.has(o));
+    if (free.length === 1) targetOf.set(key, free[0]);
+  }
   const out = new Map();
   for (const key of keys) {
-    const next = fold.renameString(key, moves);
-    const inner = rekeyValue(value[key], moves, `${where} › ${next}`, renamed);
+    const next = targetOf.get(key);
+    const inner = rekeyValue(value[key], moves, `${where} › ${next}`, renamed, alternatives);
     if (next !== key) renamed.push(`${where} › ${key} -> ${next}`);
     if (out.has(next)) {
       if (!util.isDeepStrictEqual(out.get(next), inner)) {
@@ -1075,6 +1199,25 @@ function rekeyValue(value, moves, where, renamed) {
   return result;
 }
 
+// Old path (gone) -> every OTHER place a unit's record sends it, each followed through the moves to where it is now: the
+// candidates rekeyValue may use when the resolved place is already measured under another value. Raw records, as
+// fold-switch.js resolveMoves reads them (`{ "moves": [[from, to], …] }` in fold-moves/<unit>.json).
+function otherDestinations(dir, recorded, moves) {
+  const out = new Map();
+  if (!fs.existsSync(dir)) return out;
+  for (const name of fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
+    for (const [from, to] of JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')).moves || []) {
+      if (!moves.has(from)) continue;
+      const place = recorded.get(to) || to;
+      if (place === from || place === moves.get(from)) continue;
+      const list = out.get(from) || [];
+      if (!list.includes(place)) list.push(place);
+      out.set(from, list);
+    }
+  }
+  return out;
+}
+
 function rekeyBaselines(L, recorded = fold.readMoves(L.movesDir)) {
   const dir = path.join(L.pluginRoot, ...BASELINES_REL.split('/'));
   // Only a move whose old path is GONE renames anything. A split's product that moved on may leave a binding at its old path
@@ -1082,6 +1225,7 @@ function rekeyBaselines(L, recorded = fold.readMoves(L.movesDir)) {
   // its own key, so an entry for the old path describes a file that is still there and is not this module's at a new place.
   const moves = new Map([...recorded].filter(([from]) => !fs.existsSync(absOf(L, from))));
   if (!moves.size || !fs.existsSync(dir)) return [];
+  const alternatives = otherDestinations(L.movesDir, recorded, moves);
   const writes = [];
   const report = [];
   for (const name of fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
@@ -1090,7 +1234,7 @@ function rekeyBaselines(L, recorded = fold.readMoves(L.movesDir)) {
     const eol = text.includes('\r\n') ? '\r\n' : '\n';
     const value = JSON.parse(text);
     const renamed = [];
-    const next = rekeyValue(value, moves, name, renamed);
+    const next = rekeyValue(value, moves, name, renamed, alternatives);
     if (!renamed.length) continue;
     const written = (v) => `${JSON.stringify(v, null, 2)}\n`.replace(/\n/g, eol);
     if (written(value) !== text) throw new Error(`re-keying ${BASELINES_REL}/${name} refused: the file is not written as its --lower writes it, so a rewrite would change more than the renamed entries`);
@@ -1284,4 +1428,4 @@ function main(argv, { pluginRoot = arch.PLUGIN_ROOT, out = (s) => process.stdout
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { main, moveBatch, repoint, integrate, rekeyBaselines, NEVER, checkPlaced, plannedPlaces, planRewrites, recordMoves, pairsFromCsv, layout, pathEdits, codeEdits, declaredBases, verifyMove, INTEGRATE };
+module.exports = { main, moveBatch, repoint, integrate, rekeyBaselines, NEVER, checkPlaced, plannedPlaces, planRewrites, recordMoves, pairsFromCsv, layout, pathEdits, codeEdits, declaredBases, verifyMove, INTEGRATE, KEEP_BEGIN, KEEP_END, keptRegions, SORTED_JSON };

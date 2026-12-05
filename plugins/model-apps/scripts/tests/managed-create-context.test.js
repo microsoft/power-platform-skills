@@ -1,5 +1,5 @@
 'use strict';
-// The generic lifecycle of a protected create set (lib/managed-create-context.js) over the real binding store and the
+// The generic lifecycle of a protected create set (host/managed-create-context.js) over the real binding store and the
 // real request boundary: prepare -> send in scope -> fresh read -> receipts -> commit, and the read-only recovery of an
 // attempt an earlier run left pending. A "new process" is a new context over a freshly opened store: it shares the
 // persisted attempt, never the earlier process's in-memory answers.
@@ -7,9 +7,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { carriedBy } = require('./helpers/sdk-views.js');
-const { createDeferredManagedCreateGate, sentProjection } = require('../lib/managed-create-transport.js');
-const { CODES, createManagedCreateContext, buildRowPlan, defaultApprovalToken, acceptSaved } = require('../lib/managed-create-context.js');
-const { CODES: STORE } = require('../lib/managed-bindings.js');
+const { createDeferredManagedCreateGate, sentProjection } = require('../host/managed-create-transport.js');
+const { CODES, createManagedCreateContext, buildRowPlan, defaultApprovalToken, acceptSaved } = require('../host/managed-create-context.js');
+const { CODES: STORE } = require('../host/managed-bindings.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { H, API, REQ, API_KEY, REQ_KEY, URL_API, URL_MEMBER, open, codeOf, apiBody, apiClassifier } = require('./helpers/managed-rows.js');
 

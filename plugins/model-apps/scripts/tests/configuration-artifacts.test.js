@@ -1,13 +1,13 @@
 'use strict';
 
-// Unit tests for lib/configuration-artifacts.js: validation, deployment-settings bindings, failure
+// Unit tests for host/configuration-artifacts.js: validation, deployment-settings bindings, failure
 // classification and the plan/apply decisions, against a recording stub of the maker SDK. The wire
 // itself (what the real SDK bundle sends for each decision) is covered by
 // configuration-artifacts-real-bundle.test.js.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const C = require('../lib/configuration-artifacts.js');
+const C = require('../host/configuration-artifacts.js');
 
 const SP = '/providers/Microsoft.PowerApps/apis/shared_sharepointonline';
 const VAULT_REF = '/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg1/providers/Microsoft.KeyVault/vaults/contosovault/secrets/apikey';
@@ -719,7 +719,7 @@ test('the shipped helpers name no document that is not in the repository', () =>
   const fs = require('node:fs');
   const path = require('node:path');
   for (const file of ['configuration-artifacts.js', 'configuration-build.js', 'configuration-transport.js']) {
-    const text = fs.readFileSync(path.join(__dirname, '..', 'lib', file), 'utf8');
+    const text = fs.readFileSync(require('./helpers/lib-or-host.js').libOrHost(file), 'utf8');
     assert.doesNotMatch(text, /DESIGN\.md|§\d|\bR\d-\d\d\b/, file);
   }
 });

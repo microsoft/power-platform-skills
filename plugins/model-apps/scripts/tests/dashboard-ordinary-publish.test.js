@@ -1,5 +1,5 @@
 'use strict'; // @test area=features layer=root kind=behaviour
-// A plain dashboard's publish on the engine route (lib/dashboard-plain-publication.js, handed `ordinary`): an ORDINARY publish, needing
+// A plain dashboard's publish on the engine route (host/dashboard-plain-publication.js, handed `ordinary`): an ORDINARY publish, needing
 // no store. The plain record registers it with the root for its exact dashboard id and its own hold token, then sends the one
 // PublishXml under that selection's permit, on the run's own publication barrier, through the connection the permit's scope hands
 // it — never the managed settlement and never the barrier's ambient permit. Over a real lease publication on the memory host; the
@@ -11,9 +11,9 @@ const { inLeasePublication } = require('./helpers/lease-publication-host.js');
 const S = require('./helpers/request-scope-scenarios.js');
 const { TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const { savedDashboardDigest } = require('../../engine/features/forms/dashboard-create-projection.js');
-const { openDashboardJournal } = require('../lib/dashboard-create-journal.js');
-const { openPlainDashboardPublication, consumeOrdinaryClaim } = require('../lib/dashboard-plain-publication.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { openDashboardJournal } = require('../host/dashboard-create-journal.js');
+const { openPlainDashboardPublication, consumeOrdinaryClaim } = require('../host/dashboard-plain-publication.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 
 const ID = '11111111-1111-4111-8111-111111111111';
 const NAME = 'Ops';

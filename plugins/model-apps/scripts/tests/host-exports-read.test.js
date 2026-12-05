@@ -25,20 +25,32 @@ const HOST_DIR = path.join(PLUGIN_ROOT, 'scripts', 'host');
 // Generated bundles and installed packages are not readers of the host's modules.
 const SKIPPED_DIRS = new Set(['node_modules', 'vendor', '.git']);
 
-// Modules that moved here from scripts/lib keeping the export statement their old path had: an engine module's names spread with the
+// Modules that moved here from scripts/lib keeping the export statement their old path had: an engine module's (or the vendored SDK's) names spread with the
 // Node pieces bound in, or the object an engine factory returns. That statement is the shape their importers were promised (and what
 // Node's CommonJS name detection offers an `import` of them), so it is kept as it was rather than written out key by key: a spread
 // follows the engine module's names as they change, and writing them out would make this check demand that every engine name
 // nobody reads through the binding be dropped — a change of surface, not of form. Each must still be one this check cannot read,
 // and must be under scripts/host, so the list cannot go stale.
 const BINDING_SHAPED = new Set([
+  'scripts/host/ai-app-settings.js',
   'scripts/host/app-components.js',
   'scripts/host/app-spec.js',
   'scripts/host/content-hash.js',
+  'scripts/host/maker-sdk.js',
   'scripts/host/page-bindings.js',
+  'scripts/host/power-apps-service-client.js',
   'scripts/host/retry-policy.js',
+  'scripts/host/sdk-build.js',
+  'scripts/host/sdk-bundle.js',
   'scripts/host/sdk-first.js',
   'scripts/host/workspace-configuration-memory.js',
+]);
+
+// Names that modules moved here from scripts/lib unchanged still export although nothing else reads them. Moving a module keeps its
+// surface as it was (dropping a name is a change of surface, made apart from a move), so each is listed here by module and name, and
+// must still be exported and still unread, so the list cannot go stale.
+const KEPT_UNREAD = new Set([
+  'scripts/host/app-operation-lease.js: canonicalAppOf',
 ]);
 
 // The listed modules the walk of scripts/host did not meet. An exemption outliving its module (deleted, renamed or moved back) would
@@ -153,5 +165,6 @@ test('every name a scripts/host module exports is read by another file of the pl
   for (const [name, owners] of exported) {
     for (const [owner, read] of owners) if (!read) unread.push(`${path.relative(PLUGIN_ROOT, owner).split(path.sep).join('/')}: ${name}`);
   }
-  assert.deepEqual(unread.sort(), [], 'stop exporting a name only its own module reads (or delete it, if nothing reads it at all)');
+  assert.deepEqual([...KEPT_UNREAD].filter((entry) => !unread.includes(entry)).sort(), [], 'take a name that is read now, or no longer exported, off KEPT_UNREAD');
+  assert.deepEqual(unread.filter((entry) => !KEPT_UNREAD.has(entry)).sort(), [], 'stop exporting a name only its own module reads (or delete it, if nothing reads it at all)');
 });

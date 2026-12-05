@@ -27,7 +27,7 @@
 //   id is this build's own and is compared, never created again; a row of the same name at another
 //   id is refused (create-identity-conflict), never adopted. The plain pass-through port (random
 //   ids, no resolve) keeps the earlier rule: a row found by name is reused.
-// - Writes are sent once (lib/configuration-transport.js): the HTTP client's retry loop would send a
+// - Writes are sent once (host/configuration-transport.js): the HTTP client's retry loop would send a
 //   create whose answer was lost a second time. A lost answer is reported unknown with the identity
 //   that was sent, never as "nothing written".
 // - An omitted field is not managed. Declaring an existing artifact without a field (or without a
@@ -166,7 +166,7 @@ function readDeploymentBindings(settings, spec = {}) {
 // and ANY failure in a composite write (environment variable definition + value, duplicate rule save +
 // publish, Custom API root + children), because an earlier request of the same push may already have
 // committed. The SDK's own *_NOT_ATOMIC and *_UNSETTLED codes say exactly that.
-// Same rule as lib/genpage-sdk.js writeOutcome, plus the send record.
+// Same rule as host/genpage-sdk.js writeOutcome, plus the send record.
 const PRE_WRITE_CODES = new Set([
   'VALIDATION_ERROR', 'INVALID_ARGUMENT', 'INVALID_JSON_POINTER', 'ARTIFACT_NOT_FOUND', 'ARTIFACT_ALREADY_EXISTS',
   'ARTIFACT_LANGUAGE_MISMATCH', 'ARTIFACT_PROJECTION_STALE', 'CUSTOM_API_LABELS_UNSUPPORTED',
@@ -338,7 +338,7 @@ async function adoptionOf(managed, kind, key, id, remote, origin) {
   return { id, remote, origin };
 }
 
-// An exact port (protected configuration, lib/configuration-protected.js) is the one authority on the kinds it protects:
+// An exact port (protected configuration, host/configuration-protected.js) is the one authority on the kinds it protects:
 // its binding store, read at exact ids, decides, and no other record (the managed-artifacts manifest) or name may stand in.
 function exactPortOf(ctx, kind) {
   const port = portOf(ctx);
@@ -1273,7 +1273,7 @@ function connectorName(value) {
 }
 
 // The binding a page's gate reads for one connection reference whose row a caller read itself (the managed download's restore,
-// lib/configuration-protected.js restoreProofOf): 'bound', 'unbound' or 'unknown', from the same definition (observe) as every
+// host/configuration-protected.js restoreProofOf): 'bound', 'unbound' or 'unknown', from the same definition (observe) as every
 // build's, so a restore cannot call ready what a rebuild would stop on. `row` is { connectionId, connectorId } as the row holds them,
 // `entry` the reference's App Spec declaration, and `inventory` what connectionInventory answers (a Map, or null when unread). Only
 // the verdict leaves: the connection id is compared in memory.
@@ -1451,7 +1451,7 @@ function settle(op, ctx, result, { id, back, action, fields, childIds, origin, u
 
 const INVENTORY = Symbol('configuration-artifacts.inventory');
 
-// The create port a caller without one gets: the plain pass-through (lib/creates-passthrough.js). It allocates a
+// The create port a caller without one gets: the plain pass-through (host/creates-passthrough.js). It allocates a
 // fresh id per create, and the declared name is the identity, so a later run finds an earlier run's row by that name.
 // It serves only a caller without ctx.createUnits — the standalone helpers (create-connection-reference.js and the
 // like) — and there a retry after a lost create answer can still create a second row.
@@ -1558,7 +1558,7 @@ async function applyCreate(op, ctx, result, known) {
 
 // ---------------------------------------------------------------------------------------------
 // The default build's new rows (ctx.createUnits): closed singleton creates at stable ids, through a durable receipt
-// (lib/configuration-create-writer.js over lib/configuration-create-plan.js and lib/configuration-create-state.js).
+// (host/configuration-create-writer.js over host/configuration-create-plan.js and host/configuration-create-state.js).
 // The modules are required lazily: the plan module requires this one, and a caller without ctx.createUnits (the
 // standalone helpers, the protected path) never loads them.
 
@@ -2472,13 +2472,13 @@ const TOKEN_ROOTS = Object.freeze({
 // (lower-cased names and child names; a rule's key and a condition's key byte for byte). Tokens of other kinds are
 // answered unclaimed, for their own grammar. `{keys: Set, overwrite: Set, retire: Set, rowApprovals: Set, problems: [{token, code}], unclaimed: [token]}`.
 // `overwrite:<kind>:<declared key>` (e.g. overwrite:customApi:contoso_Calc) is the one approval that replaces a protected
-// item's local workspace copy with the server's (lib/configuration-protected.js, the preflight's stop on a copy that
+// item's local workspace copy with the server's (host/configuration-protected.js, the preflight's stop on a copy that
 // differs). It names a whole root item, matched as the other tokens are (a duplicate rule's key exactly), and is read only
 // under `configurationIdentity: "stable-v1"`: the ordinary path never stops on a configuration copy, so the token would
 // approve nothing. It lands in `overwrite` as `<kind>:<port key>` (the flag minus its verb, reconcile-common.js approvalKey).
 const OVERWRITE_TOKEN = /^overwrite:(environmentVariable|connectionReference|customApi|duplicateRule):([\s\S]+)$/;
 // `adopt:<kind>:<declared key>` and `adopt:<child kind>:<root key>/<slot>` approve binding ONE row that an earlier,
-// unfinished protected create may have made and whose answer was lost (lib/managed-create-context.js judgeRows). The
+// unfinished protected create may have made and whose answer was lost (host/managed-create-context.js judgeRows). The
 // preflight prints them in the context's spelling (defaultApprovalToken): a root as adopt:<kind>:<port key>, a child as
 // adopt:<child kind>:<encodeURIComponent(port key)>/<encodeURIComponent(slot)>, e.g.
 //   adopt:duplicateRule:email
@@ -2794,7 +2794,7 @@ async function locateExactly(ctx, port, kind, key) {
   const resolved = await port.resolve({ kind, key: portKeyOf(kind, key) });
   if (!resolved || resolved.state !== 'present' || typeof resolved.id !== 'string' || !resolved.id) throw identityStop('create-identity-unverified');
   await refuseLocalDraft(ctx.sdk, kind, resolved.id);
-  // A protected rule's conditions are paired at the ids its binding holds, as the build's plan pairs them (lib/configuration-protected.js
+  // A protected rule's conditions are paired at the ids its binding holds, as the build's plan pairs them (host/configuration-protected.js
   // locateItem): a swap of two bound rows' criteria is an edit the build refuses (configuration-edit-unsupported), so verify must not
   // pass it. Content pairing alone would. Only a rule takes them: the other kinds are compared as before.
   const boundChildIds = kind === 'duplicateRule' && resolved.childIds && typeof resolved.childIds === 'object' ? resolved.childIds : undefined;
@@ -2851,7 +2851,7 @@ async function verifyKind(ctx, kindPlan, entries, checks, onFound) {
     const { kind } = kindPlan;
     const key = kindPlan.key(entry);
     // Under an exact port (protected configuration) verify asks only it: the row its binding holds, read at that id, or a
-    // typed reason there is none (lib/configuration-protected.js protectedVerifyPort). Never a name, and the reason is
+    // typed reason there is none (host/configuration-protected.js protectedVerifyPort). Never a name, and the reason is
     // reported as the port gave it — a gone bound row is configuration-row-not-found, not a missing name.
     const exactPort = exactPortOf(ctx, kind);
     let found;
@@ -3097,7 +3097,7 @@ return Object.freeze({
   hasConfigurationDefinitions,
   configurationReadiness,
   observeConfiguration,
-  // A page's readiness of one connection reference, for the managed download's restore (lib/configuration-protected.js
+  // A page's readiness of one connection reference, for the managed download's restore (host/configuration-protected.js
   // restoreProofOf): the connection inventory reader and the binding verdict every build's page gate uses.
   connectionInventory,
   referenceBinding,
@@ -3122,7 +3122,7 @@ return Object.freeze({
   MEMBERSHIP_TABLES,
   CHILD_MEMBERSHIP_TABLES,
   CLASSIC_MEMBERSHIP_TYPES,
-  // The pure helpers the protected configuration driver (lib/configuration-create-bindings.js) derives its row plan
+  // The pure helpers the protected configuration driver (host/configuration-create-bindings.js) derives its row plan
   // from, so a planned row and the artifact the SDK pushes come from one definition.
   buildArtifact,
   describes,

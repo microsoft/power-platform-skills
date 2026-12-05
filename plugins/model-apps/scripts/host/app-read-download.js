@@ -58,15 +58,15 @@ const { dataverseOrigin } = require('../lib/dataverse-auth.js');
 const { writeBaseline } = require('./deployed-baseline.js');
 const { makeWritesBlocking } = require('../lib/output-redaction.js');
 const { enginePluginVersion, ownVersionWords, validateAppSpec } = require('./app-spec.js');
-const { restoreManagedForms } = require('../lib/declared-form-io.js');
-const { restoreManagedDashboards } = require('../lib/declared-dashboard-io.js');
-const { restoreManagedRules } = require('../lib/declared-rule-io.js');
-const { restoreManagedBpfs } = require('../lib/declared-bpf-io.js');
-const { restoreManagedViews } = require('../lib/declared-view-io.js');
-const { restoreManagedCharts } = require('../lib/declared-chart-io.js');
-const { restoreManagedConfiguration } = require('../lib/declared-configuration-io.js');
-const { storeRevision, assertStoreUnchanged } = require('../lib/managed-restore-report.js');
-const { settleFragments } = require('../lib/managed-fragments.js');
+const { restoreManagedForms } = require('./declared-form-io.js');
+const { restoreManagedDashboards } = require('./declared-dashboard-io.js');
+const { restoreManagedRules } = require('./declared-rule-io.js');
+const { restoreManagedBpfs } = require('./declared-bpf-io.js');
+const { restoreManagedViews } = require('./declared-view-io.js');
+const { restoreManagedCharts } = require('./declared-chart-io.js');
+const { restoreManagedConfiguration } = require('./declared-configuration-io.js');
+const { storeRevision, assertStoreUnchanged } = require('./managed-restore-report.js');
+const { settleFragments } = require('./managed-fragments.js');
 const { readConnections } = require('../list-connections.js');
 const { loadPageParser } = require('./download-read.js');
 const { capturePriorSpec, priorSnapshotReaders, priorPinnedLanguageCode, PRIOR_SPEC_UNSAFE_NOT_PRESERVED, LOCAL_PRIOR_SPEC_MAX_BYTES } = require('../../engine/read/prior-snapshot.js');
@@ -297,7 +297,7 @@ function thrownAgain(error) {
  * @param {{ env: string, file: string, outDir: string, connections?: Function, write: (text: string) => void }} context
  */
 function managedRestore({ env, file, outDir, connections, write }) {
-  // The proved items the restore leaves out only for what the download cannot bring (lib/managed-fragments.js).
+  // The proved items the restore leaves out only for what the download cannot bring (host/managed-fragments.js).
   const fragments = [];
   const restored = {};
   let storeRev = null;
@@ -324,7 +324,7 @@ function managedRestore({ env, file, outDir, connections, write }) {
         publisher,
         // The environment's connections, read as a build reads them (list-connections.js readConnections), and only when a page names a
         // connection reference whose row holds a connection: such a reference is restored only when they prove it bound to its
-        // connector (lib/declared-configuration-io.js acceptReference). A failed read proves nothing, so the reference is left out
+        // connector (host/declared-configuration-io.js acceptReference). A failed read proves nothing, so the reference is left out
         // (page-unready); it never stops the download. It is the build's own read (list-connections.js: its own SDK, else pac), not
         // the run's session's, so it is kept as the command line made it; no recorded download reads it. Handed the process end:
         // Ctrl+C stops its token reads.

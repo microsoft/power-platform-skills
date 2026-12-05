@@ -466,7 +466,7 @@ test('the error the client throws for a failed request carries Node\'s code besi
 // The client and the build's policy are written apart (the client is copied into the pcf plugin, which has no policy), so these hold them together for the code, as the test above holds the words: a failure either calls a blip is a blip for both.
 test('the client and host/retry-policy.js decide a failure alike by its code — with the words beside it, whatever they quote', () => {
   const { judgeFailure, TRANSPORT_CODES } = require('../host/retry-policy.js');
-  const { ConnectionError } = require('../lib/maker-sdk.js');
+  const { ConnectionError } = require('../host/maker-sdk.js');
   const { isTransientTransportFailure, TRANSIENT_TRANSPORT_CODES } = require('../lib/sdk-http-client.js');
   const url = 'https://org.crm.dynamics.com/api/data/v9.0/x';
   // What the SDK does with the error the client throws: a ConnectionError of status 0 that keeps it as its cause (cds-maker-sdk DataverseClient.send).
@@ -1127,7 +1127,7 @@ test('a batch refused operation by operation waits for the Retry-After in the re
   assert.strictEqual(batchRetryAfterMs(undefined), 0);
 });
 
-// The page backend waits out a throttled page write on this very schedule (a page's change set is not re-sent by the client: lib/genpage-sdk.js), so it is one function the client and the backend share.
+// The page backend waits out a throttled page write on this very schedule (a page's change set is not re-sent by the client: host/genpage-sdk.js), so it is one function the client and the backend share.
 test('throttleBackoffMs is the schedule every throttled request waits on: 1 s, 2 s, 4 s, 8 s, 8 s — and up to a quarter more in jitter', () => {
   assert.deepStrictEqual([0, 1, 2, 3, 4, 5, 6].map((attempt) => throttleBackoffMs(attempt, () => 0)), [1000, 2000, 4000, 8000, 8000, 8000, 8000]);
   assert.deepStrictEqual([0, 1, 3, 4].map((attempt) => throttleBackoffMs(attempt, () => 0.5)), [1125, 2250, 9000, 9000], 'the jitter is on top of the capped base, so a wait can pass 8 s');
@@ -1942,7 +1942,7 @@ test('publish once: the service protection codes are the three the api-limits pa
 });
 
 // A failure's body carries the history of the sends that led to it, so a caller that would read a later answer as a definitive refusal (the business-rule gate in
-// lib/sdk-build.js) can tell it is not one when an earlier send of the same request may have run. The marker is not enumerable: nothing that compares or prints a body sees it.
+// host/sdk-build.js) can tell it is not one when an earlier send of the same request may have run. The marker is not enumerable: nothing that compares or prints a body sees it.
 const { HTTP_SEND_HISTORY } = require('../lib/sdk-http-client.js');
 const MEMBER_POST = 'https://org.crm.dynamics.com/api/data/v9.0/workflows(00000000-0000-0000-0000-000000000000)/Microsoft.Dynamics.CRM.CreateProcessWithWfomJson';
 const REFUSED = { statusCode: 400, headers: {}, body: '{"error":{"code":"0x80040216","message":"An unexpected error occurred."}}' };

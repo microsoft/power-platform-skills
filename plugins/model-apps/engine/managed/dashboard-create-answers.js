@@ -44,7 +44,7 @@ function headerOf(headers, name) {
 const plainGuid = (value) => normalizeGuid(value) || null;
 
 // The local answer to a receipt's create that is not sent: a final status (engine/transport/retry-policy.js), so the client
-// does not send it again, in the barrier's refusal shape (lib/publication-barrier.js).
+// does not send it again, in the barrier's refusal shape (host/publication-barrier.js).
 function receiptRefused(message) {
   return {
     statusCode: 409,

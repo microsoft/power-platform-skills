@@ -4,7 +4,7 @@
 
 const { isDeclaredFormOn } = require('../../contract/form-order.js');
 const { refusal } = require('../../transport/retry-policy.js');
-// Declared forms (forms[].reconcile "declared", lib/form-layout-reconcile.js) are dispatched only while their enable flag is on
+// Declared forms (forms[].reconcile "declared", host/form-layout-reconcile.js) are dispatched only while their enable flag is on
 // (engine/contract/declared-features.js). With it off, no form is declared here — validation refuses `reconcile` on a form — so every form
 // takes the build's own path and every spec sends the requests it always sent.
 const { declaredFeatureOn } = require('../../contract/declared-features.js');
@@ -17,7 +17,7 @@ const { createTablePublication } = require('./publication.js');
 const { managesTables } = require('./when-used.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
 
-// A default that loads what it forwards to only when it is first called (scripts/lib/sdk-build.js nodeWriterDefaults stableCreates) throws
+// A default that loads what it forwards to only when it is first called (scripts/host/sdk-build.js nodeWriterDefaults stableCreates) throws
 // a failure to LOAD it wrapped in a frozen carrier of its own (loadFailure), so the classifying `try` below takes it out and throws it
 // as it is, as it did when this part loaded the module itself, before that `try`. The thrown error is never written to — a frozen one
 // cannot be — and nothing is kept between calls: the carrier is the mark. Its key is a symbol of this module, so no other throw is one.
@@ -59,7 +59,7 @@ function setupFormRetirement(run) {
     // WRITER_DEFAULTS), each called only where the build makes it.
     defaults: { stableCreates, managedContract },
   } = run;
-  // Stable create identities (createIdentity: "stable-v1"; lib/creates-stable-build.js), for declared views and charts only: their
+  // Stable create identities (createIdentity: "stable-v1"; host/creates-stable-build.js), for declared views and charts only: their
   // two call sites below are handed `stableCtx` — the composite create port, a binding lookup by id, and a settlement that records
   // each settled view or chart in the store. A spec without the field loads none of it, and every other create keeps the build's
   // own port. The composite port's answer is not passed through `createPort`'s reading of the checked push: it already is one
@@ -189,7 +189,7 @@ function setupFormRetirement(run) {
     }
   };
   run.retireAbsentRemovedForms = retireAbsentRemovedForms;
-  // The publishes of every table a committed managed group publishes in (lib/managed-scope-publisher.js): the store's tables
+  // The publishes of every table a committed managed group publishes in (host/managed-scope-publisher.js): the store's tables
   // are routed now, a declared view's or chart's when it commits, and each is paid through the managed coverage protocol at
   // the points below where the build would have published it. With no store file nothing is routed, and every request is the
   // one the build always sent.

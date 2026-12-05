@@ -1,10 +1,10 @@
 'use strict'; // @test area=features layer=root kind=behaviour
 // The publication of a dashboard the build creates on the plain path (a dashboard the spec does not declare under `reconcile: "declared"`),
-// lib/dashboard-plain-publication.js. On 9.2.26115.1 a dashboard's published captions were seen blank for a period after its create, at an
+// host/dashboard-plain-publication.js. On 9.2.26115.1 a dashboard's published captions were seen blank for a period after its create, at an
 // unchanged token (live-verified); the doubles' default models that window at its worst: blank until the dashboard's own publish or its next
 // save; measured on the live service, they more often read the table's plural name until a publish. So the build reads both layers of each
 // dashboard it created and, when they differ, publishes that one dashboard — licensed only by the record entry written and read back before
-// its create was sent (lib/dashboard-create-journal.js), and only while the saved row still reads as that create sent it.
+// its create was sent (host/dashboard-create-journal.js), and only while the saved row still reads as that create sent it.
 //
 // Over the REAL vendored SDK, the plugin's own HTTP client, the publication barrier the command line always runs with, and the strict fake
 // of helpers/fake-lifecycle-org.js. Faults affect only the build's requests; what a maker does goes around them.
@@ -27,9 +27,9 @@ const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness } = require('./helpers/lifecycle-harness.js');
 const { leaveLocksOfKilledBuild } = require('./helpers/killed-build-locks.js');
 const { sha256 } = require('../../engine/support/hash.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
 const { dashboardNameKey } = require('../host/app-spec.js');
-const { parseDashboardDecision, applyDashboardDecision, BOUND } = require('../lib/dashboard-create-journal.js');
+const { parseDashboardDecision, applyDashboardDecision, BOUND } = require('../host/dashboard-create-journal.js');
 const { sentDashboardDigest, savedDashboardDigest, missingSavedField, withoutInsertedContainerCaptions } = require('../../engine/features/forms/dashboard-create-projection.js');
 
 const BOARD = 'Ops Overview';
@@ -244,8 +244,8 @@ test('a recorded publish settled over a solution-bound SDK: the same requests as
   const [id] = dashboardId(env.org);
   assert.deepEqual([recorded(env).state, recorded(env).pub, recorded(env).mem], ['created', 'may-have-been-applied', 'done']);
   const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-  const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+  const { createPublicationBarrier } = require('../host/publication-barrier.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
   const wire = [];
   const transport = async (req) => {
     const where = decodeURIComponent(new URL(req.url).pathname).replace(/^\/api\/data\/v9\.\d/, '');
@@ -691,8 +691,8 @@ test('a window seen closed at the settlement read and open again afterwards: no 
 
 // --- the invocation, retried: what one attempt lost or decided holds for every later attempt of the same build command ---------------------------------
 
-const { openPlainDashboardPublication } = require('../lib/dashboard-plain-publication.js');
-const { openDashboardJournal } = require('../lib/dashboard-create-journal.js');
+const { openPlainDashboardPublication } = require('../host/dashboard-plain-publication.js');
+const { openDashboardJournal } = require('../host/dashboard-create-journal.js');
 const TABS = '<form><tabs><tab id="{1}" name="General" showlabel="true"><columns><column width="100%"><sections><section id="{2}" name="S" showlabel="false"><labels><label description="Status" languagecode="1033" /></labels><rows /></section></sections></column></columns></tab></tabs></form>';
 const declared = () => ({ name: BOARD, tiles: [{ type: 'iframe', url: 'https://contoso.example/status', name: 'Status' }] });
 const createBody = (formid) => ({ formid, name: BOARD, description: '', formxml: TABS, istabletenabled: false, type: '0' });

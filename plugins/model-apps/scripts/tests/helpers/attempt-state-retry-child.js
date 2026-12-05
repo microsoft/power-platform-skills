@@ -21,13 +21,13 @@ factory.createAttemptState = (members) => {
 
 const { inOwnWorkspace } = require('./own-app-folder.js');
 const { makeSimpleMockSdk } = require('./mock-sdk.js');
-const { runSdkBuild } = require('../../lib/sdk-build.js');
+const { runSdkBuild } = require('../../host/sdk-build.js');
 const { buildModelApp: buildModelAppInPlace } = require('./build-host-for-test.js');
 const buildModelApp = inOwnWorkspace(buildModelAppInPlace);
 
 const desk = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', '..', 'samples', 'app-spec.support-desk.json'), 'utf8'));
 const LAG_WORDS = "The column, fetchxml, has invalid fetch.  Error : 'new_ticket' entity doesn't contain attribute with Name = 'new_customerid' and NameMapping = 'Logical' (look up";
-const lagAnswer = () => new (require('../../lib/maker-sdk.js').ConnectionError)('https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid', 400, LAG_WORDS, { error: { code: '0x80041103', message: LAG_WORDS } });
+const lagAnswer = () => new (require('../../host/maker-sdk.js').ConnectionError)('https://contoso.crm.dynamics.com/api/data/v9.0/savedqueries?$select=savedqueryid', 400, LAG_WORDS, { error: { code: '0x80041103', message: LAG_WORDS } });
 
 async function main() {
   const { sdk } = makeSimpleMockSdk();

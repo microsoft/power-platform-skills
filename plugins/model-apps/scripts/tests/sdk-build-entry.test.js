@@ -8,7 +8,7 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { entriesOver, BUILD_ENTRY_CODES, ROOT_OWNED_OPTS } = require('../../engine/build/entry-pair.js');
-const sdkBuild = require('../lib/sdk-build.js');
+const sdkBuild = require('../host/sdk-build.js');
 
 const REFUSED = (e) => e && e.code === BUILD_ENTRY_CODES.REFUSED;
 
@@ -377,10 +377,10 @@ test('in a bare V8 context too, both entries hand the body the ports taken once,
   }
   assert.ok(Object.isFrozen(seen[0][0]) && Object.isFrozen(seen[2][0]));
 });
-// The connection inventory's refusal brand has one owner (lib/connection-inventory-refusals.js), one WeakSet: an error it marked is
+// The connection inventory's refusal brand has one owner (host/connection-inventory-refusals.js), one WeakSet: an error it marked is
 // told as a refusal, and an error that only looks like one is not.
 test('the connection inventory\'s refusal brand tells an error it marked from a look-alike', () => {
-  const brand = require('../lib/connection-inventory-refusals.js');
+  const brand = require('../host/connection-inventory-refusals.js');
   const marked = brand.inventoryRefusal(new Error('the lease ended'));
   assert.ok(brand.isInventoryRefusal(marked), 'an error the owner marked is a refusal');
   const lookalike = Object.assign(new Error('the lease ended'), { code: marked.code });
@@ -398,9 +398,9 @@ test('the connection inventory\'s refusal brand tells an error it marked from a 
 // What a command loads at start, and in what order, is what it loaded before: every module a help, a dry run and an apply on each route
 // load (helpers/entry-load-order.js, each command in an OS process of its own) is loaded in the order the reference checkout loaded it
 // (fixtures/entry-load-order.json, recorded from that checkout by record-entry-load-order.js), counting every module both load. Two are
-// exempt, by name: the pages part and the first module it requires. The part loaded the page backend's module (lib/genpage-sdk.js)
+// exempt, by name: the pages part and the first module it requires. The part loaded the page backend's module (host/genpage-sdk.js)
 // itself while it was a library module; the engine's part loads no Node module, so the command loads that module just before the part
-// (lib/build-writer/steps.js), and the part, with its first require, now comes after the backend's module rather than before it. Every
+// (host/build-writer/steps.js), and the part, with its first require, now comes after the backend's module rather than before it. Every
 // other module keeps its place: the publication barrier before the command states and the backend's module before both, the refusal
 // brand never loaded (no refusal is marked or told here), the theme's reads by an apply only. The reference was re-recorded when the
 // entries and the engine's operations started loading what they need at the point of use: a help now loads no writer, barrier or
@@ -408,12 +408,12 @@ test('the connection inventory\'s refusal brand tells an error it marked from a 
 // Exempt too, by name: the stateless engine modules a feature part read through the library binding of a managed settlement (engine/ports/writer.js WRITER_DEFAULTS), and the
 // bindings it loaded its engine modules through. The part loaded the binding while it was a library module, and the binding the engine
 // module; the engine's part requires that engine module itself and is handed the settlement, so the module now comes with the part, and
-// the command loads the binding just after the part (lib/sdk-build.js, engine/build/writer/steps.js), after the engine module, not before.
+// the command loads the binding just after the part (host/sdk-build.js, engine/build/writer/steps.js), after the engine module, not before.
 // The dashboards part is exempt the other way: its two bindings load much of the contract, so the command loads them just before the
 // part, which keeps each of those modules in its place and moves the part alone, to just after them.
 // Exempt too, by name, since the writer's steps, entry and run moved into the engine: those three, which loaded library modules while
 // they were library modules, and the page backend's module with the modules it loads first. An engine module loads no library module,
-// so the command loads each of those library modules (lib/sdk-build.js) just after the steps, the page backend's first: the barrier,
+// so the command loads each of those library modules (host/sdk-build.js) just after the steps, the page backend's first: the barrier,
 // the command states, the app settings and the configuration runtime keep their places and the entry, its command states and its run
 // move alone, to just after them, with the modules the entry and the command states loaded first (the ports' two contracts, the command
 // states' transport) and the library binding the run's feature state loaded its passthrough through; the page backend's module, which
@@ -437,21 +437,21 @@ test('a help, a dry run and an apply load every module they loaded before, in th
   const reference = require('./fixtures/entry-load-order.json');
   const MOVED_WITH_THE_PAGES_PART = new Set(['writer/pages.js', 'engine/support/left-on-disk.js', 'engine/features/app/form-page-embeds.js',
     'engine/contract/phase-diff.js', 'engine/features/pages/solution.js']);
-  const HANDED_SETTLEMENT_BINDINGS = new Set(['scripts/lib/form-layout-reconcile.js', 'engine/managed/bound-runner.js', 'writer/dashboards.js']);
-  const MOVED_WITH_THE_TAIL = new Set(['writer/entry.js', 'writer/command-states.js', 'writer/run.js', 'scripts/lib/genpage-sdk.js',
-    'engine/transport/workspace-storage-guard.js', 'scripts/lib/app-component-scope.js', 'scripts/host/page-bindings.js',
+  const HANDED_SETTLEMENT_BINDINGS = new Set(['scripts/host/form-layout-reconcile.js', 'engine/managed/bound-runner.js', 'writer/dashboards.js']);
+  const MOVED_WITH_THE_TAIL = new Set(['writer/entry.js', 'writer/command-states.js', 'writer/run.js', 'scripts/host/genpage-sdk.js',
+    'engine/transport/workspace-storage-guard.js', 'scripts/host/app-component-scope.js', 'scripts/host/page-bindings.js',
     'engine/support/page-nesting.js', 'engine/features/pages/typed-push.js', 'engine/features/forms/page-reference-guard.js',
-    'engine/managed/systemform-inventory.js', 'scripts/lib/page-turn-intent.js', 'engine/features/pages/page-turn-intent.js',
-    'scripts/lib/page-turn-store.js', 'engine/features/pages/page-turn-store.js', 'engine/read/genpage-view.js',
-    'scripts/lib/genpage-compiler-identity.js', 'engine/features/pages/compiler-identity.js', 'engine/ports/writer.js',
-    'engine/ports/leases.js', 'engine/features/commands/command-state-transport.js', 'scripts/lib/creates-passthrough.js',
+    'engine/managed/systemform-inventory.js', 'scripts/host/page-turn-intent.js', 'engine/features/pages/page-turn-intent.js',
+    'scripts/host/page-turn-store.js', 'engine/features/pages/page-turn-store.js', 'engine/read/genpage-view.js',
+    'scripts/host/genpage-compiler-identity.js', 'engine/features/pages/compiler-identity.js', 'engine/ports/writer.js',
+    'engine/ports/leases.js', 'engine/features/commands/command-state-transport.js', 'scripts/host/creates-passthrough.js',
     'engine/contract/operation-inputs.js']);
   // Exempt too, by name, since the app component limit's logic moved into the engine (engine/features/app/app-component-scope.js): the
-  // Node ports and engine support its library binding (lib/app-component-scope.js) now loads first, when the page backend's module loads
+  // Node ports and engine support its library binding (host/app-component-scope.js) now loads first, when the page backend's module loads
   // it. They were loaded later, by other modules; the limit's binding, the backend and every other module keep their places.
   const LOADED_BY_THE_APP_LIMIT = new Set(['scripts/host/node/ports/hostBytes.js', 'scripts/host/node/url.js', 'engine/support/required-ports.js',
     'engine/support/utf8.js', 'engine/support/errors.js', 'engine/support/bytes.js']);
-  // Exempt too, by name, since the page backend's logic moved out of its module (lib/genpage-sdk.js, now its Node binding) into
+  // Exempt too, by name, since the page backend's logic moved out of its module (host/genpage-sdk.js, now its Node binding) into
   // engine/features/app/genpage-backend.js: the binding takes the library bindings it hands the backend first and then loads the backend, so the engine
   // modules the backend requires itself, which the module loaded at its top, now load after those bindings, and the Node ports the
   // page turn binding loads come before them. Every other module, the binding and the backend's place before the barrier keep theirs.
@@ -461,13 +461,13 @@ test('a help, a dry run and an apply load every module they loaded before, in th
     'scripts/host/node/ports.js', 'scripts/host/node/ports/url.js']);
   const AMBIENT_CARRIER = new Set(['scripts/host/ambient-context.js', 'engine/context/run-scope-gates.js']);
   const CUT_WITH_THE_BINDING_STORE = new Set(['engine/managed/binding-facts.js', 'engine/contract/declared-reconcile.js',
-    'engine/support/unsynced-edits.js', 'scripts/lib/record-lease.js', 'scripts/lib/managed-bindings.js']);
+    'engine/support/unsynced-edits.js', 'scripts/host/record-lease.js', 'scripts/host/managed-bindings.js']);
   // Exempt too, by name, since the verify pass moved into the engine (engine/verify/, its library module now its Node binding): the
   // library bindings the pass loaded at its top and its engine modules do not (the App Spec binding, with the host and the version
   // module it loads first), which now come where their next requirer loads them; the page-reference binding, which the binding takes
   // after the engine modules; and the two feature modules the family modules now load in their own order (view assignment before
   // the charts and tiles, the app diff after them). Every other module, and the binding's own place, keep theirs.
-  const SPLIT_WITH_THE_VERIFY_PASS = new Set(['scripts/host/app-spec.js', 'engine/contract/app-spec-host.js', 'scripts/lib/plugin-version.js',
+  const SPLIT_WITH_THE_VERIFY_PASS = new Set(['scripts/host/app-spec.js', 'engine/contract/app-spec-host.js', 'scripts/host/plugin-version.js',
     'scripts/host/pageref-resolver.js', 'engine/features/views/assignment.js', 'engine/features/app/op-diff.js']);
   // Exempt too, by name, since the verify command's reader rules moved out of it (engine/verify/verify-reader.js, required by the command
   // after its Node modules): the engine modules the command required at its top for those rules now load where the command requires the
@@ -491,17 +491,17 @@ test('a help, a dry run and an apply load every module they loaded before, in th
       // A help prints its usage before the entry requires the writer, the barrier or the engine (each where a build uses it), so it
       // loads none of them; entry-help-lazy.test.js guards the same for every entry.
       assert.deepEqual(names.filter((name) => name.startsWith('writer/')), [], 'help: no writer module was loaded');
-      assert.equal(at('scripts/lib/publication-barrier.js'), -1, 'help: the barrier was not loaded');
-      assert.equal(at('scripts/lib/connection-inventory-refusals.js'), -1, 'help: the refusal brand was not loaded');
+      assert.equal(at('scripts/host/publication-barrier.js'), -1, 'help: the barrier was not loaded');
+      assert.equal(at('scripts/host/connection-inventory-refusals.js'), -1, 'help: the refusal brand was not loaded');
       continue;
     }
     assert.ok(at('writer/command-states.js') > 0, `${what}: the writer was loaded (control)`);
-    assert.equal(at('scripts/lib/connection-inventory-refusals.js'), -1, `${what}: the refusal brand was not loaded`);
-    assert.ok(at('scripts/lib/genpage-sdk.js') > 0 && at('scripts/lib/genpage-sdk.js') < at('scripts/lib/publication-barrier.js'), `${what}: the page backend's module before the barrier`);
-    assert.ok(at('scripts/lib/publication-barrier.js') < at('scripts/host/command-state-run.js'), `${what}: the barrier before the command states`);
-    // The theme's reads are the policy (engine/features/app/app-theme-reads.js) or its Node binding (lib/app-theme-reads.js): the engine
+    assert.equal(at('scripts/host/connection-inventory-refusals.js'), -1, `${what}: the refusal brand was not loaded`);
+    assert.ok(at('scripts/host/genpage-sdk.js') > 0 && at('scripts/host/genpage-sdk.js') < at('scripts/host/publication-barrier.js'), `${what}: the page backend's module before the barrier`);
+    assert.ok(at('scripts/host/publication-barrier.js') < at('scripts/host/command-state-run.js'), `${what}: the barrier before the command states`);
+    // The theme's reads are the policy (engine/features/app/app-theme-reads.js) or its Node binding (host/app-theme-reads.js): the engine
     // route's lease ports take the policy's runs from the policy itself, so its apply loads the policy and not, through them, the binding.
-    const themeReads = Math.max(at('scripts/lib/app-theme-reads.js'), at('engine/features/app/app-theme-reads.js'));
+    const themeReads = Math.max(at('scripts/host/app-theme-reads.js'), at('engine/features/app/app-theme-reads.js'));
     assert.equal(themeReads > 0, what.endsWith('apply'), `${what}: the theme's reads are loaded by an apply only`);
   }
 });

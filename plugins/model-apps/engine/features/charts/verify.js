@@ -1,5 +1,5 @@
 'use strict';
-// What verify holds a deployed chart's CONTENT to (lib/verify-spec.js, the charts section). The presence check finds the chart; these checks say
+// What verify holds a deployed chart's CONTENT to (host/verify-spec.js, the charts section). The presence check finds the chart; these checks say
 // whether the chart it found is the one the spec describes: its type, the query it draws (table, group-by column, measure), and — where the build
 // owns them — its description and title. A chart that exists with the wrong type, a different grouping or an extra filter used to pass verify;
 // it now fails, for a legacy chart as for a declared one, because verify reports what is deployed, not what a rebuild would repair.

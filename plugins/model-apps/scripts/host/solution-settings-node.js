@@ -17,10 +17,10 @@ const { nodeTransport } = require('./node-transport.js');
 const { createAzHttpClient } = require('../lib/sdk-http-client.js');
 const { MIN_SCRUBBED_TOKEN_LENGTH } = require('../../engine/support/token-scrub.js');
 const { sdkFirst } = require('./sdk-first.js');
-const { runPac } = require('../lib/pac-fallback.js');
-const { assertPlainFileTarget, assertSafeOutputDir, writeFileSafe, removeTreeWithRetry } = require('../lib/safe-fs.js');
-const { makeTempWorkspace, pruneWorkspaceParents } = require('../lib/temp-workspace.js');
-const { createPrivateFile } = require('../lib/private-folder.js');
+const { runPac } = require('./pac-fallback.js');
+const { assertPlainFileTarget, assertSafeOutputDir, writeFileSafe, removeTreeWithRetry } = require('./safe-fs.js');
+const { makeTempWorkspace, pruneWorkspaceParents } = require('./temp-workspace.js');
+const { createPrivateFile } = require('./private-folder.js');
 const { onProcessEnd } = require('./node/exit-cleanup.js');
 const { MAX_PACKAGE_BYTES, MAX_SETTINGS_BYTES, fail, parseSettings, outExists } = require('../../engine/features/solution/settings-file.js');
 const { COMPOSED_MESSAGE, JOB_LOG_TIMEOUT_MS, longActionHandlers } = require('../../engine/features/solution/settings-transport.js');
@@ -114,7 +114,7 @@ function pacError(code, message, refusal) {
   return error;
 }
 
-// The name every folder a pac fallback works in starts with: the maker (lib/temp-workspace.js) adds the run's pid and six characters, so that the folder a KILLED run left behind (nothing runs when a process is killed:
+// The name every folder a pac fallback works in starts with: the maker (host/temp-workspace.js) adds the run's pid and six characters, so that the folder a KILLED run left behind (nothing runs when a process is killed:
 // see host/node/exit-cleanup.js) says whose it was, and a later run's sweep of the plugin's own temp folder can tell whether its run is gone.
 const WORK_FOLDER_PREFIX = 'solution-settings-';
 
@@ -150,13 +150,13 @@ function writeNote(note, leaving) {
 // Windows lock needs (a scanner or a sync client holding a file pac has just written: removeTreeWithRetry), and a folder that STILL stays is never left unsaid. What it holds — pac's template, the package the SDK
 // exported, the copy of the settings file pac was given — is not worth keeping and can be sensitive (a template's defaults can be values; a settings file's values are), so a leftover is reported with its path: as
 // `leftover` beside the value of a run that worked, and on the error (`leftoverWarnings`, see withLeftover) of one that did not. `holds` says what is in the folder, for that note. The folder is made by
-// lib/temp-workspace.js in the plugin's own temp folder, named WORK_FOLDER_PREFIX, the run's pid and six characters — or, where that folder cannot be used, in the temp folder itself as `WORK_FOLDER_PREFIX` and six characters,
+// host/temp-workspace.js in the plugin's own temp folder, named WORK_FOLDER_PREFIX, the run's pid and six characters — or, where that folder cannot be used, in the temp folder itself as `WORK_FOLDER_PREFIX` and six characters,
 // with no owner record, so that no sweep finds it (everything below holds there too).
 // pac is another process and is given paths in this folder (the zip it reads, the file it writes, the settings copy it imports with). On POSIX it outlives a run that is killed (SIGKILL, an agent's timeout),
 // and a sweep that takes the folder because this run is gone would remove it from under pac. So the folder is made LENT — recorded as such once, when it is made — and a sweep keeps it for as long as it is
-// young, whether or not this run is still going (lib/temp-workspace.js). Nothing is recorded about pac itself, and nothing about the folder is changed after pac has started.
+// young, whether or not this run is still going (host/temp-workspace.js). Nothing is recorded about pac itself, and nothing about the folder is changed after pac has started.
 // It is removed too when the process ends while the work is still going — `process.exit`, an error nothing catches, Ctrl+C, a terminated terminal or job (host/node/exit-cleanup.js): the cleanup runs, synchronously, and
-// the process ends as it would have. A process that is KILLED runs nothing, and what it made stays: that limit is host/node/exit-cleanup.js's to state, and the leftover is for a later run's sweep (lib/temp-workspace.js),
+// the process ends as it would have. A process that is KILLED runs nothing, and what it made stays: that limit is host/node/exit-cleanup.js's to state, and the leftover is for a later run's sweep (host/temp-workspace.js),
 // which removes a folder lent to pac once it is old.
 // `empty` names the files (relative to the folder) that hold values: when the folder cannot be removed they are EMPTIED, so that what stays on disk is at least not the values, and the note says whether that worked. It is
 // required, so that a file that holds a value cannot be left out of the list by a caller that did not think of it: every file this script or pac writes in a folder is either named there or known to hold none.
@@ -176,7 +176,7 @@ async function inWorkFolder(holds, work, { empty, prepare = null, prepareFailure
   const releaseCleanup = onProcessEnd(() => {
     const note = removeWorkFolder(dir, holds, empty);
     if (note) writeNote(note, leaving);
-    // This runs after the maker's own listener for the end of the process (lib/temp-workspace.js registered it first), which found this LENT workspace in the plugin's folder and left the folder. The workspace is gone now,
+    // This runs after the maker's own listener for the end of the process (host/temp-workspace.js registered it first), which found this LENT workspace in the plugin's folder and left the folder. The workspace is gone now,
     // so the folder is taken too when nothing else is in it — the same plain `rmdir`, which takes a folder only when it is empty, so nothing that is not this run's is touched. A signal ends a POSIX process with no `exit` event
     // at all, and then this is all that takes the folder.
     pruneWorkspaceParents();
@@ -250,7 +250,7 @@ async function templateThroughPac({ packagePath, packageBytes }, refusal, deps =
 // deployment saves in that time is a file the sanitizer was not built from and `applied` does not describe: read by its path, its values would reach pac — and pac's own words about them, which are
 // printed — with nothing that knows them. So pac gets a private copy of the BYTES already read (`settingsBytes`: byte order mark and line ends as they were) in a folder of the run's own.
 // PRIVATE: the copy holds the values the maker filled in, and the folder is in the temp directory, whose permissions everything inside it inherits. So the folder is restricted to its owner before a byte is
-// written, and what was set is read back, or the copy is not made (lib/private-folder.js: on Windows an access list with the current user's SID as its one entry — whatever the temp folder grants other
+// written, and what was set is read back, or the copy is not made (host/private-folder.js: on Windows an access list with the current user's SID as its one entry — whatever the temp folder grants other
 // accounts — on POSIX the modes 0700 and 0600; the file is created exclusively, `wx`, and empty, and checked before its bytes are written). Anything that cannot be established is PAC_SETTINGS_COPY_FAILED and pac is
 // not run: the folder is made, restricted and filled in ONE guarded step (inWorkFolder's `prepare`), and a failure of any part of it is that failure, with the reason pac was asked and a message that names the
 // system's code or the step that failed and never a value. A copy was chosen over refusing a file that changed: the import still happens, of what the run checked, and an edit made meanwhile is neither applied
@@ -354,7 +354,7 @@ function settingsPorts(given = {}) {
       sdkFirst: (env, plan) => { const deps = seams(); return (deps.sdkFirst || sdkFirst)(env, plan, deps); },
       httpClient: (env, observe) => solutionHttpClient(env, seams().http, observe),
       readJobLogFailure: (env, importJobId) => readImportJobFailure(env, importJobId, seams()),
-      readCleanupWarnings: (error) => (seams().readCleanupWarnings || require('../lib/maker-sdk.js').readCleanupWarnings)(error),
+      readCleanupWarnings: (error) => (seams().readCleanupWarnings || require('./maker-sdk.js').readCleanupWarnings)(error),
       // pac reads a file: a package the SDK exported reaches it as the base64 the SDK answered, and is written into pac's work folder.
       templateThroughPac: (source, refusal) => templateThroughPac(source.packageBase64 === undefined ? { packagePath: source.packagePath } : { packageBytes: Buffer.from(source.packageBase64, 'base64') }, refusal, seams()),
       importThroughPac: (request, sanitize, refusal) => importThroughPac(request, sanitize, refusal, seams()),

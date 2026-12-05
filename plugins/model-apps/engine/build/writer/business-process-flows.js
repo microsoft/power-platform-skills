@@ -1,5 +1,5 @@
 'use strict';
-// The business process flows phase and the edit of a flow's stages. Moved from lib/sdk-build.js unchanged.
+// The business process flows phase and the edit of a flow's stages. Moved from host/sdk-build.js unchanged.
 
 const { unreadableAnswer } = require('../../transport/collection-answers.js');
 // From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
@@ -10,7 +10,7 @@ const { odataLit } = require('../../contract/odata.js');
 const { mayHaveWritten } = require('../../support/push-facts.js');
 const { ensureSolutionComponent } = require('../../managed/membership.js');
 const { RETRY, refusal } = require('../../transport/retry-policy.js');
-// Declared forms (forms[].reconcile "declared", lib/form-layout-reconcile.js) are dispatched only while their enable flag is on
+// Declared forms (forms[].reconcile "declared", host/form-layout-reconcile.js) are dispatched only while their enable flag is on
 // (engine/contract/declared-features.js). With it off, no form is declared here — validation refuses `reconcile` on a form — so every form
 // takes the build's own path and every spec sends the requests it always sent.
 const { declaredFeatureOn } = require('../../contract/declared-features.js');
@@ -152,7 +152,7 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
   // remove or move a stage or a step is refused (see engine/features/process-flows/stages.js for which, and why).
   {
     // A declared flow (businessProcessFlows[].reconcile "declared", its flag on) is one managed workflow, settled whole by
-    // lib/bpf-settlement.js settleDeclaredBpf: its workflow, stage and step ids come from one create catalog before anything is
+    // host/bpf-settlement.js settleDeclaredBpf: its workflow, stage and step ids come from one create catalog before anything is
     // sent, so a retry in a fresh workspace derives the same ids; a new flow is created Draft, proved by a fresh read, then
     // activated by its own conditional state write; an existing flow's body or state is never edited while conditional writes are
     // off (they are off in the build). Built at first use, with the helper, so a build with no declared flow loads neither
@@ -400,7 +400,7 @@ async function businessProcessFlowsPhase(callInputs, attemptState) {
         // the match is made here. It runs ONLY on the create path (never on reuse), and the SDK
         // caches the metadata read, so this does not add a per-build enumeration.
         //
-        // The list is read through lib/maker-sdk.js, which refuses an answer that is no list of tables (a sign-in or proxy
+        // The list is read through host/maker-sdk.js, which refuses an answer that is no list of tables (a sign-in or proxy
         // page, `{}`, `null`) instead of reading it as "no table owns this name" — the one answer of the three ("owns it",
         // "owns nothing", "could not be asked") the check must not draw a conclusion from. The check stays a diagnostic: the
         // create below goes ahead, and the platform rejects a real collision itself. What changes is that it says so when it

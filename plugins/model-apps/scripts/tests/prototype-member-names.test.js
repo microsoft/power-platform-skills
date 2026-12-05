@@ -16,11 +16,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { appDef, commandsByEntity, runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
+const { appDef, commandsByEntity, runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { indexArtifacts } = require('../../engine/build/changed-only/snapshot-index.js');
-const flow = require('../lib/changed-only-flow.js');
-const snap = require('../lib/apply-snapshot.js');
+const flow = require('../host/changed-only-flow.js');
+const snap = require('../host/apply-snapshot.js');
 const { buildSeedGroup, statusReasonTargets } = require('../host/entity-provision.js');
 const { validateAppSpec } = require('../host/app-spec.js');
 const { validateProvisionInput } = require('../../engine/features/tables/provision-input.js');

@@ -72,12 +72,12 @@ test('op closure: a build\'s inline verification and sample-data phase are count
   const { ops, nests } = drive();
   assert.ok((nests['app.build'] || {})['app.verify'] >= 1, JSON.stringify(nests));
   assert.ok((nests['app.build'] || {})['data.add.phase'] >= 1, JSON.stringify(nests));
-  assert.equal(ops['app.build'].calls['scripts/lib/verify-spec.js'], undefined);
+  assert.equal(ops['app.build'].calls['scripts/host/verify-spec.js'], undefined);
   assert.ok(!(ops['app.build'].calls['scripts/verify-model-app.js'] || []).includes('readerFor'));
   // The phase's home, not the facade that re-exports it: a check on the facade would pass whoever owned the call.
   assert.ok(!(ops['app.build'].calls['engine/build/writer/sample-data.js'] || []).includes('sampleDataPhase'));
   assert.ok((ops['data.add.phase'].calls['engine/build/writer/sample-data.js'] || []).includes('sampleDataPhase'), 'the phase is seen where it lives');
-  assert.ok(ops['app.verify'].calls['scripts/lib/verify-spec.js'].includes('verifySpec'));
+  assert.ok(ops['app.verify'].calls['scripts/host/verify-spec.js'].includes('verifySpec'));
 });
 
 // The recorder over a fixture of its own (fixtures/op-closure-recorder): nesting, handed readers, identity and frozen members.
@@ -109,11 +109,11 @@ test('op closure: a module an operation starts to run fails the ratchet, and one
   assert.equal(comparison('app.build', 'executed', ['scripts/lib/a.js'], ['scripts/lib/a.js']), null);
 });
 
-// A part of the writer (cut from lib/sdk-build.js into lib/build-writer/) is carried by the split only while relaxed, only when the operation's
+// A part of the writer (cut from host/sdk-build.js into lib/build-writer/) is carried by the split only while relaxed, only when the operation's
 // recorded closure ran the file it was cut from, and only for a part of that cut: a module elsewhere still fails.
 test('op closure: a part cut from a module the operation ran is carried by the split while the fold is relaxed, and nothing else is', () => {
   const part = 'scripts/lib/build-writer/part.js';
-  const ran = ['scripts/lib/sdk-build.js'];
+  const ran = ['scripts/host/sdk-build.js'];
   assert.equal(comparison('app.build', 'executed', [...ran, part], ran, { allowBetter: true, executed: ran }), null);
   assert.equal(comparison('app.build', 'constants', [part], [], { allowBetter: true, executed: ran }), null, 'data the old file kept to itself');
   assert.match(comparison('app.build', 'executed', [...ran, part], ran, { allowBetter: false, executed: ran }), /build-writer\/part\.js/, 'strict: the baseline lists it');

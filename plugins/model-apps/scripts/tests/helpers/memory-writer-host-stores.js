@@ -3,7 +3,7 @@
 // `stores.refusedViewCreates`) over memory, for the
 // in-memory composition (memory-writer-ports.js). Each store stays host code (the view continuation's decisions are
 // engine/features/views/ordinary-view-continuation.js; only its record files are this store), so two memory stores ARE the library
-// bindings — scripts/lib/ordinary-view-continuation.js and scripts/lib/stable-view-refusal.js, their own
+// bindings — scripts/host/ordinary-view-continuation.js and scripts/host/stable-view-refusal.js, their own
 // source, loaded afresh for each composition — with their I/O pointed at the composition's memory files and locks rather than the disk.
 // The managed binding store is already cut that way: its rules are engine/managed/managed-bindings.js, and its port here is the FILE
 // side only (memoryManagedBindingsStore below, the memory twin of scripts/host/node/managed-bindings-store.js, held to the same
@@ -45,7 +45,9 @@ const { redactFileData, redactOutput } = require('../../lib/output-redaction.js'
 const { createManagedBindings } = require('../../../engine/managed/managed-bindings.js');
 
 const LIB = nodePath.join(__dirname, '..', '..', 'lib');
-const OWN = new Set(['ordinary-view-continuation.js', 'managed-epoch-hold.js', 'stable-view-refusal.js'].map((f) => nodePath.join(LIB, f)));
+// A library module since moved from scripts/lib to scripts/host is found there.
+const at = (file) => (nodeFs.existsSync(nodePath.join(LIB, file)) ? nodePath.join(LIB, file) : nodePath.join(__dirname, '..', '..', 'host', file));
+const OWN = new Set(['ordinary-view-continuation.js', 'managed-epoch-hold.js', 'stable-view-refusal.js'].map(at));
 
 // Load `entry` (one of OWN) with the library's own source, its specifiers in `seams` answered by them, the rest of OWN loaded the same
 // way (one copy per call of loadOver: `cache`), and anything else by Node's require.
@@ -78,7 +80,7 @@ const MEMORY_PID = 'memory';
 // clock and the ids are the composition's (`clock`, by default the state's, and the state's entropy), never the process's; the hash
 // is Node's, as every other module this composition does not own is.
 function memoryManagedBindingsStore(state, records, files, epochHold, clock = state.ports.clock) {
-  // The disk lease (lib/apply-snapshot-store.js acquireLease) makes the folder first, and a refusal names the holder's pid and the
+  // The disk lease (host/apply-snapshot-store.js acquireLease) makes the folder first, and a refusal names the holder's pid and the
   // lock's age: "lease held by pid 4242 (age 17ms)". The memory locks keep neither, so this store keeps them for the locks it takes.
   const holders = new Map();
   const locks = Object.freeze({
@@ -148,18 +150,18 @@ function createMemoryWriterHostStores(state, records, { clock } = {}) {
   const seams = {
     'node:fs': memoryFs,
     'node:path': nodePath.posix,
-    [nodePath.join(LIB, 'page-ownership-records.js')]: Object.freeze({ environmentFingerprint: records.environmentFingerprint, workspaceRoot: records.workspaceRoot }),
-    [nodePath.join(LIB, 'record-lease.js')]: Object.freeze({ withRecordLease }),
-    [nodePath.join(LIB, 'apply-snapshot-store.js')]: Object.freeze({ writeFileAtomic: (file, text) => files.writeAtomic(file, redactFileData(text)) }),
+    [at('page-ownership-records.js')]: Object.freeze({ environmentFingerprint: records.environmentFingerprint, workspaceRoot: records.workspaceRoot }),
+    [at('record-lease.js')]: Object.freeze({ withRecordLease }),
+    [at('apply-snapshot-store.js')]: Object.freeze({ writeFileAtomic: (file, text) => files.writeAtomic(file, redactFileData(text)) }),
   };
   // Loaded at the first call, so a composition that never reads these stores compiles neither module.
   let load;
-  const lib = (name) => { load = load || loaderOver(seams); return load(nodePath.join(LIB, name)); };
+  const lib = (name) => { load = load || loaderOver(seams); return load(at(name)); };
   const continuations = () => lib('ordinary-view-continuation.js');
   const fileStore = memoryManagedBindingsStore(state, records, files, () => lib('managed-epoch-hold.js'), clock);
   let made;
   const bindings = () => (made = made || createManagedBindings(fileStore));
-  Object.defineProperty(seams, nodePath.join(LIB, 'managed-bindings.js'), { enumerable: true, get: bindings });
+  Object.defineProperty(seams, at('managed-bindings.js'), { enumerable: true, get: bindings });
   const refusals = () => lib('stable-view-refusal.js');
   const write = (file, text) => { files.mkdirp(nodePath.posix.dirname(file)); files.writeAtomic(file, text); };
 

@@ -97,7 +97,7 @@ const minified = Buffer.from(code, 'utf8');
 if (!/Copyright \(c\) Microsoft Corporation/.test(code.slice(0, 4000))) throw new Error('the minified compiler lost its license header');
 
 // Both ways a host can evaluate it must expose the compiler: as a function body in this realm (the plugin's loader,
-// lib/typescript-compiler.js) and as a plain script in a bare context (a host that evaluates `typescript.js` as a script).
+// host/typescript-compiler.js) and as a plain script in a bare context (a host that evaluates `typescript.js` as a script).
 const asFunction = vm.runInThisContext(`(function () {\n${code}\n;return ts;\n})`, { filename: 'typescript.min.js' })();
 const bare = vm.createContext({});
 vm.runInContext(code, bare, { filename: 'typescript.min.js' });

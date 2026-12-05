@@ -6,7 +6,7 @@
 //                         segment; join(folder, name) the path of `name` in `folder`; parse(p) its { dir, name, ext };
 //     lstat(p)            the entry itself, not what a link points to: isFile(), isDirectory(), isSymbolicLink(), nlink;
 //     makeFolder(p)       exactly that folder, not its parents; readText(p) the file decoded as UTF-8; rename(from, to) one entry moved.
-//   pagesTables(text)     every Pages table of a plan, by the page-file gate's rule (scripts/lib/page-file-targets.js): { tables, unreadable }.
+//   pagesTables(text)     every Pages table of a plan, by the page-file gate's rule (scripts/host/page-file-targets.js): { tables, unreadable }.
 //   collate(a, b)         the host's string order (`localeCompare`), which the semantic records and their hash are sorted by.
 const PLAN_PROVENANCE_PORTS = Object.freeze({
   targets: Object.freeze({ pagesTables: null }),

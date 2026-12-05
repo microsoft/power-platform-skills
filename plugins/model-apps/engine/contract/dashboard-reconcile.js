@@ -1,5 +1,5 @@
 'use strict';
-// The pure App Spec contract half of scripts/lib/dashboard-reconcile.js, which re-exports these names.
+// The pure App Spec contract half of scripts/host/dashboard-reconcile.js, which re-exports these names.
 const { normalizeGuid } = require('./reconcile-common.js');
 
 const KEY_RE = /^[A-Za-z0-9_.-]{1,64}$/;

@@ -12,7 +12,7 @@ const GOLDEN = require('./fixtures/binding-facts-golden.json');
 const V = require('../../engine/tests/helpers/binding-facts-vectors.js');
 
 test('every verdict over a persisted record, and the declaration rule, are exactly as recorded', () => {
-  const facts = require('../lib/managed-bindings.js');
+  const facts = require('../host/managed-bindings.js');
   // The library's checkDeclaration refuses a token this process obtained, through the process-wide redaction.
   require('../lib/output-redaction.js').noteToken(V.TOKEN);
   const answers = V.factsAnswers(facts);
@@ -23,17 +23,17 @@ test('every verdict over a persisted record, and the declaration rule, are exact
 });
 
 test('whether a publish answer proves its publication is exactly as recorded', () => {
-  const { publishAnswerProvesPublication } = require('../lib/managed-feature-contract.js');
+  const { publishAnswerProvesPublication } = require('../host/managed-feature-contract.js');
   assert.deepStrictEqual(V.publishAnswers(publishAnswerProvesPublication), GOLDEN.publish);
 });
 
 test('a carrier\'s bound runner, and what each refusing runner throws, are exactly as recorded', async () => {
-  const { boundRunner } = require('../lib/dashboard-recovery-workspace.js');
+  const { boundRunner } = require('../host/dashboard-recovery-workspace.js');
   assert.deepStrictEqual(await V.boundRunnerAnswers(boundRunner), GOLDEN.boundRunner);
 });
 
 test('the workflow port\'s bind and its check are exactly as recorded', () => {
-  assert.deepStrictEqual(V.workflowPortAnswers(require('../lib/workflow-drive.js')), GOLDEN.workflowPort);
+  assert.deepStrictEqual(V.workflowPortAnswers(require('../host/workflow-drive.js')), GOLDEN.workflowPort);
 });
 
 test('the shared-form-cells note counts its budget in UTF-8 bytes exactly as recorded', () => {
@@ -66,10 +66,10 @@ test('the same answers, from the engine modules alone in a bare-V8 realm, are ex
 // differs, as the library binds it to the process's output redaction.
 test('each library path re-exports the engine module\'s own objects', () => {
   const pairs = [
-    ['../lib/managed-bindings.js', '../../engine/managed/binding-facts.js'],
-    ['../lib/managed-feature-contract.js', '../../engine/managed/publish-answer.js'],
-    ['../lib/dashboard-recovery-workspace.js', '../../engine/managed/bound-runner.js'],
-    ['../lib/workflow-drive.js', '../../engine/managed/workflow-port-bind.js'],
+    ['../host/managed-bindings.js', '../../engine/managed/binding-facts.js'],
+    ['../host/managed-feature-contract.js', '../../engine/managed/publish-answer.js'],
+    ['../host/dashboard-recovery-workspace.js', '../../engine/managed/bound-runner.js'],
+    ['../host/workflow-drive.js', '../../engine/managed/workflow-port-bind.js'],
   ];
   let checked = 0;
   for (const [lib, engine] of pairs) {
@@ -82,5 +82,5 @@ test('each library path re-exports the engine module\'s own objects', () => {
   }
   // managed-bindings 17, managed-feature-contract 1, dashboard-recovery-workspace 1, workflow-drive 2: an empty scan proves nothing.
   assert.strictEqual(checked, 21);
-  assert.strictEqual(typeof require('../lib/managed-bindings.js').checkDeclaration, 'function');
+  assert.strictEqual(typeof require('../host/managed-bindings.js').checkDeclaration, 'function');
 });

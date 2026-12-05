@@ -47,7 +47,7 @@ function setupFeatureState(run) {
     // (managed-adoption-required, form-layout-adoption-not-authorized), a saved layout that drifted the overwrite one.
     // A declared dashboard's the same way: `declared dashboard "<key>"` for the dashboard (dashboard-adoption-not-authorized,
     // dashboard-drift) and `declared dashboard "<key>/<tile>"` for one tile's drift (dashboard-tile-drift), whose overwrite
-    // approval is that tile's own (lib/dashboard-reconcile.js asks for dashboard:<key>/<tile>).
+    // approval is that tile's own (host/dashboard-reconcile.js asks for dashboard:<key>/<tile>).
     // A declared business rule's or process flow's halt carries a finding labelled `declared rule "<table>/<name>"` /
     // `declared bpf "<table>/<name>"` (declaredWorkflowStop). Those families are managed whole and have no overwrite: every
     // stop an approval settles is a complete read-only adoption (adopt:rule:<table>/<name>, adopt:bpf:<table>/<name>) — a
@@ -82,7 +82,7 @@ function setupFeatureState(run) {
   // The managed-artifacts store (bindings of declared artifacts), when the build has one.
   const managedArtifacts = opts.managedArtifacts || null;
   run.managedArtifacts = managedArtifacts;
-  // The creation port: the build's own create port (opts.creates; the plain pass-through of lib/creates-passthrough.js when the
+  // The creation port: the build's own create port (opts.creates; the plain pass-through of host/creates-passthrough.js when the
   // caller brings none): fresh ids for this call, execute exactly once, nothing kept between calls. That port answers 'created'
   // whenever execute returned, but a declared artifact's execute answers the checked push ({ outcome: 'saved'|'refused'|'unknown',
   // code }, pushChecked), so a 'created' is read through that answer: only a saved push made the row.
@@ -205,16 +205,16 @@ function setupFeatureState(run) {
   if ((ops ? ops.workflow : opts.workflowEffectGate) && workflowStore
     && ((spec.businessRules || []).some(isDeclaredRuleOn) || (spec.businessProcessFlows || []).some(isDeclaredBpfOn)
       || (workflowStore.snapshot().envelope.workflowEffects || []).length > 0)) {
-    // The host's workflow drive where it hands one (WRITER_DEFAULTS_OPTIONAL workflowDrive: on Node lib/workflow-drive.js, looked up
+    // The host's workflow drive where it hands one (WRITER_DEFAULTS_OPTIONAL workflowDrive: on Node host/workflow-drive.js, looked up
     // here), else the engine's; called as a method of its module, as before the run moved.
     if (ops) (run.defaults.workflowDrive ? run.defaults.workflowDrive() : workflowDrive).bindWorkflowPort(ops.workflow); else opts.workflowEffectGate.bind(workflowStore);
   }
-  // Protected configuration's deferred managed-create gate (lib/managed-create-transport.js), made only while protected configuration is
+  // Protected configuration's deferred managed-create gate (host/managed-create-transport.js), made only while protected configuration is
   // in play (protectedConfigurationInPlay) and installed on the shared HTTP client with the workflow gate. It is bound here, once, to the
   // store every attempt shares, and the hookup is made over both before the build's first service change: its debt sweep, preflight and
   // opt-in-removed stop run ahead of every write. Without a store nothing is bound and no hookup is made (create-identity-unverified).
   // A hookup the caller handed over (opts.protectedConfiguration) is used as it is. The hookup factory is the host's (engine/ports/writer.js
-  // WRITER_DEFAULTS configuration; on Node lib/managed-create-context.js over the host's not-found code and protected maker); the latch that keeps one hookup per gate across a whole-build retry (`run.invocation.protectedHookups`,
+  // WRITER_DEFAULTS configuration; on Node host/managed-create-context.js over the host's not-found code and protected maker); the latch that keeps one hookup per gate across a whole-build retry (`run.invocation.protectedHookups`,
   // made by the entry once per invocation: engine/build/entry-pair.js) is read here, ahead of every lookup. The caller's options are copied first and every module is looked up after them, and only past the latch:
   // a retry over the same gate and store looks up and reads nothing, a new gate looks the context module up again (none is kept across
   // gates), and a build without that gate loads none of these modules.
@@ -244,7 +244,7 @@ function setupFeatureState(run) {
     });
     if (!items.length && cause && typeof cause.message === 'string' && cause.message) items.push({ text: `${stopCode} — ${cause.message}`, ordered: cause.orderedSteps === true });
     const said = items.map((i) => i.text);
-    // An item flagged `orderedSteps` (a pending create's advice, lib/creates-stable-build.js pendingAdvice) lists steps in an order, and
+    // An item flagged `orderedSteps` (a pending create's advice, host/creates-stable-build.js pendingAdvice) lists steps in an order, and
     // its last step mentions an approval only for a later run that "asks for it": giving that approval now does not clear the stop
     // (create-completion-required). So its prose never counts as an approval to give, whatever flags it names, and the footer sends the
     // maker through the steps. The flag is data on the finding or cause, not a pattern in its text, so rewording the advice cannot flip it.

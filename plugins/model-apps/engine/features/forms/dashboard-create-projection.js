@@ -2,7 +2,7 @@
 
 // dashboard-create-projection.js — the digest a plain dashboard create is remembered by, and the same digest of the saved row
 // read later, so that a build can tell whether the saved dashboard still holds exactly what its own create sent
-// (scripts/lib/dashboard-plain-publication.js). It is the second condition of that build's publish, never its licence: the
+// (scripts/host/dashboard-plain-publication.js). It is the second condition of that build's publish, never its licence: the
 // licence is the receipt written before the create was sent.
 //
 // The create the build sends (the bundled SDK's push of a new dashboard), as the transport carries it:

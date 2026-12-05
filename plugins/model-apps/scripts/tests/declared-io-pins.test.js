@@ -1,11 +1,11 @@
 'use strict'; // @test area=download layer=unit kind=pin
-// The declared read and write-back modules (lib/declared-{form,view,chart,dashboard,rule,bpf}-io.js, lib/persona-restore.js,
-// lib/managed-fragments.js, lib/managed-restore-report.js), pinned at their old paths against answers recorded from the code
+// The declared read and write-back modules (lib/declared-{form,view,chart,dashboard,rule,bpf}-io.js, engine/features/app/persona-restore.js,
+// host/managed-fragments.js, host/managed-restore-report.js), pinned at their old paths against answers recorded from the code
 // before it moved into the engine (fixtures/declared-io-pins.json): what each old path exports and the shape of each export, the
 // pure answers over malformed inputs, every restore over a scripted SDK (its calls, its answer and the spec it leaves), the store
 // file's refusals, and the fragments file (its name, its bytes, the order of its file calls, the default clock and random suffix).
 //
-// The families take the store reader off lib/declared-form-io.js when they load, as they always did, so a reader replaced on that
+// The families take the store reader off host/declared-form-io.js when they load, as they always did, so a reader replaced on that
 // module BEFORE they load is the one they call (and is called bare); restoreManagedForms calls its own and never the export.
 //
 // DECLARED_IO_PINS_RECORD=1 rewrites the fixture; only ever from the code the pins are meant to hold.
@@ -93,7 +93,7 @@ function pin(section, value) {
   assert.deepEqual(answers[section], recorded[section], section);
 }
 
-const formIo = require('../lib/declared-form-io.js');
+const formIo = require('../host/declared-form-io.js');
 const shapes = { 'declared-form-io': shapeOf(formIo) };
 
 // The store reader the families capture when they load: a stand-in answering crafted groups, recording how it was called
@@ -103,15 +103,20 @@ const realReader = formIo.readManagedFormFile;
 formIo.readManagedFormFile = function fakeReader(...args) {
   return store.reader.apply(this, args);
 };
-const viewIo = require('../lib/declared-view-io.js');
-const chartIo = require('../lib/declared-chart-io.js');
-const dashboardIo = require('../lib/declared-dashboard-io.js');
-const ruleIo = require('../lib/declared-rule-io.js');
-const bpfIo = require('../lib/declared-bpf-io.js');
-const fragments = require('../lib/managed-fragments.js');
-const personaRestore = require('../lib/persona-restore.js');
+const viewIo = require('../host/declared-view-io.js');
+const chartIo = require('../host/declared-chart-io.js');
+const dashboardIo = require('../host/declared-dashboard-io.js');
+const ruleIo = require('../host/declared-rule-io.js');
+const bpfIo = require('../host/declared-bpf-io.js');
+const fragments = require('../host/managed-fragments.js');
+const personaRestore = require('../../engine/features/app/persona-restore.js');
 formIo.readManagedFormFile = realReader;
-for (const name of OLD_PATHS) shapes[name] = shapes[name] || shapeOf(require(path.join(LIB, `${name}.js`)));
+// The shapes are recorded under each module's old name; a module since moved from scripts/lib to scripts/host is read there, and
+// one whose old path was a pure re-export, since removed, is read from the engine module it re-exported (the same names, in order).
+const HOST = path.join(__dirname, '..', 'host');
+const REMOVED = { 'persona-restore': path.join(__dirname, '..', '..', 'engine', 'features', 'app', 'persona-restore.js') };
+const at = (name) => REMOVED[name] || (fs.existsSync(path.join(LIB, `${name}.js`)) ? path.join(LIB, `${name}.js`) : path.join(HOST, `${name}.js`));
+for (const name of OLD_PATHS) shapes[name] = shapes[name] || shapeOf(require(at(name)));
 
 test('the old paths export the same names, kinds, lengths and property shapes', () => {
   pin('shapes', shapes);
@@ -154,8 +159,8 @@ test('the persona prover makes the same reads, in the same order, and answers th
 });
 
 test('the form restore reads its own store file, never the export, and the store file refusals answer the same', async () => {
-  const managedBindings = require('../lib/managed-bindings.js');
-  const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+  const managedBindings = require('../host/managed-bindings.js');
+  const { environmentFingerprint } = require('../host/page-ownership-records.js');
   const env = 'https://contoso.crm.dynamics.com';
   const name = managedBindings.storeFileName(environmentFingerprint(env), 'contoso_app', 'contoso_sol');
   const dir = path.join(tmpRoot, 'ws', '.maker-workspace');

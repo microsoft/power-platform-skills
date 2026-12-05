@@ -25,11 +25,11 @@ function verifyReaderHost(captured) {
     readLiveDashboard: bare(readLiveDashboard),
     readLiveRule: bare(readLiveRule),
     readLiveBpf: bare(readLiveBpf),
-    // The reader's `configuration` member over the reader's SDK: the configuration kinds (lib/configuration-artifacts.js verifyConfiguration), read
+    // The reader's `configuration` member over the reader's SDK: the configuration kinds (host/configuration-artifacts.js verifyConfiguration), read
     // through that SDK — each declared item's definition, its binding when the build was given one (--deployment-settings), a required
     // variable's value, a Custom API's implementation, a rule's publication and the solution's version. Reads only. Under
     // `configurationIdentity: "stable-v1"` the workspace's binding store (`managedManifest`, readVerifyManifest) names the one row each item
-    // is checked at (lib/configuration-protected.js protectedVerifyPort): never a name lookup, never a write. Both modules load at the first
+    // is checked at (host/configuration-protected.js protectedVerifyPort): never a name lookup, never a write. Both modules load at the first
     // check, the protected one only for that identity, so a verify of a spec without configuration loads neither — which is why the
     // identity test stays here with the loads. Named `configuration`, the member it is. Each module is loaded through the command's own
     // loader, at the check, as the command loaded it.
@@ -111,7 +111,7 @@ function nodeVerifyEnvironment(entry, captured) {
   function throwawayReaderFor(env, opts = {}) {
     let client = opts.httpClient || null;
     const makeClient = opts.makeClient || createAzHttpClient;
-    // sdkOptions.themeReads: the theme's read (the reader's appTheme), strict theme policy (lib/app-theme-reads.js), `verify-theme-` folder, read where it always was. Without it, `throwawayPrefix` names the folder ALONE (the engine's lease judges its own theme reads): one of the two names, else refused before a folder is made.
+    // sdkOptions.themeReads: the theme's read (the reader's appTheme), strict theme policy (host/app-theme-reads.js), `verify-theme-` folder, read where it always was. Without it, `throwawayPrefix` names the folder ALONE (the engine's lease judges its own theme reads): one of the two names, else refused before a folder is made.
     const nameOnly = (options) => { const named = options ? options.throwawayPrefix : undefined; if (named === undefined) return 'verify-dashboard-'; if (['verify-theme-', 'verify-dashboard-'].includes(named)) return named; throw new TypeError('verify: a throwaway folder is named verify-theme- or verify-dashboard-'); };
     return async (sdkOptions) => throwawaySdk(env, client || (client = makeClient(env, nodeTransport(env))), sdkOptions && sdkOptions.themeReads ? 'verify-theme-' : nameOnly(sdkOptions), sdkOptions);
   }

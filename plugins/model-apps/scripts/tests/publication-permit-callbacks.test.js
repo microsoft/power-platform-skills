@@ -1,12 +1,12 @@
 'use strict'; // @test area=engine-core layer=unit kind=behaviour
-// The publish permit's callbacks (lib/publication-barrier.js withSendPermit): a refusal is sticky before `onRefused` is
+// The publish permit's callbacks (host/publication-barrier.js withSendPermit): a refusal is sticky before `onRefused` is
 // told, and the permit is spent before `onDispatch` runs, so a callback that throws — its journal or report write failed
 // — and a caller that swallows that failure and publishes again can neither be told twice nor publish a second time.
 // Every scenario of helpers/permit-callback-scenarios.js is pinned to its whole outcome and trace: the two throwing-callback
 // cases to the corrected behaviour, every other one to exactly what the barrier did before the callback order changed.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { withRequestScope } = require('../../engine/context/request-scope.js');
 const { SCENARIOS } = require('./helpers/permit-callback-scenarios.js');
 

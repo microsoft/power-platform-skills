@@ -1,6 +1,6 @@
 'use strict'; // @test area=features layer=root kind=behaviour
-// A declared dashboard's create end to end on the engine route: the family's own settle (lib/dashboard-reconcile.js, inside
-// lib/dashboard-recovery-workspace.js's scope) through the REAL lease publication, managed lifecycle and dispatch over a write
+// A declared dashboard's create end to end on the engine route: the family's own settle (host/dashboard-reconcile.js, inside
+// host/dashboard-recovery-workspace.js's scope) through the REAL lease publication, managed lifecycle and dispatch over a write
 // root on Node's HTTP, and the real binding store on disk (helpers/epoch-grant-lease.js). The scope names its declared row, so
 // its selection's face answers a dry create over the registered workspace; the create's apply is handed the lifecycle's own
 // `prepareDashboardReceipt`, and the one create POST leaves through the receipt facet: the registered workspace forked over the
@@ -14,9 +14,9 @@ const { grantLease, settled, SOL } = require('./helpers/epoch-grant-lease.js');
 const { createManagedWire } = require('./helpers/managed-wire.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
-const { expectedCreateBody } = require('../lib/create-request-body.js');
-const { withDashboardWorkspaceScope, boundCoordinator, declaredScope } = require('../lib/dashboard-recovery-workspace.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+const { expectedCreateBody } = require('../host/create-request-body.js');
+const { withDashboardWorkspaceScope, boundCoordinator, declaredScope } = require('../host/dashboard-recovery-workspace.js');
 const { catalogFor, declared, settle } = require('./helpers/dashboard-maker-run.js');
 
 const FAMILY = Object.freeze({ kind: 'dashboard', collection: 'systemforms', idField: 'formid', load: 'write' });
@@ -224,7 +224,7 @@ test('a create the service protection limits refused says no attempt created the
 });
 
 test('a create with no usable receipt, its outcome unknown, says it may exist at its ID and offers no adoption; an edit says it may have been applied', () => {
-  const { unknownWriteMessage } = require('../lib/dashboard-recovery-workspace.js');
+  const { unknownWriteMessage } = require('../host/dashboard-recovery-workspace.js');
   const pending = { root: { id: ID }, baseGeneration: null };
   const store = (p) => ({ readGroup: () => ({ pending: p }) });
   for (const p of [null, pending, { ...pending, dashboardCreate: { formatVersion: 1, rootId: ID, draftSha256: 'a'.repeat(64), dispatchToken: null, acknowledged: false } }]) {

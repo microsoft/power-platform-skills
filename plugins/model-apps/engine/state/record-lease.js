@@ -2,7 +2,7 @@
 // The writer lease of a workspace record: the lock that builds sharing a workspace take, one at a time, to change one record file.
 //
 // WHY. The build keeps small recovery records in its workspace — the web resources it wrote and could not confirm were published
-// (lib/web-resource-records.js), the dashboards it created and has not yet seen join the app's solution (lib/dashboard-creation-records.js) —
+// (host/web-resource-records.js), the dashboards it created and has not yet seen join the app's solution (host/dashboard-creation-records.js) —
 // each ONE file that holds every entry of its kind, replaced whole on each change. Two builds sharing a workspace each read the file and later
 // wrote their own copy of it: with both reading before either wrote, A noting `a` and then B noting `b` both answered "recorded", and only `b`
 // was on disk; A clearing `a` afterwards deleted the file, `b` with it — the id the next build needed. Replacing the file atomically does not
@@ -10,9 +10,9 @@
 //
 // THE LEASE. A change takes the record's own lock, reads the record from disk as it is NOW, applies its one change to that, writes it, and lets
 // the lock go — so each change starts from every change made before it. The lock is the workspace's lease protocol
-// (lib/apply-snapshot-store.js acquireLease: an exclusive create picks one holder, a claim file makes exactly one of several reclaimers win, a
+// (host/apply-snapshot-store.js acquireLease: an exclusive create picks one holder, a claim file makes exactly one of several reclaimers win, a
 // release removes only a lock that still holds its own token) on a file of the record's own, `<record file>.lock`, stamped and judged as the
-// pages lock is (lib/sdk-build.js acquireAppPagesLease, lib/process-owner.js): it is taken over only from a build PROVEN gone — never by age,
+// pages lock is (host/sdk-build.js acquireAppPagesLease, host/process-owner.js): it is taken over only from a build PROVEN gone — never by age,
 // since a live build can be paused for as long as a laptop sleeps.
 //
 // THE WAIT. A change reads and writes one small file, so a lock is held for milliseconds, and one that another build holds is waited for — but
@@ -28,14 +28,14 @@ const LEASE_WAIT_MS = 100;
 // the host's `locks.pauseSync`.
 
 // The lease's logic over the host's lock files (`locks`: take, release, a synchronous pause) and its paths (`files`, for the message);
-// scripts/lib/record-lease.js binds it to Node.
+// scripts/host/record-lease.js binds it to Node.
 function createRecordLease(ports) {
   const { files, locks } = ports;
   /**
    * Runs `change()` while holding the lease of the record file named `file` in the workspace folder `root` (one that exists and that
    * page-ownership-records.js workspaceRoot has checked). Answers { ok: true, value } with what `change` answered, or { ok: false, reason } when
    * the lease was not taken — `reason` names the lock, for a warning. What `change` throws is thrown, after the lease is released.
-   * `deps`, for tests: `attempts`, `sleep(ms)`, and `owner` (the lib/process-owner.js seams).
+   * `deps`, for tests: `attempts`, `sleep(ms)`, and `owner` (the host/process-owner.js seams).
    */
   function withRecordLease(root, file, change, deps = {}) {
     const attempts = deps.attempts != null ? deps.attempts : LEASE_ATTEMPTS;

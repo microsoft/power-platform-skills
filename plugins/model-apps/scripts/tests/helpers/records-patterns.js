@@ -1,14 +1,14 @@
 'use strict';
 // One write of today's record keeping, made two ways on a workspace folder: through today's module (`legacy`) and through the Node
 // records adapter (`adapter`, scripts/host/node/records.js), with the decision today's module makes inside it taken by the caller
-// from the same pure helpers (lib/apply-snapshot.js). For the parity tests (scripts/tests/host-node-records-parity.test.js) and the
+// from the same pure helpers (host/apply-snapshot.js). For the parity tests (scripts/tests/host-node-records-parity.test.js) and the
 // process that is killed in the middle of one (helpers/records-child.js). Each answers one outcome word, the same for both sides
 // when they did the same thing: 'done', 'busy', 'conflict', 'gone', 'left', or 'uncertain'. A word is given only for the result
 // it names — today's refusals by their exact reasons — and anything else is `failed: <what was answered>`, so a write that
 // failed some other way never reads as an expected refusal.
 //
 //   snapshot-write    { text, expected }  casWriteSnapshot(root, parse(text), expected) — the generation compare-and-set
-//   record-write      { name, text }      withRecordLease + writeFileAtomic (lib/web-resource-records.js and its siblings)
+//   record-write      { name, text }      withRecordLease + writeFileAtomic (host/web-resource-records.js and its siblings)
 //   record-remove     { name }            withRecordLease + unlinkSync (the same, for an emptied record)
 //   marker-create     { reason }          markDistrusted
 //   marker-clear      {}                  readDistrust, then clearDistrust of what it found
@@ -21,22 +21,22 @@ const { because } = require('./records-reasons.js');
 const {
   casWriteSnapshot, writeFileAtomic, markDistrusted, readDistrust, clearDistrust, releaseTombstone, teardownsInFlight,
   RELEASE_ATTEMPTS, DISTRUST_PREFIX,
-} = require('../../lib/apply-snapshot-store.js');
-const { parseEnvelope, serializeEnvelope, makeEnvelope, generationMatches, tombstone, bumpGeneration, newGeneration } = require('../../lib/apply-snapshot.js');
-const { withRecordLease } = require('../../lib/record-lease.js');
+} = require('../../host/apply-snapshot-store.js');
+const { parseEnvelope, serializeEnvelope, makeEnvelope, generationMatches, tombstone, bumpGeneration, newGeneration } = require('../../host/apply-snapshot.js');
+const { withRecordLease } = require('../../host/record-lease.js');
 
 const SNAPSHOT = 'apply-snapshot.json';
 const RELEASE_WAIT_MS = 200;
 const bytes = (value) => new Uint8Array(Buffer.from(value, 'utf8'));
 const text = (value) => Buffer.from(value).toString('utf8');
 
-// casWriteSnapshot's refusals of a generation that is not the expected one (lib/apply-snapshot-store.js), word for word.
+// casWriteSnapshot's refusals of a generation that is not the expected one (host/apply-snapshot-store.js), word for word.
 const CONFLICTS = [
   'expected no prior snapshot but one exists (concurrent create)',
   'expected snapshot vanished (concurrent delete/teardown)',
   'generation CAS failed (concurrent snapshot write)',
 ];
-// acquireLease's refusals that are contention (lib/apply-snapshot-store.js), each by its exact form, e.g.
+// acquireLease's refusals that are contention (host/apply-snapshot-store.js), each by its exact form, e.g.
 //   lease held by pid 4242 (age 120ms)    lease held by pid null (age 1.5676ms)   (a fresh lock with no token yet; an mtime age)
 //   lease held by pid 4242 (age 900000ms) — held for 15 min; if no build or teardown of this workspace is running, delete …
 // Its other refusals — 'lease create failed: <error>', 'stale lease reclaim failed: <error>' — are I/O, never busy.

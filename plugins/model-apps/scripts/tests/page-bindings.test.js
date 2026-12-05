@@ -24,7 +24,7 @@ const { hydrateSpec } = require('./helpers/node-read.js');
 const { parseDownloadedPages, pageBindingsReport, pageBindingsNote } = require('../download-model-app.js');
 const { runDownload } = require('./helpers/handed-sdk-download.js');
 const { finishRead } = require('./helpers/app-read-finish.js');
-const { runSdkBuild, BuildHalt } = require('../lib/sdk-build.js');
+const { runSdkBuild, BuildHalt } = require('../host/sdk-build.js');
 const { classifyPages } = require('../../engine/build/changed-only/classify.js');
 const { buildManifest } = require('../../engine/features/pages/manifest.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
@@ -1310,10 +1310,10 @@ test('a dry run whose read of the references fails says so, and halts nothing', 
 // step's requests go to the real maker-SDK bundle over the strict configuration org (tests/helpers/fake-config-org.js).
 const configurationRouted = (() => {
   const { createConfigOrg } = require('./helpers/fake-config-org.js');
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
-  const { configurationSendOnce } = require('../lib/configuration-transport.js');
-  const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
-  const { attachConfigurationCreateBridge } = require('../lib/configuration-create-writer.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
+  const { configurationSendOnce } = require('../host/configuration-transport.js');
+  const { createPassthroughCreates } = require('../host/creates-passthrough.js');
+  const { attachConfigurationCreateBridge } = require('../host/configuration-create-writer.js');
   const CONFIG_KIND = /^(environmentVariable|connectionReference|customApi|duplicateRule)/;
   const CONFIG_PATH = /^\/(duplicaterules|EntityDefinitions\(LogicalName='(connectionreference|customapi|duplicaterule)'\))/;
   return async function routed(mock, spec) {
@@ -1341,7 +1341,7 @@ const configurationRouted = (() => {
   };
 })();
 
-const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
+const { readDeploymentBindings } = require('../host/configuration-artifacts.js');
 
 const declareReferences = (spec) => {
   spec.minimumPluginVersion = '2.21.0';

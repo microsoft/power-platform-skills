@@ -59,7 +59,7 @@ const WORKSPACE_ORG_MISMATCH = 'WORKSPACE_ORG_MISMATCH';
 const WORKSPACE_NOT_INITIALIZED = 'WORKSPACE_NOT_INITIALIZED';
 // The plugin's own: the halt for a manifest the SDK could not read at all (below). The SDK has no code for it.
 const WORKSPACE_MANIFEST_INVALID = 'WORKSPACE_MANIFEST_INVALID';
-// The name of the build lock an apply holds in its workspace (lib/app-operation-lease.js): the hash of the app's name, 64 hex digits.
+// The name of the build lock an apply holds in its workspace (host/app-operation-lease.js): the hash of the app's name, 64 hex digits.
 const BUILD_LOCK = /^app-build\.[0-9a-f]{64}\.lock$/;
 
 function isWorkspaceOrgMismatch(err) {
@@ -156,7 +156,7 @@ function listsNoArtifact(file) {
 // see the header). Conservative on purpose: "nothing" is only answered when every entry was seen and is one of those,
 // so a file of any other name (a baseline, a receipt, a journal, an operator's note), a link, a manifest that lists an
 // artifact, a tree deeper or larger than that scaffold, and anything that could not be read all count as something.
-// One file is not: the build lock an apply holds while it runs (`app-build.<sha256>.lock`, lib/app-operation-lease.js).
+// One file is not: the build lock an apply holds while it runs (`app-build.<sha256>.lock`, host/app-operation-lease.js).
 // The apply that meets this folder took it before it opened the folder, so the folder always holds it here; it records
 // which process is building, never anything that was built, and is gone when that build ends.
 // Read-only.
@@ -407,7 +407,7 @@ async function probeWorkspaceBindingNote(createMakerSdk, storage, { env, workspa
 // when the folder is fine for this run, holds no workspace yet, or cannot be asked. Asked only by a build that stops before it opens the
 // folder — at the base-language read, which the SDK is made with (engine/features/tables/language-code.js refusedFirst) — so that a folder of another
 // environment is still the stop it reports. Over the read-only view of the folder and an HTTP client that refuses every request, so
-// asking writes nothing and sends nothing. The two makers are lib/maker-sdk.js's.
+// asking writes nothing and sends nothing. The two makers are host/maker-sdk.js's.
 async function probeWorkspaceBindingError({ createMakerSdk, createNodeWorkspaceStorage }, { env, workspaceDir }) {
   const refuse = async () => { throw new Error('the workspace probe sends no request'); };
   const httpClient = { get: refuse, post: refuse, patch: refuse, delete: refuse, put: refuse, postRaw: refuse };

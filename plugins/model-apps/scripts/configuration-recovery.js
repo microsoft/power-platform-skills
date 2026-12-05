@@ -2,9 +2,9 @@
 'use strict';
 // Read-only recovery of interrupted default configuration creates (#807).
 //
-// WHY. A default build saves a receipt in the app workspace (lib/configuration-create-state.js) before it creates environment
+// WHY. A default build saves a receipt in the app workspace (host/configuration-create-state.js) before it creates environment
 // variables, connection references, Custom APIs or duplicate detection rules, and every build, changed-only run and teardown stops
-// while that receipt holds an unfinished unit (lib/configuration-create-guard.js). This command is the one way forward: it reads the
+// while that receipt holds an unfinished unit (host/configuration-create-guard.js). This command is the one way forward: it reads the
 // environment with GETs only, says what it found, and changes nothing but the local receipt. It never creates, updates or deletes a
 // service row, never adds solution membership and never publishes; a missing row is described for a person to complete by hand, never
 // sent from here.
@@ -34,15 +34,15 @@ const path = require('node:path');
 const { parseArgs, validateFlags, readJsonArg, emitResult, dataverseOrigin } = require('./lib/dataverse-auth.js');
 const { migrateAppSpec } = require('./host/app-spec.js');
 const { appUniqueName } = require('../engine/contract/app-unique-name.js');
-const { withAppBuildLease, buildLockName } = require('./lib/app-operation-lease.js');
+const { withAppBuildLease, buildLockName } = require('./host/app-operation-lease.js');
 const { readOnlyHttpClient } = require('../engine/support/readonly-operations.js');
 const { isRestrictedSolution } = require('../engine/managed/system-solutions.js');
-const A = require('./lib/configuration-artifacts.js');
-const B = require('./lib/configuration-create-bindings.js');
-const P = require('./lib/configuration-create-plan.js');
-const S = require('./lib/configuration-create-state.js');
-const R = require('./lib/configuration-create-recovery.js');
-const { createDeclarationsOf } = require('./lib/configuration-create-guard.js');
+const A = require('./host/configuration-artifacts.js');
+const B = require('./host/configuration-create-bindings.js');
+const P = require('./host/configuration-create-plan.js');
+const S = require('./host/configuration-create-state.js');
+const R = require('./host/configuration-create-recovery.js');
+const { createDeclarationsOf } = require('./host/configuration-create-guard.js');
 const { legacyConfigurationArtifacts, checkLegacyConfigurationPair, isLegacyCopyRefusal } = require('./host/workspace-configuration-memory.js');
 const { hasUnsyncedEdits } = require('../engine/support/unsynced-edits.js');
 const { disposeSdk } = require('../engine/transport/sdk-lifetime.js');
@@ -64,7 +64,7 @@ const azHttpClient = (origin) => require('./lib/sdk-http-client.js').createAzHtt
 // calls the rules directly, not the engine operation configuration.recover (scripts/modelapps.js serves that, over the host registered
 // here), so starting the command loads no more than it did.
 const host = recoveryHost({
-  fs, path, makerSdk: () => require('./lib/maker-sdk.js'), workspaceUpgrade: () => require('./host/node/workspace-upgrade.js'), azHttpClient,
+  fs, path, makerSdk: () => require('./host/maker-sdk.js'), workspaceUpgrade: () => require('./host/node/workspace-upgrade.js'), azHttpClient,
   readJsonArg, dataverseOrigin, migrateAppSpec, appUniqueName, withAppBuildLease, buildLockName,
   readOnlyHttpClient, isRestrictedSolution, A, B, P, S, R, createDeclarationsOf, legacyConfigurationArtifacts, checkLegacyConfigurationPair,
   isLegacyCopyRefusal, hasUnsyncedEdits, disposeSdk, KT, RECEIPT_KT, halt, DRAFT_TYPE_OF,
@@ -72,7 +72,7 @@ const host = recoveryHost({
 registerRecoveryHost(host);
 const recovery = createConfigurationRecoveryRun(host);
 
-// The four reads lib/configuration-create-recovery.js accepts, over a GET-only Dataverse reader (see the rules for each read).
+// The four reads host/configuration-create-recovery.js accepts, over a GET-only Dataverse reader (see the rules for each read).
 function readPortsOver(dataverse, options) {
   return recovery.readPortsOver(dataverse, options);
 }

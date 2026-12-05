@@ -52,7 +52,7 @@ function preloadFlags() {
 
 async function dispatch() {
   const tokens = require(path.join(SCRIPTS, 'host', 'node', 'engine-node-tokens.js'));
-  const safeFs = require(path.join(SCRIPTS, 'lib', 'safe-fs.js'));
+  const safeFs = require(path.join(SCRIPTS, 'host', 'safe-fs.js'));
   const events = [];
   const refusal = (load) => () => {
     events.push(`workspace check (load ${load})`);

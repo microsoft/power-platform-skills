@@ -4,7 +4,7 @@
 // noticing what it breaks — so what decides them is pinned here, against the real bundle where the SDK is the subject.
 //
 //   readConcurrency  overlaps the file downloads of a generative page that the SDK reads, and the per-component
-//                    reads of fetchSolution. The page backend (lib/genpage-sdk.js) reads pages through the SDK, so it
+//                    reads of fetchSolution. The page backend (host/genpage-sdk.js) reads pages through the SDK, so it
 //                    creates its SDK with the option (4: a page is a handful of file reads, and verify and download read
 //                    many pages); `solutions.js inspect --include-artifacts` fetches a solution with the same window (4, the constant
 //                    engine/read/solution-inventory.js exports). The option is passed exactly when a script makes one of
@@ -20,10 +20,10 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { appDef } = require('../lib/sdk-build.js');
+const { appDef } = require('../host/sdk-build.js');
 const { scriptsMatching } = require('./helpers/production-scripts.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'lib', 'sdk-bundle.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const ENV = 'https://contoso.crm.dynamics.com';
 const ICON_ID = '11111111-2222-3333-4444-555555555555';
 const TABLE_METADATA_ID = '22222222-2222-2222-2222-222222222222';

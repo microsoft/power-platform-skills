@@ -2,7 +2,7 @@
 // scripts/solution-settings.js — deployment settings for a solution: the CLI contract, the checks made before any request, the SDK calls and
 // pac's defaults, which refusals fall back to pac and which do not, the long-running-action client, and what the sanitizer keeps out of what is printed (and what it leaves).
 // The SDK and pac are stood in for here; tests/solution-settings-real-bundle.test.js drives the real bundle and the real script.
-// This file checks where lib/temp-workspace.js makes a workspace, so it works in a temp folder of its own (helpers/own-temp-folder.js): in the
+// This file checks where host/temp-workspace.js makes a workspace, so it works in a temp folder of its own (helpers/own-temp-folder.js): in the
 // suite's shared one, other test processes make and remove the plugin's workspace folder. Required first, so every path below is inside it.
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
@@ -653,7 +653,7 @@ test('a secret with white space in it is found whatever white space the text hol
 });
 
 test('the status line the SDK writes is built from the error\'s own statusCode and url — never found by looking at how a text begins', () => {
-  const { ConnectionError } = require('../lib/maker-sdk.js');
+  const { ConnectionError } = require('../host/maker-sdk.js');
   const url = `${ENV}/api/data/v9.0/ImportSolution`;
   assert.strictEqual(ss.sdkLead(new ConnectionError(url, 400, 'bad')), `HTTP 400 from ${url}: `);
   assert.strictEqual(ss.sdkLead(new ConnectionError(url, 504, 'bad')), `HTTP 504 from ${url}: `);
@@ -1079,7 +1079,7 @@ test('a name that is taken at the very moment the file is installed is OUT_EXIST
   const dir = tempDir();
   const { out } = files(dir);
   // What a file system does that a test cannot ask of the real one: another writer takes the name between the look and the link, and a scanner holds the temporary name. Both are patched on the
-  // module object that lib/safe-fs.js looks its functions up on at the time of the call, and put back in the `finally`.
+  // module object that host/safe-fs.js looks its functions up on at the time of the call, and put back in the `finally`.
   const realLink = fs.linkSync;
   const realUnlink = fs.unlinkSync;
   const sibling = /[\\/]\.[^\\/]+\.\d+\.[0-9a-f]{8}\.tmp$/;
@@ -1147,7 +1147,7 @@ test('a failure to install the file keeps every warning the run already knew —
   };
   try {
     await assert.rejects(ss.runTemplate(templateRequest({ solution: 'Demo', outPath: out, force: true }), { sdkFirst: stubSdkFirst(sdkStub({ result: { settings: template(), warnings: [sdkWarning] } }).sdk) }), (err) => {
-      assert.strictEqual(err.code, 'IO_ERROR', 'the write\'s own failure, as lib/safe-fs.js words it');
+      assert.strictEqual(err.code, 'IO_ERROR', 'the write\'s own failure, as host/safe-fs.js words it');
       assert.match(err.message, /EIO/);
       assert.deepStrictEqual(ss.describeFailure(err, () => { throw new Error('they are carried, not read again'); }).warnings, [sdkWarning]);
       return true;
@@ -1474,7 +1474,7 @@ test('import: a settings feature the SDK does not apply goes to pac with the sam
 // --- the settings pac is given ---------------------------------------------------------------------------------------------------------------------
 // The run reads the settings file ONCE: the sanitizer is built from it, the SDK is given what it parsed, and `applied` names its entries. The staging that comes before an import takes as long as the platform takes,
 // and a file a maker (or a deployment) saves in that time is a file the run never looked at — if pac read the file by its path, its values would reach pac, and pac's own words about them, with no sanitizer that knows them.
-// So pac is given a private copy of the BYTES the run read, in a folder of the run's own that is removed afterwards. The folder is made by lib/temp-workspace.js — in the plugin's own folder of the temp directory, named for the
+// So pac is given a private copy of the BYTES the run read, in a folder of the run's own that is removed afterwards. The folder is made by host/temp-workspace.js — in the plugin's own folder of the temp directory, named for the
 // run's pid and recorded, so that a later run's sweep can find the folder of a run that was killed — or, where that folder cannot be used, in the temp directory itself (the name tests below accept both: what the run
 // guarantees about the folder does not depend on which).
 const PRIVATE_FOLDER = WORK_FOLDER;
@@ -1593,7 +1593,7 @@ test('a copy that cannot be made is a failure of the pac step — nothing is sen
 test('a folder for the copy that cannot be made — in the plugin\'s own folder and in the temp folder it falls back to — is the same failure: PAC_SETTINGS_COPY_FAILED with the reason pac was asked, no SDK import job named, pac never started', async (t) => {
   const { request } = importFiles(withFeature(filled()));
   const { pac, calls } = fakePac(() => ({ status: 0, stdout: 'ok', stderr: '' }));
-  // Each way of making the folder fails, with a code of its own: an error is reported only when the plain call fails too, and then it is that call's (lib/temp-workspace.js), which the reason shows.
+  // Each way of making the folder fails, with a code of its own: an error is reported only when the plain call fails too, and then it is that call's (host/temp-workspace.js), which the reason shows.
   const refused = refusingWorkFolders(t, { plugin: 'ENOSPC', plain: 'EACCES' });
   let failure;
   await ss.runImport(request, { sdkFirst: stubSdkFirst(toPac()), pac, importJobId: JOB }).catch((err) => { failure = err; });
@@ -1607,7 +1607,7 @@ test('a folder for the copy that cannot be made — in the plugin\'s own folder 
   assert.deepStrictEqual(calls, [], 'pac was never started');
 });
 
-// The plugin's own folder is a courtesy to the next run, never a reason for this one to fail (lib/temp-workspace.js): where it will not take a folder, the run makes its own in the temp folder itself, as it always did —
+// The plugin's own folder is a courtesy to the next run, never a reason for this one to fail (host/temp-workspace.js): where it will not take a folder, the run makes its own in the temp folder itself, as it always did —
 // unrecorded, so that nothing sweeps it — and everything else about the folder is as it is anywhere: the copy is made in it, and the folder is removed.
 test('a plugin folder that will not take the work folder does not fail the import — the run goes on in the temp folder itself: pac is given its copy there, and the folder is removed', async (t) => {
   const { request, settings } = importFiles(withFeature(filled()));
@@ -1867,7 +1867,7 @@ test('a package that did not stage is NOT imported by pac: the failure is the SD
 // --- what an import's failure tells, and what it never does ----------------------------------------------------------------------------------
 
 // What the SDK throws for an answer that is not a success: a ConnectionError of the real bundle, naming the URL it reached.
-const { ConnectionError } = require('../lib/maker-sdk.js');
+const { ConnectionError } = require('../host/maker-sdk.js');
 const importFailureOf = (status, message, url = `${ENV}/api/data/v9.0/ImportSolution`) => new ConnectionError(url, status, message);
 // The SDK attaches the cleanup warnings of a failed staging to its error under a symbol (errors/index.ts withCleanupWarnings), where readCleanupWarnings finds them.
 const withWarnings = (error, warnings) => Object.defineProperty(error, Symbol.for('cds-maker-sdk.cleanupWarnings'), { value: warnings, enumerable: false });
@@ -3343,7 +3343,7 @@ async function runCli(argv, { readCleanupWarnings = () => undefined } = {}) {
         throw exit;
       },
     },
-    './lib/maker-sdk.js': { readCleanupWarnings },
+    './host/maker-sdk.js': { readCleanupWarnings },
     './host/sdk-first.js': { sdkFirst: async () => { throw new Error('unexpected SDK read'); } },
   };
   const cli = loadCli(SCRIPT, { requires, argv });

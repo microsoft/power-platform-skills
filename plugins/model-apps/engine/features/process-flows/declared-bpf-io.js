@@ -2,7 +2,7 @@
 // The read-only side of declared business process flows (businessProcessFlows[].reconcile "declared"): what verify and the
 // explicit managed download read about them. Nothing here writes, binds, activates or clears an effect.
 //
-// Both hold a stored flow to its group's last proof through the helper's ONE read-only projection (lib/bpf-settlement.js
+// Both hold a stored flow to its group's last proof through the helper's ONE read-only projection (host/bpf-settlement.js
 // projectBpf), never a looser copy of it. The proof's `savedSha256` is the hash of that projection together with the flow's
 // status (bpf-settlement.js savedShaOf, `intentSha256({ projection, status })`), and the projection holds the flow's name,
 // table, description, order and every stage and step in order, by id, so equal hashes mean the whole body and the state are
@@ -106,14 +106,14 @@ function createDeclaredBpfIo(ports) {
    *   - a fresh read of its bound flow through `sdk` (the download's own throwaway SDK) answers,
    *   - that read certifies the group's last proof (bpfProofIssues answers none),
    *   - every persona its securityRoles name is declared in the downloaded spec, or is read from its role and proved to rebuild
-   *     that role exactly with the flow's grants already on it (lib/persona-restore.js; then it is added to `spec.personas`), and
+   *     that role exactly with the flow's grants already on it (engine/features/app/persona-restore.js; then it is added to `spec.personas`), and
    *   - the downloaded spec still validates with it (`validate`, the download's own validator).
    * Every other group (unread, changed since, not valid here, or still pending or unusable in the store) is answered in `stale` with
    * its reason, never silently dropped. Answers { restored: [key], stale: [{ key, reason }], personas?: [{ name, flows: [key] }] },
    * `personas` only when one was written; a store file that cannot be used
    * throws `managed-manifest-unusable`. `fragments`, when given, is an array a stale flow is pushed onto (noteBpfFragment) when its
    * declaration is proved and left out only for the personas it names; the caller writes them to the fragments file
-   * (lib/managed-fragments.js).
+   * (host/managed-fragments.js).
    */
   async function restoreManagedBpfs({ sdk, spec, file, environment, appUniqueName, solutionUniqueName, validate, fragments }) {
     const { groups, pending, invalid } = portsNow().store.readManagedFormFile({ file, environment, appUniqueName, solutionUniqueName }, 'bpf');
@@ -153,7 +153,7 @@ function createDeclaredBpfIo(ports) {
       // A flow's securityRoles name personas of the spec it was built from, and a persona is not a reference: the build OWNS
       // its role and converges it onto exactly the privileges declared (ReplacePrivilegesRole). So a persona the downloaded
       // spec lacks is written only when it is read from its role and PROVED to rebuild that role exactly, and the flow's grants
-      // are already on it (lib/persona-restore.js). A persona this download wrote for an earlier flow needs this flow's grants
+      // are already on it (engine/features/app/persona-restore.js). A persona this download wrote for an earlier flow needs this flow's grants
       // proved too. The flow is not restored without its roles either (that would drop authored intent): when any persona is
       // not proved, it is left out with what to copy.
       const missing = personasNotIn(spec, declaration);
@@ -213,7 +213,7 @@ function sortByKey(list) {
   return list.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 }
 
-// A proved flow left out only for the personas its securityRoles name goes to the fragments file (lib/managed-fragments.js),
+// A proved flow left out only for the personas its securityRoles name goes to the fragments file (host/managed-fragments.js),
 // ready to paste. "Only" is checked, not assumed: the spec must validate with the flow (`next`, the flows it would hold) and a
 // stub for each missing persona. The stubs are never written. Without a collector nothing is noted.
 function noteBpfFragment(fragments, { key, reason, spec, declaration, next, missing, validate }) {

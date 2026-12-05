@@ -1,5 +1,5 @@
 'use strict';
-// The publish phase. Moved from lib/sdk-build.js unchanged.
+// The publish phase. Moved from host/sdk-build.js unchanged.
 
 // From the engine contract directly: host/app-spec.js re-exports these unchanged and binds host facts only to validateAppSpec.
 const { formIdentityKey } = require('../../contract/app-spec.js');

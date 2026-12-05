@@ -13,8 +13,8 @@ const { mintOperation, enterOperation, leaseParent, isLeaseParent } = require('.
 const { createTerminalOpener } = require('../../engine/build/apply-lease-ports.js');
 const { createCreateDrivers, createConfigurationOpener, createSetDrivers } = require('../host/build-create-drivers.js');
 const { sealCheckedRun } = require('../lib/managed-checked-run.js');
-const { sealOperationSeam } = require('../lib/configuration-protected-sets.js');
-const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
+const { sealOperationSeam } = require('../host/configuration-protected-sets.js');
+const { createPassthroughCreates } = require('../host/creates-passthrough.js');
 const { evidencedRoot, serve } = require('./helpers/write-root-probe.js');
 const { signal, arrives } = require('./helpers/arrival.js');
 

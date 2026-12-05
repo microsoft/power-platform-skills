@@ -28,7 +28,7 @@ const BUILD_ENTRY_CODES = Object.freeze({ REFUSED: 'build-ops-refused' });
 // would replace the root's client, barrier or gate with one the root never screened. `bound` and its members are the carrier's:
 // a caller naming one is refused, so nothing a caller passes can stand for the root's. `creates` too: the body hands it to the theme
 // set, field security profiles and form page embeds, and a caller's would become their create port (and the configuration kinds' too,
-// lib/configuration-build.js takes an `opts.creates` they accept); the root's own one is handed in its place. And `connections`, the
+// host/configuration-build.js takes an `opts.creates` they accept); the root's own one is handed in its place. And `connections`, the
 // inventory a connection reference's binding is proven against: a caller's would read outside the asking attempt's lease, so the
 // root's reader bound to that lease is handed in its place. The ambient entry reads none of this list.
 const CARRIED = Object.freeze(['workspaces', 'runners', 'ordinary', 'configurationView', 'creationPort']);

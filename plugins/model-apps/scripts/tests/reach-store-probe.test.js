@@ -12,7 +12,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 
 const PROBE = path.join(__dirname, 'helpers', 'reach-store-probe.js');
 
-// A store module the probe names `configuration` (lib/configuration-transport.js), reduced to one run and one read.
+// A store module the probe names `configuration` (host/configuration-transport.js), reduced to one run and one read.
 const STORE_MODULE = `'use strict';
 const { AsyncLocalStorage } = require('node:async_hooks');
 const scope = new AsyncLocalStorage();

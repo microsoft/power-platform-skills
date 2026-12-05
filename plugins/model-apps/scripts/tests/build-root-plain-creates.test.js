@@ -1,7 +1,7 @@
 'use strict'; // @test area=build layer=root kind=behaviour
 
 // The plain creation port of the build root: the terminal part's `plainCreates()` (engine-build-parts.js: the pass-through port,
-// lib/creates-passthrough.js) is called by the root only, once per plain lease, at the first ready open of that lease's terminal
+// host/creates-passthrough.js) is called by the root only, once per plain lease, at the first ready open of that lease's terminal
 // port, and its `run` is what the lease's plain driver allocates ids with. A protected-eligible build never asks for it: its creates
 // are the protected port's, or refused before their descriptor is read. Nothing a family is handed leads to the factory or its port.
 
@@ -9,10 +9,10 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { TERMINAL_CODES, LEASE_CODES } = require('../../engine/gates/build-ports.js');
-const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
+const { createPassthroughCreates } = require('../host/creates-passthrough.js');
 const { engineBuildParts } = require('../host/engine-build-parts.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { openManagedContext } = require('../lib/managed-bindings.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { openManagedContext } = require('../host/managed-bindings.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { MC_KIT } = require('./helpers/gate-pairs.js');
 const { witness, TERMINAL, failure, reachable } = require('./helpers/build-root-witness.js');

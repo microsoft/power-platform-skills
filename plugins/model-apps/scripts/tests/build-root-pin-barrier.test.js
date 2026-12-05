@@ -7,7 +7,7 @@
 require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { evidencedBuildRoot, serve } = require('./helpers/write-root-probe.js');
 const { witness } = require('./helpers/build-root-witness.js');
 const { createDryOpener } = require('../../engine/build/dry-opener.js');

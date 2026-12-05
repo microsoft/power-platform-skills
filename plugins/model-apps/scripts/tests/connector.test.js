@@ -6,7 +6,7 @@ const assert = require('node:assert');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
 const realAuth = require('../lib/dataverse-auth.js');
-const realPac = require('../lib/pac-fallback.js');
+const realPac = require('../host/pac-fallback.js');
 const { connectivity, connectivityRefusal } = require('../host/sdk-first.js');
 
 const SCRIPT = path.resolve(__dirname, '..', 'connector.js');
@@ -228,7 +228,7 @@ async function runCli(argv, { sdkFirst, runPac } = {}) {
       },
     },
     './host/sdk-first.js': { connectivity, sdkFirst: sdkFirst || (async () => { throw new Error('unexpected SDK read'); }) },
-    './lib/pac-fallback.js': { ...realPac, runPac: runPac || (() => { throw new Error('unexpected pac run'); }) },
+    './host/pac-fallback.js': { ...realPac, runPac: runPac || (() => { throw new Error('unexpected pac run'); }) },
   };
   const cli = loadCli(SCRIPT, { requires, argv });
   let exitCode = 0;

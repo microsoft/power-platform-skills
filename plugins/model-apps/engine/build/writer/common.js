@@ -1,6 +1,6 @@
 'use strict';
 // What every part of the build writer shares: the halt type, the SDK column types, the control class ids the form
-// and plan code compare with, and whether a declared family's flag is on. Moved from lib/sdk-build.js unchanged.
+// and plan code compare with, and whether a declared family's flag is on. Moved from host/sdk-build.js unchanged.
 
 const { BuildHalt: _BuildHalt } = require('../../transport/halt.js');
 const { SDK_COLUMN_TYPE: _SDK_COLUMN_TYPE } = require('../../contract/column-types.js');
@@ -8,18 +8,18 @@ const { SDK_COLUMN_TYPE: _SDK_COLUMN_TYPE } = require('../../contract/column-typ
 // (engine/contract/declared-features.js). With it off, no form is declared here — validation refuses `reconcile` on a form — so every form
 // takes the build's own path and every spec sends the requests it always sent.
 const { declaredFeatureOn } = require('../../contract/declared-features.js');
-// Declared dashboards (dashboards[].reconcile "declared", lib/dashboard-reconcile.js) the same way: only while their flag is on. With it
+// Declared dashboards (dashboards[].reconcile "declared", host/dashboard-reconcile.js) the same way: only while their flag is on. With it
 // off, validation refuses `reconcile` on a dashboard, and every dashboard takes the build's own create-or-reuse path below.
 const isDeclaredDashboardOn = (d) => declaredFeatureOn('dashboards') && !!d && d.reconcile === 'declared';
 // The create identity each retired declared key takes when it is declared again (managed-bindings.js incarnations()), handed to
 // every declared family's create catalog: a key whose root was proved gone and retired is created again under a fresh id, never
 // under the retired one. No store (a dry run, no app) has none.
 const storeIncarnations = (store) => (store && typeof store.incarnations === 'function' ? store.incarnations() : []);
-// Declared business rules (businessRules[].reconcile "declared", lib/rule-settlement.js) the same way: only while their flag is on.
+// Declared business rules (businessRules[].reconcile "declared", host/rule-settlement.js) the same way: only while their flag is on.
 // The helper is required at first use, not here: it pulls in the stable-identity modules (creates-catalog.js), which a build with
 // no declared rule must not load (tests/creates-port.test.js).
 const isDeclaredRuleOn = (r) => declaredFeatureOn('rules') && !!r && r.reconcile === 'declared';
-// Declared business process flows (businessProcessFlows[].reconcile "declared", lib/bpf-settlement.js) likewise, and for the same
+// Declared business process flows (businessProcessFlows[].reconcile "declared", host/bpf-settlement.js) likewise, and for the same
 // reason the helper is required at first use.
 const isDeclaredBpfOn = (f) => declaredFeatureOn('bpf') && !!f && f.reconcile === 'declared';
 

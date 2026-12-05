@@ -1,6 +1,6 @@
 'use strict';
-// The caller-held page turn id (`turnId`) of the page backend (lib/genpage-sdk.js), through the REAL vendored SDK bundle over the stateful fake of the page tables
-// (helpers/fake-genpage-server.js), with the turn record store on disk (lib/page-turn-store.js). What these pin:
+// The caller-held page turn id (`turnId`) of the page backend (host/genpage-sdk.js), through the REAL vendored SDK bundle over the stateful fake of the page tables
+// (helpers/fake-genpage-server.js), with the turn record store on disk (host/page-turn-store.js). What these pin:
 //   - a turn id is bound to the COMPLETE request — content, whether a stated binding list is merged into the page's entries or replaces them, the messages, publication,
 //     the publish receipt, the compiler and the environment — and any later use of it, from this backend or another, that asks for anything else is refused with nothing
 //     written and nothing published (GENPAGE_TURN_ID_REUSED);
@@ -13,7 +13,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { makeGenpageSdk, makeTurnBindingStore, readTurnRecord } = require('../lib/genpage-sdk.js');
+const { makeGenpageSdk, makeTurnBindingStore, readTurnRecord } = require('../host/genpage-sdk.js');
 const { sha256 } = require('../../engine/support/hash.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE, appTransport, APP_EXISTING_PAGE_ID } = require('./helpers/fake-genpage-server.js');
@@ -472,7 +472,7 @@ function retiredV1Identity() {
 }
 
 test('REAL BUNDLE: a turn binds the v2 SDK that compiles its page — and a record bound under the retired v1 SDK is refused with nothing written and advice to look first, never retried as the same request', async () => {
-  const { normalizeTurnRequest, makeTurnRecord } = require('../lib/page-turn-intent.js');
+  const { normalizeTurnRequest, makeTurnRecord } = require('../host/page-turn-intent.js');
   await inWorld(async ({ server, genpage, open, turnsDir }) => {
     const args = { source: SOURCE, prompt: 'change', turnId: TURN };
     loseTheAnswer(server);

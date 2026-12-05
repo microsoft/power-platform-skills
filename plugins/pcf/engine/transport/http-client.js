@@ -143,7 +143,7 @@ function retryAfterMs(headers, now, cap = RETRY_AFTER_CAP_MS, parseDate) {
  * artifacts (forms/views/charts) for the same table retry concurrently, a fixed schedule wakes them in lockstep so they re-collide forever. Jitter de-syncs them.
  * The BASE is capped at 8000 ms (1 s, 2 s, 4 s, 8 s, 8 s); the returned delay then adds up to +25% jitter on top, so the actual sleep can exceed 8000 ms (e.g. ~9000 ms). The cap is on the base, not the final sleep —
  * jitter is intentionally allowed to push past it to de-sync lockstep collisions.
- * It is exported because the page backend waits out a throttled page write on this same schedule (lib/genpage-sdk.js): a page's change set is not re-sent by this client (see `call`), so the wait is the backend's,
+ * It is exported because the page backend waits out a throttled page write on this same schedule (scripts/host/genpage-sdk.js): a page's change set is not re-sent by this client (see `call`), so the wait is the backend's,
  * and it is the one every other throttled request gets. `random` is the caller's source of numbers in [0, 1) (on the command line Math.random).
  */
 function throttleBackoffMs(attempt, random) {
@@ -603,7 +603,7 @@ function transportError(res, message) {
 
 // ---- The access token, taken out of what a service says -----------------------------------------------------------------------------
 // An answer that is not a success comes back from this client with every token it sent taken out of it, and so does a transport failure's text, by the one scrubber in engine/support/token-scrub.js. Its names are
-// exported from here too, for the callers that take them from this client (lib/power-apps-service-client.js, scripts/solution-settings.js).
+// exported from here too, for the callers that take them from this client (scripts/host/power-apps-service-client.js, scripts/solution-settings.js).
 // The host capabilities a client cannot do without, each a function: the socket, the token, the clock, randomness, the waiting, the
 // reader of an HTTP date, and the check of an environment URL. `url` is a port object (engine/ports/url.js).
 const REQUIRED_HOST = Object.freeze(['request', 'getToken', 'now', 'random', 'sleep', 'parseDate', 'dataverseOrigin']);
@@ -691,7 +691,7 @@ function createHttpClient(orgUrl, deps, options) {
   // It is NOT safe for a write whose failure path must know whether the first attempt landed: the
   // SDK's business-process-flow `update`/`delete` settle an ambiguous deactivate by re-reading the
   // row, and this retry pre-empts that. The plugin reaches neither cycle: its stage edits of a flow it
-  // reuses (applyBpfStages, lib/sdk-build.js) are the SDK's in-place writes — an Active flow's ONE
+  // reuses (applyBpfStages, scripts/host/sdk-build.js) are the SDK's in-place writes — an Active flow's ONE
   // `$batch` change set of PATCHes on `/workflows(<id>)` under `If-Match`, which this client sends once
   // (a `$batch`, below) and the SDK re-sends itself while the customization lock refuses it, bound by
   // the same `If-Match`; a Draft flow's one PATCH under `If-Match` — and teardown deactivates and deletes a
@@ -748,7 +748,7 @@ function createHttpClient(orgUrl, deps, options) {
   // The sends of a write that may have run, whatever answered them: `POST <url>` -> true once a send of it got no answer, was cut off, or was answered by the
   // service being down or throttling (5xx; a 429 that is not the service protection limits). Such a send can have been applied; an answer to a LATER send of the
   // same request — a re-send of this client's loop, or the SDK's own re-call — says nothing about it. A failure delivered afterwards says so (HTTP_SEND_HISTORY),
-  // so a caller that reads the later answer as a definitive refusal (the business-rule gate in lib/sdk-build.js) can tell it is not. Kept for the client's life and
+  // so a caller that reads the later answer as a definitive refusal (the business-rule gate in scripts/host/sdk-build.js) can tell it is not. Kept for the client's life and
   // never cleared: it only ever turns a caller's skip into the halt it always was.
   // Bounded at MAX_AMBIGUOUS_SENDS keys, and never by forgetting one: forgetting an ambiguous send would let a later refusal of that request read as definitive, which
   // is the false skip this ledger exists to prevent. Past the bound the client keeps no more keys and answers "an earlier send was ambiguous" for EVERY request from

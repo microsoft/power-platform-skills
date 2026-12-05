@@ -140,7 +140,7 @@ function webResourceNameFromRef(ref) {
 }
 
 // App Spec column type -> { dv: Dataverse attribute type name }. (The SDK build engine
-// maps App Spec types to the SDK's own ColumnType in lib/sdk-build.js.)
+// maps App Spec types to the SDK's own ColumnType in host/sdk-build.js.)
 const TYPE_MAP = {
   Text: { dv: 'string' },
   Memo: { dv: 'memo' },
@@ -166,7 +166,7 @@ function columnTypeMap(t) {
 
 // Map every Choice / MultiChoice column's option LABELS to the integer values the
 // builder assigns (value = 100000000 + index — the same convention used for inline
-// option sets AND global option sets; see lib/sdk-build.js). Resolves inline `options[]`
+// option sets AND global option sets; see host/sdk-build.js). Resolves inline `options[]`
 // columns AND columns bound to a `globalChoice` (looked up in spec.globalChoices). Pass
 // `spec` to resolve global choices; without it, only inline-option columns resolve.
 // { columnLogicalName: { "Platinum": 100000000, ... } }.
@@ -701,7 +701,7 @@ const BUSINESS_RULE_VALUELESS_OPERATORS = new Set(['ContainsData', 'DoesNotConta
 // does the wrong thing. Expose them from an environment where they can be live-verified.
 const BUSINESS_RULE_ACTIONS = { SetVisibility: 'visible', LockUnlock: 'lock', SetBusinessRequired: 'required', SetFieldValue: 'value' };
 const BUSINESS_RULE_ACTION_TYPES = Object.keys(BUSINESS_RULE_ACTIONS);
-// The three shapes above that a DECLARED business rule takes (lib/rule-settlement.js compiles, proves and live-verifies them as
+// The three shapes above that a DECLARED business rule takes (host/rule-settlement.js compiles, proves and live-verifies them as
 // one managed workflow). An undeclared rule still refuses them, for the reason above.
 const DECLARED_RULE_ONLY_ACTION_TYPES = ['SetDefaultValue', 'ShowErrorMessage', 'Recommendation'];
 // Boolean-payload actions, so a string "false" (truthy in JS) is rejected rather than silently
@@ -2128,7 +2128,7 @@ function usesDeclaredReconcile(spec) {
     || (declaredFeatureOn('bpf') && any(spec.businessProcessFlows, (p) => p.reconcile !== undefined));
 }
 
-// A declared dashboard (dashboards[].reconcile: "declared", lib/dashboard-reconcile.js) is one managed group: its root row, its seed
+// A declared dashboard (dashboards[].reconcile: "declared", host/dashboard-reconcile.js) is one managed group: its root row, its seed
 // tab and section and its keyed tiles, proved and published as one dashboard. Refused here, before any build work:
 //   - the tile grammar the helper needs (validateDeclaredDashboard: a key on every tile, a supported type, a GUID componentId);
 //   - a dashboard `key` outside the tile key grammar, and a name with '/' and no `key`: the approval of one tile is
@@ -2878,7 +2878,7 @@ function validateAppSpec(spec, opts = {}, facts = {}) {
     warnings.push(...features.warnings);
   }
   // 2.21.0 configuration kinds: environmentVariables, connectionReferences, customApis, duplicateDetectionRules and solution.version
-  // (lib/configuration-artifacts.js). The App Spec is the portable file, so a secret default is refused outright. The structural profile
+  // (host/configuration-artifacts.js). The App Spec is the portable file, so a secret default is refused outright. The structural profile
   // (teardown, preview) reads a spec only for what it names, so there its findings are warnings, as for the column rules above.
   {
     const configuration = validateConfiguration(spec, { profile: 'portable' });
@@ -3591,7 +3591,7 @@ function validateAppSpec(spec, opts = {}, facts = {}) {
   // silently (the rule just never fires), so nothing downstream would catch it.
   //
   // A declared rule (reconcile: "declared", while its build is switched on in engine/contract/declared-features.js) is managed whole by
-  // lib/rule-settlement.js, which compiles and proves every action shape the SDK models. So it also takes the three shapes the
+  // host/rule-settlement.js, which compiles and proves every action shape the SDK models. So it also takes the three shapes the
   // rules below keep closed (SetDefaultValue, ShowErrorMessage, Recommendation), the AllForms scope and conditionLogic, and must
   // carry the helper's grammar (validateDeclaredRule: a key on every condition, action and apply-action, closed key sets, literal
   // values). Its approval is typed by the table and name (rule:<table>/<name>, whatever its key), so two rules on one table with
@@ -3710,7 +3710,7 @@ function validateAppSpec(spec, opts = {}, facts = {}) {
   // catch it. So every field is checked against the flow's own entity here.
   //
   // A declared flow (reconcile: "declared", while its build is switched on in engine/contract/declared-features.js) is managed whole by
-  // lib/bpf-settlement.js: it must also carry the helper's grammar (validateDeclaredBpf: a key on every stage and step, unique in
+  // host/bpf-settlement.js: it must also carry the helper's grammar (validateDeclaredBpf: a key on every stage and step, unique in
   // its level, closed key sets), because the keys are what keep a stage's and a step's id across a rename or a retry. It may omit
   // `stages` to manage only the flow's own settings (name, description, order, status) of a flow already bound; the helper refuses
   // to create or adopt one without them. Its approval is `bpf:<table>/<name>`; two flows cannot share a name (the derived unique
@@ -3938,7 +3938,7 @@ function validateAppSpec(spec, opts = {}, facts = {}) {
     } else {
       seenDashboardNames.set(dashKey, d.name);
     }
-    // A declared dashboard's "" is the explicit clear of its live description (approved with --allow-destructive, lib/dashboard-reconcile.js).
+    // A declared dashboard's "" is the explicit clear of its live description (approved with --allow-destructive, host/dashboard-reconcile.js).
     validateDescription(d.description, `dashboard '${d.name}'`, errors, { allowEmpty: declaredFeatureOn('dashboards') && d.reconcile === 'declared' });
     if (!Array.isArray(d.tiles) || !d.tiles.length) { errors.push(`dashboard '${d.name}': needs tiles[]`); continue; }
     for (const t of d.tiles) {
@@ -4096,7 +4096,7 @@ function validateAppSpec(spec, opts = {}, facts = {}) {
   // edit-snapshot can legitimately carry a PRE-EXISTING duplicate the run did NOT create (two pages
   // authored by different people/tools), and blocking every build — even an unrelated form edit that
   // never touches pages — on a dupe the run is not changing is wrong (the pages phase matches by id/key,
-  // never by name: lib/genpage-sdk.js enumerateEnv is id-keyed, and download's assignPageKeys de-dups keys
+  // never by name: host/genpage-sdk.js enumerateEnv is id-keyed, and download's assignPageKeys de-dups keys
   // with a -N suffix, so distinct-id same-name pages build fine). Signal: a page carrying a deployed
   // `pageId` is PRE-EXISTING (an edit-snapshot marker); a page WITHOUT one is NEW (authored this run).
   //   - collision involving a NEW page  → ERROR  (prevent authoring/adding a duplicate)

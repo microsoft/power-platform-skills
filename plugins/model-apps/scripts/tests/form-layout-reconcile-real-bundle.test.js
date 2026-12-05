@@ -13,14 +13,14 @@ const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { guid, createHarness, seedForm, NOTES_CLASS_ID } = require('./helpers/form-store-harness.js');
 const { createManagedWire, sdkOver, clientOver, ORIGIN } = require('./helpers/managed-wire.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
-const { createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+const { createAttemptSendObserver } = require('../host/managed-feature-contract.js');
 const { compileFormIntent } = require('../../engine/features/forms/artifact-intent.js');
 const { slotGrid, rowOccupancy } = require('../../engine/contract/form-occupancy.js');
-const { openManagedContext, COMPLETION_BASE_BYTES, COMPLETION_MAX_BYTES } = require('../lib/managed-bindings.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { openManagedContext, COMPLETION_BASE_BYTES, COMPLETION_MAX_BYTES } = require('../host/managed-bindings.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { createIntentCatalog } = require('../../engine/contract/creates-catalog.js');
-const flr = require('../lib/form-layout-reconcile.js');
+const flr = require('../host/form-layout-reconcile.js');
 const { systemFormLayerSha256 } = require('../../engine/managed/systemform-published.js');
 
 const harnesses = [];
@@ -1060,8 +1060,8 @@ async function publishTable(ctx, sdk, publishDeclaredFormTable = flr.publishDecl
 // (sendPermitFacets), not around it, so its answer is seen only where the shared publication receives it. The cached
 // modules are put back after the load (this test only: production code has no switch for it).
 function formTableReturning(sink) {
-  const contract = require('../lib/managed-feature-contract.js');
-  const flrPath = require.resolve('../lib/form-layout-reconcile.js');
+  const contract = require('../host/managed-feature-contract.js');
+  const flrPath = require.resolve('../host/form-layout-reconcile.js');
   const real = contract.publishManagedScope;
   const cached = require.cache[flrPath];
   delete require.cache[flrPath];

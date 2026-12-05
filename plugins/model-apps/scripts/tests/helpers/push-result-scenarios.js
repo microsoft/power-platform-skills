@@ -161,7 +161,7 @@ async function publishedThenMoved(bundle) {
   return { sdk, org };
 }
 
-// The plugin's page backend (lib/genpage-sdk.js) on `bundle`, over the stateful fake page server (helpers/fake-genpage-server.js).
+// The plugin's page backend (host/genpage-sdk.js) on `bundle`, over the stateful fake page server (helpers/fake-genpage-server.js).
 // `server` takes the faults: `afterCommit` runs once a change set has committed (throw from it and the answer is lost),
 // `strandBatch(n)` keeps the n-th change set from arriving (it fails as a timed-out connect), `failBatch(n)` answers it with a
 // status. `fault()` is the SDK's workspace store fault (push-result-bundles.js faultyStore), armed by a scenario after a commit to
@@ -169,7 +169,7 @@ async function publishedThenMoved(bundle) {
 const PAGE_SOURCE = "import * as React from 'react';\nexport default function Page() { return <div>Hello</div>; }\n";
 function pageBackend(bundle) {
   const { FakeGenPageServer, ACCOUNT_TABLE } = require('./fake-genpage-server.js');
-  const { makeGenpageSdk } = require('../../lib/genpage-sdk.js');
+  const { makeGenpageSdk } = require('../../host/genpage-sdk.js');
   const server = new FakeGenPageServer();
   server.serveTable(ACCOUNT_TABLE);
   let fault = null;

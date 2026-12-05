@@ -1048,7 +1048,7 @@ test('provisionSampleData does NOT warn when the primary name gives a stable key
 async function seedOver(present, { entity = 'new_log', rows = ['A', 'B'], selfParents = {}, refuse = 0, sent = [], view = 'real', fail = [] } = {}) {
   const fs = require('node:fs');
   const os = require('node:os');
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
   const { createAzHttpClient } = require('../lib/sdk-http-client.js');
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'seed-reuse-'));
   const writes = [];
@@ -1481,7 +1481,7 @@ test('requireSuccessfulPush distinguishes an already-exists collision from a ver
 test('REAL BUNDLE: the already-exists remedy works — the same workspace halts again, a fresh one adopts the row', async () => {
   const fs = require('node:fs');
   const os = require('node:os');
-  const { createMakerSdk, createNodeWorkspaceStorage } = require(path.join(__dirname, '..', 'lib', 'sdk-bundle.js'));
+  const { createMakerSdk, createNodeWorkspaceStorage } = require(path.join(__dirname, '..', 'host', 'sdk-bundle.js'));
   const rows = new Map();
   const wire = [];
   const srv = { honourPrefer: false };

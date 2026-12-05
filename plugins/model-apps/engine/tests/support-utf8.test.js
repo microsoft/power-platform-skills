@@ -1,7 +1,7 @@
 'use strict'; // @test area=support layer=unit kind=transition
 // engine/support/utf8.js against Node, mode by mode. Today's callers need three decodes, and each mode is checked against the
 // exact Node call it stands for:
-//   FATAL_KEEP_BOM   new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })   scripts/lib/genpage-sdk.js, configuration-create-state.js
+//   FATAL_KEEP_BOM   new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })   scripts/host/genpage-sdk.js, configuration-create-state.js
 //   FATAL_STRIP_BOM  new TextDecoder('utf-8', { fatal: true })                    engine/features/pages/content.js (decodeUtf8Fatal)
 //   REPLACE          Buffer#toString('utf8'), which keeps a BOM                   pages/manifest.js, the SDK's Node storage (readFile 'utf8')
 // and encoding is Buffer.from(text, 'utf8') (a lone surrogate written as U+FFFD), or, in a fatal mode, a refusal where

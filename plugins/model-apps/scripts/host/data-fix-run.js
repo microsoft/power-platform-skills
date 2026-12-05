@@ -2,7 +2,7 @@
 // The Node host of the engine's data fix (engine/operations/data-fix.js): the command line's `data-fix.js plan|apply|resume|revert`
 // runs the operation through the engine, over the ports made here.
 //
-//   environment — withSession(work): the command line's throwaway SDK workspace (lib/throwaway-sdk.js) over the caller's HttpClient for
+//   environment — withSession(work): the command line's throwaway SDK workspace (host/throwaway-sdk.js) over the caller's HttpClient for
 //                 the environment, made when the operation asks for it and removed after; `work` gets the origin, that client and a
 //                 Maker SDK factory over any client (the runner hands the SDK a read-only view of it to plan);
 //   files       — the `files` key of the Node ports (node:fs and node:path);
@@ -15,7 +15,7 @@
 //                 over once: the first call takes it, and nothing here keeps it after, so the rows are free once the plan has read
 //                 them (engine/data/fix-runner.js planDataFix).
 const { createNodeEngine, rethrow } = require('./engine-node-core.js');
-const { withThrowawaySdk } = require('../lib/throwaway-sdk.js');
+const { withThrowawaySdk } = require('./throwaway-sdk.js');
 const { filesPort } = require('./node/ports/files.js');
 const { clockPort } = require('./node/ports/clock.js');
 const { operationsPort } = require('./node/ports/operations.js');

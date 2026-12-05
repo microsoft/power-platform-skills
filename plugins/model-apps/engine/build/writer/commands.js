@@ -1,5 +1,5 @@
 'use strict';
-// The commands phase and a command's definition. Moved from lib/sdk-build.js unchanged.
+// The commands phase and a command's definition. Moved from host/sdk-build.js unchanged.
 
 const { requireSuccessfulPush } = require('../../managed/push-outcome.js');
 const { RETRY, refusal } = require('../../transport/retry-policy.js');

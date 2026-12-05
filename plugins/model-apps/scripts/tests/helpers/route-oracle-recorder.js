@@ -8,7 +8,7 @@
 //   - the request port (scripts/host/node-transport.js `nodeTransport`) with a strict fake service: every physical send is
 //     recorded and answered from the scenario's answers (recording) or from the completions the oracle carries (checking);
 //     a request nothing answers gets 501 and an `unexpected` event. Sockets are refused outright, so nothing reaches a network;
-//   - the SDK's HTTP client (scripts/lib/maker-sdk.js `createMakerSdk` options.httpClient) with one that records each logical
+//   - the SDK's HTTP client (scripts/host/maker-sdk.js `createMakerSdk` options.httpClient) with one that records each logical
 //     call (an `offer`) and how it settled, and runs the call inside the recorder's own AsyncLocalStorage so the port can tell
 //     which offer each physical send belongs to — out of band: nothing is added to, or taken from, what the request carries;
 //   - the clock, randomness, host and user names (FIXED below), so a run is repeatable at its source rather than masked after;
@@ -61,6 +61,9 @@ const deepFreeze = (value) => {
 };
 
 // What a recording establishes, and what it does not. Each `doesNotSee` entry is a limit a test states (route-oracle.test.js).
+// Every recording's header carries this text as it was recorded, so a module path in it stays as written when the module moves
+// (the move tool leaves the marked region alone; a rename here is a re-recording of every scenario).
+// move-module: keep as recorded
 const SCOPE = deepFreeze({
   sees: [
     'offer: each call of the SDK HTTP client (method, url, typed headers, body digest) and how it settled; no-send when it settled with no physical send',
@@ -76,6 +79,8 @@ const SCOPE = deepFreeze({
     'dir, file, temp-left, home-left: the run folder after the process ended (each file digested), and what it left in its temporary folder and home — listed once every subprocess it started outside the runner (a detached one, such as the telemetry dispatcher, included) has ended too',
     'settlement: no mark under the run folder after the last stdout write (a recording or check that sees one fails)',
     'barrier: what the run did to the publication barrier (scripts/lib/publication-barrier.js), from a test-side wrapper of each barrier createPublicationBarrier returned — hold, quarantine, block, blockScope and route with their arguments; release with what it released; the verdict of allow, allowTables, allowTarget, allowScope and checkAppWrite with their arguments (only the outermost of nested calls); pin and unpin of a create (pinCreate and its release, with checked and refused); permit (withSendPermit: token and scope) and permit-dispatch, permit-withheld, permit-refused as its callbacks are called',
+    // These two lines are carried by every recording's header as they were recorded: lib/managed-create-transport.js and
+    // lib/managed-feature-contract.js have since moved to scripts/host/, where BOUNDARY_MODULES below names them.
     'gate: the verdict of each gate on a request of another method than GET or HEAD, emitted where it is decided, so before that request\'s send — publication (the barrier\'s gateRequest: pass, cut when it hands on another request, answered with the local status and code, refused), pin (pinScreen), publish and publish-permit (publishScreen, for a publish request), workflow-effect (createDeferredWorkflowGate of scripts/lib/deferred-workflow-gate.js) and managed-create (createDeferredManagedCreateGate of scripts/lib/managed-create-transport.js): pass, answered, handle, refused — and, for a handle (a send-once request), its dispatching() before the send and its answered() with the status and code it was handed (handle: dispatching, answered); gate-bind: a deferred gate bound to its run',
     'window: the lifecycle of each attempt send window of createAttemptSendObserver (scripts/lib/managed-feature-contract.js) — open (token, epoch), count (the store noted a dispatch), not-started, close and end',
     'receipt: each dashboard create receipt of that observer (withDashboardCreateReceipt) — open (token, send epoch, root), dispatch (the store noted its create sent), deliver (the create\'s answer handed back to the client: status and code), acknowledge (the store noted the answer), close (returned or threw)',
@@ -87,6 +92,8 @@ const SCOPE = deepFreeze({
     'native import(): the deny list covers CommonJS require only',
     'file reads, opens for reading, metadata changes (chmod, utimes), the fs calls Node makes inside one public call, and the bytes written through a write stream (its creation is a mark; teardown opens none)',
     'the form a body was handed over in (string or bytes): only its bytes',
+    // Every recording's header carries this text as it was recorded, so it keeps the paths the two modules had then; a module
+    // since moved to scripts/host/ is named where it is now by PLATFORM_CODE below.
     'code that runs on one platform only (scripts/lib/windows-folder-acl.js, and holdParent, releaseHold, protectNewParent and removeUnprotectedParent of scripts/lib/temp-workspace.js: the access list, whoami, icacls, the file a list is saved to, and the hold file of the plugin\'s temporary folder on Windows): a call made under it is not recorded, and its randomness is drawn from a stream of its own; its own tests pin it',
     'which of several overlapping async fs calls completed first: see normalized',
     'non-enumerable request options (the request scope a request carries)',
@@ -107,6 +114,7 @@ const SCOPE = deepFreeze({
     'answer timing, where a scenario declares inputs.answerTurn "settled": each answer is given in send order, at a join: once every async fs request the run had issued (reads included, whether it is a mark or not) and every Immediate it had scheduled completed, and two turns of the event loop passed with none in flight, however long that takes — so fs work running beside a request (a workspace made while a read is out) completes before its answer, in recording and replay alike, on a slow disk or a busy machine too',
   ],
 });
+// move-module: end keep
 
 const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');
 
@@ -167,11 +175,11 @@ const callerOf = (fn) => (framesOf(fn, 1)[0] || { file: '' }).file;
 // a file the list is saved to — all naming the machine's user) and is held by a file while it is judged; elsewhere its mode
 // does both, with no call of these.
 const PLATFORM_CODE = deepFreeze([
-  { file: 'scripts/lib/windows-folder-acl.js' },
-  { file: 'scripts/lib/temp-workspace.js', functions: ['holdParent', 'releaseHold', 'protectNewParent', 'removeUnprotectedParent'] },
+  { file: 'scripts/host/windows-folder-acl.js' },
+  { file: 'scripts/host/temp-workspace.js', functions: ['holdParent', 'releaseHold', 'protectNewParent', 'removeUnprotectedParent'] },
 ]);
 const PLATFORM_DEPTH = 12;
-// The plugin's own temporary folder (scripts/lib/temp-workspace.js PARENT_NAME): `-<uid>` follows it where the system has
+// The plugin's own temporary folder (scripts/host/temp-workspace.js PARENT_NAME): `-<uid>` follows it where the system has
 // owners, so it is a path root of its own.
 const PRIVATE_TEMP_NAME = 'power-platform-skills-model-apps';
 
@@ -237,10 +245,10 @@ function fixRun(config, underPlatform = () => false) {
 // so its place in the stream is the program's own order: a gate verdict on a request comes before that request's send.
 // Reads (GET, HEAD) pass every gate untouched, so only a request of another method has a gate event.
 const BOUNDARY_MODULES = Object.freeze({
-  barrier: 'scripts/lib/publication-barrier.js',
-  contract: 'scripts/lib/managed-feature-contract.js',
+  barrier: 'scripts/host/publication-barrier.js',
+  contract: 'scripts/host/managed-feature-contract.js',
   workflowGate: 'scripts/lib/deferred-workflow-gate.js',
-  createGate: 'scripts/lib/managed-create-transport.js',
+  createGate: 'scripts/host/managed-create-transport.js',
 });
 // A value as an event carries it: Sets and Maps as arrays, functions by their kind, depth-limited.
 function plainOf(value, depth = 0) {
@@ -502,7 +510,7 @@ function installBoundary({ emit, pluginFile, fold, Module, acknowledged = () => 
 // delivered once, when the store has durably acknowledged the very receipt that send dispatched: the same root, attempt
 // token, send epoch, dispatch token and body. A 2xx, another receipt's note or a note that threw is not that acknowledge.
 // Each store handle the managed binding store's rules open (engine/managed/managed-bindings.js createManagedBindings: every set of
-// rules made over a file store — the library binding's, lib/managed-bindings.js, and the one each build's binding-group openers make,
+// rules made over a file store — the library binding's, host/managed-bindings.js, and the one each build's binding-group openers make,
 // engine/build/writer/binding-groups.js), handed to `observe` in place. The factory is wrapped when its module loads, before any
 // importer destructures it, and each set of rules it makes has its two openers wrapped before it is returned: openManagedBindings's
 // handle, and openManagedContext's `store`. The rules' own call of openManagedBindings from openManagedContext is not wrapped (it is
@@ -598,7 +606,7 @@ function installStoreNotes({ emit, pluginFile, fold, Module, acknowledged }) {
   };
 }
 // Today's dashboard draft, in a parity run's evidence sidecar only (runEntry `evidence`, today's route). Today's create records its
-// draft on the attempt's store directly (lib/dashboard-reconcile.js createReceipted: `store.noteDashboardCreateDraft(token, …)`), before
+// draft on the attempt's store directly (host/dashboard-reconcile.js createReceipted: `store.noteDashboardCreateDraft(token, …)`), before
 // it pins the create and long before the observer's receipt opens; the engine records the same draft through its receipt's prepare
 // (engine/build/managed-lifecycle.js), which the parity child's store notes tell in the stream (installStoreNotes). So each store
 // handle the store's rules open is observed in place (observeStoreOpeners), and a draft note that RETURNED is told to the sidecar with the number of
@@ -629,7 +637,7 @@ function installDraftEvidence({ evidence, written, pluginFile, fold, Module }) {
 //     plugin frames on the stack that called it) and `reach-end` when it settles (`returned`, or `threw` with the error's
 //     code). Wrapped in Module._load before the load returns, so an importer that destructures at load gets the scope too; a call
 //     of the function from inside its own module does not (it never reads the export).
-//   - sdk: [method] — the same, for the named methods of every SDK the entry builds (lib/maker-sdk.js createMakerSdk), whose
+//   - sdk: [method] — the same, for the named methods of every SDK the entry builds (host/maker-sdk.js createMakerSdk), whose
 //     `by` frames name the producer that called the SDK: the one way to see a producer the module does not export.
 //   - sends: [pattern] — a send whose `METHOD url` matches carries `from`, the plugin frames on the stack when it reached the
 //     port (an await chain keeps its `async` frames; a callback queue does not, and then the scope stamp is the witness).
@@ -650,14 +658,18 @@ function installReach({ emit, pluginDir, fold, Module, spec }) {
     return /^(scripts|engine)\//.test(rel) && !/^scripts\/(vendor|tests)\//.test(rel) ? rel : null;
   };
   const transport = spec.transport || [];
-  // A transport file the fold cut in two (a split recorded in scripts/tests/fold-moves, e.g. scripts/lib/managed-feature-contract.js:
+  // A transport file the fold cut in two (a split recorded in scripts/tests/fold-moves, e.g. scripts/host/managed-feature-contract.js:
   // its old file is now a binding, its code lives in engine/managed/managed-feature-contract.js) is still the transport: the part's
   // frames are the cut file's own code, so they are skipped as its frames were. Read whatever the strict switch says — which code
-  // carries a send is a fact of the tree, not a relaxation of a check.
-  const splits = require('./fold-switch.js').readSplits();
+  // carries a send is a fact of the tree, not a relaxation of a check. A split's origin recorded before its binding moved
+  // (scripts/lib/ -> scripts/host/, a recorded move) is that binding at its path now, so it is read through the moves too.
+  const { readSplits, readMoves } = require('./fold-switch.js');
+  const splits = readSplits();
+  const moves = readMoves();
   const isTransport = (rel) => {
     const origin = splits.get(rel);
-    return transport.some((prefix) => rel.startsWith(prefix) || (origin !== undefined && origin.startsWith(prefix)));
+    const now = origin !== undefined ? moves.get(origin) || origin : undefined;
+    return transport.some((prefix) => rel.startsWith(prefix) || (origin !== undefined && (origin.startsWith(prefix) || now.startsWith(prefix))));
   };
   const depth = spec.depth || 12;
   // A port function taken by engine/support/required-ports.js takePorts is called through ONE arrow of that module (boundTo's
@@ -666,10 +678,10 @@ function installReach({ emit, pluginDir, fold, Module, spec }) {
   // Only that frame is left out: the module's other frames (the check that reads a port, which may run a getter) are callers like any
   // other. The arrow is found by its text, not by a line number written here, so an edit above it does not lose it; the module must
   // hold it exactly once (route-oracle-reach-frames.test.js). The same holds for the arrow the page backend's Node binding hands each
-  // library function and page read through (scripts/lib/genpage-sdk.js `bare`: `(...args) => fn(...args)`, so the function is called
+  // library function and page read through (scripts/host/genpage-sdk.js `bare`: `(...args) => fn(...args)`, so the function is called
   // with no receiver and nothing of it is read): it hands on the call, as the base's direct call did, with no frame of its own. And for
   // the arrow verify's Node host hands the reader's artifact reads and translation export through (scripts/host/verify-node.js `bare`).
-  const FORWARDING = [['engine/support/required-ports.js', '=> invoke(fn, receiver, args)'], ['scripts/lib/genpage-sdk.js', '=> (...args) => fn(...args)'], ['scripts/host/verify-node.js', '=> (...args) => fn(...args)']];
+  const FORWARDING = [['engine/support/required-ports.js', '=> invoke(fn, receiver, args)'], ['scripts/host/genpage-sdk.js', '=> (...args) => fn(...args)'], ['scripts/host/verify-node.js', '=> (...args) => fn(...args)']];
   const forwarding = new Map(FORWARDING.map(([file, arrow]) => {
     const lines = fs.readFileSync(path.join(pluginDir, ...file.split('/')), 'utf8').split('\n');
     const at = lines.flatMap((text, i) => (text.includes(arrow) ? [i + 1] : []));
@@ -936,7 +948,7 @@ function installChild(configFile) {
   // async context (`reach-in`), so the comparison can hold the window and what it owned to today's — no reach is made for it.
   // Only where the scenario's reach witness scopes that member (scenarios.js managed-value-retry): elsewhere today's run shows no
   // window either, so an engine one would be a difference of the witness, not of the route.
-  const scopesContextRun = Boolean(config.reach && (config.reach.modules || []).some((m) => m.file === 'scripts/lib/managed-create-context.js'
+  const scopesContextRun = Boolean(config.reach && (config.reach.modules || []).some((m) => m.file === 'scripts/host/managed-create-context.js'
     && (m.exports || []).some((x) => x.name === 'createManagedCreateContext' && (x.returns || []).includes('run'))));
   const checkedRuns = config.nodeBridge && evidence && scopesContextRun ? new AsyncLocalStorage() : null;
   const reachEmit = checkedRuns ? (line) => {
@@ -1002,7 +1014,7 @@ function installChild(configFile) {
     if (facets.createDispatchFacets === made && evidence) evidence({ ev: 'view-unobserved', base: 'publish-permit' });
   }
   const scoped = (sdk) => (reach && sdk ? reach.sdk(sdk) : sdk);
-  const makerSdk = require(pluginFile('scripts/lib/maker-sdk.js'));
+  const makerSdk = require(pluginFile('scripts/host/maker-sdk.js'));
   const createMakerSdk = makerSdk.createMakerSdk;
   // The engine route's derived views (engine parity child only). A lease's SDKs are views of the build's two SDKs made by
   // `withTransport(wrap)` (host/build-root-leases.js derive), and a fork of a reader SDK likewise: each view sends through what
@@ -1097,7 +1109,7 @@ function installChild(configFile) {
     if (!client) return observeViews(scoped(createMakerSdk.call(this, options, ...rest)), `sdk${++sdks}`);
     const wrapped = {};
     // The client's own keys, and the request methods it answers without owning them: the page backend's client is a Proxy over an
-    // empty object (lib/genpage-sdk.js watchThrottles, lib/app-component-scope.js wrap), so it has no own keys at all, and copying
+    // empty object (host/genpage-sdk.js watchThrottles, host/app-component-scope.js wrap), so it has no own keys at all, and copying
     // only those would hand the SDK a client with no `get`.
     const names = new Set([...Object.keys(client), ...Object.keys(METHOD_OF).filter((name) => typeof client[name] === 'function')]);
     for (const name of names) {
@@ -1312,11 +1324,11 @@ function installChild(configFile) {
       interrupted: (what) => emit({ ev: 'network-refused', what }),
     });
   }
-  // The Power Apps service client (lib/power-apps-service-client.js: the SDK's connectivity reads, GET only, on the Business
+  // The Power Apps service client (host/power-apps-service-client.js: the SDK's connectivity reads, GET only, on the Business
   // Application Platform and Power Apps runtime hosts) sends through dataverse-auth.js makeRequest, which it takes at load, so
   // it would ask for a socket. Its `request` seam is given the port instead, as its exports are first loaded: each of its
   // reads is then a send like any other, answered by the scenario (with no offer — it is not the SDK's Dataverse client).
-  const serviceClient = fold(pluginFile('scripts/lib/power-apps-service-client.js'));
+  const serviceClient = fold(pluginFile('scripts/host/power-apps-service-client.js'));
   const loadBeforeClient = Module._load;
   let clientWrapped = false;
   Module._load = function loadGivingClientPort(request, parent, isMain) {
@@ -1642,7 +1654,7 @@ function spawnChild(args, { cwd, env, dirs }) {
 // process (helpers/detached-children.js waitForPids).
 const waitForSpawned = (pids) => require('./detached-children.js').waitForPids(pids);
 
-// A lock a killed run left, as an input of the next (lib/process-owner.js stamps it), e.g.
+// A lock a killed run left, as an input of the next (host/process-owner.js stamps it), e.g.
 //   {"v":1,"pid":1073741824,"at":1735689600000,"host":"oracle-host","platform":"win32","rnd":"tvfby7bag2"}
 // (on Linux also "ns" and "start"). Its holder is GONE_PID on the recording's fixed host; what names the machine — the platform,
 // the Linux pid namespace — cannot be carried from the machine that recorded it to one that replays it (a lock of another
@@ -1657,7 +1669,7 @@ function goneHolderOf(text) {
   return { at: value.at, ...rest };
 }
 function goneHolderText({ at, ...rest }) {
-  const { ownerStamp } = require(path.join(PLUGIN_DIR, 'scripts', 'lib', 'process-owner.js'));
+  const { ownerStamp } = require(path.join(PLUGIN_DIR, 'scripts', 'host', 'process-owner.js'));
   return JSON.stringify({ ...ownerStamp({ pid: GONE_PID, hostname: () => FIXED.hostname, now: () => at }), ...rest });
 }
 
@@ -1816,7 +1828,7 @@ function normalizerOf(run) {
     const hit = under(s, temps) || under(s, roots);
     return hit ? hit[0] + pids(hit[1]) : pids(s);
   };
-  // A Linux owner stamp (lib/process-owner.js ownerStamp) carries two fields no other system writes, after `platform`:
+  // A Linux owner stamp (host/process-owner.js ownerStamp) carries two fields no other system writes, after `platform`:
   //   {"v":1,"pid":4242,"at":…,"host":"oracle-host","platform":"linux","ns":"pid:[4026531836]","start":"<boot id>:9822","rnd":"x"}
   // the pid namespace and the process's boot id and start ticks, which differ from run to run. They are dropped, with their comma,
   // so a run on Linux records the text (and so the bytes and hash) a run elsewhere does. Only those exact value shapes are dropped,

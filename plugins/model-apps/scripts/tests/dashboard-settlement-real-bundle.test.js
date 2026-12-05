@@ -1,5 +1,5 @@
 'use strict';
-// Declared dashboards on the managed settlement (lib/dashboard-reconcile.js), through the real maker SDK bundle, the
+// Declared dashboards on the managed settlement (host/dashboard-reconcile.js), through the real maker SDK bundle, the
 // plugin's real HTTP client and the run's real publication barrier, over a fake Dataverse that keeps a saved and a
 // published layer per systemform row (helpers/managed-wire.js). Each test counts what reaches the wire: the content
 // writes (POST/PATCH systemforms) and the PublishXml requests, by dashboard id.
@@ -15,13 +15,13 @@ const { ORIGIN, createManagedWire: createWire, sdkOver, clientOver } = require('
 // published read until its own publish, so the build's own publish is owed. Pinned here so a change of the default does not move them.
 const createManagedWire = (options = {}) => createWire({ ...options, platform: { createPublishesDashboardCaptions: false, ...(options.platform || {}) } });
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
 const X = require('./helpers/dashboard-formxml.js');
-const { openManagedContext } = require('../lib/managed-bindings.js');
-const { writeFileAtomic } = require('../lib/apply-snapshot-store.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { publishDeclaredDashboard, projectDashboard, preservationMatches, committedProjectionInput, committedDeclaration, canonicalDeclaration, validateDeclaredDashboard } = require('../lib/dashboard-reconcile.js');
-const { createAttemptSendObserver, publishManagedScope } = require('../lib/managed-feature-contract.js');
+const { openManagedContext } = require('../host/managed-bindings.js');
+const { writeFileAtomic } = require('../host/apply-snapshot-store.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { publishDeclaredDashboard, projectDashboard, preservationMatches, committedProjectionInput, committedDeclaration, canonicalDeclaration, validateDeclaredDashboard } = require('../host/dashboard-reconcile.js');
+const { createAttemptSendObserver, publishManagedScope } = require('../host/managed-feature-contract.js');
 const { LAYER_READERS } = require('../../engine/managed/layer-readers.js');
 const { ENV, APP, SOL, OPEN, ALL, catalogFor, declared, settle, makerRun, treeBytes, scopedSettle } = require('./helpers/dashboard-maker-run.js');
 // The $select of the publication read of a systemform's saved layer (systemform-published.js), with and without its

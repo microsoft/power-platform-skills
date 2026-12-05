@@ -1,5 +1,5 @@
 'use strict';
-// The pure App Spec contract half of scripts/lib/configuration-artifacts.js, which re-exports these names.
+// The pure App Spec contract half of scripts/host/configuration-artifacts.js, which re-exports these names.
 // app-spec.js requires this module, so its exports are read when a spec is checked, not while the two load.
 const appSpec = () => require('./app-spec.js');
 

@@ -10,10 +10,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { appUniqueName } = require('../lib/sdk-build.js');
-const { withAppBuildLease, isBuildLeaseActive } = require('../lib/app-operation-lease.js');
-const { openDashboardJournal, readJournalFile, journalFile, applyDashboardDecision } = require('../lib/dashboard-create-journal.js');
-const { environmentFingerprint, workspaceRoot } = require('../lib/page-ownership-records.js');
+const { appUniqueName } = require('../host/sdk-build.js');
+const { withAppBuildLease, isBuildLeaseActive } = require('../host/app-operation-lease.js');
+const { openDashboardJournal, readJournalFile, journalFile, applyDashboardDecision } = require('../host/dashboard-create-journal.js');
+const { environmentFingerprint, workspaceRoot } = require('../host/page-ownership-records.js');
 
 const SCRIPT = path.join(__dirname, '..', 'build-model-app.js');
 const ENV = 'https://contoso.crm.dynamics.com';

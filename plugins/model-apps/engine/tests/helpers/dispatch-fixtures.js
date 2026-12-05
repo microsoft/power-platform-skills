@@ -7,7 +7,7 @@
 //
 // D_KIT (engine/gates/dispatch-facets.js checkDispatchKit) holds the answer rules of engine/managed/dashboard-create-answers.js
 // bound to the engine's own SHA-256 and UTF-8 decoding and to an absolute URL's pathname read by helpers/node-url-facts.js —
-// the same rules the library binds to Node's (scripts/lib/dashboard-create-answers.js). Which bodies are bytes the rules
+// the same rules the library binds to Node's (scripts/host/dashboard-create-answers.js). Which bodies are bytes the rules
 // decide themselves (any Uint8Array, of any realm), so a body that crossed a realm bridge needs no conversion.
 
 const { createDashboardCreateAnswers } = require('../../managed/dashboard-create-answers.js');

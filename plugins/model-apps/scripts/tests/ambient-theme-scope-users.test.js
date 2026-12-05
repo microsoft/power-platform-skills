@@ -1,5 +1,5 @@
 'use strict'; // @test area=architecture layer=unit kind=guard
-// The callers of the AMBIENT theme read route (lib/app-theme-reads.js, scoped by AsyncLocalStorage), a shrink-only ratchet. The
+// The callers of the AMBIENT theme read route (host/app-theme-reads.js, scoped by AsyncLocalStorage), a shrink-only ratchet. The
 // download captures an app's theme through the explicit route (engine/gates/session-root.js, the gate run's `themeRead` facet); the
 // build and verify still open their theme scopes the ambient way, around work that is not only reads. AsyncLocalStorage is a Node
 // API, so no caller may be added: a new theme operation takes the explicit route, and a caller that moves off the ambient one
@@ -14,20 +14,20 @@ const path = require('node:path');
 const ROOT = path.join(__dirname, '..', '..');
 const SOURCES = ['scripts', 'engine'];
 // The module is its command-line binding and the policy that binding makes its guard from; neither is a caller of the route.
-const AMBIENT_MODULES = new Set(['scripts/lib/app-theme-reads.js', 'engine/features/app/app-theme-reads.js']);
+const AMBIENT_MODULES = new Set(['scripts/host/app-theme-reads.js', 'engine/features/app/app-theme-reads.js']);
 const USE = /\bambientThemeReads\b|\bthemeReads: true\b|require\(['"][^'"]*app-theme-reads(?:\.js)?['"]\)/;
 // Generated or vendored: never a caller of the plugin's own modules.
-const SKIP = new Set(['scripts/lib/sdk-bundle.js']);
+const SKIP = new Set(['scripts/host/sdk-bundle.js']);
 
 const BASELINE = Object.freeze({
   // The engine build root's one theme registry (engine/build/apply-lease-ports.js createLeaseThemes): it binds the theme runs once per root,
   // opened only by base name and only for the lease being worked, so a family never looks a run up ambiently. It loads the module
   // for that binding and the base names alone; the count is of lines, so this entry cannot narrow the use further than that.
   'engine/build/apply-lease-ports.js': 1,
-  'scripts/lib/maker-sdk.js': 1, // the loader behind the SDK option `themeReads` (engine/transport/sdk-session.js)
+  'scripts/host/maker-sdk.js': 1, // the loader behind the SDK option `themeReads` (engine/transport/sdk-session.js)
   // The ambient route's theme run, handed the build by its composition (nodeWriterDefaults themeRun): the writer's own part
   // (engine/build/writer/run-notes.js themeRunOf) asks the default and names no ambient route of its own.
-  'scripts/lib/sdk-build.js': 1,
+  'scripts/host/sdk-build.js': 1,
   // verify's theme reader, split from its command (scripts/verify-model-app.js, 3): the request for its SDK, in the engine's reader rules;
   // the SDK made with the guard, in the command's Node environment; the theme run's module, loaded through the command's own require at
   // the read, as the command always loaded it.

@@ -9,7 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { watchViews } = require('./helpers/sdk-views.js');
-const { createConfigurationRuntime } = require('../lib/configuration-build.js');
+const { createConfigurationRuntime } = require('../host/configuration-build.js');
 const { API, configSpec, configHarness, configPass, shapeOf } = require('./helpers/protected-config-harness.js');
 
 // A stack line, e.g. `    at async updateExactly (D:\...\scripts\lib\configuration-artifacts.js:1739:22)` or, for an anonymous

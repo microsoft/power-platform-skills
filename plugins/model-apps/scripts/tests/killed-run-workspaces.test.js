@@ -8,8 +8,8 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { privateTempRoot, tempEnv, startTarget, isRunning, waitUntil, readJsonWhenWritten, deadPid, holdExclusively, onTestEnd } = require('./helpers/kill-target-client.js');
-const { sweepDeadWorkspaces, workspaceParent, OWNER_FILE, REMOVING_SUFFIX, LENT_KEEP_MS } = require('../lib/temp-workspace.js');
-const { ownerStamp } = require('../lib/process-owner.js');
+const { sweepDeadWorkspaces, workspaceParent, OWNER_FILE, REMOVING_SUFFIX, LENT_KEEP_MS } = require('../host/temp-workspace.js');
+const { ownerStamp } = require('../host/process-owner.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 
@@ -180,7 +180,7 @@ test('a run that lends its workspace to a program and finishes normally removes 
   assert.deepStrictEqual(fs.readdirSync(root).filter((name) => name !== path.basename(work)), [], 'nothing of the plugin\'s is left in the temp folder');
 });
 
-// The end of a run takes the plugin's folder when nothing is left in it (lib/temp-workspace.js), but a workspace that is LENT is not the maker's to take: the cleanup that solution-settings.js registers for the end of the
+// The end of a run takes the plugin's folder when nothing is left in it (host/temp-workspace.js), but a workspace that is LENT is not the maker's to take: the cleanup that solution-settings.js registers for the end of the
 // process (host/node/exit-cleanup.js) removes it. That cleanup runs after the maker's own listener, which has by then found the lent workspace still in the plugin's folder and left the folder — so the folder was left behind, empty,
 // by every run that was cut short while pac ran. REAL processes, over a fake pac that cuts the run short.
 for (const [what, how, status] of [['process.exit(7)', 'exit', 7], ['an error nothing catches', 'throw', 1]]) {

@@ -5,7 +5,7 @@
 // hex digits, the site map's id).
 //
 // What the entry hands over is its own (`withThrowawaySdk`, `nodeTransport` and the crypto defaults `randomBytes` / `randomUUID`, which
-// it destructured when it was required, and the page backend's factory, which `takePageBackend` reads off lib/genpage-sdk.js once: just
+// it destructured when it was required, and the page backend's factory, which `takePageBackend` reads off host/genpage-sdk.js once: just
 // before a derived name's suffix is drawn — where the script took it, with the page titles — else when the views are read), all called
 // bare, so an export replaced after that is not the one used, and a module a test stubs at the entry is; and `writeStderr`, its process's stderr). The test seams are the script's export's, unchanged: `httpClient` (the SDK's HttpClient in
 // place of the az-token one) and `seams` ({ randomHex, newId, makeGenpageSdk }), each read where the script read it — `randomHex` when
@@ -13,7 +13,7 @@
 const { leftOnDiskWarning } = require('../../engine/support/left-on-disk.js');
 
 // The tables the pages read and the default public view of each — what `pac model genpage upload --app-id` pinned into the app on every upload, and what the placement of a page in an app
-// that exists pins (lib/genpage-sdk.js `placeInApp`). An app made around a page that was created with no app has had no upload to pin them, so the create does. Both reads are the page backend's:
+// that exists pins (host/genpage-sdk.js `placeInApp`). An app made around a page that was created with no app has had no upload to pin them, so the create does. Both reads are the page backend's:
 // `describe` for a page's `dataSources` (a page the SDK holds as raw files has none it can read: `null`, which is said, never taken for "no tables") and `defaultViews`, the one definition of
 // "the default public view of a table" that the placement uses too. The backend is the page backend's own — its own throwaway workspace, removed whichever way this ends.
 //   -> { dataSources: [table…] (each once, in the order the pages name them), viewIds: [view id…], warnings: [text…] }

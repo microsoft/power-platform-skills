@@ -8,7 +8,7 @@
 
 // Today's executor is trapped before the context module is loaded (it keeps the function it was loaded with): a set the lease ran
 // through it would be counted.
-const MCT = require('../lib/managed-create-transport.js');
+const MCT = require('../host/managed-create-transport.js');
 const realSet = MCT.runWithManagedCreateSet;
 let todayCalls = 0;
 MCT.runWithManagedCreateSet = function runWithManagedCreateSet(...args) {
@@ -20,17 +20,17 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const G = require('./helpers/gate-pairs.js');
-const B = require('../lib/configuration-create-bindings.js');
-const E = require('../lib/configuration-value-entrance.js');
+const B = require('../host/configuration-create-bindings.js');
+const E = require('../host/configuration-value-entrance.js');
 const { configSpec, configHarness, withContext, configPass } = require('./helpers/protected-config-harness.js');
 const { createTerminalAuthority, TERMINAL_CODES } = require('../../engine/gates/build-ports.js');
 const { leaseParent, isLeaseParent } = require('../../engine/gates/build-operations.js');
 const { createConfigurationInput, familyAnswer, selectLeasePort } = require('../host/build-create-drivers.js');
 const { createTerminalOpener } = require('../../engine/build/apply-lease-ports.js');
-const { protectedLeasePort } = require('../lib/configuration-protected-sets.js');
+const { protectedLeasePort } = require('../host/configuration-protected-sets.js');
 const { engineBuildParts } = require('../host/engine-build-parts.js');
 const { makeBuildBases } = require('../host/build-root-bases.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const { witness, TERMINAL, failure } = require('./helpers/build-root-witness.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

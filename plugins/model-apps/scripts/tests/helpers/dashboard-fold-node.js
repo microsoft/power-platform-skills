@@ -1,7 +1,7 @@
 'use strict';
 // Runs the dashboard scenarios (engine/tests/helpers/dashboard-vectors.js) on the library's Node modules, in a process of its own:
 // the recovery workspace's folder (temp-workspace.js makeTempWorkspace, taken when the module loads, and fs.rmSync, read when it
-// removes) and the maker SDK module (lib/maker-sdk.js, read when an isolate is made) are replaced, before anything loads them, by
+// removes) and the maker SDK module (host/maker-sdk.js, read when an isolate is made) are replaced, before anything loads them, by
 // the scenarios' memory world, so no folder is made and no SDK is built. A process of its own because those replacements are
 // process-wide. Prints the answers as JSON; `--write <file>` writes them there instead.
 const fs = require('node:fs');
@@ -11,7 +11,7 @@ const V = require('../../../engine/tests/helpers/dashboard-vectors.js');
 async function main() {
   const world = V.dashboardWorld();
   const lib = path.join(__dirname, '..', '..', 'lib');
-  require(path.join(lib, 'temp-workspace.js')).makeTempWorkspace = (prefix) => world.make(prefix);
+  require(path.join(lib, '..', 'host', 'temp-workspace.js')).makeTempWorkspace = (prefix) => world.make(prefix);
   const rmSync = fs.rmSync;
   fs.rmSync = (dir, options) => {
     if (!/^scratch-\d+$/.test(String(dir))) return rmSync(dir, options);
@@ -19,12 +19,12 @@ async function main() {
     if (JSON.stringify(options) !== JSON.stringify({ recursive: true, force: true })) world.log.push(`scratch.remove-options ${JSON.stringify(options)}`);
     return world.remove(dir);
   };
-  Object.assign(require(path.join(lib, 'maker-sdk.js')), world.maker);
+  Object.assign(require(path.join(lib, '..', 'host', 'maker-sdk.js')), world.maker);
   const answers = await V.dashboardAnswers({
-    recovery: require(path.join(lib, 'dashboard-recovery-workspace.js')),
+    recovery: require(path.join(lib, '..', 'host', 'dashboard-recovery-workspace.js')),
     reopen: require(path.join(lib, '..', '..', 'engine', 'features', 'dashboards', 'dashboard-create-reopen.js')),
-    plain: require(path.join(lib, 'dashboard-plain-publication.js')),
-    reconcile: require(path.join(lib, 'dashboard-reconcile.js')),
+    plain: require(path.join(lib, '..', 'host', 'dashboard-plain-publication.js')),
+    reconcile: require(path.join(lib, '..', 'host', 'dashboard-reconcile.js')),
   }, world);
   const text = JSON.stringify(answers, null, 2);
   const at = process.argv.indexOf('--write');

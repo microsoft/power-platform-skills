@@ -5,7 +5,7 @@
 const { test } = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
-const { planFor, PHASES, appDef } = require('../lib/sdk-build.js');
+const { planFor, PHASES, appDef } = require('../host/sdk-build.js');
 const { assertGolden } = require('./helpers/golden.js');
 // Every app the PLUGIN creates carries an icon: `ensureAppIcon` (sdk-build.js) resolves the author's
 // `spec.app.icon` or generates an SVG web resource, and `appDef` passes its id as
@@ -33,7 +33,7 @@ for (const name of ['project-tracker', 'support-desk']) {
 }
 
 test('sitemap-XML golden: area + subarea icons', async () => {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/sdk-bundle.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
   const os = require('node:os');
   const spec = {
     solution: { uniqueName: 'GoldA', publisherPrefix: 'new' },

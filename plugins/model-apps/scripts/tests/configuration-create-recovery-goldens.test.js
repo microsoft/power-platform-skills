@@ -1,6 +1,6 @@
 'use strict'; // @test area=build layer=unit kind=golden
 // The GET-only recovery of interrupted configuration create units answers, refuses, reads and leaves the receipt as the released
-// module did. The scenarios (helpers/configuration-create-recovery-vectors.js) were run on lib/configuration-create-recovery.js as it
+// module did. The scenarios (helpers/configuration-create-recovery-vectors.js) were run on host/configuration-create-recovery.js as it
 // was before its logic moved into the engine, and fixtures/configuration-create-recovery-goldens.json is what they answered: every
 // decision, every read sent to the service and the receipt's bytes after each step. A receipt a released plugin wrote must be
 // recovered identically. Here they run again over the library binding every importer requires, and over the engine half on in-memory
@@ -21,8 +21,8 @@ const { nodeHost, withNodeEntropy, memoryWorld, readOnce, hostedAnswers } = requ
 const FIXTURE = path.join(__dirname, 'fixtures', 'configuration-create-recovery-goldens.json');
 
 const nodeAnswers = () => withNodeEntropy((entropy) => createRecoveryVectors({
-  S: require('../lib/configuration-create-state.js'),
-  R: require('../lib/configuration-create-recovery.js'),
+  S: require('../host/configuration-create-state.js'),
+  R: require('../host/configuration-create-recovery.js'),
   host: nodeHost(),
   entropy,
 }));

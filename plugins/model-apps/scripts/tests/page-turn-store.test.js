@@ -1,11 +1,11 @@
 'use strict';
-// The file store of page turn records (lib/page-turn-store.js): the first record for an id wins, and a record it cannot read is refused and left as it is.
+// The file store of page turn records (host/page-turn-store.js): the first record for an id wins, and a record it cannot read is refused and left as it is.
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { makeTurnBindingStore, appTurnsDir } = require('../lib/page-turn-store.js');
-const { makeTurnRecord } = require('../lib/page-turn-intent.js');
+const { makeTurnBindingStore, appTurnsDir } = require('../host/page-turn-store.js');
+const { makeTurnRecord } = require('../host/page-turn-intent.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
 const TURN = '6f1c2a4e-9b3d-47a1-b85c-0e2f7d914a63';

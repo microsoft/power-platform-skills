@@ -1,13 +1,13 @@
 'use strict';
 // The ownership binding groups a build opens, and whether protected configuration is in play.
-// Moved from lib/sdk-build.js unchanged, but for the store it opens: the managed binding store of record is the engine's rules
+// Moved from host/sdk-build.js unchanged, but for the store it opens: the managed binding store of record is the engine's rules
 // (engine/managed/managed-bindings.js createManagedBindings: its one opener, openManagedContext, and its read-only discovery,
 // discoverManagedStore) over the host's file store — the writer's `stores.managedBindings` port (engine/ports/managed-bindings-store.js;
 // on Node scripts/host/node/managed-bindings-store.js) — and whether a target can keep one is read through the host's `url` port.
 // Both are taken once: the parser and the store itself by createBindingGroupOpeners, which refuses a host that hands neither
 // (PORT_MISSING) before any opener runs; the store's members (each read once) and the rules over them at the first opener that reads the
 // store, which refuses a store that lacks a member (PORT_MISSING) before it reads anything, outside its own failure handling. Asking only
-// whether a store would be opened (opensStore) loads, reads and makes nothing, so a store a build never opens is never asked for its members. lib/build-writer/binding-groups.js is the Node binding.
+// whether a store would be opened (opensStore) loads, reads and makes nothing, so a store a build never opens is never asked for its members. host/build-writer/binding-groups.js is the Node binding.
 
 const { RETRY } = require('../../transport/retry-policy.js');
 const { ROW_FAMILIES } = require('../../managed/binding-facts.js');
@@ -19,7 +19,7 @@ const { takePorts } = require('../../support/required-ports.js');
 const { MANAGED_BINDINGS_STORE_METHODS, takePortsWithStore, takeStoreMembers } = require('../../ports/managed-bindings-store.js');
 
 // The workspace the store is kept in: the one the caller names (the lease port answers a named workspace unchanged:
-// lib/app-operation-lease.js applyWorkspaceOf), else the lease port's answer (`ports`, engine/ports/writer.js) for the app folder. The
+// host/app-operation-lease.js applyWorkspaceOf), else the lease port's answer (`ports`, engine/ports/writer.js) for the app folder. The
 // port is taken in two steps. Its shape first (storeWorkspaceOf): a caller that names no workspace and hands no lease port is refused
 // (PORT_MISSING) before any read, outside the opener's own failure handling, so it is never mistaken for an unreadable store. Then its
 // answer, inside that handling (the opener's try): a workspace the port cannot resolve (an app folder that is not a path) is the
@@ -86,7 +86,7 @@ function createBindingGroupOpeners(host) {
     }
   }
 
-  // Is protected configuration (`configurationIdentity: "stable-v1"`, lib/configuration-protected.js) in play for this apply? Yes when the
+  // Is protected configuration (`configurationIdentity: "stable-v1"`, host/configuration-protected.js) in play for this apply? Yes when the
   // App Spec opts in, and also when the opt-in is gone but the workspace's binding store still holds state for a configuration family
   // (ROW_FAMILIES: a committed group, a pending attempt, or a group it cannot use): removing the opt-in keeps what the store owes, so the
   // build must still run the store's debt sweep and its opt-in-removed stop (create-identity-opt-in-required). build-model-app.js asks this

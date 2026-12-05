@@ -1,6 +1,6 @@
 'use strict'; // @test area=build layer=root kind=transition
 // The ambient route's theme run is the composition's (engine/ports/writer.js WRITER_DEFAULTS themeRun; on the local route
-// lib/sdk-build.js nodeWriterDefaults, which answers lib/app-theme-reads.js ambientThemeRunFor of the SDK it is handed): the build asks
+// host/sdk-build.js nodeWriterDefaults, which answers host/app-theme-reads.js ambientThemeRunFor of the SDK it is handed): the build asks
 // for it where it looked the ambient run up itself before — the same run, at the same moment, between the same requests. Pinned over
 // the real vendored SDK and the theme fake (helpers/app-theme-server.js), as app-theme-port-lock.test.js runs the theme path: a changed
 // theme (an apply and the proof that follows). On the engine route the lease's theme port answers instead, and the default is never asked.
@@ -10,9 +10,9 @@ const assert = require('node:assert/strict');
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { membershipSpec, APP } = require('./helpers/app-membership-sdk.js');
 const { appThemeServer } = require('./helpers/app-theme-server.js');
-const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
-const owner = require('../lib/app-theme-reads.js');
-const { runSdkBuild } = require('../lib/sdk-build.js');
+const { createPassthroughCreates } = require('../host/creates-passthrough.js');
+const owner = require('../host/app-theme-reads.js');
+const { runSdkBuild } = require('../host/sdk-build.js');
 
 const THEME = { basePaletteColor: '#0F6CBD', appHeader: { background: '#112233', foreground: '#FFFFFF' } };
 const THEME_CHANGED = { basePaletteColor: '#0F6CBD', appHeader: { background: '#445566', foreground: '#FFFFFF' } };
@@ -49,7 +49,7 @@ test('the ambient theme run is asked for between the same requests as before, of
 test('the build asks the composition\'s themeRun default for it, at the same moments, and never looks the ambient run up itself', async (t) => {
   const { entriesOver } = require('../../engine/build/entry-pair.js');
   const { runSdkBuild: writerBody } = require('../../engine/build/writer/entry.js');
-  const { nodeWriterPorts, nodeWriterDefaults } = require('../lib/sdk-build.js');
+  const { nodeWriterPorts, nodeWriterDefaults } = require('../host/sdk-build.js');
   const server = appThemeServer(t, { engine: true });
   await server.sdk.initWorkspace();
   await server.sdk.fetchArtifact('app', APP);
@@ -85,7 +85,7 @@ const EXPECTED = [
 test('a composition that hands no theme run builds an app without a theme, and refuses one with a theme at the entry, before any request', async (t) => {
   const { entriesOver } = require('../../engine/build/entry-pair.js');
   const { runSdkBuild: writerBody } = require('../../engine/build/writer/entry.js');
-  const { nodeWriterPorts, nodeWriterDefaults } = require('../lib/sdk-build.js');
+  const { nodeWriterPorts, nodeWriterDefaults } = require('../host/sdk-build.js');
   const { RETRY, retryPolicyFor } = require('../../engine/transport/retry-policy.js');
   const server = appThemeServer(t, { engine: true });
   await server.sdk.initWorkspace();

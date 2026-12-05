@@ -3,8 +3,8 @@
 // readers (host/typescript-views.js — the vendored compiler and the lexer-alone switch), which the engine module may not hold. A caller that hands in its own
 // `pageViews` keeps them. The readers that take no page (describePageRefLocations, pageRefAdvice, navTargetParity) and PAGEREF_RULE are the engine's as they are.
 const engine = require('../../engine/features/pages/pageref-resolver.js');
-// The readers this process holds, fixed when this module is loaded (lib/host-page-views.js).
-const hostPageViews = require('../lib/host-page-views.js').navigationViews();
+// The readers this process holds, fixed when this module is loaded (host/host-page-views.js).
+const hostPageViews = require('./host-page-views.js').navigationViews();
 const withHost = (options) => ({ ...(options || {}), pageViews: (options && options.pageViews) || hostPageViews });
 
 module.exports = {

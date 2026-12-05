@@ -15,7 +15,7 @@ const readGolden = () => fs.readFileSync(GOLDEN, 'utf8').replace(/\r\n/g, '\n');
 const text = (vectors) => `${JSON.stringify(vectors, null, 1)}\n`;
 
 test('the create pin screen answers what the golden holds (Node, library module)', () => {
-  const screen = require('../lib/publication-pin-screen.js');
+  const screen = require('../host/publication-pin-screen.js');
   const vectors = { screen: screenVectors(screen), bodyText: bodyTextVectors(screen.bodyText, (numbers) => Buffer.from(numbers), (numbers) => new Uint8Array(numbers)) };
   if (process.env.UPDATE_GOLDENS === '1') fs.writeFileSync(GOLDEN, text(vectors));
   assert.equal(text(vectors), readGolden());
@@ -117,7 +117,7 @@ test('the barrier refuses unsent and typed every publish whose address its host 
   }
   assert.equal(checked, ODD_ANSWERS.length * 3 * 3 * 8);
   // The stock route, for contrast: the real binding classifies an absolute address of each action and answers it locally, unsent.
-  const stock = require('../lib/publication-barrier.js');
+  const stock = require('../host/publication-barrier.js');
   for (const setup of Object.keys(SETUPS)) {
     for (const action of ACTIONS) {
       for (const [form, at] of ADDRESS_FORMS.filter(([f]) => f.startsWith('absolute') || f.startsWith('upper-case'))) {

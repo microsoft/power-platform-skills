@@ -8,7 +8,7 @@
 // Map objects the command line makes, except `apply`, which must be the Boolean true: an apply never plans. The members only a dry run
 // honours (PLAN_ONLY below: livePlan, previewPush) are refused in any value, as is the 'structural' profile. The build lease is not an
 // option (it is a live object, not data): the run is held under the app's lease through `files.appLease`, from before the identity
-// read to the answer, as the command line holds it (lib/app-operation-lease.js), so a second apply of the same app in the workspace is
+// read to the answer, as the command line holds it (host/app-operation-lease.js), so a second apply of the same app in the workspace is
 // refused before it sends anything.
 //
 // The command line does not call this operation: it runs the same apply (runApplyCommand) under the lease it took itself, and the
