@@ -1,5 +1,5 @@
 // plugins/model-apps/scripts/tests/helpers/fake-auth.js
-// Shared piece of the CLI test harnesses that stub lib/dataverse-auth.js.
+// Shared piece of the CLI test harnesses that stub host/dataverse-auth.js.
 'use strict';
 const realAuth = require('../../host/dataverse-auth.js');
 

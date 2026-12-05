@@ -1,7 +1,7 @@
 'use strict';
 // The one way a test answers the build command's engine route (the product's only build route for an apply). The engine host does not
 // send through the HTTP client or the SDK the command's own requires make: its root's parts send on a socket of their own
-// (host/build-write-parts.js), with the credentials they read from lib/dataverse-auth.js. A double at the SDK or client level is never
+// (host/build-write-parts.js), with the credentials they read from host/dataverse-auth.js. A double at the SDK or client level is never
 // reached there, so a test answers at the socket instead:
 //   - `socket` is an in-memory https agent (helpers/in-memory-https.js) whose server hands every request, as the parts framed it, to the
 //     test's `answer(req)` ({ url, method, headers, body } → { statusCode, headers?, body? }, the shape route-oracle-org.js makeOrg and

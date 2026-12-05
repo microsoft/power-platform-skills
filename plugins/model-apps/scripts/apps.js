@@ -342,7 +342,7 @@ async function main() {
     result = failure(err, command === 'create' ? { written: false } : {});
   }
   // The SDK's notes on the push, for a run that finished and for one that failed after it: the failed run is the one that most needs them.
-  // The run's last writes: these lines, then the result and the exit, with no turn of the event loop between them — made blocking (lib/output-redaction.js).
+  // The run's last writes: these lines, then the result and the exit, with no turn of the event loop between them — made blocking (host/output-redaction.js).
   makeWritesBlocking(process.stdout, process.stderr);
   for (const warning of result.warnings || []) process.stderr.write(`⚠ ${warning}\n`);
   emitResult(result.ok, result, { ascii: true });
