@@ -34,6 +34,9 @@ const TYPED_OUTCOMES = 'engine/contract/typed-outcomes.js';
 const REQUEST_SCOPE = 'engine/context/request-scope.js';
 // And the request port it attaches to each SDK (the engine's own requests sent with the SDK's request call).
 const REQUEST_PORT = 'engine/transport/request-port.js';
+// And the write-outcome reader it binds to each failure it raises (the SDK's typed outcome), with the lost-answer mark it reads.
+const WRITE_OUTCOME = 'engine/transport/write-outcome.js';
+const ANSWER_EVIDENCE = 'engine/transport/answer-evidence.js';
 // What host/sdk-bundle.js does in Node, written for the realm: the v1 call shape over the v2 bundle, with the realm's URL (handed in
 // below: the v2 SDK parses every connection's instance URL with the host's WHATWG URL) as the compat entry's parser.
 const SHAPED = 'scripts/lib/sdk-bundle.bare.js';
@@ -109,6 +112,8 @@ function bareSdkRealm() {
       [TYPED_OUTCOMES]: fs.readFileSync(path.join(PLUGIN, TYPED_OUTCOMES), 'utf8'),
       [REQUEST_SCOPE]: fs.readFileSync(path.join(PLUGIN, REQUEST_SCOPE), 'utf8'),
       [REQUEST_PORT]: fs.readFileSync(path.join(PLUGIN, REQUEST_PORT), 'utf8'),
+      [WRITE_OUTCOME]: fs.readFileSync(path.join(PLUGIN, WRITE_OUTCOME), 'utf8'),
+      [ANSWER_EVIDENCE]: fs.readFileSync(path.join(PLUGIN, ANSWER_EVIDENCE), 'utf8'),
       'memory-storage.js': MEMORY_STORAGE,
       [SHAPED]: SHAPED_SDK,
     },
