@@ -2305,6 +2305,201 @@
   "https://contoso.crm.dynamics.com/api/data/v9.0/",
   "https://contoso.crm.dynamics.com/api/data/v9.0//accounts",
   "https://contoso.crm.dynamics.com/api/data/v9.0/accounts#x",
-  "https://contoso.crm.dynamics.com/api/data/v9.0/accounts\n"
- ]
+  "https://contoso.crm.dynamics.com/api/data/v9.0/accounts\n",
+  "https://contoso.crm.dynamics.com/api/data/v9.0/",
+  "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate"
+ ],
+ "apiUrlSolutionless": [
+  "https://contoso.crm.dynamics.com/api/data/v9.0/",
+  "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate"
+ ],
+ "callers": {
+  "app list: the saved layer (a bound function)": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": null,
+   "error": null,
+   "synchronous": false
+  },
+  "app list: the saved layer of one app": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate&$filter=uniquename eq 'contoso_sales''s app'",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": null,
+   "error": null,
+   "synchronous": false
+  },
+  "app list: the published layer": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=appmoduleid",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": null,
+   "error": null,
+   "synchronous": false
+  },
+  "app list: a next page of the bound function": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name&$skiptoken=%3Ccookie%20page%3D%222%22%2F%3E",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": null,
+   "error": null,
+   "synchronous": false
+  },
+  "app list: the saved layer, the transport fails": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": null,
+   "error": {
+    "code": "CONNECTION_ERROR",
+    "statusCode": 0,
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate",
+    "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate: socket closed at https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate"
+   },
+   "synchronous": false
+  },
+  "app list: a next page, the transport fails": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name&$skiptoken=%3Ccookie%20page%3D%222%22%2F%3E",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": null,
+   "error": {
+    "code": "CONNECTION_ERROR",
+    "statusCode": 0,
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name&$skiptoken=%3Ccookie%20page%3D%222%22%2F%3E",
+    "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name&$skiptoken=%3Ccookie%20page%3D%222%22%2F%3E: socket closed at https://contoso.crm.dynamics.com/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name&$skiptoken=%3Ccookie%20page%3D%222%22%2F%3E"
+   },
+   "synchronous": false
+  },
+  "configuration verify: an exact-id row": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/customapis(00000000-0000-0000-0000-000000000003)?$select=customapiid,uniquename,name,displayname",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": null,
+   "error": null,
+   "synchronous": false
+  },
+  "configuration verify: an exact-id row, solution-less": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/customapis(00000000-0000-0000-0000-000000000003)?$select=customapiid,uniquename,name,displayname",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": null,
+   "error": null,
+   "synchronous": false
+  },
+  "configuration verify: a namesake query": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/customapis?$select=customapiid,uniquename&$filter=uniquename eq 'contoso_Do%20It's'",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": null,
+   "error": null,
+   "synchronous": false
+  },
+  "configuration verify: a component type": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='customapi')?$select=ObjectTypeCode",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": [
+      [
+       "Consistency",
+       "Strong"
+      ]
+     ],
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": null,
+   "error": null,
+   "synchronous": false
+  },
+  "configuration verify: an exact-id row, the transport fails": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/customapis(00000000-0000-0000-0000-000000000003)?$select=customapiid,uniquename,name,displayname",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "events": null,
+   "error": {
+    "code": "CONNECTION_ERROR",
+    "statusCode": 0,
+    "url": "https://contoso.crm.dynamics.com/api/data/v9.0/customapis(00000000-0000-0000-0000-000000000003)?$select=customapiid,uniquename,name,displayname",
+    "message": "Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/customapis(00000000-0000-0000-0000-000000000003)?$select=customapiid,uniquename,name,displayname: socket closed at https://contoso.crm.dynamics.com/api/data/v9.0/customapis(00000000-0000-0000-0000-000000000003)?$select=customapiid,uniquename,name,displayname"
+   },
+   "synchronous": false
+  }
+ }
 }

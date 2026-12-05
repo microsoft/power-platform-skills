@@ -251,14 +251,40 @@ const EXTRAS = [
   ['delete, an empty options object, solution-less, gated', (c) => c.withoutSolution().delete('/accounts(1)', {}), { gated: true }],
 ];
 
-// The URL builder, on what a caller could hand it.
-const API_URLS = ['accounts', '/accounts', '', '//accounts', '/accounts#x', 'accounts\n'];
+// The URL builder, on what a caller could hand it: '/' is how the command-state listing (scripts/list-command-states.js) asks
+// for the API root, and the app list's bound-function path is what its error names (managed/app-components.js collectionRows).
+const APPS_PATH = '/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate';
+const API_URLS = ['accounts', '/accounts', '', '//accounts', '/accounts#x', 'accounts\n', '/', APPS_PATH];
+
+// The command-line callers that read through the SDK's client, each call as it makes it (one argument, no options): the app list
+// (scripts/apps.js: the saved layer through a bound function, the published layer, a continuation of either, one app by name)
+// over a solution-less SDK, and the protected configuration verify (scripts/host/verify-node.js: an exact-id row, a namesake
+// query with its literal percent-encoded, a member table's component type). A failing transport pins the error each sees.
+const failingTransport = (trail) => recordingTransport(trail, { failing: () => true });
+const APPS_NEXT = `${ORG}/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name&$skiptoken=%3Ccookie%20page%3D%222%22%2F%3E`;
+const ROW_READ = '/customapis(00000000-0000-0000-0000-000000000003)?$select=customapiid,uniquename,name,displayname';
+const CALLERS = [
+  ['app list: the saved layer (a bound function)', (c) => c.get(APPS_PATH), { solution: null }],
+  ['app list: the saved layer of one app', (c) => c.get(`${APPS_PATH}&$filter=uniquename eq 'contoso_sales''s app'`), { solution: null }],
+  ['app list: the published layer', (c) => c.get('/appmodules?$select=appmoduleid'), { solution: null }],
+  ['app list: a next page of the bound function', (c) => c.getAbsolute(APPS_NEXT), { solution: null }],
+  ['app list: the saved layer, the transport fails', (c) => c.get(APPS_PATH), { solution: null, transport: failingTransport }],
+  ['app list: a next page, the transport fails', (c) => c.getAbsolute(APPS_NEXT), { solution: null, transport: failingTransport }],
+  ['configuration verify: an exact-id row', (c) => c.get(ROW_READ)],
+  ['configuration verify: an exact-id row, solution-less', (c) => c.get(ROW_READ), { solution: null }],
+  ['configuration verify: a namesake query', (c) => c.get(`/customapis?$select=customapiid,uniquename&$filter=uniquename eq '${encodeURIComponent("contoso_Do It's")}'`)],
+  ['configuration verify: a component type', (c) => c.get("/EntityDefinitions(LogicalName='customapi')?$select=ObjectTypeCode")],
+  ['configuration verify: an exact-id row, the transport fails', (c) => c.get(ROW_READ), { transport: failingTransport }],
+];
 
 async function moreOf(client) {
   const sdk = makeSdk(recordingTransport([]), { solutionUniqueName: 'ContosoCore' });
   const apiUrl = API_URLS.map((text) => client(sdk).apiUrl(text));
   await sdk.dispose();
-  return { continuations: await rowsOf(client, CONTINUATIONS), refused: await rowsOf(client, REFUSED), extras: await rowsOf(client, EXTRAS), apiUrl };
+  const plain = makeSdk(recordingTransport([]));
+  const apiUrlSolutionless = ['/', APPS_PATH].map((text) => client(plain).apiUrl(text));
+  await plain.dispose();
+  return { continuations: await rowsOf(client, CONTINUATIONS), refused: await rowsOf(client, REFUSED), extras: await rowsOf(client, EXTRAS), apiUrl, apiUrlSolutionless, callers: await rowsOf(client, CALLERS) };
 }
 
 const raw = (sdk) => sdk.dataverse;
