@@ -28,7 +28,7 @@ const { takeUrlAnswer } = require('../ports/url.js');
 const { withRequestScope } = require('../context/request-scope.js');
 // The decisions a caller may inject (send-once, the workflow effect gate, the explicit admission): engine/transport/send-hooks.js.
 const { createSendHooks, dispatching, leaving, answered, refuseDisagreeingSpellings } = require('./send-hooks.js');
-const { mayResend, mayResendSafeRead, isRowCreate, isBulkCreate, provedNotDispatched, markRowCreateFailure, markBulkCreateFailure, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, writesOnce, refusedUnstarted } = require('./answer-evidence.js');
+const { mayResend, mayResendSafeRead, isRowCreate, isBulkCreate, provedNotDispatched, markRowCreateFailure, markBulkCreateFailure, markWriteAnswerLost, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, writesOnce, refusedUnstarted } = require('./answer-evidence.js');
 
 // The facts of `url` by the host's parser (the `url` port: eleven facts, or null where the URL Standard says parsing fails), read
 // through the port's own check, so an answer whose facts do not agree is no URL either. Null for both.
@@ -876,7 +876,8 @@ function createHttpClient(orgUrl, deps, options) {
     // condition header it carries: a replay inserts every row again.
     const bulkCreate = method_ === 'POST' && !rowCreate && isBulkCreate(method_, target.pathname), createOnce = rowCreate || bulkCreate;
     // A create's transport Error, marked by what its answer proves (a lost row-create answer for the SDK, a send proved never dispatched for the build).
-    const markCreate = (error, res) => (bulkCreate ? markBulkCreateFailure(error, res) : markRowCreateFailure(error, rowCreate && res));
+    // Any write's transport Error whose answer was lost is marked for the caller that can read it back (answer-evidence.js markWriteAnswerLost).
+    const markCreate = (error, res) => markWriteAnswerLost(bulkCreate ? markBulkCreateFailure(error, res) : markRowCreateFailure(error, rowCreate && res), isWrite && res);
 
     // What the caller is given for an answer that is not sent again — the last the loop got, or a throttled one a budgeted client did not wait for. An answer that is not a success is what an SDK makes an error message of (it quotes the body, and the
     // scripts print that message), so the token is taken out of it first — the body in whatever mode it is read in, and the headers. A success is the caller's data and is returned exactly as it came.
@@ -966,7 +967,7 @@ function createHttpClient(orgUrl, deps, options) {
       if (isWrite && isAmbiguousAnswer(res)) rememberAmbiguousSend(sendKey);
       if (res.error) {
         if (conditional) {
-          throw transportError(res, `Request failed: ${scrubText(res.error)} — this conditional ${method_} was not re-sent, because it may still commit and a re-send could only be refused as a false version conflict`);
+          throw markWriteAnswerLost(transportError(res, `Request failed: ${scrubText(res.error)} — this conditional ${method_} was not re-sent, because it may still commit and a re-send could only be refused as a false version conflict`), res);
         }
         // The server ANSWERED (status and headers arrived) and the body was then cut off. A POST may
         // already have been applied — re-sending a create here made a second row — so it is reported
