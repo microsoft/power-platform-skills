@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 'use strict';
+// move-module: keep as recorded
 // Run in a process of its own: `node probe-genpage-backend-hand-ins.js <plugin root>` prints, as JSON, what the page backend at
 // `<plugin root>/scripts/host/genpage-sdk.js` (scripts/lib/genpage-sdk.js before it moved there unchanged) did with what the Node host hands it — the plugin this file is in, or a checkout of the code
+// move-module: end keep
 // before the backend moved into the engine (the recorder of fixtures/genpage-backend-captures.json runs it on that, so the fixture is
 // the base's own answer). A fresh process, because what it probes is taken when the binding LOADS.
 //

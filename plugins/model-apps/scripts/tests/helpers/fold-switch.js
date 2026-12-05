@@ -223,9 +223,11 @@ function renameProvenance(text, moves, splits = new Map()) {
     // binding keeps its path and its exports, so the witness still names a file that exists.
     const reached = value.inputs && value.inputs.reach && value.inputs.reach.modules;
     if (Array.isArray(reached)) for (const m of reached) if (m && typeof m.file === 'string') m.file = moves.get(m.file) || m.file;
+    // move-module: keep as recorded
     // Its transport list (inputs.reach.transport) names the transport a send's plugin frames skip: path prefixes
-    // ('engine/transport/') and whole modules ('scripts/lib/managed-feature-contract.js'). A whole module that moved is renamed
-    // the same way; a prefix names no moved file and stays.
+    // ('engine/transport/') and whole modules ('scripts/lib/managed-feature-contract.js', as a recording made before that module
+    // moved holds it). A whole module that moved is renamed the same way; a prefix names no moved file and stays.
+    // move-module: end keep
     const transport = value.inputs && value.inputs.reach && value.inputs.reach.transport;
     if (Array.isArray(transport)) value.inputs.reach.transport = transport.map((t) => (typeof t === 'string' && moves.get(t)) || t);
     const after = JSON.stringify(value);

@@ -61,6 +61,9 @@ const deepFreeze = (value) => {
 };
 
 // What a recording establishes, and what it does not. Each `doesNotSee` entry is a limit a test states (route-oracle.test.js).
+// Every recording's header carries this text as it was recorded, so a module path in it stays as written when the module moves
+// (the move tool leaves the marked region alone; a rename here is a re-recording of every scenario).
+// move-module: keep as recorded
 const SCOPE = deepFreeze({
   sees: [
     'offer: each call of the SDK HTTP client (method, url, typed headers, body digest) and how it settled; no-send when it settled with no physical send',
@@ -111,6 +114,7 @@ const SCOPE = deepFreeze({
     'answer timing, where a scenario declares inputs.answerTurn "settled": each answer is given in send order, at a join: once every async fs request the run had issued (reads included, whether it is a mark or not) and every Immediate it had scheduled completed, and two turns of the event loop passed with none in flight, however long that takes — so fs work running beside a request (a workspace made while a read is out) completes before its answer, in recording and replay alike, on a slow disk or a busy machine too',
   ],
 });
+// move-module: end keep
 
 const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');
 
