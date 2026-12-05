@@ -15,14 +15,14 @@ Working directory created: D:\work\custom-api-lifecycle.
 - The existing server contract declares Action output NewStatus and Function output Total.
 
 ## Phase 1 - Builder gate and discovery
-- Command: node scripts\host\feature-flags.js custom-api
+- Command: node scripts\lib\feature-flags.js custom-api
 - Result: enabled, exit 0.
 - Command: node scripts\list-custom-apis.js https://contoso.crm.dynamics.com --entities salesorder
 - Result: discovery in tool-results.json; exact names, kinds, bound entity and parameterKinds.
 - Unattended default: plan approval -> approved
 
 ## Phase 4.6 - Re-probe before generation
-- Command: node scripts\host\feature-flags.js custom-api
+- Command: node scripts\lib\feature-flags.js custom-api
 - Result: enabled, exit 0; this is the fresh probe after discovery and planning.
 - actions.json is the bare array matching the plan and discovered metadata.
 
@@ -37,14 +37,14 @@ Working directory created: D:\work\custom-api-lifecycle.
 - Result: create in tool-results.json; created/config.json has both bindings.
 
 ## Edit Phase 6 - Preserve
-- Command: node scripts\host\feature-flags.js custom-api
+- Command: node scripts\lib\feature-flags.js custom-api
 - Result: enabled.
 - Write page.tsx; snapshot stages/with-api.tsx remains unchanged.
 - Command: node scripts\genpage-upload.js --page-id 99999999-9999-4999-8999-999999999999 --code-file page.tsx --prompt-file preserve-prompt.txt --agent-message-file preserve-message.txt
 - Prompt scope: spacing-only edit; --actions omitted, preserved/config.json retains both entries.
 
 ## Edit Phase 6 - Explicit clear
-- Command: node scripts\host\feature-flags.js custom-api
+- Command: node scripts\lib\feature-flags.js custom-api
 - Result: enabled.
 - Write page.tsx; final source contains no API calls.
 - Command: node scripts\genpage-upload.js --page-id 99999999-9999-4999-8999-999999999999 --code-file page.tsx --actions clear-actions.json --prompt-file clear-prompt.txt --agent-message-file clear-message.txt

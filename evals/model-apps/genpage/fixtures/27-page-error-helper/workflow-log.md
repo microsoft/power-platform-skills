@@ -44,7 +44,7 @@ working directory, so file arguments are relative to it.
 
 ### Custom API discovery (genpage-customapi-builder, Mode: create)
 - Dispatched `Task genpage-customapi-builder` with Mode: create, https://contoso.crm.dynamics.com, page tables salesorder, the working directory and the plugin root
-- Builder ran `node 'D:/repo/plugins/model-apps/scripts/host/feature-flags.js' dataverse-operations` → disabled (no built-in operation is offered)
+- Builder ran `node 'D:/repo/plugins/model-apps/scripts/lib/feature-flags.js' dataverse-operations` → disabled (no built-in operation is offered)
 - Builder ran `node 'D:/repo/plugins/model-apps/scripts/list-custom-apis.js' 'https://contoso.crm.dynamics.com' --entities 'salesorder'` → cnt_ApproveOrder (Action, bound to salesorder, Comment: String)
 - Builder wrote custom-api-bindings.md (one binding row) and actions.json (a bare array holding that row)
 - Read custom-api-bindings.md; actions.json is a bare JSON array
@@ -94,7 +94,7 @@ working directory, so file arguments are relative to it.
 - actions.json is not empty: the create passes `--actions 'D:/work/order-approvals/actions.json'`
 
 ## Phase 4.7 — Page telemetry
-- Command: `node 'D:/repo/plugins/model-apps/scripts/host/feature-flags.js' custom-telemetry`
+- Command: `node 'D:/repo/plugins/model-apps/scripts/lib/feature-flags.js' custom-telemetry`
 - Result: `disabled` → Telemetry: disabled; the page contains no telemetry calls
 
 ## Phase 5a — Plan validation

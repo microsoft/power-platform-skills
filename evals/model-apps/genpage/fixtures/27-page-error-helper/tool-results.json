@@ -146,7 +146,7 @@
   {
     "id": "builtin-gate",
     "by": "genpage-customapi-builder",
-    "command": "node 'D:/repo/plugins/model-apps/scripts/host/feature-flags.js' dataverse-operations",
+    "command": "node 'D:/repo/plugins/model-apps/scripts/lib/feature-flags.js' dataverse-operations",
     "exitCode": 1,
     "result": "disabled"
   },
@@ -288,7 +288,7 @@
   },
   {
     "id": "gate-telemetry",
-    "command": "node 'D:/repo/plugins/model-apps/scripts/host/feature-flags.js' custom-telemetry",
+    "command": "node 'D:/repo/plugins/model-apps/scripts/lib/feature-flags.js' custom-telemetry",
     "exitCode": 1,
     "result": "disabled"
   },

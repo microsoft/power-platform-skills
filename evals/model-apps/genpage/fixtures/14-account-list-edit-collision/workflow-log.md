@@ -76,10 +76,10 @@ working-directory file before Phase 6.5 rewrote it in place).
 - Plan says `No connector bindings.` → Connectors: none; no connectors.json, no --connectors
 
 ## Phase 4.6 — Custom API bindings
-- `node scripts\host\feature-flags.js custom-api` → disabled; plan body is exactly `No custom API bindings.` → continue with no actions.json
+- `node scripts\lib\feature-flags.js custom-api` → disabled; plan body is exactly `No custom API bindings.` → continue with no actions.json
 
 ## Phase 4.7 — Page telemetry
-- `node scripts\host\feature-flags.js custom-telemetry` → disabled → Telemetry: disabled
+- `node scripts\lib\feature-flags.js custom-telemetry` → disabled → Telemetry: disabled
 
 ## Phase 5a — Plan validation: duplicate file name detected
 - Read genpage-plan.md ## Pages: 2 rows (Accounts, Edit Account); both have a ### subsection in ## Per-Page Specifications

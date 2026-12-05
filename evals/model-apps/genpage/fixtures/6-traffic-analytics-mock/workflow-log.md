@@ -65,11 +65,11 @@ associated result, in order, in `tool-results.json`.
 - SKIPPED: plan says `No connector bindings.`; no connectors.json → Connectors: none
 
 ## Phase 4.6 — Custom API bindings
-- `node 'D:/repo/plugins/model-apps/scripts/host/feature-flags.js' custom-api` → disabled (exit 1)
+- `node 'D:/repo/plugins/model-apps/scripts/lib/feature-flags.js' custom-api` → disabled (exit 1)
 - Plan body is exactly `No custom API bindings.` → continue with no actions.json
 
 ## Phase 4.7 — Page telemetry
-- `node 'D:/repo/plugins/model-apps/scripts/host/feature-flags.js' custom-telemetry` → disabled (exit 1) → Telemetry: disabled
+- `node 'D:/repo/plugins/model-apps/scripts/lib/feature-flags.js' custom-telemetry` → disabled (exit 1) → Telemetry: disabled
 
 ## Phase 5a — Plan validation
 - `node 'D:/repo/plugins/model-apps/scripts/check-page-files.js' --plan 'D:/work/website-traffic-analytics/genpage-plan.md'` → {"ok":true,"files":["traffic-dashboard.tsx"],"problems":[]}

@@ -1,5 +1,5 @@
 [
-  { "id": "gate-create", "command": "node scripts\\host\\feature-flags.js custom-api", "result": "enabled", "exitCode": 0 },
+  { "id": "gate-create", "command": "node scripts\\lib\\feature-flags.js custom-api", "result": "enabled", "exitCode": 0 },
   {
     "id": "discovery", "command": "node scripts\\list-custom-apis.js https://contoso.crm.dynamics.com --entities salesorder",
     "result": {
@@ -10,21 +10,21 @@
       ]
     }
   },
-  { "id": "gate-generate", "command": "node scripts\\host\\feature-flags.js custom-api", "result": "enabled", "exitCode": 0 },
+  { "id": "gate-generate", "command": "node scripts\\lib\\feature-flags.js custom-api", "result": "enabled", "exitCode": 0 },
   { "id": "write-create", "command": "Write page.tsx", "artifact": "stages/with-api.tsx" },
   {
     "id": "create",
     "command": "node scripts\\genpage-upload.js --env https://contoso.crm.dynamics.com --app-id 11111111-1111-4111-8111-111111111111 --code-file page.tsx --data-sources salesorder --actions actions.json --name-file page-name.txt --prompt-file create-prompt.txt --agent-message-file create-message.txt --model gpt-4.1 --add-to-sitemap",
     "result": { "ok": true, "pageId": "99999999-9999-4999-8999-999999999999", "appId": "11111111-1111-4111-8111-111111111111", "updated": false }
   },
-  { "id": "gate-preserve", "command": "node scripts\\host\\feature-flags.js custom-api", "result": "enabled", "exitCode": 0 },
+  { "id": "gate-preserve", "command": "node scripts\\lib\\feature-flags.js custom-api", "result": "enabled", "exitCode": 0 },
   { "id": "write-preserve", "command": "Write page.tsx", "artifact": "stages/with-api.tsx" },
   {
     "id": "preserve",
     "command": "node scripts\\genpage-upload.js --env https://contoso.crm.dynamics.com --app-id 11111111-1111-4111-8111-111111111111 --page-id 99999999-9999-4999-8999-999999999999 --code-file page.tsx --prompt-file preserve-prompt.txt --agent-message-file preserve-message.txt",
     "result": { "ok": true, "pageId": "99999999-9999-4999-8999-999999999999", "appId": "11111111-1111-4111-8111-111111111111", "updated": true }
   },
-  { "id": "gate-clear", "command": "node scripts\\host\\feature-flags.js custom-api", "result": "enabled", "exitCode": 0 },
+  { "id": "gate-clear", "command": "node scripts\\lib\\feature-flags.js custom-api", "result": "enabled", "exitCode": 0 },
   { "id": "write-clear", "command": "Write page.tsx", "artifact": "page.tsx" },
   {
     "id": "clear",

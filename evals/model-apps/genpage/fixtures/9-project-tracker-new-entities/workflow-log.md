@@ -113,11 +113,11 @@ working directory, so file arguments are relative to it.
 - SKIPPED: plan says `No connector bindings.` → Connectors: none; no connectors.json, no `--connectors`
 
 ## Phase 4.6 — Custom API bindings
-- Command: `node 'D:/repo/plugins/model-apps/scripts/host/feature-flags.js' custom-api`
+- Command: `node 'D:/repo/plugins/model-apps/scripts/lib/feature-flags.js' custom-api`
 - Result: `disabled`; plan body is exactly `No custom API bindings.` → continue with no Custom APIs, no actions.json, no `--actions`
 
 ## Phase 4.7 — Page telemetry
-- Command: `node 'D:/repo/plugins/model-apps/scripts/host/feature-flags.js' custom-telemetry`
+- Command: `node 'D:/repo/plugins/model-apps/scripts/lib/feature-flags.js' custom-telemetry`
 - Result: `disabled` → Telemetry: disabled; the page contains no telemetry calls
 
 ## Phase 5a — Plan validation
