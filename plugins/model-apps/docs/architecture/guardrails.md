@@ -199,10 +199,20 @@ sample-data phase as `data.add`, not `app.build`; the driver output's `nests` co
 is handed (deps, the SDK a factory made, a reader its caller made) is counted apart, as `injected`; a reader
 `readerFor` made is the operation's own code. The ports a driver hands a native run (`hook.hand`: the records reader, the
 http port, a copy of the vendored SDK core) are handed too, so the work behind them is the host's, not the operation's.
-Making a Node port is the host's work as well: the recorder's `factories` name its makers by export (`nodePorts`, each
-`scripts/host/node/ports/<key>.js` `<key>Port`, `createNodeClock` and `createNodeUrl`), so a composition that builds the
-ports inside an operation is still counted, but the port modules are not charged for being made. A call the operation then
-makes on a made port that crosses an export, and every other export of those modules, still counts.
+Making a Node port is the host's work as well, and only that is excused: the recorder's `portMakers` name its makers by
+export (`nodePorts`, each `scripts/host/node/ports/<key>.js` `<key>Port`, `createNodeClock` and `createNodeUrl`) and, for
+each, the adapter constructors it wraps (`filesPort` → `createNodeStateFiles`, `locksPort` → `createNodeStateLocks` and
+`createRefusedStateLocks`, `languagesPort` → `createNodeLanguages`, `scratchPort` → `createNodeScratch`, `clockPort` →
+`createNodeClock`, `urlPort` → `createNodeUrl`; the rest wrap none). A maker's call and its own call to one of those
+constructors are recorded apart, as `made`. Everything else that runs while it makes the port still counts: another export
+(`leaseHelpersNow`, `loadLeaseHelpers`), a module it loads (the store `managedBindingsPort` answers, the helpers
+`receiptsPort` keeps), an accessor or callback its caller handed it. What it returns is not treated as handed, so a call
+the operation makes on a made port that crosses an export counts however the port's members are defined. A composition
+that builds the ports inside an operation is still counted. `architecture-engine-layers.test.js` makes each listed maker
+in a fresh process and fails unless it is pure (no file, environment, clock, timer, random or child-process work; a
+module load only where it is declared) and answers a frozen port of its own functions, and unless the list matches the
+files of `scripts/host/node/ports/`. The recorder fixture (`scripts/tests/fixtures/op-closure-recorder/`) pins each
+case that must still count.
 `data.add` is measured through `--stage data` (an apply refuses the
 sample-data phase alone), so it includes the solution and data-model phases.
 
