@@ -8,7 +8,7 @@ const path = require('node:path');
 const { LOCAL_RECORD_LIMITS, recordStoreLimits } = require('./node-command-run.js');
 const { createNodeRecordReader } = require('./node/records-reader.js');
 const { createNodeClock } = require('./node/clock.js');
-const { dataverseOrigin } = require('../lib/dataverse-auth.js');
+const { dataverseOrigin } = require('./dataverse-auth.js');
 const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
 const { checkedRecords, pageNamesOf, createPageReaders } = require('../../engine/teardown/page-readers.js');
 

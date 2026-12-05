@@ -89,7 +89,7 @@ const { ownerStamp, ownerState, processAlive } = require('../process-owner.js');
 // Node lease this adapter does not use.
 const { LEASE_ATTEMPTS, LEASE_WAIT_MS } = require('../../../engine/state/record-lease.js');
 const { assertSafeOutputDir, writeFileSafe } = require('../safe-fs.js');
-const { redactFileData, redactOutput } = require('../../lib/output-redaction.js');
+const { redactFileData, redactOutput } = require('../output-redaction.js');
 const { physicalOf, entryClassifier } = require('./records-names.js');
 const { createNodeOwner } = require('./records-owner.js');
 const { installStaged, releaseOwnStaged } = require('./records-install.js');

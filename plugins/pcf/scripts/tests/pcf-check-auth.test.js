@@ -39,7 +39,7 @@ function execFileAsync({ pacOrg = null, slowPac = false }) {
 }
 
 async function run({ argv = ['--env', ENVURL], ...exec } = {}) {
-  const real = require('../lib/dataverse-auth.js');
+  const real = require('../host/dataverse-auth.js');
   const cli = loadCli(scriptPath, {
     argv,
     requires: {

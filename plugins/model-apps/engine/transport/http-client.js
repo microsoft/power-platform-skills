@@ -6,7 +6,7 @@
 //
 // It is the engine's, so it touches no host: the socket (`request`), the token (`getToken`), the clock (`now`, `sleep`),
 // randomness (`random`), the URL parser (`url`, the port engine/ports/url.js defines) and the HTTP-date reader (`parseDate`)
-// are all handed in by whoever makes the client — on the command line, scripts/lib/sdk-http-client.js, with Node's own. See
+// are all handed in by whoever makes the client — on the command line, scripts/host/sdk-http-client.js, with Node's own. See
 // createHttpClient for the whole list.
 //
 // The SDK's DataverseClient passes a FULL request URL (instanceUrl + /api/data/v9.x/...) and

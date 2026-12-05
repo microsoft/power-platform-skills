@@ -10,10 +10,10 @@ const vm = require('node:vm');
 const { spawnSync } = require('node:child_process');
 const bundle = require('../host/sdk-bundle.js');
 const { createMakerSdk } = require('../host/maker-sdk.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { writeFileSafe, appendFileSafe } = require('../host/safe-fs.js');
 const { writeFileAtomic } = require('../host/apply-snapshot-store.js');
-const { noteToken } = require('../lib/output-redaction.js');
+const { noteToken } = require('../host/output-redaction.js');
 const ai = require('../../engine/features/forms/artifact-intent.js');
 const { createHarness, seedForm, NOTES_CLASS_ID } = require('./helpers/form-store-harness.js');
 const { scriptsMatching, productionScripts, scriptLabel, withoutComments, SCRIPTS_DIR } = require('./helpers/production-scripts.js');
@@ -189,7 +189,7 @@ test('BYTES given to a file writer — a Buffer, a Uint8Array, a Uint16Array, a 
   }
   assert.deepStrictEqual(failures, []);
   // A view from another realm (a vm context, a worker's allocation) is a view all the same.
-  const { redactFileData } = require('../lib/output-redaction.js');
+  const { redactFileData } = require('../host/output-redaction.js');
   const foreign = vm.runInNewContext(`new Uint8Array(${JSON.stringify([...Buffer.from(BYTES_TEXT)])})`);
   assert.strictEqual(Buffer.from(redactFileData(foreign)).toString('latin1'), BYTES_MASKED);
   const foreignClean = vm.runInNewContext('new Uint8Array([1, 2, 3])');
@@ -219,7 +219,7 @@ test('a string a file writer DECODES — `hex`, `base64`, `base64url` — is wri
 });
 
 test('what does not move for bytes: bytes with no token are the very object and the same file, an empty view is written as it was, two appends are two lines, and a raw ArrayBuffer — no view — is refused by Node as it always was', () => {
-  const { redactFileData } = require('../lib/output-redaction.js');
+  const { redactFileData } = require('../host/output-redaction.js');
   const dir = makeTempDir('file-bytes-neighbours-');
   const plain = Buffer.from('bytes with no token');
   assert.strictEqual(redactFileData(plain), plain);
@@ -258,7 +258,7 @@ function recordingFs() {
 }
 
 test('data that cannot be checked is NOT written: a view whose bytes cannot be read (detached), and a string whose decoding fails, throw before anything is opened — the target as it was, no temporary file, nothing handed to the file system — and the error does not hold the data', () => {
-  const { redactFileData } = require('../lib/output-redaction.js');
+  const { redactFileData } = require('../host/output-redaction.js');
   const dir = makeTempDir('file-unchecked-');
   const target = path.join(dir, 'target.bin');
   fs.writeFileSync(target, 'as it was');
@@ -597,7 +597,7 @@ test('the writer pin catches a planted unguarded writer that obtains a token —
 });
 
 test('emitResult cleans the text it prints, where the stream\'s write has been replaced — a host that runs a script in its own process, a test that captures it', () => {
-  const { emitResult } = require('../lib/dataverse-auth.js');
+  const { emitResult } = require('../host/dataverse-auth.js');
   const printed = { stdout: [], stderr: [] };
   const ended = { code: null };
   const real = { exit: process.exit, stdout: process.stdout.write, stderr: process.stderr.write };

@@ -24,7 +24,7 @@ const QUEUED = path.join(__dirname, 'helpers', 'queued-stdio-preload.js');
 const ORDER = path.join(__dirname, 'helpers', 'write-order-preload.js');
 const FAKE_ORG = path.join(__dirname, 'helpers', 'fake-big-org-preload.js');
 const BUILDERS = path.join(__dirname, 'helpers', 'big-results.js');
-const AUTH = path.join(SCRIPTS, 'lib', 'dataverse-auth.js');
+const AUTH = path.join(SCRIPTS, 'host', 'dataverse-auth.js');
 const BIG = 30000;
 const SMALL = 2;
 // `queued`: the kind of pipe Linux and macOS give a script, on every platform. `own`: the process's own stdout and stderr (queued pipes on Linux and macOS, synchronous ones on Windows).
@@ -175,7 +175,7 @@ function endedWith(fn) {
 }
 
 test('pcf emitResult has every text it wrote taken whole by the pipe when it calls process.exit — a pipe that takes 64 KiB at once and queues the rest — and never returns to its caller', () => {
-  const { emitResult } = require('../lib/dataverse-auth.js');
+  const { emitResult } = require('../host/dataverse-auth.js');
   const calls = {
     ok: () => emitResult(true, rows(BIG)),
     error: () => emitResult(false, new Error(longText(BIG))),

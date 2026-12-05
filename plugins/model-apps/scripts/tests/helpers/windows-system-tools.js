@@ -7,7 +7,7 @@
 //   Try 'whoami --help' for more information.
 // so a test that asked for the user's SID by name read nothing on those machines.
 const path = require('node:path');
-const { windowsCmd } = require('../../lib/process-runner.js');
+const { windowsCmd } = require('../../host/process-runner.js');
 
 function systemTool(program, env = process.env) {
   return path.win32.join(path.win32.dirname(windowsCmd(env)), `${program}.exe`);

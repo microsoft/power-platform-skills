@@ -4,8 +4,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const nodeProcess = require('node:process');
-const { parseArgs, validateFlags, emitResult } = require('./lib/dataverse-auth.js');
-const { redactOutput, makeWritesBlocking } = require('./lib/output-redaction.js');
+const { parseArgs, validateFlags, emitResult } = require('./host/dataverse-auth.js');
+const { redactOutput, makeWritesBlocking } = require('./host/output-redaction.js');
 const { runPac } = require('./lib/pac-exec.js');
 const { validatePublisherPrefix, validateSolutionUniqueName, validateNamespace, validateControlName, orgControlName } = require('./lib/pcf-names.js');
 const { findControlProject } = require('./lib/pcf-build.js');

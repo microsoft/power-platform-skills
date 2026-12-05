@@ -8,7 +8,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
 const { createStableCreatePort, readFromOrg } = require('./helpers/stable-create-port.js');
@@ -860,7 +860,7 @@ test('a consent halt for a rule key with spaces or quotes prints a flag that rea
   const path = require('node:path');
   const { spawnSync } = require('node:child_process');
   const { authorizationKeys } = require('../build-model-app.js');
-  const { commandArg } = require('../lib/cli-failure.js');
+  const { commandArg } = require('../host/cli-failure.js');
   const dir = makeTempDir('config-authorize-shell-');
   const probe = path.join(dir, 'argv.js');
   fs.writeFileSync(probe, "require('node:fs').writeFileSync(process.env.AUTHORIZE_ARGV_OUT, JSON.stringify(process.argv.slice(2)));\n", 'utf8');

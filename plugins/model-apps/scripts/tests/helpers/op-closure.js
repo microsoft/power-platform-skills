@@ -461,7 +461,7 @@ const OPS_PROFILE = {
   outEnv: 'OP_CLOSURE_OUT',
   factories: {
     'scripts/host/maker-sdk.js': ['createMakerSdk', 'createNodeWorkspaceStorage'],
-    'scripts/lib/sdk-http-client.js': ['createAzHttpClient'],
+    'scripts/host/sdk-http-client.js': ['createAzHttpClient'],
     'scripts/host/genpage-sdk.js': ['makeGenpageSdk'],
     'scripts/host/node-transport.js': ['nodeTransport'],
   },

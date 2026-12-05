@@ -32,7 +32,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const auth = require(path.resolve(__dirname, '..', '..', 'lib', 'dataverse-auth.js'));
+const auth = require(path.resolve(__dirname, '..', '..', 'host', 'dataverse-auth.js'));
 const { createCloud } = require('./fake-power-platform.js');
 
 const config = JSON.parse(fs.readFileSync(process.env.FAKE_PLATFORM, 'utf8'));

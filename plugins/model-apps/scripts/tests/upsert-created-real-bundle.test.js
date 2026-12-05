@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 
 const { withThrowawaySdk } = require(path.join(__dirname, '..', 'host', 'throwaway-sdk.js'));
-const { createAzHttpClient } = require(path.join(__dirname, '..', 'lib', 'sdk-http-client.js'));
+const { createAzHttpClient } = require(path.join(__dirname, '..', 'host', 'sdk-http-client.js'));
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const ID = '11111111-1111-4111-8111-111111111111';

@@ -6,7 +6,7 @@
 // recording whose scenario module says `route: 'product'`). A throw is emitted as a failed result, as the entry's own guard does.
 const https = require('node:https');
 const { runOnEngine } = require('../../teardown-model-app.js');
-const { emitResult } = require('../../lib/dataverse-auth.js');
+const { emitResult } = require('../../host/dataverse-auth.js');
 
 function enterEngine() {
   return runOnEngine({ agents: { https: new https.Agent({ keepAlive: true }) } }).catch((err) => emitResult(false, err));

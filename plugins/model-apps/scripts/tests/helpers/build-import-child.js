@@ -25,7 +25,7 @@ const constructors = {
   'scripts/host/maker-sdk.js': ['createMakerSdk', 'createNodeWorkspaceStorage'],
   'scripts/vendor/cds-maker-sdk.cjs': ['createMakerSdk', 'createNodeWorkspaceStorage'],
   'scripts/host/genpage-sdk.js': ['makeGenpageSdk'],
-  'scripts/lib/sdk-http-client.js': ['createAzHttpClient'],
+  'scripts/host/sdk-http-client.js': ['createAzHttpClient'],
   'scripts/host/node-transport.js': ['nodeTransport'],
   'engine/transport/throttle-budget.js': ['makeThrottleBudget'],
   'engine/gates/gate-run.js': ['createGateRun'],

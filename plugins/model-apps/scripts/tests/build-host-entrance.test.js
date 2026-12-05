@@ -1088,7 +1088,7 @@ test('on the engine route page work needs the lease\'s page backend: an existing
 // one is given, else through the module's own request; a throw is inconclusive and does not stop the build. `seen` gets the own keys of
 // the check's `deps` and the answer (or the failure) its request met; `answer` is what the WhoAmI request answers or throws.
 function signInOverRequest(log, seen, answer = () => ({ status: 200, data: { OrganizationId: 'org-1' }, headers: { 'www-authenticate': 'Bearer' } })) {
-  const real = require('../lib/dataverse-auth.js');
+  const real = require('../host/dataverse-auth.js');
   const dataverseRequest = async (u, method, apiPath) => {
     if (apiPath !== 'WhoAmI') throw new Error(`${method} ${apiPath} is not answered here`);
     log.push('WhoAmI');

@@ -8,7 +8,7 @@
 // tests drive the whole path with synthesized exports (helpers/translation-export.js), from the answer of the request down to a cell.
 const test = require('node:test');
 const assert = require('node:assert');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { parseTranslationWorkbook, readTranslationLabels, settleCaption, isTranslationExport, WORKBOOK_ENTRY, LABELS_SHEET } = require('../host/translation-labels.js');
 const { workbookXml, zipOf, exportZip, exportAnswer, EXPORT_PATH, SPREADSHEET_NAMESPACE } = require('./helpers/translation-export.js');
 

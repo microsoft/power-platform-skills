@@ -9,7 +9,7 @@
 //   }
 // Same shape as fake-connection-reference-preload.js, which refuses only connection references; this one is for any path.
 const path = require('node:path');
-const http = require(path.join(__dirname, '..', '..', 'lib', 'sdk-http-client.js'));
+const http = require(path.join(__dirname, '..', '..', 'host', 'sdk-http-client.js'));
 const { createConfigOrg } = require(path.join(__dirname, 'fake-config-org.js'));
 
 const scenario = JSON.parse(process.env.WRITE_PIN_ORG || '{}');

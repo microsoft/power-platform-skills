@@ -21,8 +21,8 @@
 // are checked, prints the outcome and sets the exit code.
 const fs = require('node:fs');
 const path = require('node:path');
-const { parseArgs, validateFlags, emitResult } = require('./lib/dataverse-auth.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { parseArgs, validateFlags, emitResult } = require('./host/dataverse-auth.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 const { migrateAppSpec } = require('./host/app-spec.js');
 // The page readers, as the navigation readers and then the structural gate fixed them when the promotion loaded them, in that order
 // (host/host-page-views.js).

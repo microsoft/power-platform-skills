@@ -18,11 +18,11 @@ test('one request handed through the http verbs, an awaiting client and the sock
   const dir = makeTempDir('pin-recorder-');
   const fake = path.join(dir, 'fake-socket.js');
   // The socket answers at once: nothing leaves the process.
-  fs.writeFileSync(fake, `require(${JSON.stringify(path.join(LIB, 'dataverse-auth.js'))}).makeRequest = async () => ({ statusCode: 200, headers: { 'content-type': 'application/json' }, body: '{"UserId":"u"}' });\n`);
+  fs.writeFileSync(fake, `require(${JSON.stringify(path.join(LIB, '..', 'host', 'dataverse-auth.js'))}).makeRequest = async () => ({ statusCode: 200, headers: { 'content-type': 'application/json' }, body: '{"UserId":"u"}' });\n`);
   const script = path.join(dir, 'send.js');
   fs.writeFileSync(script, [
-    `const auth = require(${JSON.stringify(path.join(LIB, 'dataverse-auth.js'))});`,
-    `const { createAzHttpClient } = require(${JSON.stringify(path.join(LIB, 'sdk-http-client.js'))});`,
+    `const auth = require(${JSON.stringify(path.join(LIB, '..', 'host', 'dataverse-auth.js'))});`,
+    `const { createAzHttpClient } = require(${JSON.stringify(path.join(LIB, '..', 'host', 'sdk-http-client.js'))});`,
     "const tick = () => new Promise((r) => setTimeout(r, 1));",
     "const c = createAzHttpClient('https://contoso.crm.dynamics.com', { getToken: () => 't'.repeat(40), sleep: tick,",
     '  request: async (req) => { await tick(); return auth.makeRequest(req); } });',

@@ -205,7 +205,7 @@ const deny = (name) => () => {
 };
 // The route's own sender, when it is called, is written down (`route`): the run's witness that it went through the engine route.
 const transport = require(plugin('scripts/host/node-transport.js'));
-const httpClient = require(plugin('scripts/lib/sdk-http-client.js'));
+const httpClient = require(plugin('scripts/host/sdk-http-client.js'));
 const teardownApply = require(plugin('scripts/host/teardown-apply.js'));
 transport.nodeTransport = deny('nodeTransport');
 httpClient.createAzHttpClient = deny('createAzHttpClient');
@@ -283,7 +283,7 @@ if (typeof scenario.child === 'function') scenario.child({ plugin, note, shared,
 
 // 4. The entry, behind the production guard.
 process.argv = [process.argv[0], plugin('scripts/teardown-model-app.js'), ...argv];
-const { emitResult } = require(plugin('scripts/lib/dataverse-auth.js'));
+const { emitResult } = require(plugin('scripts/host/dataverse-auth.js'));
 const { main } = require(plugin('scripts/teardown-model-app.js'));
 // The witness that the run reached its entry; the route's own sender (`route`, above) is the witness it went through it.
 note({ ev: 'entered', route: 'engine' });

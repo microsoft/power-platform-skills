@@ -16,8 +16,8 @@ const { createSessionDecorator } = require('../../engine/transport/sdk-session.j
 const makerSdk = require('../host/maker-sdk.js');
 const bundle = require('../host/sdk-bundle.js');
 const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
-const { parseUrlFacts } = require('../lib/contract-host.js');
-const { redactOutput, guardWorkspaceStorage } = require('../lib/output-redaction.js');
+const { parseUrlFacts } = require('../host/contract-host.js');
+const { redactOutput, guardWorkspaceStorage } = require('../host/output-redaction.js');
 const { guardPageNesting } = require('../../engine/support/page-nesting.js');
 const { guardTableLists } = require('../../engine/transport/collection-answers.js');
 // lib/app-header-text.js, the wrapper the old factory required (removed with this move: nothing else in production used it).

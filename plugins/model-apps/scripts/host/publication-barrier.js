@@ -15,7 +15,7 @@ const withholdAllPorts = require('./withhold-all-batch-ports.js');
 // read as a body that could not be read where the barrier read it so before its fold: the hold's 409 and a refused permit
 // (engine/gates/publication-barrier.js, "The host's part").
 const { createPublicationBarrier, createWithholdAllBarrier } = makePublicationBarriers(
-  { url: pinScreenPorts.url, batchUrl: withholdAllPorts.url, hostBytes: pinScreenPorts.hostBytes, defaultTransport: () => require('../lib/dataverse-auth.js').makeRequest },
+  { url: pinScreenPorts.url, batchUrl: withholdAllPorts.url, hostBytes: pinScreenPorts.hostBytes, defaultTransport: () => require('./dataverse-auth.js').makeRequest },
   { readerFault: READER_FAULTS.UNREAD },
 );
 

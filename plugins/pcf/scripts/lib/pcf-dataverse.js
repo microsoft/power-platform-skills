@@ -1,6 +1,6 @@
 'use strict';
 
-const { createAzHttpClient } = require('./sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { odataLit } = require('./odata.js');
 
 const CUSTOM_CONTROL_SELECT = ['customcontrolid', 'name', 'version', 'componentstate', 'ismanaged'];

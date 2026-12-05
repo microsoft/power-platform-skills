@@ -45,8 +45,8 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { parseArgs, validateFlags, readLanguageCodeFlag, readJsonArg, emitResult, dataverseOrigin } = require('./lib/dataverse-auth.js');
-const { createAzHttpClient } = require('./lib/sdk-http-client.js');
+const { parseArgs, validateFlags, readLanguageCodeFlag, readJsonArg, emitResult, dataverseOrigin } = require('./host/dataverse-auth.js');
+const { createAzHttpClient } = require('./host/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { standaloneClient } = require('./host/standalone-read.js');
 const { readTranslationLabels, isTranslationExport } = require('./host/translation-labels.js');
@@ -64,7 +64,7 @@ const { makeTempWorkspace, sdkWorkspace } = require('./host/temp-workspace.js');
 const { assertSafeOutputDir } = require('./host/safe-fs.js');
 // The app's id and the ids of the roles associated with it live in engine/features/app/app-roles.js: the design document reads the same relationship. Still exported from here.
 const { appIdFor, appRoleIdsFor } = require('../engine/features/app/app-roles.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 const { componentTargetsFor } = require('../engine/verify/component-targets.js');
 const { sitemapXmlFor: readSitemapXml, createVerifyReader } = require('../engine/verify/verify-reader.js');
 const { verifyReaderHost, nodeVerifyEnvironment } = require('./host/verify-node.js');
@@ -73,7 +73,7 @@ const { VERIFY_USAGE, VERIFY_FLAGS, renderVerification } = require('../engine/ve
 // What the reader takes from this command's own bindings, as they are: the translation export (taken as this entry loads) and the declared
 // artifacts' readers (each lazy group loaded at its first call). The reader calls each bare, as this file called them. A module a check needs only when it runs (configuration kinds and their protected identity, the command-state URL parser, the ambient theme read) is loaded through this command's own require, at that check, as it always was.
 const readerHost = verifyReaderHost({ readTranslationLabels, readLiveForm, readLiveDashboard, readLiveRule, readLiveBpf, loadConfigurationArtifacts: () => require('./host/configuration-artifacts.js'),
-  loadConfigurationProtected: () => require('./host/configuration-protected.js'), loadContractHost: () => require('./lib/contract-host.js'), loadAppThemeReads: () => require('./host/app-theme-reads.js') });
+  loadConfigurationProtected: () => require('./host/configuration-protected.js'), loadContractHost: () => require('./host/contract-host.js'), loadAppThemeReads: () => require('./host/app-theme-reads.js') });
 
 // The environment port of the engine's app.verify (engine/contract/app-verify-ports.js) over what this command took from its modules, as it took them: its path module, the HTTP client
 // and transport, the throwaway SDK workspaces (an SDK never on the app folder's own `.maker-workspace`: host/verify-node.js says why), the page backend, the workspace's records and the

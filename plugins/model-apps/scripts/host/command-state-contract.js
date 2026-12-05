@@ -8,7 +8,7 @@
 // gave here before), so every approval key a maker was shown still names the same row.
 const engine = require('../../engine/contract/command-state-contract.js');
 const approvals = require('../../engine/contract/command-state-approvals.js');
-const { parseUrlFacts } = require('../lib/contract-host.js');
+const { parseUrlFacts } = require('./contract-host.js');
 
 const url = Object.freeze({ parse: parseUrlFacts });
 

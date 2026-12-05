@@ -9,8 +9,8 @@ const os = require('os');
 const path = require('path');
 const { detectBrowser } = require('./host/detect-browser');
 // npx is a batch shim on Windows; the runner starts it without a shell (see lib/process-runner.js).
-const { spawnProcess } = require('./lib/process-runner');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { spawnProcess } = require('./host/process-runner');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 
 function buildMcpArgs(browser, {
   configPath = path.join(__dirname, 'playwright-mcp-fullscreen.config.json'),

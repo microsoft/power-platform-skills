@@ -16,7 +16,7 @@
 const path = require('node:path');
 
 const PLUGIN = path.resolve(__dirname, '..', '..', '..', '..', '..');
-const { parseArgs, readJsonArg } = require(path.join(PLUGIN, 'scripts', 'lib', 'dataverse-auth.js'));
+const { parseArgs, readJsonArg } = require(path.join(PLUGIN, 'scripts', 'host', 'dataverse-auth.js'));
 const { migrateAppSpec } = require(path.join(PLUGIN, 'scripts', 'host', 'app-spec.js'));
 const { nodeTransport } = require(path.join(PLUGIN, 'scripts', 'host', 'node-transport.js'));
 const { openStandaloneManagedFence } = require(path.join(PLUGIN, 'scripts', 'host', 'managed-standalone-fence.js'));

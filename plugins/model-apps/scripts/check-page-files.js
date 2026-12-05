@@ -19,7 +19,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { pageFileProblems, pagesTables } = require('./host/page-file-targets.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 
 function checkPageFiles({ planPath, workingDir }) {
   if (!planPath) return { exit: 1, result: { ok: false, error: '--plan is required' } };

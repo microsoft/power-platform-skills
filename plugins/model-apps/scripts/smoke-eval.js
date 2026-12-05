@@ -12,7 +12,7 @@ const os = require('node:os');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 
 // A minimal 1x1 transparent PNG (base64) for the nav-icon web resource.
 const PNG_1x1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';

@@ -437,7 +437,7 @@ test('REAL BUNDLE: the deleted fallback leaves no trace in the bundle', async ()
 // rebuilt its headers would turn the fix off without a single other test noticing.
 test('REAL BUNDLE: a metadata read reaches the wire with Consistency: Strong through the plugin client, and a data read does not', async () => {
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
   const ENV = 'https://contoso.crm.dynamics.com';
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uptake-'));
   dirs.push(dir);

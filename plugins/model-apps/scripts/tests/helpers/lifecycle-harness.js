@@ -7,7 +7,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { performance } = require('node:perf_hooks');
-const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../../host/sdk-http-client.js');
 const { createPublicationBarrier } = require('../../host/publication-barrier.js');
 const { createMakerSdk: createVendoredMakerSdk, createNodeWorkspaceStorage } = require('../../host/maker-sdk.js');
 const { buildModelApp } = require('./build-host-for-test.js');

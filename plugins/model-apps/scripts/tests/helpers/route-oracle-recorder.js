@@ -360,7 +360,7 @@ function installBoundary({ emit, pluginFile, fold, Module, acknowledged = () => 
       return original(wrapped, fn);
     });
     wrapMethod(barrier, 'gateRequest', (original, args) => {
-      const request = args.length ? args[0] : require(pluginFile('scripts/lib/dataverse-auth.js')).makeRequest;
+      const request = args.length ? args[0] : require(pluginFile('scripts/host/dataverse-auth.js')).makeRequest;
       const through = typeof request === 'function' ? function throughGate(req) {
         const c = gateCalls.getStore();
         if (c && !c.told) {
@@ -1512,12 +1512,12 @@ function installMarks(emit, underPlatform) {
   };
 }
 
-// Subprocesses: the plugin starts them through scripts/lib/process-runner.js, whose exports are wrapped before any module
+// Subprocesses: the plugin starts them through scripts/host/process-runner.js, whose exports are wrapped before any module
 // destructures them (lib/dataverse-auth.js takes execFileAsync at load). A child_process call that does not come from the
 // runner (or from Node itself) is a raw spawn, recorded by its program name only: its arguments may carry a machine's paths.
 function installSpawns(emit, pluginFile, fold, underPlatform) {
   const childProcess = require('node:child_process');
-  const runnerFile = fold(pluginFile('scripts/lib/process-runner.js'));
+  const runnerFile = fold(pluginFile('scripts/host/process-runner.js'));
   // Only exec and execSync take a command line (`git status`); the other forms take the program itself, whose path may hold a
   // space (`C:\\Program Files\\nodejs\\node.exe`), so it is not split.
   const programOf = (file, via) => path.basename(via === 'exec' || via === 'execSync' ? String(file).trim().split(/\s+/)[0] || '' : String(file)).replace(/\.(cmd|bat|exe)$/i, '');
@@ -1535,7 +1535,7 @@ function installSpawns(emit, pluginFile, fold, underPlatform) {
     };
   }
   let runner;
-  try { runner = require(pluginFile('scripts/lib/process-runner.js')); } catch { return; }
+  try { runner = require(pluginFile('scripts/host/process-runner.js')); } catch { return; }
   for (const name of ['execFileAsync', 'runSync', 'spawnProcess', 'spawnResultSync', 'spawnResultTree']) {
     const real = runner[name];
     if (typeof real !== 'function') continue;

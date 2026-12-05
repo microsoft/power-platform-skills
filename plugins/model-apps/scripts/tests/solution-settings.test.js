@@ -12,7 +12,7 @@ const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { loadCli } = require('./helpers/cli-harness.js');
-const realAuth = require('../lib/dataverse-auth.js');
+const realAuth = require('../host/dataverse-auth.js');
 // The copy of the settings that pac is given is made the plain way here (helpers/plain-private-file.js: the real one asks Windows for an access list, half a second a copy); before the script is loaded.
 const plainPrivateFile = require('./helpers/plain-private-file.js');
 plainPrivateFile.install();

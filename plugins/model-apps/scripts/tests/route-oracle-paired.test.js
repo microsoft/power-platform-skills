@@ -24,7 +24,7 @@ const { APP } = require('./helpers/app-membership-sdk.js');
 const { appThemeServer, SOLUTION } = require('./helpers/app-theme-server.js');
 const { buildModelApp } = require('./helpers/build-host-for-test.js');
 const { ConnectionError } = require('../host/maker-sdk.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { openManagedBindings } = require('../host/managed-bindings.js');
 const { createWorkflowEffectGate } = require('../host/workflow-effect-context.js');
 

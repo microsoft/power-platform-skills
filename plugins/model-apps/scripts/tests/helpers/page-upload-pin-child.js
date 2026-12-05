@@ -33,7 +33,7 @@ if (process.argv[2] === '--hold') {
 const spec = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const LOG = process.argv[3];
 const SCRIPTS = path.resolve(__dirname, '..', '..');
-const client = require(path.join(SCRIPTS, 'lib', 'sdk-http-client.js'));
+const client = require(path.join(SCRIPTS, 'host', 'sdk-http-client.js'));
 const { fakeWorld } = require('./fake-genpage-server.js');
 const { runFolderNormaliser, runFolderRelative, slashRunPaths, withoutUid } = require('./run-folder.js');
 
@@ -86,7 +86,7 @@ for (const [name, fn] of Object.entries(world.http)) {
 client.createAzHttpClient = () => recorded;
 
 // The command-line block below is the child's copy of the entry's, so it takes the function before it is instrumented.
-const { makeWritesBlocking: blockWrites } = require(path.join(SCRIPTS, 'lib', 'output-redaction.js'));
+const { makeWritesBlocking: blockWrites } = require(path.join(SCRIPTS, 'host', 'output-redaction.js'));
 
 // ---- the retained Node captures --------------------------------------------------------------------------------------------------
 // A duration, and the turn's hashes over what the run minted (the new page's id, the time), differ from run to run.

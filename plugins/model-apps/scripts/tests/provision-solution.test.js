@@ -323,7 +323,7 @@ const ENVU = 'https://contoso.crm.dynamics.com';
 
 function solutionHarness({ argv, sdkFactoryThrows = null, initThrows = null, rmThrows = null, createSolution } = {}) {
   const fsCalls = [];
-  const real = require('../lib/dataverse-auth.js');
+  const real = require('../host/dataverse-auth.js');
   const emitted = [];
   const fsStub = {
     mkdtempSync: (p) => { fsCalls.push({ op: 'mkdtemp', p }); return p + 'XXXX'; },

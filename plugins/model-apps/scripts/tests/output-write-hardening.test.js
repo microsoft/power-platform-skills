@@ -611,7 +611,7 @@ test('download refuses a junction at .maker-workspace before writing the baselin
 // --- build workspace and approval record -------------------------------------------
 
 const BUILD_CLI = path.join(__dirname, '..', 'build-model-app.js');
-const realAuth = require('../lib/dataverse-auth.js');
+const realAuth = require('../host/dataverse-auth.js');
 
 // emitResult lives in a required module, so it sees the real process.exit. A stub that throws
 // keeps the test runner alive and still proves the CLI halted.

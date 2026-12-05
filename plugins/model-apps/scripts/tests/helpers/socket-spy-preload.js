@@ -2,7 +2,7 @@
 // A `node --require` preload that shows which socket an entry script's requests actually went out on. It replaces Node's own
 // `https.request` — the one function both sockets call to send to a Dataverse environment — with a spy that:
 //   - names the socket from the caller's stack: the Node http adapter (scripts/host/node/http.js) or the built-in socket
-//     (scripts/lib/dataverse-auth.js makeRequest); any other caller is 'other';
+//     (scripts/host/dataverse-auth.js makeRequest); any other caller is 'other';
 //   - sends the request on, over TLS, to a loopback HTTPS server (SOCKET_SPY_PORT) with the same method, path and headers, so
 //     the script runs to its end against a fake environment with no network and no name lookup. The server presents the test's
 //     own certificate (SOCKET_SPY_CA, a PEM file), trusted by these forwarded requests alone: verification stays on and nothing

@@ -71,7 +71,7 @@ function isDataverseOperationsEnabled(opts) {
 // (output-redaction.js). `exit`/`write` are injectable for unit testing.
 function exitIfDataverseOperationsDisabled(opts = {}) {
   if (isDataverseOperationsEnabled(opts)) return undefined;
-  require('../lib/output-redaction.js').makeWritesBlocking(process.stderr);
+  require('./output-redaction.js').makeWritesBlocking(process.stderr);
   const exit = opts.exit || process.exit;
   const write = opts.write || ((s) => process.stderr.write(s));
   write(dataverseOperationsDisabledMessage() + '\n');
@@ -92,7 +92,7 @@ function main(argv) {
   if (arg === '--list') {
     // The list ends with a warning for each bad entry of the flags file, and the process exits right after it: the writes are
     // made blocking first, or a pipe on Linux and macOS takes only what fits at once (output-redaction.js).
-    require('../lib/output-redaction.js').makeWritesBlocking(process.stdout, process.stderr);
+    require('./output-redaction.js').makeWritesBlocking(process.stdout, process.stderr);
     for (const { flag, enabled, source, status } of describe({})) {
       process.stdout.write(
         `${flag}: ${enabled ? 'enabled' : 'disabled'} (status: ${status}, source: ${source})\n`

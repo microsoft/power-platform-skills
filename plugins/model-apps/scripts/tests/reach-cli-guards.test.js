@@ -11,7 +11,7 @@ const path = require('node:path');
 const { engineRouteOver, TOKEN } = require('./helpers/reach-cli.js');
 const { engineAnswer } = require('./helpers/engine-answer.js');
 
-const realAuth = require(path.join(__dirname, '..', 'lib', 'dataverse-auth.js'));
+const realAuth = require(path.join(__dirname, '..', 'host', 'dataverse-auth.js'));
 const request = async () => ({ statusCode: 404, body: '' });
 const connect = () => https.globalAgent.createConnection({ host: 'contoso.example', port: 443 });
 const originals = () => ({ connection: https.globalAgent.createConnection, getAuthToken: realAuth.getAuthToken, getPowerAppsTokenAsync: realAuth.getPowerAppsTokenAsync });

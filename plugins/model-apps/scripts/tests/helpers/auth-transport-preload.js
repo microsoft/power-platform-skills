@@ -8,7 +8,7 @@
 // { exits, crashHandlers }: how many times process.exit was called and how many uncaughtException listeners the process ended with.
 const fs = require('node:fs');
 const path = require('node:path');
-const client = require(path.resolve(__dirname, '..', '..', 'lib', 'sdk-http-client.js'));
+const client = require(path.resolve(__dirname, '..', '..', 'host', 'sdk-http-client.js'));
 const { createFakeAppsOrg } = require('./fake-apps-org.js');
 
 const org = createFakeAppsOrg({});

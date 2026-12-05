@@ -3,7 +3,7 @@
 // replaces) is wrapped so that the FIRST request it carries is preceded by STRAY_OUTPUT, written the way a library writes — `console.error` to stderr and `console.log` to stdout (the SDK's
 // XML parser reports with `console.warn` and `console.error`) — after the run has been given its access token, so that what the text quotes of it is a token the script has sent.
 // Either order of loading works: it takes over `makeRequest` whether the fake platform has set it already or sets it afterwards.
-const auth = require('../../lib/dataverse-auth.js');
+const auth = require('../../host/dataverse-auth.js');
 
 let written = false;
 const wrap = (request) => async (options) => {

@@ -34,9 +34,9 @@
 // several SDKs over one folder, and the maker needs the warning once, not once per instance.
 const bundle = require('./sdk-bundle.js');
 const { loadVendoredTypeScript } = require('./typescript-compiler.js');
-const { parseUrlFacts } = require('../lib/contract-host.js');
+const { parseUrlFacts } = require('./contract-host.js');
 const { createSessionDecorator } = require('../../engine/transport/sdk-session.js');
-const { redactOutput } = require('../lib/output-redaction.js');
+const { redactOutput } = require('./output-redaction.js');
 const { legacyCopyFolders } = require('./workspace-configuration-memory.js');
 
 const session = createSessionDecorator({

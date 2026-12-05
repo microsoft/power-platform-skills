@@ -19,8 +19,8 @@ const https = require('node:https');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const auth = require('../lib/dataverse-auth.js');
-const outputRedaction = require('../lib/output-redaction.js');
+const auth = require('../host/dataverse-auth.js');
+const outputRedaction = require('../host/output-redaction.js');
 const { sdkFirst, connectivity, powerAppsPreflight } = require('../host/sdk-first.js');
 const { createBuildWriteRoot } = require('../../engine/gates/write-root.js');
 const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
@@ -275,7 +275,7 @@ test('engine route: a Dataverse token read that runs out of time ends the Azure 
 });
 
 test('older apply route: the HTTP client\'s timed-out Dataverse token read ends the Azure CLI tree before the request is refused, and sends nothing', async (t) => {
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
   const org = 'https://contoso-lifetime-sync-apply.crm.dynamics.com';
   let sent = 0;
   const client = createAzHttpClient(org, { request: async () => { sent += 1; return { status: 200, headers: {}, body: '{}' }; }, sleep: async () => {} });

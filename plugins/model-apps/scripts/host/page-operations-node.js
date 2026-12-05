@@ -148,7 +148,7 @@ const camel = (flag) => flag.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
  */
 function pageRequest(op, argv, usage) {
   if (op === 'page.upload') {
-    const { parseArgs, validateFlags } = require('../lib/dataverse-auth.js');
+    const { parseArgs, validateFlags } = require('./dataverse-auth.js');
     const { KNOWN, NEED_VALUE } = require('../../engine/features/pages/page-upload-checks.js');
     const flagError = validateFlags(argv, { known: KNOWN, needValue: NEED_VALUE });
     if (flagError) throw usage(flagError);

@@ -18,8 +18,8 @@ const http = require('node:http');
 const https = require('node:https');
 const net = require('node:net');
 const { makeTestCertificate } = require('./helpers/test-certificate.js');
-const { makeRequest, dataverseRequest } = require('../lib/dataverse-auth.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { makeRequest, dataverseRequest } = require('../host/dataverse-auth.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { nodeTransport } = require('../host/node-transport.js');
 
 const ORG = 'https://contoso.crm.dynamics.com';

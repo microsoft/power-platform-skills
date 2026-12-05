@@ -5,7 +5,7 @@
 // 501. No token is read and no network is used.
 //   WRITE_PIN_LIFECYCLE = JSON options for createLifecycleOrg (e.g. { "baseLanguage": 1033 }); empty for a fresh environment.
 const path = require('node:path');
-const http = require(path.join(__dirname, '..', '..', 'lib', 'sdk-http-client.js'));
+const http = require(path.join(__dirname, '..', '..', 'host', 'sdk-http-client.js'));
 const { createLifecycleOrg } = require(path.join(__dirname, 'fake-lifecycle-org.js'));
 
 const org = createLifecycleOrg(JSON.parse(process.env.WRITE_PIN_LIFECYCLE || '{}'));

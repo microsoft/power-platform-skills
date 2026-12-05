@@ -7,7 +7,7 @@ const { loadCli } = require('./cli-harness.js');
 const { makeTempDir } = require('./temp-dirs.js');
 const { TOKEN } = require('./reach-cli.js');
 const { engineAnswer, engineBody } = require('./engine-answer.js');
-const http = require('../../lib/sdk-http-client.js');
+const http = require('../../host/sdk-http-client.js');
 const createClient = http.createAzHttpClient;
 
 const scripts = path.join(__dirname, '..', '..');
@@ -33,7 +33,7 @@ function command(script, { org, argv, trace, request: onRequest, requires = {}, 
     return (await onRequest?.(req, endpoint)) ?? org.request(req);
   };
   const offline = { request, getToken: () => TOKEN, sleep: async () => {} };
-  const auth = loadCli(path.join(scripts, 'lib', 'dataverse-auth.js'));
+  const auth = loadCli(path.join(scripts, 'host', 'dataverse-auth.js'));
   const cliClients = [];
   const engine = script === 'build-model-app.js' ? engineAnswer(request) : null;
   const cli = loadCli(path.join(scripts, script), {

@@ -80,7 +80,7 @@ test('a files port over a caller\'s fs refuses the members whose Node helper wou
 });
 
 test('what a state module writes is scrubbed of an obtained token before the files port sees it, whatever the implementation', () => {
-  const { noteToken } = require('../lib/output-redaction.js');
+  const { noteToken } = require('../host/output-redaction.js');
   const { nodePorts } = require('../host/node/ports.js');
   const { createBuildJournal } = require('../../engine/state/build-journal.js');
   const { createWebResourceRecords } = require('../../engine/state/web-resource-records.js');

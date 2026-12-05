@@ -26,7 +26,7 @@ test('loading the barrier does not load the default transport: it is required at
 });
 
 test('gateRequest() handed no transport reads makeRequest at each call and calls it bare; any other non-function is refused', async () => {
-  const auth = require('../lib/dataverse-auth.js');
+  const auth = require('../host/dataverse-auth.js');
   const { createPublicationBarrier } = require('../host/publication-barrier.js');
   const saved = auth.makeRequest;
   const calls = [];

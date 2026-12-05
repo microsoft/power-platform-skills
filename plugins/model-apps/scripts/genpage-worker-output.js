@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 // The structural gate is shared with promote-intent-pages.js (see host/page-structure.js).
 const { pageStructureProblems: structuralProblems } = require('./host/page-structure.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 
 // The sidecar's suffix: `.<name>.dispatch-stamp.json` beside the page.
 const { STAMP_SUFFIX } = require('../engine/features/pages/worker-output.js');

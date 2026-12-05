@@ -4,7 +4,7 @@
 // result-schema-answers.test.js runs each operation's real producer on plain words and result-schema-markers.test.js on a marker. One
 // entry per operation: `input` is a request the operation admits, `ports` the ports it reads; `shows` (answers test) and `sources`
 // (markers test) say what the run must answer and which schema paths the environment's words reach.
-const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../../host/sdk-http-client.js');
 const { createCommandStateOrg, commandRow, ORIGIN, APP_ID } = require('./command-state-org.js');
 const { appUniqueName } = require('../../host/sdk-build.js');
 const { membershipSpec } = require('./app-membership-sdk.js');

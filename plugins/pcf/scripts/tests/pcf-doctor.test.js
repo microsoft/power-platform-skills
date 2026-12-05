@@ -66,7 +66,7 @@ function byId(findings, id) {
 
 function withProcessRunnerStub(stub, fn) {
   const pacExecPath = require.resolve('../lib/pac-exec.js');
-  const processRunnerPath = require.resolve('../lib/process-runner.js');
+  const processRunnerPath = require.resolve('../host/process-runner.js');
   const priorPacExec = require.cache[pacExecPath];
   const priorProcessRunner = require.cache[processRunnerPath];
   delete require.cache[pacExecPath];
@@ -607,7 +607,7 @@ test('required doctor finding ids have the expected severity and a concrete fix'
 
 async function runCli(argv, stubs) {
   const emitted = { stdout: '', stderr: '', exitCode: null };
-  const realAuth = require('../lib/dataverse-auth.js');
+  const realAuth = require('../host/dataverse-auth.js');
   const cli = loadCli(cliPath, {
     argv,
     requires: {

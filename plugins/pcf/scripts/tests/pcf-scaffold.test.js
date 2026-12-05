@@ -412,7 +412,7 @@ test('listRecipes rejects planned recipe metadata without explicit certification
 test('CLI --list shows recipe status and --recipe output names the recipe', () => {
   const { loadCli } = require('./helpers/cli-harness.js');
   const cli = path.join(ROOT, 'scripts', 'pcf-scaffold.js');
-  const realAuth = require('../lib/dataverse-auth.js');
+  const realAuth = require('../host/dataverse-auth.js');
   const emitted = [];
   const dataverseAuth = { ...realAuth, emitResult: (ok, payload) => { emitted.push({ ok, payload }); } };
   const calls = [];
@@ -454,7 +454,7 @@ test('CLI --list shows recipe status and --recipe output names the recipe', () =
 test('CLI rejects valued boolean scaffold switches before listing or writing', () => {
   const { loadCli } = require('./helpers/cli-harness.js');
   const cli = path.join(ROOT, 'scripts', 'pcf-scaffold.js');
-  const realAuth = require('../lib/dataverse-auth.js');
+  const realAuth = require('../host/dataverse-auth.js');
   const dataverseAuth = {
     ...realAuth,
     emitResult: () => {

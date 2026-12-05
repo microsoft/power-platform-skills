@@ -77,7 +77,7 @@
 // when it was loaded, as it always did, each called bare.
 const fs = require('node:fs');
 const path = require('node:path');
-const { parseArgs, validateFlags, emitResult } = require('./lib/dataverse-auth.js');
+const { parseArgs, validateFlags, emitResult } = require('./host/dataverse-auth.js');
 const { makeGenpageSdk, readTurnRecord } = require('./host/genpage-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { appTurnStore } = require('./host/page-turn-store.js');
@@ -87,7 +87,7 @@ const { makeThrottleBudget } = require('../engine/transport/throttle-budget.js')
 const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
 const genpageBase = require('./host/genpage-base.js');
 const { writeFileSafe } = require('./host/safe-fs.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 const { emitSkillCompleted } = require('./lib/telemetry/skill-completed.js');
 const pageUpload = require('../engine/features/pages/page-upload.js');
 const { beginUpload, classifyRun, finishUpload, takeRunPorts, deployUpload, textInput, KNOWN, NEED_VALUE, USAGE } = pageUpload;

@@ -21,7 +21,7 @@ const STOP = Object.assign(new Error('the probe stops the apply here'), { probeS
 
 // Replaced on their modules before the entry loads, as the entry takes them at its import or at its first call: the identity check
 // answers inconclusive (an apply goes on with a warning), the authoring language is settled, and the app folder's reader ends the run.
-const auth = require('../../lib/dataverse-auth.js');
+const auth = require('../../host/dataverse-auth.js');
 const realWrite = process.stderr.write;
 const writerTagged = (tag) => function write(chunk, ...rest) {
   if (typeof chunk === 'string' && chunk.startsWith('⚠ probe:')) {

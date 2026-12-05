@@ -7,7 +7,7 @@
 // Shared with the App Spec + CLI so the provisioned-language probe and the validator cannot disagree
 // about what counts as an LCID. app-spec.js does not require this module, so there is no cycle. Required at the call: app-spec.js
 // and the contract it loads are some 35 modules, and a script's `--help` and argument refusals, which load this module, never use it.
-const { normalizeLanguageCode } = require('../../engine/support/lazy-functions.js').lazyFunctions(() => require('../host/app-spec.js'));
+const { normalizeLanguageCode } = require('../../engine/support/lazy-functions.js').lazyFunctions(() => require('./app-spec.js'));
 const { nearestName } = require('../../engine/contract/nearest-name.js');
 const { execFileAsync, runSync, endCall } = require('./process-runner.js');
 const { azTimeoutMs, azTimeoutAdvice, cliFailureKind } = require('./cli-failure.js');

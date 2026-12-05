@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { createAzHttpClient, retryAfterMs, isBatchThrottled, isBatchDeadlockVictim, completeBatchStatus, isColumnCreateBatch, batchRetryAfterMs, throttleBackoffMs, RETRY_AFTER_CAP_MS } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient, retryAfterMs, isBatchThrottled, isBatchDeadlockVictim, completeBatchStatus, isColumnCreateBatch, batchRetryAfterMs, throttleBackoffMs, RETRY_AFTER_CAP_MS } = require('../host/sdk-http-client.js');
 
 // A fake transport that records the last request and returns a scripted response.
 function fakeTransport(scripted) {
@@ -378,7 +378,7 @@ test('a failure that is not a blip — an unknown host, a refused connection, a 
 test('the transport failures this client sends again are exactly the ones host/retry-policy.js calls a blip — a message either decides the same way', () => {
   const { judgeFailure } = require('../host/retry-policy.js');
   const blip = (words) => judgeFailure(Object.assign(new Error(`Transport failure reaching https://org.crm.dynamics.com/api/data/v9.0/x: Request failed: ${words}`), { code: 'CONNECTION_ERROR', statusCode: 0, url: 'https://org.crm.dynamics.com/api/data/v9.0/x' })).transport;
-  const { isTransientTransportFailure } = require('../lib/sdk-http-client.js');
+  const { isTransientTransportFailure } = require('../host/sdk-http-client.js');
   for (const words of [...TRANSIENT_TRANSPORT_FAILURES, ...CERTIFICATE_FAILURES, 'getaddrinfo ENOTFOUND contoso.invalid', 'connect ECONNREFUSED 127.0.0.1:443', 'boom']) {
     assert.strictEqual(isTransientTransportFailure(words), blip(words), words);
   }
@@ -424,7 +424,7 @@ test('Node\'s own verification error for a certificate whose alternative name sp
 });
 
 test('a transient code is sent again whatever the words say — the six the module treats as transient — and any other code is final even when the words sound transient', async () => {
-  const { TRANSIENT_TRANSPORT_CODES } = require('../lib/sdk-http-client.js');
+  const { TRANSIENT_TRANSPORT_CODES } = require('../host/sdk-http-client.js');
   assert.deepStrictEqual([...TRANSIENT_TRANSPORT_CODES].sort(), ['EAI_AGAIN', 'ECONNABORTED', 'ECONNRESET', 'EPIPE', 'ESOCKETTIMEDOUT', 'ETIMEDOUT']);
   for (const code of TRANSIENT_TRANSPORT_CODES) {
     const slept = [];
@@ -467,7 +467,7 @@ test('the error the client throws for a failed request carries Node\'s code besi
 test('the client and host/retry-policy.js decide a failure alike by its code — with the words beside it, whatever they quote', () => {
   const { judgeFailure, TRANSPORT_CODES } = require('../host/retry-policy.js');
   const { ConnectionError } = require('../host/maker-sdk.js');
-  const { isTransientTransportFailure, TRANSIENT_TRANSPORT_CODES } = require('../lib/sdk-http-client.js');
+  const { isTransientTransportFailure, TRANSIENT_TRANSPORT_CODES } = require('../host/sdk-http-client.js');
   const url = 'https://org.crm.dynamics.com/api/data/v9.0/x';
   // What the SDK does with the error the client throws: a ConnectionError of status 0 that keeps it as its cause (cds-maker-sdk DataverseClient.send).
   const blip = (words, code) => {
@@ -527,7 +527,7 @@ test('a 500 that is NOT a deadlock victim, or a $batch, still gets exactly one r
 const DIAGNOSTIC = (number) => ` CRM ErrorCode: -2147204784 Sql ErrorCode: -2146232060 Sql Number: ${number}`;
 const QUOTING = (number, name = 'Sql Number: 1205') => ` Sql error: Violation of UNIQUE KEY constraint 'ndx_name'. Cannot insert duplicate key. The duplicate key value is (${name}).${DIAGNOSTIC(number)}`;
 test('the deadlock signature is the LAST SQL number an answer gives — a maker\'s name that quotes 1205 cannot make a unique-key violation a deadlock victim, nor hide a real one', () => {
-  const { SQL_DEADLOCK_VICTIM } = require('../lib/sdk-http-client.js');
+  const { SQL_DEADLOCK_VICTIM } = require('../host/sdk-http-client.js');
   const victims = [
     ['the platform\'s own answer', ` Sql error: Generic SQL error.${DIAGNOSTIC(1205)}`],
     ['the number alone', 'Sql Number: 1205'],
@@ -1808,7 +1808,7 @@ test('sendOnce names a request by its method and URL, so a record DELETE it does
 // is not shown to have changed nothing, and an accepted re-send of one was measured publishing old content. Only the two answers that prove the platform never
 // started it are answered with a second send: a 401 (the token is refreshed) and a 429 of the service protection limits, whose documented codes ask for it.
 // A deadlock victim is re-sent by the layer above (the SDK's publishXml, or engine/codec/publish-xml.js), never here (sdk-resend-layers.test.js counts the layers).
-const { scrub: scrubToken, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal } = require('../lib/sdk-http-client.js');
+const { scrub: scrubToken, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal } = require('../host/sdk-http-client.js');
 const PUBLISH = `${ORG}/api/data/v9.2/PublishXml`;
 const PUBLISH_BODY = { ParameterXml: '<importexportxml><entities><entity>contoso_task</entity></entities></importexportxml>' };
 const PUBLISH_TOKEN = 'eyJ0eXAiOiJKV1QifQ.eyJhdWQiOiJodHRwczovL2NvbnRvc28ifQ.c2lnbmF0dXJlLW9mLXRoZS10b2tlbg';
@@ -1943,7 +1943,7 @@ test('publish once: the service protection codes are the three the api-limits pa
 
 // A failure's body carries the history of the sends that led to it, so a caller that would read a later answer as a definitive refusal (the business-rule gate in
 // host/sdk-build.js) can tell it is not one when an earlier send of the same request may have run. The marker is not enumerable: nothing that compares or prints a body sees it.
-const { HTTP_SEND_HISTORY } = require('../lib/sdk-http-client.js');
+const { HTTP_SEND_HISTORY } = require('../host/sdk-http-client.js');
 const MEMBER_POST = 'https://org.crm.dynamics.com/api/data/v9.0/workflows(00000000-0000-0000-0000-000000000000)/Microsoft.Dynamics.CRM.CreateProcessWithWfomJson';
 const REFUSED = { statusCode: 400, headers: {}, body: '{"error":{"code":"0x80040216","message":"An unexpected error occurred."}}' };
 const clientOver = (scripted) => {
@@ -2007,7 +2007,7 @@ test('a success carries no history', async () => {
 });
 
 // The ledger is bounded, and never by forgetting: past the bound every later failure reports an ambiguous earlier send, so the business-rule gate halts instead of skipping.
-const { MAX_AMBIGUOUS_SENDS } = require('../lib/sdk-http-client.js');
+const { MAX_AMBIGUOUS_SENDS } = require('../host/sdk-http-client.js');
 const ambiguousUrl = (i) => `https://org.crm.dynamics.com/api/data/v9.0/ambiguous${i}`;
 const overflowedClient = async () => {
   const { http, calls } = clientOver((opts) => (opts.url.includes('/ambiguous') ? { statusCode: 503, headers: {}, body: '' } : REFUSED));
@@ -2316,8 +2316,8 @@ test('over the engine socket the mark follows the port\u2019s evidence: a reset 
 
 test('the mark costs no URL parse on a healthy call and at most one on a lost answer after headers', async () => {
   const engine = require('../../engine/transport/http-client.js');
-  const { dataverseOrigin, tokenFailureMessage } = require('../lib/dataverse-auth.js');
-  const { parseUrlFacts } = require('../lib/contract-host.js');
+  const { dataverseOrigin, tokenFailureMessage } = require('../host/dataverse-auth.js');
+  const { parseUrlFacts } = require('../host/contract-host.js');
   const parses = async (answer, url) => {
     let n = 0;
     const host = {
@@ -2341,8 +2341,8 @@ test('the mark costs no URL parse on a healthy call and at most one on a lost an
 // checked, and the failure branches reuse it — for every POST, a row create or not, retried or sent once.
 test('a failing POST parses its URL exactly as often as a healthy one, a row create or not, retried or sent once', async () => {
   const engine = require('../../engine/transport/http-client.js');
-  const { dataverseOrigin, tokenFailureMessage } = require('../lib/dataverse-auth.js');
-  const { parseUrlFacts } = require('../lib/contract-host.js');
+  const { dataverseOrigin, tokenFailureMessage } = require('../host/dataverse-auth.js');
+  const { parseUrlFacts } = require('../host/contract-host.js');
   const parses = async (answer, url, once) => {
     let n = 0;
     const host = {

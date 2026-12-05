@@ -92,7 +92,7 @@ const SCRIPT = path.join(__dirname, '..', 'check-version.js');
 // check-version.js starts git through the plugin's process runner, so a copied plugin needs it too.
 const copyRunner = (pluginDir) => {
   fs.mkdirSync(path.join(pluginDir, 'scripts', 'lib'), { recursive: true });
-  fs.copyFileSync(path.join(__dirname, '..', 'lib', 'process-runner.js'), path.join(pluginDir, 'scripts', 'lib', 'process-runner.js'));
+  fs.copyFileSync(path.join(__dirname, '..', 'host', 'process-runner.js'), path.join(pluginDir, 'scripts', 'lib', 'process-runner.js'));
 };
 
 // The fixture's own git calls (not check-version's: the script's git runs once, as a user's would).

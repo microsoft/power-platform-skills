@@ -34,7 +34,7 @@ async function build(job, orgOf, t) {
   // outside a lease, as the files that start these processes once did, can never reach for `az`.
   if (job.route !== 'engine') {
     const genpage = require('../../host/genpage-sdk.js');
-    const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
+    const { createAzHttpClient } = require('../../host/sdk-http-client.js');
     const { TOKEN } = require('./reach-cli.js');
     const make = genpage.makeGenpageSdk;
     const send = async (req) => (await answer('today')(req, req.body)) ?? orgOf.request(req);

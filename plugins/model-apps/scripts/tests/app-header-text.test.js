@@ -8,11 +8,11 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const appHeaderWrites = require('../../engine/transport/app-header-writes.js');
-const { parseUrlFacts } = require('../lib/contract-host.js');
+const { parseUrlFacts } = require('../host/contract-host.js');
 // The guard as every SDK is given it (engine/transport/sdk-session.js): reading addresses with the host's url port.
 const guardAppHeaderWrites = (client, makeError) => appHeaderWrites.guardAppHeaderWrites(client, makeError, { parseUrl: parseUrlFacts });
 const { nonPlainHeaderTexts, describeHeldAppText, APP_HEADER_NOT_PLAIN_TEXT } = appHeaderWrites;
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 
 const API = 'https://contoso.crm.dynamics.com/api/data/v9.0';
 const APP = '11111111-2222-3333-4444-555555555555';

@@ -9,7 +9,7 @@
 // plugin's re-send rules make of an answer, not what a stub would. The scripted org answers each request by the first rule that
 // matches it; a rule may answer a sequence (one entry per send) and may run a side effect (`onSend`), such as arming a store fault.
 const path = require('node:path');
-const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../../host/sdk-http-client.js');
 const { createCompatMakerSdkFactory } = require('../../../engine/compat/sdk-v1-over-v2.js');
 const { makeTempDir } = require('./temp-dirs.js');
 

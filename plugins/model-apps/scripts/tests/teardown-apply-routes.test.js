@@ -30,7 +30,7 @@ const realTempWorkspace = require('../host/temp-workspace.js');
 const realSdk = require('../host/maker-sdk.js');
 const { withAppBuildLease } = require('../host/app-operation-lease.js');
 const snapStore = require('../host/apply-snapshot-store.js');
-const { getAuthToken } = require('../lib/dataverse-auth.js');
+const { getAuthToken } = require('../host/dataverse-auth.js');
 const { teardownBarrier, openTeardownApply } = require('../host/teardown-apply.js');
 const { createPublicationBarrier } = require('../host/publication-barrier.js');
 
@@ -338,7 +338,7 @@ function watched(target = {}) {
 }
 // The parsed flags watched: lib/dataverse-auth.js parseArgs as the entry calls it, its `flags` behind traps.
 function watchedFlags() {
-  const { parseArgs } = require('../lib/dataverse-auth.js');
+  const { parseArgs } = require('../host/dataverse-auth.js');
   let seen = null;
   return {
     auth: { parseArgs: (argv) => { const parsed = parseArgs(argv); seen = watched(parsed.flags); return { ...parsed, flags: seen.proxy }; } },
@@ -905,7 +905,7 @@ describe('named cases', () => {
       requires: {
         './host/teardown-apply.js': { openTeardownApply: denied('openTeardownApply') },
         './host/maker-sdk.js': { ...require('../host/maker-sdk.js'), createMakerSdk: denied('createMakerSdk') },
-        './lib/sdk-http-client.js': { ...require('../lib/sdk-http-client.js'), createAzHttpClient: denied('createAzHttpClient') },
+        './lib/sdk-http-client.js': { ...require('../host/sdk-http-client.js'), createAzHttpClient: denied('createAzHttpClient') },
         './host/node-transport.js': { ...require('../host/node-transport.js'), nodeTransport: denied('nodeTransport') },
         './host/sdk-teardown.js': { ...require('../host/sdk-teardown.js'), runTeardown: denied('runTeardown') },
         './host/managed-standalone-fence.js': { ...realFence, openStandaloneManagedFence: (...a) => { fences.push(a[0].workspaceDir); return realFence.openStandaloneManagedFence(...a); } },

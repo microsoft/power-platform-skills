@@ -54,9 +54,9 @@ const { SOCKET_READING, vendoredSdk, commandTokens, hostPorts, localInvocation }
 const { createNodeSources } = require('./node/sources.js');
 const { createNodeStaging } = require('./node/staging.js');
 const { commandSignIn } = require('./node/engine-node-tokens.js');
-const { dataverseOrigin } = require('../lib/dataverse-auth.js');
+const { dataverseOrigin } = require('./dataverse-auth.js');
 const { writeBaseline } = require('./deployed-baseline.js');
-const { makeWritesBlocking } = require('../lib/output-redaction.js');
+const { makeWritesBlocking } = require('./output-redaction.js');
 const { enginePluginVersion, ownVersionWords, validateAppSpec } = require('./app-spec.js');
 const { restoreManagedForms } = require('./declared-form-io.js');
 const { restoreManagedDashboards } = require('./declared-dashboard-io.js');

@@ -1350,7 +1350,7 @@ test('a failed solution add on the reuse path WARNS — it never fails an otherw
 // and nothing in it names the gate. The FIRST create of a build answering exactly this is read as "not available here"; the same answer
 // after a rule of this build was created, or any other failure, is not.
 const MEMBER_URL = 'https://contoso.crm.dynamics.com/api/data/v9.0/workflows(00000000-0000-0000-0000-000000000000)/Microsoft.Dynamics.CRM.CreateProcessWithWfomJson';
-const { HTTP_SEND_HISTORY } = require('../lib/sdk-http-client.js');
+const { HTTP_SEND_HISTORY } = require('../host/sdk-http-client.js');
 // `history` is what the plugin's HTTP client says of the sends that led to the answer (lib/sdk-http-client.js): the one send of a first attempt by default;
 // null is an answer from a transport that says nothing.
 function memberRefusal({ status = 400, code = '0x80040216', url = MEMBER_URL, message = 'An unexpected error occurred.', history = { sends: 1, earlierAmbiguous: false } } = {}) {
@@ -1431,7 +1431,7 @@ test('REAL BUNDLE: the refusal the bundle throws for HTTP 400 0x80040216 skips t
   dirs.push(dir);
   const memberPosts = [];
   // The plugin's own HTTP client over a fake transport: it is the one that tells the SDK's error what the sends before the answer were.
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
   const httpClient = createAzHttpClient('https://contoso.crm.dynamics.com', {
     getToken: () => 'TOK',
     sleep: async () => {},
@@ -1601,7 +1601,7 @@ test('only the answer the gate could accept is followed by a read: another refus
 const LATER_PHASES = ['business-rules', 'dashboards', 'app-shell'];
 async function buildThroughAdapter(answerMember, spec = threeRules(), workflowRows = () => []) {
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
   const { createGatedDashboards } = require('./helpers/gated-dashboards.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'br-hist-'));
   dirs.push(dir);

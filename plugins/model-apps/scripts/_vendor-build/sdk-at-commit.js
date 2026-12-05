@@ -18,7 +18,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { SDK_FOLDER, parseRushProjects, stripJsonComments } = require('./sdk-package.js');
-const { runSync } = require('../lib/process-runner.js');
+const { runSync } = require('../host/process-runner.js');
 
 // `git show` of a big file and `git ls-tree` of a big folder outgrow execFileSync's default 1 MB buffer.
 const MAX_BUFFER = 256 * 1024 * 1024;

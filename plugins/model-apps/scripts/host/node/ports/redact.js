@@ -4,7 +4,7 @@
 // host/safe-fs.js and writeFileAtomic apply to what they write). The scrub is looked up when it is called, so a test that replaces it
 // after the ports exist sees its replacement, as the modules did before they were split.
 function redactPort() {
-  return Object.freeze({ text: (text) => require('../../../lib/output-redaction.js').redactOutput(text) });
+  return Object.freeze({ text: (text) => require('../../output-redaction.js').redactOutput(text) });
 }
 
 module.exports = { redactPort };

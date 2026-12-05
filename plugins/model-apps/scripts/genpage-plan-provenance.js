@@ -29,7 +29,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pagesTables } = require('./host/page-file-targets.js');
 const { sha256 } = require('../engine/support/hash.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 
 // The gate is the engine's plan-provenance rule (engine/features/pages/plan-provenance.js) over the Node host, required at the point of
 // use so a usage refusal loads neither. What the host works with is taken now, when this script is loaded, as the gate always took it:

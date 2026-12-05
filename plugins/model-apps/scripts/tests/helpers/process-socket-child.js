@@ -37,7 +37,7 @@ const seen = { requests: [], direct: [], routes: [] };
 
 // Before anything reads the token: lib/dataverse-auth.js reads it through its own binding of getAuthToken, so the one place to
 // answer it is the Azure CLI call itself. Nothing else this child runs starts `az`.
-const processRunner = require('../../lib/process-runner.js');
+const processRunner = require('../../host/process-runner.js');
 const realRunSync = processRunner.runSync;
 processRunner.runSync = (command, args, options) => (command === 'az' && args[0] === 'account' && args[1] === 'get-access-token' ? `${TOKEN}\n` : realRunSync(command, args, options));
 
@@ -63,7 +63,7 @@ tls.connect = function redirected(...args) {
   return realConnect.apply(this, args);
 };
 
-const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../../host/sdk-http-client.js');
 const { nodeTransport, processSocket } = require('../../host/node-transport.js');
 const { openTeardownApply } = require('../../host/teardown-apply.js');
 const { createPublicationBarrier } = require('../../host/publication-barrier.js');

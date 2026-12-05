@@ -5132,7 +5132,7 @@ test('deploy: a throttle that asks for a second keeps the waits it always had �
 // The HTTP client draws its waits for a throttled answer from the run's budget when it is given one (lib/sdk-http-client.js); a client that is given none — the pcf plugin's, which has no budget — waits as it always did: at most five re-sends of
 // a throttled read or publish, each honouring a `Retry-After` of up to a minute. This pins that, with the same ten minutes of throttling the budgeted tests below cannot wait out.
 test('deploy: a client that is given no budget waits as it always did — five reads throttled for a minute are waited out by the client, five page writes by the backend, and the build succeeds', async () => {
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
   const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
   const { appDir, spec } = onePageApp('Overview');
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
@@ -5210,7 +5210,7 @@ const receiptsOfDriven = (spec, appDir) => readPageOwnership(path.join(appDir, '
 // The production stack under the pages phase: the HTTP client, drawing its waits from the run's budget, over the fake page service on a clock its waits move, and the page backend on it. The requests `refuse` names are answered
 // 429 with a `Retry-After` of `askSeconds`, as a transport answers them. `budget: false` is a run with none: a client and a backend that wait as they always did.
 function budgetedPages(server, { refuse = () => false, askSeconds = 600, budget = true } = {}) {
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
   const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
   const clock = movingClock();
   const waits = [];
@@ -5228,7 +5228,7 @@ function budgetedPages(server, { refuse = () => false, askSeconds = 600, budget 
 
 // With a budget the production client draws its waits for a throttled read or publish from it — with the backend's waits between the sends of a page write, and the build's own: one five minutes for the run.
 test('deploy: the HTTP client\'s waits for a throttled read are drawn from the run\'s budget with the backend\'s — two reads and two page writes throttled for a minute are waited out inside it, and the build succeeds', async () => {
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
   const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
   const { appDir, spec } = onePageApp('Overview');
   fs.writeFileSync(path.join(appDir, 'p.tsx'), PAGE_SOURCE, 'utf8');
@@ -5263,7 +5263,7 @@ test('deploy: the HTTP client\'s waits for a throttled read are drawn from the r
 });
 
 test('deploy: ten minutes of throttling in all are no longer waited out — five reads throttled for a minute take the whole budget, and the page write that is throttled after them stops the build with the budget\'s halt', async () => {
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
   const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
   const { isTransientHalt } = require('../build-model-app.js');
   const { appDir, spec } = onePageApp('Overview');
@@ -5304,7 +5304,7 @@ test('deploy: ten minutes of throttling in all are no longer waited out — five
 // The pages phase makes its page backend itself, and the backend its own HTTP client: this is the production path, with the budget the build was given reaching the client through the engine and the backend, and nothing injected
 // but the transport under the client (the module's `createAzHttpClient` is the one thing replaced, so that the client it makes talks to the fake page service on a clock the test holds).
 test('deploy: the budget reaches the HTTP client the pages phase makes for itself — a read the service throttles for ten minutes is not waited for, nothing is written, and the build stops with the budget\'s halt, naming what the service asked', async (t) => {
-  const clientModule = require('../lib/sdk-http-client.js');
+  const clientModule = require('../host/sdk-http-client.js');
   const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
   const { isTransientHalt } = require('../build-model-app.js');
   const { appDir, spec } = onePageApp('Overview');

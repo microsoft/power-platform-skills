@@ -7,7 +7,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
-const realAuth = require('../lib/dataverse-auth.js');
+const realAuth = require('../host/dataverse-auth.js');
 const { withThrowawaySdk } = require('../host/throwaway-sdk.js');
 
 const SCRIPT = path.resolve(__dirname, '..', 'list-tables.js');

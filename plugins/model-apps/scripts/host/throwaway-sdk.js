@@ -9,7 +9,7 @@
 //   createAzHttpClient  lib/sdk-http-client.js's az-token client
 // The scratch port comes from its own key module, not from the composed factory (scripts/host/node/ports.js): the folder's access rule
 // reaches child_process, which that factory does not compose so its other importers do not reach it.
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('./sdk-http-client.js');
 const { scratchPort } = require('./node/ports/scratch.js');
 const lifecycle = require('../../engine/transport/throwaway-sdk.js');
 

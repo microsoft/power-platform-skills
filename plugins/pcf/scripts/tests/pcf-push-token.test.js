@@ -124,7 +124,7 @@ test('the receipt is the one file this plugin writes that carries a service\'s w
 
 test('the SDK reads of this plugin open no workspace, so nothing a read returns — the token included — is written to a file', async () => {
   const { makePcfSdk, findCustomControl, listCustomControls } = require('../lib/pcf-dataverse.js');
-  const { noteToken } = require('../lib/output-redaction.js');
+  const { noteToken } = require('../host/output-redaction.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pcf-workspace-token-'));
   try {
     noteToken(TOKEN);

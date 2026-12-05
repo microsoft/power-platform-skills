@@ -10,7 +10,7 @@ const { leaseCreates } = require('./helpers/plain-configuration-lease.js');
 const test = require('node:test');
 
 // The page backends below are handed a real HTTP client over a fake token, so no test asks the Azure CLI for one.
-const realCreateClient = require('../lib/sdk-http-client.js').createAzHttpClient;
+const realCreateClient = require('../host/sdk-http-client.js').createAzHttpClient;
 const FAKE_TOKEN = 'fake-page-token-0123456789abcdef';
 
 const { makeTempDir } = require('./helpers/temp-dirs.js');

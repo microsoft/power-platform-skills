@@ -11,6 +11,38 @@
     [
       "scripts/lib/prepare-genpage.js",
       "scripts/host/prepare-genpage.js"
+    ],
+    [
+      "scripts/lib/cli-failure.js",
+      "scripts/host/cli-failure.js"
+    ],
+    [
+      "scripts/lib/contract-host.js",
+      "scripts/host/contract-host.js"
+    ],
+    [
+      "scripts/lib/dataverse-auth.js",
+      "scripts/host/dataverse-auth.js"
+    ],
+    [
+      "scripts/lib/dataverse-origin.js",
+      "scripts/host/dataverse-origin.js"
+    ],
+    [
+      "scripts/lib/interaction-mode.js",
+      "scripts/host/interaction-mode.js"
+    ],
+    [
+      "scripts/lib/output-redaction.js",
+      "scripts/host/output-redaction.js"
+    ],
+    [
+      "scripts/lib/process-runner.js",
+      "scripts/host/process-runner.js"
+    ],
+    [
+      "scripts/lib/sdk-http-client.js",
+      "scripts/host/sdk-http-client.js"
     ]
   ],
   "splits": {
@@ -26,5 +58,39 @@
       "engine/features/pages/prepare-genpage.js",
       "scripts/host/prepare-genpage.js"
     ]
-  }
+  },
+  "pcf": [
+    [
+      "scripts/lib/cli-failure.js",
+      "scripts/host/cli-failure.js"
+    ],
+    [
+      "scripts/lib/contract-host.js",
+      "scripts/host/contract-host.js"
+    ],
+    [
+      "scripts/lib/dataverse-auth.js",
+      "scripts/host/dataverse-auth.js"
+    ],
+    [
+      "scripts/lib/dataverse-origin.js",
+      "scripts/host/dataverse-origin.js"
+    ],
+    [
+      "scripts/lib/interaction-mode.js",
+      "scripts/host/interaction-mode.js"
+    ],
+    [
+      "scripts/lib/output-redaction.js",
+      "scripts/host/output-redaction.js"
+    ],
+    [
+      "scripts/lib/process-runner.js",
+      "scripts/host/process-runner.js"
+    ],
+    [
+      "scripts/lib/sdk-http-client.js",
+      "scripts/host/sdk-http-client.js"
+    ]
+  ]
 }

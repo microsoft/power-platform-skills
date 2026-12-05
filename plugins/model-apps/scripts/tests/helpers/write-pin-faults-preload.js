@@ -25,7 +25,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const client = require(path.resolve(__dirname, '..', '..', 'lib', 'sdk-http-client.js'));
+const client = require(path.resolve(__dirname, '..', '..', 'host', 'sdk-http-client.js'));
 const rules = JSON.parse(process.env.WRITE_PIN_FAULTS || '[]').map((rule) => ({ ...rule, pattern: new RegExp(rule.path), seen: 0 }));
 
 const hungUp = () => Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' });

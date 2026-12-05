@@ -959,7 +959,7 @@ test('REAL BUNDLE: an update the gateway answers 503 with a Retry-After waits no
 // The production client does not send a page's `$batch` again itself (sdk-http-client.test.js holds that: an update's `If-Match: *` writes would skip the SDK's version check), so the throttle reaches the backend, with the
 // headers its answer carried: that is what the backend reads Retry-After from.
 test('REAL BUNDLE: through the production HTTP client a throttled page write is not re-sent by the client — the backend waits what the answer\'s Retry-After asked, and sends it again', async () => {
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
   const server = makeServer();
   server.failBatch = (n) => (n === 1 ? { status: 429, headers: { 'retry-after': '5' } } : undefined);
   const raw = server.http();
@@ -1143,7 +1143,7 @@ test('REAL BUNDLE: a refused change set that is not a COMPLETE refusal — a mix
 
 // The production client hands the backend the answer as a string, with the headers it carried: this is the shape the parts are read from.
 test('REAL BUNDLE: through the production HTTP client a change set refused with a 403, or a 429 inside HTTP 200, is read the same way — once, and never waited out', async () => {
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
   // `rewrite` changes the text of a `$batch` answer on its way out of the transport, the way a gateway can damage one.
   const productionClient = (server, rewrite = (text) => text) => {
     const raw = server.http();
@@ -1208,7 +1208,7 @@ const incompleteEnvelope = (shape) => {
 for (const shape of ['a change set that is never closed', 'a part cut off in its status line']) {
   test(`REAL BUNDLE: an HTTP 200 that closes its outer boundary but holds ${shape}, beside a complete 429, is an unknown outcome — never a throttle and never "nothing was written"`, async () => {
     const { isTransientHalt } = require('../build-model-app.js');
-    const { completeBatchStatus, isBatchThrottled } = require('../lib/sdk-http-client.js');
+    const { completeBatchStatus, isBatchThrottled } = require('../host/sdk-http-client.js');
     const body = incompleteEnvelope(shape);
     assert.strictEqual(completeBatchStatus({ body }), 0, 'the parser proves no status');
     assert.strictEqual(isBatchThrottled({ statusCode: 200, body }), false, 'and no throttle');

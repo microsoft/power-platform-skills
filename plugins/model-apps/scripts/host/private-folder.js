@@ -26,7 +26,7 @@
 // See: https://learn.microsoft.com/windows-server/administration/windows-commands/icacls and https://learn.microsoft.com/windows-server/administration/windows-commands/whoami
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawnResultSync, envValue } = require('../lib/process-runner.js');
+const { spawnResultSync, envValue } = require('./process-runner.js');
 
 // How long `whoami` or `icacls` may take. Both answer in milliseconds; this is the bound of a machine that is not answering, not an expected wait.
 const TOOL_TIMEOUT_MS = 20 * 1000;

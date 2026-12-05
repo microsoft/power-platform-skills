@@ -17,7 +17,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createStableCreates } = require('../host/creates-stable-build.js');
 const { createPublicationBarrier } = require('../host/publication-barrier.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { applyViewReconcile } = require('../../engine/managed/view-reconcile.js');
 const { applyChartReconcile } = require('../../engine/managed/chart-reconcile.js');
 

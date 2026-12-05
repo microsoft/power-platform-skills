@@ -5,7 +5,7 @@
 // held to what it did before its logic moved into the engine (scripts/tests/reads-exports-pinned.test.js).
 // `load(name)` answers the module a script name stands for: the script itself, or (when the pins are recorded) its earlier copy.
 const fs = require('node:fs');
-const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../../host/sdk-http-client.js');
 const { sdkErrorName } = require('./sdk-error-name.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';

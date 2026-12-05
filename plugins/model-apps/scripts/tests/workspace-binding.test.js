@@ -605,7 +605,7 @@ function readOnlyAnswer(requests = []) {
 // as the inert client did, refused — unless `answer` answers it (a preview that is to read). The SDK workspaces either host makes are
 // noted in `sdkTempDirs`, as the entry's own are.
 function loadBuild(argv, { requests = [], sdkTempDirs = [], answer = null } = {}) {
-  const authCli = loadCli(path.join(scriptsDir, 'lib', 'dataverse-auth.js'));
+  const authCli = loadCli(path.join(scriptsDir, 'host', 'dataverse-auth.js'));
   const real = require(FACTORY);
   // Taken now: withPlanHostMakerSdk puts this very module's functions on host/maker-sdk.js for the run, so a later read of `real` is this one.
   const { createMakerSdk, createNodeWorkspaceStorage } = real;
@@ -665,7 +665,7 @@ test('build --apply against another environment\u2019s workspace halts before to
 // client sends nothing. What is pinned here happens before the engine host is made, so it is answered by nothing but these doubles.
 const UNREACHABLE = `Request failed: getaddrinfo ENOTFOUND ${new URL(RUN_ENV).hostname}`;
 function loadUnreachableBuild(argv, { requests = [], languageReads = [] }) {
-  const auth = loadCli(path.join(scriptsDir, 'lib', 'dataverse-auth.js')).exports;
+  const auth = loadCli(path.join(scriptsDir, 'host', 'dataverse-auth.js')).exports;
   const real = require(FACTORY);
   return loadCli(path.join(scriptsDir, 'build-model-app.js'), {
     argv,
@@ -1080,7 +1080,7 @@ test('a folder the build bound under one spelling of the host is reopened under 
 // The HTTP client is inert: every read is refused, so a run that gets past the workspace stops at its first read,
 // with the transport failure that read raised.
 function loadVerify(argv, { requests = [], sdkDirs = [], verifySpec = null } = {}) {
-  const authCli = loadCli(path.join(scriptsDir, 'lib', 'dataverse-auth.js'));
+  const authCli = loadCli(path.join(scriptsDir, 'host', 'dataverse-auth.js'));
   const real = require(FACTORY);
   const requires = {
     './lib/dataverse-auth.js': authCli.exports,

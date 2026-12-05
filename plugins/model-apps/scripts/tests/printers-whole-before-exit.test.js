@@ -26,7 +26,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { hugeFailureText } = require('./helpers/huge-failure-preload.js');
-const { validateFlags } = require('../lib/dataverse-auth.js');
+const { validateFlags } = require('../host/dataverse-auth.js');
 
 const SCRIPTS = path.join(__dirname, '..');
 const HOOKS = path.join(SCRIPTS, '..', 'hooks');

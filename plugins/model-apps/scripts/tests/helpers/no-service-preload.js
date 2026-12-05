@@ -26,7 +26,7 @@ for (const [name, members] of [
 }
 if (typeof globalThis.fetch === 'function') globalThis.fetch = refused('fetch');
 
-const AUTH = path.resolve(__dirname, '..', '..', 'lib', 'dataverse-auth.js');
+const AUTH = path.resolve(__dirname, '..', '..', 'host', 'dataverse-auth.js');
 const load = Module._load;
 Module._load = function recordedLoad(request, parent, isMain) {
   let resolved = null;

@@ -46,7 +46,7 @@ const { nodeTransport } = require('./host/node-transport.js');
 const { createPublicationBarrier, describeWithheld } = lazyFunctions(() => require('./host/publication-barrier.js'));
 const { commandStateAuthorizationKeys } = require('./host/command-state-contract.js');
 const { workspaceBindingError, probeWorkspaceBindingError } = require('./host/workspace-binding.js');
-const { parseArgs, validateFlags, readAliasedFlag, readJsonArg, emitResult, dataverseRequest, readProvisionedLanguages, readOrgLanguageCode, preflightAuth, dataverseOrigin } = require('./lib/dataverse-auth.js');
+const { parseArgs, validateFlags, readAliasedFlag, readJsonArg, emitResult, dataverseRequest, readProvisionedLanguages, readOrgLanguageCode, preflightAuth, dataverseOrigin } = require('./host/dataverse-auth.js');
 const { openJournal } = lazyFunctions(() => require('./host/build-journal.js'));
 const { assertSafeOutputDir, writeFileSafe, assertBuildWorkspace } = require('./host/safe-fs.js');
 const { annotateContentHashes, appSourceFileErrors } = lazyFunctions(() => require('./host/content-hash.js'));
@@ -56,7 +56,7 @@ const applySnapshotStore = require('./host/apply-snapshot-store.js');
 // Unattended-mode detection lives in one module so /app-builder and /genpage cannot drift apart
 // on what "unattended" means. Re-exported from here because callers and tests already import it
 // from this file.
-const { envTruthy } = require('./lib/interaction-mode.js');
+const { envTruthy } = require('./host/interaction-mode.js');
 // Auto-verify: after a successful --apply the build can reconcile the spec against what actually
 // deployed, so a silent partial build surfaces in the same run instead of only on a separate manual
 // `verify-model-app.js` pass. Reuses the read-only reconcile core + the SDK reader (DRY — same code the
@@ -77,7 +77,7 @@ const { createOpDiffDiscovery } = require('../engine/build/apply-discovery.js');
 const { isDeclaredForm, formLayoutKey } = lazyFunctions(() => require('./host/form-layout-reconcile.js'));
 const { isDeclaredDashboard, dashboardKey } = lazyFunctions(() => require('./host/dashboard-reconcile.js'));
 const { isDeclaredWebResource } = require('../engine/features/web-resources/web-resource-reconcile.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 // The lease one apply of an app holds for the whole of its work in the workspace (host/app-operation-lease.js). The binding-group openers are handed the one writer port they read (engine/ports/writer.js leases.workspaceOf), the lease binding's own function, rather than the whole Node writer ports (host/sdk-build.js nodeWriterPorts): a sample-data run (data.plan, data.add) opens the binding store and never ran the build facade (op-closure.test.js). On these two lines so that no line after them moves.
 const { withAppBuildLease, applyWorkspaceOf } = require('./host/app-operation-lease.js'); const OPENER_PORTS = Object.freeze({ leases: Object.freeze({ workspaceOf: applyWorkspaceOf }) });
 const { assertConfigurationCreatesClear, acknowledgeQuarantines } = require('./host/configuration-create-guard.js');
@@ -215,7 +215,7 @@ async function buildModelApp(spec, opts, deps) {
 // id, the wait, the clock and the draw of a retry's backoff, and — for a caller with no root, as buildModelAppHeld makes them — the create
 // port, the connection inventory and a publication barrier, each through this entry's own binding at the moment the body asks. An apply
 // is buildModelAppHeld below.
-const NODE_URL = Object.freeze({ parse: (text) => require('./lib/contract-host.js').parseUrlFacts(text) });
+const NODE_URL = Object.freeze({ parse: (text) => require('./host/contract-host.js').parseUrlFacts(text) });
 const NODE_PLAN = nodePlanOver(entryCaptures, NODE_URL);
 
 // The bindings an apply's body and its run call (host/build-apply-ports.js applyHostOver, applyPortsOver): this entry's own, taken above

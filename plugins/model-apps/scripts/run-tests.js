@@ -16,11 +16,11 @@
 const { runGuardedTestSuite, reportAzCalls } = require('./tests/helpers/az-guard.js');
 const { shardOption, filesOfShard } = require('./tests/helpers/test-shard.js');
 const { selectedRun, summarize } = require('./tests/helpers/test-select.js');
-const { spawnResultSync, withPathFirst } = require('./lib/process-runner.js');
+const { spawnResultSync, withPathFirst } = require('./host/process-runner.js');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 
 // Node-20 bin dir for the SDK Jest suite (its canvas native module is built for the Node-20 ABI).
 // Portable: set NODE20_BIN=<dir-containing-node20> or pass nothing to skip the SDK suite.

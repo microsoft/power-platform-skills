@@ -67,7 +67,7 @@ function manifestXml(opts = {}) {
 async function run(argv, overrides = {}) {
   const calls = [];
   const emitted = { stdout: '', stderr: '', exitCode: null };
-  const realAuth = require('../lib/dataverse-auth.js');
+  const realAuth = require('../host/dataverse-auth.js');
   const stubs = {
     './lib/dataverse-auth': {
       parseArgs: realAuth.parseArgs,
@@ -126,7 +126,7 @@ async function run(argv, overrides = {}) {
 
 function withProcessRunnerStub(stub, fn) {
   const pacExecPath = require.resolve('../lib/pac-exec.js');
-  const processRunnerPath = require.resolve('../lib/process-runner.js');
+  const processRunnerPath = require.resolve('../host/process-runner.js');
   const priorPacExec = require.cache[pacExecPath];
   const priorProcessRunner = require.cache[processRunnerPath];
   delete require.cache[pacExecPath];

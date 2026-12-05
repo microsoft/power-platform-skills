@@ -13,7 +13,7 @@
 //
 // The headers compared are the whole set that leaves the host: the SDK's own (Consistency, Prefer, MSCRM.*) and the ones the
 // HTTP client stamps below it (Authorization, Accept, OData-MaxVersion, OData-Version, Content-Type). The command line's client
-// is the engine's (transport/http-client.js, through scripts/lib/sdk-http-client.js), so the realm runs that same client over a
+// is the engine's (transport/http-client.js, through scripts/host/sdk-http-client.js), so the realm runs that same client over a
 // byte transport whose far side is the fake; the token is the recorder's fake az token. Only GUIDs differ by run: they are
 // renamed `<guid-N>` in order of first appearance, as the Node recorder renames them.
 const test = require('node:test');
@@ -21,7 +21,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { registeredEngine } = require('./helpers/registered-engine.js');
 const { engineRealm, sdkRealm, ORG, memoryStorage, disposeSdkRealm, settleThenJudge } = require('./helpers/strict-sdk-realms.js');
-const { createAzHttpClient } = require('../../scripts/lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../../scripts/host/sdk-http-client.js');
 const { createStrictWebApi } = require('./helpers/strict-web-api.js');
 const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
 
@@ -30,7 +30,7 @@ const { engineDir } = registeredEngine();
 test.after(disposeSdkRealm);
 
 // Evaluated in the engine realm: the host's HTTP client — the engine's own (transport/http-client.js), as the command line's
-// az client is (scripts/lib/sdk-http-client.js), stamping the same Authorization, Accept, OData and Content-Type headers —
+// az client is (scripts/host/sdk-http-client.js), stamping the same Authorization, Accept, OData and Content-Type headers —
 // over the host's byte transport, which only the fake answers; the maker client over it; the environment port made of that;
 // and the engine run under the hosting profile with safe diagnostics. Only text crosses the bridge. Each backoff wait the client asks
 // for is recorded (and elapses at once), with a fixed draw for its jitter, so the waits can be set beside the command line's.
@@ -176,7 +176,7 @@ test('app.list in a bare V8 host sends the requests the command line sends (fake
 // A refused read is retried by the client: the realm must resend what the command line resent (each attempt, in order), and wait
 // what it waited. The requests are the Node pin's (fake/list-refused-<status>, answered as fake-apps-org-preload.js answers it:
 // that status and `{ error: { message } }`, no Retry-After). The waits are the command line's own client
-// (scripts/lib/sdk-http-client.js createAzHttpClient) asked the same question with the same draw, since the pin records no wait.
+// (scripts/host/sdk-http-client.js createAzHttpClient) asked the same question with the same draw, since the pin records no wait.
 const LIST_URL = `${ORG}${API}/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate`;
 const REFUSED = { 429: 'Number of requests exceeded the limit.', 500: 'Internal error.' };
 

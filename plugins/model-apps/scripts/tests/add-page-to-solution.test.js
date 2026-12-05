@@ -64,8 +64,8 @@ function harness({ argv, refLookup = defaultLookup }) {
   const calls = [];
   const emitted = [];
   const authStub = {
-    parseArgs: require('../lib/dataverse-auth.js').parseArgs,
-    validateFlags: require('../lib/dataverse-auth.js').validateFlags,
+    parseArgs: require('../host/dataverse-auth.js').parseArgs,
+    validateFlags: require('../host/dataverse-auth.js').validateFlags,
     ensureOk: (res, what) => {
       if (!res || res.status < 200 || res.status >= 300) throw new Error(`${what} failed: ${res && res.status}`);
     },
@@ -264,8 +264,8 @@ test('a failing AddSolutionComponent surfaces as a failure, not a silent partial
   const emitted = [];
   let addCalls = 0;
   const authStub = {
-    parseArgs: require('../lib/dataverse-auth.js').parseArgs,
-    validateFlags: require('../lib/dataverse-auth.js').validateFlags,
+    parseArgs: require('../host/dataverse-auth.js').parseArgs,
+    validateFlags: require('../host/dataverse-auth.js').validateFlags,
     ensureOk: (res, what) => {
       if (!res || res.status < 200 || res.status >= 300) throw new Error(`${what} failed: ${res && res.status}`);
     },

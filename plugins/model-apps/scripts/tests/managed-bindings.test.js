@@ -16,7 +16,7 @@ const {
   RETIRED_GROUPS_KEPT, INCARNATIONS_KEPT,
 } = require('../host/managed-bindings.js');
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
-const { noteToken } = require('../lib/output-redaction.js');
+const { noteToken } = require('../host/output-redaction.js');
 const { withRecordLease } = require('../host/record-lease.js');
 const { environmentFingerprint } = require('../host/page-ownership-records.js');
 const { createPublicationBarrier } = require('../host/publication-barrier.js');

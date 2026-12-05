@@ -9,7 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { inspectFromFlags } = require('../solutions.js');
 const { SUPPORTED_KINDS } = require('../../engine/read/solution-inventory.js');
 

@@ -1,6 +1,6 @@
 'use strict';
 // The Dataverse environment origin: a pure check of text, so it needs nothing of the host. Moved unchanged out of
-// scripts/lib/dataverse-origin.js, which re-exports it beside the Web API URL check (that one reads the path with Node's URL
+// scripts/host/dataverse-origin.js, which re-exports it beside the Web API URL check (that one reads the path with Node's URL
 // parser). pcf ships a byte copy of both files (scripts/validate-plugin-copies.js).
 
 // Dataverse environment hosts, one family per cloud (the same families power-pages accepts in

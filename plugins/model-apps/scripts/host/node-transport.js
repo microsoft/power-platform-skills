@@ -50,7 +50,7 @@ const { createNodeClock } = require('./node/clock.js');
 const { createNodeUrl } = require('./node/url.js');
 const { createLegacyRequest } = require('../../engine/transport/legacy-request.js');
 const { answerLimits, requestLimits } = require('../../engine/ports/http.js');
-const { dataverseOrigin } = require('../lib/dataverse-origin.js');
+const { dataverseOrigin } = require('./dataverse-origin.js');
 
 // The largest Buffer this runtime makes: what makeRequest could have assembled at the most, so no reply it read is refused.
 const LOCAL_MAX_BYTES = bufferConstants.MAX_LENGTH;

@@ -10,8 +10,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const util = require('node:util');
 const { spawnSync } = require('node:child_process');
-const { redactTokens, needlesOf, guardStream, guardWorkspaceStorage, TOKEN_MARKER } = require('../lib/output-redaction.js');
-const { scrub } = require('../lib/sdk-http-client.js');
+const { redactTokens, needlesOf, guardStream, guardWorkspaceStorage, TOKEN_MARKER } = require('../host/output-redaction.js');
+const { scrub } = require('../host/sdk-http-client.js');
 const bundle = require('../host/sdk-bundle.js');
 const { PARTS, TOKEN, SECRETS } = require('./helpers/synthetic-token.js');
 const { leaksIn } = require('./helpers/token-leaks.js');
@@ -559,7 +559,7 @@ test('a token read from the Azure CLI — synchronously or not — and a token a
 // ── The error that ends the process ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 test('the handler for an error that ends the process is added only when nothing else handles one, and leaves the decision to a handler that is added after it', () => {
-  const { guardFatalErrors } = require('../lib/output-redaction.js');
+  const { guardFatalErrors } = require('../host/output-redaction.js');
   const other = () => {};
   process.on('uncaughtException', other);
   try {

@@ -5,8 +5,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
-const realAuth = require('../lib/dataverse-auth.js');
-const realHttp = require('../lib/sdk-http-client.js');
+const realAuth = require('../host/dataverse-auth.js');
+const realHttp = require('../host/sdk-http-client.js');
 const { listCommandStates } = require('../list-command-states.js');
 const { createCommandStateOrg, commandRow, json, ORIGIN, APP_ID, OTHER_APP_ID } = require('./helpers/command-state-org.js');
 

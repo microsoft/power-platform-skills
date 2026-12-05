@@ -16,7 +16,7 @@ require('./helpers/own-temp-folder.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const auth = require('../lib/dataverse-auth.js');
+const auth = require('../host/dataverse-auth.js');
 const { connectionInventory, readDeploymentBindings } = require('../host/configuration-artifacts.js');
 const { entriesOver } = require('../../engine/build/entry-pair.js');
 const { isInventoryRefusal } = require('../host/connection-inventory-refusals.js');

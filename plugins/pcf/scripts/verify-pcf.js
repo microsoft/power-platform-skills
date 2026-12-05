@@ -2,8 +2,8 @@
 'use strict';
 
 const path = require('node:path');
-const { parseArgs, validateFlags, readJsonArg } = require('./lib/dataverse-auth.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { parseArgs, validateFlags, readJsonArg } = require('./host/dataverse-auth.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 const {
   makePcfSdk,
   findCustomControl,

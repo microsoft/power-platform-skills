@@ -7,8 +7,8 @@
 //
 // Usage: node ai-preflight.js --env <orgUrl> [--app <uniqueName>]
 
-const { parseArgs, validateFlags, emitResult } = require('./lib/dataverse-auth.js');
-const { createAzHttpClient } = require('./lib/sdk-http-client.js');
+const { parseArgs, validateFlags, emitResult } = require('./host/dataverse-auth.js');
+const { createAzHttpClient } = require('./host/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
 // The report's reads and its judgement are the engine operation ai.preflight (engine/features/app/ai-preflight.js); this script
 // builds the SDK it reads through, runs the operation on the engine's one pipeline, and prints its answer. runPreflight and
@@ -16,7 +16,7 @@ const { nodeTransport } = require('./host/node-transport.js');
 const { runPreflight, featureLine } = require('../engine/features/app/ai-preflight.js');
 const { createNodeEngine } = require('./host/engine-node-core.js');
 const { makeTempWorkspace, sdkWorkspace } = require('./host/temp-workspace.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 
 async function main() {
   const argv = process.argv.slice(2);

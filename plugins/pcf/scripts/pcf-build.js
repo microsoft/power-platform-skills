@@ -2,11 +2,11 @@
 'use strict';
 
 const path = require('node:path');
-const { parseArgs, validateFlags, emitResult } = require('./lib/dataverse-auth.js');
+const { parseArgs, validateFlags, emitResult } = require('./host/dataverse-auth.js');
 const { loadMatrix } = require('./lib/pcf-matrix.js');
 const { findControlProject, buildControl, bundleFindings } = require('./lib/pcf-build.js');
 const { booleanFlagError } = require('./lib/pcf-cli-flags.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 
 const USAGE = `Usage:
   node scripts/pcf-build.js --project <dir> [--mode production|development] [--no-clean]`;

@@ -8,7 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const rule = { ...require('../../engine/contract/output-redaction.js'), ...require('../../engine/contract/token-bytes.js') };
-const binding = require('../lib/output-redaction.js');
+const binding = require('../host/output-redaction.js');
 const { TOKEN } = require('./helpers/synthetic-token.js');
 
 // A token as an error page, a JSON body, a query string and a log line may spell it, and its start cut at the end of a write.

@@ -10,7 +10,7 @@ const { loadCli } = require('./cli-harness.js');
 const { installDouble } = require('./scoped-double.js');
 
 const SCRIPTS = path.join(__dirname, '..', '..');
-const realHttp = require(path.join(SCRIPTS, 'lib', 'sdk-http-client.js'));
+const realHttp = require(path.join(SCRIPTS, 'host', 'sdk-http-client.js'));
 // A token long enough for the client's scrubber, never sent anywhere: the transport is the fake.
 const TOKEN = 'fake-token-0123456789abcdef';
 
@@ -31,7 +31,7 @@ const TOKEN = 'fake-token-0123456789abcdef';
  *   lib/dataverse-auth.js wrote to stderr; `processStderr` is what the other modules wrote to this process's stderr meanwhile.
  */
 async function runEntry(script, { argv, request, requires = {}, env = {}, auth: authOverrides = {}, deps, enter, until }) {
-  const auth = loadCli(path.join(SCRIPTS, 'lib', 'dataverse-auth.js'));
+  const auth = loadCli(path.join(SCRIPTS, 'host', 'dataverse-auth.js'));
   // The build runs on the host its invocation chooses, and the hosts' own sends reach `request` too (engineRouteOver), unless the
   // caller names a host module of its own.
   const ownHost = ['../engine/build/host-select.js', './host/engine-build-host.js', './host/build-plan-host.js'].some((name) => Object.hasOwn(requires, name));
@@ -99,7 +99,7 @@ const isExit = (error) => Boolean(error) && typeof error.exitCode === 'number';
 // socket fails here instead of leaving the machine. `close` puts both back.
 function engineRouteOver(request) {
   const https = require('node:https');
-  const realAuth = require(path.join(SCRIPTS, 'lib', 'dataverse-auth.js'));
+  const realAuth = require(path.join(SCRIPTS, 'host', 'dataverse-auth.js'));
   const { inMemoryHttps } = require('./in-memory-https.js');
   const { engineHostOver } = require('./engine-host-fixture.js');
   const bridge = inMemoryHttps(async (req) => {

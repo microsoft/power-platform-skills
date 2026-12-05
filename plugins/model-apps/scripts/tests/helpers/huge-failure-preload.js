@@ -16,7 +16,7 @@ function hugeFailureText(kind, size) {
 module.exports = { hugeFailureText };
 
 if (process.env.HUGE_FAILURE) {
-  const target = require.resolve(path.join(__dirname, '..', '..', 'lib', 'dataverse-auth.js'));
+  const target = require.resolve(path.join(__dirname, '..', '..', 'host', 'dataverse-auth.js'));
   const real = require(target);
   const kind = process.env.HUGE_FAILURE;
   const text = hugeFailureText(kind, Number(process.env.HUGE_FAILURE_SIZE || 0));

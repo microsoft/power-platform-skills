@@ -15,7 +15,7 @@ const { main } = require('../download-model-app.js');
 const { capturePrior, readForDownload } = require('../host/app-read-download.js');
 const { createAzTokenSource, tokenPrincipal } = require('../host/node/engine-node-tokens.js');
 const { runCase, EARLIER_SPEC } = require('./helpers/download-oracle.js');
-const { getAuthToken } = require('../lib/dataverse-auth.js');
+const { getAuthToken } = require('../host/dataverse-auth.js');
 
 const roots = [];
 test.after(() => { for (const d of roots) fs.rmSync(d, { recursive: true, force: true }); });

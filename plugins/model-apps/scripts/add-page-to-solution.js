@@ -37,8 +37,8 @@ const {
   parseArgs,
   validateFlags,
   emitResult,
-} = require('./lib/dataverse-auth');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+} = require('./host/dataverse-auth');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { createNodeEngine } = require('./host/engine-node-core.js');
 const { createNodeEnvironment } = require('./host/node/environment.js');

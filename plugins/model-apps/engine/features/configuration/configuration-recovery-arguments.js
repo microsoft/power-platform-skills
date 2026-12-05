@@ -76,7 +76,7 @@ function usageFailure(message) {
 }
 
 /**
- * What the command line writes on stderr for a failure it prints (scripts/lib/dataverse-auth.js emitResult, the branch for a
+ * What the command line writes on stderr for a failure it prints (scripts/host/dataverse-auth.js emitResult, the branch for a
  * structured payload): a count for a payload of row errors, the payload's own `error` when it says one, else a pointer to stdout.
  * The access-token redaction emitResult applies to it is the host's (its output streams are guarded the same way).
  */

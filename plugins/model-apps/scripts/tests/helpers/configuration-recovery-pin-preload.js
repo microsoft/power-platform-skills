@@ -8,7 +8,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const http = require(path.join(__dirname, '..', '..', 'lib', 'sdk-http-client.js'));
+const http = require(path.join(__dirname, '..', '..', 'host', 'sdk-http-client.js'));
 const { createConfigOrg } = require(path.join(__dirname, 'fake-config-org.js'));
 
 const writeRecord = fs.writeFileSync;

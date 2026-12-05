@@ -42,10 +42,10 @@
 //
 // Exit codes: 0 answered; 1 usage error (stderr names the flag, stdout stays empty) or a failure — stdout then holds
 //   { "ok": false, "error": "<message>", "code": "<the SDK's or the PAC step's code, when it has one>", "fallback": { … } } and stderr the message.
-const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
+const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./host/dataverse-auth.js');
 const { sdkFirst, connectivity } = require('./host/sdk-first.js');
 const { runPac, pacPayload } = require('./host/pac-fallback.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 const { nodeTransport } = require('./host/node-transport.js');
 // The question is the engine read operation connector.describe (engine/operations/connector-describe.js), whose rules and answer
 // line are engine/features/app/connector-request.js: this script reads the flags, binds the SDK-first read with its pac fallback as

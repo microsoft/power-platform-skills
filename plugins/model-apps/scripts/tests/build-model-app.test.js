@@ -14,7 +14,7 @@ const buildModelApp = inOwnWorkspace(buildModelAppInPlace);
 const { verifySpec } = require(path.join(__dirname, '..', 'host', 'verify-spec.js'));
 const { resolveLanguageCode } = require(path.join(__dirname, '..', 'host', 'entity-provision.js'));
 const { validateAppSpec, normalizeLanguageCode } = require(path.join(__dirname, '..', 'host', 'app-spec.js'));
-const { readProvisionedLanguages } = require(path.join(__dirname, '..', 'lib', 'dataverse-auth.js'));
+const { readProvisionedLanguages } = require(path.join(__dirname, '..', 'host', 'dataverse-auth.js'));
 
 const desk = JSON.parse(
   fs.readFileSync(path.join(__dirname, '..', '..', 'samples', 'app-spec.support-desk.json'), 'utf8')
@@ -231,7 +231,7 @@ test('language resolution refuses when org-language discovery fails, naming the 
 
 test('an apply that cannot read the base language says the environment was not reached or did not answer, names it and the cause, and does not ask for a language code', async () => {
   const { resolveAuthoringLanguage } = require('../host/entity-provision.js');
-  const { readOrgLanguageCode } = require('../lib/dataverse-auth.js');
+  const { readOrgLanguageCode } = require('../host/dataverse-auth.js');
   const env = 'https://fabrikam.crm.dynamics.com';
   const over = (request) => resolveAuthoringLanguage({ envUrl: env, spec: {}, warn: () => {}, readOrg: (url, failed) => readOrgLanguageCode(url, request, failed), provisionedLanguages: async () => null });
   const notFound = 'Request failed: getaddrinfo ENOTFOUND fabrikam.crm.dynamics.com';
@@ -264,7 +264,7 @@ test('the authoring language read through the languages port stops and resolves 
     const request = async (url, method, apiPath) => (apiPath === 'RetrieveProvisionedLanguages'
       ? { status: 200, data: { RetrieveProvisionedLanguages: provisioned } }
       : answer());
-    const { languages } = nodePorts({ languageReads: { load: () => require('../lib/dataverse-auth.js'), request } });
+    const { languages } = nodePorts({ languageReads: { load: () => require('../host/dataverse-auth.js'), request } });
     return resolveAuthoringLanguage({ envUrl: env, languageCode, spec: {}, warn: () => {}, languages });
   };
   const notFound = 'Request failed: getaddrinfo ENOTFOUND fabrikam.crm.dynamics.com';
@@ -1983,7 +1983,7 @@ test('--authorize: an untyped key that could name a view and a chart, or two nam
 test('a printed --authorize approval reaches the CLI parser as ONE argument and names exactly the key it was printed for', () => {
   const { shellTokens } = require('./helpers/shell-tokens.js');
   const { authorizationKeys } = require(path.join(__dirname, '..', 'build-model-app.js'));
-  const { authorizeFlag } = require(path.join(__dirname, '..', 'lib', 'cli-failure.js'));
+  const { authorizeFlag } = require(path.join(__dirname, '..', 'host', 'cli-failure.js'));
   const spec = {
     entities: [{ schemaName: 'new_Ticket', columns: [{ schemaName: 'new_Kind', type: 'Choice', options: ['A', 'B'] }] }],
     views: [{ entity: 'new_ticket', name: 'Declared Items', reconcile: 'declared', columns: ['new_name'] }, { entity: 'new_ticket', name: 'Plain', reconcile: 'declared', columns: ['new_name'] }],
@@ -2012,7 +2012,7 @@ test('a printed --authorize approval reaches the CLI parser as ONE argument and 
 // every shell reads literally for `$`, a backtick, `\` and `!`. A key no spelling is proven for (a `"`, an apostrophe together with one of those, a control character)
 // gets none: the exact key as a JSON string, to pass as ONE argument, and never a claim that no spelling exists.
 test('authorizeFlag prints a spelling only when every shell passes it on unchanged, and otherwise gives the exact key', () => {
-  const { authorizeFlag } = require(path.join(__dirname, '..', 'lib', 'cli-failure.js'));
+  const { authorizeFlag } = require(path.join(__dirname, '..', 'host', 'cli-failure.js'));
   const { authorizationKeys } = require(path.join(__dirname, '..', 'build-model-app.js'));
   assert.strictEqual(authorizeFlag('adopt:view:t/Items'), '--authorize adopt:view:t/Items');
   for (const name of ['Declared Items', 'Item (open) & more', 'a|b #c', 'caf\u00E9 page', 'It\'s; mine', 'a\tb', 'it\u2019s']) {
@@ -2056,7 +2056,7 @@ test('authorizeFlag prints a spelling only when every shell passes it on unchang
 // The printed text itself goes through each real shell this machine has, and the arguments it delivers go through the CLI's own parser: the approval a maker
 // pastes is exactly the one the build named, for a plain key, white space, an apostrophe with a semicolon, an ampersand, `$`, a backtick, `\` and `!`.
 test('the printed --authorize hint, pasted into each real shell, reaches the CLI parser as exactly the key it names', (t) => {
-  const { authorizeFlag } = require(path.join(__dirname, '..', 'lib', 'cli-failure.js'));
+  const { authorizeFlag } = require(path.join(__dirname, '..', 'host', 'cli-failure.js'));
   const { authorizationKeys } = require(path.join(__dirname, '..', 'build-model-app.js'));
   const { runPrintedFlags, skipWithoutShells } = require('./helpers/printed-flag-shells.js');
   const names = ['Plain', 'Declared Items', 'It\'s; mine', 'a & b', 'cost $5', 'a`b', 'C:\\x y', 'C:\\x y\\z', 'Wow!', 'it\u2019s', 'q\u201Cr\u201D'];
@@ -3197,7 +3197,7 @@ test('parseLanguageCode (CLI) rejects the same coercible values', () => {
 // refusal of a pair that disagrees, the same notion of a valid LCID and the same message. Asserted against the build's own parser so the two
 // cannot drift.
 test('readLanguageCodeFlag reads --language-code / --languageCode exactly as the build does', () => {
-  const { readLanguageCodeFlag } = require(path.join(__dirname, '..', 'lib', 'dataverse-auth.js'));
+  const { readLanguageCodeFlag } = require(path.join(__dirname, '..', 'host', 'dataverse-auth.js'));
   assert.strictEqual(readLanguageCodeFlag({}), undefined, 'no flag, no language');
   assert.strictEqual(readLanguageCodeFlag({ 'language-code': '1036' }), 1036);
   assert.strictEqual(readLanguageCodeFlag({ languageCode: '1036' }), 1036);
@@ -3322,7 +3322,7 @@ test('a supplied-but-invalid language override is reported, not silently discard
 // believes one is in effect and is wrong about which. `a ?? b` silently prefers the kebab form and
 // discards the other, producing a build nobody asked for with no indication why.
 test('a conflicting --language-code / --languageCode pair is rejected, not silently resolved', () => {
-  const { readAliasedFlag } = require(path.join(__dirname, '..', 'lib', 'dataverse-auth.js'));
+  const { readAliasedFlag } = require(path.join(__dirname, '..', 'host', 'dataverse-auth.js'));
   assert.throws(
     () => readAliasedFlag({ 'language-code': '1031', languageCode: '1036' }, 'language-code', 'languageCode'),
     /disagree/,
@@ -3620,7 +3620,7 @@ test('an unprovisioned languageCode halts the real provisionEntities path too', 
 // envelope parses as "no rows" and silently becomes the 1033 fallback — the exact wrong answer in
 // the non-English org this whole line of work exists for.
 test('readOrgLanguageCode returns null (not a fallback) for a non-2xx response', async () => {
-  const { readOrgLanguageCode } = require(path.join(__dirname, '..', 'lib', 'dataverse-auth.js'));
+  const { readOrgLanguageCode } = require(path.join(__dirname, '..', 'host', 'dataverse-auth.js'));
   // Live-verified 200 shape:
   //   { status: 200, data: { '@odata.context': '...', value: [ { languagecode: 1033, organizationid: '…' } ] } }
   const responses = {
@@ -3651,7 +3651,7 @@ test('readOrgLanguageCode rejects values that are not real LCIDs', async () => {
   // An LCID is a 16-bit value. A malformed or out-of-range number reaching the SDK constructor would
   // stamp every FormXML label with a language Dataverse cannot serve, so garbage must read as
   // "unknown" and fall back, not be passed through.
-  const { readOrgLanguageCode } = require(path.join(__dirname, '..', 'lib', 'dataverse-auth.js'));
+  const { readOrgLanguageCode } = require(path.join(__dirname, '..', 'host', 'dataverse-auth.js'));
   const at = (languagecode) => readOrgLanguageCode('https://x', async () => ({ status: 200, data: { value: [{ languagecode }] } }));
   for (const bad of [0, -1, 65536, 1e9, null, undefined, 'de-DE', '', NaN, 1033.5, {}, []]) {
     assert.strictEqual(await at(bad), null, `languagecode=${JSON.stringify(bad)} must be rejected`);
@@ -3665,7 +3665,7 @@ test('readOrgLanguageCode queries the PLURAL entity set', async () => {
   // The singular `organization` 404s on the Web API — a live-verified trap that already cost this
   // project once. A stub that ignores its arguments would never catch the regression, so assert the
   // request itself.
-  const { readOrgLanguageCode } = require(path.join(__dirname, '..', 'lib', 'dataverse-auth.js'));
+  const { readOrgLanguageCode } = require(path.join(__dirname, '..', 'host', 'dataverse-auth.js'));
   const calls = [];
   await readOrgLanguageCode('https://contoso.crm.dynamics.com', async (...args) => {
     calls.push(args);

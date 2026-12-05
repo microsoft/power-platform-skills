@@ -8,11 +8,11 @@
 //
 // Every request is a GET; the result counts them (`cost.gets`). Nothing is written to the environment.
 
-const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
+const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./host/dataverse-auth.js');
 const { withThrowawaySdk } = require('./host/throwaway-sdk.js');
-const { createAzHttpClient } = require('./lib/sdk-http-client.js');
+const { createAzHttpClient } = require('./host/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 const { findingOf } = require('../engine/support/readonly-operations.js');
 const { INVENTORY_READ_CONCURRENCY } = require('../engine/read/solution-inventory.js');
 const { runReadOperation } = require('./host/read-operation.js');

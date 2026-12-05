@@ -438,7 +438,7 @@ test('runPluginSuite records a call to az by name through the process runner (th
   const parent = path.join(root, 'temp');
   fs.mkdirSync(work);
   fs.mkdirSync(parent);
-  const auth = JSON.stringify(path.join(__dirname, '..', 'lib', 'dataverse-auth.js'));
+  const auth = JSON.stringify(path.join(__dirname, '..', 'host', 'dataverse-auth.js'));
   fs.writeFileSync(path.join(work, 'token.test.js'), [
     "const test = require('node:test');",
     "const assert = require('node:assert');",

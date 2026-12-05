@@ -170,7 +170,7 @@ const ALLOWED = {
   'scripts/launch-playwright-mcp.js': [2, 'the server\'s own end: a signal\'s name, or nothing (the server wrote its output itself)'],
   'scripts/host/node/exit-cleanup.js': [2, `ends the process on a signal and ${NOTHING}`],
   'scripts/host/feature-flags.js': [2, 'the CLI\'s constant usage line, and "enabled" or "disabled"'],
-  'scripts/lib/process-runner.js': [1, 'the synchronous tree call\'s helper writes its one JSON answer and exits only in that write\'s callback, once the answer is taken whole'],
+  'scripts/host/process-runner.js': [1, 'the synchronous tree call\'s helper writes its one JSON answer and exits only in that write\'s callback, once the answer is taken whole'],
   'scripts/host/teardown-arguments.js': [1, USAGE],
   'scripts/lib/telemetry/lib/emit-dispatcher.js': [1, `the detached dispatcher ${NOTHING}`],
   'scripts/lib/telemetry/lib/telemetry-config.js': [4, 'the shared telemetry library (shared/telemetry, copied into five plugins), which the telemetry skill runs without --plugin: constant sentences and the plugin\'s own name (about 1.2 KB measured), and the config folder\'s path once or twice; under the 4 KiB any pipe takes at once unless that path is over 1,400 characters'],

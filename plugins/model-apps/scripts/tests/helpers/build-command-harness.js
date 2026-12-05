@@ -52,7 +52,7 @@ function appFolder(spec) {
 // `calls` lists, in order, which doubles ran.
 function command(folder, { argv = [], apply = true, auth, language, makeSdk, openJournal, engine, verify, writeBaseline, live, modules = {} } = {}) {
   const held = () => fs.existsSync(folder.lock);
-  const authCli = loadCli(path.join(SCRIPTS, 'lib', 'dataverse-auth.js'));
+  const authCli = loadCli(path.join(SCRIPTS, 'host', 'dataverse-auth.js'));
   const printed = { at: null, ok: null, heldThen: null, payload: null };
   const calls = [];
   const note = (what) => { calls.push(what); return held(); };

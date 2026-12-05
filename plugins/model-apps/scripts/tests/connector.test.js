@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
-const realAuth = require('../lib/dataverse-auth.js');
+const realAuth = require('../host/dataverse-auth.js');
 const realPac = require('../host/pac-fallback.js');
 const { connectivity, connectivityRefusal } = require('../host/sdk-first.js');
 

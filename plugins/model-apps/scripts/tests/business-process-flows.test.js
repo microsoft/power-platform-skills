@@ -497,7 +497,7 @@ test('REAL BUNDLE: an Active flow is activated in the same push (statecode 1 / s
 // itself back on that false "concurrent edit". Driven through the plugin's REAL transport, because
 // that is where the re-send lived; every other test here injects its own client.
 test('REAL BUNDLE + REAL TRANSPORT: an activation that commits after the client stopped waiting is not re-sent', async () => {
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bpf-timeout-'));
   dirs.push(dir);

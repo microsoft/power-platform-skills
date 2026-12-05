@@ -156,8 +156,8 @@
 // The crypto defaults, the throwaway SDK workspace and the transport are destructured here, when the entry is required, as the script
 // always did: an export replaced afterwards is not the one a run uses, and each is called bare (scripts/tests/fixtures/write-scripts-captures.json).
 const { randomBytes, randomUUID } = require('node:crypto');
-const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./host/dataverse-auth.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 const { withThrowawaySdk } = require('./host/throwaway-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { lazyFunctions } = require('../engine/support/lazy-functions.js');

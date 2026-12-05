@@ -41,19 +41,19 @@
 // A write whose answer was lost says so, names the row id the create was sent with, and asks for the environment to be
 // checked before the command is run again.
 
-const { parseArgs, validateFlags, emitResult, ensureOk, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
+const { parseArgs, validateFlags, emitResult, ensureOk, requireDataverseOrigin } = require('./host/dataverse-auth.js');
 // What the run's Node side calls — the throwaway SDK workspace, the default client's factories and the configuration helper — is
 // destructured here, when the entry is required, as the script always did: an export replaced afterwards is not the one a run uses, and
 // each is called bare (scripts/tests/fixtures/write-scripts-captures.json). The engine loads at the point of use.
 const { withThrowawaySdk } = require('./host/throwaway-sdk.js');
-const { createAzHttpClient } = require('./lib/sdk-http-client.js');
+const { createAzHttpClient } = require('./host/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { standaloneClient } = require('./host/standalone-read.js');
 const {
   validateConfiguration, readDeploymentBindings, planConfiguration, applyConfiguration, configurationAuthorizationKeys, configurationContext,
 } = require('./host/configuration-artifacts.js');
 const { configurationSendOnce } = require('./host/configuration-transport.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 
 const USAGE = 'Usage: node create-connection-reference.js <envUrl> <logicalName> <connectorId> [--connection-id <id>] [--display-name <name>] [--solution <uniqueName>] [--authorize <token>]';
 

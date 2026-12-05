@@ -8,7 +8,7 @@ const {
   buildMcpArgs,
   launch,
 } = require('../launch-playwright-mcp');
-const { invocation } = require('../lib/process-runner');
+const { invocation } = require('../host/process-runner');
 
 test('buildMcpArgs launches Playwright MCP with fullscreen config', () => {
   const expectedConfigPath = path.join(__dirname, '..', 'playwright-mcp-fullscreen.config.json');

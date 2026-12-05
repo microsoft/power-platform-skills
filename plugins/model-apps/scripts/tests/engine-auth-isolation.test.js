@@ -11,8 +11,8 @@ const path = require('node:path');
 
 const { createNodeEngine } = require('../host/engine-node-host.js');
 const { createAzTokenSource, legacyTokenGetter } = require('../host/node/engine-node-tokens.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const auth = require('../lib/dataverse-auth.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
+const auth = require('../host/dataverse-auth.js');
 const { DEFAULT_REFRESH_BEFORE_MS } = require('../../engine/tokens.js');
 const { memoryVerifyEnvironment } = require('../../engine/tests/helpers/verify-environment.js');
 

@@ -15,7 +15,7 @@
  *   - Network access to npm registry
  */
 // npm is a batch shim on Windows; the runner starts it without a shell (see lib/process-runner.js).
-const { runSync } = require('./lib/process-runner');
+const { runSync } = require('./host/process-runner');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');

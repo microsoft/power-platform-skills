@@ -14,7 +14,7 @@
 //     restore, in any order: an ended install passes every read on to what answered before it.
 const https = require('node:https');
 const http = require('node:http');
-const realAuth = require('../../lib/dataverse-auth.js');
+const realAuth = require('../../host/dataverse-auth.js');
 const { inMemoryHttps } = require('./in-memory-https.js');
 const { engineHostOver } = require('./engine-host-fixture.js');
 const { installDouble } = require('./scoped-double.js');

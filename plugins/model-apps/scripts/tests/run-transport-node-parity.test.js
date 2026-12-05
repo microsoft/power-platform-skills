@@ -16,7 +16,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const net = require('node:net');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { nodeTransport, nodeEngineHttp, NODE_SOCKET_READING, LOCAL_MAX_BYTES } = require('../host/node-transport.js');
 const { createNodeHttp } = require('../host/node/http.js');
 const { createNodeUrl } = require('../host/node/url.js');

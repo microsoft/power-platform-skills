@@ -8,7 +8,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { runPac, pacPayload, pacBudgetMs, pacErrorText, isPacHeaderLine, stopClaim, PAC_BANNER, PAC_READ_TIMEOUT_MS, PAC_IMPORT_TIMEOUT_MS } = require('../host/pac-fallback.js');
-const { spawnResultTree } = require('../lib/process-runner.js');
+const { spawnResultTree } = require('../host/process-runner.js');
 const { clockStartedWith } = require('./helpers/started-clock.js');
 
 const LABEL = 'pac model genpage list-connector-operations';
@@ -78,7 +78,7 @@ test('the runner may answer asynchronously: a promise of the result is awaited, 
 test('a runPac that is given no runner starts pac through the runner that ends a whole process tree, with the kind\'s budget', async () => {
   // pac-fallback.js takes spawnResultTree from the process runner when it loads, so a copy loaded while the runner's export is a recording stand-in is the one that
   // shows which function the default is.
-  const runnerPath = require.resolve('../lib/process-runner.js');
+  const runnerPath = require.resolve('../host/process-runner.js');
   const modulePath = require.resolve('../host/pac-fallback.js');
   const runner = require(runnerPath);
   const original = runner.spawnResultTree;

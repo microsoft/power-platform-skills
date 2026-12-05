@@ -262,7 +262,7 @@ test('a declared flow whose identity read meets the lag of a table this invocati
 // a lag on the flow's identity read is read again in place within the build's one retry allowance, and once that is spent the build stops
 // with the service's own answer in the words the CLI prints (dataverse-auth.js emitResult: redactOutput(err.message)), not only in its cause chain.
 test('a declared flow\'s identity read on a table this invocation created is read again in place; past the build\'s retries the printed stop quotes the service\'s answer (#796)', async () => {
-  const { redactOutput } = require('../lib/output-redaction.js');
+  const { redactOutput } = require('../host/output-redaction.js');
   const MESSAGE = "The entity with a name = 'new_ticket' with namemapping = 'Logical' was not found in the MetadataCache.LazyDynamicMetadataCache with version 1 and timestamp 1";
   const nameRead = (e) => e.method === 'GET' && e.path === 'workflows';
   await withBpf(true, async () => {

@@ -115,7 +115,7 @@ test('build-model-app.js makes ONE budget and hands it to the HTTP client of its
   const realTransport = runTransport.createRunTransport;
   try {
     fs.copyFileSync(path.join(scriptsDir, '..', 'samples', 'app-spec.support-desk.json'), path.join(dir, 'app-spec.json'));
-    const authCli = loadCli(path.join(scriptsDir, 'lib', 'dataverse-auth.js'));
+    const authCli = loadCli(path.join(scriptsDir, 'host', 'dataverse-auth.js'));
     const clients = [];
     const engines = [];
     const sdkBuild = require('../host/sdk-build.js');

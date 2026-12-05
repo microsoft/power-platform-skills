@@ -19,13 +19,13 @@ const SCRIPTS = path.join(__dirname, '..', '..');
 // `onStorage(dir)` sees each SDK workspace folder the command makes; `liveIdentity` is the changed-only flow's live identity
 // (an object, or a function returning one), none by default.
 function runCommand(spec, { org, appDir, apply = true, argv = ['--stage', 'data', '--allow-destructive'], liveIdentity, onStorage } = {}) {
-  const realHttp = require('../../lib/sdk-http-client.js');
+  const realHttp = require('../../host/sdk-http-client.js');
   const realMakerSdk = require('../../host/maker-sdk.js');
   fs.mkdirSync(appDir, { recursive: true });
   const specPath = path.join(appDir, 'app-spec.json');
   fs.writeFileSync(specPath, JSON.stringify(spec));
   const sdks = [];
-  const authCli = loadCli(path.join(SCRIPTS, 'lib', 'dataverse-auth.js'));
+  const authCli = loadCli(path.join(SCRIPTS, 'host', 'dataverse-auth.js'));
   // Each SDK the build makes is watched: its workspace folder (`onStorage`), and how often its workspace is prepared with how many
   // requests that sent (`sdks`).
   const makerSdk = {

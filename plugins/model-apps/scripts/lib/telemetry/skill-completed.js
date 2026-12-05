@@ -174,7 +174,7 @@ function tenantIdFromToken(token) {
 // WhoAmI: https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/whoami
 async function resolveEnvironmentIdentity(envUrl, deps = {}) {
   try {
-    const auth = deps.auth || require("../dataverse-auth.js");
+    const auth = deps.auth || require("../../host/dataverse-auth.js");
     if (typeof auth.peekAuthToken !== "function") return {};
     const origin = auth.dataverseOrigin(envUrl);
     if (!origin) return {};

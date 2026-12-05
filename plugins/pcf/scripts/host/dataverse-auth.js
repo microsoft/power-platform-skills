@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// Subset of model-apps' scripts/lib/dataverse-auth.js for the pcf plugin.
+// Subset of model-apps' scripts/host/dataverse-auth.js for the pcf plugin.
 // Marketplace installs copy only one plugin directory, so pcf needs the auth/request core
 // and CLI helpers locally; model-driven metadata/language helpers stay in model-apps.
 // Retained function bodies match model-apps except emitResult, which intentionally keeps

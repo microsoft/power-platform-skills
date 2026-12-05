@@ -3,7 +3,7 @@
 // (contract-host.js parseUrlFacts, the parse they hand it as its `url` port). The tests that drive a reader or a writer through the fake org
 // take it from here with the one-argument factory they were written against.
 const transport = require('../../../engine/features/commands/command-state-transport.js');
-const { parseUrlFacts } = require('../../lib/contract-host.js');
+const { parseUrlFacts } = require('../../host/contract-host.js');
 
 const NODE_PORTS = Object.freeze({ url: Object.freeze({ parse: parseUrlFacts }) });
 

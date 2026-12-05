@@ -10,7 +10,7 @@
 const { registerEnvironmentConformance } = require('../../engine/tests/port-conformance/environment.js');
 const { createMemoryEnvironment } = require('../../engine/tests/helpers/memory-environment.js');
 const { createNodeEnvironment } = require('../host/node/environment.js');
-const { dataverseRequest, ensureOk } = require('../lib/dataverse-auth.js');
+const { dataverseRequest, ensureOk } = require('../host/dataverse-auth.js');
 
 registerEnvironmentConformance('node', ({ origin, answers, token, refreshedToken }) => {
   const scripted = createMemoryEnvironment({ origin, answers });

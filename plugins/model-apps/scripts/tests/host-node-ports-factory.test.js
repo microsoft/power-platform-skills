@@ -43,7 +43,7 @@ test('the clock, the entropy and the scrub are looked up when they are called, n
   assert.equal(ports.entropy.uuid(), 'stubbed-id');
   assert.throws(() => ports.entropy.bytes(-1), { name: 'TypeError', message: 'entropy.bytes: n is a whole number, 0 or more' });
   assert.equal(ports.entropy.bytes(3).length, 3);
-  const redaction = require('../lib/output-redaction.js');
+  const redaction = require('../host/output-redaction.js');
   t.mock.method(redaction, 'redactOutput', (text) => `scrubbed:${text}`);
   assert.equal(ports.redact.text('x'), 'scrubbed:x');
   assert.equal(ports.hash.sha256Hex('abc'), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');

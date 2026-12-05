@@ -228,7 +228,7 @@ test('dataverse-request.js sends a method the port does not take (M-SEARCH, an i
 });
 
 test('socketForBody keeps the built-in socket for exactly the methods the port refuses', () => {
-  const { socketForBody } = require('../lib/dataverse-auth.js');
+  const { socketForBody } = require('../host/dataverse-auth.js');
   const { checkSendCall } = require('../../engine/ports/http.js');
   const chosen = { request: () => {} };
   const call = (method) => ({ method, url: `${CONTOSO}/api/data/v9.2/x`, headers: {}, audience: 'dataverse', deadlineMs: 1, maxResponseBytes: 1,
@@ -245,14 +245,14 @@ test('socketForBody keeps the built-in socket for exactly the methods the port r
 // headers to the adapter. A new site fails here until it is shown to be one of those.
 const HEADER_NAMED_KEYS = Object.freeze({
   'engine/transport/http-client.js': ['Authorization'], // the policy: `Bearer ${token}`
-  'scripts/lib/dataverse-auth.js': ['Authorization'], // dataverseRequest: `Bearer ${token}`
+  'scripts/host/dataverse-auth.js': ['Authorization'], // dataverseRequest: `Bearer ${token}`
   'engine/transport/power-apps-service-client.js': ['Authorization'], // the Power Apps API, its own host, on the built-in socket (listed; its Node binding, host/power-apps-service-client.js, sends it)
   'scripts/lib/telemetry/lib/emit-dispatcher.js': ['Content-Length'], // the telemetry collector's own request
   'engine/contract/form-timeline.js': ['host'], // the rest: keys of objects that are not request headers
   'engine/features/commands/reconcile.js': ['expect'],
   'engine/features/forms/form-layout-reconcile.js': ['host', 'host', 'host', 'host'],
   'scripts/host/node/url.js': ['host'],
-  'scripts/lib/contract-host.js': ['host'],
+  'scripts/host/contract-host.js': ['host'],
   'engine/managed/managed-bindings.js': ['expect'],
   'scripts/host/process-owner.js': ['host'],
 });

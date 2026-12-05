@@ -85,7 +85,7 @@ function assertResolves(env, guard, { platform = process.platform, exists = fs.e
 // `env` as every test process gets it: the stand-in's folder first on PATH, `.CMD` in PATHEXT, and the result checked.
 function guardedEnv(env, guard, { platform = process.platform, exists = fs.existsSync } = {}) {
   // Required here, not at the top: the stand-in runs this file as its program on every call, and does not need it.
-  const { withPathFirst } = require('../../lib/process-runner.js');
+  const { withPathFirst } = require('../../host/process-runner.js');
   return assertResolves(withCmdInPathext(withPathFirst(env, guard.dir, platform), platform), guard, { platform, exists });
 }
 

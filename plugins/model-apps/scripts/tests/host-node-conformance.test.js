@@ -25,7 +25,7 @@ const { checkHttpOutcome } = require('../../engine/ports/http.js');
 const { checkUrl } = require('../../engine/ports/url.js');
 const CORPUS = require('../../engine/support/url-facts.corpus.json');
 const { createNodeHttp, causeOfNodeError, failureWords, leftUnsettledByNode } = require('../host/node/http.js');
-const { makeRequest } = require('../lib/dataverse-auth.js');
+const { makeRequest } = require('../host/dataverse-auth.js');
 const { makeTestCertificate } = require('./helpers/test-certificate.js');
 const { createNodeClock } = require('../host/node/clock.js');
 const { createNodeEntropy } = require('../host/node/entropy.js');
@@ -34,7 +34,7 @@ const { sdkErrorsOf } = require('../../engine/support/sdk-errors.js');
 const { nodePorts } = require('../host/node/ports.js');
 const { createNodeCancel, cancelFromAbortSignal } = require('../host/node/cancel.js');
 const { createNodeUrl } = require('../host/node/url.js');
-const { parseUrlFacts } = require('../lib/contract-host.js');
+const { parseUrlFacts } = require('../host/contract-host.js');
 const { nodeTransport } = require('../host/node-transport.js');
 const { registerPromotionCodecConformance } = require('../../engine/tests/port-conformance/promotion-codec.js');
 const { NODE_CODEC } = require('../host/node/promotion-codec.js');
@@ -167,7 +167,7 @@ function nodeLanguagesFixture(viaPorts) {
     const unavailable = () => { throw new Error('test port unavailable'); };
     const load = fault === 'loader' ? unavailable
       : fault === 'reader' ? () => ({ readOrgLanguageCode: unavailable, readProvisionedLanguages: unavailable })
-        : () => require('../lib/dataverse-auth.js');
+        : () => require('../host/dataverse-auth.js');
     const languageReads = { load, request };
     return { port: viaPorts ? nodePorts({ languageReads }).languages : createNodeLanguages(languageReads), envUrl };
   };

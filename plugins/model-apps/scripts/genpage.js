@@ -148,12 +148,12 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
+const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./host/dataverse-auth.js');
 const { makeGenpageSdk, dataSourcesOf, GUID_RE } = require('./host/genpage-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { leftOnDiskWarning } = require('../engine/support/left-on-disk.js');
 const { assertSafeOutputDir, assertPlainFileTarget, writeFileSafe, removeFileSafe, sameFile } = require('./host/safe-fs.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 const { withStandalonePagesLease } = require('./host/standalone-page-lease.js');
 const { openStandaloneAppWriteFence } = require('./host/managed-standalone-fence.js');
 const { prepareCompilerRefresh } = require('./host/compiler-refresh.js');

@@ -19,7 +19,7 @@ const { ownerStamp } = require('../host/process-owner.js');
 const { buildLockName, canonicalPagesLockName, legacyPagesLockName } = require('../host/app-operation-lease.js');
 const { acquireLease, releaseLease, writeFileAtomic } = require('../host/apply-snapshot-store.js');
 const { withRecordLease } = require('../host/record-lease.js');
-const { noteToken } = require('../lib/output-redaction.js');
+const { noteToken } = require('../host/output-redaction.js');
 const { deletedWhileOpen, deletedNamesLinger } = require('./helpers/delete-pending.js');
 
 const BASE = fs.mkdtempSync(path.join(os.tmpdir(), 'node-records-'));

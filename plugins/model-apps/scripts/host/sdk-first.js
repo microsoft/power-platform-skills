@@ -12,10 +12,10 @@
 // The scratch port comes from its own key module, not from the composed factory: the folder's access rule reaches child_process
 // (temp-workspace makes the folder private with icacls on Windows), which that factory does not compose so its other importers do not
 // reach it.
-const auth = require('../lib/dataverse-auth.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const auth = require('./dataverse-auth.js');
+const { createAzHttpClient } = require('./sdk-http-client.js');
 const { scratchPort } = require('./node/ports/scratch.js');
-const { parseUrlFacts } = require('../lib/contract-host.js');
+const { parseUrlFacts } = require('./contract-host.js');
 const { createSdkFirst } = require('../../engine/transport/sdk-first.js');
 
 module.exports = createSdkFirst(Object.freeze({

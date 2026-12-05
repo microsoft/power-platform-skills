@@ -24,7 +24,7 @@ const once = (capture) => {
 };
 
 // The parse of a URL's facts the plan and the apply are handed (lib/contract-host.js), loaded at its first parse.
-const NODE_URL = Object.freeze({ parse: (text) => require('../lib/contract-host.js').parseUrlFacts(text) });
+const NODE_URL = Object.freeze({ parse: (text) => require('./contract-host.js').parseUrlFacts(text) });
 
 /**
  * The dry run's Node supplies (engine/build/plan-body.js): read where the caller's `deps` have none.

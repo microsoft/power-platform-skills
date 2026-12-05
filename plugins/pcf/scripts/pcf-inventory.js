@@ -2,9 +2,9 @@
 'use strict';
 
 const path = require('node:path');
-const { parseArgs, validateFlags } = require('./lib/dataverse-auth.js');
+const { parseArgs, validateFlags } = require('./host/dataverse-auth.js');
 const { booleanFlagError } = require('./lib/pcf-cli-flags.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 const {
   WHERE_USED_CAVEAT,
   makePcfSdk,

@@ -14,7 +14,7 @@
 // time, which answers from the rules — so dataverse-auth's own origin check, path check, retries and redaction all stay real.
 const path = require('node:path');
 
-const auth = require(path.resolve(__dirname, '..', '..', 'lib', 'dataverse-auth.js'));
+const auth = require(path.resolve(__dirname, '..', '..', 'host', 'dataverse-auth.js'));
 const nodeSocket = require(path.resolve(__dirname, '..', '..', 'host', 'node-transport.js'));
 
 const config = JSON.parse(process.env.PAGE_PIN_ORG || '{}');

@@ -67,7 +67,7 @@ const backend = createGenpageBackend({
     // it, even if the module's exports are replaced meanwhile, and the next operation resolves the then-current one afresh. Each module is
     // held under a name of its own in this file: the leaf-alias ratchet follows it and counts a moved module's uses member by member.
     httpClient: () => {
-      const httpClientExports = require('../lib/sdk-http-client.js');
+      const httpClientExports = require('./sdk-http-client.js');
       return {
         get retryAfterMs() { return httpClientExports.retryAfterMs; },
         get batchRetryAfterMs() { return httpClientExports.batchRetryAfterMs; },
@@ -80,7 +80,7 @@ const backend = createGenpageBackend({
         get RETRY_AFTER_CAP_MS() { return httpClientExports.RETRY_AFTER_CAP_MS; },
       };
     },
-    cliFailure: () => require('../lib/cli-failure.js'),
+    cliFailure: () => require('./cli-failure.js'),
     appComponents: () => {
       const appComponentsExports = require('./app-components.js');
       return {

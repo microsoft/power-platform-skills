@@ -13,7 +13,7 @@ const { appFolder } = require('./helpers/build-command-harness.js');
 const entry = require('./helpers/engine-entry-route.js');
 const { RESUME_ARGV, todayRun, mainRun, bindingStore, PROJECT } = entry;
 const org = require('./helpers/route-oracle-org.js');
-const { authorizeFlag } = require('../lib/cli-failure.js');
+const { authorizeFlag } = require('../host/cli-failure.js');
 
 const LOST = 'The create did not return a usable answer. The row may exist; no second create was sent.';
 

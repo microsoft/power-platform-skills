@@ -51,7 +51,7 @@ const E = require('../../engine/managed/managed-feature-contract.js');
 const M = E.createManagedFeatureContract({
   receiptStore: () => NO_AMBIENT_SLOT,
 
-  defaultTransport: () => require('../lib/dataverse-auth.js').makeRequest,
+  defaultTransport: () => require('./dataverse-auth.js').makeRequest,
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   newToken: () => require('node:crypto').randomUUID(),
   workflowEffect: { withWorkflowEffectView },

@@ -10,7 +10,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const auth = require(path.join(__dirname, '..', '..', 'lib', 'dataverse-auth.js'));
+const auth = require(path.join(__dirname, '..', '..', 'host', 'dataverse-auth.js'));
 
 auth.validateFlags = function probeValidateFlags(_argv, spec) {
   const known = spec && spec.known ? [...spec.known] : [];

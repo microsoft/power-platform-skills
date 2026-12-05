@@ -16,8 +16,8 @@ const assert = require('node:assert');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const auth = require('../lib/dataverse-auth.js');
-const { azTimeoutMs } = require('../lib/cli-failure.js');
+const auth = require('../host/dataverse-auth.js');
+const { azTimeoutMs } = require('../host/cli-failure.js');
 const { azTokenArgs, tokenFailureText, createAzTokenSource } = require('../host/node/engine-node-tokens.js');
 
 // A JWT-shaped synthetic token (not a credential) whose `exp` claim is `expSeconds`.
@@ -125,8 +125,8 @@ test('today: output-redaction keeps every token the process obtained for its who
   // In a child: the guard this installs wraps the process's own stdout and adds an uncaughtException handler, which the test runner's
   // process must not be given.
   const script = `
-    const auth = require(${JSON.stringify(path.resolve(__dirname, '..', 'lib', 'dataverse-auth.js'))});
-    const redaction = require(${JSON.stringify(path.resolve(__dirname, '..', 'lib', 'output-redaction.js'))});
+    const auth = require(${JSON.stringify(path.resolve(__dirname, '..', 'host', 'dataverse-auth.js'))});
+    const redaction = require(${JSON.stringify(path.resolve(__dirname, '..', 'host', 'output-redaction.js'))});
     const before = process.listeners('uncaughtException').length;
     const a = auth.getAuthToken('https://contoso.crm.dynamics.com', { exec: () => ${JSON.stringify(jwt('first-caller', 1))} });
     const after = process.listeners('uncaughtException').length;

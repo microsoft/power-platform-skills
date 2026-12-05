@@ -17,7 +17,7 @@ const TOKEN = `tok${'x'.repeat(40)}`;
 const FRESH = `new${'y'.repeat(40)}`;
 const MAKERS = [
   ['engine createHttpClient', path.join(__dirname, '..', '..', 'engine', 'transport', 'http-client.js'), 'raw'],
-  ['model-apps createAzHttpClient', path.join(__dirname, '..', 'lib', 'sdk-http-client.js'), 'node'],
+  ['model-apps createAzHttpClient', path.join(__dirname, '..', 'host', 'sdk-http-client.js'), 'node'],
   ['pcf createAzHttpClient', path.join(__dirname, '..', '..', '..', 'pcf', 'scripts', 'lib', 'sdk-http-client.js'), 'node'],
 ];
 // Every lookup each maker makes on the object it is handed, in order, while it is made and while it sends (one GET, one
@@ -51,8 +51,8 @@ async function trace([, file, kind]) {
   };
   let client;
   if (kind === 'raw') {
-    const { parseUrlFacts } = require('../lib/contract-host.js');
-    const { dataverseOrigin } = require('../lib/dataverse-origin.js');
+    const { parseUrlFacts } = require('../host/contract-host.js');
+    const { dataverseOrigin } = require('../host/dataverse-origin.js');
     Object.assign(base, { url: { parse: parseUrlFacts }, parseDate: Date.parse, dataverseOrigin });
     client = require(file).createHttpClient(ORG, strictHost(base, reads));
   } else {

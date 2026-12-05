@@ -184,8 +184,8 @@ async function driveCommandLine(census, dir) {
   const { main: downloadMain } = require('../download-model-app.js');
   const { PREFIX } = require('../host/managed-bindings.js');
   const { readDeploymentBindings } = require('../host/configuration-artifacts.js');
-  const realAuth = require('../lib/dataverse-auth.js');
-  const realHttp = require('../lib/sdk-http-client.js');
+  const realAuth = require('../host/dataverse-auth.js');
+  const realHttp = require('../host/sdk-http-client.js');
   const realPlan = require('../host/app-teardown-plan.js');
   const { requestHttp, requestReading } = require('../host/request-http.js');
   const { LOCAL_ANSWER_LIMITS } = require('../host/node-transport.js');
@@ -268,7 +268,7 @@ async function driveCommandLine(census, dir) {
 }
 
 async function driveStaleCreate(census, dir) {
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
   const { createDeferredManagedCreateGate, withManagedCreateSetView } = require('../host/managed-create-transport.js');
   const { ENV, URL_API, open, apiPlan, apiExpected, apiBody, apiClassifier } = require('./helpers/managed-rows.js');
   // One sending Custom API attempt, a gate bound to it (as build-model-app.js composes it for a build), and a client
@@ -318,7 +318,7 @@ async function driveStaleCreate(census, dir) {
 // Gated writes the client retries, each screened by the publication barrier at every physical send: the create of a
 // pinned stable view (creates-stable-build.js pins its draft) and a PublishXml refused by the service protection limits.
 async function driveRetriedWrites(census) {
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
   const { createPublicationBarrier } = require('../host/publication-barrier.js');
   const ENV = 'https://contoso.crm.dynamics.com';
   const VIEW = 'a1d1e2a3-8ac8-5f10-8300-6ddd477124af';

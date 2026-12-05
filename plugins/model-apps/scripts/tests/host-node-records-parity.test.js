@@ -588,7 +588,7 @@ test('KILLED createExclusive after each step (the adapter alone: today\'s exclus
 // its marker with fs.writeFileSync, as it is. A reason that holds a token is the one place the two differ, and it is kept: the
 // adapter's marker holds no token. Last in this file, because noting a token is for the whole process.
 test('DIFFERENCE a token in a marker reason: today\'s marker keeps it, the adapter\'s has it masked; the rest alike', async () => {
-  const { noteToken } = require('../lib/output-redaction.js');
+  const { noteToken } = require('../host/output-redaction.js');
   const { TOKEN, PARTS } = require('./helpers/synthetic-token.js');
   noteToken(TOKEN);
   const reason = `rejected bearer ${TOKEN}`;

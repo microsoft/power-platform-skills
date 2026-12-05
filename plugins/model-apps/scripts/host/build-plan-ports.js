@@ -69,7 +69,7 @@ function hostCaptures() {
   if (hostBindings) return hostBindings;
   const { randomUUID } = require('node:crypto');
   const { nodeTransport } = require('./node-transport.js');
-  const { dataverseRequest, readProvisionedLanguages } = require('../lib/dataverse-auth.js');
+  const { dataverseRequest, readProvisionedLanguages } = require('./dataverse-auth.js');
   const { assertConfigurationCreatesClear, acknowledgeQuarantines } = require('./configuration-create-guard.js');
   const { createPassthroughCreates } = require('./creates-passthrough.js');
   const { createEngineEntry } = lazyFunctions(() => require('./sdk-build.js'));

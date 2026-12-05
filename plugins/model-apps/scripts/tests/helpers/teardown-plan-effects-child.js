@@ -43,7 +43,7 @@ const path = require('node:path');
 const { hostAnswering, ORG } = require('./app-read-replay.js');
 const { runPlanInNode } = require('./teardown-plan-replay.js');
 const { createNodeRecords } = require('../../host/node/records.js');
-const { makeWritesBlocking } = require('../../lib/output-redaction.js');
+const { makeWritesBlocking } = require('../../host/output-redaction.js');
 
 const input = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const { scenario } = input;

@@ -5,7 +5,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { makeAppComponentScope } = require('../host/app-component-scope.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { SdkError } = require('../host/maker-sdk.js');
 const { effectiveContentLength } = require('./helpers/wire-framing.js');
 

@@ -145,7 +145,7 @@ const ALLOWED = {
   'hooks/run-user-prompt-telemetry.js': [5, `the telemetry hook ${NOTHING} on any path`],
   'hooks/validate-write-safety.js': [4, 'the kill switch and the not-a-write-tool path write nothing; the two debug lines (DEBUG=1 only) are constants'],
   'scripts/check-version.js': [3, NOTHING],
-  'scripts/lib/process-runner.js': [1, 'the synchronous tree call\'s helper writes its one JSON answer and exits only in that write\'s callback, once the answer is taken whole'],
+  'scripts/host/process-runner.js': [1, 'the synchronous tree call\'s helper writes its one JSON answer and exits only in that write\'s callback, once the answer is taken whole'],
   'scripts/lib/telemetry/lib/emit-dispatcher.js': [1, `the detached dispatcher ${NOTHING}`],
   'scripts/lib/telemetry/lib/telemetry-config.js': [4, 'the shared telemetry library\'s copy (shared/telemetry, copied into five plugins), which no pcf skill runs (the telemetry skill runs scripts/telemetry-config.js, protected); run by hand without --plugin: constant sentences and the plugin\'s own name (about 1.2 KB measured), and the config folder\'s path once or twice; under the 4 KiB any pipe takes at once unless that path is over 1,400 characters'],
   'scripts/pcf-build.js': [1, SANDBOX],
