@@ -180,7 +180,7 @@ function reportWarnings(label, warnings) {
 // rollup and rollup-plugin-dts do not export their package.json, so read it from the install directly.
 const pkgVersion = (name) => JSON.parse(fs.readFileSync(path.join(__dirname, 'node_modules', name, 'package.json'), 'utf8')).version;
 
-async function buildV2({ esbuild, sdkRoot, depsDir, fromSrc, stubPlugin, workspaceSourcePlugin, nostub, sdkPackage, adapterPrivateCopies = [], outDir = VENDOR }) {
+async function buildSdk({ esbuild, sdkRoot, depsDir, fromSrc, stubPlugin, workspaceSourcePlugin, nostub, sdkPackage, adapterPrivateCopies = [], outDir = VENDOR }) {
   const pkgDir = sdkPackage.dir;
   const srcDir = path.join(pkgDir, fromSrc ? 'src' : 'lib');
   const ext = fromSrc ? '.ts' : '.js';
@@ -298,7 +298,7 @@ async function run(options) {
   // Read before anything is written: a commit whose table and catalog disagree refuses with the vendored files untouched.
   const codeList = enumerateCodes(options.codesTable, options.codesCatalog);
   fs.mkdirSync(outDir, { recursive: true });
-  const built = await buildV2({ ...options, outDir });
+  const built = await buildSdk({ ...options, outDir });
   const dtsFile = await require('./build-dts.js').buildDts({
     sdkRoot: options.sdkRoot, depsDir: options.depsDir, sdkName: options.sdkPackage.name, outFile: path.join(outDir, DTS_NAME),
   });
@@ -363,4 +363,4 @@ function reportPinDifferences(codes) {
   for (const d of diffs) console.log(`    ${d}`);
 }
 
-module.exports = { run, buildV2, moduleLoads, isBuiltin, checkDifferences, bodyRecord, CORE_FILE, NODE_FILE, CODES_TABLE, codeListText };
+module.exports = { run, buildSdk, moduleLoads, isBuiltin, checkDifferences, bodyRecord, CORE_FILE, NODE_FILE, CODES_TABLE, codeListText };

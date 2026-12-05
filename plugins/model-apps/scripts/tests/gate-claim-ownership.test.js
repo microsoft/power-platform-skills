@@ -797,8 +797,8 @@ test('claim ownership (node): a header list is checked as the copy that is kept 
 // instance) — before they reach the view: each opens
 // its call at the view's entry first, so the call is claimed (pending) while that code runs. The vendored SDK, real.
 test('claim ownership (node): the SDK\'s own entries hold the call\'s claim while they assemble it — the solution header\'s getter and the URL port of a followed link run with the call pending; each request leaves once', async () => {
-  const V2_NODE = require('../vendor/cds-maker-sdk.node.cjs');
-  const V2 = require('../vendor/cds-maker-sdk.v2.core.cjs');
+  const SDK_NODE = require('../vendor/cds-maker-sdk.node.cjs');
+  const SDK_CORE = require('../vendor/cds-maker-sdk.v2.core.cjs');
   const { createCompatMakerSdkFactory } = require('../../engine/transport/sdk-facade.js');
   const dir = makeTempDir('claim-ownership-');
   try {
@@ -807,8 +807,8 @@ test('claim ownership (node): the SDK\'s own entries hold the call\'s claim whil
     let one = null;
     const note = (what) => pending.push(`${what} ${w && w.root ? w.run.pending(w.root) : 'unbound'}`);
     w = world(loaded, { derive: (client) => {
-      one = createCompatMakerSdkFactory(V2, { sleep: async () => {}, parseUrl: (text) => { note('parse'); return new URL(text); } })({
-        workspaceStorage: V2_NODE.createNodeWorkspaceStorage(path.join(dir, 'ws')), instanceUrl: S.ORG, httpClient: client, solutionUniqueName: 'contoso', callEntryOf,
+      one = createCompatMakerSdkFactory(SDK_CORE, { sleep: async () => {}, parseUrl: (text) => { note('parse'); return new URL(text); } })({
+        workspaceStorage: SDK_NODE.createNodeWorkspaceStorage(path.join(dir, 'ws')), instanceUrl: S.ORG, httpClient: client, solutionUniqueName: 'contoso', callEntryOf,
       });
       return (c, bind) => ({ sdk: one.withTransport((t) => bind(t, 'dataverse')) });
     } });
@@ -830,16 +830,16 @@ test('claim ownership (node): the SDK\'s own entries hold the call\'s claim whil
 // GET, a front), or over a view whose scope has closed — is refused at its own entry, before it reads anything of the call's:
 // no URL port for a followed link, no solution header, no socket; nothing is left pending.
 test('claim ownership (node): an SDK over an entry-checked client, or over a closed view, refuses each call at its entry — no URL port, no header getter, nothing sent (control: an open view sends)', async () => {
-  const V2_NODE = require('../vendor/cds-maker-sdk.node.cjs');
-  const V2 = require('../vendor/cds-maker-sdk.v2.core.cjs');
+  const SDK_NODE = require('../vendor/cds-maker-sdk.node.cjs');
+  const SDK_CORE = require('../vendor/cds-maker-sdk.v2.core.cjs');
   const { createCompatMakerSdkFactory } = require('../../engine/transport/sdk-facade.js');
   const dir = makeTempDir('claim-entry-');
   try {
     const asked = [];
     const made = [];
     const sdkOver = (httpClient) => {
-      const sdk = createCompatMakerSdkFactory(V2, { sleep: async () => {}, parseUrl: (text) => { asked.push('parse'); return new URL(text); } })({
-        workspaceStorage: V2_NODE.createNodeWorkspaceStorage(path.join(dir, `ws${made.length}`)), instanceUrl: S.ORG, httpClient, solutionUniqueName: 'contoso', callEntryOf,
+      const sdk = createCompatMakerSdkFactory(SDK_CORE, { sleep: async () => {}, parseUrl: (text) => { asked.push('parse'); return new URL(text); } })({
+        workspaceStorage: SDK_NODE.createNodeWorkspaceStorage(path.join(dir, `ws${made.length}`)), instanceUrl: S.ORG, httpClient, solutionUniqueName: 'contoso', callEntryOf,
       });
       made.push(sdk);
       return sdk;

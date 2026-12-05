@@ -1,5 +1,5 @@
 'use strict'; // @test area=architecture layer=root kind=guard
-// THE VENDORED v2 SDK AS ONE HOSTED CORE PLUS NODE ADAPTERS (scripts/_vendor-build/build-sdk.js).
+// THE VENDORED SDK AS ONE HOSTED CORE PLUS NODE ADAPTERS (scripts/_vendor-build/build-sdk.js).
 //
 // One copy of the SDK is meant to serve every host: this CLI skill, PCF and a hosted service that builds from this public
 // repository at a pinned commit. So the SDK is vendored as
@@ -117,7 +117,7 @@ test('the two files share one runtime identity: an adapter error is an instance 
   }
 });
 
-test('cds-maker-sdk.provenance.json records the commit and the hash of every vendored v2 file', () => {
+test('cds-maker-sdk.provenance.json records the commit and the hash of every vendored SDK file', () => {
   const prov = JSON.parse(fs.readFileSync(path.join(VENDOR, 'cds-maker-sdk.provenance.json'), 'utf8'));
   assert.match(prov.commit, /^[0-9a-f]{40}$/);
   assert.strictEqual(prov.dirtySdkPackage, 0);

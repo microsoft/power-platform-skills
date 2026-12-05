@@ -68,9 +68,9 @@ const MCB = require('../../host/managed-create-batch.js');
 const { notStartedAnswer, dataverseErrorCode } = require('../../host/managed-feature-contract.js');
 const { apiPath } = require('../../host/workflow-effect-context.js');
 
-// The vendored v2 SDK: the Node adapters load first (they install the headless `window` the core needs at load).
-const V2_NODE = require('../../vendor/cds-maker-sdk.node.cjs');
-const V2 = require('../../vendor/cds-maker-sdk.v2.core.cjs');
+// The vendored SDK: the Node adapters load first (they install the headless `window` the core needs at load).
+const SDK_NODE = require('../../vendor/cds-maker-sdk.node.cjs');
+const SDK_CORE = require('../../vendor/cds-maker-sdk.v2.core.cjs');
 
 // Every real AsyncLocalStorage call made while an explicit side ran, and every event its realm recorded (countingProcessStores, pair).
 const denied = [];
@@ -272,8 +272,8 @@ const sockets = (request, trace) => (req) => {
 
 // One compat SDK over `client` (the only SDK object of the "process"), with its workspace in a temporary folder.
 function compatSdk(factory, client, solution) {
-  return factory(V2, { sleep: async () => {}, parseUrl: (text) => new URL(text) })({
-    workspaceStorage: V2_NODE.createNodeWorkspaceStorage(path.join(makeTempDir('gate-pairs-'), 'ws')), instanceUrl: S.ORG, httpClient: client,
+  return factory(SDK_CORE, { sleep: async () => {}, parseUrl: (text) => new URL(text) })({
+    workspaceStorage: SDK_NODE.createNodeWorkspaceStorage(path.join(makeTempDir('gate-pairs-'), 'ws')), instanceUrl: S.ORG, httpClient: client,
     ...(solution ? { solutionUniqueName: solution } : {}),
   });
 }
@@ -284,7 +284,7 @@ function compatSdk(factory, client, solution) {
  * side the process's current scope is beneath whatever is live, so `from` changes nothing) — a step is 'configuration',
  * ['workflow', effectRecord] or ['theme', descriptor] — where `view.sdk` is the SDK the operation must use, `view.raw`
  * the HTTP client it sends through directly and `view.themeRead` the innermost theme scope's state (undefined outside
- * every one). `sdk` is 'fake' (the scenarios' stand-in) or 'real' (the vendored v2 SDK). With `themeReads`, each client
+ * every one). `sdk` is 'fake' (the scenarios' stand-in) or 'real' (the vendored SDK). With `themeReads`, each client
  * is wrapped by its own theme read guard (guardAppThemeReads), and the SDK and the raw client sit over the guarded one, as
  * the download's SDK does. `cancel(client)` has nothing to revoke on this side.
  */

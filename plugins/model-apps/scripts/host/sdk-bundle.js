@@ -1,5 +1,5 @@
 'use strict';
-// The SDK bundle the plugin runs on: the vendored v2 SDK — the hosted core (vendor/cds-maker-sdk.v2.core.cjs, which requires
+// The SDK bundle the plugin runs on: the vendored SDK — the hosted core (vendor/cds-maker-sdk.v2.core.cjs, which requires
 // nothing) and its Node adapters (vendor/cds-maker-sdk.node.cjs: the file-system workspace store and the compiler loader) —
 // with the v1 call shape the plugin's callers still use, `createMakerSdk(options)`, rebuilt over it by the compatibility entry
 // (engine/transport/sdk-facade.js).
@@ -15,9 +15,9 @@
 // on a server-supplied next-page link) is passed in here. No timer: the host's HTTP client is the one layer that re-sends a
 // deadlock victim (lib/sdk-http-client.js), so the entry and the SDK below it send each request once.
 const nodeAdapters = require('../vendor/cds-maker-sdk.node.cjs');
-const v2 = require('../vendor/cds-maker-sdk.v2.core.cjs');
+const core = require('../vendor/cds-maker-sdk.v2.core.cjs');
 const { createCompatMakerSdkFactory } = require('../../engine/transport/sdk-facade.js');
 
-const createMakerSdk = createCompatMakerSdkFactory(v2, { parseUrl: (text) => new URL(text) });
+const createMakerSdk = createCompatMakerSdkFactory(core, { parseUrl: (text) => new URL(text) });
 
-module.exports = { ...v2, ...nodeAdapters, createMakerSdk };
+module.exports = { ...core, ...nodeAdapters, createMakerSdk };
