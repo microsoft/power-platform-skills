@@ -281,7 +281,8 @@ const CALLERS = [
 ];
 
 // PRODUCER CALLS: the protected verify's own producer, driven as scripts/host/verify-node.js drives it — protectedVerifyPort
-// (host/configuration-protected.js) over `client(sdk)` for a spec under configurationIdentity "stable-v1" and a binding store
+// (engine/features/configuration/configuration-protected.js, made as host/configuration-protected.js makes it) over
+// `client(sdk)` for a spec under configurationIdentity "stable-v1" and a binding store
 // that holds each item at the ids its declaration derives — so every URL is the one the producer builds: the member tables'
 // component types, readConfigurationRow's full projection of the root, each bound child's exact read (a Custom API's request
 // parameter and response property), and for a duplicate rule its judged child graph (the filtered collection of its
@@ -333,8 +334,35 @@ const PRODUCERS = [
   ['protected verify: a duplicate rule with one condition', 'duplicateRule', 'email', {}],
   ['protected verify: a Custom API, its row read fails', 'customApi', 'contoso_Calc', { failing: (url) => url.includes('/customapis(') }],
 ];
+// The engine's producer made over the parts scripts/host/configuration-protected.js hands it, each taken as that module takes
+// it, except the two the verify port never reaches (the Node wait, the copy memory): an engine test may not load a Node host
+// adapter, and the host module's wait is one. A part the verify did reach would throw here, not wait.
+function protectedVerifyPortOf() {
+  const { createConfigurationProtected } = require('../features/configuration/configuration-protected.js');
+  const host = (file) => require(`../../scripts/host/${file}`);
+  const sets = host('configuration-protected-sets.js');
+  const unreached = (name) => () => { throw new Error(`the protected verify reached ${name}`); };
+  return createConfigurationProtected({
+    bindings: host('configuration-create-bindings.js'),
+    entrance: host('configuration-value-entrance.js'),
+    artifacts: host('configuration-artifacts.js'),
+    defaultApprovalToken: (...args) => host('managed-create-context.js').defaultApprovalToken(...args),
+    attemptProvenUnsent: (...args) => host('managed-bindings.js').attemptProvenUnsent(...args),
+    withConfigurationWriteView: (...args) => host('configuration-transport.js').withConfigurationWriteView(...args),
+    pendingCode: host('managed-bindings.js').CODES.pending,
+    setThroughPort: (...args) => sets.setThroughPort(...args),
+    portSetRefusal: (...args) => sets.portSetRefusal(...args),
+    sealOperationSeam: (...args) => sets.sealOperationSeam(...args),
+    leaseBindingsOf: (...args) => sets.leaseBindingsOf(...args),
+    sealLeasePorts: (...args) => sets.sealLeasePorts(...args),
+    portValuePair: (...args) => sets.portValuePair(...args),
+    portCheckedAnswer: (...args) => sets.portCheckedAnswer(...args),
+    wait: unreached('the wait'),
+    copyMemory: unreached('the copy memory'),
+  }).protectedVerifyPort;
+}
 async function producersOf(client) {
-  const { protectedVerifyPort } = require('../../scripts/host/configuration-protected.js');
+  const protectedVerifyPort = protectedVerifyPortOf();
   const out = {};
   for (const [name, kind, key, options] of PRODUCERS) {
     const trail = [];
