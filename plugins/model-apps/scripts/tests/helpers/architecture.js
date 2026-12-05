@@ -727,8 +727,8 @@ const ENGINE_GRAPH_RULES = Object.freeze({
   },
   compat: {
     requires: ['compat', 'context', 'contract'],
-    requiredBy: [],
-    why: 'the older SDK surface built over the one the host hands in: it requires the request scope (context/request-scope.js, a leaf), so each copy of a request\'s options keeps the scope a spread drops, and the typed-outcome mark it sets on each SDK it makes (contract/typed-outcomes.js, pure), whose home is the contract so the layers below the facade read it; only the engine root composes it',
+    requiredBy: ['transport'],
+    why: 'the push outcome adapter (push-result.js) the SDK facade (transport/sdk-facade.js) reads each push result through, until typed outcomes replace it, and the typed-outcome mark it sets on each SDK the facade makes (contract/typed-outcomes.js, pure), whose home is the contract so the layers below the facade read it',
   },
   profiles: {
     requires: ['profiles'],
