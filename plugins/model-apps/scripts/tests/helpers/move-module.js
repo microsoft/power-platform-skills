@@ -845,7 +845,9 @@ function recordMoves(L, unit, pairs, key = 'moves') {
 // The pcf copies of model-apps files, from the 'pcf-from-model-apps' set of COPY_SETS in the repository's
 // scripts/validate-plugin-copies.js: its verbatim rows ([model-apps source, pcf copy], each relative to its plugin), and its
 // subset entry (a hand-kept part of a source, checked by exports rather than bytes, today dataverse-auth.js), whose paths are
-// repository-relative. The subset copy is never overwritten: a move of its source changes only the source path it names.
+// repository-relative. The subset copy is never overwritten: a move of its source changes the source path it names, and moves the
+// copy only when it is kept at its source's own path (as a verbatim copy there does), so pcf's modules that require it — among them
+// verbatim copies of model-apps modules, whose requires the batch rewrites — still find it, with its own bytes.
 function copySets(L) {
   if (!fs.existsSync(L.copiesFile)) return { verbatim: [], subset: null };
   const text = fs.readFileSync(L.copiesFile, 'utf8');
@@ -866,7 +868,11 @@ function pcfPlan(L, pairs) {
   const { verbatim, subset } = copySets(L);
   const plan = [];
   for (const [from, to] of pairs) {
-    if (subset && subset.source === from) { plan.push({ from, to, subset: true }); continue; }
+    if (subset && subset.source === from) {
+      const copy = subset.copy.replace(/^plugins\/pcf\//, '');
+      plan.push({ from, to, subset: true, copy, copyTo: copy === from ? to : copy });
+      continue;
+    }
     const row = verbatim.find(([source]) => source === from);
     if (!row) continue;
     // A copy kept at the source's own path moves with it; a copy kept elsewhere stays, and only its source column changes.
@@ -897,9 +903,10 @@ function planPcf(L, plan, touched, modelFiles, { git = false } = {}) {
   for (const p of plan) {
     if (p.subset) {
       swap(`source: 'plugins/${L.plugin}/${p.from}'`, `source: 'plugins/${L.plugin}/${p.to}'`, `the subset entry of ${p.from}`);
-      continue;
+      if (p.copy !== p.copyTo) swap(`copy: 'plugins/pcf/${p.copy}'`, `copy: 'plugins/pcf/${p.copyTo}'`, `the subset copy of ${p.from}`);
+    } else {
+      swap(`['${p.from}', '${p.copy}']`, `['${p.to}', '${p.copyTo}']`, `the COPY_SETS row of ${p.from}`);
     }
-    swap(`['${p.from}', '${p.copy}']`, `['${p.to}', '${p.copyTo}']`, `the COPY_SETS row of ${p.from}`);
     const copyAbs = path.resolve(absOf(P, p.copy));
     const copyToAbs = path.resolve(absOf(P, p.copyTo));
     if (copyAbs === copyToAbs) continue;
