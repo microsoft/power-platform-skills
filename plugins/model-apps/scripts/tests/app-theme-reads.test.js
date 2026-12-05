@@ -5,6 +5,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { makeTempDir } = require('./helpers/temp-dirs');
 const {
   guardAppThemeReads, markThemeReadGuarded, isThemeReadGuarded, assertThemeReadGuard, withThemeReadScope, ambientThemeReads, isReadIncomplete,
   assertThemeIdentityConstraint, readThemeSettingIdentity, READ_INCOMPLETE, IDENTITY_UNPROVEN, MAX_PAGES, KEY_ATTRIBUTES,
@@ -522,5 +523,66 @@ test('Node: the guard reads only origin, pathname and the two query parameters o
     assert.deepEqual(reads, [...split, ...split]);
   } finally {
     globalThis.URL = Native;
+  }
+});
+
+// ambientThemeRunFor keys the shared key proof on the SDK's `.dataverse` by NAME only: the object is a WeakSet entry, never read
+// or called, and the theme's reads go through the run's own read view. A client that records every operation on it (every
+// Proxy trap, a callable target so a call or `new` would show too) proves that on each path through the proof: an SDK that is
+// not an object, a client that is not one, a fresh run, the same SDK again, the proof read, set false and set true, and
+// another object over the same client (a view of one SDK that keeps its client) reading it.
+function probedClient(touched, name) {
+  const traps = {};
+  for (const trap of ['get', 'set', 'has', 'deleteProperty', 'ownKeys', 'getOwnPropertyDescriptor', 'defineProperty', 'getPrototypeOf',
+    'setPrototypeOf', 'isExtensible', 'preventExtensions', 'apply', 'construct']) {
+    traps[trap] = () => { touched.push(`${name}.${trap}`); throw new Error(`the theme key proof touched the client (${trap})`); };
+  }
+  return new Proxy(function client() {}, traps);
+}
+
+test('ambientThemeRunFor: the SDK\'s client is a key only — no member of it is read or called on any path through the key proof', () => {
+  const { ambientThemeRunFor } = require('../host/app-theme-reads.js');
+  const touched = [];
+  const one = probedClient(touched, 'one');
+  const other = probedClient(touched, 'other');
+  const sdk = { dataverse: one };
+  // Not an SDK object, or an SDK with no client object: a run of its own, the client never asked.
+  for (const notHolder of [undefined, null, 0, 'sdk']) assert.equal(ambientThemeRunFor(notHolder).keyProven, false);
+  assert.equal(ambientThemeRunFor({ dataverse: undefined }).keyProven, false);
+  const run = ambientThemeRunFor(sdk);
+  assert.equal(ambientThemeRunFor(sdk), run, 'the same SDK again gets the same run');
+  assert.equal(run.keyProven, false);
+  run.keyProven = false;
+  assert.equal(run.keyProven, false, 'only true proves the key');
+  // Views of one SDK that keep its client: a copy of its fields, an object over it, and a getter answering the same client.
+  const views = [{ ...sdk }, Object.create(sdk), Object.defineProperty({}, 'dataverse', { get: () => one })];
+  const viewRuns = views.map((view) => ambientThemeRunFor(view));
+  for (const viewRun of viewRuns) assert.notEqual(viewRun, run, 'each object keeps a run of its own');
+  run.keyProven = true;
+  for (const viewRun of viewRuns) assert.equal(viewRun.keyProven, true, 'the key proven through one is proven for every object over the same client');
+  const apart = ambientThemeRunFor({ dataverse: other });
+  assert.equal(apart.keyProven, false, 'another client shares nothing');
+  apart.keyProven = true;
+  assert.equal(ambientThemeRunFor({ dataverse: other }).keyProven, true);
+  assert.deepEqual(touched, [], 'no member of either client was read or called');
+});
+
+test('ambientThemeRunFor over the real SDK: two SDKs made over one HTTP client have two clients and share no key proof', () => {
+  const { ambientThemeRunFor } = require('../host/app-theme-reads.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
+  const { disposeSdk } = require('../../engine/transport/sdk-lifetime.js');
+  const httpClient = { get: async () => { throw new Error('no request expected'); } };
+  const make = () => createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(makeTempDir('theme-key-')), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient });
+  const first = make();
+  const second = make();
+  try {
+    assert.notEqual(first.dataverse, second.dataverse, 'each SDK has its own client');
+    assert.equal(first.dataverse, first.dataverse, 'one SDK answers one client');
+    ambientThemeRunFor(first).keyProven = true;
+    assert.equal(ambientThemeRunFor({ dataverse: first.dataverse }).keyProven, true, 'an object over the first SDK\'s client shares its proof');
+    assert.equal(ambientThemeRunFor(second).keyProven, false, 'the second SDK does not');
+  } finally {
+    disposeSdk(first);
+    disposeSdk(second);
   }
 });
