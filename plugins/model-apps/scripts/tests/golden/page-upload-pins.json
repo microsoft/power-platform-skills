@@ -18,14 +18,14 @@
   "host/genpage-sdk.js:readTurnRecord | import | bare | 2",
   "host/managed-standalone-fence.js:openStandaloneAppWriteFence | import | bare | 1",
   "host/node-transport.js:nodeTransport | import | bare | 1",
+  "host/page-turn-store.js:appTurnStore | import | bare | 1",
+  "host/safe-fs.js:writeFileSafe | import | bare | 3",
+  "host/safe-fs.js:writeFileSafe | run | module | 3",
   "host/standalone-page-lease.js:withStandalonePagesLease | import | bare | 2",
   "lib/dataverse-auth.js:emitResult | import | bare | 2",
   "lib/dataverse-auth.js:parseArgs | import | bare | 1",
   "lib/dataverse-auth.js:validateFlags | import | bare | 2",
   "lib/output-redaction.js:makeWritesBlocking | run | module | 2",
-  "host/page-turn-store.js:appTurnStore | import | bare | 1",
-  "host/safe-fs.js:writeFileSafe | import | bare | 3",
-  "host/safe-fs.js:writeFileSafe | run | module | 3",
   "lib/telemetry/skill-completed.js:emitSkillCompleted | import | bare | 1"
  ],
  "cases": {
