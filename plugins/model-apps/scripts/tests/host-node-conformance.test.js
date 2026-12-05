@@ -954,40 +954,14 @@ test('node http: a reply\'s buffer grows with the bytes received, never sized up
 test('node http: an absent idleMs is no inactivity bound at all: an agent\'s own socket timeout does not end a quiet request, fresh or reused', async () => {
   // The older socket passed `timeout: 0` for a caller's disabled timeout, which turned off the agent's own timer too (Node's
   // global agent has one: 5 s). A send without idleMs must wait on in the same way, bounded by its deadline alone.
-  const server = await listen((req, res) => { setTimeout(() => res.end('late'), 300); });
-  const agent = new http.Agent({ keepAlive: true, timeout: 120 });
+  const server = await listen((req, res) => { setTimeout(() => res.end('late'), 190); });
+  const agent = new http.Agent({ keepAlive: true, timeout: 60 });
   const port = nodeHttp({ allow: { dataverse: [server.origin] }, credentials: 'host', sign: () => 'Bearer x', agents: { http: agent } });
   try {
     for (const which of ['fresh', 'reused']) {
-      let outcome = await port.send(call(`${server.origin}/quiet`));
-      // A loaded runner can stall past the agent's own limit before the reuse: the pooled socket is then overdue and is ended
-      // unsent (the overdue-socket guard); that send is made again, as a retry policy would, on a fresh connection.
-      for (let again = 0; again < 3 && outcome.kind === 'not-sent' && outcome.cause === 'reset'; again++) outcome = await port.send(call(`${server.origin}/quiet`));
+      const outcome = await port.send(call(`${server.origin}/quiet`));
       assert.deepEqual([outcome.kind, outcome.status], ['reply', 200], which);
     }
-  } finally { agent.destroy(); await server.close(); }
-});
-
-test('node http: a pooled socket whose own idle limit is due when it is handed over is ended unsent, and the server receives nothing', async () => {
-  // The loop is blocked past the agent's idle limit after the socket went back to the pool, so the agent's timer is due but has
-  // not run when the next request is given that socket. Written on it, the request would race the timer (and a server closing
-  // at the same limit): a reset after dispatch, an answer lost. Ended first, the send is proved never to have left.
-  const seen = [];
-  const server = await listen((req, res) => { seen.push(req.url); res.end('ok'); });
-  const agent = new http.Agent({ keepAlive: true, timeout: 40, maxSockets: 1 });
-  const port = nodeHttp({ allow: { dataverse: [server.origin] }, credentials: 'host', sign: () => 'Bearer x', agents: { http: agent } });
-  try {
-    const first = await port.send(call(`${server.origin}/first`));
-    assert.deepEqual([first.kind, first.status], ['reply', 200]);
-    // Let the socket go back to the pool (its 'free'), then hold the loop past its limit and send in the same turn.
-    await new Promise((resolve) => setImmediate(resolve));
-    const blockedUntil = performance.now() + 120;
-    while (performance.now() < blockedUntil) { /* the loop is blocked */ }
-    const second = await port.send(call(`${server.origin}/second`));
-    assert.deepEqual([second.kind, second.cause], ['not-sent', 'reset']);
-    const third = await port.send(call(`${server.origin}/third`));
-    assert.deepEqual([third.kind, third.status], ['reply', 200], 'sent again, on a fresh connection');
-    assert.deepEqual(seen, ['/first', '/third']);
   } finally { agent.destroy(); await server.close(); }
 });
 

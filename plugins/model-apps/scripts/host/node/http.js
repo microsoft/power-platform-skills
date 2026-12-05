@@ -110,7 +110,6 @@
 
 const nodeHttp = require('node:http');
 const nodeHttps = require('node:https');
-const { performance } = require('node:perf_hooks');
 const { takeSendCall, allowedTarget, checkHttpOutcome, answerLimits, requestLimits } = require('../../../engine/ports/http.js');
 const { CREDENTIAL_SHAPES, takeCredentialBinding } = require('../../../engine/ports/credentials.js');
 const { MAX_TIMER_MS } = require('../../../engine/ports/cancel.js');
@@ -121,36 +120,6 @@ const { answerHeaders, answerHeaderView, keepReplyLines, mergedAsNodeMessage, de
 
 // A reply's headers (the port's shape) merged as Node's request client merged them (http-headers.js mergedAsNodeMessage).
 const nodeMergedHeaders = (headers) => mergedAsNodeMessage(new nodeHttp.IncomingMessage(null), headers);
-
-// AN OVERDUE POOLED SOCKET. A keep-alive agent arms each socket it pools with its own idle timer (Node's global agents: 5 s) and
-// destroys the socket when it runs. A timer is a macrotask, so when the event loop is blocked past that limit the socket can be
-// handed to the next request BEFORE its due timer runs: the request is written, then the timer (or the server, which closed the
-// connection at its own limit) ends the socket, and the send is a reset after dispatch — an answer lost for a write that may not
-// even have reached the server. So each agent's 'free' is watched (once per agent) and the moment a socket went back to the pool
-// is kept with the idle limit it went back with; at hand-over a pooled socket idle for at least that limit is destroyed before
-// anything of the request is written, and the send settles not-sent 'reset' — proved never to have left, so a retry policy
-// sends it again on a fresh connection. A socket the agent's timer would not end (no limit) is never judged.
-// Node arms the timer in its own 'free' listener (agent.keepSocketAlive), which the Agent constructor registers before this one,
-// so `socket.timeout` read here is the limit just armed. See https://nodejs.org/api/http.html#agentkeepsocketalivesocket
-// Held in weak collections keyed by Node's own objects: an agent or socket that is gone takes its entry with it.
-const pooledAt = new WeakMap();
-const watchedPools = new WeakSet();
-function watchPool(agent) {
-  if (!agent || watchedPools.has(agent) || typeof agent.on !== 'function') return;
-  watchedPools.add(agent);
-  agent.on('free', (socket) => {
-    const limit = socket && socket.timeout;
-    if (Number.isFinite(limit) && limit > 0) pooledAt.set(socket, { at: performance.now(), limit });
-    else if (socket) pooledAt.delete(socket);
-  });
-}
-// True for a pooled socket whose own idle limit was due when it was handed over (its entry is spent either way).
-function overduePooledSocket(socket) {
-  const pooled = pooledAt.get(socket);
-  if (pooled === undefined) return false;
-  pooledAt.delete(socket);
-  return performance.now() - pooled.at >= pooled.limit;
-}
 
 // How often, at the longest, a wait re-reads the clock for the deadline (see the header).
 const DEADLINE_POLL_MS = 1000;
@@ -412,7 +381,6 @@ function nodeHttpPort({ clock = createNodeClock(), allow, credentials, binding, 
     if (authorization !== null) headers.authorization = authorization;
     if (state.payload !== undefined) headers['Content-Length'] = String(c.bodyLength);
     const agent = transport === nodeHttps ? pools.https : pools.http;
-    watchPool(agent || transport.globalAgent);
     let req;
     try {
       // `timeout` is Node's socket inactivity timeout, armed once a socket is assigned (connect and handshake included); it only
@@ -498,12 +466,6 @@ function nodeHttpPort({ clock = createNodeClock(), allow, credentials, binding, 
         return;
       }
       // Connected already: a pooled socket, or one handed over from the agent's queue.
-      // One whose own idle limit is already due is ended here, before a byte of this request is written (see watchPool).
-      if (overduePooledSocket(socket)) {
-        socket.destroy();
-        settle(notSent('reset'));
-        return;
-      }
       handOver();
     });
     req.on('error', (error) => fail(causeOfNodeError(error), { message: error && error.message, code: error && error.code }));
