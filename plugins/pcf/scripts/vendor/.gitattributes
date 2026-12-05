@@ -14,10 +14,10 @@
 # as the npm package ships them.
 typescript/** -text
 
-# The v2 SDK is vendored as a hosted core plus Node adapters (_vendor-build/build-v2.js); PROVENANCE.v2.json records
+# The v2 SDK is vendored as a hosted core plus Node adapters (_vendor-build/build-v2.js); cds-maker-sdk.provenance.json records
 # the hash of each, so they are kept byte-exact.
 cds-maker-sdk.v2.core.cjs -text
-cds-maker-sdk.v2.node.cjs -text
+cds-maker-sdk.node.cjs -text
 
 # The vendored SDK's type declarations are generated too (see _vendor-build/dts-hygiene.js).
-cds-maker-sdk.v2.d.ts -text
+cds-maker-sdk.d.ts -text

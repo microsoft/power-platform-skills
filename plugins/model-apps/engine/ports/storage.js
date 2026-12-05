@@ -1,5 +1,5 @@
 'use strict';
-// The `storage` port: the SDK's own workspace (the WorkspaceStorage contract in scripts/vendor/cds-maker-sdk.v2.d.ts).
+// The `storage` port: the SDK's own workspace (the WorkspaceStorage contract in scripts/vendor/cds-maker-sdk.d.ts).
 //
 // open({ role, purpose }) → { storage: WorkspaceStorage, release() }
 //   role     STORAGE_ROLES, as today: 'provision', or 'scratch' (a solution-tagged session);

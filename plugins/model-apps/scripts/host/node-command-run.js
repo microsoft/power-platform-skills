@@ -35,7 +35,7 @@ let sdkPort = null;
 function vendoredSdk() {
   if (!sdkPort) {
     // The Node adapters first: they install the headless `window` the core needs when it loads.
-    require('../vendor/cds-maker-sdk.v2.node.cjs');
+    require('../vendor/cds-maker-sdk.node.cjs');
     const core = require('../vendor/cds-maker-sdk.v2.core.cjs');
     const bytes = fs.readFileSync(SDK_CORE);
     sdkPort = Object.freeze({ core, attestation: Object.freeze({ sha256: crypto.createHash('sha256').update(bytes).digest('hex'), byteLength: bytes.length }) });

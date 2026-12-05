@@ -20,7 +20,7 @@ const bundles = new Map();
 function bundleAt(dir) {
   if (!bundles.has(dir)) {
     // The Node adapters first: they install the headless `window` the core reads while it loads.
-    const node = require(path.join(dir, 'cds-maker-sdk.v2.node.cjs'));
+    const node = require(path.join(dir, 'cds-maker-sdk.node.cjs'));
     const v2 = require(path.join(dir, 'cds-maker-sdk.v2.core.cjs'));
     bundles.set(dir, { dir, node, v2, createMakerSdk: createCompatMakerSdkFactory(v2, { parseUrl: (text) => new URL(text) }) });
   }

@@ -1,5 +1,5 @@
 'use strict'; // @test area=support layer=unit kind=behaviour
-// engine/support/memory-storage.js. The SDK's WorkspaceStorage (scripts/vendor/cds-maker-sdk.v2.d.ts) has one implementation today,
+// engine/support/memory-storage.js. The SDK's WorkspaceStorage (scripts/vendor/cds-maker-sdk.d.ts) has one implementation today,
 // createNodeWorkspaceStorage, over a folder; the in-memory one must answer as it does. The tests run the same seeded operation
 // sequences against both, the Node one in a fresh folder under the test's temporary directory, and compare every answer and the final
 // contents. "Answers as it does" means: the same value, or both refuse (the Node storage with an fs error, this one with

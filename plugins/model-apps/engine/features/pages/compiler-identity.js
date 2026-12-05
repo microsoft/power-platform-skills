@@ -1,7 +1,7 @@
 'use strict';
 // What compiles a page is part of what a page turn binds (scripts/host/genpage-sdk.js turnCompilerOf): the same source compiled by another compiler is another write.
 // The vendored compiler is the SDK the plugin runs on (scripts/host/sdk-bundle.js: the v2 core and its Node adapters, which load the compiler) and the TypeScript
-// compiler, named by the hashes their committed provenance records (scripts/vendor/PROVENANCE.v2.json, vendor/typescript/PROVENANCE.json), read once per
+// compiler, named by the hashes their committed provenance records (scripts/vendor/cds-maker-sdk.provenance.json, vendor/typescript/PROVENANCE.json), read once per
 // process (the caller hands the reader, so this module does no I/O of its own). Read, never written in here, and never a literal: a rebuilt
 // bundle commits its own provenance, so a turn bound before the rebuild is another request after it. The one literal is the RETIRED v1
 // bundle's hash below: that bundle is no longer vendored, so no provenance of it can be read, and its hash can never change.
@@ -17,7 +17,7 @@ const RETIRED_V1_BUNDLE_SHA256 = '3c1a945c4fab39f794a14ca4a6331c045ceda8dcf2eb73
 /**
  * @param {{ readVendorJson: (file: string) => object, sdkProvenanceKeys: { core: string, node: string }, url: { parse: Function } }} ports -
  *   readVendorJson parses one committed provenance file under scripts/vendor (`typescript/PROVENANCE.json` included); sdkProvenanceKeys
- *   names the SDK core's and its adapters' entries in PROVENANCE.v2.json `files`. The host names them: the SDK core is the host's to
+ *   names the SDK core's and its adapters' entries in cds-maker-sdk.provenance.json `files`. The host names them: the SDK core is the host's to
  *   load, so no engine module names its file, not even as a key.
  */
 function vendoredCompiler(ports) {
@@ -42,7 +42,7 @@ function vendoredCompiler(ports) {
   /** The vendored compiler's identity; throws when its provenance cannot be read, so a turn is refused rather than bound to a compiler nobody named. */
   function bundledCompilerIdentity() {
     if (!bundled) {
-      const files = readVendorJson('PROVENANCE.v2.json').files || {};
+      const files = readVendorJson('cds-maker-sdk.provenance.json').files || {};
       const hashOf = (file) => (files[file] && HEX64.test(files[file].sha256) ? files[file].sha256 : null);
       const sdkCoreSha256 = hashOf(sdkCoreKey);
       const sdkNodeSha256 = hashOf(sdkNodeKey);

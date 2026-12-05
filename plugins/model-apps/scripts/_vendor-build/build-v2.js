@@ -5,11 +5,11 @@
  *                                         — with browser export conditions and the package redirects the SDK's hosting guide lists).
  *                                         CommonJS so `require` loads it, but it requires NOTHING: no Node built-in, no
  *                                         package. The same file is meant for the CLI skill, PCF and a hosted service.
- *   ../vendor/cds-maker-sdk.v2.node.cjs   the Node adapters: the package's `./node` entry (the file-system workspace store
+ *   ../vendor/cds-maker-sdk.node.cjs   the Node adapters: the package's `./node` entry (the file-system workspace store
  *                                         and `loadNodeTypeScript`). Every class it shares with the core (SdkError and its
  *                                         subclasses) is `require`d from the core file, so there is one runtime identity and
  *                                         `instanceof` holds across the two files; no core module is copied into it.
- *   ../vendor/cds-maker-sdk.v2.d.ts       one self-contained, comment-free declaration file for both (build-dts.js).
+ *   ../vendor/cds-maker-sdk.d.ts       one self-contained, comment-free declaration file for both (build-dts.js).
  * and, OUTSIDE the installed plugin (CODES_TABLE), the SDK's error-code table at the same commit, read from its source
  * (sdk-codes.js): what the engine's pinned safe codes and the bundle's own table and `toSafeError` are tested against. Nothing
  * the plugin runs reads it, so it is kept out of the folder every marketplace install copies.
@@ -27,9 +27,9 @@ const { builtinModules } = require('node:module');
 
 const VENDOR = path.resolve(__dirname, '../vendor');
 const CORE_FILE = 'cds-maker-sdk.v2.core.cjs';
-const NODE_FILE = 'cds-maker-sdk.v2.node.cjs';
+const NODE_FILE = 'cds-maker-sdk.node.cjs';
 // The repository's model-apps evaluation tree, beside the plugin rather than in it: a test input, not something an install needs.
-const CODES_TABLE = path.resolve(__dirname, '..', '..', '..', '..', 'evals', 'model-apps', 'sdk', 'cds-maker-sdk.v2.codes.json');
+const CODES_TABLE = path.resolve(__dirname, '..', '..', '..', '..', 'evals', 'model-apps', 'sdk', 'cds-maker-sdk.codes.json');
 const DTS_NAME = path.basename(require('./build-dts.js').DTS_FILE);
 const { enumerateSdkCodes, pinnedProjection, pinDifferences, codeTableDifferences } = require('./sdk-codes.js');
 const { hostedRedirectFilter } = require('./sdk-package.js');
@@ -255,7 +255,7 @@ function bodyRecord(text) {
  * Every way a rebuild differs from what is committed, one line each: the commit, each file (and whether it is the same past its banner),
  * then each code-table difference (sdk-codes.js codeTableDifferences). Empty when the rebuild reproduces the committed files.
  * @param {{ provenance: { commit: string, files: object }, bodies: object, codes: object, onDisk?: object }} recorded the committed
- *   PROVENANCE.v2.json, the bodyRecord of each committed file, the committed code table, and (optional) the fileRecord of each committed
+ *   cds-maker-sdk.provenance.json, the bodyRecord of each committed file, the committed code table, and (optional) the fileRecord of each committed
  *   file, held to its PROVENANCE record: a vendored file edited without a rebuild is a difference even when the rebuild matches the record
  * @param {{ provenance: object, bodies: object, codes: object }} built the same three for the rebuild
  */
@@ -269,7 +269,7 @@ function checkDifferences(recorded, built) {
     for (const name of Object.keys(a).sort()) {
       const disk = recorded.onDisk[name];
       if (!disk || disk.sha256 !== a[name].sha256 || disk.bytes !== a[name].bytes) {
-        out.push(`${name}: the committed file is ${show(disk)}, PROVENANCE.v2.json records ${show(a[name])}`);
+        out.push(`${name}: the committed file is ${show(disk)}, cds-maker-sdk.provenance.json records ${show(a[name])}`);
       }
     }
   }
@@ -287,7 +287,7 @@ const bodiesOf = (dir, names) => Object.fromEntries(names.filter((n) => fs.exist
   .map((n) => [n, bodyRecord(fs.readFileSync(path.join(dir, n), 'utf8'))]));
 
 /**
- * Builds the three files, their PROVENANCE.v2.json and the code table. By default into vendor/ and CODES_TABLE; with `outDir`, all of
+ * Builds the three files, their cds-maker-sdk.provenance.json and the code table. By default into vendor/ and CODES_TABLE; with `outDir`, all of
  * them into that folder instead (`codesFile` beside them), and nothing in the repository changes. With `check`, the result is then
  * compared with the committed files (checkDifferences) and returned as `differences`.
  */
@@ -323,7 +323,7 @@ async function run(options) {
   if (!check) return { differences: null };
   const names = Object.keys(files);
   const differences = checkDifferences({
-    provenance: JSON.parse(fs.readFileSync(path.join(VENDOR, 'PROVENANCE.v2.json'), 'utf8')),
+    provenance: JSON.parse(fs.readFileSync(path.join(VENDOR, 'cds-maker-sdk.provenance.json'), 'utf8')),
     bodies: bodiesOf(VENDOR, names),
     codes: JSON.parse(fs.readFileSync(CODES_TABLE, 'utf8')),
     onDisk: Object.fromEntries(names.filter((n) => fs.existsSync(path.join(VENDOR, n))).map((n) => [n, fileRecord(path.join(VENDOR, n))])),

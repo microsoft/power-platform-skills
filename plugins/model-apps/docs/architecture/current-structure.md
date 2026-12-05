@@ -82,8 +82,8 @@ folder (see guardrails.md).
 ## The vendored SDK boundary
 
 `scripts/vendor/cds-maker-sdk.v2.core.cjs` is the headless maker SDK's hosted core, which requires no module, and
-`scripts/vendor/cds-maker-sdk.v2.node.cjs` its Node adapters (the file-system workspace store and the compiler loader; see
-`scripts/vendor/PROVENANCE.v2.json`). Both are reached only through `scripts/host/sdk-bundle.js`, which gives them the v1 call shape
+`scripts/vendor/cds-maker-sdk.node.cjs` its Node adapters (the file-system workspace store and the compiler loader; see
+`scripts/vendor/cds-maker-sdk.provenance.json`). Both are reached only through `scripts/host/sdk-bundle.js`, which gives them the v1 call shape
 the scripts still use (`engine/transport/sdk-facade.js`). The adapters require Node's `fs`, so every module that reaches the SDK
 can touch the file system. `scripts/vendor/typescript/` holds a compressed TypeScript compiler, loaded only through
 `scripts/host/typescript-compiler.js`.

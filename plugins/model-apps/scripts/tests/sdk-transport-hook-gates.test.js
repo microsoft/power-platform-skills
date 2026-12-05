@@ -34,7 +34,7 @@ const { openWorkflowEffect } = require('../../engine/context/workflow-effect-gat
 
 // The vendored v2 SDK is a hosted core plus Node adapters; under Node the adapters file is loaded first (it installs the
 // headless `window` the core needs at load) and the compat entry is handed the core.
-const V2_NODE = require('../vendor/cds-maker-sdk.v2.node.cjs');
+const V2_NODE = require('../vendor/cds-maker-sdk.node.cjs');
 const V2 = require('../vendor/cds-maker-sdk.v2.core.cjs');
 const { ROW_A, ROW_B, deferred } = S;
 const sha256Of = (body) => crypto.createHash('sha256').update(canonicalJson(body), 'utf8').digest('hex');

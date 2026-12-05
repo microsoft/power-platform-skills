@@ -17,7 +17,7 @@ const { takeUrl, contractParse } = require('../ports/url.js');
 const { pagesApp } = require('../../scripts/tests/helpers/pages-app.js');
 
 // The Node adapters first: they install the headless `window` the core needs when it loads.
-require('../../scripts/vendor/cds-maker-sdk.v2.node.cjs');
+require('../../scripts/vendor/cds-maker-sdk.node.cjs');
 const core = require('../../scripts/vendor/cds-maker-sdk.v2.core.cjs');
 
 const SDK_PORT = Object.freeze({ core, attestation: Object.freeze({ sha256: '0'.repeat(64), byteLength: 1 }) });

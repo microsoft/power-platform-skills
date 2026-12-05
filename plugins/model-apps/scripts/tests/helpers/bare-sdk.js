@@ -7,7 +7,7 @@
 //   process      `{ env: {} }`. The bundle reads `process.env.SETTINGS_FALLBACK_REGION` from a settings module evaluated at load.
 //   console      no-op methods.
 //   window, navigator  the headless `window` the core expects a host to install before load (listeners, `location`,
-//                animation frames, `navigator`). Under Node the adapters file (cds-maker-sdk.v2.node.cjs) installs it; the realm has no adapters.
+//                animation frames, `navigator`). Under Node the adapters file (cds-maker-sdk.node.cjs) installs it; the realm has no adapters.
 //   crypto       the Web Crypto global's `randomUUID` and `getRandomValues`, over a fixed linear congruential stream: the SDK mints the ids of the rows
 //                a page push creates with `globalThis.crypto.randomUUID()`. A real host must supply ENTROPY here (an embedder of V8 for the web has
 //                `crypto.getRandomValues`); this stand-in is deterministic, which a comparison wants.

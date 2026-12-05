@@ -5,7 +5,7 @@
 // repository at a pinned commit. So the SDK is vendored as
 //   cds-maker-sdk.v2.core.cjs  what the SDK's own `npm run hosting` evaluates, loading NOTHING (no Node built-in, no
 //                              package, no file), so an engine without Node evaluates it with only the documented bootstrap;
-//   cds-maker-sdk.v2.node.cjs  the package's `./node` entry (the file-system workspace store, loadNodeTypeScript), which
+//   cds-maker-sdk.node.cjs  the package's `./node` entry (the file-system workspace store, loadNodeTypeScript), which
 //                              takes every class it shares with the core FROM the core file.
 // This file pins both halves of that: the core is portable, and the two files share one runtime identity.
 const test = require('node:test');
@@ -21,8 +21,8 @@ const { moduleLoads } = require('../_vendor-build/build-v2.js');
 
 const VENDOR = path.resolve(__dirname, '..', 'vendor');
 const CORE = path.join(VENDOR, 'cds-maker-sdk.v2.core.cjs');
-const NODE = path.join(VENDOR, 'cds-maker-sdk.v2.node.cjs');
-const DTS = path.join(VENDOR, 'cds-maker-sdk.v2.d.ts');
+const NODE = path.join(VENDOR, 'cds-maker-sdk.node.cjs');
+const DTS = path.join(VENDOR, 'cds-maker-sdk.d.ts');
 const ts = loadVendoredTypeScript();
 const ORG = 'https://contoso.crm.dynamics.com';
 const ACCOUNT = '11111111-1111-1111-1111-111111111111';
@@ -117,15 +117,15 @@ test('the two files share one runtime identity: an adapter error is an instance 
   }
 });
 
-test('PROVENANCE.v2.json records the commit and the hash of every vendored v2 file', () => {
-  const prov = JSON.parse(fs.readFileSync(path.join(VENDOR, 'PROVENANCE.v2.json'), 'utf8'));
+test('cds-maker-sdk.provenance.json records the commit and the hash of every vendored v2 file', () => {
+  const prov = JSON.parse(fs.readFileSync(path.join(VENDOR, 'cds-maker-sdk.provenance.json'), 'utf8'));
   assert.match(prov.commit, /^[0-9a-f]{40}$/);
   assert.strictEqual(prov.dirtySdkPackage, 0);
   const record = provenanceRecord;
   assert.deepStrictEqual(prov.files, {
     'cds-maker-sdk.v2.core.cjs': record(CORE),
-    'cds-maker-sdk.v2.node.cjs': record(NODE),
-    'cds-maker-sdk.v2.d.ts': record(DTS),
+    'cds-maker-sdk.node.cjs': record(NODE),
+    'cds-maker-sdk.d.ts': record(DTS),
   });
   assert.ok(!fs.existsSync(path.join(VENDOR, 'cds-maker-sdk.v2.cjs')), 'the single-file v2 bundle is no longer vendored');
 });

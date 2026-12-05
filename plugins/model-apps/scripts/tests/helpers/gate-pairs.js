@@ -69,7 +69,7 @@ const { notStartedAnswer, dataverseErrorCode } = require('../../host/managed-fea
 const { apiPath } = require('../../host/workflow-effect-context.js');
 
 // The vendored v2 SDK: the Node adapters load first (they install the headless `window` the core needs at load).
-const V2_NODE = require('../../vendor/cds-maker-sdk.v2.node.cjs');
+const V2_NODE = require('../../vendor/cds-maker-sdk.node.cjs');
 const V2 = require('../../vendor/cds-maker-sdk.v2.core.cjs');
 
 // Every real AsyncLocalStorage call made while an explicit side ran, and every event its realm recorded (countingProcessStores, pair).

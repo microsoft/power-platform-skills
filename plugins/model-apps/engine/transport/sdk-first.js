@@ -36,7 +36,7 @@ const PORTS = Object.freeze({
 });
 
 // The codes with which the SDK's connection and connector reads (the connectivity API of the bundled SDK, declared in
-// scripts/vendor/cds-maker-sdk.v2.d.ts) say "this route does not serve this cloud, token or connector". Each is an answer about the ROUTE, and
+// scripts/vendor/cds-maker-sdk.d.ts) say "this route does not serve this cloud, token or connector". Each is an answer about the ROUTE, and
 // leaves nothing half done (the reads write nothing):
 //   CONNECTIVITY_NOT_CONFIGURED          the org's cloud is read only through a client the host did not give — a Test org, through the Power Platform API
 //                                        (see "No Power Platform API client", below): nothing was requested

@@ -152,8 +152,8 @@ test('checkDifferences names the commit, every differing file — saying whether
   // is a difference even when the rebuild matches the record.
   const edited = { ...JSON.parse(JSON.stringify(recorded)), onDisk: { 'core.cjs': rec('1', 10), 'node.cjs': rec('7', 20) } };
   assert.deepEqual(checkDifferences(edited, same), [
-    'node.cjs: the committed file is 7 (20 bytes), PROVENANCE.v2.json records 2 (20 bytes)',
-    'x.d.ts: the committed file is nothing, PROVENANCE.v2.json records 3 (30 bytes)',
+    'node.cjs: the committed file is 7 (20 bytes), cds-maker-sdk.provenance.json records 2 (20 bytes)',
+    'x.d.ts: the committed file is nothing, cds-maker-sdk.provenance.json records 3 (30 bytes)',
   ]);
 });
 
@@ -262,11 +262,11 @@ test('the --out guard refuses a destination that is, or links to, a reference fi
   const other = path.join(root, 'other');
   const built = path.join(root, 'built');
   for (const dir of [ref, other, built]) fs.mkdirSync(dir);
-  fs.writeFileSync(path.join(ref, 'PROVENANCE.v2.json'), 'committed\n');
-  fs.writeFileSync(path.join(built, 'PROVENANCE.v2.json'), 'rebuilt\n');
+  fs.writeFileSync(path.join(ref, 'cds-maker-sdk.provenance.json'), 'committed\n');
+  fs.writeFileSync(path.join(built, 'cds-maker-sdk.provenance.json'), 'rebuilt\n');
   fs.writeFileSync(path.join(built, 'core.cjs'), 'core\n');
   const refs = [ref];
-  const committed = () => fs.readFileSync(path.join(ref, 'PROVENANCE.v2.json'), 'utf8');
+  const committed = () => fs.readFileSync(path.join(ref, 'cds-maker-sdk.provenance.json'), 'utf8');
 
   // The reference folder itself, and the same folder through a junction (no privilege needed on Windows).
   assert.match(outRefusal(ref, refs), /holds the committed files of/);
@@ -279,8 +279,8 @@ test('the --out guard refuses a destination that is, or links to, a reference fi
   // A hard link to the reference file, in an otherwise ordinary folder.
   const hard = path.join(root, 'hard');
   fs.mkdirSync(hard);
-  fs.linkSync(path.join(ref, 'PROVENANCE.v2.json'), path.join(hard, 'PROVENANCE.v2.json'));
-  assert.match(outRefusal(hard, refs), /PROVENANCE\.v2\.json .* is the committed file/);
+  fs.linkSync(path.join(ref, 'cds-maker-sdk.provenance.json'), path.join(hard, 'cds-maker-sdk.provenance.json'));
+  assert.match(outRefusal(hard, refs), /cds-maker-sdk\.provenance\.json .* is the committed file/);
   assert.throws(() => publishOut(built, hard, refs), /is the committed file/);
   assert.equal(committed(), 'committed\n');
 
@@ -288,9 +288,9 @@ test('the --out guard refuses a destination that is, or links to, a reference fi
   const soft = path.join(root, 'soft');
   fs.mkdirSync(soft);
   let linked = true;
-  try { fs.symlinkSync(path.join(ref, 'PROVENANCE.v2.json'), path.join(soft, 'PROVENANCE.v2.json'), 'file'); } catch { linked = false; }
+  try { fs.symlinkSync(path.join(ref, 'cds-maker-sdk.provenance.json'), path.join(soft, 'cds-maker-sdk.provenance.json'), 'file'); } catch { linked = false; }
   if (linked) {
-    assert.match(outRefusal(soft, refs), /PROVENANCE\.v2\.json .* is the committed file/);
+    assert.match(outRefusal(soft, refs), /cds-maker-sdk\.provenance\.json .* is the committed file/);
     assert.throws(() => publishOut(built, soft, refs), /is the committed file/);
     assert.equal(committed(), 'committed\n');
   }
@@ -300,7 +300,7 @@ test('the --out guard refuses a destination that is, or links to, a reference fi
   fs.writeFileSync(path.join(other, 'core.cjs'), 'stale\n');
   publishOut(built, other, refs);
   assert.equal(fs.readFileSync(path.join(other, 'core.cjs'), 'utf8'), 'core\n');
-  assert.equal(fs.readFileSync(path.join(other, 'PROVENANCE.v2.json'), 'utf8'), 'rebuilt\n');
+  assert.equal(fs.readFileSync(path.join(other, 'cds-maker-sdk.provenance.json'), 'utf8'), 'rebuilt\n');
   publishOut(built, path.join(root, 'new'), refs);
   assert.equal(fs.readFileSync(path.join(root, 'new', 'core.cjs'), 'utf8'), 'core\n');
   assert.equal(committed(), 'committed\n');

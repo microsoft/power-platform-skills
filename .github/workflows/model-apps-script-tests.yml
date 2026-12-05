@@ -69,7 +69,7 @@ on:
             - "plugins/pcf/scripts/check-auth.js"
             - "plugins/pcf/scripts/resolve-interaction-mode.js"
             - "plugins/pcf/scripts/vendor/cds-maker-sdk.v2.core.cjs"
-            - "plugins/pcf/scripts/vendor/PROVENANCE.v2.json"
+            - "plugins/pcf/scripts/vendor/cds-maker-sdk.provenance.json"
             - "plugins/pcf/scripts/vendor/.gitattributes"
             - "plugins/pcf/scripts/tests/helpers/capability-ledger.js"
             - "plugins/pcf/scripts/tests/helpers/flag-probe-preload.js"

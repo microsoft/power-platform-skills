@@ -2602,7 +2602,7 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   refusal, a 404 for a draft's roles, a row that names no role) is reported in the document and in
   `warnings` as "not checked", never as "no roles"; it never fails the command.
 - **`scripts/vendor/cds-maker-sdk.v2.core.cjs`** — the SDK's v2 core, vendored as a self-contained headless bundle
-  and loaded through `scripts/host/sdk-bundle.js`, with its Node adapters (`cds-maker-sdk.v2.node.cjs`; rebuild via
+  and loaded through `scripts/host/sdk-bundle.js`, with its Node adapters (`cds-maker-sdk.node.cjs`; rebuild via
   `scripts/_vendor-build/build.js --sdk <checkout> --v2 --codes-table <file> --codes-catalog <dir>`, see `build-v2.js`; add
   `--from-src --commit <sha> --check` to check the committed files against a commit). `--v2` is required: the single-file
   v1 bundle is no longer vendored, and without the flag the tool refuses with its arguments, before it reads the checkout,
@@ -4428,7 +4428,7 @@ scripts/
     detect-browser.js          ← System Chromium/Edge/Chrome detection (used by the launcher)
     modelapps-hook-utils.js    ← Tracked-skill discovery + validator lookup for the hooks
     telemetry/                 ← Bundled 1DS telemetry: ikey.json (this plugin's per-region keys) + resolver.js + region/ (copy of power-pages' router) + lib/ (copy of shared/telemetry/lib) + skill-completed.js (skill_completed for the build and page upload; pcf copies it)
-  vendor/cds-maker-sdk.v2.*    ← headless vendored SDK: the hosted core, its Node adapters and declarations, PROVENANCE.v2.json (rebuilt via _vendor-build/ --v2)
+  vendor/cds-maker-sdk.v2.*    ← headless vendored SDK: the hosted core, its Node adapters and declarations, cds-maker-sdk.provenance.json (rebuilt via _vendor-build/ --v2)
   vendor/typescript/           ← the TypeScript 5.8.3 compiler the SDK compiles generative pages with (brotli; PROVENANCE.json; licenses)
   _vendor-build/               ← esbuild vendoring tooling (build.js + build-typescript.js + pinned deps)
   tests/                       ← node --test coverage for the scripts + hooks
@@ -6015,7 +6015,7 @@ NODE20_BIN=/path/to/node20/bin node scripts/run-tests.js --with-sdk /path/to/sdk
 that repo's `packages/cds-maker-sdk` package. This plugin
 ships **self-contained bundles** in `scripts/vendor/` (NOT the SDK source). The runtime the plugin loads is the v2
 core (`cds-maker-sdk.v2.core.cjs`, through `scripts/host/sdk-bundle.js`), with its Node adapters
-(`cds-maker-sdk.v2.node.cjs`), declarations (`cds-maker-sdk.v2.d.ts`) and `PROVENANCE.v2.json`. The older
+(`cds-maker-sdk.node.cjs`), declarations (`cds-maker-sdk.d.ts`) and `cds-maker-sdk.provenance.json`. The older
 single-file v1 bundle is no longer vendored (the build refuses to write it; a test fixture keeps the request trail it sent). The SDK
 owns deterministic wire formats (create/query/delete, AI settings/row-summaries, `seedRecordGraph`,
 `enrichDefaultViews`, artifact resolve/cascade); the plugin owns judgment (spec validation, candidate
@@ -6034,7 +6034,7 @@ npm run lint           # (Node 20)
 #    not record the flag, so give it to every rebuild and --check of that commit.
 node plugins/model-apps/scripts/_vendor-build/build.js --sdk /path/to/sdk-repo --v2 \
   --codes-table <table.ts> --codes-catalog <catalog-dir>
-# → rewrites the three v2 files, PROVENANCE.v2.json and evals/model-apps/sdk/cds-maker-sdk.v2.codes.json.
+# → rewrites the three v2 files, cds-maker-sdk.provenance.json and evals/model-apps/sdk/cds-maker-sdk.codes.json.
 
 # 3. Verify: rebuild the same inputs into a scratch folder and compare with what is committed (exit 0 = reproduced).
 #    --out <dir> also copies the build there afterwards; a folder holding committed SDK files is refused.
@@ -6042,7 +6042,7 @@ node plugins/model-apps/scripts/_vendor-build/build.js --sdk /path/to/sdk-repo -
   --codes-table <table.ts> --codes-catalog <catalog-dir> --check
 
 # 4. Copy the core and its provenance into pcf (byte copies), then confirm every copy matches:
-cp plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs plugins/model-apps/scripts/vendor/PROVENANCE.v2.json \
+cp plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs plugins/model-apps/scripts/vendor/cds-maker-sdk.provenance.json \
   plugins/pcf/scripts/vendor/
 node scripts/validate-plugin-copies.js
 # COMMIT the rebuilt files, the code table and the pcf copies together.
@@ -6051,7 +6051,7 @@ node scripts/validate-plugin-copies.js
 Only the SDK `src/` is committed in the SDK repo (`lib/` is gitignored). A type-only/whitespace SDK
 edit produces a byte-identical `lib/*.js`, so the bundle only needs rebuilding when SDK **runtime**
 changes. **Never patch a bundle** to work around an SDK defect: the next re-vendor silently
-reverts it and the hash in `PROVENANCE.v2.json` stops matching. Fix it upstream and re-vendor.
+reverts it and the hash in `cds-maker-sdk.provenance.json` stops matching. Fix it upstream and re-vendor.
 
 **The TypeScript compiler the SDK compiles generative pages with is vendored too** —
 `scripts/vendor/typescript/` (`typescript.min.js.br`, its `LICENSE.txt` and `ThirdPartyNoticeText.txt`, and
@@ -6100,7 +6100,7 @@ those sources, copy the corresponding file into `plugins/pcf` in the same PR; re
 first, then copy the resulting SDK bundle.
 
 **Re-vendor from a COMMIT, and check the recorded provenance.** `scripts/_vendor-build/build.js --v2`
-writes `scripts/vendor/PROVENANCE.v2.json` next to the bundle: the upstream SHA, whether
+writes `scripts/vendor/cds-maker-sdk.provenance.json` next to the bundle: the upstream SHA, whether
 that package had uncommitted changes, and each vendored file's own sha256. Two things make this
 load-bearing rather than bookkeeping. First, the bundler consumes the SDK's **gitignored `lib/`**,
 a build output that can be arbitrarily older than `src/` — a bundle shipped in this repo was once

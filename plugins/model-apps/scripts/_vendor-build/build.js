@@ -65,7 +65,7 @@ const argAdapterPrivateCopies = argValues('--adapter-private-copy');
 // Rebuilding a GIVEN commit, and checking a rebuild against what is committed (v2 only):
 //   --commit <commit>  build the commit's own sources, taken out of git into a scratch folder (sdk-at-commit.js), whatever the
 //                      checkout is on; the checkout is only read. Needs --from-src: a commit holds sources, not a built lib/.
-//   --out <dir>        copy the three files, PROVENANCE.v2.json and the code table there instead of writing vendor/ and the evals tree
+//   --out <dir>        copy the three files, cds-maker-sdk.provenance.json and the code table there instead of writing vendor/ and the evals tree
 //                      (a folder holding committed SDK artifacts, or a link to one of them, is refused: out-folder.js)
 //   --check            compare the build with the committed files (build-v2.js checkDifferences): exit 0 when they are reproduced, 1
 //                      when anything differs; nothing in the repository is written
@@ -135,7 +135,7 @@ const SDK_ENTRY = path.join(sdkRoot, `packages/cds-maker-sdk/${LIB_OR_SRC}/index
  * checkout without it is refused here, by name, before anything is bundled.
  */
 const SDK_NODE_ENTRY = path.join(sdkRoot, `packages/cds-maker-sdk/${LIB_OR_SRC}/node/index${ENTRY_EXT}`);
-const PROVENANCE = OUT_DIR ? path.join(OUT_DIR, 'PROVENANCE.v2.json') : path.resolve(__dirname, '../vendor/PROVENANCE.v2.json');
+const PROVENANCE = OUT_DIR ? path.join(OUT_DIR, 'cds-maker-sdk.provenance.json') : path.resolve(__dirname, '../vendor/cds-maker-sdk.provenance.json');
 
 if (!fs.existsSync(SDK_ENTRY)) {
   makeWritesBlocking(process.stdout, process.stderr);

@@ -593,12 +593,12 @@ test('a STALE_ARTIFACT from the async surface HALTS the build (fails closed, wit
     'the failure is reported on the phase, not swallowed');
 });
 
-// The provenance of the vendored SDK (PROVENANCE.v2.json) records a clean, reproducible build. The hash and size of every vendored v2
+// The provenance of the vendored SDK (cds-maker-sdk.provenance.json) records a clean, reproducible build. The hash and size of every vendored v2
 // file against that record are checked in vendor-sdk-v2-split.test.js; this checks the build's hygiene fields. (The same checks once
 // ran over the v1 bundle's PROVENANCE.json; that bundle is no longer vendored.)
 test('the committed SDK provenance records a clean, reproducible build', () => {
-  const provPath = path.resolve(__dirname, '..', 'vendor', 'PROVENANCE.v2.json');
-  assert.ok(fs.existsSync(provPath), 'the vendored SDK ships a PROVENANCE.v2.json');
+  const provPath = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.provenance.json');
+  assert.ok(fs.existsSync(provPath), 'the vendored SDK ships a cds-maker-sdk.provenance.json');
   const prov = JSON.parse(fs.readFileSync(provPath, 'utf8'));
   // A committed bundle must be reproducible: it may not come from an unknown or dirty source.
   assert.strictEqual(typeof prov.commit, 'string', 'the upstream commit is recorded');
@@ -618,7 +618,7 @@ test('the committed SDK provenance records a clean, reproducible build', () => {
   // The record names its source by commit SHA alone. It once also carried the subject of the commit the build ran on — normally
   // the monorepo's HEAD, a change that is usually not about the SDK at all — and a commit subject in a public file is an internal
   // change title, which can even carry a merge tool's PR id. The build no longer writes one; this keeps one from coming back.
-  assert.strictEqual('subject' in prov, false, 'PROVENANCE.v2.json carries no commit subject: the SHA is what identifies the source');
+  assert.strictEqual('subject' in prov, false, 'cds-maker-sdk.provenance.json carries no commit subject: the SHA is what identifies the source');
 });
 
 test('the real vendored bundle agrees with ASYNC_SDK_METHODS (no drift in either direction)', async () => {

@@ -32,7 +32,7 @@ const SDK = require('../host/sdk-bundle.js');
 const ts = loadVendoredTypeScript();
 const VENDOR = path.join(__dirname, '..', 'vendor');
 const TABLE = JSON.parse(fs.readFileSync(CODES_TABLE, 'utf8'));
-const PROVENANCE = JSON.parse(fs.readFileSync(path.join(VENDOR, 'PROVENANCE.v2.json'), 'utf8'));
+const PROVENANCE = JSON.parse(fs.readFileSync(path.join(VENDOR, 'cds-maker-sdk.provenance.json'), 'utf8'));
 const PIN = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'sdk-safe-codes.json'), 'utf8'));
 const SCANNED = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'sdk-error-codes.json'), 'utf8'));
 

@@ -1,6 +1,6 @@
 'use strict';
 /*
- * The vendored SDK's type declarations (../vendor/cds-maker-sdk.v2.d.ts) are committed to this PUBLIC repository, so they
+ * The vendored SDK's type declarations (../vendor/cds-maker-sdk.d.ts) are committed to this PUBLIC repository, so they
  * ship as ONE self-contained file with NO comments and NO module specifiers:
  *
  *   - no comments, because the SDK's doc comments cite documents that are not public, and a denylist of known

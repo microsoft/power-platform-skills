@@ -6,7 +6,7 @@
 // system that HOLDS the credential and does not trust whoever asks for a request — the SDK checks every URL before it sends one,
 // and this client checks again, on its own, so a mistake in either cannot take the token somewhere it was never meant to go.
 //
-// What the SDK sends it — absolute URLs, GETs only (the connectivity reads of the bundled SDK, scripts/vendor/cds-maker-sdk.v2.d.ts):
+// What the SDK sends it — absolute URLs, GETs only (the connectivity reads of the bundled SDK, scripts/vendor/cds-maker-sdk.d.ts):
 //   GET https://api.bap.microsoft.com/providers/Microsoft.BusinessAppPlatform/environments/<environmentId>?api-version=2021-04-01
 //   GET https://test.api.bap.microsoft.com/...                       the same read the SDK's classic route makes for a Test org (see below)
 //   GET https://<region>.api.powerapps.com/providers/Microsoft.PowerApps/connections?api-version=2016-11-01&$filter=environment eq '<id>'

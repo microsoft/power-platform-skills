@@ -1,6 +1,6 @@
 'use strict';
 // Generative pages embedded in a Main form: `forms[].genPages` in an App Spec, built as form cells whose control carries the SDK's typed
-// `genPage` binding — `cell.control.genPage = { pageId, inputData? }` (FormControl.genPage in scripts/vendor/cds-maker-sdk.v2.d.ts). The SDK owns the rest of that
+// `genPage` binding — `cell.control.genPage = { pageId, inputData? }` (FormControl.genPage in scripts/vendor/cds-maker-sdk.d.ts). The SDK owns the rest of that
 // control (class id, label, row span) and refuses a push whose embedded page is not in the environment (FORM_GENPAGE_TARGET_NOT_FOUND),
 // so a form can never be saved pointing at a page that is not there.
 //

@@ -187,7 +187,7 @@ test('PCF production modules do not build OData filters with the unsupported in 
 // (lib/sdk-core.js), the record of the commit it was built from, and the rules that keep its bytes exact in a checkout. The v1
 // bundle (1.5 MB) that model-apps keeps as a test oracle has no reader in pcf, so pcf does not carry a copy of it.
 test('the pcf vendor folder ships only the v2 hosted core and its records: no bundle that pcf never loads', () => {
-  assert.deepEqual(fs.readdirSync(path.join(__dirname, '..', 'vendor')).sort(), ['.gitattributes', 'PROVENANCE.v2.json', 'cds-maker-sdk.v2.core.cjs']);
+  assert.deepEqual(fs.readdirSync(path.join(__dirname, '..', 'vendor')).sort(), ['.gitattributes', 'cds-maker-sdk.provenance.json', 'cds-maker-sdk.v2.core.cjs']);
 });
 
 // pcf runs on the v2 bundle's native families and never loads another bundle. Checked in a child process, so no other test's

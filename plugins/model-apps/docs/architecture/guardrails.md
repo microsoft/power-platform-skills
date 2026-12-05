@@ -627,7 +627,7 @@ tolerates but JavaScript does not (a type annotation) is refused with its file a
   tree must equal the command line's, and the same driver under Node must agree. The SDK and the theme gate are not
   in the realm: the read is handed recorded answers (the gate's own strict checks are the `gate-pairs` tests).
 - **Check (b)** (`engine/tests/strict-sdk.test.js`): the vendored SDK core is hash-checked against
-  `PROVENANCE.v2.json` before it runs. It runs in a realm of its own with only its documented host bootstrap
+  `cds-maker-sdk.provenance.json` before it runs. It runs in a realm of its own with only its documented host bootstrap
   (`scripts/tests/helpers/sdk-host-bootstrap.js`, with timers the test owns). That realm keeps `Function` and
   code from text, because the core needs them to load. The engine bundles run in check (a)'s realm. Everything
   handed to them crosses `engine/tests/helpers/realm-bridge.js` as proxies made in the engine's realm. A

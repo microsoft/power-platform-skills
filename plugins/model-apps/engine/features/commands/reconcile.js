@@ -48,7 +48,7 @@ const {
 
 const KIND = 'command';
 const { isManagedEntity, validateManagedCommands } = require('../../contract/command-reconcile.js');
-// The inspection surface each bar is written to (the inspection `location` union of cds-maker-sdk.v2.d.ts: MainTab -> form 0,
+// The inspection surface each bar is written to (the inspection `location` union of cds-maker-sdk.d.ts: MainTab -> form 0,
 // HomeTab -> homeGrid 1, ContextualTab -> subGrid 2).
 const SURFACE_OF_BAR = { MainTab: 'form', HomeTab: 'homeGrid', ContextualTab: 'subGrid' };
 const KIND_OF_TYPE = { Button: 'button', FlyoutAnchor: 'flyout', SplitButton: 'split' };
