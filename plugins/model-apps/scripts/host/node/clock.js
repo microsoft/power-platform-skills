@@ -3,8 +3,9 @@
 // timer that a cancellation clears — the wait itself ends, not only the promise that awaits it.
 
 // Node fires a timer longer than 2^31 - 1 ms at once (with a TimeoutOverflowWarning), so a long sleep is a chain of shorter
-// ones, each re-checking the time left. See https://nodejs.org/api/timers.html#settimeoutcallback-delay-args
-const MAX_TIMER_MS = 2 ** 31 - 1;
+// ones, each re-checking the time left. The value is the engine's (engine/ports/cancel.js), shared with host/node/http.js; it is
+// exported here as well for the callers that took it from this module.
+const { MAX_TIMER_MS } = require('../../../engine/ports/cancel.js');
 
 /**
  * @param {{ now?: () => number }} [options] `now` for a host whose clock is not the system's
