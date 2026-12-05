@@ -22,7 +22,9 @@ const { MISMATCH } = require('../context/workflow-effect-gate.js');
 const { gateFacet } = require('../context/run-scope-gates.js');
 
 /** createDeferredWorkflowGate({ makeGate }) → { screen, bind, boundTo }; `makeGate({ store })` answers the store's gate. */
-function createDeferredWorkflowGate({ makeGate } = {}) {
+function createDeferredWorkflowGate(host = {}) {
+  // A null host answers the same refusal as a missing makeGate, not a destructuring TypeError; the member is read once.
+  const makeGate = host == null ? undefined : host.makeGate;
   if (typeof makeGate !== 'function') throw new TypeError('createDeferredWorkflowGate: makeGate({ store }) is required');
   let store = null;
   let gate = null;

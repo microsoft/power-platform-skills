@@ -58,7 +58,10 @@ function parseDiagnostics(ts, fileName, text, kind) {
  * createPrepareGenpage({ pageStructure, loadVendoredTypeScript }) → { prepareGenpage }, over the host's two hand-ins (THE HOST'S PART, above).
  * @param {{ pageStructure: (code: string, options: { ts?: object }) => { code?: string, problems: string[] }, loadVendoredTypeScript: () => object }} host
  */
-function createPrepareGenpage({ pageStructure, loadVendoredTypeScript }) {
+function createPrepareGenpage(host) {
+  // A missing or null host answers the same refusal as a host without the two hand-ins, not a destructuring TypeError; each
+  // member is read once.
+  const { pageStructure, loadVendoredTypeScript } = host == null ? {} : host;
   if (typeof pageStructure !== 'function' || typeof loadVendoredTypeScript !== 'function') {
     throw new TypeError('createPrepareGenpage: hand in the host\'s pageStructure and loadVendoredTypeScript');
   }

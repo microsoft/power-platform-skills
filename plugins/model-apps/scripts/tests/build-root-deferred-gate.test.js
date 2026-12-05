@@ -233,3 +233,10 @@ test('the latch and the bind are one-shot even when re-entered: a latch from ins
   assert.equal(m.made[0], first.store, 'over the first store');
   assert.equal(build.latch.state(), 'bound');
 });
+
+test('the engine factory refuses a null or missing host with its own message, not a destructuring error', () => {
+  const { createDeferredWorkflowGate: engineFactory } = require('../../engine/gates/deferred-workflow-gate.js');
+  for (const host of [null, undefined, {}]) {
+    assert.throws(() => engineFactory(host), { name: 'TypeError', message: 'createDeferredWorkflowGate: makeGate({ store }) is required' });
+  }
+});

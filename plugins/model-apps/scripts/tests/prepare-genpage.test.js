@@ -1,5 +1,5 @@
 'use strict';
-// lib/prepare-genpage.js — preparing a page without deploying it — and the compiler a caller hands in, threaded through every parse a page write makes:
+// host/prepare-genpage.js (over engine/features/pages/prepare-genpage.js) — preparing a page without deploying it — and the compiler a caller hands in, threaded through every parse a page write makes:
 // the structure gate (host/page-structure.js, through host/typescript-views.js, which keeps its views apart per compiler), the preparation's own parse check, and
 // the SDK the page backend makes (host/genpage-sdk.js). Run against the REAL vendored SDK bundle for the write, so a caller's compiler is proven to be the one
 // the SDK compiles with, and the preparation's content hash to be the one the write answers.
@@ -172,5 +172,12 @@ test('REAL BUNDLE: the page backend compiles with the caller\'s compiler, to the
     assert.deepStrictEqual(server.writes(), []);
   } finally {
     await genpage.dispose();
+  }
+});
+
+test('the engine factory refuses a null or missing host with its own message, not a destructuring error', () => {
+  const { createPrepareGenpage } = require('../../engine/features/pages/prepare-genpage.js');
+  for (const host of [null, undefined, {}]) {
+    assert.throws(() => createPrepareGenpage(host), { name: 'TypeError', message: 'createPrepareGenpage: hand in the host\'s pageStructure and loadVendoredTypeScript' });
   }
 });
