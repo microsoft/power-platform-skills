@@ -1462,6 +1462,9 @@
       "http",
       "https"
     ],
+    "scripts/lib/feature-flags.js": [
+      "fs"
+    ],
     "scripts/lib/prepare-genpage.js": [
       "fs",
       "vm",
