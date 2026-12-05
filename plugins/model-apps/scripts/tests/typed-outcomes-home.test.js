@@ -1,6 +1,6 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
 // The typed-outcome mark has one home, the contract (engine/contract/typed-outcomes.js), and the compat facade
-// (engine/compat/push-result.js) re-exports it. A mark set under one path must be the mark read under the other: the facade stamps
+// (engine/transport/push-result.js) re-exports it. A mark set under one path must be the mark read under the other: the facade stamps
 // each SDK it makes (transport/sdk-facade.js), while the build writer and the final-outcome veto read the stamp through the contract. Two
 // symbols would leave a typed SDK looking untyped to its readers, which would silently disable the veto and the guarded teardown.
 // So the symbol and each function are the same object through both paths, under Node and in the hosted realm, where the engine is
@@ -34,13 +34,13 @@ function assertOneIdentity(contract, compat, makeObject, getOwnPropertySymbols) 
 }
 
 test('under Node the compat facade re-exports the contract\'s typed-outcome mark, one symbol and one function each', () => {
-  assertOneIdentity(require('../../engine/contract/typed-outcomes.js'), require('../../engine/compat/push-result.js'), () => ({}), Object.getOwnPropertySymbols);
+  assertOneIdentity(require('../../engine/contract/typed-outcomes.js'), require('../../engine/transport/push-result.js'), () => ({}), Object.getOwnPropertySymbols);
 });
 
 test('in a hosted realm a typed outcome marked through compat is read through the contract, with the same symbol', () => {
   const { createHostedRealm } = require('../../engine/tests/helpers/hosted-realm.js');
   const { createRealmCopy } = require('../../engine/tests/helpers/realm-copy.js');
-  const hosted = createHostedRealm({ entries: { contract: 'contract/typed-outcomes.js', compat: 'compat/push-result.js' } });
+  const hosted = createHostedRealm({ entries: { contract: 'contract/typed-outcomes.js', compat: 'transport/push-result.js' } });
   const copy = createRealmCopy({ realm: hosted.realm });
   // The SDK objects are the realm's own, so the mark is set and read entirely in the realm.
   const realmObjectApi = copy.toBare({}).constructor;

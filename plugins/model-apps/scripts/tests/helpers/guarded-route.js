@@ -1,13 +1,13 @@
 'use strict';
 // A teardown's expectations recorded on today's route, read on the route of the bundle that is loaded.
 //
-// On a bundle whose deletes are guarded (one that answers typed outcomes: engine/compat/push-result.js answersTypedOutcomes; the SDK
+// On a bundle whose deletes are guarded (one that answers typed outcomes: engine/transport/push-result.js answersTypedOutcomes; the SDK
 // transport/sdk-facade.js makes for it reads as guardedDeletesOf), a teardown's plan — its dry run, the registered preview and an
 // apply alike — moves the page manifest after the last step (engine/teardown/run-guard.js planFor), so a run a survivor stopped keeps
 // it. That is the only difference in ORDER the guarded route makes. The records, goldens and inline expectations below were taken on
 // today's route and stay as taken; a test reads them through `onRoute`, which makes exactly that one move on the guarded route and
 // returns them unchanged on today's.
-const { answersTypedOutcomes } = require('../../../engine/compat/push-result.js');
+const { answersTypedOutcomes } = require('../../../engine/transport/push-result.js');
 
 const GUARDED = answersTypedOutcomes(require('../../host/sdk-bundle.js'));
 

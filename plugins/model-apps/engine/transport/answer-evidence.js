@@ -266,7 +266,7 @@ function rateLimitedCreate(error, kind, name, id) {
   return { refused: false, words: `The create of ${kind} '${name}' returned HTTP 429 (Too Many Requests). That answer does not confirm whether the row at ${id} was created. The build stopped rather than sending the create again. Keep the workspace.` };
 }
 
-// THE SEND RULE OF A TYPED SDK'S WRITE. An SDK that answers typed push outcomes (engine/compat/push-result.js answersTypedOutcomes) reports a
+// THE SEND RULE OF A TYPED SDK'S WRITE. An SDK that answers typed push outcomes (engine/transport/push-result.js answersTypedOutcomes) reports a
 // write whose answer it could not read as `unknown`, never re-sends it, and the plugin then stops on it rather than adopting whatever landed. A
 // re-send underneath it, by this client, would defeat that: the SDK would read the answer of a SECOND send as the answer to its one write, and a
 // write that ran twice (a 5xx in front of a write that committed; a lock 429, which measured live does not prove the request did not run) would

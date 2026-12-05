@@ -35,7 +35,7 @@
 // handled"). Since a survivor ends the run, the only repeat there can be is of a row already settled.
 //
 // Only a guarded handler's deletes are read here. A handler is guarded only on an SDK whose remote deletes are themselves guarded
-// (engine/compat/push-result.js guardedDeletesOf; host/sdk-teardown.js teardownHandlers): there, views, charts, forms, dashboards,
+// (engine/transport/push-result.js guardedDeletesOf; host/sdk-teardown.js teardownHandlers): there, views, charts, forms, dashboards,
 // generative pages, command bars and roles are. On today's bundle none is, so every result is deleteStep's own reading, unchanged.
 // Nothing in this module opens a store or touches the workspace.
 //

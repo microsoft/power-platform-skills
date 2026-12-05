@@ -582,6 +582,8 @@ const REACH_WITNESS = Object.freeze({
   ],
   sdk: ['pushArtifact', 'setSolutionVersion', 'addSolutionComponent', 'setAppTheme', 'createWebResource', 'updateWebResource'],
   sends: ['^(POST|PATCH|PUT|DELETE) '],
+  // engine/compat/ is gone (its modules are in engine/transport/), but every recording carries this list as it was recorded, so the
+  // prefix stays: it matches nothing now, and taking it out would change every recording that names it.
   transport: ['engine/transport/', 'engine/compat/', 'scripts/host/publication-barrier.js', 'scripts/host/managed-feature-contract.js'],
 });
 

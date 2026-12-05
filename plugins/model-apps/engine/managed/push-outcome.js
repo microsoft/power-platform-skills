@@ -21,7 +21,7 @@ const { requirePorts } = require('../support/required-ports.js');
 //
 // 1. The SDK's own error beneath the adapter's. A typed bundle answers a create whose outcome is unknown by value
 //      { type: 'view', id: '<id>', outcome: 'unknown', error: <the SDK's error>, … }
-//    and the push-result adapter (engine/compat/push-result.js outcomeUnknown) throws that as its own
+//    and the push-result adapter (engine/transport/push-result.js outcomeUnknown) throws that as its own
 //      PUSH_OUTCOME_UNKNOWN "push view <id>: a write was sent and its answer was lost or ambiguous, …"
 //    with the SDK's error as its non-enumerable `cause` and as its facts' `error`. That SDK error is exactly what the vendored bundle
 //    throws itself: ARTIFACT_CREATE_OUTCOME_UNKNOWN (its cause the create's status-0 ConnectionError, the loss the HTTP client marked)

@@ -26,8 +26,8 @@ const { createBareRealm, PLUGIN } = require('./bare-commonjs.js');
 const BUNDLE = 'scripts/vendor/cds-maker-sdk.v2.core.cjs';
 const COMPAT = 'engine/transport/sdk-facade.js';
 // The modules the compat entry requires (the push result it hands back, in the shape the plugin reads, and its reader).
-const PUSH_RESULT = 'engine/compat/push-result.js';
-const PUSH_RESULT_READING = 'engine/compat/push-result-reading.js';
+const PUSH_RESULT = 'engine/transport/push-result.js';
+const PUSH_RESULT_READING = 'engine/transport/push-result-reading.js';
 // The typed-outcome mark the push result sets on each SDK it makes, whose home is the contract (one symbol for every reader).
 const TYPED_OUTCOMES = 'engine/contract/typed-outcomes.js';
 // And the request scope (a run's write authority on a request's options), which it keeps on each copy of a request's options it makes.

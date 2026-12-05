@@ -5,7 +5,7 @@
 // built-in) and sends there exactly what it sends under Node. The scenarios and the strict client are
 // engine/tests/helpers/writer-views-vectors.js: every call is declared, with its answer, before the phase sends it, and a call not
 // declared next is refused and recorded. The SDK is marked as one answering typed outcomes through the compat facade
-// (engine/compat/push-result.js) and the views part reads that mark through the contract (engine/contract/typed-outcomes.js), so a
+// (engine/transport/push-result.js) and the views part reads that mark through the contract (engine/contract/typed-outcomes.js), so a
 // typed scenario is also the proof that one marked outcome crosses the two with one symbol, in each realm. The HTTP the declared
 // calls become is the route oracle's (scripts/tests/record-route-oracle.js --check).
 const test = require('node:test');
@@ -17,7 +17,7 @@ const nodeVectors = () => writerViewsVectors({
   views: require('../../engine/build/writer/views.js'),
   makeRunner: require('../../engine/features/tables/entity-provision.js').makeRunner,
   createDefaultViewHolds: require('../../engine/features/views/default-view-holds.js').createDefaultViewHolds,
-  markGuardedDeletes: require('../../engine/compat/push-result.js').markGuardedDeletes,
+  markGuardedDeletes: require('../../engine/transport/push-result.js').markGuardedDeletes,
 });
 
 const GUID = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -60,7 +60,7 @@ test('in a hosted realm the slice sends, says and answers what it does under Nod
   const hosted = createHostedRealm({
     entries: {
       views: 'build/writer/views.js', ep: 'features/tables/entity-provision.js',
-      holds: 'features/views/default-view-holds.js', compat: 'compat/push-result.js',
+      holds: 'features/views/default-view-holds.js', compat: 'transport/push-result.js',
     },
     helpers: { provisionVectors: 'entity-provision-vectors.js', vectors: 'writer-views-vectors.js' },
   });

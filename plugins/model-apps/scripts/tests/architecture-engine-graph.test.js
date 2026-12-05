@@ -2,7 +2,7 @@
 // The folder graph of plugins/model-apps/engine/: every engine module sits in a tier, and requires go down only —
 //   operations -> families (build, verify, read, teardown, data) -> features -> state | gates -> transport -> context
 //   -> contract | codec | support | ports
-// The folders outside that list (profiles, compat, pages) and each file at the engine root have a written rule
+// The folders outside that list (profiles, pages) and each file at the engine root have a written rule
 // of their own. The check rejects an upward require, a module that reaches what its folder may not require through any
 // chain of requires, a cycle between engine modules, a require between two families, between state and gates or
 // between two folders of the lowest tier (other than contract, codec or ports requiring support, the leaf) unless that
@@ -29,7 +29,7 @@ const found = (root, options) => arch.checkEngineGraph(root, options).map((v) =>
 // One module per tier, each requiring the tier below it, and each side folder used where its rule allows: the shape
 // the rule is for.
 const CLEAN = {
-  'engine/index.js': "require('./operations/run'); require('./profiles'); require('./errors'); require('./compat/sdk');",
+  'engine/index.js': "require('./operations/run'); require('./profiles'); require('./errors');",
   'engine/errors.js': '',
   'engine/operations/run.js': "require('../build/b'); require('../pages/q');",
   'engine/build/b.js': "require('../features/forms/f'); require('../pages/p');",
@@ -47,7 +47,6 @@ const CLEAN = {
   'engine/pages/q.js': "require('../support/u');",
   'engine/profiles/index.js': "require('./local.json');",
   'engine/profiles/local.json': '{}',
-  'engine/compat/sdk.js': '',
   'engine/tests/t.test.js': "require('../operations/run'); require('node:fs');",
 };
 
@@ -209,14 +208,13 @@ test('planted: a folder or a root file with no rule fails, and so does a require
 test('the side folders and root files hold to their written rules', () => {
   const root = tree({
     ...CLEAN,
-    'engine/features/forms/f3.js': "require('../../profiles'); require('../../compat/sdk');",
+    'engine/features/forms/f3.js': "require('../../profiles');",
     'engine/state/s3.js': "require('../pages/q');",
     'engine/pages/p3.js': "require('../transport/t');",
     'engine/profiles/index.js': "require('../support/u');",
     'engine/policy.js': "require('./errors'); require('./index');",
   });
   assert.deepEqual(found(root), [
-    'forbidden engine/features/forms/f3.js -> engine/compat/sdk.js',
     'forbidden engine/features/forms/f3.js -> engine/profiles/index.js',
     'forbidden engine/pages/p3.js -> engine/transport/t.js',
     'forbidden engine/policy.js -> engine/index.js',
@@ -323,73 +321,13 @@ test('planted: a require into an engine folder or root file with no rule is repo
   assert.deepEqual(found(data), []);
 });
 
-// engine/compat is what is left of the older call shape: the push outcome adapter the SDK facade reads each push result
-// through, until typed outcomes replace it. The transport may require it only by the requires enumerated in its rule,
-// and the folder holds only the files the rule lists, so neither side can grow unseen and the allowance goes when the
-// last enumerated require does.
-const COMPAT = {
-  ...CLEAN,
-  'engine/index.js': "require('./operations/run'); require('./profiles'); require('./errors');",
-  'engine/compat/push-result.js': "require('./push-result-reading.js');",
-  'engine/compat/push-result-reading.js': '',
-  'engine/transport/sdk-facade.js': "require('../compat/push-result.js');",
-};
-delete COMPAT['engine/compat/sdk.js'];
-
-test('the transport requires engine/compat only by the enumerated requires, and each one still exists', () => {
-  const rule = arch.ENGINE_GRAPH_RULES.compat;
-  assert.deepEqual(rule.requiredBy, [], 'no folder may require compat as a whole');
-  assert.deepEqual(rule.requiredByEdges.map((e) => `${e.from} -> ${e.to}`), ['engine/transport/sdk-facade.js -> engine/compat/push-result.js']);
-  for (const e of rule.requiredByEdges) assert.ok(typeof e.why === 'string' && e.why.length > 20, `${e.from} -> ${e.to} says why`);
-  assert.deepEqual(rule.files, ['push-result-reading.js', 'push-result.js']);
-  assert.deepEqual(arch.compatEdgeFindings(), [], 'the real engine holds exactly the enumerated requires and files');
-  assert.deepEqual(found(tree(COMPAT)), []);
-  assert.deepEqual(arch.compatEdgeFindings(tree(COMPAT)), []);
-});
-
-test('planted: a new transport -> compat require, a new compat file and a gone enumerated require are each red', () => {
-  // Another transport module requiring compat, and the facade reaching past push-result.js into the module it reads.
-  const wider = tree({
-    ...COMPAT,
-    'engine/transport/other.js': "require('../compat/push-result.js');",
-    'engine/transport/sdk-facade.js': "require('../compat/push-result.js'); require('../compat/push-result-reading.js');",
-  });
-  assert.deepEqual(found(wider), [
-    'forbidden engine/transport/other.js -> engine/compat/push-result.js',
-    'forbidden engine/transport/sdk-facade.js -> engine/compat/push-result-reading.js',
-  ]);
-  assert.match(arch.checkEngineGraph(wider)[0].message, /enumerated requires engine\/transport\/sdk-facade\.js -> engine\/compat\/push-result\.js/);
-  assert.deepEqual(arch.compatEdgeFindings(wider).map((f) => f.key), [
-    'engine/transport/other.js -> engine/compat/push-result.js',
-    'engine/transport/sdk-facade.js -> engine/compat/push-result-reading.js',
-  ]);
-  // A new file in engine/compat, and a listed one gone.
-  const grown = tree({ ...COMPAT, 'engine/compat/new-adapter.js': '' });
-  assert.deepEqual(arch.compatEdgeFindings(grown).map((f) => f.key), ['engine/compat/new-adapter.js']);
-  const shrunk = { ...COMPAT };
-  delete shrunk['engine/compat/push-result-reading.js'];
-  shrunk['engine/compat/push-result.js'] = '';
-  assert.deepEqual(arch.compatEdgeFindings(tree(shrunk)).map((f) => f.key), ['engine/compat/push-result-reading.js']);
-  // Nothing below the two files: a folder under engine/compat is red, and so is each file in it, even when the only
-  // require into it comes from push-result.js (a same-unit require the folder graph allows), so the facade reaches it
-  // through the one enumerated edge.
-  const nested = tree({
-    ...COMPAT,
-    'engine/compat/push-result.js': "require('./push-result-reading.js'); require('./review-subdir/helper.js');",
-    'engine/compat/review-subdir/helper.js': 'module.exports = () => true;',
-  });
-  assert.deepEqual(found(nested), []);
-  assert.deepEqual(arch.compatEdgeFindings(nested).map((f) => f.key), ['engine/compat/review-subdir/', 'engine/compat/review-subdir/helper.js']);
-  assert.match(arch.compatEdgeFindings(nested)[0].message, /no folder/);
-  const deeper = tree({ ...COMPAT, 'engine/compat/a/b/c.json': '{}' });
-  assert.deepEqual(arch.compatEdgeFindings(deeper).map((f) => f.key), ['engine/compat/a/', 'engine/compat/a/b/', 'engine/compat/a/b/c.json']);
-  // The enumerated require cut (or its module gone): the allowance is stale and must go with it.
-  const cut = tree({ ...COMPAT, 'engine/transport/sdk-facade.js': '' });
-  assert.deepEqual(arch.compatEdgeFindings(cut).map((f) => f.key), ['engine/transport/sdk-facade.js -> engine/compat/push-result.js']);
-  assert.match(arch.compatEdgeFindings(cut)[0].message, /no longer exists/);
-  const gone = { ...COMPAT };
-  delete gone['engine/transport/sdk-facade.js'];
-  assert.deepEqual(arch.compatEdgeFindings(tree(gone)).map((f) => f.key), ['engine/transport/sdk-facade.js -> engine/compat/push-result.js']);
+// The push outcome adapter lives in the transport (transport/push-result.js), beside the SDK facade that reads each push result
+// through it, so engine/compat is gone and has no rule: a module put back in a folder of that name is unruled, as any folder
+// without a written rule is.
+test('engine/compat is gone: it has no rule, and a module put back there is unruled', () => {
+  assert.equal(arch.ENGINE_GRAPH_RULES.compat, undefined);
+  assert.equal(fs.existsSync(path.join(__dirname, '..', '..', 'engine', 'compat')), false);
+  assert.deepEqual(found(tree({ ...CLEAN, 'engine/compat/older-shape.js': '' })), ['unruled engine/compat/']);
 });
 
 test('planted: a literal module.require is a require to the folder graph; another object\'s .require is not', () => {

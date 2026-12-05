@@ -1,5 +1,5 @@
 'use strict';
-// The handlers a teardown uses on an SDK whose remote deletes are GUARDED (engine/compat/push-result.js guardedDeletesOf), in place of
+// The handlers a teardown uses on an SDK whose remote deletes are GUARDED (engine/transport/push-result.js guardedDeletesOf), in place of
 // their kinds' own (host/sdk-teardown.js KIND_HANDLERS, teardownHandlers). The runner calls each only through its run guard, as it calls
 // every handler. Made with host/sdk-teardown.js's own "not found" test, handed in, so this module requires nothing of it.
 const { requestClientOf } = require('../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
@@ -12,7 +12,7 @@ const { hasMoreOf } = require('../support/query-completeness.js');
 
 /** @param {{ isNotFound: (err: unknown) => boolean, isLastMainFormRefusal: (err: unknown) => boolean }} helpers */
 function guardedHandlers({ isNotFound, isLastMainFormRefusal }) {
-  // The deletes of an SDK whose remote deletes are GUARDED (engine/compat/push-result.js guardedDeletesOf): such an SDK deletes a
+  // The deletes of an SDK whose remote deletes are GUARDED (engine/transport/push-result.js guardedDeletesOf): such an SDK deletes a
   // view, chart, form, dashboard, generative page or command bar only on the version its workspace HOLDS — an If-Match on that row's
   // token, a command bar's rows children-first in one change set conditioned on each row's — and refuses with ARTIFACT_DELETE_NO_ETAG,
   // sending nothing, when it holds none. A teardown holds none of its own (it never fetched what it tears down), so each guarded delete

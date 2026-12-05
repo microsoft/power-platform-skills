@@ -112,7 +112,7 @@ function createBridge({ inner, outer = [], marshalsPlainData = true }) {
   const makers = new Set([...vm.runInThisContext(MAKERS), eval, ...outer.flatMap((realm) => [...vm.runInContext(MAKERS, realm.context)])]);
   // Plain data keeps its brand across: an outer realm's Object.prototype / Array.prototype is answered, to the engine, as
   // the engine realm's own. A host that marshals the SDK's answers hands the engine plain data of its own realm (the hosting
-  // contract's realm rule), and the engine's readers check for exactly that (engine/compat/push-result-reading.js ownData
+  // contract's realm rule), and the engine's readers check for exactly that (engine/transport/push-result-reading.js ownData
   // refuses an object whose prototype is not the engine's Object.prototype, or null) — so a membrane that answered the
   // outer prototype would make every typed SDK answer "not plain data". The mapping is of the prototype only: reads still
   // act on the real object, so an inherited member (`o.hasOwnProperty`, `a.map`) is still the outer realm's, crossed.

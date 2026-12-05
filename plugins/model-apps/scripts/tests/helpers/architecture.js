@@ -725,18 +725,6 @@ const ENGINE_GRAPH_RULES = Object.freeze({
     requiredBy: [...FEATURE_UNITS, 'managed', ...ENGINE_FAMILIES, 'operations'],
     why: 'generative page source analysis and the module that evaluates the compiler script: pure helpers over support, used where pages are a feature',
   },
-  // No folder may require compat as a whole: the one require the transport needs is enumerated, and the folder holds only
-  // the files listed and nothing below them, so compatEdgeFindings fails on a new file, a folder or file under it, a new
-  // require into it, or an enumerated require gone.
-  compat: {
-    requires: ['compat', 'contract'],
-    requiredBy: [],
-    requiredByEdges: Object.freeze([
-      { from: 'engine/transport/sdk-facade.js', to: 'engine/compat/push-result.js', why: 'the SDK facade reads each push result through the push outcome adapter, until typed outcomes replace it; the require goes with that change' },
-    ]),
-    files: Object.freeze(['push-result-reading.js', 'push-result.js']),
-    why: 'the push outcome adapter (push-result.js) the SDK facade (transport/sdk-facade.js) reads each push result through, until typed outcomes replace it, and the typed-outcome mark it sets on each SDK the facade makes (contract/typed-outcomes.js, pure), whose home is the contract so the layers below the facade read it',
-  },
   profiles: {
     requires: ['profiles'],
     requiredBy: [],
@@ -752,7 +740,7 @@ const ENGINE_GRAPH_RULES = Object.freeze({
   },
   'native-views.js': {
     root: true,
-    requires: ['compat', 'contract', 'gates', 'ports', 'read', 'transport', 'support', 'errors.js', 'tokens.js'],
+    requires: ['contract', 'gates', 'ports', 'read', 'transport', 'support', 'errors.js', 'tokens.js'],
     why: 'the views a native operation is handed: the host\'s invocation ports composed once and judged against its admission needs, then the session root, run transport, staging publication and page compiler over them; and the settlement of a native answer against them (a session fault as an engine error, a success read once through the support copy), which create-with-profile.js, already over both, delivers',
   },
   'services.js': { root: true, requires: ['errors.js', 'contract', 'ports'], why: 'the engine services: read once through the URL port checker, the plugin version checked by the contract rule, and refused by name with the engine error types' },
@@ -946,65 +934,6 @@ function checkEngineGraph(pluginRoot = PLUGIN_ROOT, { sameTier = ENGINE_SAME_TIE
     }
   }
   return violations.sort((a, b) => `${a.group} ${a.key}`.localeCompare(`${b.group} ${b.key}`));
-}
-
-/**
- * engine/compat against its own rule, both ways: a file in the folder the rule does not list (or a listed one gone), a
- * require into it from a folder module the rule does not enumerate, and an enumerated require that no longer exists.
- * The folder graph alone lets an enumerated allowance outlive its require; this makes it go with it. Root files are
- * left to their own rules (each names what it requires), and engine/tests is not checked.
- * @param {string} [pluginRoot]
- * @param {{ requiredByEdges: { from: string, to: string }[], files: string[] }} [rule]
- * @returns {{ key: string, message: string }[]} sorted by key
- */
-function compatEdgeFindings(pluginRoot = PLUGIN_ROOT, rule = ENGINE_GRAPH_RULES.compat) {
-  const rel = (abs) => toPosix(path.relative(pluginRoot, abs));
-  const findings = [];
-  const compatDir = path.join(pluginRoot, 'engine', 'compat');
-  const entries = fs.existsSync(compatDir) ? fs.readdirSync(compatDir, { withFileTypes: true }) : [];
-  const present = entries.filter((e) => !e.isDirectory() && (SOURCE_EXT.test(e.name) || e.name.endsWith('.json'))).map((e) => e.name).sort();
-  // The unit is the listed files and nothing below them. A sub-folder is red, and so is every file in it whatever its
-  // kind: push-result.js may require its own unit freely (the folder graph allows same-unit requires), so a module
-  // nested here would be reached through the one enumerated transport edge without ever being listed.
-  const walk = (dir) => {
-    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-      const abs = path.join(dir, e.name);
-      if (e.isDirectory()) {
-        findings.push({ key: `${rel(abs)}/`, message: `${rel(abs)}/ is a folder under engine/compat; the compat rule allows no folder there, only the files it lists (scripts/tests/helpers/architecture.js)` });
-        walk(abs);
-      } else if (dir !== compatDir) {
-        findings.push({ key: rel(abs), message: `${rel(abs)} is below engine/compat; the compat rule allows nothing below its listed files (scripts/tests/helpers/architecture.js)` });
-      }
-    }
-  };
-  if (fs.existsSync(compatDir)) walk(compatDir);
-  for (const name of present) {
-    if (!rule.files.includes(name)) findings.push({ key: `engine/compat/${name}`, message: `engine/compat/${name} is not listed in the compat rule's files (scripts/tests/helpers/architecture.js); the folder holds only what is left of the older call shape, so a new module goes elsewhere` });
-  }
-  for (const name of rule.files) {
-    if (!present.includes(name)) findings.push({ key: `engine/compat/${name}`, message: `engine/compat/${name} is listed in the compat rule's files but no longer exists; drop it from the list` });
-  }
-  const edges = new Set();
-  for (const abs of listSources(path.join(pluginRoot, 'engine'), ENGINE_SKIP_DIRS)) {
-    const from = rel(abs);
-    const unit = engineUnitOf(from);
-    if (unit === 'compat' || unit === 'tests' || !from.slice('engine/'.length).includes('/')) continue;
-    for (const { spec } of scanSource(fs.readFileSync(abs, 'utf8')).requires) {
-      if (!spec.startsWith('.')) continue;
-      const target = resolveRelative(abs, spec);
-      if (!target) continue;
-      const to = rel(target);
-      if (to.startsWith('engine/compat/')) edges.add(`${from} -> ${to}`);
-    }
-  }
-  const enumerated = new Set(rule.requiredByEdges.map((e) => `${e.from} -> ${e.to}`));
-  for (const key of edges) {
-    if (!enumerated.has(key)) findings.push({ key, message: `${key} is not an enumerated require of the compat rule (scripts/tests/helpers/architecture.js); only those may reach engine/compat` });
-  }
-  for (const key of enumerated) {
-    if (!edges.has(key)) findings.push({ key, message: `${key} is enumerated in the compat rule but no longer exists; drop the allowance with it` });
-  }
-  return findings.sort((a, b) => a.key.localeCompare(b.key));
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -2522,7 +2451,6 @@ module.exports = {
   sourceKeys,
   checkEngineLayers,
   checkEngineGraph,
-  compatEdgeFindings,
   ENGINE_GRAPH_RULES,
   ENGINE_SAME_TIER_ALLOWED,
   FEATURE_KINDS,

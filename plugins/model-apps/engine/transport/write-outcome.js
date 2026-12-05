@@ -53,6 +53,20 @@ function bindWriteOutcome(error, read) {
   return error;
 }
 
+// The bundle's own readers of a failed write's typed outcome, one per write family, tried in turn: the first that recognises the
+// error answers. A bundle with none of them (an older one) gives null, so nothing is bound and the error reads as untyped.
+const OUTCOME_READERS = ['readSchemaWriteOutcome', 'readRecordWriteOutcome', 'readRemoteDeleteOutcome'];
+function bundleOutcomeReader(v2) {
+  const readers = OUTCOME_READERS.map((name) => v2[name]).filter((read) => typeof read === 'function');
+  return readers.length === 0 ? null : (error) => {
+    for (const read of readers) {
+      const outcome = read(error);
+      if (outcome) return outcome;
+    }
+    return undefined;
+  };
+}
+
 /** The SDK's typed outcome of the write `error` failed, when one is attached: { outcome, retryable, sent?, code, status, ... }, or null. */
 function writeOutcomeOf(error) {
   const read = OutcomeReader.read(error);
@@ -105,4 +119,4 @@ const UNKNOWN_OUTCOME_CODE = /outcome[-_ ]?unknown/i;
  */
 const outcomeLeftOpen = (e) => outcomeUnknown(e) || (e !== null && typeof e === 'object' && UNKNOWN_OUTCOME_CODE.test(String(e.code || '')));
 
-module.exports = { bindWriteOutcome, writeOutcomeOf, mustNotResend, lostUnknownWrite, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES };
+module.exports = { bindWriteOutcome, bundleOutcomeReader, writeOutcomeOf, mustNotResend, lostUnknownWrite, outcomeUnknown, outcomeLeftOpen, OUTCOME_UNKNOWN_CODES };

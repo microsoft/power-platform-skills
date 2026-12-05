@@ -37,7 +37,7 @@ const nodeCommandRun = require('../host/node-command-run.js');
 const snapStore = require('../host/apply-snapshot-store.js');
 const realTempWorkspace = require('../host/temp-workspace.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { answersTypedOutcomes } = require('../../engine/compat/push-result.js');
+const { answersTypedOutcomes } = require('../../engine/transport/push-result.js');
 
 // This file's own temp folder (made and removed by the shared helper), so the SDK throwaway folders a run leaves (tempLeftovers) are
 // counted against this file's runs alone: other test files make folders of that name.
@@ -51,7 +51,7 @@ after(() => { for (const k of TEMP_KEYS) { if (ambientTemp[k] === undefined) del
 const APP = 'contoso_routes';
 const PAGE = 'Overview Page';
 const PAGES_STEP = 'generative pages proven for this app';
-// A bundle that answers typed outcomes (the newer one: engine/compat push-result.js answersTypedOutcomes) has its deletes guarded
+// A bundle that answers typed outcomes (the newer one: engine/transport/push-result.js answersTypedOutcomes) has its deletes guarded
 // (compat guardedDeletesOf), today's does not. On the guarded route a page step whose read refuses stops the run in the guard's words,
 // which carry the reader's own words in parentheses; the preview says the reader's words alone on both routes. The guard's words are
 // written out here, not built by engine/teardown/delete-outcomes.js (the code under test), so a change to them shows in this file.

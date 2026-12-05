@@ -205,7 +205,8 @@
     ],
     "scripts/host/node/http.js": [
       "http",
-      "https"
+      "https",
+      "perf_hooks"
     ],
     "scripts/host/node/managed-bindings-store.js": [
       "crypto",

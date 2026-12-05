@@ -186,7 +186,7 @@ test('unbound and frozen: the base SDK itself sends nothing (no ticket of the ru
     const direct = await failure(b.solution.pushArtifact('environmentVariable', created.id));
     // The SDK words the gate's refusal of its create as a lost answer ("whether it was applied is unknown"), though nothing left:
     // a refusal the root makes before the socket reaches a push caller as an unknown outcome, not as a refusal. A typed SDK's push
-    // answers it as PUSH_OUTCOME_UNKNOWN (engine/compat/push-result.js outcomeUnknown), the lost answer as its cause.
+    // answers it as PUSH_OUTCOME_UNKNOWN (engine/transport/push-result.js outcomeUnknown), the lost answer as its cause.
     assert.equal(direct.code, 'PUSH_OUTCOME_UNKNOWN');
     assert.equal(direct.cause.code, 'CONNECTION_ERROR');
     assert.match(direct.cause.message, /got no answer .*whether it was applied is unknown/);

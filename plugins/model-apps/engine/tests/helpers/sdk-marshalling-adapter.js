@@ -55,7 +55,7 @@ const FACTORIES = Object.freeze({
 });
 const ERROR_CLASSES = Object.freeze([['SdkError', null], ['ConnectionError', 'SdkError'], ['InvalidArgumentError', 'SdkError']]);
 // The one class the engine reads only to learn which SDK it holds: a bundle that offers WorkspaceManifestNotRecordedError answers typed
-// push outcomes and guards its deletes (engine/compat/push-result.js answersTypedOutcomes), and app.teardown.plan orders its plan by
+// push outcomes and guards its deletes (engine/transport/push-result.js answersTypedOutcomes), and app.teardown.plan orders its plan by
 // that (the page manifest after the last step). A host that hid it would make the engine plan as on the older bundle, so it is offered
 // exactly when the core offers it: an older core has none, and the adapter then offers the three above alone.
 const TYPED_ERROR_CLASS = Object.freeze(['WorkspaceManifestNotRecordedError', 'SdkError']);

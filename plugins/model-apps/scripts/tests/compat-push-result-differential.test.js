@@ -1,5 +1,5 @@
 'use strict'; // @test area=build layer=root kind=transition
-// THE PUSH RESULT ADAPTER, OVER THE REAL BUNDLE (engine/compat/push-result.js).
+// THE PUSH RESULT ADAPTER, OVER THE REAL BUNDLE (engine/transport/push-result.js).
 //
 // Scripted service answers and local faults are given to the vendored SDK bundle behind the compat entry. The SDK answers a push
 // with a typed outcome; the adapter maps it back to the result the plugin reads. Each scenario pins what the entry point resolves
