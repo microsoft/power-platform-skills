@@ -725,9 +725,15 @@ const ENGINE_GRAPH_RULES = Object.freeze({
     requiredBy: [...FEATURE_UNITS, 'managed', ...ENGINE_FAMILIES, 'operations'],
     why: 'generative page source analysis and the module that evaluates the compiler script: pure helpers over support, used where pages are a feature',
   },
+  // No folder may require compat as a whole: the one require the transport needs is enumerated, and the folder holds only
+  // the files listed, so compatEdgeFindings fails on a new file, a new require into it, or an enumerated require gone.
   compat: {
     requires: ['compat', 'contract'],
-    requiredBy: ['transport'],
+    requiredBy: [],
+    requiredByEdges: Object.freeze([
+      { from: 'engine/transport/sdk-facade.js', to: 'engine/compat/push-result.js', why: 'the SDK facade reads each push result through the push outcome adapter, until typed outcomes replace it; the require goes with that change' },
+    ]),
+    files: Object.freeze(['push-result-reading.js', 'push-result.js']),
     why: 'the push outcome adapter (push-result.js) the SDK facade (transport/sdk-facade.js) reads each push result through, until typed outcomes replace it, and the typed-outcome mark it sets on each SDK the facade makes (contract/typed-outcomes.js, pure), whose home is the contract so the layers below the facade read it',
   },
   profiles: {
@@ -790,7 +796,11 @@ function engineUnitAllows(fromUnit, toUnit, sameTier, edge) {
   if (!from || !to) return false;
   if (from.requires === '*') return true;
   if (from.requires) return from.requires.includes(toUnit);
-  if (to.requiredBy) return to.requiredBy.includes(fromUnit);
+  if (to.requiredBy) {
+    if (to.requiredBy.includes(fromUnit)) return true;
+    // An enumerated require is one exact edge; without an edge (for reach) any enumerated require between the units counts.
+    return (to.requiredByEdges || []).some((e) => (edge ? e.from === edge.from && e.to === edge.to : engineUnitOf(e.from) === fromUnit));
+  }
   if (to.tier === undefined) return false;
   if (to.tier < from.tier) return true;
   if (to.tier > from.tier) return false;
@@ -872,7 +882,8 @@ function checkEngineGraph(pluginRoot = PLUGIN_ROOT, { sameTier = ENGINE_SAME_TIE
         add('lateral', key, node.key, line, `${node.key} requires ${to}: ${node.unit} and ${toUnit} are one tier${kinds}; move what both need down a tier, or enumerate this require in ENGINE_SAME_TIER_ALLOWED with the reason`);
         continue;
       }
-      add('forbidden', key, node.key, line, `${node.key} requires ${to}; the rule for ${node.unit} does not allow ${toUnit} (${(from.requires || []).length ? `it may require ${from.requires.join(', ')}` : ENGINE_GRAPH_RULES[toUnit].requiredBy ? `${toUnit} may be required by ${ENGINE_GRAPH_RULES[toUnit].requiredBy.join(', ') || 'the engine root only'}` : 'see ENGINE_GRAPH_RULES'})`);
+      const edgesNote = (target.requiredByEdges || []).length ? ` and by the enumerated requires ${target.requiredByEdges.map((e) => `${e.from} -> ${e.to}`).join(', ')}` : '';
+      add('forbidden', key, node.key, line, `${node.key} requires ${to}; the rule for ${node.unit} does not allow ${toUnit} (${(from.requires || []).length ? `it may require ${from.requires.join(', ')}` : target.requiredBy ? `${toUnit} may be required by ${target.requiredBy.join(', ') || 'the engine root only'}${edgesNote}` : 'see ENGINE_GRAPH_RULES'})`);
     }
   }
   // Reach: a module that gets, through a chain of requires, to a module its folder could not get to through allowed
@@ -934,6 +945,49 @@ function checkEngineGraph(pluginRoot = PLUGIN_ROOT, { sameTier = ENGINE_SAME_TIE
     }
   }
   return violations.sort((a, b) => `${a.group} ${a.key}`.localeCompare(`${b.group} ${b.key}`));
+}
+
+/**
+ * engine/compat against its own rule, both ways: a file in the folder the rule does not list (or a listed one gone), a
+ * require into it from a folder module the rule does not enumerate, and an enumerated require that no longer exists.
+ * The folder graph alone lets an enumerated allowance outlive its require; this makes it go with it. Root files are
+ * left to their own rules (each names what it requires), and engine/tests is not checked.
+ * @param {string} [pluginRoot]
+ * @param {{ requiredByEdges: { from: string, to: string }[], files: string[] }} [rule]
+ * @returns {{ key: string, message: string }[]} sorted by key
+ */
+function compatEdgeFindings(pluginRoot = PLUGIN_ROOT, rule = ENGINE_GRAPH_RULES.compat) {
+  const rel = (abs) => toPosix(path.relative(pluginRoot, abs));
+  const findings = [];
+  const compatDir = path.join(pluginRoot, 'engine', 'compat');
+  const present = fs.existsSync(compatDir) ? fs.readdirSync(compatDir).filter((name) => SOURCE_EXT.test(name) || name.endsWith('.json')).sort() : [];
+  for (const name of present) {
+    if (!rule.files.includes(name)) findings.push({ key: `engine/compat/${name}`, message: `engine/compat/${name} is not listed in the compat rule's files (scripts/tests/helpers/architecture.js); the folder holds only what is left of the older call shape, so a new module goes elsewhere` });
+  }
+  for (const name of rule.files) {
+    if (!present.includes(name)) findings.push({ key: `engine/compat/${name}`, message: `engine/compat/${name} is listed in the compat rule's files but no longer exists; drop it from the list` });
+  }
+  const edges = new Set();
+  for (const abs of listSources(path.join(pluginRoot, 'engine'), ENGINE_SKIP_DIRS)) {
+    const from = rel(abs);
+    const unit = engineUnitOf(from);
+    if (unit === 'compat' || unit === 'tests' || !from.slice('engine/'.length).includes('/')) continue;
+    for (const { spec } of scanSource(fs.readFileSync(abs, 'utf8')).requires) {
+      if (!spec.startsWith('.')) continue;
+      const target = resolveRelative(abs, spec);
+      if (!target) continue;
+      const to = rel(target);
+      if (to.startsWith('engine/compat/')) edges.add(`${from} -> ${to}`);
+    }
+  }
+  const enumerated = new Set(rule.requiredByEdges.map((e) => `${e.from} -> ${e.to}`));
+  for (const key of edges) {
+    if (!enumerated.has(key)) findings.push({ key, message: `${key} is not an enumerated require of the compat rule (scripts/tests/helpers/architecture.js); only those may reach engine/compat` });
+  }
+  for (const key of enumerated) {
+    if (!edges.has(key)) findings.push({ key, message: `${key} is enumerated in the compat rule but no longer exists; drop the allowance with it` });
+  }
+  return findings.sort((a, b) => a.key.localeCompare(b.key));
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -2451,6 +2505,7 @@ module.exports = {
   sourceKeys,
   checkEngineLayers,
   checkEngineGraph,
+  compatEdgeFindings,
   ENGINE_GRAPH_RULES,
   ENGINE_SAME_TIER_ALLOWED,
   FEATURE_KINDS,
