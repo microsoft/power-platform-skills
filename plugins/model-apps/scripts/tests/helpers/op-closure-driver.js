@@ -39,12 +39,12 @@ require('../../host/temp-workspace.js').makeTempWorkspace('op-closure-warm-');
 process.once('exit', () => { try { fs.rmSync(privateTemp, { recursive: true, force: true }); } catch { /* the next run makes its own */ } });
 
 const TOKEN = 'lifecycle-matrix-token-0123456789';
-const processRunner = require('../../lib/process-runner.js');
+const processRunner = require('../../host/process-runner.js');
 const realRunSync = processRunner.runSync;
 // dataverse-auth.js reads the Azure CLI token through its own binding of getAuthToken, so the identity check of an apply cannot be given a
 // token through the export: the one place to answer it is the CLI call itself. Nothing else this driver runs starts `az`.
 processRunner.runSync = (command, args, options) => (command === 'az' && args[0] === 'account' && args[1] === 'get-access-token' ? `${TOKEN}\n` : realRunSync(command, args, options));
-const auth = require('../../lib/dataverse-auth.js');
+const auth = require('../../host/dataverse-auth.js');
 auth.getAuthToken = () => TOKEN;
 auth.getAuthTokenAsync = async () => TOKEN;
 let current = null;
@@ -71,7 +71,7 @@ const { inMemoryHttps } = require('./in-memory-https.js');
 const { createLifecycleOrg } = require('./fake-lifecycle-org.js');
 const { createLifecycleHarness, seedForeignWork, kitchenSinkSpec } = require('./lifecycle-harness.js');
 const { lifecycleSteps, editedSpec } = require('./lifecycle-trail-format.js');
-const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../../host/sdk-http-client.js');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../../host/maker-sdk.js');
 const { makeGenpageSdk } = require('../../host/genpage-sdk.js');
 const { buildModelApp, runBuildCommand } = require('./build-host-for-test.js');

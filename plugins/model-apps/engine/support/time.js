@@ -10,7 +10,7 @@
 //   - years 0000–9999 are four digits; others are a sign and six digits ('+010000', '-000001'), §21.4.1.32.
 //
 // parseHttpDate reads the HTTP-date of a Retry-After header (RFC 9110 §5.6.7, https://www.rfc-editor.org/rfc/rfc9110#section-5.6.7).
-// Today the HTTP client (engine/transport/http-client.js) hands the trimmed header to the parseDate its host supplies (Date.parse on the command line, scripts/lib/sdk-http-client.js) and reads NaN as "no wait"; no caller is switched to
+// Today the HTTP client (engine/transport/http-client.js) hands the trimmed header to the parseDate its host supplies (Date.parse on the command line, scripts/host/sdk-http-client.js) and reads NaN as "no wait"; no caller is switched to
 // this helper yet, and it is shaped so that a switch cannot quietly turn "the server asked us to wait" into "no wait":
 //   - its answer is never a bare null. It is { kind: 'time', ms, form, tolerances } for a date it read, or { kind: 'unreadable',
 //     reason } for text that is present but names no instant this helper will vouch for. "No header" is the caller's own case, and

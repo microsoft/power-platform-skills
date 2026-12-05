@@ -1,6 +1,6 @@
 'use strict';
 // The files the plugin writes hold no access token the process obtained: the build's journal and status, a download's files, the baseline and the records beside it, and the SDK's workspace. Every writer of text that a service's
-// words can reach goes through lib/output-redaction.js — `writeFileSafe` and `appendFileSafe` (host/safe-fs.js), `writeFileAtomic` (host/apply-snapshot-store.js) and the workspace storage the SDK factory wraps — and this file holds
+// words can reach goes through host/output-redaction.js — `writeFileSafe` and `appendFileSafe` (host/safe-fs.js), `writeFileAtomic` (host/apply-snapshot-store.js) and the workspace storage the SDK factory wraps — and this file holds
 // each of them, and LISTS every other write in the plugin with the reason none of them can carry a token, so a new writer fails here until someone has decided which it is.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -10,10 +10,10 @@ const vm = require('node:vm');
 const { spawnSync } = require('node:child_process');
 const bundle = require('../host/sdk-bundle.js');
 const { createMakerSdk } = require('../host/maker-sdk.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { writeFileSafe, appendFileSafe } = require('../host/safe-fs.js');
 const { writeFileAtomic } = require('../host/apply-snapshot-store.js');
-const { noteToken } = require('../lib/output-redaction.js');
+const { noteToken } = require('../host/output-redaction.js');
 const ai = require('../../engine/features/forms/artifact-intent.js');
 const { createHarness, seedForm, NOTES_CLASS_ID } = require('./helpers/form-store-harness.js');
 const { scriptsMatching, productionScripts, scriptLabel, withoutComments, SCRIPTS_DIR } = require('./helpers/production-scripts.js');
@@ -189,7 +189,7 @@ test('BYTES given to a file writer — a Buffer, a Uint8Array, a Uint16Array, a 
   }
   assert.deepStrictEqual(failures, []);
   // A view from another realm (a vm context, a worker's allocation) is a view all the same.
-  const { redactFileData } = require('../lib/output-redaction.js');
+  const { redactFileData } = require('../host/output-redaction.js');
   const foreign = vm.runInNewContext(`new Uint8Array(${JSON.stringify([...Buffer.from(BYTES_TEXT)])})`);
   assert.strictEqual(Buffer.from(redactFileData(foreign)).toString('latin1'), BYTES_MASKED);
   const foreignClean = vm.runInNewContext('new Uint8Array([1, 2, 3])');
@@ -219,7 +219,7 @@ test('a string a file writer DECODES — `hex`, `base64`, `base64url` — is wri
 });
 
 test('what does not move for bytes: bytes with no token are the very object and the same file, an empty view is written as it was, two appends are two lines, and a raw ArrayBuffer — no view — is refused by Node as it always was', () => {
-  const { redactFileData } = require('../lib/output-redaction.js');
+  const { redactFileData } = require('../host/output-redaction.js');
   const dir = makeTempDir('file-bytes-neighbours-');
   const plain = Buffer.from('bytes with no token');
   assert.strictEqual(redactFileData(plain), plain);
@@ -258,7 +258,7 @@ function recordingFs() {
 }
 
 test('data that cannot be checked is NOT written: a view whose bytes cannot be read (detached), and a string whose decoding fails, throw before anything is opened — the target as it was, no temporary file, nothing handed to the file system — and the error does not hold the data', () => {
-  const { redactFileData } = require('../lib/output-redaction.js');
+  const { redactFileData } = require('../host/output-redaction.js');
   const dir = makeTempDir('file-unchecked-');
   const target = path.join(dir, 'target.bin');
   fs.writeFileSync(target, 'as it was');
@@ -329,7 +329,7 @@ test('a process that has obtained NO token writes every kind of data exactly as 
   const run = spawnSync(process.execPath, ['-e', `
     const fs = require('node:fs');
     const path = require('node:path');
-    const { redactFileData } = require('./lib/output-redaction.js');
+    const { redactFileData } = require('./host/output-redaction.js');
     const { writeFileSafe } = require('./host/safe-fs.js');
     const dir = ${JSON.stringify(dir)};
     const detached = new Uint8Array([1, 2, 3]);
@@ -479,9 +479,9 @@ test('every write of file content in the plugin is a guarded writer or one of a 
 
 // host/exclusive-file.js writes only through the `redact` its caller hands it, so it is as strong as the weakest caller: every
 // production script that loads it is found here, and each mention of createExclusiveFile in it is either the load itself or a call
-// whose fourth argument hands on the output guard, lib/output-redaction.js redactFileData — the one function host/safe-fs.js writes through.
+// whose fourth argument hands on the output guard, host/output-redaction.js redactFileData — the one function host/safe-fs.js writes through.
 const EXCLUSIVE_LOAD = /(?:const \{ createExclusiveFile \} = require\('(?:\.\/|(?:\.\.\/)+(?:lib\/)?)exclusive-file\.js'\);|require\('(?:\.\/|(?:\.\.\/)+(?:lib\/)?)exclusive-file\.js'\)\.createExclusiveFile\()/g;
-const EXCLUSIVE_GUARDED_CALL = /createExclusiveFile\([^(),]+(?:\(\))?, [^(),]+, [^(),]+, \(data\) => (?:require\('(?:\.\/|(?:\.\.\/)+lib\/)output-redaction\.js'\)\.)?redactFileData\(data\)\)/g;
+const EXCLUSIVE_GUARDED_CALL = /createExclusiveFile\([^(),]+(?:\(\))?, [^(),]+, [^(),]+, \(data\) => (?:require\('(?:\.\/|(?:\.\.\/)+)(?:host\/)?output-redaction\.js'\)\.)?redactFileData\(data\)\)/g;
 function exclusiveFileCallerProblems(label, source) {
   const text = withoutComments(source);
   const problems = [];
@@ -492,7 +492,7 @@ function exclusiveFileCallerProblems(label, source) {
   const destructured = /const \{ createExclusiveFile \} = require\(/.test(text) ? 1 : 0;
   if (!guarded || mentions !== guarded + destructured) problems.push(`${label}: ${mentions - destructured} use(s) of createExclusiveFile, ${guarded} handing redactFileData as its redact`);
   if (!loads) problems.push(`${label}: loads host/exclusive-file.js in a way this check does not read`);
-  if (!/require\('(?:\.\/|(?:\.\.\/)+lib\/)output-redaction\.js'\)/.test(text)) problems.push(`${label}: its redactFileData is not lib/output-redaction.js's`);
+  if (!/require\('(?:\.\/|(?:\.\.\/)+)(?:host\/)?output-redaction\.js'\)/.test(text)) problems.push(`${label}: its redactFileData is not host/output-redaction.js's`);
   return problems;
 }
 
@@ -506,7 +506,7 @@ test('every production caller of host/exclusive-file.js hands it the output guar
   for (const [label, source] of callers) {
     for (const mutant of [
       source.replace(/\(data\) => (?:require\([^)]*\)\.)?redactFileData\(data\)/, '(data) => String(data)'),
-      source.replace(/require\('(\.\/|(?:\.\.\/)+lib\/)output-redaction\.js'\)/g, "require('$1redact-nothing.js')"),
+      source.replace(/require\('((?:\.\/|(?:\.\.\/)+)(?:host\/)?)output-redaction\.js'\)/g, "require('$1redact-nothing.js')"),
       `${source}\nmodule.exports.again = (fs, f, t) => require('./exclusive-file.js').createExclusiveFile(fs, f, t, (d) => d);\n`,
     ]) {
       assert.notStrictEqual(mutant, source, `${label}: the mutant changes the caller`);
@@ -527,22 +527,22 @@ test('the plugin writes to its descriptors only through the streams a script pri
 
 test('every place a token is read from the Azure CLI or sent to a service notes it: the reads of the Azure CLI and the two senders', () => {
   const notes = (label) => withoutComments(fs.readFileSync(productionScripts().find((file) => scriptLabel(file) === label), 'utf8')).match(/noteToken\(/g) || [];
-  assert.strictEqual(notes('lib/dataverse-auth.js').length, 3, 'the synchronous and the asynchronous read of the Azure CLI, and the loop of dataverseRequest');
+  assert.strictEqual(notes('host/dataverse-auth.js').length, 3, 'the synchronous and the asynchronous read of the Azure CLI, and the loop of dataverseRequest');
   // The SDK's HTTP client is the engine's policy (engine/transport/http-client.js), which tells its host each token before each request;
-  // on the command line that host is lib/sdk-http-client.js, which must hand it lib/output-redaction.js's noteToken.
+  // on the command line that host is host/sdk-http-client.js, which must hand it host/output-redaction.js's noteToken.
   const engineClient = withoutComments(fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'transport', 'http-client.js'), 'utf8'));
   assert.strictEqual((engineClient.match(/\bnoteToken\(/g) || []).length, 1, 'the SDK\'s HTTP client, before each request');
   // A caller may add its own hook (a gated session learns the credential each attempt carries); the redaction's noteToken is
   // still called first on every token, so the hook adds a listener and never replaces it.
-  assert.match(withoutComments(fs.readFileSync(productionScripts().find((file) => scriptLabel(file) === 'lib/sdk-http-client.js'), 'utf8')), /^\s+noteToken: typeof deps\.noteToken === 'function' \? \(token\) => \{ noteToken\(token\); deps\.noteToken\(token\); \} : noteToken,$/m, 'the command line\'s client is told to note them');
+  assert.match(withoutComments(fs.readFileSync(productionScripts().find((file) => scriptLabel(file) === 'host/sdk-http-client.js'), 'utf8')), /^\s+noteToken: typeof deps\.noteToken === 'function' \? \(token\) => \{ noteToken\(token\); deps\.noteToken\(token\); \} : noteToken,$/m, 'the command line\'s client is told to note them');
   // The one-process dispatcher reads its tokens through its own source, so that they never enter the per-process memo another caller
   // in that process could be handed (host/node/engine-node-tokens.js says why it is not a call to getAuthToken). It notes each one too.
   assert.strictEqual(notes('host/node/engine-node-tokens.js').length, 1, 'the dispatcher\'s token source, on each read');
-  assert.deepStrictEqual(scriptsMatching(AZ_TOKEN_READ), ['host/node/engine-node-tokens.js', 'lib/dataverse-auth.js'], 'and the Azure CLI is asked for a token in these two places only');
+  assert.deepStrictEqual(scriptsMatching(AZ_TOKEN_READ), ['host/dataverse-auth.js', 'host/node/engine-node-tokens.js'], 'and the Azure CLI is asked for a token in these two places only');
 });
 
 test('the token sources the writer pin follows are the modules that ask the Azure CLI, and every export of theirs obtains a token unless listed with why — a new one is covered as it is exported', () => {
-  assert.deepStrictEqual(tokenSources().map(scriptLabel).sort(), ['host/node/engine-node-tokens.js', 'lib/dataverse-auth.js']);
+  assert.deepStrictEqual(tokenSources().map(scriptLabel).sort(), ['host/dataverse-auth.js', 'host/node/engine-node-tokens.js']);
   for (const [label, none] of Object.entries(OBTAINS_NONE)) {
     const file = tokenSources().find((candidate) => scriptLabel(candidate) === label);
     assert.ok(file, `${label}, listed as exporting what obtains no token, is a token source`);
@@ -553,7 +553,7 @@ test('the token sources the writer pin follows are the modules that ask the Azur
     assert.ok(obtaining['host/node/engine-node-tokens.js'].includes(name), `${name} counts`);
   }
   for (const name of ['getAuthToken', 'getAuthTokenAsync', 'getPowerAppsToken', 'getPowerAppsTokenAsync', 'dataverseRequest', 'preflightAuth']) {
-    assert.ok(obtaining['lib/dataverse-auth.js'].includes(name), `${name} counts`);
+    assert.ok(obtaining['host/dataverse-auth.js'].includes(name), `${name} counts`);
   }
 });
 
@@ -575,10 +575,10 @@ test('the writer pin catches a planted unguarded writer that obtains a token —
   // The factories of modules that are not sources are seen through: what they take from a source is what the writer would run.
   const through = [
     ['host/engine-node-host.js', 'createNodeEngine', /host\/engine-node-host\.js: takes (?:createAzTokenSource|legacyTokenGetter) from host\/node\/engine-node-tokens\.js/],
-    ['host/maker-sdk.js', 'createMakerSdk', /from lib\/dataverse-auth\.js, which obtains a token/],
-    ['lib/sdk-http-client.js', 'createAzHttpClient', /lib\/sdk-http-client\.js: takes getAuthToken from lib\/dataverse-auth\.js/],
-    ['host/genpage-sdk.js', 'makeGenpageSdk', /from lib\/dataverse-auth\.js, which obtains a token/],
-    ['host/sdk-first.js', 'sdkFirst', /from lib\/dataverse-auth\.js, which obtains a token/],
+    ['host/maker-sdk.js', 'createMakerSdk', /from host\/dataverse-auth\.js, which obtains a token/],
+    ['host/sdk-http-client.js', 'createAzHttpClient', /host\/sdk-http-client\.js: takes getAuthToken from host\/dataverse-auth\.js/],
+    ['host/genpage-sdk.js', 'makeGenpageSdk', /from host\/dataverse-auth\.js, which obtains a token/],
+    ['host/sdk-first.js', 'sdkFirst', /from host\/dataverse-auth\.js, which obtains a token/],
   ];
   for (const [label, name, expected] of through) {
     const findings = tokenReach(plant('factory.js', `const made = require(${real(label)}).${name};`));
@@ -588,16 +588,16 @@ test('the writer pin catches a planted unguarded writer that obtains a token —
   fs.writeFileSync(path.join(dir, 'wrapper.js'), `module.exports = () => require(${real('host/node/engine-node-tokens.js')}).createAzTokenSource();\n`);
   assert.deepStrictEqual(tokenReach(plant('wrapped.js', "const made = require('./wrapper.js')();")), ['wrapper.js: takes createAzTokenSource from host/node/engine-node-tokens.js, which obtains a token']);
   // What cannot be told is a finding too: a source taken whole or with a rest pattern, a require of a computed path, an import.
-  assert.deepStrictEqual(tokenReach(plant('whole.js', `const auth = require(${real('lib/dataverse-auth.js')});\nconst made = auth;`)), ['whole.js: takes lib/dataverse-auth.js whole, so what it calls cannot be told']);
-  assert.deepStrictEqual(tokenReach(plant('rest.js', `const { parseArgs, ...made } = require(${real('lib/dataverse-auth.js')});`)), ['rest.js: takes lib/dataverse-auth.js whole, so what it calls cannot be told']);
+  assert.deepStrictEqual(tokenReach(plant('whole.js', `const auth = require(${real('host/dataverse-auth.js')});\nconst made = auth;`)), ['whole.js: takes host/dataverse-auth.js whole, so what it calls cannot be told']);
+  assert.deepStrictEqual(tokenReach(plant('rest.js', `const { parseArgs, ...made } = require(${real('host/dataverse-auth.js')});`)), ['rest.js: takes host/dataverse-auth.js whole, so what it calls cannot be told']);
   assert.deepStrictEqual(tokenReach(plant('computed.js', "const where = './wrapper.js';\nconst made = require(where);")), ['computed.js: require(where) is not a literal path, so where it leads is not followed']);
   assert.deepStrictEqual(tokenReach(plant('imported.js', "const made = import('./wrapper.js');")), ['imported.js: an import, which is not followed']);
   // And what is listed as obtaining none is not a finding.
-  assert.deepStrictEqual(tokenReach(plant('safe.js', `const { parseArgs, emitResult } = require(${real('lib/dataverse-auth.js')});\nconst made = [parseArgs, emitResult];`)), []);
+  assert.deepStrictEqual(tokenReach(plant('safe.js', `const { parseArgs, emitResult } = require(${real('host/dataverse-auth.js')});\nconst made = [parseArgs, emitResult];`)), []);
 });
 
 test('emitResult cleans the text it prints, where the stream\'s write has been replaced — a host that runs a script in its own process, a test that captures it', () => {
-  const { emitResult } = require('../lib/dataverse-auth.js');
+  const { emitResult } = require('../host/dataverse-auth.js');
   const printed = { stdout: [], stderr: [] };
   const ended = { code: null };
   const real = { exit: process.exit, stdout: process.stdout.write, stderr: process.stderr.write };

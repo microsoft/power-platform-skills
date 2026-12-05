@@ -23,7 +23,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
 const { withPlanHostMakerSdk } = require('./helpers/plan-host-maker-sdk.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { pushFailed, requireSuccessfulPush, reportPartialPush } = require('../host/entity-provision.js');
 const { RETRY, retryPolicyFor } = require('../host/retry-policy.js');
 const { unansweredCreateHalt } = require('../host/push-outcome.js');
@@ -43,11 +43,11 @@ async function buildOptions() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'recovery-app-'));
   tempDirs.push(dir);
   fs.copyFileSync(path.join(scriptsDir, '..', 'samples', 'app-spec.support-desk.json'), path.join(dir, 'app-spec.json'));
-  const authCli = loadCli(path.join(scriptsDir, 'lib', 'dataverse-auth.js'));
+  const authCli = loadCli(path.join(scriptsDir, 'host', 'dataverse-auth.js'));
   const captured = [];
   const cli = loadCli(path.join(scriptsDir, 'build-model-app.js'), {
     argv: ['--env', ENV, '--spec', `@${path.join(dir, 'app-spec.json')}`, '--no-live-plan'],
-    requires: { './lib/dataverse-auth.js': authCli.exports },
+    requires: { './host/dataverse-auth.js': authCli.exports },
   });
   const factory = { createMakerSdk: (options) => { captured.push(options); return { initWorkspace: async () => { throw SENTINEL; } }; } };
   await withPlanHostMakerSdk(factory, () => assert.rejects(cli.main(), (err) => err === SENTINEL));

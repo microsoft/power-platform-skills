@@ -22,7 +22,7 @@
 //   timeout  when given, a finite number of milliseconds above 0 and at most MAX_TIMEOUT_MS.
 //   headers  none of the caller's: the input shape has no such field, so the port sets every header itself.// What the port keeps (it is the host's transport, and these are properties of how it sends): the token, the retries (a POST whose
 // answer was cut off is never sent again: it may have been applied), and taking every token it sent out of an answer that is not a
-// success. On the command line that is lib/dataverse-auth.js dataverseRequest; the in-memory port (engine/tests/helpers/
+// success. On the command line that is host/dataverse-auth.js dataverseRequest; the in-memory port (engine/tests/helpers/
 // memory-environment.js) is held to the same conformance cases.
 //
 // What the run hands back carries no token, under either profile: the run's token goes to the port through the engine's token source
@@ -102,7 +102,7 @@ function withoutDotSegments(path) {
 const decodedOnce = (path) => path.replace(/%([0-9A-Fa-f]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16))).replace(/\\/g, '/');
 
 // The ONE URL this request may be sent to, or why there is none. The URL is built from validated parts — the bound origin (already
-// canonical: contract/dataverse-origin.js), the root, the path as text, exactly as lib/dataverse-auth.js dataverseRequest joins them
+// canonical: contract/dataverse-origin.js), the root, the path as text, exactly as host/dataverse-auth.js dataverseRequest joins them
 // — and then the RESULT is parsed with the host's URL parser and checked positively: origin equal to the bound one (scheme, host,
 // port), no credentials, no fragment, and a path under the root as the client sends it (the parser has resolved `.` and `..`, their
 // percent-encoded spellings and, for https, `\`: https://url.spec.whatwg.org/#double-dot-path-segment), with `..;` segments resolved

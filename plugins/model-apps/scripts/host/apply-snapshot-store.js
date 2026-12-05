@@ -26,9 +26,9 @@ const {
 // The one liveness check, shared with the pages lock and the temporary workspaces (host/process-owner.js); re-exported below as it always was.
 const { processAlive } = require('./process-owner.js');
 // The one writer of the snapshot, the baseline (`last-applied.json`) and the page ownership and publish records is `writeFileAtomic`, and the text it writes has the access tokens the process obtained taken out first
-// (lib/output-redaction.js: a text cleaned as a text, bytes masked as the bytes the file gets). The leases, claims and markers this module writes hold process ids, times and random ids, and a reason built from a file
+// (host/output-redaction.js: a text cleaned as a text, bytes masked as the bytes the file gets). The leases, claims and markers this module writes hold process ids, times and random ids, and a reason built from a file
 // system's own words.
-const { redactFileData } = require('../lib/output-redaction.js');
+const { redactFileData } = require('./output-redaction.js');
 // The one rename that outlasts a brief Windows file lock (host/rename-retry.js).
 const { renameWithRetry } = require('./rename-retry.js');
 

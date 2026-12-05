@@ -17,7 +17,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../../host/sdk-http-client.js');
 const { dashboardXml, iframeTile } = require('./dashboard-formxml.js');
 
 const BUNDLE = path.resolve(__dirname, '..', '..', 'host', 'sdk-bundle.js');

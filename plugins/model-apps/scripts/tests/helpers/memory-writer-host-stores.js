@@ -41,7 +41,7 @@ const nodePath = require('node:path');
 const vm = require('node:vm');
 const { createRecordLease } = require('../../../engine/state/record-lease.js');
 const crypto = require('node:crypto');
-const { redactFileData, redactOutput } = require('../../lib/output-redaction.js');
+const { redactFileData, redactOutput } = require('../../host/output-redaction.js');
 const { createManagedBindings } = require('../../../engine/managed/managed-bindings.js');
 
 const LIB = nodePath.join(__dirname, '..', '..', 'lib');

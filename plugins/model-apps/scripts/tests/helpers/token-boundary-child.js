@@ -11,8 +11,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { createMakerSdk, createNodeWorkspaceStorage } = require('../../host/maker-sdk.js');
-const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
-const { emitResult, getAuthToken } = require('../../lib/dataverse-auth.js');
+const { createAzHttpClient } = require('../../host/sdk-http-client.js');
+const { emitResult, getAuthToken } = require('../../host/dataverse-auth.js');
 const { requireSuccessfulPush } = require('../../host/entity-provision.js');
 const { openJournal } = require('../../host/build-journal.js');
 const { writeFileAtomic } = require('../../host/apply-snapshot-store.js');

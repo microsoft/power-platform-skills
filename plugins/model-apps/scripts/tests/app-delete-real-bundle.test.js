@@ -23,7 +23,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 
 const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { appSitemapLinkRows } = require('./helpers/app-sitemap-link-rows.js');
 
 const APP_ID = '11111111-1111-1111-1111-111111111111';
@@ -294,7 +294,7 @@ test('REAL BUNDLE: a sitemap by-id read with no ETag refuses to delete (fails CL
 });
 
 test('REAL BUNDLE: an HttpClient without postRaw REFUSES the delete rather than doing it non-atomically', async () => {
-  // This is why lib/sdk-http-client.js must implement postRaw: the SDK does NOT silently degrade
+  // This is why host/sdk-http-client.js must implement postRaw: the SDK does NOT silently degrade
   // to two sequential deletes. A plugin transport missing postRaw breaks teardown outright.
   const { sdk, calls } = await freshSdk({ omitPostRaw: true });
   await assert.rejects(() => sdk.deleteAppCascade(APP_ID, APP_UNIQUE_ID), /APP_DELETE_NOT_ATOMIC|atomic/);

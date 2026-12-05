@@ -1,6 +1,6 @@
 'use strict';
 // A fake `pac` for tests that run a script in a REAL process: an executable named `pac` in a folder of its own, which the test puts alone on PATH.
-// A script finds it the way it finds the real one — lib/process-runner.js resolves `pac` against PATH to an absolute file and starts it with no shell
+// A script finds it the way it finds the real one — host/process-runner.js resolves `pac` against PATH to an absolute file and starts it with no shell
 // — so what the test sees is what a machine with that pac would see: the arguments as the runner passed them, and an exit status.
 //
 //   Windows  pac.cmd, a batch shim that forwards %* to the program, reached through cmd.exe exactly as a pac that is a launcher script is

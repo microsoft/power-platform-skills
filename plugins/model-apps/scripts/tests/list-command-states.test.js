@@ -5,8 +5,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
-const realAuth = require('../lib/dataverse-auth.js');
-const realHttp = require('../lib/sdk-http-client.js');
+const realAuth = require('../host/dataverse-auth.js');
+const realHttp = require('../host/sdk-http-client.js');
 const { listCommandStates } = require('../list-command-states.js');
 const { createCommandStateOrg, commandRow, json, ORIGIN, APP_ID, OTHER_APP_ID } = require('./helpers/command-state-org.js');
 
@@ -31,7 +31,7 @@ const clientFor = (org) => realHttp.createAzHttpClient(ORIGIN, { getToken: () =>
 async function run(argv, org = createCommandStateOrg({ tables: TABLES, rows: ROWS })) {
   const emitted = [];
   const requires = {
-    './lib/dataverse-auth.js': {
+    './host/dataverse-auth.js': {
       ...realAuth,
       emitResult: (ok, payload) => {
         emitted.push({ ok, payload });
@@ -40,7 +40,7 @@ async function run(argv, org = createCommandStateOrg({ tables: TABLES, rows: ROW
         throw exit;
       },
     },
-    './lib/sdk-http-client.js': { ...realHttp, createAzHttpClient: (env) => realHttp.createAzHttpClient(env, { getToken: () => 'test-token', request: org.request, sleep: async () => {} }) },
+    './host/sdk-http-client.js': { ...realHttp, createAzHttpClient: (env) => realHttp.createAzHttpClient(env, { getToken: () => 'test-token', request: org.request, sleep: async () => {} }) },
   };
   const cli = loadCli(SCRIPT, { requires, argv });
   let exitCode = 0;

@@ -10,7 +10,7 @@ const USAGE = 'Usage: node scripts/configuration-recovery.js inspect|prepare|res
   + '[--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]';
 const COMMANDS = Object.freeze(['inspect', 'prepare', 'resolve']);
 const UNIT_RESOLUTIONS = Object.freeze(['accept-current', 'defer', 'cancel-unsent']);
-// The command line's flags: every one it knows, and those that must carry a value (lib/dataverse-auth.js validateFlags).
+// The command line's flags: every one it knows, and those that must carry a value (host/dataverse-auth.js validateFlags).
 const FLAG_RULES = Object.freeze({
   known: CONFIGURATION_RECOVER_FLAGS,
   needValue: CONFIGURATION_RECOVER_VALUE_FLAGS,
@@ -76,7 +76,7 @@ function usageFailure(message) {
 }
 
 /**
- * What the command line writes on stderr for a failure it prints (scripts/lib/dataverse-auth.js emitResult, the branch for a
+ * What the command line writes on stderr for a failure it prints (scripts/host/dataverse-auth.js emitResult, the branch for a
  * structured payload): a count for a payload of row errors, the payload's own `error` when it says one, else a pointer to stdout.
  * The access-token redaction emitResult applies to it is the host's (its output streams are guarded the same way).
  */

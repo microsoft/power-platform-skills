@@ -45,8 +45,8 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { parseArgs, validateFlags, readLanguageCodeFlag, readJsonArg, emitResult, dataverseOrigin } = require('./lib/dataverse-auth.js');
-const { createAzHttpClient } = require('./lib/sdk-http-client.js');
+const { parseArgs, validateFlags, readLanguageCodeFlag, readJsonArg, emitResult, dataverseOrigin } = require('./host/dataverse-auth.js');
+const { createAzHttpClient } = require('./host/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { standaloneClient } = require('./host/standalone-read.js');
 const { readTranslationLabels, isTranslationExport } = require('./host/translation-labels.js');
@@ -64,7 +64,7 @@ const { makeTempWorkspace, sdkWorkspace } = require('./host/temp-workspace.js');
 const { assertSafeOutputDir } = require('./host/safe-fs.js');
 // The app's id and the ids of the roles associated with it live in engine/features/app/app-roles.js: the design document reads the same relationship. Still exported from here.
 const { appIdFor, appRoleIdsFor } = require('../engine/features/app/app-roles.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 const { componentTargetsFor } = require('../engine/verify/component-targets.js');
 const { sitemapXmlFor: readSitemapXml, createVerifyReader } = require('../engine/verify/verify-reader.js');
 const { verifyReaderHost, nodeVerifyEnvironment } = require('./host/verify-node.js');
@@ -73,7 +73,7 @@ const { VERIFY_USAGE, VERIFY_FLAGS, renderVerification } = require('../engine/ve
 // What the reader takes from this command's own bindings, as they are: the translation export (taken as this entry loads) and the declared
 // artifacts' readers (each lazy group loaded at its first call). The reader calls each bare, as this file called them. A module a check needs only when it runs (configuration kinds and their protected identity, the command-state URL parser, the ambient theme read) is loaded through this command's own require, at that check, as it always was.
 const readerHost = verifyReaderHost({ readTranslationLabels, readLiveForm, readLiveDashboard, readLiveRule, readLiveBpf, loadConfigurationArtifacts: () => require('./host/configuration-artifacts.js'),
-  loadConfigurationProtected: () => require('./host/configuration-protected.js'), loadContractHost: () => require('./lib/contract-host.js'), loadAppThemeReads: () => require('./host/app-theme-reads.js') });
+  loadConfigurationProtected: () => require('./host/configuration-protected.js'), loadContractHost: () => require('./host/contract-host.js'), loadAppThemeReads: () => require('./host/app-theme-reads.js') });
 
 // The environment port of the engine's app.verify (engine/contract/app-verify-ports.js) over what this command took from its modules, as it took them: its path module, the HTTP client
 // and transport, the throwaway SDK workspaces (an SDK never on the app folder's own `.maker-workspace`: host/verify-node.js says why), the page backend, the workspace's records and the
@@ -100,7 +100,7 @@ async function inspectComponents(sdk, spec) {
 
 // An agent reads the result off a console, and Windows PowerShell 5.1 decodes a child's stdout with the OEM code page: the UTF-8 bytes of an em dash in a warning reach it as three other
 // characters, and a Spanish label or a Japanese form name in a message as others still. `ascii` writes every character above U+007E as a `\uXXXX` escape instead — the same JSON to any
-// parser, and nothing a code page can garble (asciiJson in lib/dataverse-auth.js). It is for the result only: stderr is for people and is written as it is.
+// parser, and nothing a code page can garble (asciiJson in host/dataverse-auth.js). It is for the result only: stderr is for people and is written as it is.
 const RESULT_AS_ASCII = { ascii: true };
 
 // The verification itself — the workspace check, the reads and the comparison, and the disposal of what the run opened — is the engine's
@@ -147,7 +147,7 @@ async function main() {
   // VERIFY_LENIENCY) and then reads the environment (verifyDeployment). A warning is printed for a person as it is found and kept for the result
   // JSON in one step, so the two cannot differ: a caller that reads only the JSON must not lose what stderr says. The spec's are found before it is
   // judged, so a spec that is refused reports the warnings it also has — and since it ends the run right after them, every warning is written
-  // blocking (lib/output-redaction.js): which run a warning belongs to is not known until the spec is judged, and the bytes are the same either way.
+  // blocking (host/output-redaction.js): which run a warning belongs to is not known until the spec is judged, and the bytes are the same either way.
   const onWarning = (message) => {
     makeWritesBlocking(process.stdout, process.stderr);
     process.stderr.write(`WARNING: ${message}\n`);
@@ -174,7 +174,7 @@ async function main() {
     rethrow(envelope);
   }
   // The lines and the result JSON are engine/verify/verify-console.js's (renderVerification). The run's last writes: these lines, then the
-  // result and the exit, with no turn of the event loop between them — made blocking (lib/output-redaction.js). Each line is written as it is made: the stream and its `write` are looked up first, then the line is formatted and written, then the next.
+  // result and the exit, with no turn of the event loop between them — made blocking (host/output-redaction.js). Each line is written as it is made: the stream and its `write` are looked up first, then the line is formatted and written, then the next.
   makeWritesBlocking(process.stdout, process.stderr);
   const { ok, result } = renderVerification({ report: envelope.result.report, components: envelope.result.components, warnings }, (line) => process.stderr.write(line()));
   emitResult(ok, result, RESULT_AS_ASCII);

@@ -1,5 +1,5 @@
 'use strict'; // @test area=hosts layer=unit kind=behaviour
-// The redaction of lib/output-redaction.js, byte for byte, against the module as it was released before it was split into a pure rule
+// The redaction of host/output-redaction.js, byte for byte, against the module as it was released before it was split into a pure rule
 // and a Node binding (fixtures/output-redaction-fe40289db.js.txt, the file at that commit, loaded from its text). The rule is what keeps
 // an access token out of everything the plugin writes, so a change to how it reads — the three numbers its reader passes between its
 // helpers used to be module variables, and are now a register the caller owns — must change nothing it answers: the same text, the same
@@ -17,7 +17,7 @@ const path = require('node:path');
 const Module = require('node:module');
 const { inspect } = require('node:util');
 
-const current = require('../lib/output-redaction.js');
+const current = require('../host/output-redaction.js');
 const { TOKEN, LEADING_N_TOKEN } = require('./helpers/synthetic-token.js');
 
 // Compiled as if it sat beside today's binding, so its relative requires (the engine's token-scrub and stored-text-scrub) resolve.

@@ -15,7 +15,7 @@ const { withManagedCreateSetView } = require('../host/managed-create-transport.j
 const { sendingIn } = require('./helpers/sdk-views.js');
 const { protectedOperationSeam, protectedLeasePort } = require('../host/configuration-protected-sets.js');
 const { createEngineConfigurationRuntime } = require('../host/configuration-build.js');
-const { checkedRunOf } = require('../lib/managed-checked-run.js');
+const { checkedRunOf } = require('../host/managed-checked-run.js');
 
 const ADDS_A_CHILD = { ...API, description: 'Adds two numbers', requestParameters: [...API.requestParameters, { uniqueName: 'B', type: 'string' }] };
 const failureText = (err) => `${err && err.code} ${err && err.message} ${JSON.stringify(err)}`;
@@ -686,6 +686,7 @@ test('only the protected configuration step requires the seam\'s and the checked
   const found = [];
   const runModule = [];
   const checked = [];
+  const makers = [];
   const walk = (dir) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, e.name);
@@ -696,6 +697,7 @@ test('only the protected configuration step requires the seam\'s and the checked
       if (/configuration-protected-sets/.test(text)) found.push(rel);
       if (/managed-checked-run/.test(text)) runModule.push(rel);
       if (/checkedRunOf/.test(text)) checked.push(rel);
+      if (/require\([^)]*managed\/checked-run\.js/.test(text)) makers.push(rel);
     }
   };
   for (const dir of ['scripts', 'engine', 'hooks']) if (fs.existsSync(path.join(root, dir))) walk(path.join(root, dir));
@@ -703,7 +705,11 @@ test('only the protected configuration step requires the seam\'s and the checked
   const seam = 'scripts/host/configuration-protected-sets.js';
   // The seam's rules name the checked run in their prose only: they require nothing of it, and are handed the answer check.
   const rules = 'engine/features/configuration/configuration-protected-sets.js';
-  const home = 'scripts/lib/managed-checked-run.js';
+  const home = 'scripts/host/managed-checked-run.js';
+  // The engine makes registries and holds none: only the home makes this process's one registry from it.
+  const maker = 'engine/managed/checked-run.js';
+  assert.deepEqual(makers, [home], 'only the checked run\'s home makes a registry');
+  allowed.add(maker);
   assert.doesNotMatch(fs.readFileSync(path.join(root, rules), 'utf8'), /require\([^)]*managed-checked-run/);
   allowed.add(rules);
   for (const file of ruleFiles) assert.doesNotMatch(fs.readFileSync(path.join(root, file), 'utf8'), /require\([^)]*(?:managed-checked-run|configuration-protected-sets)/, file);
@@ -715,7 +721,7 @@ test('only the protected configuration step requires the seam\'s and the checked
   assert.match(sealerText, /const \{ sealCheckedRun \} = require\('(?:\.\/|\.\.\/lib\/)managed-checked-run\.js'\);/, 'and takes only the sealer from it');
   assert.doesNotMatch(sealerText, /checkedRunOf|answeredBy/);
   const seamText = fs.readFileSync(path.join(root, seam), 'utf8');
-  assert.deepEqual(seamText.match(/require\('(?:\.\/|\.\.\/lib\/)managed-checked-run\.js'\)/g), ["require('../lib/managed-checked-run.js')"]);
+  assert.deepEqual(seamText.match(/require\('(?:\.\/|\.\.\/lib\/)managed-checked-run\.js'\)/g), ["require('./managed-checked-run.js')"]);
   assert.match(seamText, /const \{ answeredBy \} = require\('(?:\.\/|\.\.\/lib\/)managed-checked-run\.js'\);/, 'the seam takes only the answer check');
   assert.deepEqual(checked.filter((f) => f !== home && f !== seam && !allowed.has(f)), [], `the checked run is reached only by ${[...allowed].join(', ')}: ${checked.join(',')}`);
 });

@@ -16,11 +16,11 @@
 const { runGuardedTestSuite, reportAzCalls } = require('./tests/helpers/az-guard.js');
 const { shardOption, filesOfShard } = require('./tests/helpers/test-shard.js');
 const { selectedRun, summarize } = require('./tests/helpers/test-select.js');
-const { spawnResultSync, withPathFirst } = require('./lib/process-runner.js');
+const { spawnResultSync, withPathFirst } = require('./host/process-runner.js');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 
 // Node-20 bin dir for the SDK Jest suite (its canvas native module is built for the Node-20 ABI).
 // Portable: set NODE20_BIN=<dir-containing-node20> or pass nothing to skip the SDK suite.
@@ -172,7 +172,7 @@ function main(argv, { pluginRoot = path.join(__dirname, '..') } = {}) {
   const plugin = runPluginSuite(files, { cwd: pluginRoot });
   results.push({ name: 'plugin node:test', ok: plugin.status === 0 });
   // What follows is this process's own report, and `process.exit(main())` follows it at once: blocking writes put it in the
-  // pipe whole (lib/output-redaction.js makeWritesBlocking). Made again before the summary, because the SDK suite's children
+  // pipe whole (host/output-redaction.js makeWritesBlocking). Made again before the summary, because the SDK suite's children
   // share these streams, and a child that dies before Node restores the pipe's flags can leave it non-blocking.
   makeWritesBlocking(process.stdout, process.stderr);
   if (plugin.left.length) {

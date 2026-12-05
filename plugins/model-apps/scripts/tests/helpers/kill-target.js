@@ -220,7 +220,7 @@ async function main() {
   } else if (mode === 'pac-template') {
     const [workDir, detached] = args;
     const { runTemplate } = require('../../solution-settings.js');
-    const { spawnResultTree, withPathFirst } = require('../../lib/process-runner.js');
+    const { spawnResultTree, withPathFirst } = require('../../host/process-runner.js');
     // The runner looks programs up on PATH and never in the current folder: the fake pac is `node`, found where this one is.
     const env = withPathFirst(process.env, path.dirname(process.execPath));
     const nodeName = path.basename(process.execPath, path.extname(process.execPath));

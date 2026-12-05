@@ -29,7 +29,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pagesTables } = require('./host/page-file-targets.js');
 const { sha256 } = require('../engine/support/hash.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 
 // The gate is the engine's plan-provenance rule (engine/features/pages/plan-provenance.js) over the Node host, required at the point of
 // use so a usage refusal loads neither. What the host works with is taken now, when this script is loaded, as the gate always took it:
@@ -108,7 +108,7 @@ function main() {
   }
 
   // A mismatch carries both change lists whole, and the process exits right after the write: it is made blocking
-  // first, or a pipe on Linux and macOS takes only what fits at once (lib/output-redaction.js).
+  // first, or a pipe on Linux and macOS takes only what fits at once (host/output-redaction.js).
   makeWritesBlocking(process.stdout, process.stderr);
   process.stdout.write(JSON.stringify(result) + '\n');
   process.exit(result.ok ? 0 : (!usage && (args.command === 'prepare' || args.command === 'verify') ? 3 : 1));

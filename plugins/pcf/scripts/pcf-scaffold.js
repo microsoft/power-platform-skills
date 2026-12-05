@@ -2,7 +2,7 @@
 'use strict';
 
 const path = require('node:path');
-const { parseArgs, validateFlags, emitResult } = require('./lib/dataverse-auth.js');
+const { parseArgs, validateFlags, emitResult } = require('./host/dataverse-auth.js');
 const { runNpm } = require('./lib/node-tool.js');
 const { booleanFlagError } = require('./lib/pcf-cli-flags.js');
 const {
@@ -11,7 +11,7 @@ const {
   planScaffold,
   writeScaffold,
 } = require('./lib/pcf-scaffold.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 
 const USAGE = `Usage:
   node scripts/pcf-scaffold.js --list

@@ -419,7 +419,7 @@ test('the CLI hands the engine a web resource\'s approvals in their own sets, ne
     argv: ['--env', ENV, '--spec', `@${path.join(dir, 'app-spec.json')}`, '--no-live-plan', '--authorize', 'adopt:webresource:new_/scripts/case.js', '--authorize=overwrite:webresource:NEW_/scripts/Case.js'],
     env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
     requires: {
-      './lib/dataverse-auth.js': loadCli(path.join(scriptsDir, 'lib', 'dataverse-auth.js')).exports,
+      './host/dataverse-auth.js': loadCli(path.join(scriptsDir, 'host', 'dataverse-auth.js')).exports,
       './host/sdk-build.js': { ...sdkBuild, createEngineEntry: () => ({ ...sdkBuild.createEngineEntry(), run: async (s, options) => { engines.push(options); return { ok: true, dryRun: true, planItems: [] }; } }) },
     },
   });

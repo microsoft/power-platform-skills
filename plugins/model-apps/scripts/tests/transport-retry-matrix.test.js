@@ -1,9 +1,9 @@
 'use strict'; // @test area=hosts layer=unit kind=transition
 // The retry decisions the command line makes for its writes, held per socket: the same outcome on a real loopback socket, sent
-// through the older helper (lib/dataverse-auth.js makeRequest) and through the command line's Node socket (host/node-transport.js),
+// through the older helper (host/dataverse-auth.js makeRequest) and through the command line's Node socket (host/node-transport.js),
 // must be sent the same number of times and end the same way, in each of the command line's three retry loops —
-//   'raw'      lib/dataverse-auth.js dataverseRequest (dataverse-request.js and the scripts that send one request);
-//   'policy'   the HTTP client policy (lib/sdk-http-client.js createAzHttpClient), as the SDK's callers make it;
+//   'raw'      host/dataverse-auth.js dataverseRequest (dataverse-request.js and the scripts that send one request);
+//   'policy'   the HTTP client policy (host/sdk-http-client.js createAzHttpClient), as the SDK's callers make it;
 //   'budget'   the same policy with a run's throttle budget (a build's), which hands back a 429 whose wait does not fit.
 // The write methods are the ones a re-send can repeat: a create (POST), a conditional update (PATCH with If-Match), a delete and a
 // publish (PublishXml). What the older socket did is pinned as well (OLD), so a change to the policy shows here as a change and not
@@ -18,8 +18,8 @@ const http = require('node:http');
 const https = require('node:https');
 const net = require('node:net');
 const { makeTestCertificate } = require('./helpers/test-certificate.js');
-const { makeRequest, dataverseRequest } = require('../lib/dataverse-auth.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { makeRequest, dataverseRequest } = require('../host/dataverse-auth.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { nodeTransport } = require('../host/node-transport.js');
 
 const ORG = 'https://contoso.crm.dynamics.com';

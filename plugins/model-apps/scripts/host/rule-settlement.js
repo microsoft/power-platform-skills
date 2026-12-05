@@ -17,7 +17,7 @@ const {
   EDIT_REFUSED_REMEDY,
   PROOF_SCHEMA,
 } = require('../../engine/features/process-flows/rule-settlement.js');
-const { parseUrlFacts } = require('../lib/contract-host.js');
+const { parseUrlFacts } = require('./contract-host.js');
 
 const { settleDeclaredRule, isAvailabilityRefusal } = createRuleSettlement({
   contract: require('./managed-feature-contract.js'),

@@ -14,11 +14,11 @@
 // SDK bundle load where they are first used.
 const path = require('node:path');
 const { provisionSolution, provisionDataModel, provisionSampleData, checkLocalizedLabelLanguages } = require('./host/entity-provision.js');
-const { createAzHttpClient } = require('./lib/sdk-http-client.js');
+const { createAzHttpClient } = require('./host/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { makeTempWorkspace, sdkWorkspace } = require('./host/temp-workspace.js');
-const { parseArgs, validateFlags, readAliasedFlag, readJsonArg, emitResult, readProvisionedLanguages, dataverseRequest } = require('./lib/dataverse-auth.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { parseArgs, validateFlags, readAliasedFlag, readJsonArg, emitResult, readProvisionedLanguages, dataverseRequest } = require('./host/dataverse-auth.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 
 // Construct the SDK against the vendored bundle + an az-token HttpClient. Two clients:
 //   sdk          — carries solutionUniqueName (metadata + record writes auto-join the

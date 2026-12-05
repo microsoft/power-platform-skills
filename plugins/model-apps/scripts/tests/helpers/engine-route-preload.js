@@ -45,7 +45,7 @@ const PLAN_HOST = path.join(__dirname, '..', '..', 'host', 'build-plan-host.js')
 // to the real one with its arguments and its answer unchanged, so a run that constructs one is seen even if it sends nothing through it.
 const seam = { clients: 0 };
 const COUNTED = [
-  { file: path.join(__dirname, '..', '..', 'lib', 'sdk-http-client.js'), name: 'createAzHttpClient', count: 'clients' },
+  { file: path.join(__dirname, '..', '..', 'host', 'sdk-http-client.js'), name: 'createAzHttpClient', count: 'clients' },
 ];
 // The plan host's identity, read off the module cache only: the selection's own `plan` callback loads it, and this never calls it.
 const planHostOf = () => { const m = require.cache[PLAN_HOST]; return m && m.exports ? m.exports.planBuildHost : undefined; };

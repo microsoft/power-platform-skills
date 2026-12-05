@@ -21,7 +21,7 @@ const crypto = require('node:crypto');
 const spec = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const LOG = process.argv[3];
 const SCRIPTS = path.resolve(__dirname, '..', '..');
-const client = require(path.join(SCRIPTS, 'lib', 'sdk-http-client.js'));
+const client = require(path.join(SCRIPTS, 'host', 'sdk-http-client.js'));
 const { fakeWorld } = require('./fake-genpage-server.js');
 const { runFolderNormaliser, runFolderRelative, slashRunPaths, withoutUid } = require('./run-folder.js');
 
@@ -113,7 +113,7 @@ function writeLog() {
 process.on('exit', writeLog);
 
 // ---- the run: each route's own command-line block, as it is when the script is run directly ----------------------------------------
-const { makeWritesBlocking } = require(path.join(SCRIPTS, 'lib', 'output-redaction.js'));
+const { makeWritesBlocking } = require(path.join(SCRIPTS, 'host', 'output-redaction.js'));
 if (spec.route === 'script') {
   const entry = spec.entry === 'upload' ? 'genpage-upload.js' : 'genpage.js';
   const { main } = require(path.join(SCRIPTS, entry));

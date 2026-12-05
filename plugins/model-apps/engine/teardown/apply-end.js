@@ -166,7 +166,7 @@ function workspaceClear({ apply, flags, workspaceDir }, { snapStore, assertTeard
       clearable = checkWorkspaceClearable(workspaceDir);
       cleared = clearable.ok ? { ok: false, reason: 'a build of the app started in the workspace after this teardown made it; it is that build\'s to keep' } : clearable;
     }
-    // The run's last writes: these lines, then the result and the exit, with no turn of the event loop between them — made blocking (lib/output-redaction.js).
+    // The run's last writes: these lines, then the result and the exit, with no turn of the event loop between them — made blocking (host/output-redaction.js).
     makeWritesBlocking(proc.stdout, proc.stderr);
     if (cleared.ok) {
       proc.stderr.write(`\ncleared workspace ${clearable.target}${cleared.leftover ? ` (${cleared.reason})` : ''}\n`);

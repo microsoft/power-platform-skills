@@ -1,5 +1,5 @@
 'use strict';
-// The pure App Spec contract half of scripts/lib/cli-failure.js, which re-exports these names.
+// The pure App Spec contract half of scripts/host/cli-failure.js, which re-exports these names.
 
 // One argument of a command that a message tells the user — or the agent driving the skill — to paste, written so that pasting the command hands the
 // program it runs (`node`) exactly this value, as ONE argument, in the shells the skill's own commands are written for: PowerShell (Windows PowerShell 5.1

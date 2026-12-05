@@ -19,7 +19,7 @@
 // next build's preflight (host/configuration-create-recovery.js preflightConfigurationCreates) refuses to continue past. A
 // later 404 for a dispatched row never authorizes a second POST.
 //
-// Requests go through the build's own authenticated HttpClient (lib/sdk-http-client.js createAzHttpClient), not the SDK's
+// Requests go through the build's own authenticated HttpClient (host/sdk-http-client.js createAzHttpClient), not the SDK's
 // solution-scoped client: that client adds MSCRM.SolutionUniqueName to every write, and a value row or the publication
 // action must never carry it. build-model-app.js makeSdk attaches that client to the build's SDK through
 // host/configuration-create-bridge.js.

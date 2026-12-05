@@ -1,6 +1,6 @@
 'use strict';
 // The Dataverse transport of ONE run, composed from the invocation's ports with no host API: what the command line builds from
-// Node (scripts/host/node-transport.js for the socket, scripts/lib/sdk-http-client.js for the client), built here from
+// Node (scripts/host/node-transport.js for the socket, scripts/host/sdk-http-client.js for the client), built here from
 //   http      the `http` port (engine/ports/http.js), in the 'engine' credential shape and serving the 'dataverse' audience: the
 //             engine signs each send with the token `getToken` gives it. A port in the 'host' shape is refused by name
 //             (SESSION_HOST_SIGNING_UNSUPPORTED): there the host signs, the authorization header is forbidden to the engine, and a
@@ -53,7 +53,7 @@
 //
 // Every token a client sends is noted for the run (`noteToken`), and `redact(text)` takes each one out of a text (token-scrub.js
 // `scrub`: the token and each of its long parts). That is the run's list only, and only those spellings — the command line's
-// process-wide guard (scripts/lib/output-redaction.js) also reads escaped, folded and re-encoded spellings; a host that writes
+// process-wide guard (scripts/host/output-redaction.js) also reads escaped, folded and re-encoded spellings; a host that writes
 // stored text to a medium a person reads must not rely on this list alone.
 //
 // An HTTP date in a Retry-After is read with engine/support/time.js parseHttpDate against the clock. A date it will not vouch for

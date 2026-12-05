@@ -571,7 +571,7 @@ const pageSpec = () => {
 const writePage = (folder, text) => fs.writeFileSync(path.join(folder.appDir, KITCHEN), `import * as React from 'react';\nexport default function KitchenPage() { return <div>${text}</div>; }\n`);
 const lastApplied = (folder) => { const p = path.join(folder.workspaceDir, 'last-applied.json'); return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null; };
 const CHANGED_ONLY = [...RESUME_ARGV, '--changed-only'];
-const httpClient = require('../lib/sdk-http-client.js');
+const httpClient = require('../host/sdk-http-client.js');
 const makeClient = httpClient.createAzHttpClient;
 const { TOKEN } = require('./helpers/reach-cli.js');
 const snapshots = require('../host/apply-snapshot-store.js');

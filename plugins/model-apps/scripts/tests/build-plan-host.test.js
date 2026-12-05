@@ -23,7 +23,7 @@ const nodeTransport = require('../host/node-transport.js');
 const bases = require('../host/build-root-bases.js');
 const binding = require('../host/workspace-binding.js');
 const runTransport = require('../../engine/transport/run-transport.js');
-const auth = require('../lib/dataverse-auth.js');
+const auth = require('../host/dataverse-auth.js');
 const { createEngineEntry } = require('../host/sdk-build.js');
 const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
 

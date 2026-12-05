@@ -4,7 +4,7 @@
 // it loads, over the Node adapters the barrier read through before it moved into the engine — the pin screen's parser and byte
 // reader (host/publication-pin-screen-ports.js) for every address and body, the withhold-all screen's parser
 // (host/withhold-all-batch-ports.js) for each part of a `$batch` under withhold-all; made when the first of the bindings that read
-// through them loads, and the same instances whichever loads first — and makeRequest (lib/dataverse-auth.js, required at each
+// through them loads, and the same instances whichever loads first — and makeRequest (host/dataverse-auth.js, required at each
 // gateRequest() that is handed no transport, as it was). Each barrier they make has its own create-pin and withhold-all screens.
 // What the barrier does, and why, is said there.
 const { makePublicationBarriers, describeWithheld, describeWithheldApp, READER_FAULTS } = require('../../engine/gates/publication-barrier.js');
@@ -15,7 +15,7 @@ const withholdAllPorts = require('./withhold-all-batch-ports.js');
 // read as a body that could not be read where the barrier read it so before its fold: the hold's 409 and a refused permit
 // (engine/gates/publication-barrier.js, "The host's part").
 const { createPublicationBarrier, createWithholdAllBarrier } = makePublicationBarriers(
-  { url: pinScreenPorts.url, batchUrl: withholdAllPorts.url, hostBytes: pinScreenPorts.hostBytes, defaultTransport: () => require('../lib/dataverse-auth.js').makeRequest },
+  { url: pinScreenPorts.url, batchUrl: withholdAllPorts.url, hostBytes: pinScreenPorts.hostBytes, defaultTransport: () => require('./dataverse-auth.js').makeRequest },
   { readerFault: READER_FAULTS.UNREAD },
 );
 

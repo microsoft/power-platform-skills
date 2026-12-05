@@ -427,7 +427,7 @@ test('the regression gate runs the plugin suite through runPluginSuite and fails
   assert.match(source, /results\.push\(\{ name: 'no call to the stand-in az \(by name, through a shell or the process runner\)', ok: plugin\.azCalls\.length === 0 \}\);/);
 });
 
-// A test that drives production code without a fake token reaches lib/dataverse-auth.js readAzToken, which runs
+// A test that drives production code without a fake token reaches host/dataverse-auth.js readAzToken, which runs
 // `az account get-access-token` through the plugin's process runner: a real token on a signed-in machine, a failure on a CI
 // runner, where az is signed out. Every test process finds the guard's stand-in az first on PATH, so that call is answered
 // by the stand-in and recorded whatever the machine — even when the test caught the failure and passed. What the stand-in
@@ -438,7 +438,7 @@ test('runPluginSuite records a call to az by name through the process runner (th
   const parent = path.join(root, 'temp');
   fs.mkdirSync(work);
   fs.mkdirSync(parent);
-  const auth = JSON.stringify(path.join(__dirname, '..', 'lib', 'dataverse-auth.js'));
+  const auth = JSON.stringify(path.join(__dirname, '..', 'host', 'dataverse-auth.js'));
   fs.writeFileSync(path.join(work, 'token.test.js'), [
     "const test = require('node:test');",
     "const assert = require('node:assert');",

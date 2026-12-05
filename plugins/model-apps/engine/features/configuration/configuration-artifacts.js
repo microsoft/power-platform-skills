@@ -160,7 +160,7 @@ function readDeploymentBindings(settings, spec = {}) {
 //   nothing: the client re-sends a request whose first answer was lost (a 503 from a gateway, a dropped
 //   connection), and when that first send committed, the re-send is refused (a 412, a duplicate key)
 //   although the row exists. The record rides on the failure body the SDK keeps as the error's `cause`
-//   (lib/sdk-http-client.js, HTTP_SEND_HISTORY): `{ sends: 2, earlierAmbiguous: true }`. Without the
+//   (host/sdk-http-client.js, HTTP_SEND_HISTORY): `{ sends: 2, earlierAmbiguous: true }`. Without the
 //   record (a client that does not keep one) the 4xx stays unknown. 408 and 429 are not refusals.
 // Everything else is 'unknown': a connection drop, a 5xx from an intermediary, an unconfirmed answer,
 // and ANY failure in a composite write (environment variable definition + value, duplicate rule save +

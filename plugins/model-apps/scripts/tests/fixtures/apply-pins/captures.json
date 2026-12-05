@@ -3,19 +3,19 @@
   "passive": true,
   "table": [
    [
-    "lib/dataverse-auth.js#parseArgs",
+    "host/dataverse-auth.js#parseArgs",
     "import",
     "bare",
     1
    ],
    [
-    "lib/dataverse-auth.js#validateFlags",
+    "host/dataverse-auth.js#validateFlags",
     "import",
     "bare",
     1
    ],
    [
-    "lib/dataverse-auth.js#readJsonArg",
+    "host/dataverse-auth.js#readJsonArg",
     "import",
     "bare",
     1
@@ -27,7 +27,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#readAliasedFlag",
+    "host/dataverse-auth.js#readAliasedFlag",
     "import",
     "bare",
     1
@@ -63,13 +63,13 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#preflightAuth",
+    "host/dataverse-auth.js#preflightAuth",
     "import",
     "bare",
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseRequest",
+    "host/dataverse-auth.js#dataverseRequest",
     "import",
     "bare",
     1
@@ -81,13 +81,13 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#readOrgLanguageCode",
+    "host/dataverse-auth.js#readOrgLanguageCode",
     "import",
     "bare",
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseRequest",
+    "host/dataverse-auth.js#dataverseRequest",
     "import",
     "bare",
     1
@@ -111,7 +111,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseOrigin",
+    "host/dataverse-auth.js#dataverseOrigin",
     "import",
     "bare",
     1
@@ -147,7 +147,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseOrigin",
+    "host/dataverse-auth.js#dataverseOrigin",
     "guard",
     "module",
     1
@@ -165,7 +165,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseOrigin",
+    "host/dataverse-auth.js#dataverseOrigin",
     "guard",
     "module",
     3
@@ -273,7 +273,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#getAuthToken",
+    "host/dataverse-auth.js#getAuthToken",
     "guard",
     "module",
     1
@@ -1035,7 +1035,7 @@
     2
    ],
    [
-    "lib/dataverse-auth.js#emitResult",
+    "host/dataverse-auth.js#emitResult",
     "import",
     "bare",
     1
@@ -1054,19 +1054,19 @@
   "passive": true,
   "table": [
    [
-    "lib/dataverse-auth.js#parseArgs",
+    "host/dataverse-auth.js#parseArgs",
     "import",
     "bare",
     1
    ],
    [
-    "lib/dataverse-auth.js#validateFlags",
+    "host/dataverse-auth.js#validateFlags",
     "import",
     "bare",
     1
    ],
    [
-    "lib/dataverse-auth.js#readJsonArg",
+    "host/dataverse-auth.js#readJsonArg",
     "import",
     "bare",
     1
@@ -1078,7 +1078,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#readAliasedFlag",
+    "host/dataverse-auth.js#readAliasedFlag",
     "import",
     "bare",
     1
@@ -1114,13 +1114,13 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#preflightAuth",
+    "host/dataverse-auth.js#preflightAuth",
     "import",
     "bare",
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseRequest",
+    "host/dataverse-auth.js#dataverseRequest",
     "import",
     "bare",
     1
@@ -1132,13 +1132,13 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#readOrgLanguageCode",
+    "host/dataverse-auth.js#readOrgLanguageCode",
     "import",
     "bare",
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseRequest",
+    "host/dataverse-auth.js#dataverseRequest",
     "import",
     "bare",
     1
@@ -1162,7 +1162,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseOrigin",
+    "host/dataverse-auth.js#dataverseOrigin",
     "import",
     "bare",
     1
@@ -1198,7 +1198,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseOrigin",
+    "host/dataverse-auth.js#dataverseOrigin",
     "guard",
     "module",
     1
@@ -1216,7 +1216,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseOrigin",
+    "host/dataverse-auth.js#dataverseOrigin",
     "guard",
     "module",
     3
@@ -1318,7 +1318,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#getAuthToken",
+    "host/dataverse-auth.js#getAuthToken",
     "guard",
     "module",
     1
@@ -1828,7 +1828,7 @@
     2
    ],
    [
-    "lib/dataverse-auth.js#emitResult",
+    "host/dataverse-auth.js#emitResult",
     "import",
     "bare",
     1
@@ -1847,19 +1847,19 @@
   "passive": true,
   "table": [
    [
-    "lib/dataverse-auth.js#parseArgs",
+    "host/dataverse-auth.js#parseArgs",
     "import",
     "bare",
     1
    ],
    [
-    "lib/dataverse-auth.js#validateFlags",
+    "host/dataverse-auth.js#validateFlags",
     "import",
     "bare",
     1
    ],
    [
-    "lib/dataverse-auth.js#readJsonArg",
+    "host/dataverse-auth.js#readJsonArg",
     "import",
     "bare",
     1
@@ -1871,7 +1871,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#readAliasedFlag",
+    "host/dataverse-auth.js#readAliasedFlag",
     "import",
     "bare",
     1
@@ -1907,13 +1907,13 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#preflightAuth",
+    "host/dataverse-auth.js#preflightAuth",
     "import",
     "bare",
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseRequest",
+    "host/dataverse-auth.js#dataverseRequest",
     "import",
     "bare",
     1
@@ -1925,13 +1925,13 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#readOrgLanguageCode",
+    "host/dataverse-auth.js#readOrgLanguageCode",
     "import",
     "bare",
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseRequest",
+    "host/dataverse-auth.js#dataverseRequest",
     "import",
     "bare",
     1
@@ -1955,7 +1955,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseOrigin",
+    "host/dataverse-auth.js#dataverseOrigin",
     "import",
     "bare",
     1
@@ -1991,7 +1991,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseOrigin",
+    "host/dataverse-auth.js#dataverseOrigin",
     "guard",
     "module",
     1
@@ -2009,7 +2009,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseOrigin",
+    "host/dataverse-auth.js#dataverseOrigin",
     "guard",
     "module",
     3
@@ -2129,7 +2129,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#getAuthToken",
+    "host/dataverse-auth.js#getAuthToken",
     "guard",
     "module",
     1
@@ -2165,7 +2165,7 @@
     2
    ],
    [
-    "lib/dataverse-auth.js#emitResult",
+    "host/dataverse-auth.js#emitResult",
     "import",
     "bare",
     1
@@ -2190,19 +2190,19 @@
   "passive": true,
   "table": [
    [
-    "lib/dataverse-auth.js#parseArgs",
+    "host/dataverse-auth.js#parseArgs",
     "import",
     "bare",
     1
    ],
    [
-    "lib/dataverse-auth.js#validateFlags",
+    "host/dataverse-auth.js#validateFlags",
     "import",
     "bare",
     1
    ],
    [
-    "lib/dataverse-auth.js#readJsonArg",
+    "host/dataverse-auth.js#readJsonArg",
     "import",
     "bare",
     1
@@ -2214,7 +2214,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#readAliasedFlag",
+    "host/dataverse-auth.js#readAliasedFlag",
     "import",
     "bare",
     1
@@ -2250,13 +2250,13 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#preflightAuth",
+    "host/dataverse-auth.js#preflightAuth",
     "import",
     "bare",
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseRequest",
+    "host/dataverse-auth.js#dataverseRequest",
     "import",
     "bare",
     1
@@ -2268,13 +2268,13 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#readOrgLanguageCode",
+    "host/dataverse-auth.js#readOrgLanguageCode",
     "import",
     "bare",
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseRequest",
+    "host/dataverse-auth.js#dataverseRequest",
     "import",
     "bare",
     1
@@ -2298,7 +2298,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseOrigin",
+    "host/dataverse-auth.js#dataverseOrigin",
     "import",
     "bare",
     1
@@ -2334,7 +2334,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseOrigin",
+    "host/dataverse-auth.js#dataverseOrigin",
     "guard",
     "module",
     1
@@ -2352,7 +2352,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseOrigin",
+    "host/dataverse-auth.js#dataverseOrigin",
     "guard",
     "module",
     3
@@ -2460,7 +2460,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#getAuthToken",
+    "host/dataverse-auth.js#getAuthToken",
     "guard",
     "module",
     1
@@ -2832,7 +2832,7 @@
     2
    ],
    [
-    "lib/dataverse-auth.js#emitResult",
+    "host/dataverse-auth.js#emitResult",
     "import",
     "bare",
     1
@@ -2851,19 +2851,19 @@
   "passive": true,
   "table": [
    [
-    "lib/dataverse-auth.js#parseArgs",
+    "host/dataverse-auth.js#parseArgs",
     "import",
     "bare",
     1
    ],
    [
-    "lib/dataverse-auth.js#validateFlags",
+    "host/dataverse-auth.js#validateFlags",
     "import",
     "bare",
     1
    ],
    [
-    "lib/dataverse-auth.js#readJsonArg",
+    "host/dataverse-auth.js#readJsonArg",
     "import",
     "bare",
     1
@@ -2875,7 +2875,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#readAliasedFlag",
+    "host/dataverse-auth.js#readAliasedFlag",
     "import",
     "bare",
     1
@@ -2911,13 +2911,13 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#preflightAuth",
+    "host/dataverse-auth.js#preflightAuth",
     "import",
     "bare",
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseRequest",
+    "host/dataverse-auth.js#dataverseRequest",
     "import",
     "bare",
     1
@@ -2929,13 +2929,13 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#readOrgLanguageCode",
+    "host/dataverse-auth.js#readOrgLanguageCode",
     "import",
     "bare",
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseRequest",
+    "host/dataverse-auth.js#dataverseRequest",
     "import",
     "bare",
     1
@@ -2959,7 +2959,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseOrigin",
+    "host/dataverse-auth.js#dataverseOrigin",
     "import",
     "bare",
     1
@@ -2995,7 +2995,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseOrigin",
+    "host/dataverse-auth.js#dataverseOrigin",
     "guard",
     "module",
     1
@@ -3013,7 +3013,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseOrigin",
+    "host/dataverse-auth.js#dataverseOrigin",
     "guard",
     "module",
     3
@@ -3121,7 +3121,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#getAuthToken",
+    "host/dataverse-auth.js#getAuthToken",
     "guard",
     "module",
     1
@@ -3283,7 +3283,7 @@
     2
    ],
    [
-    "lib/dataverse-auth.js#emitResult",
+    "host/dataverse-auth.js#emitResult",
     "import",
     "bare",
     1
@@ -3302,19 +3302,19 @@
   "passive": true,
   "table": [
    [
-    "lib/dataverse-auth.js#parseArgs",
+    "host/dataverse-auth.js#parseArgs",
     "import",
     "bare",
     1
    ],
    [
-    "lib/dataverse-auth.js#validateFlags",
+    "host/dataverse-auth.js#validateFlags",
     "import",
     "bare",
     1
    ],
    [
-    "lib/dataverse-auth.js#readJsonArg",
+    "host/dataverse-auth.js#readJsonArg",
     "import",
     "bare",
     1
@@ -3326,7 +3326,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#readAliasedFlag",
+    "host/dataverse-auth.js#readAliasedFlag",
     "import",
     "bare",
     1
@@ -3362,13 +3362,13 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#preflightAuth",
+    "host/dataverse-auth.js#preflightAuth",
     "import",
     "bare",
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseRequest",
+    "host/dataverse-auth.js#dataverseRequest",
     "import",
     "bare",
     1
@@ -3380,13 +3380,13 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#readOrgLanguageCode",
+    "host/dataverse-auth.js#readOrgLanguageCode",
     "import",
     "bare",
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseRequest",
+    "host/dataverse-auth.js#dataverseRequest",
     "import",
     "bare",
     1
@@ -3410,7 +3410,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseOrigin",
+    "host/dataverse-auth.js#dataverseOrigin",
     "import",
     "bare",
     1
@@ -3446,7 +3446,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseOrigin",
+    "host/dataverse-auth.js#dataverseOrigin",
     "guard",
     "module",
     1
@@ -3464,7 +3464,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseOrigin",
+    "host/dataverse-auth.js#dataverseOrigin",
     "guard",
     "module",
     3
@@ -3572,7 +3572,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#getAuthToken",
+    "host/dataverse-auth.js#getAuthToken",
     "guard",
     "module",
     1
@@ -3884,7 +3884,7 @@
     2
    ],
    [
-    "lib/dataverse-auth.js#emitResult",
+    "host/dataverse-auth.js#emitResult",
     "import",
     "bare",
     1
@@ -3903,19 +3903,19 @@
   "passive": true,
   "table": [
    [
-    "lib/dataverse-auth.js#parseArgs",
+    "host/dataverse-auth.js#parseArgs",
     "import",
     "bare",
     1
    ],
    [
-    "lib/dataverse-auth.js#validateFlags",
+    "host/dataverse-auth.js#validateFlags",
     "import",
     "bare",
     1
    ],
    [
-    "lib/dataverse-auth.js#readJsonArg",
+    "host/dataverse-auth.js#readJsonArg",
     "import",
     "bare",
     1
@@ -3927,7 +3927,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#readAliasedFlag",
+    "host/dataverse-auth.js#readAliasedFlag",
     "import",
     "bare",
     1
@@ -3963,13 +3963,13 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#preflightAuth",
+    "host/dataverse-auth.js#preflightAuth",
     "import",
     "bare",
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseRequest",
+    "host/dataverse-auth.js#dataverseRequest",
     "import",
     "bare",
     1
@@ -3981,13 +3981,13 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#readOrgLanguageCode",
+    "host/dataverse-auth.js#readOrgLanguageCode",
     "import",
     "bare",
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseRequest",
+    "host/dataverse-auth.js#dataverseRequest",
     "import",
     "bare",
     1
@@ -4011,7 +4011,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseOrigin",
+    "host/dataverse-auth.js#dataverseOrigin",
     "import",
     "bare",
     1
@@ -4047,7 +4047,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseOrigin",
+    "host/dataverse-auth.js#dataverseOrigin",
     "guard",
     "module",
     1
@@ -4065,7 +4065,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#dataverseOrigin",
+    "host/dataverse-auth.js#dataverseOrigin",
     "guard",
     "module",
     4
@@ -4167,7 +4167,7 @@
     1
    ],
    [
-    "lib/dataverse-auth.js#getAuthToken",
+    "host/dataverse-auth.js#getAuthToken",
     "guard",
     "module",
     1
@@ -4587,7 +4587,7 @@
     2
    ],
    [
-    "lib/dataverse-auth.js#emitResult",
+    "host/dataverse-auth.js#emitResult",
     "import",
     "bare",
     1

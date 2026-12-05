@@ -19,7 +19,7 @@
 // reports, because reporting ends the process.
 const fs = require('node:fs');
 const path = require('node:path');
-const client = require(path.resolve(__dirname, '..', '..', 'lib', 'sdk-http-client.js'));
+const client = require(path.resolve(__dirname, '..', '..', 'host', 'sdk-http-client.js'));
 const { FakeGenPageServer, ACCOUNT_TABLE, appTransport } = require('./fake-genpage-server.js');
 
 const made = [];

@@ -23,7 +23,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const S = require('./helpers/request-scope-scenarios.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { withConfigurationWriteView, configurationSendOnce } = require('../host/configuration-transport.js');
 const { withWorkflowEffectView, createWorkflowEffectGate } = require('../host/workflow-effect-context.js');
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
@@ -39,7 +39,7 @@ const V2 = require('../vendor/cds-maker-sdk.v2.core.cjs');
 const { ROW_A, ROW_B, deferred } = S;
 const sha256Of = (body) => crypto.createHash('sha256').update(canonicalJson(body), 'utf8').digest('hex');
 const json = (value) => ({ statusCode: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify(value) });
-// A SQL deadlock victim as Dataverse answers it (lib/sdk-http-client.js quotes the live capture), and the number of times the
+// A SQL deadlock victim as Dataverse answers it (host/sdk-http-client.js quotes the live capture), and the number of times the
 // client sends a read that keeps losing one before it hands the 500 to the SDK (sdk-resend-layers.test.js pins that count).
 const DEADLOCK = {
   statusCode: 500,

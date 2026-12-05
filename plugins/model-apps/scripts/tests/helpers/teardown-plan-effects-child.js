@@ -43,7 +43,7 @@ const path = require('node:path');
 const { hostAnswering, ORG } = require('./app-read-replay.js');
 const { runPlanInNode } = require('./teardown-plan-replay.js');
 const { createNodeRecords } = require('../../host/node/records.js');
-const { makeWritesBlocking } = require('../../lib/output-redaction.js');
+const { makeWritesBlocking } = require('../../host/output-redaction.js');
 
 const input = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const { scenario } = input;
@@ -58,7 +58,7 @@ const THROTTLED = JSON.stringify({ error: { code: '0x80072322', message: 'Number
 // The report, written as the process exits: whatever was sent or called until then is in it. A run whose answer never settled
 // leaves the event loop empty and exits 0: say so, rather than print nothing. A pipe's writes are queued on macOS, and nothing runs
 // a queued write after 'exit', so a report longer than the pipe takes at once was cut (at 8192 bytes); the write is made blocking
-// first, as the command line's own last writes are (lib/output-redaction.js makeWritesBlocking).
+// first, as the command line's own last writes are (host/output-redaction.js makeWritesBlocking).
 let report = null;
 process.on('exit', () => {
   const out = report ? report() : { crashed: 'the answer never settled' };

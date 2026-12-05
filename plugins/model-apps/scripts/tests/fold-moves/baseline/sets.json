@@ -133,6 +133,11 @@
     "scripts/host/dashboard-recovery-workspace.js": [
       "fs"
     ],
+    "scripts/host/dataverse-auth.js": [
+      "fs",
+      "http",
+      "https"
+    ],
     "scripts/host/declared-form-io.js": [
       "path"
     ],
@@ -279,6 +284,9 @@
       "fs",
       "path"
     ],
+    "scripts/host/output-redaction.js": [
+      "util"
+    ],
     "scripts/host/page-file-targets.js": [
       "fs",
       "path"
@@ -304,6 +312,11 @@
     "scripts/host/process-owner.js": [
       "fs",
       "os"
+    ],
+    "scripts/host/process-runner.js": [
+      "child_process",
+      "fs",
+      "path"
     ],
     "scripts/host/safe-fs.js": [
       "crypto",
@@ -359,19 +372,6 @@
     ],
     "scripts/launch-playwright-mcp.js": [
       "os",
-      "path"
-    ],
-    "scripts/lib/dataverse-auth.js": [
-      "fs",
-      "http",
-      "https"
-    ],
-    "scripts/lib/output-redaction.js": [
-      "util"
-    ],
-    "scripts/lib/process-runner.js": [
-      "child_process",
-      "fs",
       "path"
     ],
     "scripts/lib/telemetry/lib/agent-info.js": [
@@ -926,6 +926,12 @@
       "fs",
       "os"
     ],
+    "scripts/host/dataverse-auth.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
+    ],
     "scripts/host/declared-bpf-io.js": [
       "fs",
       "os"
@@ -1271,6 +1277,11 @@
       "http",
       "https"
     ],
+    "scripts/host/prepare-genpage.js": [
+      "fs",
+      "vm",
+      "zlib"
+    ],
     "scripts/host/private-folder.js": [
       "child_process",
       "fs"
@@ -1278,6 +1289,10 @@
     "scripts/host/process-owner.js": [
       "fs",
       "os"
+    ],
+    "scripts/host/process-runner.js": [
+      "child_process",
+      "fs"
     ],
     "scripts/host/publication-barrier.js": [
       "child_process",
@@ -1330,6 +1345,12 @@
       "os",
       "vm",
       "zlib"
+    ],
+    "scripts/host/sdk-http-client.js": [
+      "child_process",
+      "fs",
+      "http",
+      "https"
     ],
     "scripts/host/sdk-teardown.js": [
       "child_process",
@@ -1456,29 +1477,8 @@
       "fs",
       "os"
     ],
-    "scripts/lib/dataverse-auth.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
-    ],
     "scripts/lib/feature-flags.js": [
       "fs"
-    ],
-    "scripts/lib/prepare-genpage.js": [
-      "fs",
-      "vm",
-      "zlib"
-    ],
-    "scripts/lib/process-runner.js": [
-      "child_process",
-      "fs"
-    ],
-    "scripts/lib/sdk-http-client.js": [
-      "child_process",
-      "fs",
-      "http",
-      "https"
     ],
     "scripts/lib/telemetry/lib/agent-info.js": [
       "child_process",
@@ -1731,23 +1731,6 @@
     "scripts/host/managed-create-transport.js -> scripts/host/managed-create-batch.js"
   ],
   "ambient": {
-    "scripts/lib/cli-failure.js": [
-      "process.true"
-    ],
-    "scripts/lib/dataverse-auth.js": [
-      "node:fs",
-      "process.true"
-    ],
-    "scripts/lib/interaction-mode.js": [
-      "process.true"
-    ],
-    "scripts/lib/output-redaction.js": [
-      "process.true"
-    ],
-    "scripts/lib/process-runner.js": [
-      "node:fs",
-      "process.true"
-    ],
     "scripts/lib/telemetry/lib/agent-info.js": [
       "node:fs",
       "process.true"

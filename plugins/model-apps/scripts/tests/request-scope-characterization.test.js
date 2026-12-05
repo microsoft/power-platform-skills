@@ -1,5 +1,5 @@
 'use strict'; // @test area=engine-core layer=unit kind=transition
-// The request scopes of the scenarios through the real HTTP client (lib/sdk-http-client.js), as the library's own views
+// The request scopes of the scenarios through the real HTTP client (host/sdk-http-client.js), as the library's own views
 // carry them: withConfigurationWriteView and withWorkflowEffectView hand the operation a view of the shared client whose
 // requests carry the run's facet. These scenarios once characterized the ambient (AsyncLocalStorage) scopes; the gates no
 // longer keep one, and every trail the ambient scope gave is the view's too (engine/tests/request-scope-explicit.test.js

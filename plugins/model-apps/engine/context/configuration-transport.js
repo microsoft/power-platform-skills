@@ -6,7 +6,7 @@
 // Why a scope and not a URL filter: the maker SDK writes these kinds through more than one path. A Custom API with
 // its parameters, or a duplicate rule with its conditions, can go out as one `POST /$batch` (postRaw), a definition
 // change as a PATCH, a cleared value as a DELETE, and the solution membership as an action POST. The HTTP client
-// (lib/sdk-http-client.js) sends a request again on a transport failure, a transient status (429, 5xx) or a token
+// (host/sdk-http-client.js) sends a request again on a transport failure, a transient status (429, 5xx) or a token
 // refresh. For a create, a second send can make a second row; for a PATCH or a DELETE it can answer for the second
 // send and hide that the first one's outcome was never seen. Only the code that starts the write knows the request
 // belongs to this feature, so it opens the scope (`withConfigurationWrite`) around exactly that SDK call, and the

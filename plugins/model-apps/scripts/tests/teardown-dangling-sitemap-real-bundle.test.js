@@ -278,7 +278,7 @@ test('a dangling link, and the app cannot be read back after its delete: the ste
   await strand(env, app);
   const unreadable = env.add('GET', (w) => w === PUBLISHED_APP(app.id), refusedWith(503, '0x80040216', 'Service Unavailable'));
   const first = ran(await env.harness.measure(() => env.harness.teardown(spec())), 'the teardown');
-  // The client sends a read that answers 503 again before it gives up (lib/sdk-http-client.js), so the fault is met more than once.
+  // The client sends a read that answers 503 again before it gives up (host/sdk-http-client.js), so the fault is met more than once.
   assert.ok(unreadable.hits >= 1, 'the app was read back');
   assert.equal(first.value.result.ok, false);
   assert.equal(env.org.rowsOf('appmodules').has(app.id), false, 'the delete ran');

@@ -16,8 +16,8 @@ const { createHttpClient } = require('../../engine/transport/http-client.js');
 const { createWorkflowEffectKit } = require('../../engine/context/workflow-effect-gate.js');
 const { canonicalJson } = require('../../engine/contract/canonical.js');
 const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
-const { dataverseOrigin } = require('../lib/dataverse-origin.js');
-const { createDeferredWorkflowGate } = require('../lib/deferred-workflow-gate.js');
+const { dataverseOrigin } = require('../host/dataverse-origin.js');
+const { createDeferredWorkflowGate } = require('../host/deferred-workflow-gate.js');
 const { runWithWorkflowEffect } = require('../host/workflow-effect-context.js');
 const S = require('./helpers/request-scope-scenarios.js');
 
@@ -232,4 +232,11 @@ test('the latch and the bind are one-shot even when re-entered: a latch from ins
   assert.equal(m.made.length, 1, 'one gate was made');
   assert.equal(m.made[0], first.store, 'over the first store');
   assert.equal(build.latch.state(), 'bound');
+});
+
+test('the engine factory refuses a null or missing host with its own message, not a destructuring error', () => {
+  const { createDeferredWorkflowGate: engineFactory } = require('../../engine/gates/deferred-workflow-gate.js');
+  for (const host of [null, undefined, {}]) {
+    assert.throws(() => engineFactory(host), { name: 'TypeError', message: 'createDeferredWorkflowGate: makeGate({ store }) is required' });
+  }
 });

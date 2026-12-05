@@ -304,7 +304,7 @@ apart deliberately.
   exposed a transport hazard, found live: activating a flow on a table created seconds earlier ran
   past the old 60 s wait, the activation committed anyway, and the transport's re-send was refused as
   a version conflict, failing the build. Writes now wait up to 5 minutes and a conditional write that
-  gets no answer is never re-sent (`scripts/lib/sdk-http-client.js`); a fresh build of that app then
+  gets no answer is never re-sent (`scripts/host/sdk-http-client.js`); a fresh build of that app then
   passed live.
 - **The derived unique name is a TABLE name, and it is guarded on both sides.** Dataverse stores the
   flow as `new_<name lower-cased, non-alphanumerics stripped>` — the derivation ignores the table

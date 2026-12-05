@@ -5,7 +5,7 @@
 //   hostBytes    a Buffer is Node's byte body (Buffer.isBuffer), and a copy the engine made of one goes on as a Buffer
 //   url          Node's WHATWG URL, for the path of an address
 //   sdkErrors    the bundle's SdkError, loaded from host/maker-sdk.js when the first refusal is made, not when this loads
-//   addressText  a URL is its `href` and anything else String() of it, the text Node's transport (lib/sdk-http-client.js) sends
+//   addressText  a URL is its `href` and anything else String() of it, the text Node's transport (host/sdk-http-client.js) sends
 //   uuid         node:crypto's randomUUID, taken from the module when each boundary is made and called with no receiver
 const { hostBytesPort } = require('./node/ports/hostBytes.js');
 const { urlPort } = require('./node/ports/url.js');

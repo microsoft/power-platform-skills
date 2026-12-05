@@ -363,12 +363,12 @@ test('the function finder reads every exported function of the real dataverse-au
     const found = topLevelFunctions(fs.readFileSync(full, 'utf8').replace(/\r\n/g, '\n'));
     // Every export the module writes as a function declaration. Keeping only what the finder found would drop exactly the ones it missed
     // — an `async function`, say — and a helper the finder misses is never required of pcf's copy.
-    // The origin helpers are re-exported from lib/dataverse-origin.js rather than declared here, so there is nothing in this file for the
+    // The origin helpers are re-exported from host/dataverse-origin.js rather than declared here, so there is nothing in this file for the
     // finder to read. They are left out by identity (not by name) so a helper redeclared here later is compared again, and only while
     // that module stays a verbatim copy — which is what checks those functions byte for byte instead.
     assert.ok(
-      COPY_SETS[0].verbatim.some((pair) => pair.source === 'plugins/model-apps/scripts/lib/dataverse-origin.js'),
-      'lib/dataverse-origin.js is no longer copied verbatim, so its re-exports need their own comparison',
+      COPY_SETS[0].verbatim.some((pair) => pair.source === 'plugins/model-apps/scripts/host/dataverse-origin.js'),
+      'host/dataverse-origin.js is no longer copied verbatim, so its re-exports need their own comparison',
     );
     const reExported = new Set(Object.values(require(path.join(path.dirname(full), 'dataverse-origin.js'))));
     const declared = Object.entries(require(full))

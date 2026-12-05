@@ -1,37 +1,12 @@
 {
   "description": "Leaf aliases left at the old scripts/lib path of a module that moved into the engine, and the named wrappers; 1 = present. uses: '<old path> <- <importer> :: <member>' for every first-party importer that is not a test (this plugin, PCF, and their evaluation code); '*' means the importer uses the whole object. Every list may only shrink; an alias or wrapper with no use left is deleted unless keep names it with the reason.",
   "lower": "node scripts/tests/helpers/architecture.js --lower",
-  "wrappers": {
-    "scripts/lib/sdk-http-client.js": "Node host wrapper of engine/transport/http-client.js: it makes the client with the socket, Azure CLI token and redaction note of lib/dataverse-auth.js and lib/output-redaction.js, Node's URL parser, clock, randomness, timers and Date.parse, and returns Buffers, so every request and answer is as before."
-  },
+  "wrappers": {},
   "keep": {},
   "groups": {
     "aliases": {},
-    "wrappers": {
-      "scripts/lib/sdk-http-client.js -> engine/transport/http-client.js": 1
-    },
+    "wrappers": {},
     "impure": {},
-    "uses": {
-      "scripts/lib/sdk-http-client.js <- scripts/ai-preflight.js :: createAzHttpClient": 1,
-      "scripts/lib/sdk-http-client.js <- scripts/configuration-recovery.js :: createAzHttpClient": 1,
-      "scripts/lib/sdk-http-client.js <- scripts/create-connection-reference.js :: createAzHttpClient": 1,
-      "scripts/lib/sdk-http-client.js <- scripts/data-fix.js :: createAzHttpClient": 1,
-      "scripts/lib/sdk-http-client.js <- scripts/host/genpage-sdk.js :: RETRY_AFTER_CAP_MS": 1,
-      "scripts/lib/sdk-http-client.js <- scripts/host/genpage-sdk.js :: batchRetryAfterMs": 1,
-      "scripts/lib/sdk-http-client.js <- scripts/host/genpage-sdk.js :: completeBatchStatus": 1,
-      "scripts/lib/sdk-http-client.js <- scripts/host/genpage-sdk.js :: createAzHttpClient": 1,
-      "scripts/lib/sdk-http-client.js <- scripts/host/genpage-sdk.js :: isBatchThrottled": 1,
-      "scripts/lib/sdk-http-client.js <- scripts/host/genpage-sdk.js :: retryAfterMs": 1,
-      "scripts/lib/sdk-http-client.js <- scripts/host/genpage-sdk.js :: throttleBackoffMs": 1,
-      "scripts/lib/sdk-http-client.js <- scripts/host/sdk-first.js :: createAzHttpClient": 1,
-      "scripts/lib/sdk-http-client.js <- scripts/host/solution-settings-node.js :: createAzHttpClient": 1,
-      "scripts/lib/sdk-http-client.js <- scripts/host/throwaway-sdk.js :: createAzHttpClient": 1,
-      "scripts/lib/sdk-http-client.js <- scripts/list-command-states.js :: createAzHttpClient": 1,
-      "scripts/lib/sdk-http-client.js <- scripts/plan-app-promotion.js :: createAzHttpClient": 1,
-      "scripts/lib/sdk-http-client.js <- scripts/provision-entities.js :: createAzHttpClient": 1,
-      "scripts/lib/sdk-http-client.js <- scripts/provision-solution.js :: createAzHttpClient": 1,
-      "scripts/lib/sdk-http-client.js <- scripts/solutions.js :: createAzHttpClient": 1,
-      "scripts/lib/sdk-http-client.js <- scripts/verify-model-app.js :: createAzHttpClient": 1
-    }
+    "uses": {}
   }
 }

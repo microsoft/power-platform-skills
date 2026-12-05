@@ -417,7 +417,7 @@ async function readTranslationLabels({ codec, utf8 }, client, solutionUniqueName
 }
 
 /**
- * Whether a request is the ExportTranslation of a solution — `sendOnce` for the plugin's HTTP client (lib/sdk-http-client.js), which otherwise sends a request again on a
+ * Whether a request is the ExportTranslation of a solution — `sendOnce` for the plugin's HTTP client (host/sdk-http-client.js), which otherwise sends a request again on a
  * throttled or unavailable answer and on a timeout. That is right for most requests and wrong for this one: it is a long action (the export of a large solution outlives the
  * client's five-minute wait, and a re-send then starts a SECOND export of the same solution beside the first, which is still running), and the answer to a failure is
  * `--verify` leaving the captions unverified, which costs nothing to repeat by running it again.

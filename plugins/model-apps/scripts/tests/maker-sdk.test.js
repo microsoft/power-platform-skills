@@ -89,7 +89,7 @@ test('a powerAppsServiceClient the caller names wins, as an explicit compiler do
   assert.strictEqual(create({ powerAppsServiceClient: own, connectivity: true }).powerAppsServiceClient, own);
 });
 
-// --- the workspace storage: every file the SDK writes is written without the access tokens the process obtained (lib/output-redaction.js) ----------------------
+// --- the workspace storage: every file the SDK writes is written without the access tokens the process obtained (host/output-redaction.js) ----------------------
 
 test('the workspaceStorage a caller names is handed to the SDK guarded — it is the storage in everything but the text it is asked to write — and a caller that names none is given none', async () => {
   const { withVendoredCompiler } = require('../host/maker-sdk.js');

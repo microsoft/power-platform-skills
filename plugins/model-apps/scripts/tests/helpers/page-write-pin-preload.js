@@ -41,7 +41,7 @@ const headersOf = (headers) => Object.fromEntries(Object.entries(headers || {}).
   .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 const entry = (via, req) => ({ via, method: String(req.method || 'GET').toUpperCase(), url: String(req.url), headers: headersOf(req.headers), body: text(req.body) });
 
-const client = require(path.join(LIB, 'sdk-http-client.js'));
+const client = require(path.join(LIB, '..', 'host', 'sdk-http-client.js'));
 const realCreate = client.createAzHttpClient;
 client.createAzHttpClient = (origin, deps = {}) => {
   if (!deps || typeof deps.request !== 'function') return realCreate(origin, deps);
@@ -84,7 +84,7 @@ client.createAzHttpClient = (...args) => {
   });
 };
 
-const auth = require(path.join(LIB, 'dataverse-auth.js'));
+const auth = require(path.join(LIB, '..', 'host', 'dataverse-auth.js'));
 const realMake = auth.makeRequest;
 auth.makeRequest = (req) => {
   const above = layer.getStore();

@@ -5,7 +5,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { scopedClient, scopeOf } = require('../../engine/context/request-scope.js');
 
 const ORG = 'https://contoso.crm.dynamics.com';

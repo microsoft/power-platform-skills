@@ -14,7 +14,7 @@ const {
   envTruthy,
   resolveInteractionMode,
   NONINTERACTIVE_ENV,
-} = require('../lib/interaction-mode.js');
+} = require('../host/interaction-mode.js');
 
 const CLI = path.join(__dirname, '..', 'resolve-interaction-mode.js');
 

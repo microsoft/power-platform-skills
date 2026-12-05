@@ -4,11 +4,11 @@
 // environments (GET only) and says whether the package could be promoted: ready, refused (with every refusal) or unknown.
 // There is no apply here and no fallback to a plain solution import; engine/read/promotion-plan.js explains why.
 
-const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
+const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./host/dataverse-auth.js');
 const { withThrowawaySdk } = require('./host/throwaway-sdk.js');
-const { createAzHttpClient } = require('./lib/sdk-http-client.js');
+const { createAzHttpClient } = require('./host/sdk-http-client.js');
 const { nodeTransport } = require('./host/node-transport.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 const { findingOf } = require('../engine/support/readonly-operations.js');
 const { runReadOperation } = require('./host/read-operation.js');
 const { createNodeStateFiles } = require('./host/node/state-files.js');

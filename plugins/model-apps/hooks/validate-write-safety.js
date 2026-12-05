@@ -47,7 +47,7 @@ if (process.env.MODEL_APPS_DISABLE_HOOKS === '1' || process.env.MODEL_APPS_DISAB
 }
 
 const { readUtf8Stream } = require('../engine/contract/utf8-stream.js');
-const { makeWritesBlocking } = require('../scripts/lib/output-redaction.js');
+const { makeWritesBlocking } = require('../scripts/host/output-redaction.js');
 
 function debug(msg) {
   if (DEBUG) process.stderr.write(`[write-safety] ${msg}\n`);

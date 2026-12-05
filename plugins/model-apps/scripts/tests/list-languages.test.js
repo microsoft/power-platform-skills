@@ -11,7 +11,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
-const realAuth = require('../lib/dataverse-auth.js');
+const realAuth = require('../host/dataverse-auth.js');
 const { withThrowawaySdk } = require('../host/throwaway-sdk.js');
 
 const SCRIPT = path.resolve(__dirname, '..', 'list-languages.js');
@@ -24,7 +24,7 @@ async function run(argv, answer = { baseLanguage: 1033, provisioned: [1033], ava
   const emitted = [];
   const emitOptions = [];
   const requires = {
-    './lib/dataverse-auth.js': {
+    './host/dataverse-auth.js': {
       ...realAuth,
       emitResult: (ok, payload, options) => {
         emitted.push({ ok, payload });
@@ -340,7 +340,7 @@ test('END TO END: a refused read prints one `ok: false` ASCII line on stdout, th
 });
 
 test('END TO END, with the Azure CLI not on PATH: exit 1 and an `ok: false` line — no languages, and no English default in their place', () => {
-  const { resolveExecutable } = require('../lib/process-runner.js');
+  const { resolveExecutable } = require('../host/process-runner.js');
   const emptyPath = fs.mkdtempSync(path.join(os.tmpdir(), 'no-az-'));
   try {
     const env = { ...process.env };

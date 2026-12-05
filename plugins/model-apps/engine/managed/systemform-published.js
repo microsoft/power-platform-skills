@@ -5,7 +5,7 @@
 // that is already live needs no publish, and a publish of a row whose layers cannot be read is never guessed at.
 //
 // The two reads (Dataverse Web API, through a client whose `get(path)` answers { status, body } and does not throw
-// on a non-2xx status, like lib/sdk-http-client.js):
+// on a non-2xx status, like host/sdk-http-client.js):
 //   saved      GET /systemforms(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formid,name,description,formxml
 //   published  GET /systemforms(<id>)?$select=formid,name,description,formxml
 // RetrieveUnpublished answers the row as last saved. The plain content read is used as the publication-side projection.

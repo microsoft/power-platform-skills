@@ -21,7 +21,7 @@
  * {sdk-surface-contract,hardening2-real-bundle,vendor-sdk-smoke}.test.js) against the new bundle. */
 const path = require('node:path');
 const fs = require('node:fs');
-const { makeWritesBlocking } = require('../lib/output-redaction.js');
+const { makeWritesBlocking } = require('../host/output-redaction.js');
 const { readSdkPackage, stubFilter, rushFolders, checkStubRules } = require('./sdk-package.js');
 
 const argSdk = (() => {
@@ -174,7 +174,7 @@ const esbuild = require('esbuild');
 function sdkProvenance(root) {
   const git = (args) => {
     try {
-      return require('../lib/process-runner.js')
+      return require('../host/process-runner.js')
         .runSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
         .trim();
     } catch {

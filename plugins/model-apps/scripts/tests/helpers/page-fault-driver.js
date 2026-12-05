@@ -15,7 +15,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const client = require(path.resolve(__dirname, '..', '..', 'lib', 'sdk-http-client.js'));
+const client = require(path.resolve(__dirname, '..', '..', 'host', 'sdk-http-client.js'));
 const { fakeWorld } = require('./fake-genpage-server.js');
 const { runFolderNormaliser } = require('./run-folder.js');
 

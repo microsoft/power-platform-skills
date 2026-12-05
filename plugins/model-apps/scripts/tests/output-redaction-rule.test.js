@@ -1,5 +1,5 @@
 'use strict'; // @test area=hosts layer=unit kind=behaviour
-// The pure rule of lib/output-redaction.js (engine/contract/output-redaction.js, token-spellings.js and token-bytes.js) against its Node binding: the rule reads and masks with no
+// The pure rule of host/output-redaction.js (engine/contract/output-redaction.js, token-spellings.js and token-bytes.js) against its Node binding: the rule reads and masks with no
 // Node built-in and no Buffer — it is run here with the global Buffer taken away — and answers what the binding answered before the split:
 // the same spellings, the same text, the same masked bytes. The binding still hands bytes back as a Buffer (or the very bytes when none
 // were masked), which is what every writer it guards has always been given.
@@ -8,7 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const rule = { ...require('../../engine/contract/output-redaction.js'), ...require('../../engine/contract/token-bytes.js') };
-const binding = require('../lib/output-redaction.js');
+const binding = require('../host/output-redaction.js');
 const { TOKEN } = require('./helpers/synthetic-token.js');
 
 // A token as an error page, a JSON body, a query string and a log line may spell it, and its start cut at the end of a write.

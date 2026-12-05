@@ -1,20 +1,20 @@
 'use strict';
 // The one way a test answers the build command's engine route (the product's only build route for an apply). The engine host does not
 // send through the HTTP client or the SDK the command's own requires make: its root's parts send on a socket of their own
-// (host/build-write-parts.js), with the credentials they read from lib/dataverse-auth.js. A double at the SDK or client level is never
+// (host/build-write-parts.js), with the credentials they read from host/dataverse-auth.js. A double at the SDK or client level is never
 // reached there, so a test answers at the socket instead:
 //   - `socket` is an in-memory https agent (helpers/in-memory-https.js) whose server hands every request, as the parts framed it, to the
 //     test's `answer(req)` ({ url, method, headers, body } → { statusCode, headers?, body? }, the shape route-oracle-org.js makeOrg and
 //     its strict org answer);
 //   - `host()` makes the command's module map entry for the engine host: the production host loaded over that socket
 //     (helpers/engine-host-fixture.js engineHostOver), so a command loaded with it reaches the engine host by the product's own selection;
-//   - `install()` answers the credential reads the parts make (lib/dataverse-auth.js getAuthToken, and getPowerAppsTokenAsync when the
+//   - `install()` answers the credential reads the parts make (host/dataverse-auth.js getAuthToken, and getPowerAppsTokenAsync when the
 //     root asks with its abort signal) with a token named for the audience, and refuses every connection on Node's global agent, so a
 //     send that ignored the socket fails without leaving the machine; `restore()` puts all three back. Each install is undone by its own
 //     restore, in any order: an ended install passes every read on to what answered before it.
 const https = require('node:https');
 const http = require('node:http');
-const realAuth = require('../../lib/dataverse-auth.js');
+const realAuth = require('../../host/dataverse-auth.js');
 const { inMemoryHttps } = require('./in-memory-https.js');
 const { engineHostOver } = require('./engine-host-fixture.js');
 const { installDouble } = require('./scoped-double.js');
@@ -47,7 +47,7 @@ function engineAnswer(answer, { trace, makerSdk } = {}) {
     wire.push({ method: req.method, url: req.url, headers: req.headers, body: text });
     const res = await answer({ url: req.url, method: req.method, headers: req.headers, body: text }, text);
     // The socket's own non-answers (helpers/in-memory-https.js) pass as they are. A transport failure written the way the command's
-    // transport answers one (lib/dataverse-auth.js makeRequest: an `error`, no status) is what Node reports on the socket for it:
+    // transport answers one (host/dataverse-auth.js makeRequest: an `error`, no status) is what Node reports on the socket for it:
     //   { error: 'Response aborted before it completed', code: 'ECONNRESET', incompleteResponse: true, statusCode: 201 }
     //     → the status line and a chunk that never ends (the body cut after the headers);
     //   { error: 'Request timed out' } → no answer, the client's idle timer firing;

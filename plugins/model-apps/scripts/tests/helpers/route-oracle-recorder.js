@@ -247,7 +247,7 @@ function fixRun(config, underPlatform = () => false) {
 const BOUNDARY_MODULES = Object.freeze({
   barrier: 'scripts/host/publication-barrier.js',
   contract: 'scripts/host/managed-feature-contract.js',
-  workflowGate: 'scripts/lib/deferred-workflow-gate.js',
+  workflowGate: 'scripts/host/deferred-workflow-gate.js',
   createGate: 'scripts/host/managed-create-transport.js',
 });
 // A value as an event carries it: Sets and Maps as arrays, functions by their kind, depth-limited.
@@ -360,7 +360,7 @@ function installBoundary({ emit, pluginFile, fold, Module, acknowledged = () => 
       return original(wrapped, fn);
     });
     wrapMethod(barrier, 'gateRequest', (original, args) => {
-      const request = args.length ? args[0] : require(pluginFile('scripts/lib/dataverse-auth.js')).makeRequest;
+      const request = args.length ? args[0] : require(pluginFile('scripts/host/dataverse-auth.js')).makeRequest;
       const through = typeof request === 'function' ? function throughGate(req) {
         const c = gateCalls.getStore();
         if (c && !c.told) {
@@ -942,7 +942,7 @@ function installChild(configFile) {
   if (!config.nodeBridge && evidence) installDraftEvidence({ evidence, written: () => written, pluginFile, fold, Module });
   // The engine's managed-create window (engine parity child only). Today's configuration driver runs each managed set through
   // its context's `run` member, which the reach witness scopes (createManagedCreateContext.run); the engine's create drivers run
-  // the same body through the context's sealed checked run instead (lib/managed-checked-run.js checkedRunOf, called by
+  // the same body through the context's sealed checked run instead (host/managed-checked-run.js checkedRunOf, called by
   // host/build-create-drivers.js), which is no member of the context, so no reach opens for it. Each such run is told to the
   // evidence sidecar only (`checked-run`: where in the stream it began and ended, how it settled), and each reach opened in its
   // async context (`reach-in`), so the comparison can hold the window and what it owned to today's — no reach is made for it.
@@ -957,7 +957,7 @@ function installChild(configFile) {
     emit(line);
   } : emit;
   if (checkedRuns) {
-    const sealed = require(pluginFile('scripts/lib/managed-checked-run.js'));
+    const sealed = require(pluginFile('scripts/host/managed-checked-run.js'));
     const checkedRunOf = sealed.checkedRunOf;
     let runs = 0;
     try {
@@ -1512,12 +1512,12 @@ function installMarks(emit, underPlatform) {
   };
 }
 
-// Subprocesses: the plugin starts them through scripts/lib/process-runner.js, whose exports are wrapped before any module
-// destructures them (lib/dataverse-auth.js takes execFileAsync at load). A child_process call that does not come from the
+// Subprocesses: the plugin starts them through scripts/host/process-runner.js, whose exports are wrapped before any module
+// destructures them (host/dataverse-auth.js takes execFileAsync at load). A child_process call that does not come from the
 // runner (or from Node itself) is a raw spawn, recorded by its program name only: its arguments may carry a machine's paths.
 function installSpawns(emit, pluginFile, fold, underPlatform) {
   const childProcess = require('node:child_process');
-  const runnerFile = fold(pluginFile('scripts/lib/process-runner.js'));
+  const runnerFile = fold(pluginFile('scripts/host/process-runner.js'));
   // Only exec and execSync take a command line (`git status`); the other forms take the program itself, whose path may hold a
   // space (`C:\\Program Files\\nodejs\\node.exe`), so it is not split.
   const programOf = (file, via) => path.basename(via === 'exec' || via === 'execSync' ? String(file).trim().split(/\s+/)[0] || '' : String(file)).replace(/\.(cmd|bat|exe)$/i, '');
@@ -1535,7 +1535,7 @@ function installSpawns(emit, pluginFile, fold, underPlatform) {
     };
   }
   let runner;
-  try { runner = require(pluginFile('scripts/lib/process-runner.js')); } catch { return; }
+  try { runner = require(pluginFile('scripts/host/process-runner.js')); } catch { return; }
   for (const name of ['execFileAsync', 'runSync', 'spawnProcess', 'spawnResultSync', 'spawnResultTree']) {
     const real = runner[name];
     if (typeof real !== 'function') continue;

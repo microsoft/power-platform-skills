@@ -4,7 +4,7 @@
 // URL parser (contract-host.js). The contract itself reads no file and keeps nothing between calls.
 const contract = require('../../engine/contract/app-spec.js');
 const { hostAppSpec } = require('../../engine/contract/app-spec-host.js');
-const { parseUrl } = require('../lib/contract-host.js');
+const { parseUrl } = require('./contract-host.js');
 // This plugin's manifest version (plugin-version.js): one fact per process, shared with the Node engine host, so a run reads the
 // manifest once. A later load of this module starts a new fact, as each load kept its own cache before.
 const { adoptPluginVersion } = require('./plugin-version.js');

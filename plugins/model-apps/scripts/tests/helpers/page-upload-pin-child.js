@@ -33,7 +33,7 @@ if (process.argv[2] === '--hold') {
 const spec = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const LOG = process.argv[3];
 const SCRIPTS = path.resolve(__dirname, '..', '..');
-const client = require(path.join(SCRIPTS, 'lib', 'sdk-http-client.js'));
+const client = require(path.join(SCRIPTS, 'host', 'sdk-http-client.js'));
 const { fakeWorld } = require('./fake-genpage-server.js');
 const { runFolderNormaliser, runFolderRelative, slashRunPaths, withoutUid } = require('./run-folder.js');
 
@@ -86,7 +86,7 @@ for (const [name, fn] of Object.entries(world.http)) {
 client.createAzHttpClient = () => recorded;
 
 // The command-line block below is the child's copy of the entry's, so it takes the function before it is instrumented.
-const { makeWritesBlocking: blockWrites } = require(path.join(SCRIPTS, 'lib', 'output-redaction.js'));
+const { makeWritesBlocking: blockWrites } = require(path.join(SCRIPTS, 'host', 'output-redaction.js'));
 
 // ---- the retained Node captures --------------------------------------------------------------------------------------------------
 // A duration, and the turn's hashes over what the run minted (the new page's id, the time), differ from run to run.
@@ -110,7 +110,7 @@ function instrument(rel, names, { record = () => [], callThrough = true } = {}) 
     });
   }
 }
-instrument('lib/dataverse-auth.js', ['parseArgs', 'validateFlags', 'emitResult'], { record: (n, a) => (n === 'emitResult' ? [a[0], sanitize(a[1])] : []) });
+instrument('host/dataverse-auth.js', ['parseArgs', 'validateFlags', 'emitResult'], { record: (n, a) => (n === 'emitResult' ? [a[0], sanitize(a[1])] : []) });
 instrument('host/genpage-sdk.js', ['makeGenpageSdk', 'readTurnRecord']);
 instrument('host/node-transport.js', ['nodeTransport']);
 instrument('host/page-turn-store.js', ['appTurnStore']);
@@ -119,7 +119,7 @@ instrument('host/managed-standalone-fence.js', ['openStandaloneAppWriteFence']);
 instrument('../engine/transport/throttle-budget.js', ['makeThrottleBudget']);
 instrument('../engine/support/left-on-disk.js', ['leftOnDiskWarning']);
 instrument('host/safe-fs.js', ['writeFileSafe']);
-instrument('lib/output-redaction.js', ['makeWritesBlocking']);
+instrument('host/output-redaction.js', ['makeWritesBlocking']);
 instrument('lib/telemetry/skill-completed.js', ['emitSkillCompleted'], { record: (n, a) => [sanitize(a[0])], callThrough: ['emitSkillCompleted'] });
 const base = require(path.join(SCRIPTS, 'host', 'genpage-base.js'));
 instrument('host/genpage-base.js', Object.keys(base).filter((k) => typeof base[k] === 'function').sort());

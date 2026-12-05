@@ -156,8 +156,8 @@
 // The crypto defaults, the throwaway SDK workspace and the transport are destructured here, when the entry is required, as the script
 // always did: an export replaced afterwards is not the one a run uses, and each is called bare (scripts/tests/fixtures/write-scripts-captures.json).
 const { randomBytes, randomUUID } = require('node:crypto');
-const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./lib/dataverse-auth.js');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+const { parseArgs, validateFlags, emitResult, requireDataverseOrigin } = require('./host/dataverse-auth.js');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 const { withThrowawaySdk } = require('./host/throwaway-sdk.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { lazyFunctions } = require('../engine/support/lazy-functions.js');
@@ -342,7 +342,7 @@ async function main() {
     result = failure(err, command === 'create' ? { written: false } : {});
   }
   // The SDK's notes on the push, for a run that finished and for one that failed after it: the failed run is the one that most needs them.
-  // The run's last writes: these lines, then the result and the exit, with no turn of the event loop between them — made blocking (lib/output-redaction.js).
+  // The run's last writes: these lines, then the result and the exit, with no turn of the event loop between them — made blocking (host/output-redaction.js).
   makeWritesBlocking(process.stdout, process.stderr);
   for (const warning of result.warnings || []) process.stderr.write(`⚠ ${warning}\n`);
   emitResult(result.ok, result, { ascii: true });

@@ -107,7 +107,7 @@ function instrumented(faults = {}) {
   restores.push(() => { globalThis.Date = RealDate; });
   // The two guards, replaced before the module loads (it takes them then) and recorded as one call each.
   const safeFs = require(path.join(LIB, '..', 'host', 'safe-fs.js'));
-  const redaction = require(path.join(LIB, 'output-redaction.js'));
+  const redaction = require(path.join(LIB, '..', 'host', 'output-redaction.js'));
   const realSafe = safeFs.assertSafeOutputDir;
   const realRedact = redaction.redactFileData;
   safeFs.assertSafeOutputDir = function guardedDir(dir, options) {

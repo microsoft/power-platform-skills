@@ -8,13 +8,13 @@
 // store. What the hookup is made with is checked before the host's maker is asked: a plain build, a store that was never latched,
 // one the run refused to bind, a run the store is not bound to, or a write root without the managed create kit is refused
 // `protected-store-missing` with nothing made. What it answers is checked before anything uses it: the latched store, this root's
-// gate, the eight members, and a context the managed create context module sealed (lib/managed-checked-run.js), so a look-alike
+// gate, the eight members, and a context the managed create context module sealed (host/managed-checked-run.js), so a look-alike
 // the maker answers is refused rather than trusted.
 //
 // Made over a host (createApplyProtectedHookup); the text below is the module's as it was, kept at its indent inside the factory.
 // What it reads through its host, each taken by createProtectedHookup before it reads its own arguments (portsOnUse), so a host that
 // hands one wrongly is refused typed PORT_MISSING with nothing made:
-//   checkedRunOf(ctx)                     the managed create context's checked-run brand (lib/managed-checked-run.js on Node)
+//   checkedRunOf(ctx)                     the managed create context's checked-run brand (host/managed-checked-run.js on Node)
 //   selectLeasePort(hookup, args, b)      the create drivers' maker of a lease's port (engine/build/apply-create-drivers.js), of the
 //                                         same drivers instance the root's leases use
 

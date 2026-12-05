@@ -337,7 +337,7 @@ function loadVerifyCli({ parseResult, verifyResult = { ok: true, checks: [], mis
         sdkWorkspace: (dirs) => require('../host/temp-workspace.js').sdkWorkspace(dirs, { rmSync: fakeFs.rmSync }),
       };
     }
-    if (id === './lib/dataverse-auth.js') {
+    if (id === './host/dataverse-auth.js') {
       return {
         parseArgs: () => parseResult,
         validateFlags: validateFlagsFromParsed(() => parseResult.flags),
@@ -347,12 +347,12 @@ function loadVerifyCli({ parseResult, verifyResult = { ok: true, checks: [], mis
         },
         emitResult: (ok, payload, options) => events.push({ type: 'emitResult', ok, payload, options }),
         // Pure, so the real one — the CLI uses it to identify the environment's baseline.
-        dataverseOrigin: require('../lib/dataverse-auth.js').dataverseOrigin,
+        dataverseOrigin: require('../host/dataverse-auth.js').dataverseOrigin,
         // Pure as well: the `--language-code` flag, read the way the build reads it.
-        readLanguageCodeFlag: require('../lib/dataverse-auth.js').readLanguageCodeFlag,
+        readLanguageCodeFlag: require('../host/dataverse-auth.js').readLanguageCodeFlag,
       };
     }
-    if (id === './lib/sdk-http-client.js') {
+    if (id === './host/sdk-http-client.js') {
       // One client is made for the run; the page backend must be given that same one (its token is shared), so each is recorded — with what it was made with, which is how a test
       // can tell the one request the run sends only once (the translation export).
       return { createAzHttpClient: (env, deps) => { const client = { env }; events.push({ type: 'createAzHttpClient', client, deps }); return client; } };
@@ -2439,7 +2439,7 @@ test('verify CLI --inspect-components on a spec with no commands inspects nothin
 });
 // --- #845: what the CLI says and exits with for same-named declared views proven only as distinct rows --------------------------------
 // A passing check with a `note` prints it after the line, so `present only` is never read as an attributed row; the verdict is the
-// one the shared result helper exits with (lib/dataverse-auth.js emitResult: 0 when ok, 1 otherwise), run in a child of its own.
+// one the shared result helper exits with (host/dataverse-auth.js emitResult: 0 when ok, 1 otherwise), run in a child of its own.
 const TWIN_ROWS = [
   { savedqueryid: 'aaaaaaaa-0000-4000-8000-000000000001', returnedtypecode: 'new_ticket', name: 'Twin', layoutxml: '<grid><row><cell name="new_name"/></row></grid>' },
   { savedqueryid: 'aaaaaaaa-0000-4000-8000-000000000002', returnedtypecode: 'new_ticket', name: 'Twin', layoutxml: '<grid><row><cell name="new_name"/></row></grid>' },
@@ -2473,7 +2473,7 @@ async function verifyTwins(rows) {
   await harness.main();
   const emitted = harness.events.find((e) => e.type === 'emitResult');
   const child = spawnSync(process.execPath, ['-e', 'require(process.argv[1]).emitResult(JSON.parse(process.argv[2]), JSON.parse(process.argv[3]))',
-    path.join(__dirname, '..', 'lib', 'dataverse-auth.js'), JSON.stringify(emitted.ok), JSON.stringify(emitted.payload)], { encoding: 'utf8' });
+    path.join(__dirname, '..', 'host', 'dataverse-auth.js'), JSON.stringify(emitted.ok), JSON.stringify(emitted.payload)], { encoding: 'utf8' });
   return { emitted, stderr: harness.stderr.join(''), nameReads, exit: child.status };
 }
 
@@ -2544,7 +2544,7 @@ async function verifyViewsCli(specObject, rows) {
   await harness.main();
   const emitted = harness.events.find((e) => e.type === 'emitResult');
   const child = spawnSync(process.execPath, ['-e', 'require(process.argv[1]).emitResult(JSON.parse(process.argv[2]), JSON.parse(process.argv[3]))',
-    path.join(__dirname, '..', 'lib', 'dataverse-auth.js'), JSON.stringify(emitted.ok), JSON.stringify(emitted.payload)], { encoding: 'utf8' });
+    path.join(__dirname, '..', 'host', 'dataverse-auth.js'), JSON.stringify(emitted.ok), JSON.stringify(emitted.payload)], { encoding: 'utf8' });
   return { emitted, stderr: harness.stderr.join(''), reads, exit: child.status };
 }
 const R1 = 'aaaaaaaa-0000-4000-8000-000000000001';

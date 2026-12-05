@@ -47,7 +47,7 @@ function isolatedCapture(t) {
   const root = tempDirFor(t, 'capture-cli-tree-');
   const scriptsDir = path.join(root, 'plugins', 'model-apps', 'scripts');
   writeFiles(root, {
-    'plugins/model-apps/scripts/lib/output-redaction.js': `module.exports = require(${JSON.stringify(path.join(__dirname, '..', 'lib', 'output-redaction.js'))});\n`,
+    'plugins/model-apps/scripts/host/output-redaction.js': `module.exports = require(${JSON.stringify(path.join(__dirname, '..', 'host', 'output-redaction.js'))});\n`,
     'evals/model-apps/genpage/evals.json': fs.readFileSync(path.join(__dirname, '..', '..', '..', '..', 'evals', 'model-apps', 'genpage', 'evals.json')),
   });
   fs.copyFileSync(script, path.join(scriptsDir, 'capture-fixture.js'));

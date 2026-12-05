@@ -14,7 +14,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../../host/sdk-http-client.js');
 const { createMakerSdk } = require('../../host/maker-sdk.js');
 const { createMemoryStorage } = require('../../../engine/support/memory-storage.js');
 const { createConfigOrg } = require('./fake-config-org.js');

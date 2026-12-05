@@ -17,7 +17,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const CAPTURES = require('./fixtures/write-scripts-captures.json');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { createFakeAppsOrg } = require('./helpers/fake-apps-org.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
 

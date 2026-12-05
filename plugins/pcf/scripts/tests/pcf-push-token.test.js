@@ -1,7 +1,7 @@
 'use strict';
 // pcf-push.js writes a receipt, `pcf-receipt.json`, after a push — and what it says about the registration is the service's own words: when the read that confirms the push is refused, the reason is the refusal's text, which a
 // service may fill with the access token it was sent (whole, or by a part, folded onto several lines the way a gateway wraps a long header, or spelled with a JSON escape). The token is kept out of everything the process
-// writes by lib/output-redaction.js: the two streams (once a token is known) and every file a script writes with a service's words in it. The receipt is such a file, and this holds it — in a REAL process, with the real SDK bundle
+// writes by host/output-redaction.js: the two streams (once a token is known) and every file a script writes with a service's words in it. The receipt is such a file, and this holds it — in a REAL process, with the real SDK bundle
 // and the production client — together with the list of every other write of file content in this plugin and why none of them can carry a token.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -116,7 +116,7 @@ test('the receipt is the one file this plugin writes that carries a service\'s w
   // The receipt is cleaned by the one function that cleans what a process writes.
   const push = withoutComments(fs.readFileSync(path.join(SCRIPTS, 'pcf-push.js'), 'utf8'));
   assert.match(push, /redactOutput\(/, 'pcf-push.js cleans the text of its receipt');
-  assert.match(push, /require\('\.\/lib\/output-redaction\.js'\)/);
+  assert.match(push, /require\('\.\/host\/output-redaction\.js'\)/);
   // The others run in processes that obtain no token: none of them calls anything that does.
   const OBTAINS = /\b(?:getAuthToken|getAuthTokenAsync|getPowerAppsToken|dataverseRequest|preflightAuth|createMakerSdk|createAzHttpClient|makePcfSdk|noteToken)\b/;
   for (const label of Object.keys(OTHER)) assert.doesNotMatch(withoutComments(fs.readFileSync(path.join(SCRIPTS, label), 'utf8')), OBTAINS, `${label} obtains no token`);
@@ -124,7 +124,7 @@ test('the receipt is the one file this plugin writes that carries a service\'s w
 
 test('the SDK reads of this plugin open no workspace, so nothing a read returns — the token included — is written to a file', async () => {
   const { makePcfSdk, findCustomControl, listCustomControls } = require('../lib/pcf-dataverse.js');
-  const { noteToken } = require('../lib/output-redaction.js');
+  const { noteToken } = require('../host/output-redaction.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pcf-workspace-token-'));
   try {
     noteToken(TOKEN);

@@ -43,7 +43,7 @@ The `pcf-code-gate.js` / `PCF_PAGES_API` guard check is a conservative static he
 
 - Every CLI starts with `parseArgs(argv)` and `validateFlags(argv, { known, needValue, hints })`. Usage errors print `USAGE`; non-usage failures exit 1 and emit one JSON result object on stdout so callers can parse failures consistently.
 - Scripts are dependency-free CommonJS and run on Node 20 and 22 across the CI matrix.
-- Named external CLIs (`az`, `pac`, `npm`/`npx` shims, `git`, `dotnet`) go through `scripts/lib/process-runner.js`, which resolves them to absolute executables and starts them with `shell:false`; Windows batch shims such as `pac.cmd` run under checked `cmd.exe` arguments inside that runner. Resolved JavaScript entry points (for example `npm-cli.js`, `pcf-scripts`, and Jest) run under the current Node as `process.execPath <file>` with an argv array and `shell:false` via `scripts/lib/node-tool.js`; never use `npm run` or `npx` when the JS entry point is known. PCF's `pac-exec.js` is only a result-shape adapter over the runner.
+- Named external CLIs (`az`, `pac`, `npm`/`npx` shims, `git`, `dotnet`) go through `scripts/host/process-runner.js`, which resolves them to absolute executables and starts them with `shell:false`; Windows batch shims such as `pac.cmd` run under checked `cmd.exe` arguments inside that runner. Resolved JavaScript entry points (for example `npm-cli.js`, `pcf-scripts`, and Jest) run under the current Node as `process.execPath <file>` with an argv array and `shell:false` via `scripts/lib/node-tool.js`; never use `npm run` or `npx` when the JS entry point is known. PCF's `pac-exec.js` is only a result-shape adapter over the runner.
 - Versions come only from `compatibility-matrix.json` and lockfiles under `lock/`; no other PCF toolchain version source is allowed.
 - Dataverse write surfaces use documented APIs. The `customcontrol` table is never written; Learn marks it internal-use only.
 - Dataverse reads go through the vendored SDK: `RetrieveUnpublished` and `RetrieveDependentComponents` are governed `readResource` reads. A raw request is allowed only where the SDK has no member, with a WHY comment naming it (today only the `PublishAllXml` re-send in `pcf-push.js`).
@@ -94,7 +94,7 @@ const flagError = validateFlags(argv, {
 if (flagError) { process.stderr.write(`✗ ${flagError}\n${USAGE}\n`); process.exit(1); }
 ```
 
-`validateFlags` (`scripts/lib/dataverse-auth.js`) rejects unknown flags with a single-edit "did you mean" (via `engine/contract/nearest-name.js`) and rejects a value-bearing flag passed bare or empty. It reads flag names from `argv` rather than the parsed object, because `--__proto__` goes through the inherited setter and never becomes an own property.
+`validateFlags` (`scripts/host/dataverse-auth.js`) rejects unknown flags with a single-edit "did you mean" (via `engine/contract/nearest-name.js`) and rejects a value-bearing flag passed bare or empty. It reads flag names from `argv` rather than the parsed object, because `--__proto__` goes through the inherited setter and never becomes an own property.
 
 Boolean switches are bare only. For example, use `--strict`, `--install`, `--no-clean`, `--allow-dev-bundle` and `--no-verify`; values such as `--strict=false` or `--no-verify=false` are usage errors, not false booleans. Every CLI checks its switches with the one shared `scripts/lib/pcf-cli-flags.js` → `booleanFlagError(flags, names)`, which reports the first valued switch in `names` order; do not hand-write a per-CLI loop.
 

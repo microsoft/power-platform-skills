@@ -32,8 +32,8 @@ const {
   parseArgs,
   validateFlags,
   emitResult,
-} = require('./lib/dataverse-auth');
-const { makeWritesBlocking } = require('./lib/output-redaction.js');
+} = require('./host/dataverse-auth');
+const { makeWritesBlocking } = require('./host/output-redaction.js');
 const { nodeTransport } = require('./host/node-transport.js');
 const { runReadOperation } = require('./host/read-operation.js');
 // The listing is the engine's read operation customApi.list (engine/operations/custom-api-list.js; the rules are

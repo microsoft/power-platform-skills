@@ -2,7 +2,7 @@
 // The fake org's client (helpers/fake-app-build-org.js) with every request passed through the build's publication barrier,
 // as the CLI's transport is (build-model-app.js gates its client with the same barrier it hands the build): a plain publish of
 // a routed or withheld table is screened at the send, exactly as in production. The barrier's transport shape is
-// { method, url, headers, body } answering { statusCode, headers, body } (lib/dataverse-auth.js makeRequest); the fake's is
+// { method, url, headers, body } answering { statusCode, headers, body } (host/dataverse-auth.js makeRequest); the fake's is
 // (url, body, options) answering { status, headers, body } with the body parsed. A request the gate rewrote (a partly withheld
 // publish) carries new text.
 // With `observer` (managed-feature-contract.js createAttemptSendObserver) the attempt send observer sits INSIDE the gate,

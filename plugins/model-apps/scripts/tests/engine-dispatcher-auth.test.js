@@ -74,7 +74,7 @@ test('(a) a batch of five environment reads starts az once per identity and envi
   assert.ok(transport.sent.length >= 5);
   for (const { url, bearer } of transport.sent) assert.strictEqual(bearer, TOKEN[url.startsWith(CONTOSO) ? CONTOSO : FABRIKAM], url);
   // No operation ended the process; the output guard's crash handler IS installed (by the HTTP client's process-wide noteToken), which is
-  // one of the things still standing between this dispatcher and a hosted service (see lib/output-redaction.js guardFatalErrors).
+  // one of the things still standing between this dispatcher and a hosted service (see host/output-redaction.js guardFatalErrors).
   assert.strictEqual(transport.exits, 0);
   assert.strictEqual(transport.crashHandlers, 1);
 

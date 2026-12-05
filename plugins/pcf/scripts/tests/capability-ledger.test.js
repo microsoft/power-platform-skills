@@ -31,13 +31,13 @@ test('the PCF capability ledger lists every capability the plugin has today, and
 test('planted: pcf-inventory stops accepting --workspace', async () => {
   const facts = await factsReady;
   // A copy of pcf-inventory.js whose flag list no longer has workspace, run from a folder of its own with its requires pointed back
-  // at the real lib, so the probe reads the copy's contract exactly as it reads the original's.
+  // at the real lib and host folders, so the probe reads the copy's contract exactly as it reads the original's.
   const dir = path.join(workDir, 'planted-flag');
   fs.mkdirSync(dir, { recursive: true });
   const copy = path.join(dir, 'pcf-inventory.js');
   const source = fs.readFileSync(path.join(SCRIPTS, 'pcf-inventory.js'), 'utf8');
   const planted = source
-    .replace(/require\('\.\/lib\//g, `require(${JSON.stringify(`${path.join(SCRIPTS, 'lib')}${path.sep}`)} + '`)
+    .replace(/require\('\.\/(lib|host)\//g, (m, folder) => `require(${JSON.stringify(`${path.join(SCRIPTS, folder)}${path.sep}`)} + '`)
     .replace("'where-used', 'workspace'];", "'where-used'];");
   assert.notStrictEqual(planted, source, 'pcf-inventory.js still lists its flags ending \'where-used\', \'workspace\'] (update this planted change if not)');
   fs.writeFileSync(copy, planted);

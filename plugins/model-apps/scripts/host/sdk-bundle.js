@@ -13,7 +13,7 @@
 //
 // The compatibility entry is engine code and gets no Node API of its own, so the host's WHATWG URL parser (the same-origin check
 // on a server-supplied next-page link) is passed in here. No timer: the host's HTTP client is the one layer that re-sends a
-// deadlock victim (lib/sdk-http-client.js), so the entry and the SDK below it send each request once.
+// deadlock victim (host/sdk-http-client.js), so the entry and the SDK below it send each request once.
 const nodeAdapters = require('../vendor/cds-maker-sdk.node.cjs');
 const core = require('../vendor/cds-maker-sdk.v2.core.cjs');
 const { createCompatMakerSdkFactory } = require('../../engine/transport/sdk-facade.js');

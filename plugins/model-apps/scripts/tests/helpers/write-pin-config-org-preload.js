@@ -1,6 +1,6 @@
 'use strict';
 // A `node --require` preload for the write-script pins (write-scripts-pinned.test.js): it swaps the az-token HTTP client
-// (lib/sdk-http-client.js) for one over the strict fake configuration org (fake-config-org.js), so a pinned case reaches the
+// (host/sdk-http-client.js) for one over the strict fake configuration org (fake-config-org.js), so a pinned case reaches the
 // requests a script sends after sign-in — the success path, and a refused write — and not only the "no Azure CLI" stop.
 //   WRITE_PIN_ORG = JSON {
 //     solution?: options.solution for createConfigOrg (default ContosoSol 1.0.0.0, prefix contoso),
@@ -9,7 +9,7 @@
 //   }
 // Same shape as fake-connection-reference-preload.js, which refuses only connection references; this one is for any path.
 const path = require('node:path');
-const http = require(path.join(__dirname, '..', '..', 'lib', 'sdk-http-client.js'));
+const http = require(path.join(__dirname, '..', '..', 'host', 'sdk-http-client.js'));
 const { createConfigOrg } = require(path.join(__dirname, 'fake-config-org.js'));
 
 const scenario = JSON.parse(process.env.WRITE_PIN_ORG || '{}');

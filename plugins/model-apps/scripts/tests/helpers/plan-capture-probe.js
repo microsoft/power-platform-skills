@@ -27,7 +27,7 @@ const OBSERVED = Object.freeze({
   'host/node-transport.js': ['nodeTransport'],
   'node:crypto': ['randomUUID'],
   'host/publication-barrier.js': ['createPublicationBarrier'],
-  'lib/dataverse-auth.js': ['readProvisionedLanguages', 'dataverseRequest'],
+  'host/dataverse-auth.js': ['readProvisionedLanguages', 'dataverseRequest'],
 });
 
 function makeProbe(root, scenario) {

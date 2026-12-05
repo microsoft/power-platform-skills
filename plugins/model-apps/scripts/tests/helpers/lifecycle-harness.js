@@ -7,7 +7,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { performance } = require('node:perf_hooks');
-const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
+const { createAzHttpClient } = require('../../host/sdk-http-client.js');
 const { createPublicationBarrier } = require('../../host/publication-barrier.js');
 const { createMakerSdk: createVendoredMakerSdk, createNodeWorkspaceStorage } = require('../../host/maker-sdk.js');
 const { buildModelApp } = require('./build-host-for-test.js');
@@ -15,7 +15,7 @@ const { verifySpec } = require('../../host/verify-spec.js');
 const { readerFor } = require('../../verify-model-app.js');
 const { appUniqueName, protectedConfigurationInPlay } = require('../../host/sdk-build.js');
 const { createDeferredManagedCreateGate, composeWriteGates } = require('../../host/managed-create-transport.js');
-const { createDeferredWorkflowGate } = require('../../lib/deferred-workflow-gate.js');
+const { createDeferredWorkflowGate } = require('../../host/deferred-workflow-gate.js');
 const { configurationSendOnce } = require('../../host/configuration-transport.js');
 const { usesConfiguration } = require('../../host/configuration-artifacts.js');
 const { connectionRowFromSdk } = require('../../list-connections.js');

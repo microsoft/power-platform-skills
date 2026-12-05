@@ -137,7 +137,7 @@ describe('a refused declared view create', { concurrency: 3 }, () => {
   const companion = (folder) => fs.readdirSync(folder.workspaceDir).filter((n) => /^stable-view-refused\.[0-9a-f]{64}\.json$/.test(n)).map((n) => path.join(folder.workspaceDir, n));
   // The maker SDK's local discard of view `id`'s copy (deleteArtifact), which removes nothing on the service: a step the stops name.
   async function discardCopy(folder, orgOf, id) {
-    const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+    const { createAzHttpClient } = require('../host/sdk-http-client.js');
     const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
     const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(folder.workspaceDir), instanceUrl: org.ENVIRONMENT,
       httpClient: createAzHttpClient(org.ENVIRONMENT, { getToken: () => 'x'.repeat(40), request: (req) => orgOf.request(req), sleep: async () => {} }), languageCode: 1033 });

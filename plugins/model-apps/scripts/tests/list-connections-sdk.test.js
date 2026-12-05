@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
-const realAuth = require('../lib/dataverse-auth.js');
+const realAuth = require('../host/dataverse-auth.js');
 const { connectivity, connectivityRefusal } = require('../host/sdk-first.js');
 
 const scriptPath = path.join(__dirname, '..', 'list-connections.js');
@@ -37,7 +37,7 @@ async function drive({ argv = [ENV], sdkFirst, refs = { status: 200, data: { val
   const cli = loadCli(scriptPath, {
     argv,
     requires: {
-      './lib/process-runner.js': {
+      './host/process-runner.js': {
         spawnResultTree: (...args) => {
           spawned.push(args);
           if (!spawn) return Promise.reject(new Error('pac must not be started'));
@@ -48,7 +48,7 @@ async function drive({ argv = [ENV], sdkFirst, refs = { status: 200, data: { val
         connectivity,
         sdkFirst: async (env, plan) => { asked.push({ env, plan }); return sdkFirst(env, plan); },
       },
-      './lib/dataverse-auth': {
+      './host/dataverse-auth': {
         parseArgs: realAuth.parseArgs,
         validateFlags: realAuth.validateFlags,
         ensureOk: realAuth.ensureOk,
@@ -245,7 +245,7 @@ test('listConnectionsWithPac(env, refusal) hands the refusal to the error pac ra
   const failing = { status: 1, stdout: '', stderr: 'Error: nope\n' };
   const make = (answer) => loadCli(scriptPath, {
     argv: [ENV],
-    requires: { './lib/process-runner.js': { spawnResultTree: () => Promise.resolve(answer) } },
+    requires: { './host/process-runner.js': { spawnResultTree: () => Promise.resolve(answer) } },
   }).exports.listConnectionsWithPac;
   await assert.rejects(make(failing)(ENV, refusal), (error) => {
     assert.equal(error.message, 'pac connection list failed (exit 1): Error: nope');

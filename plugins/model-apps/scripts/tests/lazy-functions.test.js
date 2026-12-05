@@ -65,7 +65,7 @@ test('entry scripts and operation descriptors take a lazy function through lazyF
   const scoped = [
     ...fs.readdirSync(path.join(PLUGIN, 'scripts')).filter((f) => f.endsWith('.js')).map((f) => path.join(PLUGIN, 'scripts', f)),
     ...fs.readdirSync(path.join(PLUGIN, 'engine', 'operations')).filter((f) => f.endsWith('.js')).map((f) => path.join(PLUGIN, 'engine', 'operations', f)),
-    path.join(PLUGIN, 'scripts', 'lib', 'dataverse-auth.js'),
+    path.join(PLUGIN, 'scripts', 'host', 'dataverse-auth.js'),
   ];
   const handMade = [];
   for (const file of scoped) {

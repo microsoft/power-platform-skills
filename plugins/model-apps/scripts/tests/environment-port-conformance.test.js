@@ -1,6 +1,6 @@
 'use strict'; // @test area=hosts layer=unit kind=behaviour
 // The Node `environment` port of the operations that send one Web API request at a time (scripts/host/node/environment.js over
-// lib/dataverse-auth.js dataverseRequest, as add-page-to-solution.js and dataverse-request.js compose it) held to the conformance
+// host/dataverse-auth.js dataverseRequest, as add-page-to-solution.js and dataverse-request.js compose it) held to the conformance
 // cases (engine/tests/port-conformance/environment.js) the in-memory port passes too — so the bare-V8 proof of those operations,
 // which runs over the in-memory port, says what the command line's port does.
 //
@@ -10,7 +10,7 @@
 const { registerEnvironmentConformance } = require('../../engine/tests/port-conformance/environment.js');
 const { createMemoryEnvironment } = require('../../engine/tests/helpers/memory-environment.js');
 const { createNodeEnvironment } = require('../host/node/environment.js');
-const { dataverseRequest, ensureOk } = require('../lib/dataverse-auth.js');
+const { dataverseRequest, ensureOk } = require('../host/dataverse-auth.js');
 
 registerEnvironmentConformance('node', ({ origin, answers, token, refreshedToken }) => {
   const scripted = createMemoryEnvironment({ origin, answers });
