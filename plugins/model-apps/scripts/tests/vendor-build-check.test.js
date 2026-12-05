@@ -1,7 +1,7 @@
 'use strict'; // @test area=architecture layer=root kind=guard
 // THE VENDOR BUILD'S CHECK MODES (scripts/_vendor-build): rebuilding a given SDK commit and comparing it with what is committed.
 //
-// `build.js --v2 --from-src --commit <sha> --check` and `sdk-codes.js --check --commit <sha>` must answer "do the committed files
+// `build.js --from-src --commit <sha> --check` and `sdk-codes.js --check --commit <sha>` must answer "do the committed files
 // come from this commit?" without a second installed checkout and without touching the checkout they read: the commit's own files
 // are taken out of git (sdk-at-commit.js) into a scratch folder, and the comparison names every file, the commit and every code
 // that differs. These cases hold the parts that run without esbuild: the materialisation, the comparison and the refusals.
@@ -188,31 +188,35 @@ test('sdk-codes --check rebuilds the code table at the commit and exits 1 naming
   assert.equal(git(root, 'status', '--porcelain'), status, 'the checkout is unchanged');
 });
 
-test('build.js refuses the retired v1 build with the arguments — before the checkout, a dependency or any provenance is read — and a commit without --from-src, and a code-table path outside the checkout', () => {
+// `--v2` once chose the split build over a single-file bundle that is no longer vendored, and was then required. It is still accepted
+// (the committed adapters' banner names it) and changes nothing: every answer is the same with it and without it.
+test('build.js answers the same with and without the old --v2 flag, refuses a commit without --from-src, and a code-table path outside the checkout', () => {
   const sdk = makeTempDir('vendor-check-flags-');
   const run = (...args) => node([path.join(BUILD_DIR, 'build.js'), '--sdk', sdk, ...args]);
-  // `sdk` is an empty folder, so any read of it would answer "SDK entry not found" instead: the refusal is the first answer.
-  const v1 = /^REFUSING: the v1 SDK bundle is no longer vendored; build the v2 files with --v2 \(see build-v2\.js\)\.\r?\n$/;
+  // `sdk` is an empty folder, so the build goes no further than looking for the SDK's entry (or refusing the arguments first).
+  const noEntry = /^SDK entry not found: .*index\.js\r?\n$/;
   for (const [args, message] of [
-    [[], v1],
-    [['--check'], v1],
-    [['--out', sdk], v1],
-    [['--from-src', '--commit', 'HEAD', '--deps', sdk], v1],
-    [['--v2', '--commit', 'HEAD'], /--commit builds from the commit's sources/],
+    [[], noEntry],
+    [['--check'], noEntry],
+    [['--out', sdk], noEntry],
+    [['--from-src', '--commit', 'HEAD', '--deps', sdk], /^REFUSING: not a commit of /],
+    [['--commit', 'HEAD'], /--commit builds from the commit's sources/],
   ]) {
     const r = run(...args);
     assert.equal(r.status, 2, `${args.join(' ')}: ${r.stderr}`);
     assert.match(r.stderr, message);
     assert.equal(r.stdout, '', args.join(' '));
+    const alias = run('--v2', ...args);
+    assert.deepEqual([alias.status, alias.stdout, alias.stderr], [r.status, r.stdout, r.stderr], `--v2 ${args.join(' ')}`);
   }
   assert.deepEqual(fs.readdirSync(sdk), [], 'nothing is written');
   // With --commit the code-table paths are paths in the checkout, read from the commit: one outside it is refused.
   const { root, first } = monorepo();
-  const outside = node([path.join(BUILD_DIR, 'build.js'), '--sdk', root, '--v2', '--from-src', '--commit', first, '--codes-table', path.join(sdk, 'table.ts')]);
+  const outside = node([path.join(BUILD_DIR, 'build.js'), '--sdk', root, '--from-src', '--commit', first, '--codes-table', path.join(sdk, 'table.ts')]);
   assert.equal(outside.status, 2, outside.stderr);
   assert.match(outside.stderr, /with --commit, .*table\.ts must be a path in the checkout/);
   // A relative path that climbs out through `..` is outside too, however it starts.
-  const climbs = node([path.join(BUILD_DIR, 'build.js'), '--sdk', root, '--v2', '--from-src', '--commit', first, '--codes-table', 'packages/../../outside.ts']);
+  const climbs = node([path.join(BUILD_DIR, 'build.js'), '--sdk', root, '--from-src', '--commit', first, '--codes-table', 'packages/../../outside.ts']);
   assert.equal(climbs.status, 2, climbs.stderr);
   assert.match(climbs.stderr, /with --commit, packages\/\.\.\/\.\.\/outside\.ts must be a path in the checkout/);
 });
@@ -230,7 +234,7 @@ test('build.js --check refuses an --out folder that is the committed vendor fold
   t.after(() => fs.unlinkSync(link));
   const before = fs.readdirSync(vendor).map((n) => [n, fs.statSync(path.join(vendor, n)).mtimeMs]);
   for (const out of [vendor, path.join(vendor, '..', 'vendor'), link, codes]) {
-    const r = node([path.join(BUILD_DIR, 'build.js'), '--sdk', sdk, '--v2', '--check', '--out', out]);
+    const r = node([path.join(BUILD_DIR, 'build.js'), '--sdk', sdk, '--check', '--out', out]);
     assert.equal(r.status, 2, `${out}: ${r.stderr}`);
     assert.match(r.stderr, /REFUSING: --out .* holds the committed files of .*; name a folder of its own/, out);
   }
@@ -244,7 +248,7 @@ test('build.js refuses an --out folder that holds the PCF vendor copies, with or
   const pcfVendor = path.join(__dirname, '..', '..', '..', 'pcf', 'scripts', 'vendor');
   const before = fs.readdirSync(pcfVendor).map((n) => [n, fs.statSync(path.join(pcfVendor, n)).mtimeMs]);
   for (const extra of [['--check'], []]) {
-    const r = node([path.join(BUILD_DIR, 'build.js'), '--sdk', sdk, '--v2', ...extra, '--out', pcfVendor]);
+    const r = node([path.join(BUILD_DIR, 'build.js'), '--sdk', sdk, ...extra, '--out', pcfVendor]);
     assert.equal(r.status, 2, `${extra.join(' ')}: ${r.stderr}`);
     assert.match(r.stderr, /REFUSING: --out .* holds the committed files of .*pcf.*; name a folder of its own/);
     assert.doesNotMatch(r.stderr, /SDK entry not found/);

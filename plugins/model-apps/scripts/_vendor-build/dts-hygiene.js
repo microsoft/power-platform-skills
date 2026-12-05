@@ -10,7 +10,7 @@
  *     inlined when the file is bundled, so nothing else is needed to read it;
  *   - no source map and no `sourcesContent` (a `//# sourceMappingURL` line is a comment, so it is refused too).
  *
- * build-dts.js (run by `build.js --v2`) emits the declarations with tsc and bundles them into one file; this module is
+ * build-dts.js (run by `build.js`) emits the declarations with tsc and bundles them into one file; this module is
  * its last step: it removes every comment and re-checks the result, and the build refuses to write a file that fails.
  * scripts/tests/vendor-dts-hygiene.test.js runs the same check over the committed file.
  */

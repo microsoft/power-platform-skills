@@ -8,7 +8,7 @@
 //   node scripts/tests/record-ungated-sdk-trace.js --check    record and compare; exit 1 at the first difference, writing nothing
 //   ... --fixture <path>                                      the file to write or compare instead of the committed fixture (tests)
 //
-// sdk-v1-over-v2-slice.test.js compares today's module with this fixture on every run, and with the old module itself when git
+// sdk-facade-slice.test.js compares today's module with this fixture on every run, and with the old module itself when git
 // can show that commit (a full clone).
 const fs = require('node:fs');
 const os = require('node:os');

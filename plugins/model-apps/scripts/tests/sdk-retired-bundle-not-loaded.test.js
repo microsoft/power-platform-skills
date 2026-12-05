@@ -53,7 +53,7 @@ test('no shipped module of model-apps or pcf names the v1 SDK bundle in code', (
 });
 
 test('loading every shipped library module and making each plugin\'s SDK loads the v2 bundle and never the v1 bundle', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sdk-v1-not-loaded-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sdk-retired-bundle-not-loaded-'));
   try {
     // In a child process, so this test's own requires (and other tests') cannot hide or add a bundle. Only library modules are
     // loaded — a file with no exports is a CLI (telemetry-config.js, emit-dispatcher.js) whose top level runs it — and an exit
