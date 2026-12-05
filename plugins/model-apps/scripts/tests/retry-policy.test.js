@@ -559,6 +559,21 @@ test('judgeFailure: a write whose answer was lost and that the SDK calls unknown
   assert.strictEqual(isTransientHalt(halt(sdkError(lost(), { ...UNKNOWN, outcome: 'not-applied' }))), true, 'a known outcome: as before');
 });
 
+// The one reading every rule and flow guard asks of a link: the SDK's typed outcome (bound by the facade) counts, as the plain `outcome` field and a code of the
+// unknown-outcome family do; a service code, or a typed outcome that is known, does not.
+test('outcomeLeftOpen / outcomeUnknown: read the SDK typed outcome, the outcome field and the unknown-outcome code family, and nothing else', () => {
+  const { bindWriteOutcome, outcomeLeftOpen, outcomeUnknown } = require('../../engine/transport/write-outcome.js');
+  const typed = (outcome) => bindWriteOutcome(connectionError(0, 'Request failed: socket hang up'), () => ({ outcome, retryable: false }));
+  assert.strictEqual(outcomeUnknown(typed('unknown')), true);
+  assert.strictEqual(outcomeLeftOpen(typed('unknown')), true);
+  assert.strictEqual(outcomeUnknown(typed('refused')), false);
+  assert.strictEqual(outcomeUnknown(Object.assign(new Error('x'), { outcome: 'unknown' })), true);
+  assert.strictEqual(outcomeUnknown(Object.assign(new Error('x'), { code: 'PUSH_OUTCOME_UNKNOWN' })), false, 'a code is not an outcome');
+  for (const code of ['PUSH_OUTCOME_UNKNOWN', 'create-outcome-unknown', 'UPSERT_OUTCOME_UNKNOWN', 'outcome unknown']) assert.strictEqual(outcomeLeftOpen(Object.assign(new Error('x'), { code })), true, code);
+  for (const code of ['0x80040216', 'CONNECTION_ERROR', 'SCHEMA_WRITE_UNKNOWN']) assert.strictEqual(outcomeLeftOpen(Object.assign(new Error('x'), { code })), false, code);
+  assert.strictEqual(outcomeLeftOpen(null), false);
+});
+
 // ── What a throttled failure asks of the next send ──────────────────────────────────────────────────────────────────────────────────────────────────
 // The page backend sends a throttled page write again up to six times; when that is not enough it raises an error that carries what the last answer asked (`retryAfterMs`) and the moment before which nothing may be sent
 // (`retryNotBefore`, on the clock the backend works to), so the layer that runs the build again waits for it instead of its own, shorter, backoff. This reads them along the chain, as the rest of the policy does.

@@ -52,7 +52,7 @@ const { RETRY } = require('../support/retry.js');
 // An error that says a run again cannot change it (`refusal` makes one; `neverRetry` marks one that exists): engine/support/refusal.js, re-exported below.
 const { refusal, neverRetry } = require('../support/refusal.js');
 const { requirePorts } = require('../support/required-ports.js');
-const { lostUnknownWrite } = require('./write-outcome.js');
+const { lostUnknownWrite, OUTCOME_UNKNOWN_CODES } = require('./write-outcome.js');
 
 // The statuses a run again can ride out. 429 is the service's throttle; 502, 503 and 504 are the answers of a gateway or a service that is down or overloaded, never a verdict on the request.
 const TRANSIENT_STATUSES = Object.freeze(new Set([429, 502, 503, 504]));
@@ -110,31 +110,7 @@ const CAUSE_WRAPPER_CODES = Object.freeze(new Set(['WEB_RESOURCE_UNVERIFIED']));
 // How far down the chain of causes the decision looks. Deeper than any failure the build raises (a halt, a step's wrapper, the SDK's error, the system error under it).
 const MAX_CHAIN = 8;
 
-// The SDK's errors for a write it SENT and whose answer it lost: the write may have committed, and the SDK never sends it again. Each keeps the
-// failure the write met — a 503, a 429, a reset — as its `cause` (and a status of its own), which rule 2 or 4 would read as "run the build again":
-// that is the re-send the SDK refuses to make, so these are NEVER, as an explicit `transient: false` is (rule 1). Typed by the bundled SDK:
-//   UPSERT_OUTCOME_UNKNOWN       upsertRecord: "the row MAY have been written; never re-read or re-sent"
-//   APP_UPDATE_OUTCOME_UNKNOWN   an app update whose change set's answer proves nothing
-//   BPF_CREATE_ROLLBACK_OUTCOME_UNKNOWN / BPF_DEACTIVATE_OUTCOME_UNKNOWN / BPF_REACTIVATE_OUTCOME_UNKNOWN
-//                                a process step whose effect could not be confirmed; inspect it, do not replay it
-//   ARTIFACT_CREATE_OUTCOME_UNKNOWN
-//                                a form or view create whose answer was lost (its cause the transport's reset): the row may exist at the
-//                                id the create sent, so a rerun must compare that id first — a whole-build retry would mint a new one. The build
-//                                raises the same code itself for an ordinary create answered 502/503/504 or ended by a timeout or a reset
-//                                that the SDK cannot see as lost (host/push-outcome.js unansweredCreateHalt; unansweredCreateOf below)
-//   PUSH_SAVED_NOT_RECORDED      a push the service SAVED whose workspace record could not be written: the write committed, so a run again
-//                                would send it a second time over a stale baseline; fetch the artifact again instead
-//   WORKSPACE_MANIFEST_NOT_RECORDED
-//                                the workspace's files changed after a write but its manifest update could not be confirmed: what the
-//                                workspace says was sent is not known, so the write is not sent again
-//   SCHEMA_WRITE_UNKNOWN / RECORD_WRITE_UNKNOWN / ARTIFACT_DELETE_UNKNOWN / CHANGE_SET_OUTCOME_UNKNOWN
-//                                a schema write, record write, remote delete or change set the SDK sent and whose answer does not prove
-//                                it applied ("whether it was applied is not known"; the SDK marks each `retryable: false`). Raised
-//                                where the older bundle resolved, or kept the answer's own error, so a run again would re-send it
-const OUTCOME_UNKNOWN_CODES = Object.freeze(new Set(['UPSERT_OUTCOME_UNKNOWN', 'APP_UPDATE_OUTCOME_UNKNOWN',
-  'BPF_CREATE_ROLLBACK_OUTCOME_UNKNOWN', 'BPF_DEACTIVATE_OUTCOME_UNKNOWN', 'BPF_REACTIVATE_OUTCOME_UNKNOWN', 'ARTIFACT_CREATE_OUTCOME_UNKNOWN',
-  'PUSH_SAVED_NOT_RECORDED', 'WORKSPACE_MANIFEST_NOT_RECORDED',
-  'SCHEMA_WRITE_UNKNOWN', 'RECORD_WRITE_UNKNOWN', 'ARTIFACT_DELETE_UNKNOWN', 'CHANGE_SET_OUTCOME_UNKNOWN']));
+// The SDK's codes for a write it sent whose outcome is unknown: write-outcome.js OUTCOME_UNKNOWN_CODES, where every reading of a write's outcome lives.
 
 // An error the plugin words around a failure of the service: `status` is the HTTP status the service answered, `words` its own words about it (the only text the decision reads of this
 // error), `cause` the failure itself. What the message quotes of the maker's is the plugin's, and does not decide.
