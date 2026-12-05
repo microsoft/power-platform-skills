@@ -955,6 +955,11 @@ function checkEngineGraph(pluginRoot = PLUGIN_ROOT, { sameTier = ENGINE_SAME_TIE
 // reported there.
 
 const ALIAS_SKIP_DIRS = new Set(['tests', 'vendor', '_vendor-build', 'node_modules', 'fixtures']);
+// The files kept at paths a released version told makers and agents to run or read (released-paths.js) are re-exports too, but no
+// move's alias: they stay because a released skill, README or command names them, not because an importer still does, so they have
+// none, and the old export object must stay the module's own. That one list classifies and guards them (released-paths.test.js), so
+// this measure leaves them out rather than ratchet them as aliases a move left with no importer.
+const { KEPT_PATHS: KEPT_FOR_RELEASED_PATHS } = require('./released-paths.js');
 
 // The importers read: the plugin itself, and, in a repository laid out as plugins/<name>, PCF (which copies and requires
 // model-apps modules) and the evaluation code of both. Keys: plugin-relative inside the plugin, repository-relative
@@ -1087,6 +1092,7 @@ function measureLeafAliases(pluginRoot, baseline = {}) {
   const tracked = new Map(); // absolute path -> plugin-relative key
   for (const abs of listSources(path.join(pluginRoot, 'scripts', 'lib'), ALIAS_SKIP_DIRS)) {
     const rel = relOf(abs);
+    if (KEPT_FOR_RELEASED_PATHS.has(rel)) continue;
     const src = fs.readFileSync(abs, 'utf8');
     const target = aliasTarget(src, abs, pluginRoot);
     if (rel in declaredWrappers) {
