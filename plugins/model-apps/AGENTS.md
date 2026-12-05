@@ -6020,33 +6020,55 @@ single-file v1 bundle is no longer vendored (a test fixture keeps the request tr
 `v2`: the committed adapters `require` it by that name, so it changes only with a re-vendor that rebuilds them. The SDK
 owns deterministic wire formats (create/query/delete, AI settings/row-summaries, `seedRecordGraph`,
 `enrichDefaultViews`, artifact resolve/cascade); the plugin owns judgment (spec validation, candidate
-selection, prompt authoring). To change SDK behavior:
+selection, prompt authoring).
+
+Before the build tool (`scripts/_vendor-build/build.js`) runs, a maintainer needs:
+
+- **The tool's own packages.** `npm ci` in `plugins/model-apps/scripts/_vendor-build/` installs the exact esbuild,
+  TypeScript, rollup and `@types/node` its `package-lock.json` pins; the build loads them from that folder.
+- **A git clone of the SDK's repository** (`<sdk-checkout>`), given as `--sdk <sdk-checkout>` or in `MAKER_SDK_ROOT`, with `git`
+  on the `PATH`. The build reads the checkout's `rush.json` and the SDK package's own `package.json`. It refuses a checkout
+  with uncommitted changes in what it builds (exit 5) or one with no readable commit (exit 4). `--allow-unreproducible` lifts
+  both for a local experiment, and a build made with it must not be committed.
+- **The SDK's error code inputs.** `--codes-table <table.ts>` (the SDK's generated safe-error table) and
+  `--codes-catalog <catalog-dir>` (its error catalog folder) are required: the build rewrites
+  `evals/model-apps/sdk/cds-maker-sdk.codes.json` from them. With `--commit`, both are paths inside the checkout, read
+  from that commit.
+- **To build from sources** (`--from-src`, which `--commit` needs; the committed files were built this way):
+  a folder `<deps-dir>` with a plain `npm install` of the SDK's third-party packages, given as `--deps <deps-dir>`. The
+  build resolves them from `<deps-dir>/node_modules` and records each version from `<deps-dir>/package-lock.json`. The
+  committed `cds-maker-sdk.provenance.json` lists the versions it used under `thirdPartyPackages`.
+- **To build from the checkout's `lib/` instead** (no `--from-src`): the SDK built and tested first, from
+  `<sdk-checkout>/packages/cds-maker-sdk`, with `npm run build`, `npm test` and `npm run lint` (Node 20). A `lib/` older than
+  the newest `.ts` under `src/` is refused (exit 3).
+- **The committed bundle (SDK commit 4e3a1001250e121cacee3325c9691cbe65245804)** also needs
+  `--adapter-private-copy utils/hostCapabilities`, because its Node adapters import that stateless core module. The
+  provenance does not record that flag, so give it to every rebuild and `--check` of that commit.
+
+The commands below run from the repository root:
 
 ```bash
-# 1. Build the SDK (emits lib/) — from <sdk-repo>/packages/cds-maker-sdk:
-npm run build          # tsc
-npm test               # Jest (Node 20)
-npm run lint           # (Node 20)
+# Check that the committed files are reproduced from their recorded commit. The build runs in a scratch folder and
+# writes nothing in the repository: exit 0 = reproduced, 1 = a difference (one line each).
+node plugins/model-apps/scripts/_vendor-build/build.js --sdk <sdk-checkout> \
+  --from-src --deps <deps-dir> --commit 4e3a1001250e121cacee3325c9691cbe65245804 \
+  --codes-table <table.ts> --codes-catalog <catalog-dir> \
+  --adapter-private-copy utils/hostCapabilities --check
 
-# 2. Rebuild the SDK files here — from repo root. --codes-table / --codes-catalog name the SDK's safe-error
-#    table (.ts) and its error catalog folder (build.js header); add --from-src --deps <dir> to build from sources,
-#    and --commit <sha> to build a given commit. The committed bundle (SDK commit 4e3a1001250e) also needs
-#    --adapter-private-copy utils/hostCapabilities: its Node adapters import that stateless core module. PROVENANCE does
-#    not record the flag, so give it to every rebuild and --check of that commit.
-node plugins/model-apps/scripts/_vendor-build/build.js --sdk /path/to/sdk-repo \
+# Re-vendor at another SDK commit. This rewrites the three SDK files in scripts/vendor/,
+# cds-maker-sdk.provenance.json and evals/model-apps/sdk/cds-maker-sdk.codes.json. Add
+# --adapter-private-copy <module> only if the build asks for it, and repeat the flag for each module.
+node plugins/model-apps/scripts/_vendor-build/build.js --sdk <sdk-checkout> \
+  --from-src --deps <deps-dir> --commit <sha> \
   --codes-table <table.ts> --codes-catalog <catalog-dir>
-# → rewrites the three SDK files, cds-maker-sdk.provenance.json and evals/model-apps/sdk/cds-maker-sdk.codes.json.
+# Then run the same command with --check added; it must exit 0. With --out <dir>, the build is also copied to <dir>
+# after it runs. A folder that holds committed SDK files is refused.
 
-# 3. Verify: rebuild the same inputs into a scratch folder and compare with what is committed (exit 0 = reproduced).
-#    --out <dir> also copies the build there afterwards; a folder holding committed SDK files is refused.
-node plugins/model-apps/scripts/_vendor-build/build.js --sdk /path/to/sdk-repo \
-  --codes-table <table.ts> --codes-catalog <catalog-dir> --check
-
-# 4. Copy the core and its provenance into pcf (byte copies), then confirm every copy matches:
+# Copy the core and its provenance into pcf as byte copies, then confirm that every copy matches.
 cp plugins/model-apps/scripts/vendor/cds-maker-sdk.v2.core.cjs plugins/model-apps/scripts/vendor/cds-maker-sdk.provenance.json \
   plugins/pcf/scripts/vendor/
 node scripts/validate-plugin-copies.js
-# COMMIT the rebuilt files, the code table and the pcf copies together.
+# Commit the rebuilt files, the code table and the pcf copies together.
 ```
 
 Only the SDK `src/` is committed in the SDK repo (`lib/` is gitignored). A type-only/whitespace SDK
