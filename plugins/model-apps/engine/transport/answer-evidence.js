@@ -229,6 +229,23 @@ const createAnswerBegun = (error) => AnswerBegunMark.read(error);
 /** Whether `error` is the transport Error of a row create (or a bulk create) the port proved was never dispatched (markRowCreateFailure, markBulkCreateFailure). */
 const createNotDispatched = (error) => NotSentMark.has(error);
 
+// A failed WRITE (any method but GET) whose answer was LOST, by the same two shapes as createAnswerLost: the request may have been
+// applied and no answer says whether. Held in a private field on the transport Error the client throws, so a caller that can read
+// back what the write would have produced (configuration-create-writer.js) decides on this mark, never on the error's words; it
+// carries nothing but the fact, and is never a licence to send again on its own.
+class WriteAnswerLostMark extends Stamp {
+  #lost;
+  constructor(target) { super(target); this.#lost = true; }
+  static has(target) { return target !== null && typeof target === 'object' && #lost in target; }
+}
+/** Mark the transport Error `error` of a failed write whose `answer` was lost (createAnswerLost); `answer` is falsy for a read, which is never marked. Answers `error`. */
+function markWriteAnswerLost(error, answer) {
+  if (answer !== null && typeof answer === 'object' && createAnswerLost(answer)) new WriteAnswerLostMark(error);
+  return error;
+}
+/** Whether `error` is the transport Error of a write whose answer was lost (markWriteAnswerLost). */
+const writeAnswerLost = (error) => WriteAnswerLostMark.has(error);
+
 // The codes of Dataverse's service protection limits, the only 429s it documents as a refusal to START a request, asking the caller to wait for `Retry-After` and send
 // it again (https://learn.microsoft.com/power-apps/developer/data-platform/api-limits): 0x80072322 number of requests ("Number of requests exceeded the limit of 6000 over
 // time window of 300 seconds."), 0x80072321 execution time, 0x80072326 concurrent requests. By `error.code`, never its words; another code (the customization lock's 0x80071151) or none is not one.
@@ -275,6 +292,6 @@ function writesOnce(options) {
 const refusedUnstarted = (res, askedMs) => res.statusCode === 429 && askedMs > 0 && isServiceProtectionRefusal(res);
 
 module.exports = {
-  stampAnswerEvidence, answerEvidence, mayResend, mayResendSafeRead, isRowCreate, isBulkCreate, provedNotDispatched, createAnswerLost, markRowCreateFailure, markBulkCreateFailure, createNotDispatched, createAnswerBegun, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, rateLimitedCreate,
+  stampAnswerEvidence, answerEvidence, mayResend, mayResendSafeRead, isRowCreate, isBulkCreate, provedNotDispatched, createAnswerLost, markRowCreateFailure, markBulkCreateFailure, createNotDispatched, createAnswerBegun, markWriteAnswerLost, writeAnswerLost, SERVICE_PROTECTION_CODES, isServiceProtectionRefusal, rateLimitedCreate,
   WRITE_ONCE, writesOnce, refusedUnstarted,
 };

@@ -247,6 +247,84 @@ for (const kind of Object.keys(KT)) {
   });
 }
 
+// The loop above throws from the request port itself, a failure with no answer the client could read. The Node port instead
+// ANSWERS a reset as { error, code } (host/node/http.js), which the client marks as a write whose answer was lost: the writer
+// reads the row back at its compiled id, in the same invocation, and decides by what it reads.
+const LOST_ANSWER = { error: 'socket hang up', code: 'ECONNRESET' };
+const readOf = (kind, id) => (q) => q.method === 'GET' && q.path.startsWith(`/${KT[kind].entitySet}(${id})`);
+for (const kind of Object.keys(KT)) {
+  test(`a ${kind} create whose answer was lost: landed, it is adopted from the read and the unit completes, sent once`, async () => {
+    const [rootKind, key] = rootOfKind[kind];
+    const c = compile(rootKind, key);
+    const row = unitRow(c, kind);
+    const h = await harness({ fault: ({ method, body }) => method === 'POST' && body && body[KT[kind].idColumn] === row.id ? { answer: LOST_ANSWER, commit: true } : null });
+    const done = await h.writer.executeCreateUnit(c);
+    assert.equal(done.rootId, c.unit.root.id);
+    assert.equal(h.writes().filter((q) => q.method === 'POST' && q.body && q.body[KT[kind].idColumn] === row.id).length, 1, 'never sent twice');
+    assert.equal(rowsAt(h, kind, row.id).length, 1);
+    assert.equal(h.org.rows(KT[kind].entitySet).length, c.unit.rows.filter((r) => r.kind === kind).length, 'no row at a fresh id');
+    assert.deepEqual(h.saved() ? h.saved().units : [], [], 'the unit is complete');
+  });
+  test(`a ${kind} create whose answer was lost: not landed (read absent twice, a pause apart), it is sent once more at the same id`, async () => {
+    const [rootKind, key] = rootOfKind[kind];
+    const c = compile(rootKind, key);
+    const row = unitRow(c, kind);
+    let first = true;
+    const h = await harness({ fault: ({ method, body }) => {
+      if (!(method === 'POST' && body && body[KT[kind].idColumn] === row.id && first)) return null;
+      first = false;
+      return { answer: LOST_ANSWER };
+    } });
+    await h.writer.executeCreateUnit(c);
+    const sentAt = h.org.requests.filter((q) => q.method === 'POST' && q.body && q.body[KT[kind].idColumn] === row.id);
+    assert.equal(sentAt.length, 2, 'exactly one re-send');
+    assert.equal(h.org.requests.filter(readOf(kind, row.id)).length >= 2, true, 'two reads before the re-send');
+    assert.equal(h.waits() >= 1, true, 'a pause between the reads');
+    assert.equal(rowsAt(h, kind, row.id).length, 1);
+    assert.equal(h.org.rows(KT[kind].entitySet).length, c.unit.rows.filter((r) => r.kind === kind).length, 'no row at a fresh id');
+  });
+}
+
+test('a create whose answer was lost and whose first read lags: the second read finds it, and it is never sent again', async () => {
+  const c = compile('duplicateRule', 'email');
+  const row = unitRow(c, 'duplicate-rule');
+  let reads = 0;
+  const h = await harness({ fault: ({ method, path: where, body }) => {
+    if (method === 'POST' && body && body.duplicateruleid === row.id) return { answer: LOST_ANSWER, commit: true };
+    if (method === 'GET' && where.startsWith(`/duplicaterules(${row.id})`) && (reads += 1) === 1) {
+      return { answer: { statusCode: 404, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040217', message: 'Does Not Exist' } }) } };
+    }
+    return null;
+  } });
+  await h.writer.executeCreateUnit(c);
+  assert.equal(h.writes().filter((q) => q.method === 'POST' && q.body && q.body.duplicateruleid === row.id).length, 1);
+  assert.equal(h.org.rows('duplicaterules').length, 1);
+  assert.equal(h.org.rows('duplicaterules')[0].statecode, 1, 'and published');
+});
+
+test('a create whose answer was lost and whose read cannot tell (refused): the build stops pending, nothing more sent, and the next preflight sends nothing', async () => {
+  const c = compile('duplicateRule', 'email');
+  const row = unitRow(c, 'duplicate-rule');
+  const h = await harness({ fault: ({ method, path: where, body }) => {
+    if (method === 'POST' && body && body.duplicateruleid === row.id) return { answer: LOST_ANSWER, commit: true };
+    if (method === 'GET' && where.startsWith(`/duplicaterules(${row.id})`)) {
+      return { answer: { statusCode: 403, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040220', message: 'Principal user is missing prvReadDuplicateRule privilege' } }) } };
+    }
+    return null;
+  } });
+  const mark = h.org.requests.length;
+  const error = await halted(h.writer.executeCreateUnit(c));
+  assert.equal(error.code, 'configuration-create-pending');
+  const after = h.org.requests.slice(mark);
+  const post = after.findIndex((q) => q.method === 'POST');
+  assert.deepEqual(after.slice(post + 1).filter(isWrite), [], 'nothing written after the lost create');
+  assert.equal(after.filter((q) => q.method === 'POST').length, 1);
+  assert.equal(h.saved().units[0].rows.find((r) => r.id === row.id).dispatch, 'dispatched');
+  const before = h.org.requests.length;
+  assert.throws(() => preflight(h, [declarationOf(c)]), (e) => e.code === 'configuration-create-pending');
+  assert.equal(h.org.requests.length, before);
+});
+
 test('a held request answered by nothing (the row is not there yet; a later read would 404) stops pending and is never sent again', async () => {
   const c = compile('customApi', 'contoso_Calc');
   const root = c.unit.root.id;
@@ -377,6 +455,7 @@ test('publication: a lost, refused or malformed answer, or a rule that never rea
   const cases = [
     ['lost after commit', { lose: true }],
     ['never reached the org', { drop: true }],
+    ['its answer lost, and the rule never reads published', { answer: LOST_ANSWER }],
     ['202', { answer: { statusCode: 202, headers: {}, body: '' } }],
     ['500', { answer: { statusCode: 500, headers: { 'content-type': 'application/json' }, body: '{"error":{"code":"0x80040216","message":"x"}}' } }],
     ['a 200 that is not JSON', { answer: { statusCode: 200, headers: { 'content-type': 'text/plain' }, body: 'queued' } }],
@@ -391,8 +470,19 @@ test('publication: a lost, refused or malformed answer, or a rule that never rea
     const [u] = h.saved().units;
     assert.ok(['dispatched', 'acknowledged'].includes(u.publication.dispatch), `${why}: ${u.publication.dispatch}`);
     if (why === 'acknowledged but never published') { assert.equal(u.publication.dispatch, 'acknowledged'); assert.equal(h.waits(), 3, 'four reads, three waits'); }
+    if (why.startsWith('its answer lost')) { assert.equal(u.publication.dispatch, 'dispatched'); assert.equal(error.reason, 'the publication was not answered'); assert.equal(h.waits(), 3, 'read back four times'); }
     assert.throws(() => preflight(h, [declarationOf(c)]), (e) => e.code === 'configuration-create-publication-pending', why);
   }
+});
+
+test('publication: its answer lost after the action ran, the rule read published is the acknowledgment, and the unit completes after ONE action', async () => {
+  const c = compile('duplicateRule', 'email');
+  const h = await harness({ fault: ({ method, path: p }) => method === 'POST' && PUBLISH.test(p) ? { answer: LOST_ANSWER, commit: true } : null, publicationReads: 4 });
+  const done = await h.writer.executeCreateUnit(c);
+  assert.equal(done.rootId, c.unit.root.id);
+  assert.equal(h.writes().filter((q) => PUBLISH.test(q.path)).length, 1);
+  assert.equal(h.org.rows('duplicaterules')[0].statecode, 1);
+  assert.deepEqual(h.saved() ? h.saved().units : [], []);
 });
 
 test('publication: a rule edited between the proof and the action is caught by the last graph read, after one action', async () => {

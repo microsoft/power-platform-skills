@@ -273,11 +273,32 @@ test('the build recordings reach duplicate rules, command states, web resource u
   assert.equal(sent('build', 'duplicate-rule-rerun', /^GET \/duplicaterules/).length > 0, true);
   assert.deepEqual(writesOf('build', 'duplicate-rule-rerun').map(route).filter((r) => /duplicaterule/i.test(r)), []);
   assert.equal(end('duplicate-rule-rerun'), 0);
-  // The rule create lost: sent once, its condition and publish never sent, and the build stops with the unit pending.
+  // The rule create's answer lost (each read back at the rule's stable id, never a second row):
+  //   carried out -> read present, adopted, and the build goes on: the create sent once, then its condition and its publish;
+  //   not carried out -> read absent twice, a pause apart, and sent once more;
+  //   carried out, the first read lagging -> the second read finds it, and the create is not sent again;
+  //   carried out, its read refused -> nothing tells, so the build stops with the unit pending, nothing more sent.
+  const LOST_READ = /^GET \/duplicaterules\([0-9a-f-]{36}\)\?\$select=duplicateruleid,name,[^&]*$/;
   assert.deepEqual(outcomes('build', 'duplicate-rule-lost', RULE), ['lost']);
-  assert.equal(sent('build', 'duplicate-rule-lost', CONDITION).length + sent('build', 'duplicate-rule-lost', PUBLISH_RULE).length, 0);
-  assert.match(stderrOf('build', 'duplicate-rule-lost'), /configuration-create-pending/);
-  assert.equal(end('duplicate-rule-lost'), 1);
+  assert.deepEqual(outcomes('build', 'duplicate-rule-lost', LOST_READ).slice(0, 1), [200]);
+  assert.deepEqual(outcomes('build', 'duplicate-rule-lost', CONDITION), [204]);
+  assert.deepEqual(outcomes('build', 'duplicate-rule-lost', PUBLISH_RULE), [200]);
+  assert.equal(end('duplicate-rule-lost'), 0);
+  assert.deepEqual(outcomes('build', 'duplicate-rule-lost-unapplied', RULE), ['lost', 204]);
+  assert.deepEqual(outcomes('build', 'duplicate-rule-lost-unapplied', LOST_READ).slice(0, 2), [404, 404]);
+  assert.deepEqual(outcomes('build', 'duplicate-rule-lost-unapplied', CONDITION), [204]);
+  assert.equal(end('duplicate-rule-lost-unapplied'), 0);
+  assert.deepEqual(outcomes('build', 'duplicate-rule-lost-lagging', RULE), ['lost']);
+  assert.deepEqual(outcomes('build', 'duplicate-rule-lost-lagging', LOST_READ).slice(0, 2), [404, 200]);
+  assert.deepEqual(outcomes('build', 'duplicate-rule-lost-lagging', CONDITION), [204]);
+  assert.equal(end('duplicate-rule-lost-lagging'), 0);
+  assert.deepEqual(outcomes('build', 'duplicate-rule-lost-unreadable', RULE), ['lost']);
+  assert.deepEqual(outcomes('build', 'duplicate-rule-lost-unreadable', LOST_READ), [403]);
+  assert.equal(sent('build', 'duplicate-rule-lost-unreadable', CONDITION).length + sent('build', 'duplicate-rule-lost-unreadable', PUBLISH_RULE).length, 0);
+  assert.match(stderrOf('build', 'duplicate-rule-lost-unreadable'), /configuration-create-pending/);
+  assert.equal(end('duplicate-rule-lost-unreadable'), 1);
+  assert.deepEqual(writesOf('build', 'duplicate-rule-lost-rerun').map(route).filter((r) => /duplicaterule/i.test(r)), []);
+  assert.equal(end('duplicate-rule-lost-rerun'), 0);
   // Command state: without its approval nothing is written; approved, one PATCH conditional on the version read, then published;
   // unchanged, no PATCH; the row changed after the read (412), sent once and the build ends failed.
   const COMMAND = /^PATCH \/appactions\([0-9a-f-]{36}\)$/;

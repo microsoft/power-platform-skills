@@ -200,6 +200,12 @@ const SETTING_EDITED = { ...THEMED, after: (req, env) => {
 // The dashboard the interrupted apply's create named (its stable create identity), read from its saved layer.
 const INTERRUPTED_DASHBOARD = 'f0574737-90b1-5ab1-b02e-cfe5fcd2e663';
 const DUPLICATE_RULES = { ...CONFIGURATION, duplicateRules: { tables: [{ logicalName: 'contoso_project', attributes: ['contoso_name'] }] } };
+// The read-back of the rule whose create's answer was lost, at the rule's stable id, and two answers to its first read: Dataverse's
+// not-found (a read that lags the create) and a refusal that tells nothing.
+const LOST_RULE_READ = /^GET \/duplicaterules\(7df914f5-cd0c-522a-b0de-52eb6ed27b82\)\?\$select=duplicateruleid,name,[^&]*$/;
+const odataError = (status, code, message) => ({ status, headers: { 'Content-Type': 'application/json; odata.metadata=minimal' }, body: JSON.stringify({ error: { code, message } }) });
+const RULE_NOT_FOUND = odataError(404, '0x80040217', 'duplicaterule With Id = 7df914f5-cd0c-522a-b0de-52eb6ed27b82 Does Not Exist');
+const RULE_READ_REFUSED = odataError(403, '0x80040220', 'Principal user is missing prvReadDuplicateRule privilege');
 
 const PAGE_SOURCE = "import * as React from 'react';\nexport default function OverviewPage() { return <div>Overview</div>; }\n";
 const PAGE_FILES = { 'OverviewPage.tsx': PAGE_SOURCE };
@@ -800,13 +806,48 @@ const scenarios = {
     facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/customapis`, count: 1, bodyIncludes: ['"uniquename":"contoso_Calc"'] }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/customapirequestparameters`, count: 1, bodyIncludes: ['"CustomAPIId@odata.bind":"/customapis(d75c30a6-2e3f-511f-b7f3-1e94c67bae31)"'] }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/customapiresponseproperties`, count: 1 }],
   },
   'duplicate-rule-lost': {
-    summary: 'a cold apply whose rule create was carried out but its answer lost',
+    summary: 'a cold apply whose rule create was carried out but its answer lost: the rule is read back at its id, found, and the build goes on',
     argv: APPLY,
     cwd: '<run>/app',
     reach: org.REACH_WITNESS,
     setup: org.setupSpec(duplicateRuleSpec()),
     answer: org.answerWith({ ...DUPLICATE_RULES, inject: [{ op: /^POST \/duplicaterules$/, answer: org.lost(true) }] }),
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/duplicaterules`, count: 1 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/duplicateruleconditions`, count: 1 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/duplicaterules(7df914f5-cd0c-522a-b0de-52eb6ed27b82)/Microsoft.Dynamics.CRM.PublishDuplicateRule`, count: 1 }],
+  },
+  'duplicate-rule-lost-unapplied': {
+    summary: 'a cold apply whose rule create was never carried out and its answer lost: the rule reads absent twice, is sent once more, and the build goes on',
+    argv: APPLY,
+    cwd: '<run>/app',
+    reach: org.REACH_WITNESS,
+    setup: org.setupSpec(duplicateRuleSpec()),
+    answer: org.answerWith({ ...DUPLICATE_RULES, inject: [{ op: /^POST \/duplicaterules$/, answer: org.lost(false) }] }),
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/duplicaterules`, count: 2 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/duplicateruleconditions`, count: 1 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/duplicaterules(7df914f5-cd0c-522a-b0de-52eb6ed27b82)/Microsoft.Dynamics.CRM.PublishDuplicateRule`, count: 1 }],
+  },
+  'duplicate-rule-lost-lagging': {
+    summary: 'a cold apply whose rule create was carried out, its answer lost and the first read of it lagging: the second read finds it, and the create is not sent again',
+    argv: APPLY,
+    cwd: '<run>/app',
+    reach: org.REACH_WITNESS,
+    setup: org.setupSpec(duplicateRuleSpec()),
+    answer: org.answerWith({ ...DUPLICATE_RULES, inject: [{ op: /^POST \/duplicaterules$/, answer: org.lost(true) }, { op: LOST_RULE_READ, answer: RULE_NOT_FOUND }] }),
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/duplicaterules`, count: 1 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/duplicateruleconditions`, count: 1 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/duplicaterules(7df914f5-cd0c-522a-b0de-52eb6ed27b82)/Microsoft.Dynamics.CRM.PublishDuplicateRule`, count: 1 }],
+  },
+  'duplicate-rule-lost-unreadable': {
+    summary: 'a cold apply whose rule create was carried out, its answer lost and its read refused: nothing tells whether it landed, so the build stops with the unit pending',
+    argv: APPLY,
+    cwd: '<run>/app',
+    reach: org.REACH_WITNESS,
+    setup: org.setupSpec(duplicateRuleSpec()),
+    answer: org.answerWith({ ...DUPLICATE_RULES, inject: [{ op: /^POST \/duplicaterules$/, answer: org.lost(true) }, { op: LOST_RULE_READ, answer: RULE_READ_REFUSED }] }),
     facts: [{ kind: 'end', status: 1 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/duplicaterules`, count: 1 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/duplicateruleconditions`, count: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/duplicaterules(7df914f5-cd0c-522a-b0de-52eb6ed27b82)/Microsoft.Dynamics.CRM.PublishDuplicateRule`, count: 0 }],
+  },
+  'duplicate-rule-lost-rerun': {
+    summary: 'the apply run again, in a new process, over what an apply whose rule create was never carried out and its answer lost left (it read the rule absent and sent it again): nothing of the rule is sent again',
+    argv: RERUN,
+    cwd: '<run>/app',
+    setup: org.setupSpec(duplicateRuleSpec(), { prior: { argv: APPLY, cut: { op: /^POST \/duplicaterules$/, unapplied: true } }, envOptions: DUPLICATE_RULES }),
+    answer: org.answerWith(DUPLICATE_RULES),
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/duplicaterules`, count: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/duplicateruleconditions`, count: 0 }],
   },
   'page-new': {
     summary: 'a cold apply (without --verify) of an app whose navigation is one generative page: the page is created before the app, and the mandatory page verify reads it back',
