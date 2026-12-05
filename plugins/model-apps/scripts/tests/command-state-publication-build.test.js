@@ -1,14 +1,14 @@
 'use strict';
 // The table publication of a build with commandStates, end to end through the build's own entry (build-model-app.js) and its journal: the
 // before-app envelope's plain PublishXml, the managed publisher's PublishXml of a table a managed group routes
-// (lib/managed-scope-publisher.js), and the SDK's publication of a reconciled table after the envelope is refused. Three things are pinned here:
-//   - a refused publication is said by its checked facts only (lib/command-state-contract.js serviceAnswerText), never by the platform's
+// (host/managed-scope-publisher.js), and the SDK's publication of a reconciled table after the envelope is refused. Three things are pinned here:
+//   - a refused publication is said by its checked facts only (host/command-state-contract.js serviceAnswerText), never by the platform's
 //     text, while a build without commandStates keeps quoting that text as it always did;
 //   - a table the managed publisher confirmed is reported confirmed even when a later table's publish halts the build, and the table whose
 //     publish failed is reported `failed`, never as unsent; the halt itself is the one the build always threw;
 //   - a reconciled table the SDK published after the refused envelope is confirmed by that publication, and one it refused stays `failed`;
 //   - a table the publish phase published after the refused envelope is confirmed by it, and only by an answer that names the table;
-//   - every table publication of lib/sdk-build.js goes through its one helper (createTablePublication), which tells the observer and says a
+//   - every table publication of host/sdk-build.js goes through its one helper (createTablePublication), which tells the observer and says a
 //     failure by its checked facts — the SDK's refusal, the fallback's and its settle's, the publish phase's, and a managed publish the
 //     client failed before dispatch — and a source inventory fails on a table publication added outside it.
 // tests/command-state-taint.test.js plants the marker in every position of these answers; this file pins the wording and the outcomes.
@@ -17,11 +17,12 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { T, MD, ROW, HIDE, specFor, harness, buildWithJournal } = require('./helpers/command-state-build-harness.js');
 const { commandRow, ORIGIN } = require('./helpers/command-state-org.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { openManagedContext } = require('../lib/managed-bindings.js');
-const { createManagedTablePublisher } = require('../lib/managed-scope-publisher.js');
-const { RETRY } = require('../lib/retry-policy.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { openManagedContext } = require('../host/managed-bindings.js');
+const { createManagedTablePublisher } = require('../host/managed-scope-publisher.js');
+const { RETRY } = require('../host/retry-policy.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { transferRequestScope } = require('../../engine/context/request-scope.js');
 
 const MARKER = 'planted-service-message W/"498763"';
 const TAINT = /planted-service-message|498763/;
@@ -109,7 +110,8 @@ test('the managed flush tells onHalt what it settled before a halt, and the halt
     const send = barrier.gateRequest(async (req) => (req.body.includes(`<entity>${T2}</entity>`) ? { statusCode: 503, headers: {}, body: '' } : { statusCode: 204, headers: {}, body: '' }));
     const client = {
       get: async () => { throw new Error('no layer is read'); },
-      post: async (url, body) => { const res = await send({ method: 'POST', url: `${ORIGIN}/api/data/v9.2${url}`, headers: {}, body: JSON.stringify(body) }); return { status: res.statusCode, body: null }; },
+      // Like the plugin's HTTP client, a request sent through a scoped view (the publisher's permit view) carries its scope to the gate.
+      post: async (url, body, options) => { const res = await send(transferRequestScope(options, { method: 'POST', url: `${ORIGIN}/api/data/v9.2${url}`, headers: {}, body: JSON.stringify(body) })); return { status: res.statusCode, body: null }; },
     };
     const made = [];
     const halt = (phase, label, code) => { const e = Object.assign(new Error(`${phase} ${label} ${code}`), { code }); made.push(e); return e; };
@@ -412,7 +414,7 @@ test('a managed table publication the client failed before it was dispatched is 
 // createTablePublication on its own: what each member tells the observer, with the path its call site names, and that the observer is only
 // told — what it does or throws changes no answer and no halt.
 test('createTablePublication tells the observer what each publication named, partial results on a managed halt included', async () => {
-  const { createTablePublication } = require('../lib/sdk-build.js');
+  const { createTablePublication } = require('../host/sdk-build.js');
   const heard = [];
   const observer = {
     observePlain: (names, outcome, path) => heard.push(['plain', names, outcome && outcome.ok, path]),
@@ -469,7 +471,7 @@ test('createTablePublication tells the observer what each publication named, par
 // warning. In a build with commandStates (`checked`) the warning says it by its checked facts — the status, the Dataverse code, the error's
 // own system code — and never the error's message; without, it quotes the message as 2.23.0 did.
 test('a publish owed after a halt that throws or is refused is said by its checked facts with commandStates, and quoted without', async () => {
-  const { settleOwedPublishes } = require('../lib/sdk-build.js');
+  const { settleOwedPublishes } = require('../host/sdk-build.js');
   const answers = {
     v1: () => { throw Object.assign(new Error(`socket closed: ${MARKER}`), { code: 'ECONNRESET' }); },
     v2: () => ({ publish: { kind: 'failed', error: sdkRefusal() } }),
@@ -502,10 +504,10 @@ test('a publish owed after a halt that throws or is refused is said by its check
 //   - with commandStates the halt and every line around it say the thrown error by its checked facts; its code, cause, status and retry
 //     policy are the same as without, where it is quoted as 2.23.0 quoted it.
 test('a table the real SDK published stays confirmed when a later target of the same publication throws before its request', async () => {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
-  const { createTablePublication } = require('../lib/sdk-build.js');
-  const { createCommandStatePublicationObserver } = require('../lib/command-state-run.js');
-  const { mapLimit } = require('../lib/entity-provision.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+  const { createTablePublication } = require('../host/sdk-build.js');
+  const { createCommandStatePublicationObserver } = require('../../engine/features/commands/command-state-run.js');
+  const { mapLimit } = require('../host/entity-provision.js');
   const requests = [];
   const client = Object.fromEntries(['get', 'post', 'patch', 'put', 'delete'].map((method) => [method, async (url, body) => {
     requests.push({ method, url, body });
@@ -546,7 +548,7 @@ test('a table the real SDK published stays confirmed when a later target of the 
 });
 
 test('a table proven by the batch stays confirmed when another table\'s retry throws; a batch that proves nothing confirms nothing', async () => {
-  const { createTablePublication, publishTargets } = require('../lib/sdk-build.js');
+  const { createTablePublication, publishTargets } = require('../host/sdk-build.js');
   const serial = { mapLimit: async (items, n, fn) => { const out = []; for (const [i, item] of items.entries()) out.push(await fn(item, i)); return out; } };
   const scope = (table) => ({ envelope: 'entity', entityLogicalName: table });
   const tableOf = (target) => (target[1] === 'v1' ? T : T2);
@@ -591,8 +593,8 @@ test('a table proven by the batch stays confirmed when another table\'s retry th
 });
 
 test('a reconcile\'s own table publication that throws is said by its checked facts with commandStates, and is the SDK\'s error unchanged', async () => {
-  const { createTablePublication } = require('../lib/sdk-build.js');
-  const { checkedDisplay } = require('../lib/command-state-contract.js');
+  const { createTablePublication } = require('../host/sdk-build.js');
+  const { checkedDisplay } = require('../host/command-state-contract.js');
   for (const observer of [{ observeSdk: () => {} }, null]) {
     const boom = sdkThrown();
     const pub = createTablePublication({ observer, provision: { publishArtifact: async () => { throw boom; } }, runner: { mapLimit: async () => [] }, warn: () => {} });
@@ -647,7 +649,7 @@ test('a reconciled table\'s SDK publication that throws after another\'s was pro
 // of a read with no answer, or the field a row got wrong), never the service's text; without, it is quoted as 2.23.0 quoted it. What the read
 // found when it succeeded is said the same way in both.
 test('after a halt, a saved-layer read that fails is said by its checked facts with commandStates, and quoted without', async () => {
-  const { settleOwedPublishes } = require('../lib/sdk-build.js');
+  const { settleOwedPublishes } = require('../host/sdk-build.js');
   const row = (fields) => ({ savedqueryid: '77777777-7777-4777-8777-777777777777', name: 'Open Tickets', returnedtypecode: T, componentstate: 1, ...fields });
   const views = (rows) => async (url) => ({ status: 200, body: { value: /savedqueries/.test(url) ? rows : [] } });
   const reads = {
@@ -682,7 +684,7 @@ test('after a halt, a saved-layer read that fails is said by its checked facts w
     if (['refused', 'lost', 'bad componentstate'].includes(what)) assert.ok(TAINT.test(off[0]), `${what}: without commandStates the reason is quoted as before: ${off[0]}`);
   }
   // A read is named only by one of its three fixed labels: a label it does not know is left out, whatever it holds.
-  const { describeSavedNotPublished } = require('../lib/table-publish.js');
+  const { describeSavedNotPublished } = require('../../engine/managed/table-publish.js');
   const odd = describeSavedNotPublished({ ok: false, reason: MARKER, facts: { read: MARKER, problem: 'failed', status: 403 } }, [T], { checked: true });
   assert.strictEqual((couldNot.exec(`the build stopped before its publish phase; ${odd}`) || [])[1], 'HTTP 403; check that the signed-in account can read it, and look the error code up');
   // A read that succeeds lists what it found, the same with the feature on and off.
@@ -691,14 +693,14 @@ test('after a halt, a saved-layer read that fails is said by its checked facts w
   assert.match((await settle(found, true))[0], /saved but not published on the spec's tables — new_ticket: view Open Tickets\./);
 });
 
-// The inventory: every request in lib/sdk-build.js that can publish a table is made inside createTablePublication or publishTargets (which
-// only createTablePublication calls), so a table publication added anywhere else fails here until it goes through the helper. The one
-// exception is the app's own publish (appWriters), whose request names the app module and no table. Comment lines are skipped; the file's
-// line endings are normalised, since a checkout may give it CRLF.
+// The inventory: every request in the build writer (host/sdk-build.js and the parts it was cut into, lib/build-writer/) that can publish a
+// table is made inside createTablePublication or publishTargets (which only createTablePublication calls), so a table publication added
+// anywhere else — in any part, a new one included — fails here until it goes through the helper. The one exception is the app's own publish
+// (appWriters), whose request names the app module and no table. Comment lines are skipped; the files' line endings are normalised, since
+// a checkout may give them CRLF. A finding names its file and line.
 test('every table publication in sdk-build.js goes through createTablePublication', () => {
-  const fs = require('node:fs');
-  const path = require('node:path');
-  const lines = fs.readFileSync(path.join(__dirname, '..', 'lib', 'sdk-build.js'), 'utf8').replace(/\r\n/g, '\n').split('\n');
+  const { text, where } = require('./helpers/fresh-writer.js').writerSource();
+  const lines = text.split('\n');
   const bodyOf = (header) => {
     const start = lines.findIndex((line) => line.startsWith(header));
     assert.ok(start >= 0, `${header} is in the file`);
@@ -722,14 +724,14 @@ test('every table publication in sdk-build.js goes through createTablePublicatio
     if (!PUBLISHES.some((re) => re.test(code))) return;
     if ([helper, targets].some(([start, end]) => i > start && i < end) || i === targets[0]) return;
     if (ALLOWED.some((a) => a.at.test(code))) return;
-    stray.push(`${i + 1}: ${code}`);
+    stray.push(`${where[i]}: ${code}`);
   });
   assert.deepStrictEqual(stray, [], 'a table publication outside createTablePublication');
   // publishTargets is reached only through the helper, and every call site names itself to the observer.
   const calls = lines.map((line, i) => [i, line.trim()]).filter(([, code]) => !code.startsWith('//') && /\btablePublication\.(plain|managed|sdk|one)\(/.test(code));
   assert.ok(calls.length >= 11, `the build's table publications go through the helper (${calls.length})`);
-  assert.deepStrictEqual(calls.filter(([, code]) => !/\bobserved: '[a-z-]+'/.test(code)).map(([i, code]) => `${i + 1}: ${code}`), [], 'each names its path');
+  assert.deepStrictEqual(calls.filter(([, code]) => !/\bobserved: '[a-z-]+'/.test(code)).map(([i, code]) => `${where[i]}: ${code}`), [], 'each names its path');
   const observed = [...new Set(calls.map(([, code]) => /\bobserved: '([a-z-]+)'/.exec(code)[1]))].sort();
   assert.deepStrictEqual(observed, ['managed-app-publication', 'managed-before-app', 'managed-end-of-build', 'managed-publish-phase', 'managed-reconcile', 'managed-views-phase',
-    'plain-before-app', 'sdk-app-publication', 'sdk-before-app', 'sdk-publish-phase', 'sdk-reconcile']);
+    'plain-before-app', 'sdk-app-publication', 'sdk-before-app', 'sdk-publish-phase', 'sdk-reconcile', 'sdk-views-phase']);
 });

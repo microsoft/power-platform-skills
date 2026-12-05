@@ -7,7 +7,7 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, appUniqueName } = require('./helpers/lifecycle-harness.js');
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 
 // Current-layer and sitemap-component proofs add four GETs and replace one name lookup.
 // Pin their request shape too, so an unrelated fallback cannot hide inside the total.
@@ -16,6 +16,8 @@ const { validateAppSpec } = require('../lib/app-spec.js');
 // The command-bar inventory adds two: the `appaction` entity-set lookup and one `appactions` read for up to 20 of the app's tables.
 // The field security profile report adds one: the app solution's type-70 (Field Security Profile) components. This app secures no
 // column, so it sends no `fieldpermission` read, and the solution holds no profile, so no `fieldsecurityprofiles` read either.
+// The v2 SDK keeps a table's EntitySetName for one public call; the engine keeps it for the run, so each table's set name is read once,
+// as on the v1 SDK.
 const DOWNLOAD_READS = 86;
 
 const reason = { label: 'Review', state: 'Active', value: 100000042, color: '#336699' };

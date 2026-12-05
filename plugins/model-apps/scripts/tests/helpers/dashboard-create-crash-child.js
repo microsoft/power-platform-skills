@@ -3,7 +3,8 @@
 // is the boundary under test: the binding store and the maker's SDK workspace are files on disk, and only what reached
 // them may decide the next build, never anything a process still holds in memory.
 //   node dashboard-create-crash-child.js <input.json>
-//   input: { action: 'crash' | 'recover', timing: 'before' | 'after', dir, workspaceDir, wireFile, crashFile, output }
+//   input: { action: 'crash' | 'recover', timing: 'before' | 'after', dir, workspaceDir, wireFile, crashFile, output, platform? }
+// (`platform` is the service's measured behaviour both processes' wires answer with: helpers/managed-wire.js `platform`.)
 // `crash`: a build creates a new declared dashboard, and its create POST succeeds; the process then exits at once (77),
 // with no unwinding, immediately BEFORE the store writes the durable acknowledgement of that create (`timing: before`)
 // or immediately AFTER it (`timing: after`). The service's rows are written to `wireFile` first, as the service would
@@ -19,8 +20,8 @@ const CRASH_EXIT = 77;
 const createPosts = (wire) => wire.log.filter((e) => e.method === 'POST' && /^systemforms$/i.test(e.path)).length;
 const dashboard = declared([{ key: 'open', type: 'list', view: 'Open cases' }]);
 
-async function crash({ timing, dir, workspaceDir, wireFile, crashFile }) {
-  const wire = createManagedWire();
+async function crash({ timing, dir, workspaceDir, wireFile, crashFile, platform }) {
+  const wire = createManagedWire({ platform });
   const w = await makerRun({ wire, dir, workspaceDir });
   const answer = w.store.noteDashboardCreateAnswer.bind(w.store);
   // The send observer calls this once the create POST has succeeded on the service; it is the one store write that
@@ -41,9 +42,9 @@ async function crash({ timing, dir, workspaceDir, wireFile, crashFile }) {
   throw new Error('the create was acknowledged without reaching the store');
 }
 
-async function recover({ dir, workspaceDir, wireFile, output }) {
+async function recover({ dir, workspaceDir, wireFile, output, platform }) {
   const state = JSON.parse(fs.readFileSync(wireFile, 'utf8'));
-  const wire = createManagedWire();
+  const wire = createManagedWire({ platform });
   for (const row of state.saved) wire.putForm(row);
   for (const row of state.published) wire.published.set(row.formid, row);
   const w = await makerRun({ wire, dir, workspaceDir });

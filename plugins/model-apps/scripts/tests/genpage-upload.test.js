@@ -19,11 +19,11 @@ const fs = require('node:fs');
 
 const uploadMod = require('../genpage-upload.js');
 const { notPlainFile } = uploadMod;
-const realBase = require('../lib/genpage-base.js');
+const realBase = require('../host/genpage-base.js');
 const { pageHash, writeMarker, readMarker, markerPath, deployedCopyPath } = realBase;
 // How a path appears in a command a message suggests: bare when plain, single-quoted otherwise (a Windows temp path has backslashes).
-const { commandArg } = require('../lib/cli-failure.js');
-const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
+const { commandArg } = require('../host/cli-failure.js');
+const { makeGenpageSdk } = require('../host/genpage-sdk.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
 const { FakeSdk } = require('./helpers/fake-genpage-sdk.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE, appTransport, APP_ID: REAL_APP, APP_EXISTING_PAGE_ID } = require('./helpers/fake-genpage-server.js');
@@ -1092,7 +1092,8 @@ test('--add-to-sitemap asks for the environment\'s base language once, before th
     assert.deepStrictEqual(only(genpage, 'placeInApp'), [APP, { pages: [{ pageId: NEW_ID, title: 'N' }], dataSources: 'account', languageCode: language }]);
     const order = genpage.calls.map((c) => c.method);
     assert.strictEqual(order.filter((method) => method === 'baseLanguage').length, 1, 'asked once');
-    assert.ok(order.indexOf('create') < order.indexOf('baseLanguage') && order.indexOf('baseLanguage') < order.indexOf('placeInApp'), `the page is written, then the language read, then the placement: ${order.join(', ')}`);
+    // The language is read before the page is written: a create that places its page first reads the app's titles in it (engine/features/pages/page-name-taken.js), and the placement is told that same answer.
+    assert.ok(order.indexOf('baseLanguage') < order.indexOf('create') && order.indexOf('create') < order.indexOf('placeInApp'), `the language is read, then the page written, then the placement: ${order.join(', ')}`);
   }
 });
 
@@ -1108,20 +1109,23 @@ test('an upload that places no page — it only pins the views of its tables —
   assert.deepStrictEqual(appless.of('baseLanguage'), []);
 });
 
-test('a language that cannot be read leaves the placement unfinished — nothing is guessed in its place, and the only thing said of the navigation is that this run changed nothing in it', async () => {
+// A create that places its page reads the base language BEFORE it writes anything: the titles the page's name is checked against are read in it (engine/features/pages/page-name-taken.js).
+// So a language that cannot be read stops the create with nothing made — it no longer leaves a page that is written and not placed. (A run that COMPLETES a
+// placement is not asked about its name, reads the language at the placement, and reports as below.)
+test('a language that cannot be read stops a create that places its page before anything is written — nothing is guessed in its place, and no page is left unplaced', async () => {
   const file = codeFile();
   const unreadable = Object.assign(new Error(`HTTP 503 from ${ENV}/api/data/v9.0/organizations?$select=languagecode: the service is busy`), { code: 'CONNECTION_ERROR' });
   const genpage = environment({ languageError: unreadable });
   const r = await run(createArgs(file, [...NAMED, '--add-to-sitemap']), genpage);
-  assert.strictEqual(r.ok, false, 'an unplaced page is not a successful deployment');
-  assert.strictEqual(r.payload.pageId, NEW_ID, 'the id is reported, so the page can be completed');
+  assert.strictEqual(r.ok, false);
+  assert.strictEqual(r.payload.code, 'page-names-unreadable');
+  assert.strictEqual(r.payload.outcome, 'nothing');
+  assert.ok(!('pageId' in r.payload), 'no page id: no page was made');
   assert.strictEqual(r.payload.appId, APP);
-  assert.match(r.payload.error, new RegExp(`^page ${NEW_ID} was created and published, but its placement in app ${APP}'s navigation is unfinished: the environment's base language, which the entry's title is written in, could not be read \\(HTTP 503 from .*languagecode: the service is busy\\); no other language is assumed in its place\\. This run changed nothing in the app's navigation\\. `));
-  assert.match(r.payload.error, new RegExp(`To finish it, run the same command again with --page-id ${NEW_ID} added and nothing else changed, once the language can be read: .*Or run node scripts/genpage\\.js add-to-app --env \\S+ --app-id ${APP} --page-id ${NEW_ID}, which places the page, or finishes a placement that was saved, whichever is left\\.$`));
-  assert.doesNotMatch(r.payload.error, /NOT added|in Maker|did not look at/, 'it says nothing of the navigation that it did not learn');
-  assert.ok(!('saved' in r.payload), 'and claims no placement that was saved: on a first attempt there is no entry to have been');
+  assert.match(r.payload.error, new RegExp(`^nothing was written: the environment's base language, which the titles of the pages in app ${APP}'s navigation are read in to check the new page's name against them, could not be read \\(HTTP 503 from .*languagecode: the service is busy\\)\\. Run the same command again once it can be read\\.$`));
+  assert.strictEqual(genpage.of('create').length, 0, 'the page was not written');
   assert.strictEqual(genpage.of('placeInApp').length, 0, 'the app was not edited with a guess');
-  assert.strictEqual(readMarker(file).unfinished, 'place');
+  assert.strictEqual(readMarker(file), null, 'and there is no marker: nothing is unfinished');
   assert.strictEqual(genpage.disposed, 1);
 });
 
@@ -1170,13 +1174,17 @@ test('the run that COMPLETES a placement and cannot read the language says only 
   assert.strictEqual(readMarker(file).unfinished, undefined, 'finished');
 });
 
-test('a create whose language cannot be read AND whose base marker could not be written has only the verb to finish by — the report does not offer a marker that is not there', async () => {
+// The run that completes a page INTO an app reads the language at the placement. When it cannot, and the marker of this run could not be written either, the verb is the only way to finish.
+test('a completion whose language cannot be read AND whose base marker could not be written has only the verb to finish by — the report does not offer a marker that is not there', async () => {
   const file = codeFile();
-  const unreadable = Object.assign(new Error(`HTTP 503 from ${ENV}/api/data/v9.0/organizations?$select=languagecode: the service is busy`), { code: 'CONNECTION_ERROR' });
-  const genpage = environment({ languageError: unreadable });
-  const r = await run(createArgs(file, [...NAMED, '--add-to-sitemap']), genpage, { base: { ...realBase, writeMarker() { throw new Error('disk full'); } } });
+  const genpage = environment({ pages: [], onCreate: () => ({ publish: { kind: 'failed', detail: 'timed out' } }) });
+  const first = await run(['--env', ENV, '--code-file', file, ...NAMED], genpage);
+  assert.strictEqual(first.ok, false);
+  assert.strictEqual(readMarker(file).unfinished, 'publish');
+  genpage.baseLanguage = async () => { throw Object.assign(new Error(`HTTP 503 from ${ENV}/api/data/v9.0/organizations?$select=languagecode: the service is busy`), { code: 'CONNECTION_ERROR' }); };
+  const r = await run(['--env', ENV, '--app-id', APP, '--code-file', file, ...NAMED, '--add-to-sitemap', ...adviceFor(first)], genpage, { base: { ...realBase, writeMarker() { throw new Error('disk full'); } } });
   assert.strictEqual(r.ok, false);
-  assert.match(r.payload.error, new RegExp(`^page ${NEW_ID} was created and published, but its placement in app ${APP}'s navigation is unfinished: the environment's base language, which the entry's title is written in, could not be read \\(.*\\); no other language is assumed in its place\\. This run changed nothing in the app's navigation\\. Once the language can be read, node scripts/genpage\\.js add-to-app --env \\S+ --app-id ${APP} --page-id ${NEW_ID} places the page, or finishes a placement that was saved, whichever is left\\.$`));
+  assert.match(r.payload.error, new RegExp(`^page ${NEW_ID} was saved and published, but its placement in app ${APP}'s navigation is unfinished: the environment's base language, which the entry's title is written in, could not be read \\(.*\\); no other language is assumed in its place\\. This run changed nothing in the app's navigation\\. Once the language can be read, node scripts/genpage\\.js add-to-app --env \\S+ --app-id ${APP} --page-id ${NEW_ID} places the page, or finishes a placement that was saved, whichever is left\\.$`));
   assert.doesNotMatch(r.payload.error, /same command again|NOT added/);
 });
 
@@ -1196,20 +1204,20 @@ test('completing a publish that failed INTO an app, where the language cannot be
   assert.strictEqual(readMarker(file).unfinished, 'place', 'the placement is what is left now');
 });
 
-test('the run that completes a placement asks for the language and tells the placement too — the first run did not get as far as placing the page, and neither did it read the language', async () => {
+test('the run that completes a placement asks for the language and tells the placement too — the first run did not get as far as placing the page, and read the language only to check the page\'s name', async () => {
   const file = codeFile();
   let publishFails = true;
   const genpage = environment({ pages: [], language: 1031, onCreate: () => (publishFails ? { publish: { kind: 'failed', detail: 'the publish timed out' } } : {}) });
   const args = createArgs(file, [...NAMED, '--add-to-sitemap']);
   const first = await run(args, genpage);
   assert.strictEqual(first.ok, false);
-  assert.strictEqual(genpage.of('baseLanguage').length, 0, 'a page that is not published is not placed, so no language is asked for');
+  assert.strictEqual(genpage.of('baseLanguage').length, 1, 'read once, before the write, for the check of the page\'s name; a page that is not published is not placed, so it is not asked for again');
   publishFails = false;
   const second = await run([...args, ...adviceFor(first)], genpage);
   assert.strictEqual(second.ok, true, JSON.stringify(second.payload));
   assert.strictEqual(second.payload.addedToSitemap, true);
   assert.deepStrictEqual(genpage.of('placeInApp').map((c) => [c.args[1].languageCode, c.args[1].finish]), [[1031, true]]);
-  assert.strictEqual(genpage.of('baseLanguage').length, 1);
+  assert.strictEqual(genpage.of('baseLanguage').length, 2, 'and once by the completion, for its placement');
 });
 
 // A completion that is not a placement — the create asked for none and only its publish failed — has no app to publish: it pins views and never asks for a finish.
@@ -1272,7 +1280,7 @@ function appWithPublishedLayer({ publishTakesEffect = true } = {}) {
       appmodulecomponent: () => [{ objectid: 'dddddddd-4444-4444-8444-dddddddddddd', componenttype: 62 }],
       sitemap: () => [{ sitemapxml: published.xml }],
     },
-    // The app's unique name, which names the pages lease the upload takes (lib/standalone-page-lease.js), read from the saved layer.
+    // The app's unique name, which names the pages lease the upload takes (host/standalone-page-lease.js), read from the saved layer.
     onGet: async (url) => (url.startsWith('/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()')
       ? { status: 200, body: { value: [{ appmoduleid: APP, uniquename: 'contoso_review' }] } }
       : { status: 404, body: null }),
@@ -2052,7 +2060,7 @@ function realBackend(server, { navigation = {}, made = [], deps = {} } = {}) {
     const genpage = makeGenpageSdk(env, { httpClient: server.http(), mkdtempSync: (prefix) => { const dir = fs.mkdtempSync(prefix); made.push(dir); return dir; }, ...deps, ...fromScript });
     genpage.enumeratePages = async (appId) => { const pages = navigation[appId] || []; return { ok: true, pages, empty: pages.length === 0 }; };
     genpage.placeInApp = async () => ({ added: [], alreadyPlaced: [], pinnedViews: [], warnings: [], appEdited: false });
-    // The name of the app's pages lease an upload with --app-id takes (lib/standalone-page-lease.js): one more app read.
+    // The name of the app's pages lease an upload with --app-id takes (host/standalone-page-lease.js): one more app read.
     genpage.appUniqueName = async () => 'contoso_review';
     return genpage;
   };
@@ -2071,7 +2079,7 @@ async function storedPage(server, id) {
 test('REAL SDK: hostile text — a prompt, an agent message, a quoted name — is stored exactly as written; no process is started, and the workspace is gone before the report', async (t) => {
   const server = serverWithAccount();
   // The backend's workspace is made in the plugin's own folder of the temp folder. On Windows a folder that this run makes there is given its access list by the programs of the system itself,
-  // icacls and whoami (lib/windows-folder-acl.js), and one that another run has made is judged by them — and, for its owner, by PowerShell: the plugin's own, which never see text of the
+  // icacls and whoami (host/windows-folder-acl.js), and one that another run has made is judged by them — and, for its owner, by PowerShell: the plugin's own, which never see text of the
   // page. This test is about what the text starts, so it runs in a temp folder of its own, where the folder is made by this run (icacls and whoami are let through and not counted).
   const privateTemp = fs.mkdtempSync(path.join(os.tmpdir(), 'genpage-upload-temp-'));
   const savedTemp = { TEMP: process.env.TEMP, TMP: process.env.TMP, TMPDIR: process.env.TMPDIR };
@@ -2264,7 +2272,7 @@ test('REAL SDK: a create whose answer is lost and whose page cannot be read repo
   assert.strictEqual(fs.existsSync(markerPath(file)), false, 'and no base is recorded for a page nobody has seen');
 });
 
-// A throttled page write is waited out for up to five minutes (lib/throttle-budget.js), and the upload — which is not a build, and has no run budget of its own to be handed — is given a `warn` seam that writes on stderr:
+// A throttled page write is waited out for up to five minutes (engine/transport/throttle-budget.js), and the upload — which is not a build, and has no run budget of its own to be handed — is given a `warn` seam that writes on stderr:
 // a wait of more than a few seconds is a line there, and what the service asked is said in the words of the command and not the build's. Stdout carries the JSON result alone.
 test('REAL SDK: a throttled write the service asks to wait nine seconds for is announced on stderr as a WARNING line — once, and not in the result — and the page is written once', async (t) => {
   const server = serverWithAccount();
@@ -2318,7 +2326,7 @@ function serverTransport(server, refuse = () => undefined) {
 // A publish the budget has no room to wait for comes AFTER the create has committed, so a run of the same command again would create a second page. The HTTP client's line on stderr is the fact alone — what the service asked, and that the
 // request was not sent again — and the way to finish is the result's: the same command with the page that was saved named. These run it as a caller would, against the service once it answers.
 test('REAL SDK: a publish the budget has no room to wait for is said on stderr with no advice — the result names the page that was saved, and its advice, run as given, finishes that page and makes no second', async (t) => {
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
   const server = serverWithAccount();
   let throttled = true;
   const slept = [];
@@ -2327,7 +2335,7 @@ test('REAL SDK: a publish the budget has no room to wait for is said on stderr w
   const refusePublish = (method, requestPath) => {
     if (!(throttled && method === 'POST' && /\/PublishXml$/.test(requestPath))) return undefined;
     throttled = false;
-    // A throttle of the service protection limits, by its documented code: the one 429 a publish is waited out for. A publish the customization lock refused is sent once (lib/sdk-http-client.js, publishOnce).
+    // A throttle of the service protection limits, by its documented code: the one 429 a publish is waited out for. A publish the customization lock refused is sent once (host/sdk-http-client.js, publishOnce).
     return { statusCode: 429, headers: { 'retry-after': '600' }, body: '{"error":{"code":"0x80072322","message":"Number of requests exceeded the limit of 6000 over time window of 300 seconds."}}' };
   };
   const backend = (env, fromScript = {}) => {

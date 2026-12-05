@@ -10,7 +10,7 @@
 // models: once answered in English and once in another language, with the same code. The other language must come to the same outcome
 // — the same steps, warnings, requests and result. Of the non-English texts only the key's Spanish one is the platform's own (the same
 // environment answered the other creates in English, and those English texts are its own too where a test says so); the others are
-// written for these tests, to be words the English rule cannot read. The codes are the ones lib/entity-provision.js documents
+// written for these tests, to be words the English rule cannot read. The codes are the ones host/entity-provision.js documents
 // (ALREADY_EXISTS_CODES). What must not move: a code of ANOTHER create, a generic code, and a code that the words only quote do not by
 // themselves make an answer an already-exists one — given words the English rule cannot read, such an answer stops the build (the 409
 // and English-word rules are unchanged and still apply whatever code an answer carries, save a key create's 0x80060894, whose words are
@@ -26,9 +26,9 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { makeRunner, provisionDataModel, BuildHalt, ALREADY_EXISTS_CODES } = require('../lib/entity-provision.js');
+const { makeRunner, provisionDataModel, BuildHalt, ALREADY_EXISTS_CODES } = require('../host/entity-provision.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const ORG = 'https://contoso.crm.dynamics.com';
 
 const ok = (body) => ({ status: 200, body });
@@ -170,7 +170,7 @@ test('an alternate key refused in another language with a code that does not say
 // build naming it, the columns and what to do; and a read that fails, or shows no key over exactly those columns, stops it with the
 // platform's own error. The Spanish text is written for these tests; the English one is the reference's.
 const { isTransientHalt } = require('../build-model-app.js');
-const { retryPolicyFor, RETRY } = require('../lib/retry-policy.js');
+const { retryPolicyFor, RETRY } = require('../host/retry-policy.js');
 
 const KEYS_PROBE = `${PROBE}&$expand=Keys($select=SchemaName,KeyAttributes)`;
 const TABLE_LIST = '/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity';
@@ -361,7 +361,7 @@ test('a status reason refused in Spanish because its value is taken (0x80044310)
   assert.deepStrictEqual(english.unmodelled, []);
   assert.strictEqual(english.error, undefined, english.error && english.error.message);
   assert.ok(english.steps.includes('skip status reason contoso_Project: En revision (exists)'), english.steps.join(' | '));
-  // `statusReasonValues` holds each table's reasons in a null-prototype map (lib/own-keys.js: a label can be `__proto__`); its JSON is compared.
+  // `statusReasonValues` holds each table's reasons in a null-prototype map (engine/support/own-keys.js: a label can be `__proto__`); its JSON is compared.
   assert.deepStrictEqual(JSON.parse(JSON.stringify(english.result.statusReasonValues)), { contoso_project: { 'En revision': { value: 100000000, stateCode: 0 } } }, 'the pinned value is kept for the sample data');
   const spanish = await build(STATUSED, statusRefusedWith(refused('0x80044310', 'El valor de estado 100000000 no es valido para el conjunto de opciones 00000000-0000-0000-0000-000000000001 porque ya existe otra opcion con ese valor')));
   assert.strictEqual(spanish.error, undefined, spanish.error && spanish.error.message);

@@ -7,10 +7,10 @@
 // leaves each deployed stage where it is in the process — a stage added or renamed, a step added, renamed, rebound, made required or
 // optional or moved — and REFUSES (with the reason and what to do) any that removes a stage or a step or reorders the stages,
 // applying no stage or step edit of that flow (its Active/Draft state is converged on its own). The platform facts it rests on, and what is
-// still to be measured live, are in lib/bpf-stages.js.
+// still to be measured live, are in engine/features/process-flows/stages.js.
 //
 // Layered like business-process-flows.test.js:
-//   1. the pure plan (lib/bpf-stages.js) — which edits are applied, which refused, and how;
+//   1. the pure plan (engine/features/process-flows/stages.js) — which edits are applied, which refused, and how;
 //   2. the build over an artifact-aware double of the SDK's element surface — what is written, in what order, how it is reported;
 //   3. the change classifier — an edit the build applies is not debt, one it refuses is;
 //   4. the REAL BUNDLE over a fake Dataverse that serves the flow's own XAML — what actually goes over the wire for an Active and a
@@ -21,15 +21,15 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { bpfDef, runSdkBuild: runSdkBuildInPlace, inspectBpfStages, applyBpfStages } = require('../lib/sdk-build.js');
+const { bpfDef, runSdkBuild: runSdkBuildInPlace, inspectBpfStages, applyBpfStages } = require('../host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
-const { desiredBpfStages, deployedBpfStages, diffBpfStages, describeBpfEdit, describeBpfRefusals } = require('../lib/bpf-stages.js');
-const { classifyChanges } = require('../lib/classify-changes.js');
+const { desiredBpfStages, deployedBpfStages, diffBpfStages, describeBpfEdit, describeBpfRefusals } = require('../../engine/features/process-flows/stages.js');
+const { classifyChanges } = require('../../engine/build/changed-only/classify.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const tempDirs = [];
 test.after(() => { for (const d of tempDirs) fs.rmSync(d, { recursive: true, force: true }); });
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -555,6 +555,20 @@ for (const [how, refusePush] of [['thrown', notImplemented()], ['returned by val
   });
 }
 
+// A refusal code on an error whose push facts say the write may stand is no proof that nothing was written, so the flow is not
+// reported as untouched: the build stops on that error. The newer SDK says so as a final error (`resend: 'never'`) or as a partial
+// push whose first write committed and was recorded (no `resend` mark). Inert on today's bundle (no facts).
+test('a refusal code on a typed error whose write may stand (final, or partial and recorded) halts the build instead of reporting the edit as not applied', async () => {
+  for (const facts of [{ outcome: 'unknown', resend: 'never' }, { outcome: 'partial', primary: 'committed', local: { kind: 'recorded' } }]) {
+    const d = DEPLOYED();
+    const mayStand = Object.defineProperty(notImplemented(), 'pushFacts', { value: Object.freeze({ type: 'bpf', id: 'flow-1', ...facts }) });
+    const r = await rebuild(flowOf([...d.stages, stage('Archive', 'Notes:new_notes')]), d, { refusePush: mayStand });
+    assert.ok(r.error, `${facts.outcome}: the build stops`);
+    assert.ok(!r.done.some((e) => e.status === 'skip'), `${facts.outcome}: nothing is reported as skipped`);
+    assert.ok(!r.warnings.some((w) => /NOT applied/.test(w)), `${facts.outcome}: nothing claims the edit was not applied`);
+  }
+});
+
 test('STATE: an edit the SDK refuses does not stop the flow\'s state from being converged', async () => {
   const d = DEPLOYED();
   const want = flowOf([...d.stages, stage('Archive', 'Notes:new_notes')]);
@@ -974,7 +988,7 @@ test('REAL BUNDLE: a stale local copy is replaced by the environment\'s — the 
 //   {"error":{"code":"0x80071151","message":"Cannot start the requested operation [EntityCustomization] because there is another [WorkflowSetState] running…"}}
 //   --changesetresponse_<id>--
 //   --batchresponse_<id>--
-// The plugin's HTTP client delivers it once — a `$batch` it never sends again but for the two kinds lib/sdk-http-client.js names — and the
+// The plugin's HTTP client delivers it once — a `$batch` it never sends again but for the two kinds host/sdk-http-client.js names — and the
 // SDK sends the IDENTICAL change set again after its first wait (2 s), the guard still under the caller's If-Match, so a flow edited in the
 // meantime would fail it 412 with nothing written. This is the one BPF write the plugin makes that the SDK's lock re-send reaches: a Draft
 // flow's edit is one PATCH, and the plugin never takes the deactivate, edit and activate cycle (its client has postRaw).
@@ -1003,7 +1017,7 @@ async function settleBpfWaits(t, promise) {
 }
 
 test('REAL BUNDLE: an Active flow\'s change set the customization lock refuses is delivered ONCE by the plugin\'s HTTP client and sent again by the SDK — the edit lands under the same If-Match, and the flow stays Active', async () => {
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
   const { fake, id, row } = await realBpf();
   const batches = [];
@@ -1080,7 +1094,9 @@ test('REAL BUNDLE: an ambiguous 503 envelope carrying a lock-refused part never 
   const d = DEPLOYED();
   const want = flowOf([{ ...d.stages[0], name: 'Intake' }, d.stages[1], d.stages[2]]);
   const inspected = await inspectBpfStages(sdk, want, id);
-  await assert.rejects(applyBpfStages(sdk, want, id, inspected.plan), { code: 'CONNECTION_ERROR' });
+  // The 503 envelope leaves the write's outcome unknown, whatever its parts say: the typed push outcome names that, and the
+  // push is not sent again.
+  await assert.rejects(applyBpfStages(sdk, want, id, inspected.plan), { code: 'PUSH_OUTCOME_UNKNOWN' });
   assert.strictEqual(sends, 1);
   assert.deepStrictEqual(fake.log, []);
   assert.deepStrictEqual(xamlStages(row()), ['Triage', 'Resolve', 'Close']);

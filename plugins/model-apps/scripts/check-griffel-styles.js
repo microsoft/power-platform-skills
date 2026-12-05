@@ -4,12 +4,12 @@
 //
 // Compiling a page does not run `makeStyles` and TypeScript does not know Griffel's list, so a page with `borderWidth: '1px'` in a style object
 // compiles, uploads and then renders without the border (the browser console logs `@griffel/react: You are using unsupported shorthand CSS property`). The rule itself
-// — which ten properties, and where in the page they count — lives in lib/griffel-styles.js. This wrapper exists so the orchestrator, an AI following SKILL.md,
+// — which ten properties, and where in the page they count — lives in engine/features/pages/griffel-styles.js. This wrapper exists so the orchestrator, an AI following SKILL.md,
 // gets a yes/no answer it cannot talk itself past, instead of a grep it has to read the result of.
 //
 // It runs a second check on a file that is a page (one with a default export): does the page establish its own scroll context? The host shows a page in a
 // container of fixed height and never scrolls it, so a page in which nothing both has a bounded height and scrolls is cut off below the fold, silently. That
-// rule lives in lib/page-scroll.js (AB#6793599). One command runs both, so no flow that checks a page can skip one of them.
+// rule lives in host/page-scroll.js (AB#6793599). One command runs both, so no flow that checks a page can skip one of them.
 //
 // Usage:
 //   node check-griffel-styles.js --file <page.tsx> [--existing]
@@ -40,8 +40,8 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { griffelStyleProblems } = require('./lib/griffel-styles.js');
-const { pageScrollProblems } = require('./lib/page-scroll.js');
+const { griffelStyleProblems } = require('../engine/features/pages/griffel-styles.js');
+const { pageScrollProblems } = require('./host/page-scroll.js');
 
 // `existing`: the page was not generated in this run (a downloaded page an edit touches, a maker's hand edit), so a missing scroll context
 // is the maker's to decide on: it is reported in `notes` and does not change `ok` or the exit code. Griffel problems are judged the same in

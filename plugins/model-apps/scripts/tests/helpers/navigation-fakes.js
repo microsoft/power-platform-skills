@@ -86,6 +86,8 @@ function pagesEnvironment({ existing = false, existingSitemap = { areas: [] } } 
       if (set === 'solution') return [];
       if (set === 'webresource' || set === 'uxagentproject' || set === 'systemform') return [];
       if (set === 'savedquery') return [{ savedqueryid: 'defview-x', isdefault: true }];
+      // The build resolves the label language before it writes and refuses when the organization reports none.
+      if (set === 'organization') return [{ languagecode: 1033 }];
       return [{ publisherid: 'pub-1' }];
     },
     findArtifact: async (kind) => (kind === 'app' && existing ? 'app-existing' : null),
@@ -137,7 +139,7 @@ function pagesEnvironment({ existing = false, existingSitemap = { areas: [] } } 
   return { sdk: recorded(base, calls), calls, store };
 }
 
-// The page backend as the build sees it (lib/genpage-sdk.js, through the shared stand-in helpers/fake-genpage.js): an environment
+// The page backend as the build sees it (host/genpage-sdk.js, through the shared stand-in helpers/fake-genpage.js): an environment
 // with no generated pages, so the build creates each page of the spec, under an id the backend mints — the ids the pac double these
 // tests were written with minted, so the requests a build makes (the navigation names each page's id) compare with the recorded
 // ones. `uploads` is the names of the pages it was asked to write, created or updated.

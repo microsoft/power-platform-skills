@@ -1,0 +1,663 @@
+{
+ "suppliedButBlank": [
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": false
+  },
+  {
+   "value": true
+  },
+  {
+   "value": true
+  }
+ ],
+ "sourceText": [
+  {
+   "value": ""
+  },
+  {
+   "value": "abc"
+  },
+  {
+   "value": "é漢😀"
+  },
+  {
+   "value": "﻿with a bom"
+  },
+  {
+   "error": "the page source is not valid text (it holds an unpaired surrogate), so it cannot be stored as UTF-8",
+   "code": "GENPAGE_SOURCE_NOT_UTF8"
+  },
+  {
+   "value": "plain"
+  },
+  {
+   "value": "a"
+  },
+  {
+   "error": "the page source is not valid UTF-8 — a page is stored as UTF-8 text, and sending it with bytes replaced would deploy something other than what was checked. Save the file as UTF-8 and run it again.",
+   "code": "GENPAGE_SOURCE_NOT_UTF8"
+  },
+  {
+   "error": "the page source must be text or the bytes of a file",
+   "code": "GENPAGE_SOURCE_INVALID"
+  },
+  {
+   "error": "the page source must be text or the bytes of a file",
+   "code": "GENPAGE_SOURCE_INVALID"
+  },
+  {
+   "error": "the page source must be text or the bytes of a file",
+   "code": "GENPAGE_SOURCE_INVALID"
+  }
+ ],
+ "unescapePacName": [
+  {
+   "value": "plain"
+  },
+  {
+   "value": "say \"hi\""
+  },
+  {
+   "value": "\\\""
+  },
+  {
+   "value": "\""
+  },
+  {
+   "value": ""
+  },
+  {
+   "value": "42"
+  },
+  {
+   "value": "null"
+  }
+ ],
+ "hashOfPage": {
+  "value": true
+ },
+ "holdsWhatWasSent": [
+  [
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   }
+  ],
+  [
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   }
+  ],
+  [
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   }
+  ],
+  [
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   }
+  ],
+  [
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": true
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   }
+  ],
+  [
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": true
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   }
+  ],
+  [
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   }
+  ],
+  [
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   },
+   {
+    "value": false
+   }
+  ]
+ ],
+ "describeDivergence": [
+  [
+   {
+    "error": "Cannot read properties of null (reading 'name')"
+   },
+   {
+    "value": "it is named undefined, and the creates sent , and its source is not any of those that were sent"
+   },
+   {
+    "value": "it is named \"Home\", and the creates sent , and its source is not any of those that were sent"
+   },
+   {
+    "value": "it is named \"Home\", and the creates sent , and its source is not any of those that were sent"
+   },
+   {
+    "value": "it is named \"Other\", and the creates sent , and its source is not any of those that were sent"
+   },
+   {
+    "value": "it is named \"Home\", and the creates sent , and its source is not any of those that were sent"
+   },
+   {
+    "value": "it is named \"Other\", and the creates sent , and its source is not any of those that were sent"
+   },
+   {
+    "value": "it is named \"é漢😀\", and the creates sent , and its source is not any of those that were sent"
+   }
+  ],
+  [
+   {
+    "error": "Cannot read properties of null (reading 'name')"
+   },
+   {
+    "value": "it is named undefined, and the creates sent , and its source is not any of those that were sent"
+   },
+   {
+    "value": "it is named \"Home\", and the creates sent , and its source is not any of those that were sent"
+   },
+   {
+    "value": "it is named \"Home\", and the creates sent , and its source is not any of those that were sent"
+   },
+   {
+    "value": "it is named \"Other\", and the creates sent , and its source is not any of those that were sent"
+   },
+   {
+    "value": "it is named \"Home\", and the creates sent , and its source is not any of those that were sent"
+   },
+   {
+    "value": "it is named \"Other\", and the creates sent , and its source is not any of those that were sent"
+   },
+   {
+    "value": "it is named \"é漢😀\", and the creates sent , and its source is not any of those that were sent"
+   }
+  ],
+  [
+   {
+    "error": "Cannot read properties of null (reading 'name')"
+   },
+   {
+    "value": "it is named undefined, and the creates sent , and its source is not any of those that were sent"
+   },
+   {
+    "value": "it is named \"Home\", and the creates sent , and its source is not any of those that were sent"
+   },
+   {
+    "value": "it is named \"Home\", and the creates sent , and its source is not any of those that were sent"
+   },
+   {
+    "value": "it is named \"Other\", and the creates sent , and its source is not any of those that were sent"
+   },
+   {
+    "value": "it is named \"Home\", and the creates sent , and its source is not any of those that were sent"
+   },
+   {
+    "value": "it is named \"Other\", and the creates sent , and its source is not any of those that were sent"
+   },
+   {
+    "value": "it is named \"é漢😀\", and the creates sent , and its source is not any of those that were sent"
+   }
+  ],
+  [
+   {
+    "error": "Cannot read properties of null (reading 'name')"
+   },
+   {
+    "error": "Cannot read properties of null (reading 'name')"
+   },
+   {
+    "error": "Cannot read properties of null (reading 'name')"
+   },
+   {
+    "error": "Cannot read properties of null (reading 'name')"
+   },
+   {
+    "error": "Cannot read properties of null (reading 'name')"
+   },
+   {
+    "error": "Cannot read properties of null (reading 'name')"
+   },
+   {
+    "error": "Cannot read properties of null (reading 'name')"
+   },
+   {
+    "error": "Cannot read properties of null (reading 'name')"
+   }
+  ],
+  [
+   {
+    "error": "Cannot read properties of null (reading 'name')"
+   },
+   {
+    "value": "it is named undefined, and the create sent \"Home\", and its source is not the one that was sent"
+   },
+   {
+    "value": "its source is not the one that was sent"
+   },
+   {
+    "value": "its name and its source were sent by different creates"
+   },
+   {
+    "value": "it is named \"Other\", and the create sent \"Home\""
+   },
+   {
+    "value": "its source is not the one that was sent"
+   },
+   {
+    "value": "it is named \"Other\", and the create sent \"Home\", and its source is not the one that was sent"
+   },
+   {
+    "value": "it is named \"é漢😀\", and the create sent \"Home\", and its source is not the one that was sent"
+   }
+  ],
+  [
+   {
+    "error": "Cannot read properties of null (reading 'name')"
+   },
+   {
+    "value": "it is named undefined, and the creates sent \"Home\" or \"Other\", and its source is not any of those that were sent"
+   },
+   {
+    "value": "its source is not any of those that were sent"
+   },
+   {
+    "value": "its name and its source were sent by different creates"
+   },
+   {
+    "value": "its name and its source were sent by different creates"
+   },
+   {
+    "value": "its source is not any of those that were sent"
+   },
+   {
+    "value": "its source is not any of those that were sent"
+   },
+   {
+    "value": "it is named \"é漢😀\", and the creates sent \"Home\" or \"Other\", and its source is not any of those that were sent"
+   }
+  ],
+  [
+   {
+    "error": "Cannot read properties of null (reading 'name')"
+   },
+   {
+    "value": "it is named undefined, and the creates sent \"Home\" or \"Away\", and its source is not any of those that were sent"
+   },
+   {
+    "value": "its source is not any of those that were sent"
+   },
+   {
+    "value": "its source is not any of those that were sent"
+   },
+   {
+    "value": "it is named \"Other\", and the creates sent \"Home\" or \"Away\", and its source is not any of those that were sent"
+   },
+   {
+    "value": "its source is not any of those that were sent"
+   },
+   {
+    "value": "it is named \"Other\", and the creates sent \"Home\" or \"Away\", and its source is not any of those that were sent"
+   },
+   {
+    "value": "it is named \"é漢😀\", and the creates sent \"Home\" or \"Away\", and its source is not any of those that were sent"
+   }
+  ],
+  [
+   {
+    "error": "Cannot read properties of null (reading 'name')"
+   },
+   {
+    "value": "it is named undefined, and the create sent \"é漢😀\", and its source is not the one that was sent"
+   },
+   {
+    "value": "it is named \"Home\", and the create sent \"é漢😀\", and its source is not the one that was sent"
+   },
+   {
+    "value": "it is named \"Home\", and the create sent \"é漢😀\", and its source is not the one that was sent"
+   },
+   {
+    "value": "it is named \"Other\", and the create sent \"é漢😀\", and its source is not the one that was sent"
+   },
+   {
+    "value": "it is named \"Home\", and the create sent \"é漢😀\", and its source is not the one that was sent"
+   },
+   {
+    "value": "it is named \"Other\", and the create sent \"é漢😀\", and its source is not the one that was sent"
+   },
+   {
+    "value": "its source is not the one that was sent"
+   }
+  ]
+ ],
+ "genPagesOfSiteMap": [
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": [
+    {
+     "pageId": "AAA",
+     "name": "First"
+    }
+   ]
+  },
+  {
+   "value": [
+    {
+     "pageId": "12"
+    }
+   ]
+  }
+ ],
+ "entityTablesOfSiteMap": [
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": []
+  },
+  {
+   "value": [
+    "contoso_item"
+   ]
+  },
+  {
+   "value": [
+    "account"
+   ]
+  }
+ ],
+ "missingTableOf": [
+  [
+   {
+    "value": null
+   },
+   {
+    "value": null
+   }
+  ],
+  [
+   {
+    "value": null
+   },
+   {
+    "value": null
+   }
+  ],
+  [
+   {
+    "value": "nosuch"
+   },
+   {
+    "value": null
+   }
+  ],
+  [
+   {
+    "value": "nosuch"
+   },
+   {
+    "value": null
+   }
+  ],
+  [
+   {
+    "value": null
+   },
+   {
+    "value": null
+   }
+  ],
+  [
+   {
+    "value": null
+   },
+   {
+    "value": null
+   }
+  ],
+  [
+   {
+    "value": null
+   },
+   {
+    "value": null
+   }
+  ],
+  [
+   {
+    "value": null
+   },
+   {
+    "value": null
+   }
+  ]
+ ]
+}

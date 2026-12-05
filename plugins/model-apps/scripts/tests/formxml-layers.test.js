@@ -1,11 +1,11 @@
 'use strict';
-// Tests of lib/formxml-layers.js: whether the SAVED FormXML of a systemform (a dashboard's, as verify reads it) is its PUBLISHED one when
+// Tests of engine/managed/formxml-layers.js: whether the SAVED FormXML of a systemform (a dashboard's, as verify reads it) is its PUBLISHED one when
 // the two reads carry the labels of different languages — by the text of the two reads, and, when the platform's own version token says
 // the saved layer is the published row, by the structure alone. What verify does with the answer — the dashboard's tiles, read only when
 // it is yes — is tested through the reader itself in verify-model-app.test.js.
 const test = require('node:test');
 const assert = require('node:assert');
-const { sameFormXmlAcrossLayers, comparableSavedFormXml } = require('../lib/formxml-layers.js');
+const { sameFormXmlAcrossLayers, needsBaseLanguage, comparableSavedFormXml } = require('../../engine/managed/formxml-layers.js');
 const reads = require('./helpers/dashboard-two-language-reads.js');
 
 // A dashboard's FormXML in the shape the platform answers it: a tab and a section with a caption each, and cells whose captions are
@@ -18,7 +18,8 @@ const form = (cells, tabExtra = '') => '<form><tabs><tab id="{t}" name="General"
   + `<label description="" languagecode="1033" /></labels><rows><row>${cells.join('')}</row></rows></section></sections></column></columns></tab></tabs></form>`;
 const label = (lcid, text = 'Órdenes') => `<label description="${text}" languagecode="${lcid}" />`;
 const PUBLISHED = form([cell('By Priority'), cell('Open')]);
-const same = (published, saved, versions) => sameFormXmlAcrossLayers(published, saved, versions);
+// The captured reads are of an organization whose base language is 1033, the language verify reads it in (organizations.languagecode).
+const same = (published, saved, versions, baseLanguage = 1033) => sameFormXmlAcrossLayers(published, saved, versions, baseLanguage);
 
 test('sameFormXmlAcrossLayers: two equal texts are the same document, as they always were — nothing is parsed', () => {
   assert.strictEqual(same(PUBLISHED, PUBLISHED), true);
@@ -257,6 +258,33 @@ test('sameFormXmlAcrossLayers: a published read of one language is judged by the
   assert.strictEqual(same(spanishOnly, SECOND_USER.saved, AT_ROW_VERSION), false);
   // The 1033 user's own reads, which the text rule already says are the same, are the same at any version.
   for (const versions of [undefined, AT_ROW_VERSION, AFTER_A_SAVE]) assert.strictEqual(same(published, saved, versions), true);
+});
+
+// An app's publish makes a dashboard's two tokens one WITHOUT copying its saved layer (live-verified; helpers/fake-lifecycle-org.js header): a
+// caption saved and not published, then any app publish, leaves the same token on two different contents. So the same token cannot excuse a caption
+// the reader's projection does not reword — the base-language ones, which the second-language user's published read also shows as stored.
+test('sameFormXmlAcrossLayers: at the same row version a base-language caption that differs is a difference — only the reader\u2019s own language is excused', () => {
+  const { published, saved } = SECOND_USER;
+  for (const [what, other] of [
+    ['a base caption changed', saved.replace('description="Gold Customers" languagecode="1033"', 'description="Platinum Customers" languagecode="1033"')],
+    ['a base caption removed', saved.replace(reads.label(1033, 'By Status'), '')],
+    ['a base caption added', saved.replace(reads.label(3082, ''), reads.label(1033, 'General') + reads.label(3082, ''))],
+  ]) {
+    assert.notStrictEqual(other, saved, what);
+    assert.strictEqual(same(published, other, AT_ROW_VERSION), false, what);
+  }
+  // The base language is the organization's, never one the saved text implies: a base caption replaced by a third language's is a change.
+  assert.strictEqual(same(published, saved.replace(reads.label(1033, 'By Status'), reads.label(1036, 'Par statut')), AT_ROW_VERSION), false);
+  // Without a valid base language nothing is excused: the live projection itself is then "not published", and the comparison never throws.
+  assert.strictEqual(needsBaseLanguage(published, saved, AT_ROW_VERSION), true);
+  for (const base of [undefined, null, 0, 'en', 70000]) {
+    assert.strictEqual(sameFormXmlAcrossLayers(published, saved, AT_ROW_VERSION, base), false, `base ${base}`);
+  }
+  // It is asked for only there: equal texts, another token, or a published read of one language need no base language.
+  for (const [what, args] of [['equal texts', [published, published, AT_ROW_VERSION]], ['another token', [published, saved, AFTER_A_SAVE]],
+    ['one language read', [BASE_USER.published, swapCells(BASE_USER.saved), AT_ROW_VERSION]]]) {
+    assert.strictEqual(needsBaseLanguage(...args), false, what);
+  }
 });
 
 test('sameFormXmlAcrossLayers: after a write to the saved layer the reads are compared by their text, as before — a real change is found for either user', () => {

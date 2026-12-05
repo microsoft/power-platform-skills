@@ -1,10 +1,10 @@
 'use strict';
 
 // The configuration kinds (environment variables, connection references, Custom APIs, duplicate-detection rules) and
-// solution.version, end to end: buildModelApp -> runSdkBuild -> the configuration runtime (lib/configuration-build.js)
+// solution.version, end to end: buildModelApp -> runSdkBuild -> the configuration runtime (host/configuration-build.js)
 // -> the REAL maker-SDK bundle -> the strict in-memory org (tests/helpers/fake-config-org.js), which answers only the
 // requests it models and lists every other one in `unexpected`. A spec without `configurationIdentity` creates its new
-// configuration rows through the build's create bridge (lib/configuration-create-writer.js): flat single-row POSTs at
+// configuration rows through the build's create bridge (host/configuration-create-writer.js): flat single-row POSTs at
 // stable ids, with a receipt in the build's workspace. A build of a spec without configuration items still runs with the
 // stable-id create modules made unloadable, so a request for one fails the test (tests/helpers/no-stable-create-modules.js).
 //
@@ -19,18 +19,18 @@ const fs = require('node:fs');
 const { fork } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { runCommand: runCommandIn } = require('./helpers/configuration-command.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
 const { withoutStableCreateModules } = require('./helpers/no-stable-create-modules.js');
-const { attachConfigurationCreateBridge } = require('../lib/configuration-create-writer.js');
-const { configurationSendOnce } = require('../lib/configuration-transport.js');
-const { readDeploymentBindings, configurationContext, runConfigurationStep } = require('../lib/configuration-artifacts.js');
-const { openManagedBindings } = require('../lib/managed-bindings.js');
-const { buildModelApp, isTransientHalt, authorizationKeys } = require('../build-model-app.js');
-const { runSdkBuild } = require('../lib/sdk-build.js');
-const { STAGES } = require('../lib/stages.js');
-const { RETRY } = require('../lib/retry-policy.js');
+const { attachConfigurationCreateBridge } = require('../host/configuration-create-writer.js');
+const { configurationSendOnce } = require('../host/configuration-transport.js');
+const { readDeploymentBindings, configurationContext, runConfigurationStep } = require('../host/configuration-artifacts.js');
+const { openManagedBindings } = require('../host/managed-bindings.js');
+const { buildModelApp, isTransientHalt, authorizationKeys } = require('./helpers/build-host-for-test.js');
+const { runSdkBuild } = require('../host/sdk-build.js');
+const { STAGES } = require('../../engine/support/stages.js');
+const { RETRY } = require('../host/retry-policy.js');
 
 const SP = '/providers/Microsoft.PowerApps/apis/shared_sharepointonline';
 const SQL = '/providers/Microsoft.PowerApps/apis/shared_sql';
@@ -88,7 +88,7 @@ async function harness({ lose, ...orgOptions } = {}) {
     }
     return answer;
   };
-  const httpClient = createAzHttpClient(org.origin, { getToken: () => 'test-token-0123456789abcdef', request, sleep: async () => {}, sendOnce: (m, u) => configurationSendOnce(m, u) });
+  const httpClient = createAzHttpClient(org.origin, { getToken: () => 'test-token-0123456789abcdef', request, sleep: async () => {}, sendOnce: (m, u, s) => configurationSendOnce(m, u, s) });
   const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(makeTempDir('config-build-sdk-')), instanceUrl: org.origin, httpClient, solutionUniqueName: 'ContosoSol' });
   await sdk.initWorkspace();
   // The create bridge build-model-app.js makeSdk attaches for an apply; the build's own workspace (one per harness, as the app
@@ -148,7 +148,7 @@ test('a lost create answer stops the build as a pending create: the items before
   const counting = async (...a) => { runs += 1; return runSdkBuild(...a); };
   const out = await build(h, spec, { opts: { configurationBindings: bindingsFor(spec), maxRetries: 3 }, deps: { runBuild: counting } });
   assert.ok(out.thrown, 'the build halted');
-  // The create's receipt stays open in the build's workspace (lib/configuration-create-writer.js); the step's own
+  // The create's receipt stays open in the build's workspace (host/configuration-create-writer.js); the step's own
   // "incomplete" summary does not replace that code.
   assert.equal(out.thrown.code, 'configuration-create-pending');
   assert.equal(runs, 1, 'the whole-build retry did not run the phases again');
@@ -384,7 +384,7 @@ test('a new duplicate rule whose one publication is not proved stops publication
 // are the ones the rebuilt halt carries. An EXISTING rule's publication is the step's (a lifecycle change, not a create), so the
 // rule is made unpublished first and the failing publication is the edit that sets "status": "published" on it.
 test('the publication hint leaves the halt item {kind, key, code} and survives the message a failed record rebuilds', async () => {
-  const { createConfigurationRuntime } = require('../lib/configuration-build.js');
+  const { createConfigurationRuntime } = require('../host/configuration-build.js');
   let failPublish = false;
   const h = await failingPublish(() => failPublish);
   const withStatus = (status) => ({ ...RULE_ONLY(), duplicateDetectionRules: CONFIGURATION_FIELDS.duplicateDetectionRules.map((r) => ({ ...r, status })) });
@@ -877,15 +877,15 @@ test('protected configuration through the build command: an App Spec that droppe
 });
 
 // A --changed-only apply over an ELIGIBLE snapshot that says nothing changed: the envelope the production writer leaves after an eligible
-// apply of `spec` (lib/apply-snapshot.js, written by lib/apply-snapshot-store.js), with the live identity that matches it. Without
+// apply of `spec` (host/apply-snapshot.js, written by host/apply-snapshot-store.js), with the live identity that matches it. Without
 // protected configuration this is the flow's no-op, which sends nothing and calls no engine. `calls.n` counts the flow's identity lookups.
 const liveIdentityOf = (org) => ({ orgId: '11111111-2222-4333-8444-555555555555', envUrl: org.origin, appUniqueName: 'contoso_configprobe', appId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee' });
 function seedEligibleSnapshot(appDir, spec, live) {
-  const snap = require('../lib/apply-snapshot.js');
+  const snap = require('../host/apply-snapshot.js');
   const baseline = snap.makeEnvelope(live);
-  baseline.priorSpec = require('../lib/content-hash.js').annotateContentHashes(spec, () => null);
+  baseline.priorSpec = require('../host/content-hash.js').annotateContentHashes(spec, () => null);
   snap.markEligible(baseline);
-  require('../lib/apply-snapshot-store.js').writeSnapshotAtomic(path.join(appDir, '.maker-workspace'), baseline);
+  require('../host/apply-snapshot-store.js').writeSnapshotAtomic(path.join(appDir, '.maker-workspace'), baseline);
 }
 const CHANGED_ONLY = ['--changed-only', '--allow-destructive'];
 function changedOnlyAgain(spec, base, { argv = CHANGED_ONLY, calls } = {}) {
@@ -990,7 +990,7 @@ test('protected configuration through the build command: no phase selection, cha
 test('a build without the opt-in and without stored configuration rows never engages the protected hookup, and creates its rows flat at derived ids', async () => {
   const spec = makeSpec();
   delete spec.connectionReferences;
-  // The default create path shares the strict row reader of lib/configuration-create-bindings.js (and, through it, the managed
+  // The default create path shares the strict row reader of host/configuration-create-bindings.js (and, through it, the managed
   // create helpers it is written with), so only the protected hookup itself is judged here.
   const hookup = (requested) => requested.filter((id) => /(^|[\\/])configuration-protected(\.js)?$/.test(id));
   const { result: out, requested } = await protectedModulesLoadedBy(() => runCommand(spec));
@@ -1012,7 +1012,7 @@ test('a build without the opt-in and without stored configuration rows never eng
   assert.deepEqual(out.org.unexpected, []);
 
   // Its changed-only apply over an eligible snapshot that says nothing changed is still the flow's no-op: no engine, no request, no
-  // protected module. A configuration item changed since that snapshot is a full build, never that no-op (lib/phase-diff.js).
+  // protected module. A configuration item changed since that snapshot is a full build, never that no-op (engine/contract/phase-diff.js).
   seedEligibleSnapshot(out.appDir, spec, liveIdentityOf(out.org));
   const mark = out.org.requests.length;
   const calls = { n: 0 };
@@ -1220,10 +1220,10 @@ function succeeded(out, what) {
   assert.equal(out.exitCode, 0, `${what}: ${out.stderr.slice(-900)}`);
 }
 // The configuration rows of `spec`, made as an earlier plugin version's build made them: the configuration step with no create
-// capability (lib/configuration-artifacts.js runConfigurationStep over a plain configurationContext), which creates each row by
+// capability (host/configuration-artifacts.js runConfigurationStep over a plain configurationContext), which creates each row by
 // name at an id the service picks.
 async function madeByEarlierVersion(org, spec) {
-  const httpClient = createAzHttpClient(org.origin, { getToken: () => 'test-token-0123456789abcdef', request: (req) => org.request(req), sleep: async () => {}, sendOnce: (m, u) => configurationSendOnce(m, u) });
+  const httpClient = createAzHttpClient(org.origin, { getToken: () => 'test-token-0123456789abcdef', request: (req) => org.request(req), sleep: async () => {}, sendOnce: (m, u, s) => configurationSendOnce(m, u, s) });
   const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(makeTempDir('config-build-sdk-')), instanceUrl: org.origin, httpClient, solutionUniqueName: 'ContosoSol' });
   await sdk.initWorkspace();
   const step = await runConfigurationStep(spec, configurationContext({ sdk, solutionUniqueName: 'ContosoSol' }), 'data-model');
@@ -1514,37 +1514,47 @@ test('protected configuration through the build command: a duplicate rule answer
   assert.deepEqual(org.unexpected, []);
 });
 
-// A Custom API label edit is refused by the SDK before anything is sent when the environment has more than one language. The
-// refused edit leaves nothing pending, so the build that follows — the earlier declaration, another edit or the same one — is
-// judged on its own.
-test('protected configuration through the build command: a label edit refused before any send leaves nothing pending, so the next declaration is built', async () => {
+// On an environment with more than one language the SDK writes a Custom API label edit as the row's PATCH (kept, as `{}`, so
+// the held version still guards it) and a SetLocLabels call, in one change set the managed create gate admits as that row's
+// label edit. The released plugin saved the same edit as one PATCH, so the build saves it here too and leaves nothing
+// pending. A label the SDK still cannot write there (one cleared to nothing) is refused before any send, also leaving
+// nothing pending, so the build that follows — the earlier declaration or another one — is judged on its own.
+test('protected configuration through the build command: a label edit on an environment with several languages is saved through SetLocLabels; one refused before any send leaves nothing pending, so the next declaration is built', async () => {
   const org = commandOrg({ languages: [1033, 1036] });
   const spec = apiSpec();
   const out = await runCommand(spec, { org });
   succeeded(out, 'the create');
+  const param = (uniquename) => org.rows('customapirequestparameters').find((p) => p.uniquename === uniquename);
   const labelled = withApi(spec, { requestParameters: [{ ...spec.customApis[0].requestParameters[0], displayName: 'Alpha' }] });
-  const refused = async (what) => {
-    const mark = org.requests.length;
-    const r = await runAgain(labelled, out);
-    assert.notEqual(r.exitCode, 0, what);
-    assert.match(String(r.thrown && r.thrown.message), /CUSTOM_API_LABELS_UNSUPPORTED/, `${what}: ${r.thrown && r.thrown.message}`);
-    assert.doesNotMatch(String(r.thrown && r.thrown.message), /another declaration/, what);
-    assert.deepEqual(org.writes(mark), [], `${what}: nothing is sent`);
-    assert.deepEqual(apiGroup(out), { committed: true, pending: false }, `${what}: nothing is left pending`);
-  };
-  await refused('the label edit');
-
   let mark = org.requests.length;
-  succeeded(await runAgain(spec, out), 'the earlier declaration');
-  assert.deepEqual(org.writes(mark), []);
+  const saved = await runAgain(labelled, out);
+  succeeded(saved, 'the label edit');
+  noUnexpectedError(saved, 'the label edit');
+  assert.deepEqual(org.writes(mark), [`PATCH /customapirequestparameters(${param('A').customapirequestparameterid})`, 'POST /SetLocLabels']);
+  assert.equal(param('A').displayname, 'Alpha', 'the label was written');
+  assert.deepEqual(apiGroup(out), { committed: true, pending: false }, 'the label edit: nothing is left pending');
+  mark = org.requests.length;
+  succeeded(await runAgain(labelled, out), 'the unchanged rebuild');
+  assert.deepEqual(org.writes(mark), [], 'the saved label is not written again');
 
-  await refused('the label edit again');
+  const cleared = withApi(spec, { requestParameters: [{ ...spec.customApis[0].requestParameters[0], displayName: 'Alpha', description: '' }] });
+  mark = org.requests.length;
+  const refused = await runAgain(cleared, out);
+  assert.notEqual(refused.exitCode, 0, 'the cleared label');
+  assert.match(String(refused.thrown && refused.thrown.message), /CUSTOM_API_LABELS_UNSUPPORTED/, String(refused.thrown && refused.thrown.message));
+  assert.doesNotMatch(String(refused.thrown && refused.thrown.message), /another declaration/);
+  assert.deepEqual(org.writes(mark), [], 'the cleared label: nothing is sent');
+  assert.deepEqual(apiGroup(out), { committed: true, pending: false }, 'the cleared label: nothing is left pending');
+
+  mark = org.requests.length;
+  succeeded(await runAgain(spec, out), 'the earlier declaration');
+  assert.deepEqual(org.writes(mark), [], 'it declares no label, so the saved one is kept');
+  assert.equal(param('A').displayname, 'Alpha');
   const extended = withRequest(spec, 'B');
   mark = org.requests.length;
   succeeded(await runAgain(extended, out), 'another declaration');
   assert.deepEqual(org.writes(mark), ['POST /customapirequestparameters', 'POST /AddSolutionComponent']);
   assert.deepEqual(apiGroup(out), { committed: true, pending: false });
-  assert.equal(org.rows('customapirequestparameters').find((p) => p.uniquename === 'A').displayname, 'A', 'the refused label was never written');
   assert.deepEqual(org.unexpected, []);
 });
 

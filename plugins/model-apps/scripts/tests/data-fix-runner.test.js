@@ -1,5 +1,5 @@
 'use strict';
-// Bulk data repair (lib/data-fix-runner.js, scripts/data-fix.js) over the REAL vendored SDK and the plugin's own HTTP
+// Bulk data repair (engine/data/fix-runner.js through host/data-fix-runner.js, scripts/data-fix.js) over the REAL vendored SDK and the plugin's own HTTP
 // client, against the small fake of helpers/data-fix-org.js (one table, conditional PATCHes in `$batch`, WhoAmI); the
 // CLI's own runs use the same fake through helpers/data-fix-org-preload.js. Pinned here: planning sends nothing but
 // GETs; a filter plan needs an explicit maxRows; the approval binds the digest, the organization and the user; business
@@ -13,10 +13,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
-const runner = require('../lib/data-fix-runner.js');
-const { withAppBuildLease, applyWorkspaceOf } = require('../lib/app-operation-lease.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
+const runner = require('../host/data-fix-runner.js');
+const { withAppBuildLease, applyWorkspaceOf } = require('../host/app-operation-lease.js');
 const { ORIGIN, SENTINEL, USER, ORG, json, createDataFixOrg } = require('./helpers/data-fix-org.js');
 
 const TOKEN = 'x'.repeat(48);
@@ -436,6 +436,11 @@ function dataFixCli(org) {
     },
     run(verb, args) {
       const r = spawnSync(process.execPath, ['--require', path.join(__dirname, 'helpers', 'data-fix-org-preload.js'), path.join(__dirname, '..', 'data-fix.js'), verb, '--env', ORIGIN, '--app-dir', appDir, ...args], { env, encoding: 'utf8' });
+      // data-fix.js exits 0 or 1 and nothing else: a process that could not start, was killed, or crashed is the run's own failure,
+      // named here, never a reading of the command's result (a CI run once read `out` as null, with nothing to say why).
+      if (r.error || r.signal || (r.status !== 0 && r.status !== 1)) {
+        throw new Error(`data-fix.js ${verb} did not run to its end: status ${r.status}, signal ${r.signal}, ${r.error ? r.error.message : 'no spawn error'}; stderr: ${String(r.stderr).slice(-1000)}`);
+      }
       let out = null;
       try { out = JSON.parse(r.stdout); } catch { /* a usage error prints no JSON */ }
       return { status: r.status, out, text: r.stdout + r.stderr };

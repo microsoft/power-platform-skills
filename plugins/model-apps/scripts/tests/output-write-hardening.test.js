@@ -10,13 +10,18 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
-const { openJournal } = require('../lib/build-journal.js');
-const { assertPlainFileTarget } = require('../lib/safe-fs.js');
-const { main: downloadMain, runDownload } = require('../download-model-app.js');
+const { openJournal } = require('../host/build-journal.js');
+const { assertPlainFileTarget } = require('../host/safe-fs.js');
+const { main: downloadMain } = require('../download-model-app.js');
+const { runDownload } = require('./helpers/handed-sdk-download.js');
 const { readerFor } = require('../verify-model-app.js');
-const { buildModelApp } = require('../build-model-app.js');
+const { withDefaultRunner } = require('./helpers/build-host-for-test.js');
+const { buildModelApp } = withDefaultRunner(require('../build-model-app.js'));
 const { loadCli } = require('./helpers/cli-harness.js');
+const { withPlanHostMakerSdk } = require('./helpers/plan-host-maker-sdk.js');
+const { engineAnswer } = require('./helpers/engine-answer.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
+const { createSitemapOrg, sitemapXml, APP_UNIQUE: SITEMAP_APP } = require('./helpers/app-sitemap-org.js');
 
 const KEEP = 'KEEP-OUTSIDE\n';
 const dirs = [];
@@ -314,12 +319,20 @@ test('write-app-spec-doc refuses a symlink, a junction, and a hard link at the d
 // --- download ----------------------------------------------------------------------
 
 const ENV = 'https://contoso.crm.dynamics.com';
-const APP = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+const APP = SITEMAP_APP;
 
-function captureDownload(argv, extra = {}) {
-  const calls = { auth: 0, sdk: 0, download: 0 };
+// The download on its one route (the engine's read session) over the fake environment of helpers/app-sitemap-org.js: one app, one table,
+// one dashboard. `calls.sent` counts every request; `calls.download` the reads of the app.
+function captureDownload(argv) {
+  const calls = { auth: 0, sent: 0, download: 0 };
   const emitted = [];
   const stderr = [];
+  const org = createSitemapOrg({ xml: sitemapXml({ area: { 1033: 'Work' }, group: { 1033: 'Cases' }, dashboard: { 1033: 'Overview' } }) });
+  const request = (req) => {
+    calls.sent += 1;
+    if (/\/appmodules\b/.test(new URL(req.url).pathname)) calls.download += 1;
+    return org.request(req);
+  };
   const deps = {
     argv,
     stderr: { write: (s) => { stderr.push(String(s)); return true; } },
@@ -330,12 +343,7 @@ function captureDownload(argv, extra = {}) {
     },
     emitResult: (ok, payload) => { emitted.push({ ok, payload }); },
     preflightAuth: async () => { calls.auth += 1; return { ok: true }; },
-    makeDownloadSdk: async () => {
-      calls.sdk += 1;
-      return { sdk: { queryRecords: async () => [] }, cleanup() {} };
-    },
-    runDownload: extra.runDownload || (async () => { calls.download += 1; return { ok: false, error: 'not used' }; }),
-    validateAppSpec: extra.validateAppSpec || (() => ({ ok: true, warnings: [] })),
+    transport: { request, getToken: () => 'token', sleep: async () => {} },
   };
   return downloadMain(deps).then(
     () => ({ calls, emitted, stderr: stderr.join(''), threw: null }),
@@ -343,7 +351,7 @@ function captureDownload(argv, extra = {}) {
   );
 }
 
-test('download refuses a junction --out before any auth or SDK call', async () => {
+test('download refuses a junction --out before any auth or request', async () => {
   const base = tmp();
   const real = path.join(base, 'real-out');
   fs.mkdirSync(real);
@@ -352,8 +360,7 @@ test('download refuses a junction --out before any auth or SDK call', async () =
   fs.symlinkSync(real, out, 'junction');
   const r = await captureDownload(['--env', ENV, '--app', APP, '--out', out]);
   assert.equal(r.calls.auth, 0, 'auth must not run');
-  assert.equal(r.calls.sdk, 0, 'SDK must not be constructed');
-  assert.equal(r.calls.download, 0);
+  assert.equal(r.calls.sent, 0, 'nothing is sent');
   const text = r.stderr + JSON.stringify(r.emitted) + (r.threw ? r.threw.message : '');
   assert.match(text, /symbolic link or junction/);
   assert.match(text, /out-junc/);
@@ -362,7 +369,7 @@ test('download refuses a junction --out before any auth or SDK call', async () =
   assert.equal(fs.lstatSync(out).isSymbolicLink(), true);
 });
 
-test('download refuses a directory symlink --out before any auth or SDK call', async (t) => {
+test('download refuses a directory symlink --out before any auth or request', async (t) => {
   const base = tmp();
   const real = path.join(base, 'real-out');
   fs.mkdirSync(real);
@@ -371,7 +378,7 @@ test('download refuses a directory symlink --out before any auth or SDK call', a
   if (!tryLink(t, real, out, 'dir')) return;
   const r = await captureDownload(['--env', ENV, '--app', APP, '--out', out]);
   assert.equal(r.calls.auth, 0);
-  assert.equal(r.calls.sdk, 0);
+  assert.equal(r.calls.sent, 0);
   const text = r.stderr + JSON.stringify(r.emitted) + (r.threw ? r.threw.message : '');
   assert.match(text, /symbolic link or junction/);
   assert.equal(fs.existsSync(path.join(real, 'app-spec.json')), false);
@@ -380,35 +387,21 @@ test('download refuses a directory symlink --out before any auth or SDK call', a
 test('download still writes app-spec.json into a normal --out directory', async () => {
   const out = tmp('dl-ok');
   fs.mkdirSync(out);
-  const spec = { app: { name: 'Downloaded', uniqueName: 'contoso_downloaded' }, solution: { uniqueName: 'S', publisherPrefix: 'new' } };
-  const r = await captureDownload(['--env', ENV, '--app', APP, '--out', out], {
-    runDownload: async () => ({
-      ok: true,
-      spec,
-      pages: [],
-      entities: [],
-      webResources: [],
-      droppedSubareas: 0,
-    }),
-  });
+  const r = await captureDownload(['--env', ENV, '--app', APP, '--out', out]);
   assert.equal(r.threw, null, r.threw && r.threw.stack);
   assert.equal(r.emitted[0] && r.emitted[0].ok, true, JSON.stringify(r.emitted));
   const written = JSON.parse(fs.readFileSync(path.join(out, 'app-spec.json'), 'utf8'));
-  assert.equal(written.app.name, 'Downloaded');
+  assert.equal(written.app.name, 'Case Management');
 });
 
 test('download refuses a symlink, a junction, and a hard link at app-spec.json', async (t) => {
   const out = tmp('dl-spec');
   fs.mkdirSync(out);
-  const spec = { app: { name: 'Downloaded' } };
-  const run = {
-    runDownload: async () => ({ ok: true, spec, pages: [], entities: [], webResources: [], droppedSubareas: 0 }),
-  };
 
   const outside = outsideFile(out, 'outside-spec.json');
   const sym = path.join(out, 'app-spec.json');
   if (tryLink(t, outside, sym, 'file')) {
-    const r = await captureDownload(['--env', ENV, '--app', APP, '--out', out], run);
+    const r = await captureDownload(['--env', ENV, '--app', APP, '--out', out]);
     const text = r.stderr + JSON.stringify(r.emitted) + (r.threw ? r.threw.message : '');
     assert.match(text, /symbolic link or junction/);
     assert.equal(fs.readFileSync(outside, 'utf8'), KEEP);
@@ -421,7 +414,7 @@ test('download refuses a symlink, a junction, and a hard link at app-spec.json',
   fs.writeFileSync(path.join(jTarget, 'marker'), KEEP);
   const junc = path.join(out, 'app-spec.json');
   fs.symlinkSync(jTarget, junc, 'junction');
-  const jr = await captureDownload(['--env', ENV, '--app', APP, '--out', out], run);
+  const jr = await captureDownload(['--env', ENV, '--app', APP, '--out', out]);
   const jtext = jr.stderr + JSON.stringify(jr.emitted) + (jr.threw ? jr.threw.message : '');
   assert.match(jtext, /junction|not a regular file|symbolic link/);
   assert.equal(fs.readFileSync(path.join(jTarget, 'marker'), 'utf8'), KEEP);
@@ -430,7 +423,7 @@ test('download refuses a symlink, a junction, and a hard link at app-spec.json',
   const hardOutside = outsideFile(out, 'hard-spec.json');
   const hard = path.join(out, 'app-spec.json');
   if (tryHardLink(t, hardOutside, hard)) {
-    const r = await captureDownload(['--env', ENV, '--app', APP, '--out', out], run);
+    const r = await captureDownload(['--env', ENV, '--app', APP, '--out', out]);
     const text = r.stderr + JSON.stringify(r.emitted) + (r.threw ? r.threw.message : '');
     assert.match(text, /hard link/);
     assert.equal(fs.readFileSync(hardOutside, 'utf8'), KEEP);
@@ -607,36 +600,27 @@ test('download refuses a junction at .maker-workspace before writing the baselin
     exit: () => {},
     emitResult: () => {},
     preflightAuth: async () => ({ ok: true }),
-    makeDownloadSdk: async () => ({ sdk: { queryRecords: async () => [] }, cleanup() {} }),
-    runDownload: async () => ({
-      ok: true,
-      spec: { app: { name: 'Downloaded', uniqueName: 'contoso_downloaded' } },
-      pages: [],
-      entities: [],
-      webResources: [],
-      droppedSubareas: 0,
-    }),
-    validateAppSpec: () => ({ ok: true, warnings: [] }),
+    transport: { request: createSitemapOrg({ xml: sitemapXml() }).request, getToken: () => 'token', sleep: async () => {} },
   });
   assert.equal(fs.readFileSync(path.join(outside, 'marker'), 'utf8'), KEEP);
   assert.equal(fs.existsSync(path.join(outside, 'last-applied.json')), false);
   assert.match(stderr.join(''), /symbolic link or junction|\.maker-workspace/);
-  assert.match(fs.readFileSync(path.join(out, 'app-spec.json'), 'utf8'), /Downloaded/);
+  assert.match(fs.readFileSync(path.join(out, 'app-spec.json'), 'utf8'), /Case Management/);
 });
 
 // --- build workspace and approval record -------------------------------------------
 
 const BUILD_CLI = path.join(__dirname, '..', 'build-model-app.js');
-const realAuth = require('../lib/dataverse-auth.js');
+const realAuth = require('../host/dataverse-auth.js');
 
 // emitResult lives in a required module, so it sees the real process.exit. A stub that throws
 // keeps the test runner alive and still proves the CLI halted.
 function loadBuild(argv, factory) {
-  return loadCli(BUILD_CLI, {
+  const cli = loadCli(BUILD_CLI, {
     argv,
     env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
     requires: {
-      './lib/dataverse-auth.js': {
+      './host/dataverse-auth.js': {
         ...realAuth,
         emitResult: (ok, payload) => {
           const message = payload instanceof Error
@@ -648,12 +632,13 @@ function loadBuild(argv, factory) {
           throw err;
         },
       },
-      './lib/maker-sdk.js': {
-        createMakerSdk: (...args) => factory(args[0]),
-        createNodeWorkspaceStorage: (dir) => ({ dir }),
-      },
     },
   });
+  // A dry run makes its SDKs on the plan host (host/build-root-bases.js), where `requires` do not reach: the factory is put there for
+  // each run of main() (helpers/plan-host-maker-sdk.js).
+  const main = cli.main;
+  cli.main = (...args) => withPlanHostMakerSdk({ createMakerSdk: (...a) => factory(a[0]), createNodeWorkspaceStorage: (dir) => ({ dir }) }, () => main(...args));
+  return cli;
 }
 
 function buildSpec(dir) {
@@ -738,7 +723,7 @@ test('verify refuses a junction workspace before the SDK factory is called', asy
     argv: ['--env', ENV, '--spec', '@' + specPath, '--workspace', ws],
     env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
     requires: {
-      './lib/dataverse-auth.js': {
+      './host/dataverse-auth.js': {
         ...realAuth,
         emitResult: (ok, payload) => {
           const message = payload instanceof Error
@@ -749,7 +734,7 @@ test('verify refuses a junction workspace before the SDK factory is called', asy
           throw err;
         },
       },
-      './lib/maker-sdk.js': {
+      './host/maker-sdk.js': {
         createMakerSdk: () => { factoryCalls += 1; return { initWorkspace: async () => {} }; },
         createNodeWorkspaceStorage: () => ({}),
       },
@@ -942,32 +927,45 @@ test('a folder at build-log.jsonl is the journal\'s best-effort case, not a refu
   fs.mkdirSync(path.join(ws, 'build-log.jsonl'), { recursive: true });
   let factoryCalls = 0;
   let authCalls = 0;
+  // An apply runs on the engine host, whose bases part makes the SDKs (host/build-root-bases.js), so the factory is watched there; its root
+  // sends on a socket of its own, answered by an empty environment, and the sign-in check's WhoAmI goes through the same one.
+  const { makeOrg } = require('./helpers/route-oracle-org.js');
+  const org = makeOrg();
+  const engine = engineAnswer((req) => org.request(req), {
+    makerSdk: {
+      createMakerSdk: () => { factoryCalls += 1; throw new Error('stop after the preflight'); },
+      createNodeWorkspaceStorage: (dir) => ({ dir }),
+    },
+  });
   const cli = loadCli(BUILD_CLI, {
     argv: ['--env', ENV, '--spec', '@' + specPath, '--workspace', ws, '--apply', '--no-live-plan'],
     env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
     requires: {
-      './lib/dataverse-auth.js': {
+      './host/dataverse-auth.js': {
         ...realAuth,
         preflightAuth: async () => { authCalls += 1; return { ok: true }; },
+        dataverseRequest: async (env, method, endpoint) => {
+          if (method !== 'GET' || endpoint !== 'WhoAmI') throw new Error('this test sends no request but the sign-in check');
+          const res = await org.request({ url: `${env}/api/data/v9.2/WhoAmI`, method, headers: {} });
+          return { status: res.statusCode, data: JSON.parse(String(res.body)), headers: res.headers || {} };
+        },
         emitResult: (ok, payload) => {
           const err = new Error(payload instanceof Error ? payload.message : (payload && (payload.error || payload.message)) || String(payload));
           err.exitCode = ok ? 0 : 1;
           throw err;
         },
       },
-      './lib/maker-sdk.js': {
-        createMakerSdk: () => { factoryCalls += 1; throw new Error('stop after the preflight'); },
-        createNodeWorkspaceStorage: (dir) => ({ dir }),
-      },
       // Offline: the real language resolution acquires a token for the environment.
-      './lib/entity-provision.js': {
-        ...require('../lib/entity-provision.js'),
+      './host/entity-provision.js': {
+        ...require('../host/entity-provision.js'),
         resolveAuthoringLanguage: async () => 1033,
       },
+      ...engine.host().modules,
     },
   });
   let halted = null;
-  try { await cli.main(); } catch (e) { halted = e; }
+  engine.install();
+  try { await cli.main(); } catch (e) { halted = e; } finally { engine.close(); }
   assert.equal(authCalls, 1, 'the preflight let the build reach authentication');
   assert.ok(factoryCalls >= 1, 'and the SDK factory');
   assert.doesNotMatch((halted && halted.message) || '', /not a regular file|could not be inspected/);

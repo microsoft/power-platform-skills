@@ -1,0 +1,9 @@
+{
+  "case": "malformed-receipt",
+  "differences": [
+    "scratch",
+    "record-name",
+    "manifest-last"
+  ],
+  "recordSha256": "a547a9d4631a117229df544e93c86d34f472673835bc6b06d4e63476b61bd78b"
+}

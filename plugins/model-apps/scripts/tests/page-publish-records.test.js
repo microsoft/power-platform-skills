@@ -1,5 +1,5 @@
 'use strict';
-// lib/page-publish-records.js — the record a build keeps of the pages it has PUBLISHED, so that a rebuild does not publish a page that is already live. It is a cache: anything that is not a
+// host/page-publish-records.js — the record a build keeps of the pages it has PUBLISHED, so that a rebuild does not publish a page that is already live. It is a cache: anything that is not a
 // clear "yes" reads as "nothing is known to be published", which costs a publish and nothing else, so the reader never throws and the writer's failure is the caller's warning.
 //
 // What it records per page: the fingerprint of the content published and the versionnumber of EVERY row of the page — its file rows and its own row, keyed by the page's id — as read right after the publish. A page skips its
@@ -9,8 +9,8 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { readPublishedPages, writePublishedPages, publishedRecordPath, sameFileVersions, PREFIX } = require('../lib/page-publish-records.js');
-const { sha256 } = require('../lib/hash.js');
+const { readPublishedPages, writePublishedPages, publishedRecordPath, sameFileVersions, PREFIX } = require('../host/page-publish-records.js');
+const { sha256 } = require('../../engine/support/hash.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const OTHER_ENV = 'https://fabrikam.crm.dynamics.com';
@@ -237,7 +237,7 @@ test('sameFileVersions: only the very same rows with the very same versions are 
 
 test('the page-ownership readers do not see it: a record of what was published is not a receipt, and blocks nothing', (t) => {
   const dir = workspace(t);
-  const { readPageOwnership, checkPageOwnershipClearable } = require('../lib/page-ownership-records.js');
+  const { readPageOwnership, checkPageOwnershipClearable } = require('../host/page-ownership-records.js');
   writePublishedPages(dir, APP, ENV, new Map([[ONE, entry(HASH_A)]]));
   assert.deepStrictEqual(readPageOwnership(dir, APP, ENV), { created: [], teardown: [] });
   assert.deepStrictEqual(checkPageOwnershipClearable(dir), { ok: true }, 'it keeps --clear-workspace from clearing nothing');

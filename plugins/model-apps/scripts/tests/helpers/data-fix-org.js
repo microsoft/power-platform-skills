@@ -1,5 +1,5 @@
 'use strict';
-// A small fake of the Dataverse surface a data fix (lib/data-fix-runner.js) talks to, shared by
+// A small fake of the Dataverse surface a data fix (engine/data/fix-runner.js) talks to, shared by
 // tests/data-fix-runner.test.js and the CLI preload helpers/data-fix-org-preload.js. The shared lifecycle fake does not
 // model the narrow metadata reads a data fix makes (the table's `IsOptimisticConcurrencyEnabled`, the per-kind
 // attribute casts) nor `$batch` of one change set per row with `odata.continue-on-error`, so this serves exactly those:
@@ -117,7 +117,7 @@ function createDataFixOrg({ rows = 4, seed } = {}) {
     if (parsed.origin !== ORIGIN) throw new Error(`a request to another origin: ${url}`);
     const where = decodeURIComponent(parsed.pathname + parsed.search).replace(/^\/api\/data\/v9\.\d+/, '');
     org.requests.push({ method, path: where });
-    if (method === 'GET' && where === '/WhoAmI') return json(200, org.identity);
+    if (method === 'GET' && (where === '/WhoAmI' || where === '/WhoAmI()')) return json(200, org.identity);
     if (method === 'GET' && where.startsWith("/EntityDefinitions(LogicalName='contoso_ticket')?")) {
       return json(200, { EntitySetName: 'contoso_tickets', PrimaryIdAttribute: 'contoso_ticketid', PrimaryNameAttribute: 'contoso_name', IsOptimisticConcurrencyEnabled: true });
     }

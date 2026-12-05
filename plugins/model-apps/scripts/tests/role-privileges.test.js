@@ -4,8 +4,8 @@
 // row landed — verified clean. This is a metadata read, not a runtime check.
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { declaredPrivileges, compareRolePrivileges, compileRolePrivileges, depthFromMask } = require('../lib/role-privileges.js');
-const { verifySpec } = require('../lib/verify-spec.js');
+const { declaredPrivileges, compareRolePrivileges, compileRolePrivileges, depthFromMask } = require('../../engine/features/security/role-privileges.js');
+const { verifySpec } = require('../host/verify-spec.js');
 
 // A realistic privilege set as EntityDefinitions returns it.
 const privsFor = (entity, id) => [
@@ -67,7 +67,7 @@ test('a role holding every declared privilege at the declared depth passes', () 
 // App Spec starts accepting is covered automatically, so the next multi-word token cannot repeat
 // this. A hand-listed test would have had to be remembered, and this one was not.
 test('EVERY access token the App Spec accepts resolves through ACCESS_TYPE (casing included)', () => {
-  const { ACCESS_LEVELS } = require('../lib/app-spec.js');
+  const { ACCESS_LEVELS } = require('../host/app-spec.js');
   const tokens = [...ACCESS_LEVELS];
   assert.ok(tokens.length >= 8, `expected the full access-level set, got ${tokens.length}`);
   // One table exposing one privilege per access token, with the PrivilegeType spelling Dataverse
@@ -231,7 +231,7 @@ test('depthFromMask: tolerates a numeric string', () => {
 });
 
 // compileRolePrivileges compiles a persona's requests as the vendored SDK does before ReplacePrivilegesRole: what the managed
-// download's persona proof (lib/persona-restore.js) compares a role's held privileges to. The privileges are getEntityPrivileges rows.
+// download's persona proof (engine/features/app/persona-restore.js) compares a role's held privileges to. The privileges are getEntityPrivileges rows.
 const sdkPrivs = (entity, id, scopes = ['user', 'businessUnit', 'parentChild', 'organization']) => [
   { name: `prvRead${entity}`, privilegeId: `{${id}-read}`, privilegeType: 'Read', scopes },
   { name: `prvWrite${entity}`, privilegeId: `${id}-write`, privilegeType: 'Write', scopes },

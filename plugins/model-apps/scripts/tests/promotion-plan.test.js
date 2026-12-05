@@ -1,5 +1,5 @@
 'use strict';
-// Promotion planning (lib/promotion-plan.js, scripts/plan-app-promotion.js): plan only. Pinned here: the SDK input is
+// Promotion planning (engine/read/promotion-plan.js, scripts/plan-app-promotion.js): plan only. Pinned here: the SDK input is
 // built from the maker's explicit choices (the non-atomic-import acknowledgement only when granted, deployment-settings
 // values and connections mapped, empty ones left for the SDK to report missing); the result lists every refusal and
 // requirement and echoes no value or connection id; a refused or unknown plan is never followed by an import or a
@@ -11,9 +11,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const pp = require('../lib/promotion-plan.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
+const pp = require('../../engine/read/promotion-plan.js');
 const { planFromFlags } = require('../plan-app-promotion.js');
+const { NODE_CODEC } = require('../host/node/promotion-codec.js');
 
 const SOURCE = 'https://contoso-dev.crm.dynamics.com';
 const TARGET = 'https://contoso-test.crm.dynamics.com';
@@ -62,7 +63,7 @@ function stubSdks({ write } = {}) {
 
 test('the SDK input carries only what the maker chose; the result lists refusals and echoes no value', async () => {
   const s = stubSdks();
-  const result = await pp.planAppPromotion({ sourceHttpClient: s.source, targetHttpClient: s.target, makeSdk: s.makeSdk, input: { packageBytes: Buffer.from('zip'), appUniqueName: 'contoso_Tickets', settings } });
+  const result = await pp.planAppPromotion({ sourceHttpClient: s.source, targetHttpClient: s.target, makeSdk: s.makeSdk, input: { codec: NODE_CODEC, packageBytes: Buffer.from('zip'), appUniqueName: 'contoso_Tickets', settings } });
   const input = s.seen.inputs[0];
   assert.equal(input.acknowledgeNonAtomicImport, false, 'never acknowledged on the maker\'s behalf');
   assert.equal(input.overwriteUnmanagedCustomizations, false);
@@ -86,19 +87,48 @@ test('the SDK input carries only what the maker chose; the result lists refusals
 
 test('the acknowledgement and the other switches are sent only when granted', async () => {
   const s = stubSdks();
-  await pp.planAppPromotion({ sourceHttpClient: s.source, targetHttpClient: s.target, makeSdk: s.makeSdk, input: { packageBytes: Buffer.from('zip'), appUniqueName: 'a', acknowledgeNonAtomicImport: true, publishWorkflows: true, publishApp: 'yes' } });
+  await pp.planAppPromotion({ sourceHttpClient: s.source, targetHttpClient: s.target, makeSdk: s.makeSdk, input: { codec: NODE_CODEC, packageBytes: Buffer.from('zip'), appUniqueName: 'a', acknowledgeNonAtomicImport: true, publishWorkflows: true, publishApp: 'yes' } });
   const input = s.seen.inputs[0];
   assert.equal(input.acknowledgeNonAtomicImport, true);
   assert.equal(input.publishWorkflows, true);
   assert.equal(input.publishApp, false, 'only a real true grants a switch');
-  assert.throws(() => pp.promotionInputOf({ packageBytes: Buffer.alloc(0), appUniqueName: 'a' }), { code: 'PROMOTION_PLAN_INPUT_INVALID' });
-  assert.throws(() => pp.promotionInputOf({ packageBytes: Buffer.from('z'), appUniqueName: 'a', mode: 'both' }), { code: 'PROMOTION_PLAN_INPUT_INVALID' });
+  assert.throws(() => pp.promotionInputOf({ codec: NODE_CODEC, packageBytes: Buffer.alloc(0), appUniqueName: 'a' }), { code: 'PROMOTION_PLAN_INPUT_INVALID' });
+  assert.throws(() => pp.promotionInputOf({ codec: NODE_CODEC, packageBytes: Buffer.from('z'), appUniqueName: 'a', mode: 'both' }), { code: 'PROMOTION_PLAN_INPUT_INVALID' });
   assert.throws(() => pp.deploymentSettingsOf({ EnvironmentVariables: {} }), { code: 'PROMOTION_PLAN_INPUT_INVALID' });
+});
+
+// The codec is the host's (engine/ports/promotion-codec.js): the package's base64 is the codec's, the SDK plans with the codec's own
+// inflateRaw and sha256 (and only those: the SDK's codec is those two), and a planning input without all three is refused by name
+// before either SDK is made or either environment is read.
+test('the host codec handed in encodes the package and is what the SDK plans with; without one nothing is read', async () => {
+  const s = stubSdks();
+  const calls = [];
+  const codec = {
+    inflateRaw: (b) => { calls.push(['inflateRaw', b.length]); return new Uint8Array(0); },
+    sha256: (b) => { calls.push(['sha256', b.length]); return '0'.repeat(64); },
+    encodeBase64: (b) => { calls.push(['encodeBase64', Buffer.from(b).toString('latin1')]); return 'ENCODED'; },
+  };
+  await pp.planAppPromotion({ sourceHttpClient: s.source, targetHttpClient: s.target, makeSdk: s.makeSdk, input: { codec, packageBytes: Buffer.from('zip'), appUniqueName: 'a' } });
+  const given = s.seen.inputs[0];
+  assert.equal(given.packageBase64, 'ENCODED');
+  assert.deepEqual(Object.keys(given.codec).sort(), ['inflateRaw', 'sha256']);
+  given.codec.inflateRaw(new Uint8Array(2));
+  given.codec.sha256(new Uint8Array(3));
+  assert.deepEqual(calls, [['encodeBase64', 'zip'], ['inflateRaw', 2], ['sha256', 3]]);
+  const all = ['codec.inflateRaw', 'codec.sha256', 'codec.encodeBase64'];
+  for (const [without, missing] of [[undefined, all], [{}, all], [{ inflateRaw: codec.inflateRaw }, ['codec.sha256', 'codec.encodeBase64']], [{ inflateRaw: codec.inflateRaw, sha256: codec.sha256 }, ['codec.encodeBase64']]]) {
+    const bare = stubSdks();
+    let made = 0;
+    const makeSdk = (...a) => { made += 1; return bare.makeSdk(...a); };
+    await assert.rejects(pp.planAppPromotion({ sourceHttpClient: bare.source, targetHttpClient: bare.target, makeSdk, input: { codec: without, packageBytes: Buffer.alloc(0), appUniqueName: '' } }),
+      { code: 'PORT_MISSING', ports: missing });
+    assert.deepEqual([made, bare.source.calls, bare.target.calls, bare.seen.inputs], [0, [], [], []]);
+  }
 });
 
 test('a write attempted while planning is refused before it is sent and fails the result', async () => {
   const s = stubSdks({ write: true });
-  const result = await pp.planAppPromotion({ sourceHttpClient: s.source, targetHttpClient: s.target, makeSdk: s.makeSdk, input: { packageBytes: Buffer.from('zip'), appUniqueName: 'a' } });
+  const result = await pp.planAppPromotion({ sourceHttpClient: s.source, targetHttpClient: s.target, makeSdk: s.makeSdk, input: { codec: NODE_CODEC, packageBytes: Buffer.from('zip'), appUniqueName: 'a' } });
   assert.equal(result.writeAttempts, 1);
   assert.equal(result.ok, false);
   assert.deepEqual(s.target.calls.filter(([m]) => m !== 'GET'), [], 'the POST never reached the transport');
@@ -119,6 +149,29 @@ test('real bundle: an unreadable package is refused before either environment is
   assert.equal(result.error.code, 'PROMOTION_PACKAGE_UNREADABLE');
   assert.equal(result.applied, false);
   assert.deepEqual(requests, []);
+});
+
+test('a missing package, settings or requirements file is refused before any throwaway folder is made, as it always was', async () => {
+  // The throwaway folders are made with fs.mkdtempSync (host/temp-workspace.js reads it from `fs` at call time): count the ones asked for.
+  const dir = makeTempDir('promotion-plan-');
+  const pkg = path.join(dir, 'package.zip');
+  fs.writeFileSync(pkg, 'zip');
+  const made = [];
+  const mkdtempSync = fs.mkdtempSync;
+  fs.mkdtempSync = (prefix, ...rest) => {
+    if (/promotion-(source|target)-/.test(String(prefix))) made.push(String(prefix));
+    return mkdtempSync.call(fs, prefix, ...rest);
+  };
+  try {
+    const s = stubSdks();
+    for (const files of [{ package: path.join(dir, 'missing.zip') }, { package: pkg, settings: path.join(dir, 'missing.json') }, { package: pkg, requirements: path.join(dir, 'missing.json') }]) {
+      await assert.rejects(planFromFlags({ 'source-env': SOURCE, 'target-env': TARGET, app: 'contoso_Tickets', ...files }, { source: s.source, target: s.target }), { code: 'PROMOTION_PLAN_INPUT_INVALID' });
+      assert.deepEqual(made, [], `no throwaway folder for ${JSON.stringify(Object.keys(files))}`);
+    }
+    assert.deepEqual([...s.source.calls, ...s.target.calls], []);
+  } finally {
+    fs.mkdtempSync = mkdtempSync;
+  }
 });
 
 test('the CLI has no apply: an extra argument or an unknown flag is refused', () => {

@@ -29,10 +29,10 @@ const assert = require('node:assert');
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
-const { appDef, applyAppAiDescription, haltOnUnpublishedAppHeader, pushAppHeader } = require('../lib/sdk-build.js');
-const { requireSuccessfulPush } = require('../lib/entity-provision.js');
+const { appDef, applyAppAiDescription, haltOnUnpublishedAppHeader, pushAppHeader } = require('../host/sdk-build.js');
+const { requireSuccessfulPush } = require('../host/entity-provision.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const APP_ID = '11111111-1111-1111-1111-111111111111';
 const APP_UNIQUE = 'new_probeapp';
 const APP_IDUNIQUE = '33333333-3333-3333-3333-333333333333';
@@ -109,7 +109,8 @@ async function freshSdk({ ai, componentstate = 0, headerStatus = 204, sitemapSta
     },
     post: async (url, body) => {
       writes.push({ verb: 'post', url: String(url), body });
-      return { status: 204, headers: { 'odata-entityid': `https://x/y(${APP_ID})` }, body: {} };
+      // The SDK mints the app's appmoduleid and refuses an answer naming another one: the create is answered with the id it sent.
+      return { status: 204, headers: { 'odata-entityid': `https://x/y(${(body && body.appmoduleid) || APP_ID})` }, body: {} };
     },
     patch: async (url, body, options) => {
       const ifMatch = (options && options.headers && options.headers['If-Match']) || null;

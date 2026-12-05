@@ -14,12 +14,12 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { makeRunner, provisionDataModel, BuildHalt } = require('../lib/entity-provision.js');
+const { makeRunner, provisionDataModel, BuildHalt } = require('../host/entity-provision.js');
 const { hash } = require('./helpers/read-probe.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const ORG = 'https://contoso.crm.dynamics.com';
 const API = `${ORG}/api/data/v9.0`;
 
@@ -108,6 +108,9 @@ const parseChangeSet = (text) => {
     return { contentId: /^Content-ID:\s*(\S+)/im.exec(mime)[1], method, path: decodeURIComponent(url.replace(API, '')), headers, body: payload ? JSON.parse(payload) : undefined };
   });
 };
+// The envelope's Content-Type, which declares that boundary. The SDK reads no part of a change-set answer without it (a reply that
+// declares no boundary is never read), and Dataverse always sends it.
+const CHANGE_SET_HEADERS = Object.freeze({ 'content-type': 'multipart/mixed; boundary=batchresponse_x' });
 // What the platform answers a change set with: its own envelope, announcing its own boundary, and one part per operation it
 // answers (a refused change set answers only the operation that failed), correlated by Content-ID.
 const changeSetAnswer = (parts) => [
@@ -264,6 +267,17 @@ function fakeDataverse({
         const column = t && t.columns.get(m[2]);
         return column ? reply(200, { RequiredLevel: column.body.RequiredLevel, MetadataId: column.row.MetadataId }) : reply(404, { error: { message: `no column ${m[2]}` } });
       }
+      // The two reads with which the SDK's updateColumn, given a column's identity, proves both ids before it writes: the table's logical name
+      // by its MetadataId, then the column's logical name and type by both ids. A table or a column that is gone answers 404, as the platform does.
+      if ((m = /^\/EntityDefinitions\(([0-9a-f-]{36})\)\?\$select=LogicalName$/.exec(p))) {
+        const t = tableAt(m[1]);
+        return t ? reply(200, { LogicalName: t.logical, MetadataId: t.id }) : reply(404, { error: { message: `no table ${m[1]}` } });
+      }
+      if ((m = /^\/EntityDefinitions\(([0-9a-f-]{36})\)\/Attributes\(([0-9a-f-]{36})\)\?\$select=LogicalName,AttributeType$/.exec(p))) {
+        const t = tableAt(m[1]);
+        const column = t && columnAt(t, m[2]);
+        return column ? reply(200, { LogicalName: column.row.LogicalName, AttributeType: 'String', MetadataId: column.row.MetadataId }) : reply(404, { error: { message: `no table or column ${m[1]} / ${m[2]}` } });
+      }
       // The two reads of the SDK's updateColumn: the column's id and type by name, then its whole typed definition by id.
       if ((m = /^\/EntityDefinitions\(LogicalName='([^']+)'\)\/Attributes\(LogicalName='([^']+)'\)\?\$select=MetadataId,AttributeType$/.exec(p))) {
         const t = tables.get(m[1]);
@@ -355,7 +369,10 @@ function fakeDataverse({
           if (collision) return refuse(p, duplicateAttribute(collision, t.logical));
           addColumn(t, body.Lookup);
         }
-        return reply(200, {});
+        // The action's documented response names the lookup it made and its relationships; the SDK proves the create by `AttributeId`.
+        // See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/createcustomerrelationshipsresponse
+        const referencing = body.OneToManyRelationships[0].ReferencingEntity;
+        return reply(200, { AttributeId: attributeId(referencing, body.Lookup.SchemaName), RelationshipIds: body.OneToManyRelationships.map((r) => attributeId('relationship', r.SchemaName)) });
       }
       if (p === '/GlobalOptionSetDefinitions') {
         const id = attributeId('globalchoice', body.Name);
@@ -422,7 +439,7 @@ function fakeDataverse({
         if (failure) {
           for (const [t2, saved] of staged) { t2.columns = saved.columns; t2.reserved = saved.reserved; }
           refusals.push({ path: p, message: failure.body.error.message });
-          return reply(failure.status, changeSetAnswer([{ contentId: op.contentId, status: failure.status, body: failure.body }]));
+          return reply(failure.status, changeSetAnswer([{ contentId: op.contentId, status: failure.status, body: failure.body }]), { ...CHANGE_SET_HEADERS });
         }
       }
       if (batchCommitsThenFails) {
@@ -430,7 +447,7 @@ function fakeDataverse({
         refusals.push({ path: p, message: typeof answer.body === 'string' ? answer.body : answer.body && answer.body.error && answer.body.error.message });
         return answer;
       }
-      return reply(200, changeSetAnswer(operations.map((op) => ({ contentId: op.contentId, status: 204 }))));
+      return reply(200, changeSetAnswer(operations.map((op) => ({ contentId: op.contentId, status: 204 }))), { ...CHANGE_SET_HEADERS });
     };
   }
   return { httpClient, log, refusals, tables, attributeReadCount: () => attributeReadCount, lengthReadCount: () => lengthReadCount, identityReadCount: () => identityReadCount, levelReadCount: () => levelReadCount };
@@ -539,7 +556,7 @@ function oneTable(columns, primaryAttribute = { schemaName: 'new_name', displayN
   };
 }
 // A spec the engine APPLIES names its app, as every spec the build accepts does: an apply holds the app's build lease, which is keyed by the app's
-// unique name (lib/app-operation-lease.js). The phases these tests run never read it.
+// unique name (host/app-operation-lease.js). The phases these tests run never read it.
 const asApp = (spec) => ({ ...spec, app: { name: 'Tickets' } });
 
 test('a new table is created with only its primary name attribute and its ordinary columns follow in ONE change set instead of one request each, with the same results and events', async () => {
@@ -722,7 +739,7 @@ test('a change set refused because the table is locked (HTTP 429) falls back to 
 
 test('a 429 reported by the operations inside a change set is the same throttling: the same warning', async () => {
   // A complete answer that reports every operation of the change set as refused with a 429, under an outer status that is a success.
-  const refusedInside = (operations) => ({ status: 200, headers: {}, body: changeSetAnswer(operations.map((op) => ({ contentId: op.contentId, status: 429, body: JSON.parse(TABLE_LOCKED_BODY) }))) });
+  const refusedInside = (operations) => ({ status: 200, headers: { ...CHANGE_SET_HEADERS }, body: changeSetAnswer(operations.map((op) => ({ contentId: op.contentId, status: 429, body: JSON.parse(TABLE_LOCKED_BODY) }))) });
   const run = await provisionOver(oneTable([textColumn('new_a'), textColumn('new_b')]), { dataverse: { batchFails: refusedInside } });
   assert.deepStrictEqual(run.warnings, [`table new_ticket was throttled (HTTP 429 from ${API}/$batch: atomic write of 2 column(s) on 'new_ticket' was rolled back: the change set reported HTTP 429), so its 2 ordinary column(s) are created one by one instead of in one request`]);
   assert.ok(run.result.columns.new_ticket.some((c) => c.schemaName === 'new_b'), 'and the columns were created one by one');
@@ -773,6 +790,22 @@ test('a change set that was committed but whose answer was lost or unreadable is
   }
 });
 
+// The platform's own success answer with its envelope's Content-Type left off. Since SDK commit 4e3a1001250e the SDK cannot read a
+// boundary it was not told and reports the write as unknown (SCHEMA_WRITE_UNKNOWN); the bundle before it took that same answer as a
+// success. So it is confirmed exactly as a success is — the same reads, no warning, no column asked for twice — not as a lost answer.
+test('a committed change set whose success answer lost its Content-Type is confirmed exactly as a success: the same reads, no warning, nothing asked for twice', async () => {
+  const noType = (operations) => ({ status: 200, headers: {}, body: changeSetAnswer(operations.map((op) => ({ contentId: op.contentId, status: 204 }))) });
+  const success = await provisionOver(ticketSpec());
+  const unknown = await provisionOver(ticketSpec(), { dataverse: { batchCommitsThenFails: noType } });
+  assert.strictEqual(batchPosts(unknown).length, 2, 'each change set was sent once');
+  assert.deepStrictEqual(unknown.result, success.result, 'the result is the success answer\'s, ids included');
+  assert.deepStrictEqual(unknown.events, success.events, 'and so are the steps');
+  assert.deepStrictEqual(unknown.warnings, success.warnings, 'with no warning a success does not give');
+  assert.deepStrictEqual(columnPosts(unknown).map((r) => r.body.SchemaName), columnPosts(success).map((r) => r.body.SchemaName), 'only the columns that take their own request were posted');
+  assert.deepStrictEqual(unknown.dv.refusals.filter((r) => /already exists/.test(r.message)), [], 'no column was asked for twice');
+  assert.strictEqual(unknown.dv.attributeReadCount(), success.dv.attributeReadCount(), 'and the table was read as often as after a success');
+});
+
 // What the read finds decides: nothing, or only part of it, is a refusal and takes the per-column path as it always did.
 test('after a lost answer the per-column path takes over unless the table has EVERY column — a server error that created nothing, a platform that left a column out, a name the platform makes itself', async () => {
   const unavailable = () => ({ status: 503, headers: {}, body: '{"error":{"message":"The service is unavailable"}}' });
@@ -817,7 +850,7 @@ test('only an answer that leaves the outcome unknown is followed by a read of th
 // SDK's DataverseClient.supportsAtomicBatch is true exactly when the client has it), its headers and its retry policy. `slept` records
 // the waits between attempts (without waiting); the jitter is off, so they are the schedule itself.
 function throughAzHttpClient(dv, clientOptions = {}) {
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
   const sent = [];
   const slept = [];
   const request = async ({ url, method, headers, body }) => {
@@ -894,7 +927,11 @@ test('a change set refused with HTTP 429 (the table is still locked) is sent aga
   assert.deepStrictEqual(events, baseline.events, 'and its steps');
 });
 
-test('a table still locked after the HTTP client has spent its attempts: the change set was sent six times, then the columns are created one by one, and the warning says the table was throttled', async () => {
+// On the SDK that answers typed push outcomes its change set is a write sent once (engine/transport/answer-evidence.js, the send
+// rule of a typed SDK's write): a 429 that asks for no wait is not the service protection limits' answer to a request it did not
+// run, so nothing proves the change set did not start, and the client hands the refusal back after the one send instead of
+// spending its attempts. The build then falls back to one request per column, as it does after any other refusal of the change set.
+test('a table still locked, its 429 asking no wait: the change set is sent once, then the columns are created one by one, and the warning says the table was throttled', async () => {
   const dv = fakeDataverse({ batchFails: () => ({ status: 429, headers: {}, body: TABLE_LOCKED_BODY }) });
   const { httpClient, sent, slept } = throughAzHttpClient(dv);
   const sdk = await realSdk(httpClient);
@@ -902,8 +939,8 @@ test('a table still locked after the HTTP client has spent its attempts: the cha
   const warnings = [];
   const spec = oneTable([textColumn('new_a'), textColumn('new_b')]);
   const result = await provisionDataModel({ sdk, provision: sdk, runner: makeRunner({ emit: (e) => events.push(e), total: 99 }), spec, apply: true, preResolvedLanguageCode: 1033, provisionedLanguages: async () => [1033], sleep: async () => {}, warn: (m) => warnings.push(m) });
-  assert.strictEqual(sent.filter((s) => /\/\$batch$/.test(s.url)).length, 6, 'six attempts in all, like any other throttled write');
-  assert.deepStrictEqual(slept, [1000, 2000, 4000, 8000, 8000]);
+  assert.strictEqual(sent.filter((s) => /\/\$batch$/.test(s.url)).length, 1, 'one attempt: a lock refusal that asks no wait does not prove the change set never started');
+  assert.deepStrictEqual(slept, [], 'so no wait either');
   assert.strictEqual(sent.filter((s) => /\/Attributes$/.test(s.url) && s.method === 'POST').length, 2, 'then each column by its own request');
   assert.deepStrictEqual(warnings, [`table new_ticket was throttled (${LOCKED_REASON}), so its 2 ordinary column(s) are created one by one instead of in one request`]);
   const baseline = await provisionOver(spec, { inlineColumns: false });
@@ -912,11 +949,11 @@ test('a table still locked after the HTTP client has spent its attempts: the cha
 });
 
 // ── A change set the run's throttle budget has no room to wait for ────────────────────────────────────────────────────────────────────────────
-// With a run's budget (lib/throttle-budget.js) the HTTP client does not send the change set again when the wait the service asks for does not fit what is left: it hands the 429 back as it came and tells the budget. The service has asked the
+// With a run's budget (engine/transport/throttle-budget.js) the HTTP client does not send the change set again when the wait the service asks for does not fit what is left: it hands the 429 back as it came and tells the budget. The service has asked the
 // run to hold back, so the columns are NOT then created one by one — each would be one more request to a service that said to wait — and the phase halts with the budget's halt before any request of a column's own. What the halted phase still owes
 // (the length of the name column of the table this run created) is settled as it is for any halt. A refusal the budget did not make — the client's sends ran out while the budget had room — is the fallback it always was.
 test('a change set the budget has no room to wait for (HTTP 429, Retry-After ten minutes) stops the phase before any column request — no column is created one by one — and the length the halted phase owes is still set', async () => {
-  const { makeThrottleBudget } = require('../lib/throttle-budget.js');
+  const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
   const { isTransientHalt } = require('../build-model-app.js');
   const dv = fakeDataverse({ batchFails: () => ({ status: 429, headers: { 'retry-after': '600' }, body: TABLE_LOCKED_BODY }) });
   const throttle = makeThrottleBudget();
@@ -948,7 +985,7 @@ test('a change set the budget has no room to wait for (HTTP 429, Retry-After ten
 });
 
 test('a change set the budget had room to wait for and the client\'s sends ran out on is not the budget\'s refusal — the columns are created one by one, as before, with the table-was-throttled warning', async () => {
-  const { makeThrottleBudget } = require('../lib/throttle-budget.js');
+  const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
   const dv = fakeDataverse({ batchFails: () => ({ status: 429, headers: { 'retry-after': '1' }, body: TABLE_LOCKED_BODY }) });
   const throttle = makeThrottleBudget();
   const { httpClient, sent, slept } = throughAzHttpClient(dv, { throttle });
@@ -968,11 +1005,11 @@ test('a change set the budget had room to wait for and the client\'s sends ran o
 });
 
 test('through the build, a change set the budget has no room to wait for halts the build once with the budget\'s halt — it is not run again, waits for nothing and creates no column one by one', async () => {
-  const { buildModelApp: buildModelAppInPlace, isTransientHalt } = require('../build-model-app.js');
+  const { buildModelApp: buildModelAppInPlace, isTransientHalt } = require('./helpers/build-host-for-test.js');
   const buildModelApp = inOwnFolder(buildModelAppInPlace);
-  const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
+  const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
   const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
-  const { makeThrottleBudget } = require('../lib/throttle-budget.js');
+  const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
   const dv = fakeDataverse({ batchFails: () => ({ status: 429, headers: { 'retry-after': '600' }, body: TABLE_LOCKED_BODY }) });
   const warnings = [];
   const waits = [];
@@ -1008,17 +1045,19 @@ function twoOwedLengths({ key = false } = {}) {
   return spec;
 }
 // The first update of a length — the one that asks 120 — is throttled for ten minutes, which the budget has no room for; every other request is healthy.
+// The refusal is the service protection limits' (a code of theirs and a wait), the one 429 the client waits out on the SDK that answers typed push
+// outcomes; a 429 without that code is a write in doubt there, handed back after its one send without asking the budget.
 function firstLengthThrottled() {
   let refused = false;
   return (body) => {
     if (refused || body.MaxLength !== 120) return null;
     refused = true;
-    return { status: 429, headers: { 'retry-after': '600' }, body: { error: { message: 'throttled first length update' } } };
+    return { status: 429, headers: { 'retry-after': '600' }, body: { error: { code: '0x80072322', message: 'throttled first length update' } } };
   };
 }
 // One run of the data-model phase as a process makes it: its own SDK over the transport, its own budget, its own record of what is owed. `runnerOf` stands between the engine and its runner.
 async function budgetedRun(dv, spec, { owedLengths = new Map(), runnerOf = (runner) => runner } = {}) {
-  const { makeThrottleBudget } = require('../lib/throttle-budget.js');
+  const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
   const warnings = [];
   const events = [];
   const throttle = makeThrottleBudget({ warn: () => {} });
@@ -1097,7 +1136,7 @@ test('a debt an earlier attempt left is still paid by a run in which the budget 
 });
 
 test('a length step the runner stopped before it began is not a length that was set: the debt stays, untried, the key is not asked for, and the settlement of a halted build pays it', async () => {
-  const { settleOwedLengths } = require('../lib/entity-provision.js');
+  const { settleOwedLengths } = require('../host/entity-provision.js');
   const dv = fakeDataverse();
   const spec = keyedTable([NAME_KEY]);
   // The engine's contract is that a runner can stop a step before it calls the step's function — the budget's guard does — and the engine swallows that stop for a best-effort step.
@@ -1120,11 +1159,11 @@ test('a length step the runner stopped before it began is not a length that was 
 });
 
 test('through the build, the budget refusing the first of two owed name lengths halts the build once — the second table is set, the length refused is not sent again, and the next run finishes', async () => {
-  const { buildModelApp: buildModelAppInPlace, isTransientHalt } = require('../build-model-app.js');
+  const { buildModelApp: buildModelAppInPlace, isTransientHalt } = require('./helpers/build-host-for-test.js');
   const buildModelApp = inOwnFolder(buildModelAppInPlace);
-  const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
+  const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
   const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
-  const { makeThrottleBudget } = require('../lib/throttle-budget.js');
+  const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
   const dv = fakeDataverse({ updateFails: firstLengthThrottled() });
   const spec = { schemaVersion: 2, ...twoOwedLengths({ key: true }), app: { name: 'Budget app' } };
   // A run of the build is a process: its own budget, its own SDK, nothing carried from the last but what the environment holds.
@@ -1968,7 +2007,7 @@ test('the length steps are narrated after the relationships, one for each table 
     ['ok', 'primary column length new_a.new_n -> 120'],
     ['ok', 'primary column length new_b.new_m -> 90'],
   ]);
-  const { planFor } = require('../lib/sdk-build.js');
+  const { planFor } = require('../host/sdk-build.js');
   const planned = planFor(spec, { phases: ['data-model'] }).map((item) => item.label);
   assert.deepStrictEqual(planned.slice(-3), ['relationship 1:N new_a->new_b', 'primary column length new_a.new_n', 'primary column length new_b.new_m'], 'and the plan lists them where they are narrated');
 });
@@ -1981,7 +2020,7 @@ test('the lookup label steps come before the name column length steps, in the ru
   const spec = TWO_TABLES_AND_A_RELATIONSHIP();
   // No `lookup.displayName`: the build owns this lookup's label, so it has a label step of its own.
   spec.relationships = [{ type: 'OneToMany', referenced: 'new_a', referencing: 'new_b', schemaName: 'new_a_b', lookup: { schemaName: 'new_aid' } }];
-  const { planFor } = require('../lib/sdk-build.js');
+  const { planFor } = require('../host/sdk-build.js');
   const planned = planFor(spec, { phases: ['data-model'] }).map((item) => item.label);
   const kinds = (labels) => labels.map((label) => (/^relationship /.test(label) ? 'relationship' : /^lookup label /.test(label) ? 'lookup label' : /^primary column length /.test(label) ? 'length' : 'other'))
     .filter((kind) => kind !== 'other');
@@ -2053,7 +2092,7 @@ test('a length that cannot be set while the phase is halting is a failed, warned
 // table, keeps its name column as it finds it: one halt, one set. "Nothing labelled is created after the read that sets it" is therefore a claim about one attempt: the retry
 // creates what the halt kept the first attempt from, after that attempt's read (alignPrimaryNameLength). This is run through the build's own retry loop.
 test('after a transient halt that follows a sized table\'s create, the length is set exactly once — by the attempt that created the table — and the retry, which finds the table, does not set it again', async () => {
-  const { buildModelApp: buildModelAppInPlace } = require('../build-model-app.js');
+  const { buildModelApp: buildModelAppInPlace } = require('./helpers/build-host-for-test.js');
   const buildModelApp = inOwnFolder(buildModelAppInPlace);
   const spec = {
     app: { name: 'Ticket Desk' },
@@ -2576,7 +2615,7 @@ test('a table found after its create is not read when the spec asks for no lengt
 });
 
 test('the primary column length step is planned exactly when the spec asks for a length, and narrated once however the table was made, so [n/total] holds', async () => {
-  const { planFor } = require('../lib/sdk-build.js');
+  const { planFor } = require('../host/sdk-build.js');
   const scenarios = [
     ['only the primary name column, platform ignores the length', oneTable([], asksFor(120)), {}],
     ['only the primary name column, already the length', oneTable([], asksFor(120)), HONOURING],
@@ -2760,7 +2799,7 @@ test('a key that could not wait for the length fails the way the length step fai
   }
 });
 
-// The stop is a halt raised around the failure of the length step (retry: retryPolicyFor(…), lib/retry-policy.js), so the build's retry judges that failure and never the halt's own
+// The stop is a halt raised around the failure of the length step (retry: retryPolicyFor(…), host/retry-policy.js), so the build's retry judges that failure and never the halt's own
 // words: they name the key, and a key's schema name can hold a word the retry once looked for in a message.
 test('a key that could not wait for the length is judged by the failure of the length step, never by its own words: a key named like a lock, over a length the platform refused, is not run again', async () => {
   const { isTransientHalt } = require('../build-model-app.js');
@@ -2829,9 +2868,9 @@ test('a key labelled in several languages, made ahead of the length step and ref
 // stub misbehaves: the first N requests of a kind answer 503 — and, for the writes of the table, change nothing. `arrange(dv)` is a
 // last word on the stub, made after the faults are in place: a test wraps the transport in it (swapAfterIdentityRead).
 async function buildWithRetries(spec, { dataverse = OVERRIDING, faults = {}, arrange, halts = false } = {}) {
-  const { buildModelApp: buildModelAppInPlace } = require('../build-model-app.js');
+  const { buildModelApp: buildModelAppInPlace } = require('./helpers/build-host-for-test.js');
   const buildModelApp = inOwnFolder(buildModelAppInPlace);
-  const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
+  const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
   const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
   const dv = fakeDataverse(dataverse);
   const left = { createTable: faults.createTable || 0, createFile: faults.createFile || 0, setLength: faults.setLength || 0 };
@@ -2991,7 +3030,7 @@ test('a length step that fails on its own stops the build at the key that waited
 
 // The engine's own requests — the read of the column's length, the read of which table answers to a name and the update that pays a carried length (readTextColumn,
 // readTableIdentity, updateTextColumnLengthById: the last two address the table and the column by their ids) — fail as the engine's error around the answer (statusError),
-// and the answer's OData `error.code` rides on it to the build's retry (lib/retry-policy.js), as it rides on the SDK's ConnectionError for the first attempt's update
+// and the answer's OData `error.code` rides on it to the build's retry (host/retry-policy.js), as it rides on the SDK's ConnectionError for the first attempt's update
 // (the SDK's own updateColumn). A condition the service names by its code is run again whatever the status; any other status is final, whatever the answer's words say.
 // Here the first attempt's update is refused with a 503 — the key that waited for it stops that attempt, and the retry is handed the debt — and the retry's update, the
 // engine's own request, gets the answer under test.
@@ -3203,7 +3242,7 @@ test('owedLengths: a debt for a table the spec asks no length of is dropped, and
 });
 
 test('settleOwedLengths: a build that stops for good sets what no attempt got as far as — once, and what an attempt already tried is left alone', async () => {
-  const { settleOwedLengths } = require('../lib/sdk-build.js');
+  const { settleOwedLengths } = require('../host/sdk-build.js');
   let blocked = true;
   const dv = fakeDataverse({ updateFails: () => (blocked ? refusal() : null) });
   const spec = oneTable([], asksFor(120));
@@ -3235,7 +3274,7 @@ test('settleOwedLengths: a build that stops for good sets what no attempt got as
 });
 
 test('an attempt that halts before its data-model phase hands on what it was given, unpaid and untried — and a build that stops there settles it', async () => {
-  const { runSdkBuild: runSdkBuildInPlace, settleOwedLengths } = require('../lib/sdk-build.js');
+  const { runSdkBuild: runSdkBuildInPlace, settleOwedLengths } = require('../host/sdk-build.js');
   const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
   let blocked = true;
   const dv = fakeDataverse({ updateFails: () => (blocked ? refusal() : null) });
@@ -3257,7 +3296,7 @@ test('an attempt that halts before its data-model phase hands on what it was giv
 });
 
 test('runSdkBuild carries nothing on a halt when nothing is owed and nothing was handed to it', async () => {
-  const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
+  const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
   const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
   const stub = { queryRecords: async () => { throw new Error('the environment is not answering'); } };
   for (const owedLengths of [undefined, [], 'new_ticket', [null, 7, {}, { table: '' }]]) {
@@ -3268,7 +3307,7 @@ test('runSdkBuild carries nothing on a halt when nothing is owed and nothing was
 });
 
 test('the plan lists a key that waits for the name column length after the length steps, where the build makes it — and every other key where it always was', async () => {
-  const { planFor } = require('../lib/sdk-build.js');
+  const { planFor } = require('../host/sdk-build.js');
   const labels = (spec) => planFor(spec, { phases: ['data-model'] }).map((item) => item.label);
   assert.deepStrictEqual(labels(KEYED_PAIR({ schemaName: 'new_k', columns: ['new_n'] })), [
     'table new_a ("A")', 'column new_a.new_x (Text)', 'table new_b ("B")', 'relationship 1:N new_a->new_b', 'primary column length new_a.new_n', 'alt key new_a.new_k',
@@ -3298,7 +3337,7 @@ test('the plan lists a key that waits for the name column length after the lengt
 });
 
 test('keyWaitsForNameLength is the half of the rule the spec decides: the name column in the key, a length asked of it, and a label that is the request a plain string makes', () => {
-  const { keyWaitsForNameLength, keyNeedsNameLength } = require('../lib/app-spec.js');
+  const { keyWaitsForNameLength, keyNeedsNameLength } = require('../host/app-spec.js');
   const entity = (primaryAttribute) => ({ schemaName: 'new_a', primaryAttribute });
   const asked = { schemaName: 'new_Name', maxLength: 120 };
   const key = (columns, extra = {}) => ({ schemaName: 'new_k', columns, ...extra });
@@ -3340,7 +3379,7 @@ test('keyWaitsForNameLength is the half of the rule the spec decides: the name c
 });
 
 test('a spec with a key that waits narrates exactly the steps the plan has, so [n/total] holds, and ends on the key', async () => {
-  const { planFor } = require('../lib/sdk-build.js');
+  const { planFor } = require('../host/sdk-build.js');
   for (const [what, spec, dataverse] of [
     ['the platform ignores the length', keyedTable([NAME_KEY]), {}],
     ['the platform keeps the length', keyedTable([NAME_KEY]), HONOURING],
@@ -3362,6 +3401,9 @@ test('a spec with a key that waits narrates exactly the steps the plan has, so [
 // first: the retry, a phase that stops before it reaches the table, and the settle of a build that stops for good.
 const isIdentityRead = (r) => r.method === 'GET' && /\?\$select=MetadataId,PrimaryNameAttribute$/.test(r.path);
 const identityReads = (run) => gets(run).filter(isIdentityRead);
+// The SDK's updateColumn, given a column's identity, reads the table by its MetadataId (its logical name only) before it reads the
+// column by both ids: the proof that the ids still name the table and the column the debt records, made inside the update itself.
+const isTableIdProof = (r) => r.method === 'GET' && /^\/EntityDefinitions\([0-9a-f-]{36}\)\?\$select=LogicalName$/.test(r.path);
 const isLengthRead = (r) => r.method === 'GET' && /StringAttributeMetadata\?\$select=MaxLength$/.test(r.path);
 const leftAlone = /^did not set the length of the primary name column new_ticket\.new_name to 120 — /;
 const NOT_THIS_BUILDS = 'skip primary column length new_ticket.new_name (not the table the build created — kept)';
@@ -3418,7 +3460,7 @@ test('owedLengths: a debt is not paid to a table that is not the one it was owed
 });
 
 test('settleOwedLengths: a build that stops for good does not set the length of a table that is not the one the debt was owed for', async () => {
-  const { settleOwedLengths } = require('../lib/sdk-build.js');
+  const { settleOwedLengths } = require('../host/sdk-build.js');
   let blocked = true;
   const dv = fakeDataverse({ updateFails: () => (blocked ? refusal() : null) });
   const spec = oneTable([], asksFor(120));
@@ -3438,9 +3480,9 @@ test('settleOwedLengths: a build that stops for good does not set the length of 
 });
 
 test('the final settle of a build that stops for good, after a retry that never reached the data-model phase, leaves a table another maker made again alone — and the halt is still what is reported', async () => {
-  const { buildModelApp: buildModelAppInPlace } = require('../build-model-app.js');
+  const { buildModelApp: buildModelAppInPlace } = require('./helpers/build-host-for-test.js');
   const buildModelApp = inOwnFolder(buildModelAppInPlace);
-  const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
+  const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
   const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
   let blocked = true;
   let refuseFile = true;
@@ -3505,7 +3547,7 @@ test('the identity read is made for a debt an earlier attempt carried, and for n
 });
 
 test('a table that is no longer there is not owed a length: nothing is written, and the warning says so', async () => {
-  const { settleOwedLengths } = require('../lib/sdk-build.js');
+  const { settleOwedLengths } = require('../host/sdk-build.js');
   let blocked = true;
   const dv = fakeDataverse({ updateFails: () => (blocked ? refusal() : null) });
   const spec = oneTable([], asksFor(120));
@@ -3580,7 +3622,7 @@ test('owedLengths: a debt that records no table id cannot be proved to be this t
   assert.deepStrictEqual(lengthEvents(run).map((e) => [e.status, e.label]), [['skip', 'primary column length new_ticket.new_name (nothing shows which table the build created — kept)']]);
   assert.strictEqual(run.warnings.length, 1);
   assert.match(run.warnings[0], /^did not set the length of the primary name column new_ticket\.new_name to 120 — nothing shows which table this build created, and it never writes to a table it did not create/);
-  const { settleOwedLengths } = require('../lib/sdk-build.js');
+  const { settleOwedLengths } = require('../host/sdk-build.js');
   const sdk = await realSdk(dv.httpClient);
   const requests = dv.log.length;
   const warnings = [];
@@ -3917,7 +3959,7 @@ test('the retry that pays a length an attempt owed makes such a key after it, wi
 });
 
 test('a spec with such a key narrates exactly the steps the plan has, so [n/total] holds, under both behaviours of the platform', async () => {
-  const { planFor } = require('../lib/sdk-build.js');
+  const { planFor } = require('../host/sdk-build.js');
   for (const [what, dataverse] of [['the platform makes the name column 850 characters long', {}], ['the platform keeps the length', HONOURING]]) {
     const spec = keyedTable([PAIR_KEY]);
     const run = await provisionOver(spec, { dataverse });
@@ -3962,7 +4004,7 @@ const REF_KEY = { schemaName: 'new_refkey', displayName: PAIR_LABELS, columns: [
 const wireColumn = (run, schemaName) => [...batchColumns(run), ...columnPosts(run).map((r) => r.body)].find((c) => c.SchemaName === schemaName);
 
 test('an auto-number column, or a column that gives no type, is created 100 characters long whatever maxLength it carries, so a key over the name column and it is made after the length step where the name column is 850 characters long: the first build succeeds, with both labels', async () => {
-  const { planFor } = require('../lib/sdk-build.js');
+  const { planFor } = require('../host/sdk-build.js');
   for (const [what, column] of [['an auto-number column', REF_COLUMN({ maxLength: 900 })], ['a column that gives no type', UNTYPED_REF({ maxLength: 900 })]]) {
     const spec = keyedTable([REF_KEY], asksFor(120), [column]);
     const run = await provisionOver(spec, { capture: true });
@@ -4010,8 +4052,8 @@ test('a Text column is created at the maxLength the spec writes, so it counts in
 });
 
 test('the floor of a key counts each column as the platform holds it once the build has created it — a single line of text at its MaxLength, a column of any other type at one byte — for every type the build creates, in the change set and one request each', async () => {
-  const { keyBytesAtLeast } = require('../lib/app-spec.js');
-  const { SDK_COLUMN_TYPE } = require('../lib/entity-provision.js');
+  const { keyBytesAtLeast } = require('../host/app-spec.js');
+  const { SDK_COLUMN_TYPE } = require('../host/entity-provision.js');
   const columns = [
     ...ORDINARY,
     ...PER_COLUMN,
@@ -4158,7 +4200,7 @@ test('a key moved after the length step because it could not fit, whose size the
 // sent as, so the plan cannot disagree with the apply about it — whichever language the spec, the command line and the label name. This
 // goes through the entry both of them share (runSdkBuild), with the same spec and the same options: only `apply` differs.
 test('the dry-run plan and the apply put a key over the name column in the same place, whichever language the spec, the command line and the label name', async () => {
-  const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
+  const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
   const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
   const kinds = (labels) => labels.filter((l) => /^(alt key|primary column length) /.test(l)).map((l) => (l.startsWith('alt key') ? 'key' : 'length'));
   for (const specLanguage of [undefined, 1033, 3082]) {
@@ -4187,7 +4229,7 @@ test('the dry-run plan and the apply put a key over the name column in the same 
 });
 
 test('a spec written in one language and built with the command line\'s other language: the plan lists a one-language key where the apply makes it, after the length', async () => {
-  const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
+  const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
   const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
   const spec = asApp(keyedTable([MAP_KEY({ 3082: 'Clave' })]));
   spec.languageCode = 3082;
@@ -4307,7 +4349,7 @@ async function owingTicket(spec = oneTable([textColumn('new_a')], asksFor(120)))
 }
 
 test('a table made again at any moment after the build proved the debt is the table\'s — before the read of the column, of its definition, or the update — is never written to', async (t) => {
-  const { settleOwedLengths } = require('../lib/sdk-build.js');
+  const { settleOwedLengths } = require('../host/sdk-build.js');
   const routes = {
     'the retry of a build': async (before) => {
       const run = await buildWithRetries(retriedTicket({ key: false }), { faults: { createFile: 1, setLength: 1 }, arrange: (dv) => swapAfterIdentityRead(dv, { before }) });
@@ -4353,10 +4395,12 @@ test('the requests that pay a debt are addressed by the MetadataIds it records �
   assert.strictEqual(run.error, null);
   const T = tableId('new_ticket');
   const C = attributeId('new_ticket', 'new_name');
-  const paying = dv.log.slice(before).filter((r) => isIdentityRead(r) || /\/Attributes\(/.test(r.path));
+  const paying = dv.log.slice(before).filter((r) => isIdentityRead(r) || isTableIdProof(r) || /\/Attributes\(/.test(r.path));
   assert.deepStrictEqual(paying.map(requestLine), [
     "GET /EntityDefinitions(LogicalName='new_ticket')?$select=MetadataId,PrimaryNameAttribute",
     `GET /EntityDefinitions(${T})/Attributes(${C})/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=MaxLength`,
+    `GET /EntityDefinitions(${T})?$select=LogicalName`,
+    `GET /EntityDefinitions(${T})/Attributes(${C})?$select=LogicalName,AttributeType`,
     `GET /EntityDefinitions(${T})/Attributes(${C})/Microsoft.Dynamics.CRM.StringAttributeMetadata`,
     `PUT /EntityDefinitions(${T})/Attributes(${C})`,
   ], 'the table is looked up by its name once, to prove it is the one the build created — and then nothing is looked up by name again');
@@ -4382,9 +4426,11 @@ test('a debt that records no column id is paid the same way: the column is found
   assert.strictEqual(run.error, null);
   const T = tableId('new_ticket');
   const C = attributeId('new_ticket', 'new_name');
-  assert.deepStrictEqual(dv.log.slice(before).filter((r) => isIdentityRead(r) || /\/Attributes\(/.test(r.path)).map(requestLine), [
+  assert.deepStrictEqual(dv.log.slice(before).filter((r) => isIdentityRead(r) || isTableIdProof(r) || /\/Attributes\(/.test(r.path)).map(requestLine), [
     "GET /EntityDefinitions(LogicalName='new_ticket')?$select=MetadataId,PrimaryNameAttribute",
     `GET /EntityDefinitions(${T})/Attributes(LogicalName='new_name')/Microsoft.Dynamics.CRM.StringAttributeMetadata?$select=MaxLength`,
+    `GET /EntityDefinitions(${T})?$select=LogicalName`,
+    `GET /EntityDefinitions(${T})/Attributes(${C})?$select=LogicalName,AttributeType`,
     `GET /EntityDefinitions(${T})/Attributes(${C})/Microsoft.Dynamics.CRM.StringAttributeMetadata`,
     `PUT /EntityDefinitions(${T})/Attributes(${C})`,
   ]);
@@ -4423,6 +4469,9 @@ test('a debt\'s update runs inside the SDK\'s schema write, as its own update do
     let current = null;
     const put = dv.httpClient.put;
     dv.httpClient.put = async (...args) => { if (current) current.put = true; return put(...args); };
+    // The v2 SDK has no `schemaWrite`: a write it sees through its connection marks the table's cached metadata stale, so only
+    // the outcome below (the cache is forgotten) is asserted there.
+    if (typeof sdk.schemaWrite !== 'function') return null;
     const schemaWrite = sdk.schemaWrite.bind(sdk);
     sdk.schemaWrite = (tables, fn) => {
       const entry = { tables, put: false };
@@ -4442,7 +4491,7 @@ test('a debt\'s update runs inside the SDK\'s schema write, as its own update do
   const firstSdk = await realSdk(first.httpClient);
   const firstWrites = watched(first, firstSdk);
   await run(firstSdk, spec, new Map());
-  assert.deepStrictEqual(firstWrites(), [['new_ticket']], 'the SDK\'s own update of a first attempt is one schema write of the table');
+  if (firstWrites) assert.deepStrictEqual(firstWrites(), [['new_ticket']], 'the SDK\'s own update of a first attempt is one schema write of the table');
 
   const state = { blocked: true };
   const dv = fakeDataverse({ updateFails: () => (state.blocked ? refusal() : null) });
@@ -4455,7 +4504,7 @@ test('a debt\'s update runs inside the SDK\'s schema write, as its own update do
   assert.strictEqual((await sdk.getEntityMetadata('new_ticket')).logicalName, 'new_ticket', 'the SDK holds the table\'s metadata');
   await run(sdk, spec, owed);
   assert.strictEqual(dv.tables.get('new_ticket').primaryLength, 120, 'the debt was paid');
-  assert.deepStrictEqual(writes(), [['new_ticket']], 'by one schema write of the table, as the SDK\'s own update is');
+  if (writes) assert.deepStrictEqual(writes(), [['new_ticket']], 'by one schema write of the table, as the SDK\'s own update is');
   await assert.rejects(() => sdk.getEntityMetadata('new_ticket'), (err) => err instanceof ArtifactNotFoundError, 'and what the SDK held of the table is forgotten');
 });
 

@@ -8,7 +8,6 @@ const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
 
 const scriptPath = path.join(__dirname, '..', 'pcf-inventory.js');
-const bundlePath = path.join(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
 const workspaceDirs = [];
 
 async function run(argv, stubs) {
@@ -54,12 +53,15 @@ test('pcf-inventory excludes managed and first-party controls by default, and --
   assert.equal(defaultCli.exitCode, 0);
   assert.deepEqual(JSON.parse(defaultCli.stdoutText()).controls.map((row) => row.name), ['new_Contoso.Controls.StarRating']);
   assert.deepEqual(calls.find((call) => call[0] === 'listCustomControls')[2], { includeManaged: false });
+  // --workspace is where the SDK keeps its metadata cache: a flag still accepted but no longer passed on would go unnoticed otherwise.
+  assert.equal(calls.find((call) => call[0] === 'makePcfSdk')[2], 'D:\\scratch\\inventory');
 
   calls.length = 0;
   const managedCli = await run(['--env', 'https://contoso.crm.dynamics.com', '--include-managed'], stubs);
   assert.equal(managedCli.exitCode, 0);
   assert.deepEqual(JSON.parse(managedCli.stdoutText()).controls.map((row) => row.name), rows.map((row) => row.name));
   assert.deepEqual(calls.find((call) => call[0] === 'listCustomControls')[2], { includeManaged: true });
+  assert.equal(calls.find((call) => call[0] === 'makePcfSdk')[2], path.resolve('.maker-workspace', 'pcf-inventory'));
 });
 
 test('pcf-inventory reports where-used read failures as unknown and emits the shared caveat once', async () => {
@@ -169,7 +171,6 @@ test('pcf-inventory rejects values on boolean flags before creating an SDK', asy
 });
 
 test('pcf-inventory output includes controls from every SDK-paginated customcontrol page', async () => {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require(bundlePath);
   // Under os.tmpdir(), not the plugin tree: tests run in parallel, and pcf-matrix.test.js walks the
   // whole plugin root, so a workspace created and deleted here could vanish mid-walk (ENOENT).
   const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'pcf-inventory-workspace-'));
@@ -224,11 +225,8 @@ test('pcf-inventory output includes controls from every SDK-paginated customcont
   const stubs = {
     './lib/pcf-dataverse': {
       ...require('../lib/pcf-dataverse.js'),
-      makePcfSdk: async (env) => {
-        const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(workspace), instanceUrl: env, httpClient });
-        await sdk.initWorkspace();
-        return sdk;
-      },
+      // The real factory, on the fake client: the pages are read through the shipped SDK's own pagination.
+      makePcfSdk: (env) => require('../lib/pcf-dataverse.js').makePcfSdk(env, workspace, httpClient),
     },
   };
 

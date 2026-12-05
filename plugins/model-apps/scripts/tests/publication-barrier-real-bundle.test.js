@@ -1,5 +1,5 @@
 'use strict';
-// The run-wide table publication barrier (lib/publication-barrier.js), through the REAL vendored SDK over
+// The run-wide table publication barrier (host/publication-barrier.js), through the REAL vendored SDK over
 // an in-memory savedqueries/savedqueryvisualizations service. A table publish ships everything saved on
 // the table, so once a declared view or chart on a table ends refused or unknown after something was
 // saved, no publication path may publish that table again in the run — including the obligations other,
@@ -9,13 +9,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createRowTableServer } = require('./helpers/row-table-server.js');
 const { fakeManaged, passThroughCreates, buildPublishPaths } = require('./helpers/feature-ports.js');
-const { createPublicationBarrier, describeWithheld } = require('../lib/publication-barrier.js');
-const { createFeatureSettlement, remedyFor } = require('../lib/reconcile-common.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { createPublicationBarrier, describeWithheld } = require('../host/publication-barrier.js');
+const { createFeatureSettlement, remedyFor } = require('../../engine/contract/declared-reconcile.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { planViewReconcile, applyViewReconcile } = require('../lib/view-reconcile.js');
-const { planChartReconcile, applyChartReconcile } = require('../lib/chart-reconcile.js');
-const { chartDef } = require('../lib/sdk-build.js');
+const { planViewReconcile, applyViewReconcile } = require('../../engine/managed/view-reconcile.js');
+const { planChartReconcile, applyChartReconcile } = require('../../engine/managed/chart-reconcile.js');
+const { chartDef } = require('../host/sdk-build.js');
 
 const view = (over = {}) => ({ entity: 'account', name: 'Declared view', activeOnly: false, columns: ['name'], reconcile: 'declared', ...over });
 const chart = (over = {}) => ({ entity: 'account', name: 'Declared chart', chartType: 'Column', groupBy: 'statecode', reconcile: 'declared', ...over });
@@ -288,7 +288,7 @@ const deferred = () => {
 // An SDK whose workspace read of artifact `gate.id` pauses inside the SDK's own publish of it, before
 // any request is sent (the SDK reads the artifact from its workspace and takes its lock first).
 async function pausingSdk(httpClient, gate) {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
   const store = createNodeWorkspaceStorage(makeTempDir('barrier-race-'));
   const storage = new Proxy(store, { get(t, p) {
     if (p === 'readText') {

@@ -9,11 +9,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { runSdkBuild } = require('../lib/sdk-build.js');
-const { writeUnconfirmedWebResources, readUnconfirmedWebResources } = require('../lib/web-resource-records.js');
-const { RETRY } = require('../lib/retry-policy.js');
-const { validateAppSpec } = require('../lib/app-spec.js');
-const { verifySpec } = require('../lib/verify-spec.js');
+const { runSdkBuild } = require('../host/sdk-build.js');
+const { writeUnconfirmedWebResources, readUnconfirmedWebResources } = require('../host/web-resource-records.js');
+const { RETRY } = require('../host/retry-policy.js');
+const { validateAppSpec } = require('../host/app-spec.js');
+const { verifySpec } = require('../host/verify-spec.js');
 
 const dirs = [];
 test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });
@@ -39,20 +39,31 @@ const DEPENDENTS = [
 
 // One build of the web-resources phase over an in-memory SDK. `exists` puts a row of NAME on the server with `live` as its
 // published content; `receipt` records an earlier unconfirmed write of that row; `store` brings a managed-artifacts store.
+// `plainTag` / `savedTag` are the row's two `@odata.etag` tokens — of its published layer (the name lookup and the plain read by
+// id) and of its saved layer (RetrieveUnpublished); `null` leaves the property out. They differ when a saved change is not
+// published. `plainAnswer` / `savedAnswer` replace the whole answer of the plain or the unpublished read by id.
 async function run({ webResources = declared(), exists = false, live = 'var a = 0;', dependentsFail = false, membershipFails = false,
-  approval = {}, store = false, receipt = false, publishedAbsent = false, updateThrows = null } = {}) {
+  approval = {}, store = false, receipt = false, publishedAbsent = false, updateThrows = null,
+  plainTag = 'W/"7"', savedTag = 'W/"7"', plainAnswer = null, savedAnswer = null } = {}) {
   const ledger = [];
   const seq = [];
   const calls = { creates: [], updates: [], adds: [] };
   const L = (x) => ledger.push(x);
-  // The raw reads the helper makes (lib/web-resource-reconcile.js webResourceReads, readWebResourceDependents):
+  // The raw reads the helper makes (engine/features/web-resources/web-resource-reconcile.js webResourceReads, readWebResourceDependents):
   //   GET /webresourceset?$select=webresourceid,name,webresourcetype&$filter=name eq '<name>'               the row of that name
-  //   GET /webresourceset(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=...              the saved row of a recorded id
+  //   GET /webresourceset(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=...              the saved row of an id
   //   GET /RetrieveDependentComponents(ObjectId=@p1,ComponentType=@p2)?@p1=<id>&@p2=61               its platform-reported dependents
+  //   GET /webresourceset(<id>)?$select=webresourceid,name,webresourcetype                            the published row of an id
   //   GET /webresourceset(<id>)?$select=webresourceid,content                                         its published content
+  const tagged = (tag, row) => (tag === null ? row : { '@odata.etag': tag, ...row });
+  const missing = { status: 404, body: { error: { code: '0x80040217' } } };
   const get = async (p) => {
-    if (p.startsWith('/webresourceset?')) { L('GET byName'); return { status: 200, body: { value: exists ? [{ webresourceid: ROW, name: NAME, webresourcetype: 3 }] : [] } }; }
-    if (p.includes('RetrieveUnpublished')) { L('GET saved(id)'); return exists ? { status: 200, body: { webresourceid: ROW, name: NAME, webresourcetype: 3 } } : { status: 404, body: { error: { code: '0x80040217' } } }; }
+    if (p.startsWith('/webresourceset?')) { L('GET byName'); return { status: 200, body: { value: exists ? [tagged(plainTag, { webresourceid: ROW, name: NAME, webresourcetype: 3 })] : [] } }; }
+    if (p.includes('RetrieveUnpublished')) { L('GET saved(id)'); return savedAnswer || (exists ? { status: 200, body: tagged(savedTag, { webresourceid: ROW, name: NAME, webresourcetype: 3 }) } : missing); }
+    if (p === `/webresourceset(${ROW})?$select=webresourceid,name,webresourcetype`) {
+      L('GET plain(id)');
+      return plainAnswer || (exists && !publishedAbsent ? { status: 200, body: tagged(plainTag, { webresourceid: ROW, name: NAME, webresourcetype: 3 }) } : missing);
+    }
     if (p.startsWith('/RetrieveDependentComponents')) {
       L('GET dependents');
       if (dependentsFail) return { status: 500, body: { error: { code: '0x80040216', message: 'boom' } } };
@@ -179,18 +190,133 @@ test('dependents that cannot be read stop the build even with the approval, and 
   assert.deepEqual(r.updates, []);
 });
 
-test('an earlier unconfirmed write is written again by id only with the approval, and its receipt is cleared after settling', async () => {
-  const refused = await run({ exists: true, receipt: true, publishedAbsent: true });
-  assertNeverHalt(refused, 'web-resource-adoption-not-authorized');
-  assert.deepEqual(refused.updates, []);
-  assert.equal(refused.receiptAfter, ROW, 'the receipt is kept');
+// The reads a declared update of an existing row makes, in order, when its two tokens match: the row by name (its published
+// token) or, from a receipt, by id through RetrieveUnpublished (its saved token); its dependents; the OTHER layer's row by id
+// (the one read this check adds); then, only after the pair compared equal, its published content.
+const GETS = (r) => r.ledger.filter((x) => x.startsWith('GET '));
+const ON_NAME = ['GET byName', 'GET dependents', 'GET saved(id)', 'GET published(id)'];
+const ON_RECEIPT = ['GET saved(id)', 'GET dependents', 'GET plain(id)', 'GET published(id)'];
+// Measured shapes: a saved, unpublished change moves the row's saved token one past its published one.
+const SPLIT = { plainTag: 'W/"5197"', savedTag: 'W/"5198"' };
+const noResourceWrite = (r) => {
+  assert.ok(!r.ledger.includes('GET published(id)'), `no content read: ${r.ledger.join(',')}`);
+  assert.deepEqual([r.updates.length, r.creates.length], [0, 0]);
+  assert.ok(!r.adds.some((a) => a.startsWith('61:')), r.adds.join(','));
+  assert.deepEqual(r.bindings, []);
+};
+function assertPending(r) {
+  assertNeverHalt(r, 'web-resource-saved-change-pending');
+  noResourceWrite(r);
+  for (const s of [`'${NAME}' (${ROW})`, 'its saved and published versions differ', 'This build did not read or write its content',
+    'Review the saved change in Power Apps; publish this web resource to keep it (an earlier interrupted build can also leave one), or discard the change, then rebuild']) {
+    assert.ok(r.halt.message.includes(s), `${s} — ${r.halt.message}`);
+  }
+  assert.doesNotMatch(r.halt.message, /publish(ing)? the app/i);
+}
+function assertUnchecked(r, why) {
+  assertNeverHalt(r, 'web-resource-saved-change-unchecked');
+  noResourceWrite(r);
+  assert.match(r.halt.message, /could not be checked/);
+  assert.doesNotMatch(r.halt.message, /versions differ/);
+  if (why) assert.match(r.halt.message, why);
+}
 
-  const approved = await run({ exists: true, receipt: true, publishedAbsent: true, approval: approve });
-  assert.equal(approved.halt, null, approved.halt && approved.halt.message);
-  assert.equal(approved.ledger[0], 'GET saved(id)');
-  assert.deepEqual(approved.updates.map((u) => u.id), [ROW]);
-  assert.equal(approved.receiptAfter, null);
-  assert.equal(approved.map[NAME], ROW);
+test('an existing declared row is checked for a saved change by one more read without its content, directly before the content read', async () => {
+  const byName = await run({ exists: true, approval: approve });
+  assert.equal(byName.halt, null, byName.halt && byName.halt.message);
+  assert.deepEqual(GETS(byName), ON_NAME);
+  assert.deepEqual(byName.updates.map((u) => u.id), [ROW]);
+  const receipt = await run({ exists: true, receipt: true, approval: approve });
+  assert.equal(receipt.halt, null, receipt.halt && receipt.halt.message);
+  assert.deepEqual(GETS(receipt), ON_RECEIPT);
+  assert.deepEqual(receipt.updates.map((u) => u.id), [ROW]);
+  assert.equal(receipt.receiptAfter, null, 'the receipt clears after the write settles');
+  const unapproved = await run({ exists: true, receipt: true });
+  assertNeverHalt(unapproved, 'web-resource-adoption-not-authorized');
+  assert.deepEqual([unapproved.updates.length, unapproved.receiptAfter], [0, ROW]);
+  const fresh = await run();
+  assert.deepEqual(GETS(fresh), ['GET byName'], 'a complete empty lookup creates with no read by id');
+  assert.deepEqual(fresh.creates, [NAME]);
+});
+
+test('a saved change that is not published stops a declared update before its content is read, whatever approval or receipt it has', async () => {
+  const overwrite = { ...approve, authorizedWebResourceOverwrite: new Set([KEY]) };
+  for (const extra of [{}, { approval: approve }, { approval: overwrite }, { live: WANT }, { store: true, approval: approve },
+    { receipt: true }, { receipt: true, approval: overwrite }, { receipt: true, live: WANT, approval: approve }]) {
+    const r = await run({ exists: true, ...SPLIT, ...extra });
+    assertPending(r);
+    if (extra.receipt) {
+      assert.deepEqual(GETS(r), ['GET saved(id)', 'GET dependents', 'GET plain(id)']);
+      assert.equal(r.receiptAfter, ROW, 'a receipt does not bypass the check, and is kept');
+    } else {
+      assert.deepEqual(GETS(r), ['GET byName', 'GET dependents', 'GET saved(id)']);
+    }
+  }
+});
+
+test('a saved change that cannot be checked stops with no content read and no write, in either resolution order', async () => {
+  const row = (over) => ({ status: 200, body: { '@odata.etag': 'W/"7"', webresourceid: ROW, name: NAME, webresourcetype: 3, ...over } });
+  for (const order of [{}, { receipt: true }]) {
+    const second = order.receipt ? 'plainAnswer' : 'savedAnswer';
+    for (const [extra, why] of [
+      [{ plainTag: null }], [{ savedTag: null }], [{ plainTag: null, savedTag: null }],
+      [{ savedTag: '5198' }], [{ plainTag: 'W/"7" ' }], [{ savedTag: 7 }],
+      [{ [second]: row({ webresourceid: NEWID }) }], [{ [second]: row({ name: 'contoso_/scripts/other.js' }) }], [{ [second]: row({ webresourcetype: 1 }) }],
+      [{ [second]: { status: 403, body: { error: { code: '0x80040220', message: 'denied' } } } }],
+      [{ [second]: { status: 404, body: { error: { code: '0x80060888', message: 'Resource not found for the segment' } } } }],
+      [{ [second]: { status: 404, body: { error: { code: '0x80040217', message: 'Does Not Exist' } } } }, /not found/],
+    ]) {
+      const r = await run({ exists: true, approval: approve, ...order, ...extra });
+      assert.ok(r.halt, `no halt for ${JSON.stringify({ ...order, ...extra })}: ${GETS(r).join(',')}`);
+      assertUnchecked(r, why);
+      if (order.receipt) {
+        assert.ok(!r.ledger.includes('GET byName'), 'never a replacement lookup by name');
+        assert.equal(r.receiptAfter, ROW);
+      }
+    }
+  }
+});
+
+// A version token is checked against the RFC 9110 entity-tag grammar before the two are compared:
+//   entity-tag = [ "W/" ] DQUOTE *etagc DQUOTE ; etagc = %x21 / %x23-7E / obs-text (%x80-FF)
+// so a control byte, a space, an inner quote, a missing quote pair or a lower-case `w/` is no token, even when both sides carry
+// the same one. An empty opaque tag (`""`, `W/""`) is in the grammar (`*etagc`), so it compares like any other token.
+// https://www.rfc-editor.org/rfc/rfc9110#name-etag
+test('a version token outside the entity-tag grammar cannot be checked, even when both sides carry the same one; a conforming pair proceeds', async () => {
+  const malformed = ['W/"\u0000"', 'W/"\u007f"', 'W/"51 98"', 'W/5198', '5198', 'W/"a"b"', 'w/"5198"', 'W/"\u0100"', 'W/"5198'];
+  for (const order of [{}, { receipt: true }]) {
+    for (const t of malformed) {
+      for (const tags of [{ plainTag: t, savedTag: t }, { plainTag: t }, { savedTag: t }]) {
+        const r = await run({ exists: true, approval: approve, ...order, ...tags });
+        assert.ok(r.halt, `no halt for ${JSON.stringify({ ...order, ...tags })}: ${GETS(r).join(',')}`);
+        assertUnchecked(r);
+      }
+    }
+    for (const t of ['W/"5198"', '"5198"', 'W/""', '""', 'W/"\\!#~"', 'W/"\u0080\u00ff"']) {
+      const r = await run({ exists: true, approval: approve, ...order, plainTag: t, savedTag: t });
+      assert.equal(r.halt, null, `${JSON.stringify(t)}: ${r.halt && r.halt.message}`);
+      assert.deepEqual(r.updates.map((u) => u.id), [ROW], JSON.stringify(t));
+    }
+  }
+});
+
+test('an earlier unconfirmed write whose row has no published layer is not written again: its saved change could not be checked', async () => {
+  for (const approval of [{}, approve]) {
+    const r = await run({ exists: true, receipt: true, publishedAbsent: true, approval });
+    assertUnchecked(r, /not found/);
+    assert.deepEqual(GETS(r), ['GET saved(id)', 'GET dependents', 'GET plain(id)']);
+    assert.equal(r.receiptAfter, ROW, 'the receipt is kept');
+  }
+});
+
+test('a row deleted after its two tokens compared equal is not written by id, even from a receipt', async () => {
+  for (const order of [{ receipt: true, plainAnswer: { status: 200, body: { '@odata.etag': 'W/"7"', webresourceid: ROW, name: NAME, webresourcetype: 3 } } }, {}]) {
+    const r = await run({ exists: true, publishedAbsent: true, approval: approve, ...order });
+    assertNeverHalt(r, 'web-resource-content-unreadable');
+    assert.deepEqual([r.updates.length, r.creates.length], [0, 0]);
+    assert.deepEqual(GETS(r), order.receipt ? ON_RECEIPT : ON_NAME);
+    if (order.receipt) assert.equal(r.receiptAfter, ROW);
+  }
 });
 
 test('a write whose publication is not confirmed stops the build and keeps the receipt for the next run', async () => {
@@ -286,17 +412,20 @@ test('the CLI hands the engine a web resource\'s approvals in their own sets, ne
   spec.webResources = [{ name: 'new_/scripts/Case.js', type: 'js', content: 'var a = 1;', reconcile: 'declared' }];
   fs.writeFileSync(path.join(dir, 'app-spec.json'), JSON.stringify(spec));
   const engines = [];
+  // A plan runs on the plan host (host/build-plan-host.js): the engine is the invocation's entry runner, and the SDKs are made where
+  // loadCli's `requires` do not reach (helpers/plan-host-maker-sdk.js puts the stand-in there).
+  const sdkBuild = require('../host/sdk-build.js');
   const cli = loadCli(path.join(scriptsDir, 'build-model-app.js'), {
     argv: ['--env', ENV, '--spec', `@${path.join(dir, 'app-spec.json')}`, '--no-live-plan', '--authorize', 'adopt:webresource:new_/scripts/case.js', '--authorize=overwrite:webresource:NEW_/scripts/Case.js'],
     env: { PATH: path.dirname(process.execPath), POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' },
     requires: {
-      './lib/dataverse-auth.js': loadCli(path.join(scriptsDir, 'lib', 'dataverse-auth.js')).exports,
-      './lib/sdk-http-client.js': { createAzHttpClient: () => ({}), SQL_DEADLOCK_VICTIM: /Sql Number: 1205/ },
-      './lib/maker-sdk.js': { createNodeWorkspaceStorage: (d) => ({ dir: d }), createMakerSdk: () => ({ initWorkspace: async () => {} }) },
-      './lib/sdk-build.js': { ...require('../lib/sdk-build.js'), runSdkBuild: async (s, options) => { engines.push(options); return { ok: true, dryRun: true, planItems: [] }; } },
+      './host/dataverse-auth.js': loadCli(path.join(scriptsDir, 'host', 'dataverse-auth.js')).exports,
+      './host/sdk-build.js': { ...sdkBuild, createEngineEntry: () => ({ ...sdkBuild.createEngineEntry(), run: async (s, options) => { engines.push(options); return { ok: true, dryRun: true, planItems: [] }; } }) },
     },
   });
-  await assert.rejects(cli.main(), (err) => err && err.exitCode === 0);
+  const { withPlanHostMakerSdk } = require('./helpers/plan-host-maker-sdk.js');
+  await withPlanHostMakerSdk({ createNodeWorkspaceStorage: (d) => ({ dir: d }), createMakerSdk: () => ({ initWorkspace: async () => {} }) },
+    () => assert.rejects(cli.main(), (err) => err && err.exitCode === 0));
   assert.equal(engines.length, 1);
   assert.deepEqual([...(engines[0].authorizedWebResourceAdoption || [])], ['new_/scripts/case.js']);
   assert.deepEqual([...(engines[0].authorizedWebResourceOverwrite || [])], ['new_/scripts/case.js']);
@@ -306,19 +435,14 @@ test('the CLI hands the engine a web resource\'s approvals in their own sets, ne
 
 // A declared view `script` of contoso_case and a declared web resource named contoso_case/script, built by the real vendored
 // SDK against the stateful fake environment (helpers/fake-app-build-org.js), so what is asserted is what reached the wire.
-function realBundle({ emptyAsNull = false } = {}) {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
+function realBundle({ emptyAsNull = false, displace = false } = {}) {
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
   const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
-  const org = createFakeBuildOrg({ entities: { contoso_case: { attributes: { contoso_name: 'String', contoso_code: 'String' } } }, solution: { uniqueName: 'Contoso' } });
-  // The fake has no route for a web resource's dependents or for reading one row by id; add them (writes and publication stay the fake's).
+  // `emptyAsNull`: answer an empty row as the platform does — the property present, its value null. `displace`: a content read
+  // of a row holding a saved change replaces that change, as measured on the platform.
+  const org = createFakeBuildOrg({ entities: { contoso_case: { attributes: { contoso_name: 'String', contoso_code: 'String' } } }, solution: { uniqueName: 'Contoso' }, emptyContentAsNull: emptyAsNull, contentReadsDisplace: displace });
+  // The fake has no route for a web resource's dependents; add it (reads by id, writes and publication stay the fake's).
   org.intercept((c) => c.method === 'GET' && c.path.startsWith('/RetrieveDependentComponents'), () => ({ status: 200, body: { value: [] } }));
-  org.intercept((c) => c.method === 'GET' && /^\/webresourceset\([^)]+\)/.test(c.path), (c) => {
-    const row = org.resources.get(/^\/webresourceset\(([^)]+)\)/.exec(c.path)[1]);
-    if (!row) return { status: 404, body: { error: { code: '0x80040217' } } };
-    const content = c.path.includes('RetrieveUnpublished') ? row.content : row.publishedContent;
-    // `emptyAsNull`: answer an empty row as the platform does — the property present, its value null.
-    return { status: 200, body: { ...row, content: emptyAsNull && content === '' ? null : content } };
-  });
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wr-declared-real-'));
   dirs.push(dir);
   const spec = {
@@ -340,7 +464,7 @@ function realBundle({ emptyAsNull = false } = {}) {
     } catch (e) { err = e; }
     const patches = org.calls.slice(mark).filter((c) => c.method === 'PATCH');
     const wrPublishes = org.calls.slice(mark).filter((c) => c.method === 'POST' && c.path === '/PublishXml' && /<webresource>/.test(String(c.body && c.body.ParameterXml)));
-    return { err, wrPatches: patches.filter((c) => c.path.startsWith('/webresourceset(')), viewPatches: patches.filter((c) => c.path.startsWith('/savedqueries(')), wrPublishes };
+    return { err, wire: org.calls.slice(mark), wrPatches: patches.filter((c) => c.path.startsWith('/webresourceset(')), viewPatches: patches.filter((c) => c.path.startsWith('/savedqueries(')), wrPublishes };
   };
   return { spec, build, dir, org };
 }
@@ -369,7 +493,7 @@ test('real SDK: a view\'s approval never writes the web resource of the same nam
   assert.deepEqual([both.wrPatches.length, both.viewPatches.length], [0, 1], 'the web resource already holds the spec\'s content');
 });
 test('real SDK: emptying a declared web resource halts naming --allow-destructive, and following that halt writes it empty', async () => {
-  const { remedyFor } = require('../lib/reconcile-common.js');
+  const { remedyFor } = require('../../engine/contract/declared-reconcile.js');
   assert.match(remedyFor('web-resource-clear-not-authorized'), /destructive approval/);
   const { spec, build } = realBundle();
   assert.equal((await build(spec)).err, undefined);
@@ -424,26 +548,148 @@ function refusePublishOf(org, id, { losePatch = false } = {}) {
   return state;
 }
 
+const apiOf = (org) => `${org.origin}/api/data/v9.0`;
+const publishResource = (org, id) => org.httpClient.post(`${apiOf(org)}/PublishXml`, { ParameterXml: `<importexportxml><webresources><webresource>${id}</webresource></webresources></importexportxml>` });
+// What reached the wire for the web resource `id` that would read or write its content: a by-id read selecting `content`, a
+// create, a PATCH, its publish, or its solution add.
+const contentTraffic = (wire, id) => wire.filter((c) =>
+  (c.method === 'GET' && c.path.startsWith(`/webresourceset(${id})`) && /\$select=[^&]*content/.test(c.path))
+  || (c.method === 'POST' && c.path.startsWith('/webresourceset'))
+  || (c.method === 'PATCH' && c.path.startsWith('/webresourceset('))
+  || (c.method === 'POST' && c.path === '/PublishXml' && String(c.body && c.body.ParameterXml).includes(id))
+  || (c.method === 'POST' && /AddSolutionComponent/.test(c.path) && String(c.body && c.body.ComponentId).toLowerCase() === id));
+
+// The fake answers a web resource read with the columns its `$select` names (plus the id and `@odata.etag`, as the service
+// does), so a metadata read never carries `content`:
+//   GET /webresourceset?$select=webresourceid,name,webresourcetype&$filter=name eq '<name>'
+//   -> { "value": [{ "@odata.etag": "W/\"5002\"", "webresourceid": "<id>", "name": "<name>", "webresourcetype": 3 }] }
+test('the build fake answers a web resource read with the columns it selects: a metadata read carries no content', async () => {
+  const { spec, build, org } = realBundle();
+  assert.equal((await build(spec)).err, undefined);
+  const name = spec.webResources[0].name;
+  const row = [...org.resources.values()].find((r) => r.name === name);
+  const bodyOf = async (p) => { const r = await org.httpClient.get(`${apiOf(org)}${p}`); assert.equal(r.status, 200, p); return r.body; };
+  const META = ['@odata.etag', 'name', 'webresourceid', 'webresourcetype'];
+  const byName = await bodyOf(`/webresourceset?$select=webresourceid,name,webresourcetype&$filter=name eq '${name}'`);
+  assert.deepEqual(byName.value.map((v) => Object.keys(v).sort()), [META]);
+  for (const p of [`/webresourceset(${row.webresourceid})?$select=webresourceid,name,webresourcetype`,
+    `/webresourceset(${row.webresourceid})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=webresourceid,name,webresourcetype`]) {
+    assert.deepEqual(Object.keys(await bodyOf(p)).sort(), META, p);
+  }
+  const withContent = await bodyOf(`/webresourceset?$select=webresourceid,content&$filter=name eq '${name}'&$top=1`);
+  assert.deepEqual(withContent.value.map((v) => [v.webresourceid, v.content]), [[row.webresourceid, row.publishedContent]]);
+});
+
+// A maker's saved but unpublished change, as Power Apps saves one: a PATCH of the row's content, or of its label alone.
+test('real SDK: a maker\'s saved, unpublished change of a declared web resource stops the build before its content is read; once published, the rebuild proceeds and the change survives', async () => {
+  for (const edit of [{ content: b64('var maker = 1;') }, { displayname: 'Edited by a maker' }]) {
+    const { spec, build, org } = realBundle({ displace: true });
+    assert.equal((await build(spec)).err, undefined);
+    const row = [...org.resources.values()].find((r) => r.name === spec.webResources[0].name);
+    await org.httpClient.patch(`${apiOf(org)}/webresourceset(${row.webresourceid})`, edit);
+    const before = { ...row };
+    const changed = structuredClone(spec);
+    changed.webResources[0].content = 'var changed = 1;';
+    for (const s of [spec, changed]) {
+      for (const opts of [{}, approvals(s, `adopt:webresource:${row.name}`), { ...approvals(s, `adopt:webresource:${row.name}`, `overwrite:webresource:${row.name}`), allowDestructive: true }]) {
+        const halted = await build(s, opts);
+        assert.equal(halted.err && halted.err.code, 'web-resource-saved-change-pending', halted.err && halted.err.message);
+        assert.deepEqual(contentTraffic(halted.wire, row.webresourceid), [], 'no content read, create, PATCH, publish or solution add');
+        assert.deepEqual({ ...row }, before, 'the saved change and both tokens are untouched');
+      }
+    }
+    await publishResource(org, row.webresourceid);
+    const proceeds = await build(changed);
+    assert.equal(proceeds.err && proceeds.err.code, 'web-resource-adoption-not-authorized', 'the ordinary checks run again');
+    assert.equal(proceeds.wire.filter((c) => c.method === 'GET' && /\$select=webresourceid,content$/.test(c.path)).length, 1, 'the content is read once');
+    assert.equal(row.publishedContent, edit.content || b64('var initial = 1;'));
+    if (edit.displayname) assert.equal(row.displayname, edit.displayname);
+  }
+});
+
+test('real SDK: a create whose publish was refused leaves a row with no published layer; the rerun from its receipt cannot check it and writes nothing', async () => {
+  const { spec, build, dir, org } = realBundle();
+  const id = () => { const r = [...org.resources.values()].find((x) => x.name === spec.webResources[0].name); return r ? r.webresourceid : '<none>'; };
+  const fault = refusePublishOf(org, id);
+  assert.equal((await build(spec)).err.code, 'web-resource-publication-unconfirmed');
+  assert.equal(readUnconfirmedWebResources(dir, org.origin).size, 1);
+  for (const opts of [{}, approvals(spec, `adopt:webresource:${spec.webResources[0].name}`)]) {
+    const rerun = await build(spec, opts);
+    assert.equal(rerun.err && rerun.err.code, 'web-resource-saved-change-unchecked', rerun.err && rerun.err.message);
+    assert.deepEqual(contentTraffic(rerun.wire, id()), []);
+    assert.ok(!rerun.wire.some((c) => c.method === 'GET' && c.path.startsWith('/webresourceset?')), 'no lookup by name replaces the receipt');
+    assert.equal(readUnconfirmedWebResources(dir, org.origin).size, 1, 'the receipt is kept');
+  }
+  fault.on = false;
+  await publishResource(org, id());
+  const after = await build(spec, approvals(spec, `adopt:webresource:${spec.webResources[0].name}`));
+  assert.equal(after.err, undefined, after.err && after.err.message);
+  assert.equal(readUnconfirmedWebResources(dir, org.origin).size, 0, 'once published, the receipt settles');
+});
+
+test('real SDK: an earlier interrupted build that saved but did not publish stops its rerun too; publishing that save lets the receipt write again by id', async () => {
+  const { spec, build, dir, org } = realBundle();
+  assert.equal((await build(spec)).err, undefined);
+  const wr = spec.webResources[0];
+  const row = [...org.resources.values()].find((r) => r.name === wr.name);
+  const wanted = b64(wr.content);
+  // An earlier build's write reached the saved layer and its publish did not; the published layer still matches today's spec.
+  const pending = b64('var olderPending = 9;');
+  await org.httpClient.patch(`${apiOf(org)}/webresourceset(${row.webresourceid})`, { content: pending });
+  assert.equal(row.publishedContent, wanted);
+  writeUnconfirmedWebResources(dir, org.origin, new Map([[wr.name, { name: wr.name, id: row.webresourceid }]]));
+  const fault = refusePublishOf(org, () => row.webresourceid, { losePatch: true });
+  const adopt = approvals(spec, `adopt:webresource:${wr.name}`);
+  const halted = await build(spec, adopt);
+  assert.equal(halted.err && halted.err.code, 'web-resource-saved-change-pending', 'a receipt does not bypass the check');
+  assert.deepEqual(contentTraffic(halted.wire, row.webresourceid), []);
+  assert.equal(readUnconfirmedWebResources(dir, org.origin).size, 1, 'the receipt is kept');
+  assert.deepEqual([row.content, row.publishedContent], [pending, wanted], 'the earlier save is still there to review');
+  // The halt's advice taken: publish the save. The receipt's rewrite is then lost again and its publish refused — an
+  // unchanged published copy is never taken as confirmation.
+  fault.on = false;
+  await publishResource(org, row.webresourceid);
+  assert.equal(row.publishedContent, pending);
+  fault.on = true;
+  const result = await build(spec, adopt);
+  assert.deepEqual(result.wrPatches.map((c) => c.body.content), [wanted], 'the receipt is written again by id');
+  assert.equal(result.wrPublishes.length, 1);
+  assert.equal(result.err && result.err.code, 'web-resource-publication-unconfirmed', 'a refused publish never settles as written');
+  assert.equal(readUnconfirmedWebResources(dir, org.origin).size, 1, 'the only recovery receipt is kept');
+});
+
+// The control a receipt rewrite rests on: the row's two tokens compare EQUAL, then — after the check, as the content is read —
+// a late save puts older bytes in the saved layer; the rewrite's PATCH is lost and its publish refused. The published copy still
+// equals the spec's bytes, yet a refused publish is never confirmation: the receipt stays, and a later publish exposes the save.
 test('real SDK: a refused publish whose receipt rewrite was lost is not confirmed by an unchanged published copy that matches the spec; the receipt stays', async () => {
   const { spec, build, dir, org } = realBundle();
   assert.equal((await build(spec)).err, undefined);
   const wr = spec.webResources[0];
   const row = [...org.resources.values()].find((r) => r.name === wr.name);
   const wanted = b64(wr.content);
-  // An earlier unconfirmed write left other bytes in the saved layer; the published layer still matches today's spec.
   const pending = b64('var olderPending = 9;');
-  row.content = pending;
-  assert.equal(row.publishedContent, wanted);
+  assert.deepEqual([row.version, row.publishedContent], [row.publishedVersion, wanted], 'an equal pair, published as the spec');
   writeUnconfirmedWebResources(dir, org.origin, new Map([[wr.name, { name: wr.name, id: row.webresourceid }]]));
+  let late = true;
+  org.intercept((c) => {
+    if (late && c.method === 'GET' && c.path === `/webresourceset(${row.webresourceid})?$select=webresourceid,content`) {
+      late = false;
+      row.content = pending;
+      row.version += 1000;
+    }
+    return false;
+  }, () => null);
   const fault = refusePublishOf(org, () => row.webresourceid, { losePatch: true });
   const result = await build(spec, approvals(spec, `adopt:webresource:${wr.name}`));
+  assert.equal(late, false, 'the late save landed after the pair compared equal');
   assert.deepEqual(result.wrPatches.map((c) => c.body.content), [wanted], 'the receipt is written again by id');
   assert.equal(result.wrPublishes.length, 1);
   assert.equal(result.err && result.err.code, 'web-resource-publication-unconfirmed', 'a refused publish never settles as written');
   assert.equal(readUnconfirmedWebResources(dir, org.origin).size, 1, 'the only recovery receipt is kept');
+  assert.equal(row.publishedContent, wanted, 'the published copy matches the spec');
   // What the receipt protects: the saved layer still holds the older bytes, which a later ordinary publish exposes.
   fault.on = false;
-  await org.httpClient.post(`${org.origin}/api/data/v9.0/PublishXml`, { ParameterXml: `<importexportxml><webresources><webresource>${row.webresourceid}</webresource></webresources></importexportxml>` });
+  await publishResource(org, row.webresourceid);
   assert.equal(row.publishedContent, pending);
 });
 

@@ -2,7 +2,7 @@
 // A download keeps a table's plural when a rebuild would not derive it. A plain plural used to be left out of every download as
 // "derivable", but only "<display name>s" is: "Tag Catalog" is not derivable from "Tag", so a downloaded spec rebuilt into another
 // environment named the table "Tags". Now the download leaves out exactly the plural the build's own derivation (derivedPluralName,
-// lib/app-spec.js) writes for a spec without one, and keeps every other. Pinned at two levels:
+// host/app-spec.js) writes for a spec without one, and keeps every other. Pinned at two levels:
 //   - the projection (entityFromMetadata): which plurals are written, the bytes of an ordinary table (unchanged), localized labels
 //     (unchanged), and the one derivation the build, lint and the download share;
 //   - the round trip over the REAL vendored SDK and the lifecycle fake (helpers/fake-lifecycle-org.js, helpers/lifecycle-harness.js):
@@ -15,8 +15,8 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, appUniqueName } = require('./helpers/lifecycle-harness.js');
 const { entityFromMetadata } = require('../download-model-app.js');
-const { derivedPluralName, validateAppSpec } = require('../lib/app-spec.js');
-const { lintAppSpec } = require('../lib/spec-lint.js');
+const { derivedPluralName, validateAppSpec } = require('../host/app-spec.js');
+const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
 
 // ====================================================================================================================================
 // THE PROJECTION. `meta` is what readEntityWithDescriptions hands entityFromMetadata: the SDK's flattened `displayName`, and the raw

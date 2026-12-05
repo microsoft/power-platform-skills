@@ -1,6 +1,6 @@
 'use strict';
 // An in-memory Dataverse workflow table, as a TRANSPORT: the `request(opts)` the plugin's real HTTP client
-// (lib/sdk-http-client.js createAzHttpClient) sends through. The declared business-rule and process-flow tests drive the
+// (host/sdk-http-client.js createAzHttpClient) sends through. The declared business-rule and process-flow tests drive the
 // REAL vendored SDK and the real client (with the workflow-effect gate) over it, so the SDK's own WFOM serializer and
 // parser, the client's retry and send-once rules, and the gate are all exercised, and every request is counted.
 //
@@ -106,6 +106,7 @@ function createWorkflowWire({ enforceIfMatch = true, renumberSteps = true } = {}
       }
       if (method === 'DELETE') {
         if (!r) return notFound();
+        if (conditionalFails(r, headers)) return stale();
         rows.delete(id);
         deleted.push(id);
         return json(204);

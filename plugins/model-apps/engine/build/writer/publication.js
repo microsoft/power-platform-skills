@@ -1,0 +1,335 @@
+'use strict';
+// Publishing the tables and the app a build saved, and what a halted attempt still owes of it.
+// Moved from host/sdk-build.js unchanged.
+
+const { makeRunner, reportPartialPush } = require('../../features/tables/entity-provision.js');
+const { publishTablesXml, readSavedNotPublished, describeSavedNotPublished } = require('../../managed/table-publish.js');
+const { RETRY, isTransientStatus, judgeFailure, retryPolicyFor, lockRefusalText } = require('../../transport/retry-policy.js');
+const { serviceAnswerText, withCheckedDisplay } = require('../../contract/command-state-contract.js');
+const { BuildHalt } = require('./common.js');
+const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+
+// Publish `entityTargets` (one artifact per table, `[type, id]`) and then the app, in ONE PublishXml
+// envelope when the SDK offers `publishArtifacts`. MEASURED by the SDK: a PublishXml costs ~2-2.5 s
+// even with nothing pending and parallel ones queue on the server — four one-table publishes took
+// 10-19 s, one envelope 3.6-3.8 s, and folding the app into it saved ~2 s more.
+//
+// A failed envelope fails every target with the shared error and may already have published some
+// scopes, so each failed target is published again on its own, which is what the SDK prescribes. A
+// preflight refusal (a target the workspace does not hold) throws before anything is published; the
+// per-target path then runs exactly as it did before this opt-in, and reports what it always did.
+//
+// `keepGoing` is for the halt path (settleOwedPublishes): there a target whose own publish THROWS is
+// reported and the others are still published, because nothing else will publish them. The publish
+// phase keeps the old behaviour — a thrown publish halts it — so a build reports that as it always did.
+//
+// A target is `[type, id]` plus an optional third element that names what the publish is FOR: the app's own
+// label, or — for a table — the names of what its one publish ships. The publish phase fills it with the saved
+// views and forms whose publishes were deferred onto the table (`publishReconciled`), its enriched default views,
+// and the views, forms and charts this run created there and a chart whose description it wrote (`noteSaved`); the
+// owed record a halted build hands to settleOwedPublishes carries only what was deferred. One artifact stands for
+// its whole table in the envelope, so a
+// bare `form <guid>` would name the table's untouched Main form in a "publish … FAILED" or "could not be
+// CONFIRMED" line, and say nothing about the view that is actually not live.
+//
+// Returns `{ appPublished, failed }`. `appPublished`: whether the app's own publish went through (a failed one, or no
+// app target, is false). The ai-features re-confirmation reads it — an override saved in the app's unpublished layer is
+// in force once the app is published, and the publish phase is what does that. `failed`: `{ target, error }` for each
+// TABLE target whose last publish the SDK refused by value (`publish.kind === 'failed'`, after the retry below), so its
+// saved changes are not live. This function only reports one (a warning); publishReconciledTables, which must not let
+// the app be published ahead of such a table, halts on it. `publishedTargets`: each TABLE target (the same array) whose last
+// publish answered with positive proof that it was sent and succeeded (`proves` below, after the retry) — what publishReconciledTables
+// tells the commandStates observer was published; a caller that does not read it sees nothing new. `answers`: each target (the same
+// array) -> the answer its last publish gave (the envelope's, or its retry's), which createTablePublication reads for the table the
+// publish named (publishScope).
+//
+// `checked` is for a build with commandStates (createTablePublication passes it): every line it prints about a failed publish says only
+// the checked facts of the answer (reportTablePush), never its text. Without it every line is the one 2.23.0 printed. `onProven(target,
+// answer)`: told of each table target as soon as its answer proves its publication (createTablePublication's observer), so a later throw
+// cannot take back what was proven; it is only told, and never changes a request, an answer or what is thrown.
+async function publishTargets(provision, runner, concurrency, entityTargets, appTarget, warn, { keepGoing = false, checked = false, onProven = null } = {}) {
+  const labelOf = targetLabel;
+  const report = (result, label) => reportTablePush(result, label, warn, checked);
+  const publishOne = async ([type, id], label) => {
+    if (!keepGoing) return report(await provision.publishArtifact(type, id), label);
+    try {
+      return report(await provision.publishArtifact(type, id), label);
+    } catch (e) {
+      const why = checked ? serviceAnswerText(publishFailureFacts(e)) : (e && e.message) || e;
+      if (typeof warn === 'function') warn(`publish ${label} FAILED: ${why} — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared`);
+      return undefined;
+    }
+  };
+  // A publish that was not refused. `unverifiable` still means PublishXml answered 2xx; only the read-back that
+  // would confirm it was not possible. An outcome that says nothing about publishing proves nothing.
+  const published = (result) => !!(result && result.publish && result.publish.kind && result.publish.kind !== 'failed' && result.publish.kind !== 'notRequested');
+  const refused = (result) => !!(result && result.publish && result.publish.kind === 'failed');
+  // The proof publishedTargets collects, which is NOT `published` above: only a kind that says the request was sent and answered success
+  // (engine/managed/publish-answer.js publishAnswerProvesPublication: submitted, verified, unverifiable). `published` also passes `none`,
+  // `notApplicable` (a result the real SDK gives with no request sent) and any unknown kind (which proves nothing either way), and stays
+  // as it is for appPublished.
+  const { publishAnswerProvesPublication: proves } = require('../../managed/publish-answer.js');
+  const failed = [];
+  const publishedTargets = [];
+  const all = appTarget ? [...entityTargets, appTarget] : entityTargets;
+  const isApp = (target) => !!appTarget && target[0] === 'app' && target[1] === appTarget[1];
+  const answers = new Map();
+  // Each table target whose answer proves its publication, told as it is received: a later target (or the retry of one) that THROWS ends
+  // this call before it returns anything, and must not take back what was already proven (createTablePublication). Told once per target,
+  // only when it proves (a refused, a notApplicable or a missing answer is never told), and the app never.
+  const prove = (target, outcome) => {
+    if (typeof onProven === 'function' && !isApp(target) && !refused(outcome) && proves(outcome)) onProven(target, outcome);
+  };
+  if (all.length > 1 && typeof provision.publishArtifacts === 'function') {
+    let results = null;
+    try {
+      results = await provision.publishArtifacts(all.map(([type, id]) => ({ type, id })));
+    } catch {
+      results = null;
+    }
+    if (Array.isArray(results) && results.length === all.length) {
+      const retry = [];
+      let appResult;
+      results.forEach((outcome, i) => {
+        if (refused(outcome)) retry.push(all[i]);
+        else {
+          report(outcome, labelOf(all[i]));
+          answers.set(all[i], outcome);
+          prove(all[i], outcome);
+          if (isApp(all[i])) appResult = outcome;
+          else if (proves(outcome)) publishedTargets.push(all[i]);
+        }
+      });
+      for (const target of retry) {
+        const retried = await publishOne(target, labelOf(target));
+        answers.set(target, retried);
+        prove(target, retried);
+        if (isApp(target)) appResult = retried;
+        else if (refused(retried)) failed.push({ target, error: retried.publish.error });
+        else if (proves(retried)) publishedTargets.push(target);
+      }
+      return { appPublished: published(appResult), appResult, failed, publishedTargets, answers };
+    }
+  }
+  const outcomes = await runner.mapLimit(entityTargets, concurrency, (async (target) => {
+    const outcome = await publishOne(target, labelOf(target));
+    prove(target, outcome);
+    return outcome;
+  }));
+  entityTargets.forEach((target, i) => {
+    const outcome = (outcomes || [])[i];
+    answers.set(target, outcome);
+    if (refused(outcome)) failed.push({ target, error: outcome.publish.error });
+    else if (proves(outcome)) publishedTargets.push(target);
+  });
+  const appResult = appTarget ? await publishOne(['app', appTarget[1]], appTarget[2]) : undefined;
+  return { appPublished: published(appResult), appResult, failed, publishedTargets, answers };
+}
+
+// What a publish target is FOR, in the words a warning or a halt prints: the names the target carries (a table's
+// deferred and saved artifacts, the app's own label), else `type id`.
+function targetLabel([type, id, label]) {
+  return (Array.isArray(label) ? label.join(', ') : label) || `${type} ${id}`;
+}
+
+// The checked facts of a publication the SDK refused, for a build with commandStates (host/command-state-contract.js serviceAnswerText). The
+// SDK answers a refused PublishXml BY VALUE ({ kind: 'failed', error }), its error made by the vendored SDK as, e.g.:
+//   { name: 'ConnectionError', code: 'CONNECTION_ERROR', statusCode: 503, url: 'https://contoso.crm.dynamics.com/api/data/v9.2/PublishXml',
+//     message: 'HTTP 503 from https://contoso.crm.dynamics.com/api/data/v9.2/PublishXml: <the service's text>',
+//     cause: { error: { code: '0x80040220', message: '<the service's text>' } } }
+// and a transport that got no answer as { code: 'CONNECTION_ERROR', statusCode: 0, message: 'Transport failure reaching …: <text>' }.
+// Only the status (an HTTP status, 100-599), the Dataverse code and the error's own code are taken, and serviceAnswerText checks each again
+// (a 0x code, an upper-case system code); no message is, since every one of them can carry the service's text.
+function publishFailureFacts(error) {
+  const e = error && typeof error === 'object' ? error : {};
+  const status = [e.statusCode, e.status].find((s) => Number.isInteger(s) && s >= 100 && s <= 599);
+  const body = e.cause && typeof e.cause === 'object' && e.cause.error && typeof e.cause.error === 'object' ? e.cause.error : {};
+  return {
+    problem: 'publish-refused',
+    ...(status ? { status } : {}),
+    ...(typeof body.code === 'string' ? { dataverseCode: body.code } : {}),
+    ...(typeof e.code === 'string' ? { systemCode: e.code } : {}),
+  };
+}
+
+// reportPartialPush for a publication, worded for the build it runs in. `checked` (a build with commandStates): a failed publish is said by
+// its checked facts (publishFailureFacts), and one whose read-back could not confirm it by a fixed reason, since the SDK's reason can quote
+// the service (e.g. `the publish step failed: <its message>`). The answer handed back is the SDK's own, untouched: what decides a retry, an
+// app's proof or a halt reads its structured error. Without `checked` this IS reportPartialPush, so a build without commandStates prints
+// what 2.23.0 printed.
+function reportTablePush(result, label, warn, checked) {
+  if (!checked || !result || !result.publish || (result.publish.kind !== 'failed' && result.publish.kind !== 'unverifiable')) return reportPartialPush(result, label, warn);
+  const publish = result.publish.kind === 'failed'
+    ? { kind: 'failed', error: { message: serviceAnswerText(publishFailureFacts(result.publish.error)) } }
+    : { kind: 'unverifiable', reason: 'the published layer was not read back' };
+  reportPartialPush({ ...result, publish }, label, warn);
+  return result;
+}
+
+// ONE way the build publishes a table, and tells commandStates' observer (host/command-state-run.js createCommandStatePublicationObserver)
+// what it published, so a table publication can no longer be added that the observer never hears about: every PublishXml of
+// sdk-build.js that can name a table goes through a member of this (the contract test in command-state-publication-build.test.js reads
+// this file and fails on one that does not; only the app's own publish, whose request names no table, is outside it).
+//   plain    a PublishXml that names the tables (table-publish.js publishTablesXml): the envelope before the app
+//   managed  the managed publisher's flush (managed-scope-publisher.js): one table's PublishXml each, `published` named; on a halt, what it
+//            settled before it (`onHalt`)
+//   sdk      publishTargets: one artifact per table, in one envelope when the SDK offers it, and the app
+//   one      the SDK's publish of one artifact (a reconcile, the app publication's table scope, when no publish phase follows)
+// Only a publication whose request named the table confirms it (the design: a real publication of the table after its latest row write).
+// For the SDK that is an answer of a kind that proves the request was sent and answered (engine/managed/publish-answer.js
+// publishAnswerProvesPublication) whose `publishScope` is the table's own entity envelope. The vendored SDK, run over a fake transport,
+// sends a view's, a chart's, a form's and a table-bound dashboard's publish as `<entities><entity>t</entity></entities>` and answers
+// `publishScope: { envelope: 'entity', entityLogicalName: 't' }`, also for each artifact of one batch; an unbound dashboard's as
+// `<dashboards>` (envelope 'dashboard') and the app's as `<appmodules>` (envelope 'appmodule'), which name no table and confirm none.
+//
+// `observer` is null for a build without commandStates (and for a dry run): then nothing is told, and every request and every line is the
+// one 2.23.0 made. With it (or with `checked`, which settleOwedPublishes passes after the build's proof is over), every line about a failed
+// publication is said by its checked facts (host/command-state-contract.js
+// serviceAnswerText), never the service's text. `observed` names the call site in the observer's snapshot (`path`). The observer only
+// records; what it does or throws never changes a publication or a halt.
+function createTablePublication({ observer = null, checked = !!observer, provision, runner, concurrency = 1, managedTables = null, warn } = {}) {
+  const tell = (fn) => {
+    if (!observer) return;
+    try { fn(observer); } catch { /* told only */ }
+  };
+  const lc = (value) => String(value || '').toLowerCase();
+  const names = (answer, table) => {
+    if (!table || !answer || !answer.publishScope) return false;
+    const { publishAnswerProvesPublication: proves } = require('../../managed/publish-answer.js');
+    return proves(answer) && answer.publishScope.envelope === 'entity' && lc(answer.publishScope.entityLogicalName) === lc(table);
+  };
+  const sayRefusal = (outcome) => serviceAnswerText({ problem: 'publish-refused', ...((outcome && outcome.facts) || {}) });
+  // An error a publication THROWS (the SDK's preflight of an artifact its workspace does not hold, a provider, a callback) is thrown on as
+  // it is; with `checked` it carries, beside it, the checked words the halt says of it instead of its message (command-state-contract.js
+  // withCheckedDisplay). A BuildHalt is the build's own words already (a throttle budget's stop), and is left as it is.
+  const thrown = async (fn) => {
+    if (!checked) return fn();
+    try {
+      return await fn();
+    } catch (e) {
+      if (!(e && e.name === 'BuildHalt')) withCheckedDisplay(e, serviceAnswerText(publishFailureFacts(e)));
+      throw e;
+    }
+  };
+  return {
+    checked,
+    async plain(client, tables, { observed = 'plain-before-app' } = {}) {
+      const outcome = await publishTablesXml(client, tables, checked ? { facts: true } : undefined);
+      tell((o) => o.observePlain(tables, outcome, observed));
+      return outcome;
+    },
+    async managed(tables, { phase, path, observed = 'managed-before-app' } = {}) {
+      const flushed = await managedTables.flush(tables, {
+        phase, path, ...(checked ? { onHalt: (partial) => tell((o) => o.observeManaged(partial, observed)), sayRefusal } : {}),
+      });
+      tell((o) => o.observeManaged(flushed, observed));
+      return flushed;
+    },
+    async sdk(targets, appTarget, { tableOf = () => null, observed = 'sdk-before-app', keepGoing = false } = {}) {
+      // Each table is told as its answer proves it (publishTargets' onProven), not once the call returns: a later target that throws
+      // ends the call, and the tables already proven stay told.
+      const onProven = (target, answer) => {
+        const table = tableOf(target);
+        if (names(answer, table)) tell((o) => o.observeSdk([table], observed));
+      };
+      return thrown(() => publishTargets(provision, runner, concurrency, targets, appTarget, warn, { keepGoing, checked, onProven }));
+    },
+    async one(type, id, table, label, { observed } = {}) {
+      const answer = reportTablePush(await thrown(() => provision.publishArtifact(type, id)), label, warn, checked);
+      if (names(answer, table)) tell((o) => o.observeSdk([table], observed));
+      return answer;
+    },
+  };
+}
+
+// The halt for tables whose publish was refused before the app was written. `failed` is publishTargets' `{ target, error }` per table. The message names the saved artifacts, which are the maker's (a
+// view called "SQL Timeout Reader"), and the service's answer to each. What decides whether a run again can help is each refusal's own structure — its status, its type, whether it says it must not be run
+// again — never the names: it is run again for a 429 or a 503 (the build re-runs a throttled publish as it did before this publish moved ahead of the app), and NEVER when any one table's refusal is final,
+// since the run would stop at that table again. The words that may decide are the answers' own (`retryText`, cut of the url each carries), never the names. The runner wraps this halt once more
+// (makeRunner); the policy, the status and the words are read through that wrapper. `checked` (a build with commandStates): the message
+// says each refusal by its checked facts (publishFailureFacts), never the service's text; the cause, the policy, the status and the words
+// that decide a retry are the same.
+function reconciledPublishHalt(failed, { checked = false } = {}) {
+  const names = failed.map(({ target }) => targetLabel(target)).join('; ');
+  const detail = failed.map(({ error }) => (checked ? serviceAnswerText(publishFailureFacts(error)) : (error && error.message) || 'refused') + lockRefusalText(error)).join('; ');
+  const errors = failed.map(({ error }) => error);
+  const final = errors.some((error) => retryPolicyFor(error) === RETRY.NEVER);
+  const status = errors.map((error) => error && (error.statusCode || error.status)).find(isTransientStatus);
+  const words = errors.map((error) => (error && typeof error === 'object' ? judgeFailure(error).text : '')).filter(Boolean).join('; ');
+  return new BuildHalt(`publish ${names} FAILED before the app was written: ${detail} — the build stopped there, because the app's publish would leave the labels saved on these tables unpublished for good. The changes are saved; re-run the build once the cause is cleared.`, {
+    phase: 'app-shell', code: 'reconciled-publish-failed', recoverable: true, cause: errors[0], retry: final ? RETRY.NEVER : RETRY.SERVICE, retryText: words, ...(status ? { statusCode: status } : {}),
+  });
+}
+
+// The publishes a build still OWED when it stopped: the tables whose saved views and forms — the default
+// views its deferred enrichment (4b) saved, and the existing views and forms its reconcile paths pushed —
+// no completed publish phase (8) covered. `runSdkBuild` attaches them
+// to the halt (`owedPublishes`) instead of publishing them there, because only its caller knows
+// whether the halt is final: the CLI retries a transient one (a 429, a customization lock) at once,
+// the retry saves those views again and owes their publish again, and a publish sent into that
+// throttling would only fail the same way. The CLI keeps what each failed attempt owed, because a later
+// attempt can halt before the step an earlier one owed from, until a publish phase pays it (`owedPaid`).
+//
+// On a FINAL halt the caller publishes them with this (`owed`: `[type, id, names?]` targets, see
+// publishTargets). Before the publish was batched, the enrichment and every reconcile published each table
+// as it went, so a build that stopped in a later phase left those tables live (live-verified, before and
+// after the batching). Without this they would wait, saved but unpublished, for the full re-run that
+// recovers from the halt — which saves them again and owes their publish again — and nothing makes an
+// operator start one.
+// Best-effort and per target: the halt is what the operator must see, so a failure is a warning, never a
+// throw, and a target that cannot be published does not keep the others back.
+//
+// This runs only for a halt the build THROWS. A process killed outright (Ctrl-C, a crash, a closed
+// terminal) settles nothing: what a reconcile had saved and deferred stays saved but unpublished until the
+// next build, which publishes it (a clean workspace copy is still published, see publishReconciled). No marker
+// outlives the process to say it is owed, and the CLI installs no signal handler that could write one. The
+// default-view enrichment (4b), whose publish was deferred the same way first, has the same exposure.
+//
+// What this publishes is what the build DEFERRED, so the warning for a publish that failed names that. It is not all that is saved and
+// not live: a table's publish ships everything saved on the table, so one that failed leaves every form, view and chart there not
+// live; and what the build CREATED (a first build creates all of it) defers no publish and is owed none here. So after the publishes
+// `tables` (the spec's: specTables) are read for what they hold saved and not published, and the warning says what that is — or that it
+// could not be read, and which tables to publish. It is read AFTER the publishes, so what they made live is not claimed, and only for
+// forms, views and charts (table-publish.js): a column or command saved and not published is not covered, and the line says so. Without
+// `tables`, as the CLI passes none for a dry run or a build with no publish phase, nothing is read.
+// `checked`: the halted build declared commandStates (build-model-app.js passes it when the run made the feature's observer), so a failed
+// publish here is said by its checked facts too (createTablePublication), and so is a failed read of what is still saved and not published
+// (describeSavedNotPublished `checked`); nothing is observed, since the build's proof is over.
+async function settleOwedPublishes(provision, owed, warn, { tables, checked = false } = {}) {
+  const targets = Array.isArray(owed) ? owed.filter((target) => Array.isArray(target) && target[0] && target[1]) : [];
+  const say = (message) => { if (typeof warn === 'function') warn(`the build stopped before its publish phase; ${message}`); };
+  if (provision && targets.length) {
+    try {
+      const settle = createTablePublication({ observer: null, provision, runner: makeRunner({ emit: () => undefined, total: 0 }), concurrency: 1, warn: say, checked });
+      await settle.sdk(targets, null, { keepGoing: true });
+    } catch (e) {
+      say(`publishing the views and forms it had already saved FAILED: ${checked ? serviceAnswerText(publishFailureFacts(e)) : (e && e.message) || e} — the change is SAVED but the runtime still serves the previously published copy; the build is idempotent, so re-run it once the cause is cleared`);
+    }
+  }
+  // An SDK with no raw client to read with is a test double: the real one always has it, so there is nothing to say about its absence.
+  const client = provision && requestClientOf(provision);
+  if (typeof warn !== 'function' || !Array.isArray(tables) || !tables.length || !client || typeof client.get !== 'function') return;
+  try {
+    const text = checked
+      ? describeSavedNotPublished(await readSavedNotPublished(client, tables, { facts: true }), tables, { checked: true })
+      : describeSavedNotPublished(await readSavedNotPublished(client, tables), tables);
+    if (text) say(text);
+  } catch { /* the halt is what the operator must see; a report on what else is not live never hides it */ }
+}
+
+// Fold the targets one halted attempt still owes (`err.owedPublishes`) into `byTarget`, keyed by `type:id`, for the
+// CLI to settle once no retry follows. A later attempt can stop before a step an earlier one owed from, so the
+// names an attempt recorded for a target are UNIONED with what the earlier ones recorded — "last attempt wins"
+// would drop the names of whatever only the earlier attempt reached, and a failed settle would name too little.
+function collectOwedPublishes(byTarget, owed) {
+  for (const target of Array.isArray(owed) ? owed : []) {
+    if (!Array.isArray(target)) continue;
+    const key = `${target[0]}:${target[1]}`;
+    const namesOf = (t) => (Array.isArray(t && t[2]) ? t[2] : []);
+    const names = [...new Set([...namesOf(byTarget.get(key)), ...namesOf(target)])];
+    byTarget.set(key, names.length ? [target[0], target[1], names] : target);
+  }
+  return byTarget;
+}
+
+module.exports = { collectOwedPublishes, createTablePublication, publishTargets, reconciledPublishHalt, settleOwedPublishes };

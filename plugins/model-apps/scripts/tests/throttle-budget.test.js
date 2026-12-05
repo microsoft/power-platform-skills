@@ -1,11 +1,11 @@
 'use strict';
-// lib/throttle-budget.js: the budget a run allows itself for waiting out a throttled service — in the HTTP client (the waits before it sends a throttled request again), in the page backend (the waits between a page write's sends) and in the build's own retry loop (the wait before it runs again).
+// engine/transport/throttle-budget.js: the budget a run allows itself for waiting out a throttled service — in the HTTP client (the waits before it sends a throttled request again), in the page backend (the waits between a page write's sends) and in the build's own retry loop (the wait before it runs again).
 // The layers wait with seams of their own, so the budget only COUNTS: what a wait is, and whether it fits, is decided here, once.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { THROTTLE_BUDGET_MS, QUIET_WAIT_MS, makeThrottleBudget, waitDoesNotFit, refusedWait, spentNote } = require('../lib/throttle-budget.js');
+const { THROTTLE_BUDGET_MS, QUIET_WAIT_MS, makeThrottleBudget, waitDoesNotFit, refusedWait, spentNote } = require('../../engine/transport/throttle-budget.js');
 
 test('the budget is five minutes, and a wait of up to five seconds is not worth a line', () => {
   assert.strictEqual(THROTTLE_BUDGET_MS, 5 * 60 * 1000);
@@ -163,6 +163,6 @@ test('note: how much of the budget is gone, in the words of the line that announ
 
 // What the module is NOT: it writes nothing itself. The lines it announces go to the caller's `warn` seam, which the build wires to stderr — stdout carries the JSON result of the run.
 test('the module never writes to stdout or stderr itself — what it announces goes to the seam the caller gives', () => {
-  const source = fs.readFileSync(path.join(__dirname, '..', 'lib', 'throttle-budget.js'), 'utf8');
+  const source = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'transport', 'throttle-budget.js'), 'utf8');
   assert.doesNotMatch(source.replace(/\/\/.*$/gm, ''), /process\.(stdout|stderr)|console\.(log|error|warn|info)/);
 });

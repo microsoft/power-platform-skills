@@ -10,11 +10,11 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
-const { runSdkBuild, previewTargetOf } = require('../lib/sdk-build.js');
-const { verifySpec } = require('../lib/verify-spec.js');
-const { validateAppSpec } = require('../lib/app-spec.js');
-const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+const { runSdkBuild, previewTargetOf } = require('../host/sdk-build.js');
+const { verifySpec } = require('../host/verify-spec.js');
+const { validateAppSpec } = require('../host/app-spec.js');
+const { createPassthroughCreates } = require('../host/creates-passthrough.js');
 const { authorizationKeys } = require('../build-model-app.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 
@@ -593,7 +593,7 @@ const sameKeySpec = (family) => {
 };
 
 test('a build, applying or planning, refuses two same-key declared views or charts before it touches any dependency', async () => {
-  const { buildModelApp } = require('../build-model-app.js');
+  const { buildModelApp } = require('./helpers/build-host-for-test.js');
   const untouchable = new Proxy({}, { get(_target, key) { throw new Error(`a dependency was read: ${String(key)}`); } });
   for (const [family, name] of [['view', 'Declared Items'], ['chart', 'By Kind']]) {
     for (const opts of [{ apply: true }, { apply: true, profile: 'deploy' }, { apply: false, profile: 'plan' }]) {

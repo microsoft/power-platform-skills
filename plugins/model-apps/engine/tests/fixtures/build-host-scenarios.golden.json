@@ -1,0 +1,2257 @@
+{
+  "hostOf": [
+    {
+      "opts": "none",
+      "host": "unnamed",
+      "answer": "plan",
+      "asked": [
+        "plan"
+      ]
+    },
+    {
+      "opts": "none",
+      "host": "the engine host",
+      "answer": {
+        "refused": "the build was not run: the engine build host runs an apply only; an unnamed plan or preview runs on the plan host.",
+        "code": "build-host-refused"
+      },
+      "asked": [
+        "engine"
+      ]
+    },
+    {
+      "opts": "none",
+      "host": "a look-alike",
+      "answer": {
+        "refused": "the build was not run: the input names a build host that is not the engine build host.",
+        "code": "build-host-refused"
+      },
+      "asked": [
+        "engine"
+      ]
+    },
+    {
+      "opts": "none",
+      "host": "the plan host",
+      "answer": {
+        "refused": "the build was not run: the input names a build host that is not the engine build host.",
+        "code": "build-host-refused"
+      },
+      "asked": [
+        "engine"
+      ]
+    },
+    {
+      "opts": "none",
+      "host": "null",
+      "answer": {
+        "refused": "the build was not run: the input names a build host that is not the engine build host.",
+        "code": "build-host-refused"
+      },
+      "asked": []
+    },
+    {
+      "opts": "none",
+      "host": "undefined",
+      "answer": {
+        "refused": "the build was not run: the input names a build host that is not the engine build host.",
+        "code": "build-host-refused"
+      },
+      "asked": []
+    },
+    {
+      "opts": "empty",
+      "host": "unnamed",
+      "answer": "plan",
+      "asked": [
+        "plan"
+      ]
+    },
+    {
+      "opts": "empty",
+      "host": "the engine host",
+      "answer": {
+        "refused": "the build was not run: the engine build host runs an apply only; an unnamed plan or preview runs on the plan host.",
+        "code": "build-host-refused"
+      },
+      "asked": [
+        "engine"
+      ]
+    },
+    {
+      "opts": "empty",
+      "host": "a look-alike",
+      "answer": {
+        "refused": "the build was not run: the input names a build host that is not the engine build host.",
+        "code": "build-host-refused"
+      },
+      "asked": [
+        "engine"
+      ]
+    },
+    {
+      "opts": "empty",
+      "host": "the plan host",
+      "answer": {
+        "refused": "the build was not run: the input names a build host that is not the engine build host.",
+        "code": "build-host-refused"
+      },
+      "asked": [
+        "engine"
+      ]
+    },
+    {
+      "opts": "empty",
+      "host": "null",
+      "answer": {
+        "refused": "the build was not run: the input names a build host that is not the engine build host.",
+        "code": "build-host-refused"
+      },
+      "asked": []
+    },
+    {
+      "opts": "empty",
+      "host": "undefined",
+      "answer": {
+        "refused": "the build was not run: the input names a build host that is not the engine build host.",
+        "code": "build-host-refused"
+      },
+      "asked": []
+    },
+    {
+      "opts": "apply",
+      "host": "unnamed",
+      "answer": "engine",
+      "asked": [
+        "engine"
+      ]
+    },
+    {
+      "opts": "apply",
+      "host": "the engine host",
+      "answer": "engine",
+      "asked": [
+        "engine"
+      ]
+    },
+    {
+      "opts": "apply",
+      "host": "a look-alike",
+      "answer": {
+        "refused": "the build was not run: the input names a build host that is not the engine build host.",
+        "code": "build-host-refused"
+      },
+      "asked": [
+        "engine"
+      ]
+    },
+    {
+      "opts": "apply",
+      "host": "the plan host",
+      "answer": {
+        "refused": "the build was not run: the input names a build host that is not the engine build host.",
+        "code": "build-host-refused"
+      },
+      "asked": [
+        "engine"
+      ]
+    },
+    {
+      "opts": "apply",
+      "host": "null",
+      "answer": {
+        "refused": "the build was not run: the input names a build host that is not the engine build host.",
+        "code": "build-host-refused"
+      },
+      "asked": []
+    },
+    {
+      "opts": "apply",
+      "host": "undefined",
+      "answer": {
+        "refused": "the build was not run: the input names a build host that is not the engine build host.",
+        "code": "build-host-refused"
+      },
+      "asked": []
+    },
+    {
+      "opts": "apply+preview",
+      "host": "unnamed",
+      "answer": {
+        "refused": "the build was not run: an apply cannot also preview its push; run the preview without --apply first.",
+        "code": "build-host-refused"
+      },
+      "asked": []
+    },
+    {
+      "opts": "apply+preview",
+      "host": "the engine host",
+      "answer": {
+        "refused": "the build was not run: the engine build host runs an apply only; an unnamed plan or preview runs on the plan host.",
+        "code": "build-host-refused"
+      },
+      "asked": [
+        "engine"
+      ]
+    },
+    {
+      "opts": "apply+preview",
+      "host": "a look-alike",
+      "answer": {
+        "refused": "the build was not run: the input names a build host that is not the engine build host.",
+        "code": "build-host-refused"
+      },
+      "asked": [
+        "engine"
+      ]
+    },
+    {
+      "opts": "apply+preview",
+      "host": "the plan host",
+      "answer": {
+        "refused": "the build was not run: the input names a build host that is not the engine build host.",
+        "code": "build-host-refused"
+      },
+      "asked": [
+        "engine"
+      ]
+    },
+    {
+      "opts": "apply+preview",
+      "host": "null",
+      "answer": {
+        "refused": "the build was not run: the input names a build host that is not the engine build host.",
+        "code": "build-host-refused"
+      },
+      "asked": []
+    },
+    {
+      "opts": "apply+preview",
+      "host": "undefined",
+      "answer": {
+        "refused": "the build was not run: the input names a build host that is not the engine build host.",
+        "code": "build-host-refused"
+      },
+      "asked": []
+    },
+    {
+      "opts": "no apply",
+      "host": "unnamed",
+      "answer": "plan",
+      "asked": [
+        "plan"
+      ]
+    },
+    {
+      "opts": "no apply",
+      "host": "the engine host",
+      "answer": {
+        "refused": "the build was not run: the engine build host runs an apply only; an unnamed plan or preview runs on the plan host.",
+        "code": "build-host-refused"
+      },
+      "asked": [
+        "engine"
+      ]
+    },
+    {
+      "opts": "no apply",
+      "host": "a look-alike",
+      "answer": {
+        "refused": "the build was not run: the input names a build host that is not the engine build host.",
+        "code": "build-host-refused"
+      },
+      "asked": [
+        "engine"
+      ]
+    },
+    {
+      "opts": "no apply",
+      "host": "the plan host",
+      "answer": {
+        "refused": "the build was not run: the input names a build host that is not the engine build host.",
+        "code": "build-host-refused"
+      },
+      "asked": [
+        "engine"
+      ]
+    },
+    {
+      "opts": "no apply",
+      "host": "null",
+      "answer": {
+        "refused": "the build was not run: the input names a build host that is not the engine build host.",
+        "code": "build-host-refused"
+      },
+      "asked": []
+    },
+    {
+      "opts": "no apply",
+      "host": "undefined",
+      "answer": {
+        "refused": "the build was not run: the input names a build host that is not the engine build host.",
+        "code": "build-host-refused"
+      },
+      "asked": []
+    },
+    {
+      "opts": "preview",
+      "host": "unnamed",
+      "answer": "plan",
+      "asked": [
+        "plan"
+      ]
+    },
+    {
+      "opts": "preview",
+      "host": "the engine host",
+      "answer": {
+        "refused": "the build was not run: the engine build host runs an apply only; an unnamed plan or preview runs on the plan host.",
+        "code": "build-host-refused"
+      },
+      "asked": [
+        "engine"
+      ]
+    },
+    {
+      "opts": "preview",
+      "host": "a look-alike",
+      "answer": {
+        "refused": "the build was not run: the input names a build host that is not the engine build host.",
+        "code": "build-host-refused"
+      },
+      "asked": [
+        "engine"
+      ]
+    },
+    {
+      "opts": "preview",
+      "host": "the plan host",
+      "answer": {
+        "refused": "the build was not run: the input names a build host that is not the engine build host.",
+        "code": "build-host-refused"
+      },
+      "asked": [
+        "engine"
+      ]
+    },
+    {
+      "opts": "preview",
+      "host": "null",
+      "answer": {
+        "refused": "the build was not run: the input names a build host that is not the engine build host.",
+        "code": "build-host-refused"
+      },
+      "asked": []
+    },
+    {
+      "opts": "preview",
+      "host": "undefined",
+      "answer": {
+        "refused": "the build was not run: the input names a build host that is not the engine build host.",
+        "code": "build-host-refused"
+      },
+      "asked": []
+    },
+    {
+      "opts": "apply as text",
+      "host": "unnamed",
+      "answer": "plan",
+      "asked": [
+        "plan"
+      ]
+    },
+    {
+      "opts": "apply as text",
+      "host": "the engine host",
+      "answer": {
+        "refused": "the build was not run: the engine build host runs an apply only; an unnamed plan or preview runs on the plan host.",
+        "code": "build-host-refused"
+      },
+      "asked": [
+        "engine"
+      ]
+    },
+    {
+      "opts": "apply as text",
+      "host": "a look-alike",
+      "answer": {
+        "refused": "the build was not run: the input names a build host that is not the engine build host.",
+        "code": "build-host-refused"
+      },
+      "asked": [
+        "engine"
+      ]
+    },
+    {
+      "opts": "apply as text",
+      "host": "the plan host",
+      "answer": {
+        "refused": "the build was not run: the input names a build host that is not the engine build host.",
+        "code": "build-host-refused"
+      },
+      "asked": [
+        "engine"
+      ]
+    },
+    {
+      "opts": "apply as text",
+      "host": "null",
+      "answer": {
+        "refused": "the build was not run: the input names a build host that is not the engine build host.",
+        "code": "build-host-refused"
+      },
+      "asked": []
+    },
+    {
+      "opts": "apply as text",
+      "host": "undefined",
+      "answer": {
+        "refused": "the build was not run: the input names a build host that is not the engine build host.",
+        "code": "build-host-refused"
+      },
+      "asked": []
+    },
+    {
+      "opts": "apply+preview as text",
+      "host": "unnamed",
+      "answer": "engine",
+      "asked": [
+        "engine"
+      ]
+    },
+    {
+      "opts": "apply+preview as text",
+      "host": "the engine host",
+      "answer": "engine",
+      "asked": [
+        "engine"
+      ]
+    },
+    {
+      "opts": "apply+preview as text",
+      "host": "a look-alike",
+      "answer": {
+        "refused": "the build was not run: the input names a build host that is not the engine build host.",
+        "code": "build-host-refused"
+      },
+      "asked": [
+        "engine"
+      ]
+    },
+    {
+      "opts": "apply+preview as text",
+      "host": "the plan host",
+      "answer": {
+        "refused": "the build was not run: the input names a build host that is not the engine build host.",
+        "code": "build-host-refused"
+      },
+      "asked": [
+        "engine"
+      ]
+    },
+    {
+      "opts": "apply+preview as text",
+      "host": "null",
+      "answer": {
+        "refused": "the build was not run: the input names a build host that is not the engine build host.",
+        "code": "build-host-refused"
+      },
+      "asked": []
+    },
+    {
+      "opts": "apply+preview as text",
+      "host": "undefined",
+      "answer": {
+        "refused": "the build was not run: the input names a build host that is not the engine build host.",
+        "code": "build-host-refused"
+      },
+      "asked": []
+    }
+  ],
+  "engineInput": [
+    {
+      "name": "a plain apply",
+      "input": {
+        "apply": true,
+        "authoringLanguageCode": 1033,
+        "bootstrap": {
+          "languages": "<function>",
+          "whoAmI": "<function>",
+          "<frozen>": true
+        },
+        "configuration": {
+          "approvals": [],
+          "bindings": null,
+          "retirements": [],
+          "<frozen>": true
+        },
+        "env": "https://contoso.crm.dynamics.com",
+        "managed": false,
+        "persistent": true,
+        "previewPush": false,
+        "roles": {
+          "commandState": false,
+          "connectivity": false,
+          "translationExport": false,
+          "<frozen>": true
+        },
+        "route": "engine",
+        "seal": "seal",
+        "spec": "@spec",
+        "throttle": 2,
+        "workflow": "off",
+        "workspaceDir": "ws",
+        "<frozen>": true
+      },
+      "bootstrapOnce": true,
+      "reads": []
+    },
+    {
+      "name": "a plan",
+      "input": {
+        "apply": "<undefined>",
+        "authoringLanguageCode": 1033,
+        "bootstrap": {
+          "languages": "<function>",
+          "whoAmI": "<function>",
+          "<frozen>": true
+        },
+        "configuration": {
+          "approvals": [],
+          "bindings": null,
+          "retirements": [],
+          "<frozen>": true
+        },
+        "env": "https://contoso.crm.dynamics.com",
+        "managed": false,
+        "persistent": false,
+        "previewPush": false,
+        "roles": {
+          "commandState": false,
+          "connectivity": false,
+          "translationExport": false,
+          "<frozen>": true
+        },
+        "route": "engine",
+        "seal": "seal",
+        "spec": "@spec",
+        "throttle": 2,
+        "workflow": "off",
+        "workspaceDir": "ws",
+        "<frozen>": true
+      },
+      "bootstrapOnce": true,
+      "reads": []
+    },
+    {
+      "name": "verify asked",
+      "input": {
+        "apply": true,
+        "authoringLanguageCode": 1033,
+        "bootstrap": {
+          "languages": "<function>",
+          "whoAmI": "<function>",
+          "<frozen>": true
+        },
+        "configuration": {
+          "approvals": [],
+          "bindings": null,
+          "retirements": [],
+          "<frozen>": true
+        },
+        "env": "https://contoso.crm.dynamics.com",
+        "managed": true,
+        "persistent": true,
+        "previewPush": false,
+        "roles": {
+          "commandState": false,
+          "connectivity": false,
+          "translationExport": true,
+          "<frozen>": true
+        },
+        "route": "engine",
+        "seal": "seal",
+        "spec": "@spec",
+        "throttle": 2,
+        "workflow": "deferred",
+        "workspaceDir": "ws",
+        "<frozen>": true
+      },
+      "bootstrapOnce": true,
+      "reads": []
+    },
+    {
+      "name": "a tsx page with code, phases default",
+      "input": {
+        "apply": true,
+        "authoringLanguageCode": 1033,
+        "bootstrap": {
+          "languages": "<function>",
+          "whoAmI": "<function>",
+          "<frozen>": true
+        },
+        "configuration": {
+          "approvals": [],
+          "bindings": null,
+          "retirements": [],
+          "<frozen>": true
+        },
+        "env": "https://contoso.crm.dynamics.com",
+        "managed": true,
+        "persistent": true,
+        "previewPush": false,
+        "roles": {
+          "commandState": false,
+          "connectivity": true,
+          "translationExport": true,
+          "<frozen>": true
+        },
+        "route": "engine",
+        "seal": "seal",
+        "spec": "@spec",
+        "throttle": 2,
+        "workflow": "off",
+        "workspaceDir": "ws",
+        "<frozen>": true
+      },
+      "bootstrapOnce": true,
+      "reads": []
+    },
+    {
+      "name": "a tsx page with code, pages phase skipped",
+      "input": {
+        "apply": true,
+        "authoringLanguageCode": 1033,
+        "bootstrap": {
+          "languages": "<function>",
+          "whoAmI": "<function>",
+          "<frozen>": true
+        },
+        "configuration": {
+          "approvals": [],
+          "bindings": null,
+          "retirements": [],
+          "<frozen>": true
+        },
+        "env": "https://contoso.crm.dynamics.com",
+        "managed": false,
+        "persistent": true,
+        "previewPush": false,
+        "roles": {
+          "commandState": false,
+          "connectivity": true,
+          "translationExport": false,
+          "<frozen>": true
+        },
+        "route": "engine",
+        "seal": "seal",
+        "spec": "@spec",
+        "throttle": 2,
+        "workflow": "off",
+        "workspaceDir": "ws",
+        "<frozen>": true
+      },
+      "bootstrapOnce": true,
+      "reads": []
+    },
+    {
+      "name": "a tsx page with code, no apply",
+      "input": {
+        "apply": "<undefined>",
+        "authoringLanguageCode": 1033,
+        "bootstrap": {
+          "languages": "<function>",
+          "whoAmI": "<function>",
+          "<frozen>": true
+        },
+        "configuration": {
+          "approvals": [],
+          "bindings": null,
+          "retirements": [],
+          "<frozen>": true
+        },
+        "env": "https://contoso.crm.dynamics.com",
+        "managed": false,
+        "persistent": false,
+        "previewPush": true,
+        "roles": {
+          "commandState": false,
+          "connectivity": true,
+          "translationExport": false,
+          "<frozen>": true
+        },
+        "route": "engine",
+        "seal": "seal",
+        "spec": "@spec",
+        "throttle": 2,
+        "workflow": "off",
+        "workspaceDir": "ws",
+        "<frozen>": true
+      },
+      "bootstrapOnce": true,
+      "reads": []
+    },
+    {
+      "name": "an intent page",
+      "input": {
+        "apply": true,
+        "authoringLanguageCode": 1033,
+        "bootstrap": {
+          "languages": "<function>",
+          "whoAmI": "<function>",
+          "<frozen>": true
+        },
+        "configuration": {
+          "approvals": [],
+          "bindings": null,
+          "retirements": [],
+          "<frozen>": true
+        },
+        "env": "https://contoso.crm.dynamics.com",
+        "managed": false,
+        "persistent": true,
+        "previewPush": false,
+        "roles": {
+          "commandState": false,
+          "connectivity": true,
+          "translationExport": false,
+          "<frozen>": true
+        },
+        "route": "engine",
+        "seal": "seal",
+        "spec": "@spec",
+        "throttle": 2,
+        "workflow": "off",
+        "workspaceDir": "ws",
+        "<frozen>": true
+      },
+      "bootstrapOnce": true,
+      "reads": []
+    },
+    {
+      "name": "a blank code file",
+      "input": {
+        "apply": true,
+        "authoringLanguageCode": 1033,
+        "bootstrap": {
+          "languages": "<function>",
+          "whoAmI": "<function>",
+          "<frozen>": true
+        },
+        "configuration": {
+          "approvals": [],
+          "bindings": null,
+          "retirements": [],
+          "<frozen>": true
+        },
+        "env": "https://contoso.crm.dynamics.com",
+        "managed": false,
+        "persistent": true,
+        "previewPush": false,
+        "roles": {
+          "commandState": false,
+          "connectivity": true,
+          "translationExport": false,
+          "<frozen>": true
+        },
+        "route": "engine",
+        "seal": "seal",
+        "spec": "@spec",
+        "throttle": 2,
+        "workflow": "off",
+        "workspaceDir": "ws",
+        "<frozen>": true
+      },
+      "bootstrapOnce": true,
+      "reads": []
+    },
+    {
+      "name": "command states",
+      "input": {
+        "apply": true,
+        "authoringLanguageCode": 1033,
+        "bootstrap": {
+          "languages": "<function>",
+          "whoAmI": "<function>",
+          "<frozen>": true
+        },
+        "configuration": {
+          "approvals": [],
+          "bindings": null,
+          "retirements": [],
+          "<frozen>": true
+        },
+        "env": "https://contoso.crm.dynamics.com",
+        "managed": false,
+        "persistent": true,
+        "previewPush": false,
+        "roles": {
+          "commandState": true,
+          "connectivity": false,
+          "translationExport": false,
+          "<frozen>": true
+        },
+        "route": "engine",
+        "seal": "seal",
+        "spec": "@spec",
+        "throttle": 2,
+        "workflow": "off",
+        "workspaceDir": "ws",
+        "<frozen>": true
+      },
+      "bootstrapOnce": true,
+      "reads": []
+    },
+    {
+      "name": "a solution version",
+      "input": {
+        "apply": true,
+        "authoringLanguageCode": 1033,
+        "bootstrap": {
+          "languages": "<function>",
+          "whoAmI": "<function>",
+          "<frozen>": true
+        },
+        "configuration": {
+          "approvals": [],
+          "bindings": null,
+          "retirements": [],
+          "<frozen>": true
+        },
+        "env": "https://contoso.crm.dynamics.com",
+        "managed": false,
+        "persistent": true,
+        "previewPush": false,
+        "roles": {
+          "commandState": false,
+          "connectivity": true,
+          "translationExport": false,
+          "<frozen>": true
+        },
+        "route": "engine",
+        "seal": "seal",
+        "spec": "@spec",
+        "throttle": 2,
+        "workflow": "off",
+        "workspaceDir": "ws",
+        "<frozen>": true
+      },
+      "bootstrapOnce": true,
+      "reads": []
+    },
+    {
+      "name": "tokens and bindings",
+      "input": {
+        "apply": true,
+        "authoringLanguageCode": 1033,
+        "bootstrap": {
+          "languages": "<function>",
+          "whoAmI": "<function>",
+          "<frozen>": true
+        },
+        "configuration": {
+          "approvals": [
+            "a"
+          ],
+          "bindings": {
+            "connectionReferences": [
+              [
+                "a_ref",
+                {
+                  "connectionId": "c1",
+                  "<frozen>": true
+                }
+              ]
+            ],
+            "environmentVariables": [
+              [
+                "a_var",
+                {
+                  "value": "x",
+                  "<frozen>": true
+                }
+              ]
+            ],
+            "<frozen>": true
+          },
+          "retirements": [
+            "b",
+            "c"
+          ],
+          "<frozen>": true
+        },
+        "env": "https://contoso.crm.dynamics.com",
+        "managed": false,
+        "persistent": true,
+        "previewPush": false,
+        "roles": {
+          "commandState": false,
+          "connectivity": false,
+          "translationExport": false,
+          "<frozen>": true
+        },
+        "route": "engine",
+        "seal": "seal",
+        "spec": "@spec",
+        "throttle": 2,
+        "workflow": "off",
+        "workspaceDir": "ws",
+        "<frozen>": true
+      },
+      "bootstrapOnce": true,
+      "reads": []
+    },
+    {
+      "name": "bindings not read into maps",
+      "answer": {
+        "refused": "the build was not run: its deployment bindings were not read into their two lookups.",
+        "code": "build-host-refused"
+      }
+    }
+  ],
+  "bootstrap": [
+    [
+      "shape",
+      [
+        "bootstrap",
+        "request"
+      ],
+      [
+        "provisionedLanguages",
+        "whoAmI"
+      ],
+      true,
+      true
+    ],
+    [
+      "whoAmI before a request",
+      "rejected",
+      {
+        "refused": "the build was not run: the sign-in check sent no identity read for the engine route to answer from.",
+        "code": "build-host-refused"
+      }
+    ],
+    [
+      "request",
+      [
+        "WhoAmI",
+        {
+          "h": 1
+        }
+      ]
+    ],
+    [
+      "first request",
+      "resolved",
+      {
+        "answer": 1,
+        "args": [
+          "WhoAmI",
+          {
+            "h": 1
+          }
+        ]
+      }
+    ],
+    [
+      "request",
+      [
+        "Other"
+      ]
+    ],
+    [
+      "second request",
+      "resolved",
+      {
+        "answer": 2,
+        "args": [
+          "Other"
+        ]
+      }
+    ],
+    [
+      "whoAmI after",
+      "resolved",
+      {
+        "answer": 1,
+        "args": [
+          "WhoAmI",
+          {
+            "h": 1
+          }
+        ]
+      }
+    ],
+    [
+      "languages read",
+      1
+    ],
+    [
+      "languages 1",
+      "rejected",
+      {
+        "refused": "no languages",
+        "code": "L"
+      }
+    ],
+    [
+      "languages 2",
+      "rejected",
+      {
+        "refused": "no languages",
+        "code": "L"
+      }
+    ],
+    [
+      "counts",
+      2,
+      1
+    ]
+  ],
+  "settle": [
+    {
+      "name": "ok without a journal",
+      "log": [
+        [
+          "outer settle",
+          {
+            "r": "@r1",
+            "thrown": null
+          }
+        ],
+        [
+          "ok",
+          "resolved",
+          "@r1"
+        ]
+      ],
+      "reported": []
+    },
+    {
+      "name": "ok whose outer settle throws, then the net thrown",
+      "log": [
+        [
+          "outer settle",
+          {
+            "r": "@r1",
+            "thrown": null
+          }
+        ],
+        [
+          "ok",
+          "rejected",
+          {
+            "error": "e2",
+            "message": "the end failed"
+          }
+        ],
+        [
+          "thrown",
+          "resolved",
+          {
+            "error": "e2",
+            "message": "the end failed"
+          }
+        ]
+      ],
+      "reported": []
+    },
+    {
+      "name": "thrown, the outer settle clean",
+      "log": [
+        [
+          "outer settle",
+          {
+            "r": null,
+            "thrown": {
+              "error": {
+                "error": "e1",
+                "message": "the work failed",
+                "code": "W"
+              }
+            }
+          }
+        ],
+        [
+          "thrown",
+          "resolved",
+          {
+            "error": "e1",
+            "message": "the work failed",
+            "code": "W"
+          }
+        ]
+      ],
+      "reported": []
+    },
+    {
+      "name": "thrown, the outer settle throws",
+      "log": [
+        [
+          "outer settle",
+          {
+            "r": null,
+            "thrown": {
+              "error": {
+                "error": "e1",
+                "message": "the work failed",
+                "code": "W"
+              }
+            }
+          }
+        ],
+        [
+          "thrown",
+          "resolved",
+          {
+            "error": "e1",
+            "message": "the work failed",
+            "code": "W",
+            "settleFailure": {
+              "error": "e2",
+              "message": "the end failed"
+            }
+          }
+        ]
+      ],
+      "reported": []
+    },
+    {
+      "name": "thrown a frozen error, the outer settle throws",
+      "log": [
+        [
+          "outer settle",
+          {
+            "r": null,
+            "thrown": {
+              "error": {
+                "error": "frozen",
+                "message": "a frozen failure"
+              }
+            }
+          }
+        ],
+        [
+          "thrown",
+          "resolved",
+          {
+            "error": "frozen",
+            "message": "a frozen failure"
+          }
+        ]
+      ],
+      "reported": [
+        "⚠ settleFailure: the end failed\n"
+      ]
+    },
+    {
+      "name": "thrown a string, the outer settle throws",
+      "log": [
+        [
+          "outer settle",
+          {
+            "r": null,
+            "thrown": {
+              "error": "boom"
+            }
+          }
+        ],
+        [
+          "thrown",
+          "resolved",
+          "boom"
+        ]
+      ],
+      "reported": [
+        "⚠ settleFailure: the end failed\n"
+      ]
+    },
+    {
+      "name": "thrown an error that already carries one, the outer settle throws",
+      "log": [
+        [
+          "outer settle",
+          {
+            "r": null,
+            "thrown": {
+              "error": {
+                "error": "carrying",
+                "message": "already carries one",
+                "settleFailure": "earlier"
+              }
+            }
+          }
+        ],
+        [
+          "thrown",
+          "resolved",
+          {
+            "error": "carrying",
+            "message": "already carries one",
+            "settleFailure": "earlier"
+          }
+        ]
+      ],
+      "reported": [
+        "⚠ settleFailure: the end failed\n"
+      ]
+    },
+    {
+      "name": "thrown its own outer failure",
+      "log": [
+        [
+          "outer settle",
+          {
+            "r": null,
+            "thrown": {
+              "error": {
+                "error": "e1",
+                "message": "the work failed",
+                "code": "W"
+              }
+            }
+          }
+        ],
+        [
+          "thrown",
+          "resolved",
+          {
+            "error": "e1",
+            "message": "the work failed",
+            "code": "W"
+          }
+        ]
+      ],
+      "reported": []
+    },
+    {
+      "name": "thrown twice",
+      "log": [
+        [
+          "outer settle",
+          {
+            "r": null,
+            "thrown": {
+              "error": {
+                "error": "e1",
+                "message": "the work failed",
+                "code": "W"
+              }
+            }
+          }
+        ],
+        [
+          "thrown 1",
+          "resolved",
+          {
+            "error": "e1",
+            "message": "the work failed",
+            "code": "W"
+          }
+        ],
+        [
+          "thrown 2",
+          "resolved",
+          {
+            "error": "e1",
+            "message": "the work failed",
+            "code": "W"
+          }
+        ]
+      ],
+      "reported": []
+    },
+    {
+      "name": "closing, the build closes, ok, a clean end",
+      "log": [
+        [
+          "held",
+          [
+            "close",
+            "path",
+            "record",
+            "statusPath"
+          ],
+          "run.journal",
+          "run.status",
+          true
+        ],
+        [
+          "journal record",
+          {
+            "step": 1
+          }
+        ],
+        [
+          "root end",
+          {
+            "r": "@r1",
+            "thrown": null
+          },
+          "<undefined>"
+        ],
+        [
+          "journal close",
+          {
+            "n": 1,
+            "status": "ok"
+          }
+        ],
+        [
+          "outer settle",
+          {
+            "r": "@r1",
+            "thrown": null
+          }
+        ],
+        [
+          "ok",
+          "resolved",
+          "@r1"
+        ]
+      ],
+      "reported": []
+    },
+    {
+      "name": "closing, ok, the end failed on another error",
+      "log": [
+        [
+          "root end",
+          {
+            "r": "@r1",
+            "thrown": null
+          },
+          "<undefined>"
+        ],
+        [
+          "journal close",
+          {
+            "code": "root-end-failed",
+            "message": "the end failed",
+            "phase": "end",
+            "status": "halt"
+          }
+        ],
+        [
+          "outer settle",
+          {
+            "r": {
+              "code": "root-end-failed",
+              "id": 1,
+              "ok": false,
+              "rootEnd": {
+                "cleanup": [],
+                "error": {
+                  "error": "e2",
+                  "message": "the end failed"
+                },
+                "status": "failed",
+                "<frozen>": true
+              }
+            },
+            "thrown": null
+          }
+        ],
+        [
+          "ok",
+          "resolved",
+          {
+            "code": "root-end-failed",
+            "id": 1,
+            "ok": false,
+            "rootEnd": {
+              "cleanup": [],
+              "error": {
+                "error": "e2",
+                "message": "the end failed"
+              },
+              "status": "failed",
+              "<frozen>": true
+            }
+          }
+        ]
+      ],
+      "reported": []
+    },
+    {
+      "name": "closing, a refusal, the end failed",
+      "log": [
+        [
+          "root end",
+          {
+            "r": "@refused",
+            "thrown": null
+          },
+          "<undefined>"
+        ],
+        [
+          "journal close",
+          {
+            "code": "root-end-failed",
+            "message": "the end failed",
+            "phase": "end",
+            "status": "halt"
+          }
+        ],
+        [
+          "outer settle",
+          {
+            "r": {
+              "code": "REFUSED",
+              "detail": "kept",
+              "ok": false,
+              "rootEnd": {
+                "cleanup": [],
+                "error": {
+                  "error": "e2",
+                  "message": "the end failed"
+                },
+                "status": "failed",
+                "<frozen>": true
+              }
+            },
+            "thrown": null
+          }
+        ],
+        [
+          "ok",
+          "resolved",
+          {
+            "code": "REFUSED",
+            "detail": "kept",
+            "ok": false,
+            "rootEnd": {
+              "cleanup": [],
+              "error": {
+                "error": "e2",
+                "message": "the end failed"
+              },
+              "status": "failed",
+              "<frozen>": true
+            }
+          }
+        ]
+      ],
+      "reported": []
+    },
+    {
+      "name": "closing, the build halted, the end failed",
+      "log": [
+        [
+          "root end",
+          {
+            "r": "@refused",
+            "thrown": null
+          },
+          "<undefined>"
+        ],
+        [
+          "journal close",
+          {
+            "code": "P",
+            "endFailure": "the end failed; a step failed",
+            "phase": "pages",
+            "status": "halt"
+          }
+        ],
+        [
+          "outer settle",
+          {
+            "r": {
+              "code": "REFUSED",
+              "detail": "kept",
+              "ok": false,
+              "rootEnd": {
+                "cleanup": [
+                  {
+                    "error": {
+                      "error": "e3",
+                      "message": "a step failed"
+                    }
+                  }
+                ],
+                "error": {
+                  "error": "e2",
+                  "message": "the end failed"
+                },
+                "status": "failed",
+                "<frozen>": true
+              }
+            },
+            "thrown": null
+          }
+        ],
+        [
+          "ok",
+          "resolved",
+          {
+            "code": "REFUSED",
+            "detail": "kept",
+            "ok": false,
+            "rootEnd": {
+              "cleanup": [
+                {
+                  "error": {
+                    "error": "e3",
+                    "message": "a step failed"
+                  }
+                }
+              ],
+              "error": {
+                "error": "e2",
+                "message": "the end failed"
+              },
+              "status": "failed",
+              "<frozen>": true
+            }
+          }
+        ]
+      ],
+      "reported": []
+    },
+    {
+      "name": "closing, ok, the end rejected",
+      "log": [
+        [
+          "root end",
+          {
+            "r": "@r1",
+            "thrown": null
+          },
+          "<undefined>"
+        ],
+        [
+          "journal close",
+          {
+            "code": "root-end-failed",
+            "message": "the end failed",
+            "phase": "end",
+            "status": "halt"
+          }
+        ],
+        [
+          "outer settle",
+          {
+            "r": {
+              "code": "root-end-failed",
+              "id": 1,
+              "ok": false,
+              "rootEnd": {
+                "cleanup": [],
+                "error": {
+                  "error": "e2",
+                  "message": "the end failed"
+                },
+                "status": "failed",
+                "<frozen>": true
+              }
+            },
+            "thrown": null
+          }
+        ],
+        [
+          "ok",
+          "resolved",
+          {
+            "code": "root-end-failed",
+            "id": 1,
+            "ok": false,
+            "rootEnd": {
+              "cleanup": [],
+              "error": {
+                "error": "e2",
+                "message": "the end failed"
+              },
+              "status": "failed",
+              "<frozen>": true
+            }
+          }
+        ]
+      ],
+      "reported": []
+    },
+    {
+      "name": "closing, ok with no result, the end failed",
+      "log": [
+        [
+          "root end",
+          {
+            "r": "<undefined>",
+            "thrown": null
+          },
+          "<undefined>"
+        ],
+        [
+          "journal close",
+          {
+            "code": "root-end-failed",
+            "message": "the end failed",
+            "phase": "end",
+            "status": "halt"
+          }
+        ],
+        [
+          "outer settle",
+          {
+            "r": {
+              "code": "root-end-failed",
+              "ok": false,
+              "rootEnd": {
+                "error": {
+                  "error": "e2",
+                  "message": "the end failed"
+                },
+                "status": "failed"
+              }
+            },
+            "thrown": null
+          }
+        ],
+        [
+          "ok",
+          "resolved",
+          {
+            "code": "root-end-failed",
+            "ok": false,
+            "rootEnd": {
+              "error": {
+                "error": "e2",
+                "message": "the end failed"
+              },
+              "status": "failed"
+            }
+          }
+        ]
+      ],
+      "reported": []
+    },
+    {
+      "name": "closing, thrown, the end failed on its own error with two failed steps",
+      "log": [
+        [
+          "root end",
+          {
+            "r": null,
+            "thrown": {
+              "error": {
+                "error": "e1",
+                "message": "the work failed",
+                "code": "W"
+              }
+            }
+          },
+          "<undefined>"
+        ],
+        [
+          "journal close",
+          {
+            "code": "W",
+            "endFailure": "a step failed; another step failed",
+            "message": "the work failed",
+            "phase": "end",
+            "status": "halt"
+          }
+        ],
+        [
+          "outer settle",
+          {
+            "r": null,
+            "thrown": {
+              "error": {
+                "error": "e1",
+                "message": "the work failed",
+                "code": "W",
+                "settleFailure": {
+                  "error": "AggregateError",
+                  "message": "a step failed; another step failed",
+                  "errors": [
+                    {
+                      "error": "e3",
+                      "message": "a step failed"
+                    },
+                    {
+                      "error": "e4",
+                      "message": "another step failed"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ],
+        [
+          "thrown",
+          "resolved",
+          {
+            "error": "e1",
+            "message": "the work failed",
+            "code": "W",
+            "settleFailure": {
+              "error": "AggregateError",
+              "message": "a step failed; another step failed",
+              "errors": [
+                {
+                  "error": "e3",
+                  "message": "a step failed"
+                },
+                {
+                  "error": "e4",
+                  "message": "another step failed"
+                }
+              ]
+            }
+          }
+        ]
+      ],
+      "reported": []
+    },
+    {
+      "name": "closing, thrown, the end failed on its own error alone",
+      "log": [
+        [
+          "root end",
+          {
+            "r": null,
+            "thrown": {
+              "error": {
+                "error": "e1",
+                "message": "the work failed",
+                "code": "W"
+              }
+            }
+          },
+          "<undefined>"
+        ],
+        [
+          "journal close",
+          {
+            "code": "W",
+            "message": "the work failed",
+            "phase": "end",
+            "status": "halt"
+          }
+        ],
+        [
+          "outer settle",
+          {
+            "r": null,
+            "thrown": {
+              "error": {
+                "error": "e1",
+                "message": "the work failed",
+                "code": "W"
+              }
+            }
+          }
+        ],
+        [
+          "thrown",
+          "resolved",
+          {
+            "error": "e1",
+            "message": "the work failed",
+            "code": "W"
+          }
+        ]
+      ],
+      "reported": []
+    },
+    {
+      "name": "closing, thrown, the end failed on its own error with an empty step",
+      "log": [
+        [
+          "root end",
+          {
+            "r": null,
+            "thrown": {
+              "error": {
+                "error": "e1",
+                "message": "the work failed",
+                "code": "W"
+              }
+            }
+          },
+          "<undefined>"
+        ],
+        [
+          "journal close",
+          {
+            "code": "W",
+            "endFailure": "the run could not be ended",
+            "message": "the work failed",
+            "phase": "end",
+            "status": "halt"
+          }
+        ],
+        [
+          "outer settle",
+          {
+            "r": null,
+            "thrown": {
+              "error": {
+                "error": "e1",
+                "message": "the work failed",
+                "code": "W",
+                "settleFailure": {
+                  "error": "Error",
+                  "message": "the run could not be ended"
+                }
+              }
+            }
+          }
+        ],
+        [
+          "thrown",
+          "resolved",
+          {
+            "error": "e1",
+            "message": "the work failed",
+            "code": "W",
+            "settleFailure": {
+              "error": "Error",
+              "message": "the run could not be ended"
+            }
+          }
+        ]
+      ],
+      "reported": []
+    },
+    {
+      "name": "closing, thrown undefined, the end wraps it",
+      "log": [
+        [
+          "root end",
+          {
+            "r": null,
+            "thrown": {
+              "error": "<undefined>"
+            }
+          },
+          "<undefined>"
+        ],
+        [
+          "journal close",
+          {
+            "code": "<undefined>",
+            "message": "the build threw a falsy value (undefined)",
+            "phase": "end",
+            "status": "halt"
+          }
+        ],
+        [
+          "outer settle",
+          {
+            "r": null,
+            "thrown": {
+              "error": "<undefined>"
+            }
+          }
+        ],
+        [
+          "thrown",
+          "resolved",
+          "<undefined>"
+        ]
+      ],
+      "reported": []
+    },
+    {
+      "name": "closing, thrown an empty string with a phase-less code",
+      "log": [
+        [
+          "root end",
+          {
+            "r": null,
+            "thrown": {
+              "error": ""
+            }
+          },
+          "<undefined>"
+        ],
+        [
+          "journal close",
+          {
+            "code": "<undefined>",
+            "endFailure": "the end failed",
+            "message": "the build threw a falsy value (\"\")",
+            "phase": "end",
+            "status": "halt"
+          }
+        ],
+        [
+          "outer settle",
+          {
+            "r": null,
+            "thrown": {
+              "error": ""
+            }
+          }
+        ],
+        [
+          "thrown",
+          "resolved",
+          ""
+        ]
+      ],
+      "reported": [
+        "⚠ settleFailure: the end failed\n"
+      ]
+    },
+    {
+      "name": "closing, the build halted, thrown with a phase",
+      "log": [
+        [
+          "root end",
+          {
+            "r": null,
+            "thrown": {
+              "error": {
+                "error": "phased",
+                "message": "a phased failure",
+                "code": "PH"
+              }
+            }
+          },
+          "<undefined>"
+        ],
+        [
+          "journal close",
+          {
+            "code": "T",
+            "endFailure": "the end failed",
+            "phase": "tables",
+            "status": "halt"
+          }
+        ],
+        [
+          "outer settle",
+          {
+            "r": null,
+            "thrown": {
+              "error": {
+                "error": "phased",
+                "message": "a phased failure",
+                "code": "PH",
+                "settleFailure": {
+                  "error": "e2",
+                  "message": "the end failed"
+                }
+              }
+            }
+          }
+        ],
+        [
+          "thrown",
+          "resolved",
+          {
+            "error": "phased",
+            "message": "a phased failure",
+            "code": "PH",
+            "settleFailure": {
+              "error": "e2",
+              "message": "the end failed"
+            }
+          }
+        ]
+      ],
+      "reported": []
+    },
+    {
+      "name": "two completions, a clean end",
+      "log": [
+        [
+          "root end",
+          {
+            "r": "@r1",
+            "thrown": null
+          },
+          "@before"
+        ],
+        [
+          "journal close",
+          {
+            "status": "ok"
+          }
+        ],
+        [
+          "complete",
+          "resolved",
+          "@r1"
+        ],
+        [
+          "outer settle",
+          {
+            "r": "@r2",
+            "thrown": null
+          }
+        ],
+        [
+          "ok",
+          "resolved",
+          "@r2"
+        ]
+      ],
+      "reported": []
+    },
+    {
+      "name": "two completions, a failed end",
+      "log": [
+        [
+          "root end",
+          {
+            "r": "@r1",
+            "thrown": null
+          },
+          "@before"
+        ],
+        [
+          "journal close",
+          {
+            "code": "root-end-failed",
+            "message": "the end failed",
+            "phase": "end",
+            "status": "halt"
+          }
+        ],
+        [
+          "complete",
+          "resolved",
+          {
+            "code": "root-end-failed",
+            "id": 1,
+            "ok": false,
+            "rootEnd": {
+              "cleanup": [],
+              "error": {
+                "error": "e2",
+                "message": "the end failed"
+              },
+              "status": "failed"
+            }
+          }
+        ],
+        [
+          "outer settle",
+          {
+            "r": {
+              "code": "root-end-failed",
+              "decided": "changed-only",
+              "id": 2,
+              "ok": false,
+              "rootEnd": {
+                "cleanup": [],
+                "error": {
+                  "error": "e2",
+                  "message": "the end failed"
+                },
+                "status": "failed"
+              }
+            },
+            "thrown": null
+          }
+        ],
+        [
+          "ok",
+          "resolved",
+          {
+            "code": "root-end-failed",
+            "decided": "changed-only",
+            "id": 2,
+            "ok": false,
+            "rootEnd": {
+              "cleanup": [],
+              "error": {
+                "error": "e2",
+                "message": "the end failed"
+              },
+              "status": "failed"
+            }
+          }
+        ]
+      ],
+      "reported": []
+    },
+    {
+      "name": "a thrown completion, then the net thrown with the same error",
+      "log": [
+        [
+          "root end",
+          {
+            "r": null,
+            "thrown": {
+              "error": {
+                "error": "e1",
+                "message": "the work failed",
+                "code": "W"
+              }
+            }
+          },
+          "@before"
+        ],
+        [
+          "journal close",
+          {
+            "code": "W",
+            "endFailure": "the end failed",
+            "message": "the work failed",
+            "phase": "end",
+            "status": "halt"
+          }
+        ],
+        [
+          "complete",
+          "resolved",
+          null
+        ],
+        [
+          "outer settle",
+          {
+            "r": null,
+            "thrown": {
+              "error": {
+                "error": "e1",
+                "message": "the work failed",
+                "code": "W",
+                "settleFailure": {
+                  "error": "e2",
+                  "message": "the end failed"
+                }
+              }
+            }
+          }
+        ],
+        [
+          "thrown",
+          "resolved",
+          {
+            "error": "e1",
+            "message": "the work failed",
+            "code": "W",
+            "settleFailure": {
+              "error": "e2",
+              "message": "the end failed"
+            }
+          }
+        ]
+      ],
+      "reported": []
+    },
+    {
+      "name": "the journal cannot close, ok",
+      "log": [
+        [
+          "root end",
+          {
+            "r": "@r1",
+            "thrown": null
+          },
+          "<undefined>"
+        ],
+        [
+          "journal close",
+          {
+            "status": "ok"
+          }
+        ],
+        [
+          "ok",
+          "rejected",
+          {
+            "error": "e5",
+            "message": "the journal could not close"
+          }
+        ]
+      ],
+      "reported": []
+    },
+    {
+      "name": "the journal cannot close, thrown",
+      "log": [
+        [
+          "root end",
+          {
+            "r": null,
+            "thrown": {
+              "error": {
+                "error": "e1",
+                "message": "the work failed",
+                "code": "W"
+              }
+            }
+          },
+          "<undefined>"
+        ],
+        [
+          "journal close",
+          {
+            "code": "W",
+            "message": "the work failed",
+            "phase": "end",
+            "status": "halt"
+          }
+        ],
+        [
+          "outer settle",
+          {
+            "r": null,
+            "thrown": {
+              "error": {
+                "error": "e1",
+                "message": "the work failed",
+                "code": "W",
+                "settleFailure": {
+                  "error": "e5",
+                  "message": "the journal could not close"
+                }
+              }
+            }
+          }
+        ],
+        [
+          "thrown",
+          "resolved",
+          {
+            "error": "e1",
+            "message": "the work failed",
+            "code": "W",
+            "settleFailure": {
+              "error": "e5",
+              "message": "the journal could not close"
+            }
+          }
+        ]
+      ],
+      "reported": []
+    },
+    {
+      "name": "closing without a journal",
+      "log": [
+        [
+          "held",
+          "null"
+        ],
+        [
+          "root end",
+          {
+            "r": "@r1",
+            "thrown": null
+          },
+          "<undefined>"
+        ],
+        [
+          "outer settle",
+          {
+            "r": "@r1",
+            "thrown": null
+          }
+        ],
+        [
+          "ok",
+          "resolved",
+          "@r1"
+        ]
+      ],
+      "reported": []
+    }
+  ]
+}

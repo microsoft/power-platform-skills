@@ -5,9 +5,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createRowTableServer } = require('./helpers/row-table-server.js');
-const { fakeManaged, fakePublication, fakeCreates, passThroughCreates, buildPublicationQueues } = require('./helpers/feature-ports.js');
-const { compileChartIntent, planChartReconcile, applyChartReconcile } = require('../lib/chart-reconcile.js');
-const { settledPublications } = require('../lib/reconcile-common.js');
+const { fakeManaged, fakePublication, fakeCreates, passThroughCreates, buildPublicationQueues, unknownPushSdk } = require('./helpers/feature-ports.js');
+const { compileChartIntent, planChartReconcile, applyChartReconcile } = require('../../engine/managed/chart-reconcile.js');
+const { settledPublications } = require('../../engine/contract/declared-reconcile.js');
 
 const CID = '44444444-0000-4000-8000-000000000001';
 const data = (groupBy = 'cr_priority', measures = '<attribute alias="aggregate_column" name="cr_caseid" aggregate="count" />') => '<datadefinition><fetchcollection><fetch mapping="logical" aggregate="true"><entity name="cr_case">'
@@ -25,10 +25,10 @@ function server(row = {}) {
 }
 const declared = (over = {}) => ({ entity: 'cr_case', name: 'Cases by priority', chartType: 'Bar', groupBy: 'cr_status', reconcile: 'declared', ...over });
 
-async function run(srv, chart, ctx = {}, createArtifact) {
+async function run(srv, chart, ctx = {}, createArtifact, wrap = (sdk) => sdk) {
   const sdk = await srv.newSdk();
   const plan = await planChartReconcile({ chart, sdk, chartArtifact: createArtifact }, ctx);
-  const result = await applyChartReconcile(plan, { sdk }, ctx);
+  const result = await applyChartReconcile(plan, { sdk: wrap(sdk) }, ctx);
   return { plan, result };
 }
 
@@ -181,6 +181,19 @@ test('a missing chart is created through the creation port under the id it alloc
   assert.equal(again.plan.action, 'noChange');
   assert.equal(srv.writes.length, 0);
   assert.equal(creates.calls.length, 1);
+});
+
+// The unknown entry the build's halt prints carries what an SDK with typed outcomes proved of the push (push-facts.js writeReceiptOf).
+test('an unknown chart push carries what its facts proved, on the create and the edit', async () => {
+  const CHILD = '44444444-0000-4000-8000-0000000000c1';
+  const creates = fakeCreates();
+  const first = await run(createRowTableServer({ tables: { savedqueryvisualizations: 'savedqueryvisualizationid' } }), declared(), { managed: fakeManaged(), creates }, chartArtifact(), (sdk) => unknownPushSdk(sdk, { proved: [CHILD] }));
+  const id = creates.calls[0].ids.id;
+  assert.deepEqual(first.result.unknown.map((u) => [u.code, u.writeReceipt.proved.map((e) => e.targetId)]), [['chart-write-unknown', [CHILD]]]);
+  assert.ok(first.result.unknown[0].message.endsWith(`(written for certain: ${CHILD}; not known: chart ${id}; the server's answer: CONNECTION_ERROR)`), first.result.unknown[0].message);
+  const second = await run(server(), declared(), { authorizedAdoption: true, managed: fakeManaged() }, undefined, (sdk) => unknownPushSdk(sdk));
+  assert.deepEqual(second.result.unknown.map((u) => [u.code, u.writeReceipt.unknown]), [['chart-write-unknown', { type: 'chart', id: CID }]]);
+  assert.ok(second.result.unknown[0].message.endsWith(`(nothing written for certain; not known: chart ${CID}; the server's answer: CONNECTION_ERROR)`), second.result.unknown[0].message);
 });
 
 test('a missing chart is never created without the creation port, without the compiled artifact, or while an earlier create is unresolved', async () => {
@@ -363,8 +376,8 @@ const path = require('node:path');
 const { buildPublishPaths } = require('./helpers/feature-ports.js');
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
-const runSdkBuild = inOwnFolder(require('../lib/sdk-build.js').runSdkBuild);
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+const runSdkBuild = inOwnFolder(require('../host/sdk-build.js').runSdkBuild);
 
 const legacyChartSpec = () => ({
   $schemaVersion: '1.0',

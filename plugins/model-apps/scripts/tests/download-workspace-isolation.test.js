@@ -1,4 +1,7 @@
 'use strict';
+// The download keeps the output folder's own workspace out of its reads: on its one route (the engine's read session, here over the fake environment of
+// helpers/app-sitemap-org.js) it writes only last-applied.json there and makes no throwaway SDK workspace. The makeDownloadSdk tests are of the older
+// read's SDK factory, which no product path takes any more.
 
 const test = require('node:test');
 const assert = require('node:assert');
@@ -8,11 +11,12 @@ const path = require('node:path');
 
 const {
   main,
-  makeDownloadSdk,
 } = require('../download-model-app.js');
-const { writeBaseline } = require('../lib/deployed-baseline.js');
+const { makeDownloadSdk } = require('./helpers/handed-sdk-download.js');
+const { writeBaseline } = require('../host/deployed-baseline.js');
+const { createSitemapOrg, sitemapXml, json, DASH, APP_UNIQUE: SITEMAP_APP } = require('./helpers/app-sitemap-org.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const APP_ID = '11111111-1111-1111-1111-111111111111';
 const APP_UNIQUE_ID = '22222222-2222-2222-2222-222222222222';
 const APP_UNIQUE = 'new_workspaceprobe';
@@ -45,110 +49,59 @@ function listRelativeFiles(root) {
   return out.sort();
 }
 
-function minimalSpec() {
-  return {
-    schemaVersion: 2,
-    solution: { uniqueName: 'WorkspaceProbe', publisherPrefix: 'new' },
-    app: { name: 'Workspace Probe', uniqueName: APP_UNIQUE },
-    entities: [],
-    pages: [],
-    appShell: { areas: [] },
-  };
-}
+// The download as the command line runs it, on its one route (the engine's read session), over the fake environment of
+// helpers/app-sitemap-org.js: one app, one table, one dashboard. `answer` replaces what the fake answers for a read (see there).
+const XML = sitemapXml({ area: { 1033: 'Work' }, group: { 1033: 'Cases' }, dashboard: { 1033: 'Overview' } });
+// The app's dashboard is gone: its subarea cannot be round-tripped, and the read names why.
+const DASHBOARD_GONE = (where) => (where.startsWith(`/api/data/v9.0/systemforms(${DASH})`) ? json(404, { error: { code: '0x80040217', message: 'systemform does not exist' } }) : undefined);
+const NO_APP = (where) => (/\/appmodules\?/.test(where) ? json(200, { value: [] }) : undefined);
+// The app asked for by its display name: no app has that as its unique name.
+const BY_DISPLAY_NAME = (where) => (/uniquename eq 'Case Management'/.test(where) ? json(200, { value: [] }) : undefined);
 
-function fakeMainDeps({ outDir, makeDownloadSdkImpl, runDownloadImpl, emitResults, stderr }) {
-  const sdk = {
-    queryRecords: async (logical, opts = {}) => {
-      assert.strictEqual(logical, 'appmodule');
-      const filter = opts.filter || '';
-      if (/uniquename eq/.test(filter)) return [{ appmoduleid: APP_ID }];
-      if (/appmoduleid eq/.test(filter)) return [{ uniquename: APP_UNIQUE }];
-      return [];
-    },
-  };
+function engineDeps({ outDir, emitResults, stderr, answer, app = SITEMAP_APP, argv = [], auth = { ok: true }, request }) {
+  const org = createSitemapOrg({ xml: XML, answer });
   return {
-    argv: ['--env', ENV, '--app', APP_UNIQUE, '--out', outDir],
+    argv: ['--env', ENV, '--app', app, '--out', outDir, ...argv],
     stderr: stderr || { write: () => {} },
     emitResult: (ok, payload) => emitResults.push({ ok, payload }),
     // The download only uses the verdict, so it must not pay the success-path `az account show`.
-    preflightAuth: async (url, opts) => { assert.strictEqual(opts && opts.identityOnSuccess, false); return { ok: true }; },
-    makeGenpageSdk: () => ({ unused: true }),
-    makeDownloadSdk: makeDownloadSdkImpl || (async () => ({ sdk, cleanup: () => {} })),
-    runDownload: runDownloadImpl || (async ({ sdk: gotSdk, outDir: gotOutDir, appId, appUnique }) => {
-      assert.strictEqual(gotSdk, sdk);
-      assert.strictEqual(gotOutDir, outDir);
-      assert.strictEqual(appId, APP_ID);
-      assert.strictEqual(appUnique, APP_UNIQUE);
-      return {
-        ok: true,
-        spec: minimalSpec(),
-        pages: [],
-        entities: [],
-        webResources: [],
-        droppedSubareas: 0,
-        droppedSubareaDetails: [],
-        dashboardWarnings: [],
-      };
-    }),
-    validateAppSpec: () => ({ ok: true, warnings: [] }),
+    preflightAuth: async (url, opts) => { assert.strictEqual(opts && opts.identityOnSuccess, false); return auth; },
+    transport: { request: request ? request(org.request) : org.request, getToken: () => 'token', sleep: async () => {} },
   };
 }
 
-// The real result printer ends the process (emitResult calls process.exit), so nothing after it runs:
-// the throwaway workspace must be gone BEFORE the result is printed. A cleanup in a `finally` the
-// printer never returned to used to leave one temp workspace behind per download. The fake printer
-// here throws where the real one exits, so it cannot hide that the way a returning fake did.
-test('the throwaway workspace is removed BEFORE the result is printed, since the real printer ends the process', async () => {
-  for (const scenario of ['success', 'a download that fails', 'an app that cannot be resolved']) {
-    const outDir = tmp('download-exit-');
-    const tempWorkspace = tmp('model-app-download-exit-');
+// Every throwaway workspace this process holds: one loose in the temp folder under the download's prefix, or one in the plugin's own
+// temp folder (host/temp-workspace.js). Each name carries the pid of the process that made it, so a test file running beside this one
+// in another process cannot move the count.
+function workspacesNow() {
+  const root = os.tmpdir();
+  const mine = (name) => name.includes(`-${process.pid}-`);
+  const loose = fs.readdirSync(root).filter((name) => name.startsWith('model-app-download-') && mine(name));
+  const own = fs.readdirSync(root).filter((name) => name.startsWith('power-platform-skills-model-apps'))
+    .flatMap((parent) => (fs.statSync(path.join(root, parent)).isDirectory() ? fs.readdirSync(path.join(root, parent)) : []).filter(mine).map((name) => `${parent}/${name}`));
+  return [...loose, ...own].sort();
+}
+
+const nothingSent = () => ({ sent: [], request: async (req) => { throw new Error(`nothing may be sent: ${req.method} ${req.url}`); } });
+
+// The real result printer ends the process (emitResult calls process.exit), so nothing after it runs. The older read made a throwaway
+// SDK workspace and had to remove it BEFORE the result was printed (a cleanup in a `finally` the printer never returned to left one temp
+// workspace behind per download). The engine's read session keeps the SDK's storage in memory and makes no workspace: this holds it to that.
+// The fake printer throws where the real one exits, so it cannot hide a cleanup that comes after it the way a returning fake did.
+test('a download makes no throwaway workspace, so none is there when the result is printed — the real printer ends the process', async () => {
+  for (const [scenario, answer] of [['success', undefined], ['a download that fails', DASHBOARD_GONE], ['an app that cannot be resolved', NO_APP]]) {
+    const before = workspacesNow();
     const EXIT = new Error('process.exit');
-    let existedAtPrint = null;
     let printed = 0;
-    const deps = fakeMainDeps({
-      outDir,
-      emitResults: [],
-      runDownloadImpl: scenario === 'a download that fails' ? async () => ({ ok: false, error: 'dashboard read failed' }) : undefined,
-    });
-    const cleanup = () => fs.rmSync(tempWorkspace, { recursive: true, force: true });
-    const base = deps.makeDownloadSdk;
-    deps.makeDownloadSdk = scenario === 'an app that cannot be resolved'
-      ? async () => ({ sdk: { queryRecords: async () => [] }, cleanup })
-      : async (...args) => ({ ...(await base(...args)), cleanup });
     let printedOk = null;
-    deps.emitResult = (ok) => { printed += 1; printedOk = ok; existedAtPrint = fs.existsSync(tempWorkspace); throw EXIT; };
+    let atPrint = null;
+    const deps = engineDeps({ outDir: tmp('download-exit-'), emitResults: [], answer });
+    deps.emitResult = (ok) => { printed += 1; printedOk = ok; atPrint = workspacesNow(); throw EXIT; };
     await assert.rejects(main(deps), (e) => e === EXIT, scenario);
     assert.strictEqual(printed, 1, `${scenario}: the result is printed once`);
     assert.strictEqual(printedOk, scenario === 'success', `${scenario}: the printed outcome`);
-    assert.strictEqual(existedAtPrint, false, `${scenario}: the temp workspace still existed when the result was printed`);
+    assert.deepStrictEqual(atPrint, before, `${scenario}: a workspace was there when the result was printed`);
   }
-});
-
-test('the page backend is lent the download\'s own throwaway SDK — the pages are read with no second workspace to make, and the one workspace is removed once', async () => {
-  const outDir = tmp('download-lend-');
-  const tempWorkspace = tmp('model-app-download-lend-');
-  const downloadSdk = { queryRecords: async (logical, opts = {}) => (/uniquename eq/.test(opts.filter || '') ? [{ appmoduleid: APP_ID }] : [{ uniquename: APP_UNIQUE }]) };
-  const made = [];
-  let cleanups = 0;
-  let received;
-  const emitResults = [];
-  const deps = fakeMainDeps({
-    outDir,
-    emitResults,
-    makeDownloadSdkImpl: async () => ({ sdk: downloadSdk, workspaceDir: tempWorkspace, cleanup: () => { cleanups += 1; } }),
-    runDownloadImpl: async (args) => {
-      received = args;
-      return { ok: true, spec: minimalSpec(), pages: [], entities: [], webResources: [], droppedSubareas: 0, droppedSubareaDetails: [], dashboardWarnings: [] };
-    },
-  });
-  deps.makeGenpageSdk = (env, lent) => { const backend = { env, lent }; made.push(backend); return backend; };
-  await main(deps);
-  assert.strictEqual(made.length, 1, 'one page backend per download');
-  assert.strictEqual(made[0].env, ENV);
-  assert.strictEqual(made[0].lent.sdk, downloadSdk, 'it works through the SDK the download itself reads with');
-  assert.strictEqual(received.genpage, made[0], 'and runDownload is handed it');
-  assert.strictEqual(emitResults[0].ok, true);
-  assert.strictEqual(cleanups, 1, 'the download\'s one workspace is removed once');
 });
 
 test('makeDownloadSdk constructs the real bundle through its default import path, in a temp workspace it then removes', async () => {
@@ -192,193 +145,91 @@ test('constructs the download SDK on a temp workspace outside the output folder,
   assert.ok(!fs.existsSync(constructed[0]), 'cleanup removes the temp workspace after a successful download');
 });
 
-test('removes the temp workspace when the download throws after SDK construction', async () => {
+test('a transport that fails part-way is a failure printed once: nothing is written to the output folder and no workspace is left', async () => {
   const outDir = tmp('download-main-');
   const emitResults = [];
-  const tempWorkspace = tmp('model-app-download-');
-  let cleaned = false;
-  const sdk = { queryRecords: async () => [{ appmoduleid: APP_ID, uniquename: APP_UNIQUE }] };
-  await assert.rejects(
-    main(fakeMainDeps({
-      outDir,
-      emitResults,
-      makeDownloadSdkImpl: async () => ({
-        sdk,
-        workspaceDir: tempWorkspace,
-        cleanup: () => {
-          cleaned = true;
-          fs.rmSync(tempWorkspace, { recursive: true, force: true });
-        },
-      }),
-      runDownloadImpl: async () => { throw new Error('mid-download failure'); },
-    })),
-    /mid-download failure/
-  );
-  assert.strictEqual(cleaned, true);
-  assert.ok(!fs.existsSync(tempWorkspace), 'temp workspace is removed even when a later download step throws');
-  assert.deepStrictEqual(emitResults, [], 'unexpected throws still propagate to the CLI catch path');
+  const before = workspacesNow();
+  await main(engineDeps({
+    outDir,
+    emitResults,
+    request: (answer) => async (req) => { if (/\/appmodulecomponents/.test(req.url)) throw new Error('mid-download failure'); return answer(req); },
+  }));
+  assert.strictEqual(emitResults.length, 1);
+  assert.strictEqual(emitResults[0].ok, false);
+  assert.match(emitResults[0].payload.error, /Transport failure reaching .*appmodulecomponents/);
+  assert.deepStrictEqual(listRelativeFiles(outDir), [], 'nothing is written to the output folder');
+  assert.deepStrictEqual(workspacesNow(), before, 'no workspace is left');
 });
 
-test('CLI argument errors exit before creating any SDK workspace', async () => {
+test('CLI argument errors exit before anything is sent', async () => {
   for (const [argv, pattern] of [
     [['--env'], /--env requires a value/],
-    [['--app', APP_UNIQUE], /^Usage:/],
+    [['--app', SITEMAP_APP], /^Usage:/],
   ]) {
     let exited = 0;
-    let madeSdk = false;
     let text = '';
+    const transport = nothingSent();
     await main({
       argv,
       stderr: { write: (s) => { text += s; } },
       exit: (code) => { exited = code; },
       preflightAuth: async () => { throw new Error('preflight should not run'); },
-      makeDownloadSdk: async () => { madeSdk = true; },
+      transport: { request: transport.request, getToken: () => 'token', sleep: async () => {} },
     });
     assert.strictEqual(exited, 1);
     assert.match(text, pattern);
-    assert.strictEqual(madeSdk, false);
   }
 });
 
-test('auth failure reports through emitResult before creating the download SDK', async () => {
-  const outDir = tmp('download-auth-');
+test('auth failure reports through emitResult before anything is sent', async () => {
   const emitResults = [];
-  let madeSdk = false;
+  const transport = nothingSent();
   await main({
-    argv: ['--env', ENV, '--app', APP_UNIQUE, '--out', outDir],
+    argv: ['--env', ENV, '--app', SITEMAP_APP, '--out', tmp('download-auth-')],
     stderr: { write: () => {} },
     emitResult: (ok, payload) => emitResults.push({ ok, payload }),
     preflightAuth: async () => ({ ok: false, error: 'not authorized' }),
-    makeDownloadSdk: async () => { madeSdk = true; },
+    transport: { request: transport.request, getToken: () => 'token', sleep: async () => {} },
   });
   assert.deepStrictEqual(emitResults, [{ ok: false, payload: { ok: false, error: 'not authorized' } }]);
-  assert.strictEqual(madeSdk, false);
 });
 
-test('CLI keeps existing messages for inconclusive auth, display-name resolution, lossy download, validation, and defaulted directEntry', async () => {
-  async function runCase({ appArg = APP_UNIQUE, auth = { ok: true }, runDownloadImpl, validateAppSpec, allowLossy = false }) {
+// The steps after the read over a read result a test chooses — a subarea dropped with no per-dashboard reason, a spec that fails validation,
+// pages whose directEntry was defaulted, an empty list of nav ids left — are engine/tests/app-read-op.test.js ("the steps after the read").
+test('CLI keeps its messages for inconclusive auth, display-name resolution, and a lossy download refused or allowed', async () => {
+  async function runCase(options) {
     const outDir = tmp('download-main-branches-');
     const emitResults = [];
     let text = '';
-    const sdk = {
-      queryRecords: async (logical, opts = {}) => {
-        assert.strictEqual(logical, 'appmodule');
-        const filter = opts.filter || '';
-        if (/uniquename eq/.test(filter)) return appArg === APP_UNIQUE ? [{ appmoduleid: APP_ID }] : [];
-        if (/name eq/.test(filter)) return [{ appmoduleid: APP_ID, uniquename: APP_UNIQUE, name: appArg }];
-        if (/appmoduleid eq/.test(filter)) return [{ uniquename: APP_UNIQUE }];
-        return [];
-      },
-    };
-    await main({
-      argv: ['--env', ENV, '--app', appArg, '--out', outDir, ...(allowLossy ? ['--allow-lossy-download'] : [])],
-      stderr: { write: (s) => { text += s; } },
-      emitResult: (ok, payload) => emitResults.push({ ok, payload }),
-      preflightAuth: async () => auth,
-      makeDownloadSdk: async () => ({ sdk, cleanup: () => {} }),
-      makeGenpageSdk: () => ({}),
-      runDownload: runDownloadImpl,
-      validateAppSpec: validateAppSpec || (() => ({ ok: true, warnings: [] })),
-    });
+    await main(engineDeps({ outDir, emitResults, stderr: { write: (s) => { text += s; } }, ...options }));
     return { emitResults, text, outDir };
   }
 
-  const lossyResult = {
-    ok: true,
-    spec: minimalSpec(),
-    pages: [],
-    entities: [],
-    webResources: [],
-    droppedSubareas: 1,
-    droppedSubareaDetails: [{ type: 'DashBoard', id: 'dash-1', title: 'Operations' }],
-    dashboardReconstructionError: 'dashboard read failed',
-    dashboardWarnings: ['dashboard Operations could not be read'],
-  };
-
-  const inconclusiveDisplay = await runCase({
-    appArg: 'Workspace Probe',
-    auth: { ok: false, inconclusive: true, error: 'auth probe timed out' },
-    runDownloadImpl: async () => ({ ...lossyResult, droppedSubareas: 0, dashboardReconstructionError: undefined, dashboardWarnings: [] }),
-  });
+  const inconclusiveDisplay = await runCase({ app: 'Case Management', answer: BY_DISPLAY_NAME, auth: { ok: false, inconclusive: true, error: 'auth probe timed out' } });
   assert.match(inconclusiveDisplay.text, /auth probe timed out/);
-  assert.match(inconclusiveDisplay.text, /resolved display name 'Workspace Probe' to app unique name 'new_workspaceprobe'/);
+  assert.match(inconclusiveDisplay.text, /resolved display name 'Case Management' to app unique name 'contoso_casemanagement'/);
   assert.strictEqual(inconclusiveDisplay.emitResults[0].ok, true);
 
-  const lossyBlocked = await runCase({ runDownloadImpl: async () => lossyResult });
+  const lossyBlocked = await runCase({ answer: DASHBOARD_GONE });
   assert.match(lossyBlocked.text, /Pass --allow-lossy-download/);
-  assert.match(lossyBlocked.text, / Cause: dashboard Operations could not be read\./, 'a per-dashboard reason is named');
+  assert.match(lossyBlocked.text, new RegExp(`ERROR: 1 sitemap subarea\\(s\\) could not be round-tripped: DashBoard:${DASH} \\(Overview\\)\\. Cause: dashboard 'Overview' \\(${DASH}\\) could not be read: HTTP 404`), 'a per-dashboard reason is named');
   assert.strictEqual(lossyBlocked.emitResults[0].ok, false);
-  assert.deepStrictEqual(lossyBlocked.emitResults[0].payload.dashboardWarnings, ['dashboard Operations could not be read']);
+  assert.deepStrictEqual(lossyBlocked.emitResults[0].payload.droppedSubareaDetails, [{ type: 'DashBoard', id: DASH, title: 'Overview' }]);
+  assert.strictEqual(lossyBlocked.emitResults[0].payload.dashboardWarnings.length, 1);
+  assert.match(lossyBlocked.emitResults[0].payload.dashboardWarnings[0], /^dashboard 'Overview' .* could not be read: HTTP 404/);
+  assert.strictEqual(fs.existsSync(path.join(lossyBlocked.outDir, 'app-spec.json')), false, 'a refused download writes no spec');
 
-  // A subarea dropped with no per-dashboard reason: the message says what dropped and nothing it does
-  // not know, and the payload carries no empty reason list.
-  const lossyNoCause = await runCase({ runDownloadImpl: async () => ({ ...lossyResult, dashboardReconstructionError: undefined, dashboardWarnings: [] }) });
-  assert.match(lossyNoCause.text, /ERROR: 1 sitemap subarea\(s\) could not be round-tripped: DashBoard:dash-1 \(Operations\)\. A rebuild from this spec will DROP them from the app nav\./);
-  assert.doesNotMatch(lossyNoCause.text, /Cause:/);
-  assert.strictEqual(lossyNoCause.emitResults[0].ok, false);
-  assert.strictEqual('dashboardWarnings' in lossyNoCause.emitResults[0].payload, false);
-
-  const lossyAllowed = await runCase({ allowLossy: true, runDownloadImpl: async () => lossyResult });
+  const lossyAllowed = await runCase({ answer: DASHBOARD_GONE, argv: ['--allow-lossy-download'] });
   assert.match(lossyAllowed.text, /WARNING: 1 sitemap subarea/);
   assert.strictEqual(lossyAllowed.emitResults[0].ok, true);
-
-  const validationFailed = await runCase({
-    runDownloadImpl: async () => ({ ...lossyResult, droppedSubareas: 0, dashboardReconstructionError: undefined, dashboardWarnings: [] }),
-    validateAppSpec: () => ({ ok: false, errors: ['bad spec'] }),
-  });
-  assert.deepStrictEqual(validationFailed.emitResults[0].payload, { ok: false, error: 'downloaded App Spec failed validation', errors: ['bad spec'] });
-
-  const defaulted = await runCase({
-    runDownloadImpl: async () => ({
-      ...lossyResult,
-      spec: { ...minimalSpec(), directEntryDefaulted: ['overview'] },
-      pages: [{ pageId: 'p1' }],
-      entities: [{ schemaName: 'new_ticket' }],
-      webResources: [{ name: 'new_icon' }],
-      droppedSubareas: 0,
-      dashboardReconstructionError: undefined,
-      dashboardWarnings: [],
-      notRoundTripped: { views: ['Active Tickets'] },
-      solutionCandidates: { recovered: true },
-    }),
-    validateAppSpec: () => ({ ok: true, warnings: ['review warning'] }),
-  });
-  assert.match(defaulted.text, /WARNING: review warning/);
-  assert.match(defaulted.text, /defaulted to/);
-  assert.strictEqual(defaulted.emitResults[0].payload.pages, 1);
-  assert.deepStrictEqual(defaulted.emitResults[0].payload.directEntryDefaulted, ['overview']);
-  assert.deepStrictEqual(defaulted.emitResults[0].payload.notRoundTripped, { views: ['Active Tickets'] });
-  assert.deepStrictEqual(defaulted.emitResults[0].payload.solutionCandidates, { recovered: true });
-});
-
-// The result names the page ids a download left in the page source only when it left some, like every other optional field of the result: an empty list is no
-// finding, so it adds no field. `runDownload` leaves the field out when there is nothing to report, but another producer, or a test double, may hand back an
-// empty list as easily as none — and a check on whether the list is THERE reports an empty one as a finding.
-test('the download result carries navIdsLeft only when ids are left: none, or an empty list, adds no field', async () => {
-  const left = [{ page: 'Overview', key: 'detail', id: APP_ID, line: 3, column: 5, why: 'quote' }];
-  for (const [what, extra, expected] of [
-    ['no list', {}, null],
-    ['an empty list', { navIdsLeft: [] }, null],
-    ['one id', { navIdsLeft: left }, left],
-  ]) {
-    const emitResults = [];
-    await main(fakeMainDeps({
-      outDir: tmp('download-navids-left-'),
-      emitResults,
-      runDownloadImpl: async () => ({ ok: true, spec: minimalSpec(), pages: [], entities: [], webResources: [], droppedSubareas: 0, droppedSubareaDetails: [], dashboardWarnings: [], ...extra }),
-    }));
-    assert.strictEqual(emitResults.length, 1, what);
-    assert.strictEqual(emitResults[0].ok, true, what);
-    assert.strictEqual('navIdsLeft' in emitResults[0].payload, expected !== null, `${what}: the field is there only when ids are left`);
-    if (expected) assert.deepStrictEqual(emitResults[0].payload.navIdsLeft, expected, what);
-  }
+  assert.strictEqual(lossyAllowed.emitResults[0].payload.droppedSubareas, 1);
 });
 
 test('baseline write remains best-effort when the folder workspace path cannot be a directory', async () => {
   const outDir = tmp('download-baseline-fails-');
   fs.writeFileSync(path.join(outDir, '.maker-workspace'), 'not a directory');
   const emitResults = [];
-  await main(fakeMainDeps({ outDir, emitResults }));
+  await main(engineDeps({ outDir, emitResults }));
   assert.strictEqual(emitResults[0].ok, true);
   assert.strictEqual(fs.readFileSync(path.join(outDir, '.maker-workspace'), 'utf8'), 'not a directory');
 });
@@ -407,36 +258,23 @@ test('removes the temp workspace when SDK construction or initWorkspace throws',
   }
 });
 
-test('writes the deployed baseline to the folder workspace with the same content as the previous path', async () => {
+test('writes the deployed baseline to the folder workspace with the content writeBaseline gives the spec the download wrote', async () => {
   const outDir = tmp('download-baseline-');
   const emitResults = [];
-  const spec = minimalSpec();
-  await main(fakeMainDeps({
-    outDir,
-    emitResults,
-    runDownloadImpl: async () => ({
-      ok: true,
-      spec,
-      pages: [],
-      entities: [],
-      webResources: [],
-      droppedSubareas: 0,
-      droppedSubareaDetails: [],
-      dashboardWarnings: [],
-    }),
-  }));
+  await main(engineDeps({ outDir, emitResults }));
+  assert.deepStrictEqual(emitResults.map((r) => r.ok), [true]);
 
   const actual = fs.readFileSync(path.join(outDir, '.maker-workspace', 'last-applied.json'), 'utf8');
+  const spec = JSON.parse(fs.readFileSync(path.join(outDir, 'app-spec.json'), 'utf8'));
   const controlWorkspace = tmp('download-baseline-control-');
   writeBaseline(controlWorkspace, spec, {
     appDir: outDir,
     environment: ENV,
-    appUniqueName: APP_UNIQUE,
+    appUniqueName: SITEMAP_APP,
     fromSpec: true,
   });
   const expected = fs.readFileSync(path.join(controlWorkspace, 'last-applied.json'), 'utf8');
   assert.strictEqual(actual, expected);
-  assert.deepStrictEqual(emitResults.map((r) => r.ok), [true]);
 });
 
 test('leaves the folder workspace untouched except for last-applied.json when it already exists', async () => {
@@ -446,66 +284,23 @@ test('leaves the folder workspace untouched except for last-applied.json when it
   fs.writeFileSync(path.join(workspace, 'keep.txt'), 'keep');
   const before = listRelativeFiles(workspace);
 
-  await main(fakeMainDeps({ outDir, emitResults: [] }));
+  const emitResults = [];
+  await main(engineDeps({ outDir, emitResults }));
 
+  assert.strictEqual(emitResults[0].ok, true);
   assert.deepStrictEqual(listRelativeFiles(workspace), [...before, 'last-applied.json'].sort());
   assert.ok(!fs.existsSync(path.join(workspace, 'manifest.json')), 'download must not create an SDK manifest in the folder workspace');
   assert.ok(!fs.existsSync(path.join(workspace, '.metadata')), 'download must not create SDK metadata in the folder workspace');
 });
 
-test('creates only last-applied.json in the folder workspace when no folder workspace existed', async () => {
+test('creates only last-applied.json in the folder workspace when none existed, and makes no SDK workspace anywhere else', async () => {
   const outDir = tmp('download-no-workspace-');
-  await main(fakeMainDeps({ outDir, emitResults: [] }));
-  assert.deepStrictEqual(listRelativeFiles(path.join(outDir, '.maker-workspace')), ['last-applied.json']);
-});
-
-test('main wires the real download SDK factory to a throwaway workspace and still writes only the baseline to the folder workspace', async () => {
-  const outDir = tmp('download-main-real-factory-');
+  const before = workspacesNow();
   const emitResults = [];
-  const constructed = [];
-  await main({
-    argv: ['--env', ENV, '--app', APP_UNIQUE, '--out', outDir],
-    stderr: { write: () => {} },
-    emitResult: (ok, payload) => emitResults.push({ ok, payload }),
-    preflightAuth: async () => ({ ok: true }),
-    createHttpClient: () => ({ get: async () => ({ status: 200, headers: {}, body: { value: [{ languagecode: 1033 }] } }) }),
-    createNodeWorkspaceStorage: (workspaceDir) => {
-      constructed.push(workspaceDir);
-      return { workspaceDir };
-    },
-    createMakerSdk: ({ workspaceStorage }) => ({
-      initWorkspace: async () => {
-        fs.mkdirSync(workspaceStorage.workspaceDir, { recursive: true });
-        fs.writeFileSync(path.join(workspaceStorage.workspaceDir, 'manifest.json'), '{}');
-      },
-      queryRecords: async (logical, opts = {}) => {
-        assert.strictEqual(logical, 'appmodule');
-        const filter = opts.filter || '';
-        if (/uniquename eq/.test(filter)) return [{ appmoduleid: APP_ID }];
-        if (/appmoduleid eq/.test(filter)) return [{ uniquename: APP_UNIQUE }];
-        return [];
-      },
-    }),
-    makeGenpageSdk: () => ({}),
-    runDownload: async () => ({
-      ok: true,
-      spec: minimalSpec(),
-      pages: [],
-      entities: [],
-      webResources: [],
-      droppedSubareas: 0,
-      droppedSubareaDetails: [],
-      dashboardWarnings: [],
-    }),
-    validateAppSpec: () => ({ ok: true, warnings: [] }),
-  });
-
+  await main(engineDeps({ outDir, emitResults }));
   assert.strictEqual(emitResults[0].ok, true);
-  assert.strictEqual(constructed.length, 1);
-  assert.notStrictEqual(constructed[0], path.join(outDir, '.maker-workspace'));
-  assert.ok(!constructed[0].startsWith(outDir), `download factory used output folder: ${constructed[0]}`);
-  assert.ok(!fs.existsSync(constructed[0]), 'main cleans the real factory temp workspace');
   assert.deepStrictEqual(listRelativeFiles(path.join(outDir, '.maker-workspace')), ['last-applied.json']);
+  assert.deepStrictEqual(workspacesNow(), before, 'no SDK workspace in the temp folder either');
 });
 
 function realBundleHttp(state) {

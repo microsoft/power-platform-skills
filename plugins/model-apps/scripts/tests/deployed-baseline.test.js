@@ -1,12 +1,14 @@
 'use strict';
-// lib/deployed-baseline.js: the last-applied/downloaded spec is a sitemap baseline ONLY for the app and
+// host/deployed-baseline.js: the last-applied/downloaded spec is a sitemap baseline ONLY for the app and
 // environment it describes (AB#6726727).
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { baselinePath, confinedReader, deployedIdsFor, writeBaseline, readBaseline } = require('../lib/deployed-baseline.js');
+const { baselinePath, confinedReader, deployedIdsFor, writeBaseline, readBaseline, baselineForBuild } = require('../host/deployed-baseline.js');
+const { chromeByTargetKey } = require('../../engine/features/app/sitemap-merge.js');
+const { recordedContentSha } = require('../host/content-hash.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const spec = () => ({ solution: { uniqueName: 'S', publisherPrefix: 'new' }, app: { name: 'A', uniqueName: 'new_a' }, pages: [{ key: 'home', name: 'Home', source: { kind: 'tsx', codeFile: 'pages/home.tsx' } }] });
@@ -143,27 +145,32 @@ test('the baseline is written with its deployed ids and read back as schemaVersi
 // here against one that does.
 test('a baseline the migrator cannot read is no baseline, not a crash', () => {
   const dir = tmp();
-  const modPath = require.resolve('../lib/deployed-baseline.js');
-  const specPath = require.resolve('../lib/app-spec.js');
-  const saved = { mod: require.cache[modPath], spec: require.cache[specPath] };
+  const modPath = require.resolve('../host/deployed-baseline.js');
+  // The pure logic takes its migrator from the engine's own app-spec contract (host/app-spec.js re-exports that one), so that is the module stubbed.
+  const specPath = require.resolve('../../engine/contract/app-spec.js');
+  // The module's logic is state/deployed-baseline.js (the lib file binds it to Node's ports), so that is the module reloaded too.
+  const purePath = require.resolve('../../engine/state/deployed-baseline.js');
+  const saved = { mod: require.cache[modPath], pure: require.cache[purePath], spec: require.cache[specPath] };
   try {
     const ws = path.join(dir, '.maker-workspace');
     writeBaseline(ws, { ...spec(), pages: [] }, { appDir: dir, environment: ENV, appUniqueName: 'new_a' });
     assert.ok(readBaseline(ws, { environment: ENV, appUniqueName: 'new_a' }), 'readable with the real migrator');
     delete require.cache[modPath];
+    delete require.cache[purePath];
     require.cache[specPath] = { ...saved.spec, exports: { ...saved.spec.exports, migrateAppSpec: () => { throw new Error('unreadable'); } } };
-    const fresh = require('../lib/deployed-baseline.js');
+    const fresh = require('../host/deployed-baseline.js');
     assert.strictEqual(fresh.readBaseline(ws, { environment: ENV, appUniqueName: 'new_a' }), null);
   } finally {
     require.cache[specPath] = saved.spec;
     if (saved.mod) require.cache[modPath] = saved.mod; else delete require.cache[modPath];
+    if (saved.pure) require.cache[purePath] = saved.pure; else delete require.cache[purePath];
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
 
 // A page's `__contentSha` is the source an apply SENT, and the build's Griffel check judges the next source against it (sdk-build.js griffelStanding). So it must describe what the apply
 // looked at — not the file as it is when the baseline is written, which a maker can have saved over while the build ran (the baseline is written when the build ends).
-const { sha256 } = require('../lib/hash.js');
+const { sha256 } = require('../../engine/support/hash.js');
 const twoPages = () => ({ ...spec(), pages: [
   { key: 'home', name: 'Home', source: { kind: 'tsx', codeFile: 'pages/home.tsx' } },
   { key: 'about', name: 'About', source: { kind: 'tsx', codeFile: 'pages/about.tsx' } },
@@ -223,6 +230,41 @@ test('a page the apply did not send keeps the record it had, and without one is 
     const damaged = { ...earlier, pages: earlier.pages.map((p) => (p.key === 'about' ? { ...p, __contentSha: 42 } : p)) };
     writeBaseline(ws, twoPages(), { ...identity, created: { pageSourceShas: { home: sentHome } }, previous: damaged });
     assert.strictEqual(shaOf(readBaseline(ws, { environment: ENV, appUniqueName: 'new_a' }), 'about'), sha256('export default () => "about v2, saved but never sent";'));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the build holds only what it reads of a baseline: each reader answers as it does from the whole one, and the next baseline is the same file', () => {
+  const dir = tmp();
+  try {
+    const ws = path.join(dir, '.maker-workspace');
+    fs.mkdirSync(path.join(dir, 'pages'));
+    fs.writeFileSync(path.join(dir, 'pages', 'home.tsx'), 'export default () => null;');
+    const deployed = {
+      ...spec(),
+      appShell: { areas: [{ title: 'Main', groups: [{ title: 'Work', subAreas: [{ page: 'home', title: 'Home', icon: 'home.svg' }, { entity: 'new_project', title: 'Projects' }] }] }] },
+      sampleData: { new_project: Array.from({ length: 50 }, (_, i) => ({ new_name: `P${i}` })) },
+      webResources: [{ name: 'new_script.js', type: 'js', content: '/* long */' }],
+    };
+    writeBaseline(ws, deployed, { appDir: dir, environment: ENV, appUniqueName: 'new_a', created: { pages: { home: 'p-1' } } });
+    const whole = readBaseline(ws, { environment: ENV, appUniqueName: 'new_a' });
+    assert.ok(whole && whole.sampleData && whole.webResources, 'the snapshot itself still records the whole spec');
+    const held = baselineForBuild(whole);
+    assert.deepStrictEqual(Object.keys(held).sort(), ['__deployedIds', 'appShell', 'pages']);
+    assert.strictEqual(held.pages, whole.pages, 'the same objects, not copies');
+    assert.deepStrictEqual([...chromeByTargetKey(held, {})], [...chromeByTargetKey(whole, {})]);
+    assert.ok(chromeByTargetKey(held, {}).size > 0, 'the chrome is found through the recorded page id');
+    assert.strictEqual(recordedContentSha(held, 'home'), recordedContentSha(whole, 'home'));
+    assert.match(recordedContentSha(held, 'home'), /^[0-9a-f]{64}$/);
+    assert.deepStrictEqual(deployedIdsFor(deployed, { previous: held }), deployedIdsFor(deployed, { previous: whole }));
+    // The baseline an apply writes takes from the previous one only its ids and page hashes, so it is the same bytes either way.
+    const next = (previous) => {
+      writeBaseline(ws, deployed, { appDir: dir, environment: ENV, appUniqueName: 'new_a', created: { pageSourceShas: {} }, previous });
+      return fs.readFileSync(baselinePath(ws), 'utf8');
+    };
+    assert.strictEqual(next(held), next(whole));
+    assert.strictEqual(baselineForBuild(null), null, 'no baseline stays none');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

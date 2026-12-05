@@ -2,7 +2,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
-const { validateProvisionInput } = require(path.join(__dirname, '..', 'lib', 'provision-input.js'));
+const { validateProvisionInput } = require(path.join(__dirname, '..', '..', 'engine', 'features', 'tables', 'provision-input.js'));
 const { provisionEntities } = require(path.join(__dirname, '..', 'provision-entities.js'));
 
 test('accepts a minimal valid input', () => {
@@ -164,7 +164,7 @@ test('#537: provision input still accepts every App Spec table key', () => {
 test('#537 review: provision-input reports the SAME invalid-LCID message as the App Spec validator', () => {
   // The entity-key rule is already shared between these two entry points; the top-level LCID message
   // was not, so the same bad value produced a helpful error on one path and a terse one on the other.
-  const { validateProvisionInput } = require('../lib/provision-input.js');
+  const { validateProvisionInput } = require('../../engine/features/tables/provision-input.js');
   const r = validateProvisionInput({
     solution: { uniqueName: 'S', displayName: 'S', publisherPrefix: 'new' },
     entities: [{ schemaName: 'new_t', displayName: 'T', pluralName: 'Ts', primaryAttribute: { schemaName: 'new_n', displayName: 'N' }, columns: [] }],

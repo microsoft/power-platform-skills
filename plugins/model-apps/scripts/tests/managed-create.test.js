@@ -4,7 +4,7 @@
 // readable id are never success.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { runManagedCreate } = require('../lib/managed-create.js');
+const { runManagedCreate } = require('../../engine/managed/create.js');
 const { stableCreates, stableId } = require('./helpers/stable-creates.js');
 
 const request = { kind: 'dashboard', key: 'sales', identity: { name: 'Sales' }, childKeys: ['tile:a'] };

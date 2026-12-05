@@ -29,10 +29,10 @@ const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
 
-const { validateAppSpec, INTEGER_FORMATS } = require('../lib/app-spec.js');
-const { makeRunner, provisionDataModel } = require('../lib/entity-provision.js');
+const { validateAppSpec, INTEGER_FORMATS } = require('../host/app-spec.js');
+const { makeRunner, provisionDataModel } = require('../host/entity-provision.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 
 function specWith(columns) {
   return {
@@ -365,9 +365,11 @@ function realSdk({ get } = {}) {
     if (verb === 'post') return { status: 204, headers: {}, body: { MetadataId: '11111111-1111-1111-1111-111111111111' } };
     return { status: 204, headers: {}, body: {} };
   };
+  // The SDK writes no label in a language nobody named; the build hands it the language it resolved (makeSdk), so this stands in for that SDK.
   const sdk = require(BUNDLE).createMakerSdk({
     workspaceStorage: require(BUNDLE).createNodeWorkspaceStorage(dir),
     instanceUrl: 'https://contoso.crm.dynamics.com',
+    languageCode: 1033,
     httpClient: {
       get: get || (async (url) => { requests.push({ verb: 'get', url }); return { status: 200, headers: {}, body: { value: [] } }; }),
       post: rec('post'),

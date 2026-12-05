@@ -1,15 +1,15 @@
 'use strict';
-// lib/retry-policy.js: the build's retry decision, from the STRUCTURE of what failed — an explicit "never", an HTTP status the service answered, a timeout or a
+// host/retry-policy.js: the build's retry decision, from the STRUCTURE of what failed — an explicit "never", an HTTP status the service answered, a timeout or a
 // reset of the transport, the SDK's own typed errors — and, only as a fallback, the service's own words. Never what the maker called anything.
 // The halts themselves are held in halt-retry-policy.test.js; this file holds the rule.
 const test = require('node:test');
 const assert = require('node:assert');
 const {
   RETRY, TRANSIENT_STATUSES, TRANSIENT_SERVICE_CODES, isTransientStatus, refusal, serviceFailure, retryFrom, retryPolicyFor, judgeFailure, throttleAskOf,
-} = require('../lib/retry-policy.js');
-const { BuildHalt } = require('../lib/entity-provision.js');
+} = require('../host/retry-policy.js');
+const { BuildHalt } = require('../host/entity-provision.js');
 const { isTransientHalt } = require('../build-model-app.js');
-const { SdkError, ConnectionError } = require('../lib/maker-sdk.js');
+const { SdkError, ConnectionError } = require('../host/maker-sdk.js');
 
 const LABEL = 'SQL Timeout 503 try again later';
 const URL_WITH_LABEL = `https://contoso.crm.dynamics.com/api/data/v9.2/roles?$filter=name eq '${LABEL}'`;
@@ -61,7 +61,7 @@ test('judgeFailure: an explicit never wins over everything the failure carries, 
 // 429, a reset — as the cause, and says the write MAY have committed and is never sent again. A whole build run again would send it again, so
 // these are never run again, whatever the cause says; any other typed error beside a 503 still is (the control).
 test('judgeFailure: an SDK write whose outcome is unknown is never run again, even when the answer it lost was a 503 or a reset', () => {
-  const bundle = require('../vendor/cds-maker-sdk.cjs');
+  const bundle = require('../host/sdk-bundle.js');
   const lost = (status) => new ConnectionError('https://contoso.crm.dynamics.com/api/data/v9.2/contoso_tasks(contoso_key=\'A-1\')', status, status ? 'Service Unavailable' : 'Request failed: read ECONNRESET');
   for (const status of [503, 429, 0]) {
     const upsert = new bundle.UpsertOutcomeUnknownError('contoso_task', { contoso_key: 'A-1' }, status, undefined, 'The upsert of contoso_task may have been written; it was not sent again.', lost(status));
@@ -116,7 +116,7 @@ test('judgeFailure: a timeout or a reset of the transport is transient; a transp
   assert.strictEqual(isTransientHalt(connectionError(500, 'the request timed out')), false);
 });
 
-// The HTTP client puts Node's own `code` on the error it throws for a request that failed (lib/sdk-http-client.js), and the SDK keeps that error as the cause of its ConnectionError of status 0 (DataverseClient.send). A certificate that
+// The HTTP client puts Node's own `code` on the error it throws for a request that failed (host/sdk-http-client.js), and the SDK keeps that error as the cause of its ConnectionError of status 0 (DataverseClient.send). A certificate that
 // does not verify quotes the host and the certificate's names — a name can spell anything, a transport code included — so the words beside a code are not read: the code decides, and the words only when the error carries none.
 test('judgeFailure: a failure of the transport is decided by Node\'s own code when the error the transport raised carries one — and by its words, a certificate\'s own phrases first, when it carries none', () => {
   const SAN = "Hostname/IP does not match certificate's altnames: Host: contoso.crm.dynamics.com. is not in the cert's altnames: DNS:ECONNRESET.example.com";
@@ -465,7 +465,7 @@ test('judgeFailure: a SQL deadlock victim — the generic SQL error code and the
   assert.strictEqual(isTransientHalt(new Error(quoting(2627))), false, 'the words of an error with no status: a unique key that quotes the deadlock\'s number is not one');
 });
 
-// The build's engine reads some answers with requests of its own (lib/entity-provision.js: a column's length, which table answers to a name, the update of a column by its ids) and words the
+// The build's engine reads some answers with requests of its own (host/entity-provision.js: a column's length, which table answers to a name, the update of a column by its ids) and words the
 // failure itself (statusError, made by serviceFailure). The OData `error` of such an answer rides on that failure (`answered`), and the rule reads it as it reads the body the SDK's
 // ConnectionError keeps: its `code`, and — for a deadlock's signature — its own `message`; never the plugin's sentence around it, which quotes what the maker named, and never a code that is
 // merely MENTIONED. Raw, and as statusError words it:
@@ -561,8 +561,8 @@ test('throttleAskOf: what a throttled failure asks of the next send — the long
 // when the answer is a 429, its code is one the platform gives the lock, the request was a publish, and that publish is one whose target the next run proves by id first
 // (a web resource written and not confirmed) — not a generative page saved and not published, whose next run does not compare the compiled runtime it publishes.
 test('a publish the lock refused: the client records the Retry-After the answer gave, invisibly, and the rule finds the refusal only for a 429 with a lock code to a publish the next run proves by id', async () => {
-  const { createAzHttpClient, HTTP_RETRY_AFTER } = require('../lib/sdk-http-client.js');
-  const { publishLockRefusalOf } = require('../lib/retry-policy.js');
+  const { createAzHttpClient, HTTP_RETRY_AFTER } = require('../host/sdk-http-client.js');
+  const { publishLockRefusalOf } = require('../host/retry-policy.js');
   const LOCKED = { error: { code: '0x80071151', message: 'Cannot start the requested operation [Publish] because there is another [Import] running at this moment.' } };
   const answers = [];
   const at = 1800000000000;
@@ -583,7 +583,7 @@ test('a publish the lock refused: the client records the Retry-After the answer 
   assert.strictEqual((await http.get('https://contoso.crm.dynamics.com/api/data/v9.2/accounts')).body[HTTP_RETRY_AFTER], undefined, 'a success is the caller\'s data, untouched');
 
   const sdkError = (statusCode, url, body) => Object.assign(new Error(`HTTP ${statusCode} from ${url}: x`), { code: 'CONNECTION_ERROR', statusCode, url, cause: body });
-  // The publish whose target the next run proves by id first, as the build raises it (lib/sdk-build.js): a web resource written and not confirmed.
+  // The publish whose target the next run proves by id first, as the build raises it (host/sdk-build.js): a web resource written and not confirmed.
   const WR_ID = '2b857bb3-fc46-4be3-987a-0d002c6ea843';
   const unconfirmed = (cause, id = WR_ID) => Object.assign(new Error('unconfirmed'), { code: 'WEB_RESOURCE_UNVERIFIED', ...(id ? { id } : {}), cause });
   const halt = (cause) => new BuildHalt('web-resources failed', { phase: 'web-resources', code: 'WEB_RESOURCE_UNVERIFIED', recoverable: true, cause: unconfirmed(cause) });

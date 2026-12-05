@@ -17,7 +17,9 @@
 //                             fake's own answer, until the returned function is called: a refused read, or an answer that leaves a row out
 //   org.pages                 Map<page id, row>: the generative pages the environment lists (`uxagentprojects`), which the pages phase reads. A page
 //                             backend a test builds with records the page it creates here; the service that holds the page's files is a fake of its own
-//   org.resources             Map<id, row>: the web resources a build creates (the page manifest), read back by name
+//   org.resources             Map<id, row>: the web resources a build creates (the page manifest), read back by name; each row holds its saved and
+//                             published content and token (`version`, `publishedVersion`)
+//   options `contentReadsDisplace`, `emptyContentAsNull`: two measured web-resource behaviours a test may ask for (see the routes below)
 //
 // An app is a draft until a PublishXml names it. The generated app icon and the roles exist already, as in an environment that has built
 // an app before. A plain read of a view, form or chart by id answers the published layer only, as the platform's does: a record that was never published
@@ -39,7 +41,7 @@ const ID_FIELD = { savedqueries: 'savedqueryid', savedqueryvisualizations: 'save
 const entitiesOf = (body) => [...String(body.ParameterXml).matchAll(/<entity>([^<]+)<\/entity>/g)].map((m) => m[1]);
 const namesApp = (body) => /<appmodule>/.test(String(body.ParameterXml));
 
-function createFakeBuildOrg({ entities, solution = { uniqueName: 'ContosoReview' }, heldTables = {}, publishBumpsVersion = true } = {}) {
+function createFakeBuildOrg({ entities, solution = { uniqueName: 'ContosoReview' }, heldTables = {}, publishBumpsVersion = true, contentReadsDisplace = false, emptyContentAsNull = false } = {}) {
   const fake = createFakeDataverse({ entities, solution, publishBumpsVersion, heldTables });
   const calls = [];
   const components = [];
@@ -51,6 +53,11 @@ function createFakeBuildOrg({ entities, solution = { uniqueName: 'ContosoReview'
   const overrides = [];
   const pages = new Map();
   const resources = new Map();
+  let resourceVersion = 5000;
+  const nextResourceVersion = () => { resourceVersion += 1; return resourceVersion; };
+  // `emptyContentAsNull`: answer an emptied web resource's content as the platform does, the property present and null (measured:
+  // after `PATCH { "content": "" }` and its PublishXml, `GET /webresourceset(<id>)?$select=content` answers `{ "content": null }`).
+  const nullable = (content) => (emptyContentAsNull && content === '' ? null : content);
   const headers = (version) => ({ etag: `W/"${version}"` });
   const response = (body, version = 1) => ({ status: 200, headers: headers(version), body });
   const rows = (value) => response({ value });
@@ -83,7 +90,11 @@ function createFakeBuildOrg({ entities, solution = { uniqueName: 'ContosoReview'
       }
       for (const [, id] of String(body.ParameterXml).matchAll(/<webresource>([^<]+)<\/webresource>/g)) {
         const row = resources.get(id.toLowerCase());
-        if (row) row.publishedContent = row.content;
+        if (row) {
+          row.publishedContent = row.content;
+          row.version = nextResourceVersion();
+          row.publishedVersion = row.version;
+        }
       }
       return fake.httpClient.post(url, body, options);
     }
@@ -110,8 +121,13 @@ function createFakeBuildOrg({ entities, solution = { uniqueName: 'ContosoReview'
     // names the row (`<webresources><webresource><id></webresource></webresources>`) copies it to the PUBLISHED layer (`publishedContent`),
     // and every plain read — by name or by id — answers the published content. A row no publish has named is in no plain read, as for the
     // views, forms and charts above (assumed: the plain read of a never-published web resource is not measured; the SDK's create publishes).
+    // Each layer has its own row token (`@odata.etag`, W/"<n>"): a save — a POST, or a PATCH of any column, content or label — moves
+    // the SAVED token, and a PublishXml that names the row copies the saved layer to the published one and gives both the same new
+    // token (measured: after a saved content or displayname edit the plain read and RetrieveUnpublished answer different tokens, after
+    // the resource's own publish the same one). A read without `content` never moves either.
     let m;
-    const publishedRow = ({ publishedContent, ...row }) => ({ ...row, content: publishedContent });
+    const tag = (n) => `W/"${n}"`;
+    const publishedRow = ({ publishedContent, version, publishedVersion, ...row }) => ({ ...row, content: publishedContent });
     if (method === 'POST' && /^\/webresourceset(\?|$)/.test(p)) {
       // A name is unique in an environment: a second create of one is refused, whatever layer the first is in (the SDK says so of its own create; the
       // platform's exact code for it is not measured).
@@ -119,26 +135,53 @@ function createFakeBuildOrg({ entities, solution = { uniqueName: 'ContosoReview'
         return { status: 400, headers: {}, body: { error: { code: '0x80040237', message: `A web resource named ${body.name} already exists.` } } };
       }
       const id = (body.webresourceid || randomUUID()).toLowerCase();
-      resources.set(id, { ...body, webresourceid: id });
+      resources.set(id, { ...body, webresourceid: id, version: nextResourceVersion() });
       return { status: 204, headers: { 'odata-entityid': `${ORIGIN}/api/data/v9.0/webresourceset(${id})` }, body: null };
     }
     if (method === 'PATCH' && (m = /^\/webresourceset\(([0-9a-f-]{36})\)/i.exec(p))) {
       // A write by an id no row has any more is refused as the platform refuses it.
       if (!resources.has(m[1].toLowerCase())) return { status: 404, headers: {}, body: { error: { code: '0x80040217', message: `webresource With Id = ${m[1]} Does Not Exist` } } };
-      Object.assign(resources.get(m[1].toLowerCase()), body);
+      Object.assign(resources.get(m[1].toLowerCase()), body, { version: nextResourceVersion() });
       return { status: 204, headers: {}, body: null };
     }
     if (method === 'GET' && (m = /^\/webresourceset\(([0-9a-f-]{36})\)\?\$select=content$/i.exec(p))) {
       const row = resources.get(m[1].toLowerCase());
-      return row && row.publishedContent !== undefined ? response({ webresourceid: row.webresourceid, content: row.publishedContent }) : { status: 404, headers: {}, body: { error: { message: 'Does Not Exist' } } };
+      return row && row.publishedContent !== undefined ? response({ webresourceid: row.webresourceid, content: nullable(row.publishedContent) }) : { status: 404, headers: {}, body: { error: { message: 'Does Not Exist' } } };
     }
     if (method === 'GET' && (m = /^\/webresourceset\(([0-9a-f-]{36})\)\?\$select=name,displayname,webresourcetype,content,description$/i.exec(p))) {
       const row = resources.get(m[1].toLowerCase());
-      return row && row.publishedContent !== undefined ? response(publishedRow(row)) : { status: 404, headers: {}, body: { error: { message: 'Does Not Exist' } } };
+      return row && row.publishedContent !== undefined ? response({ ...publishedRow(row), content: nullable(row.publishedContent) }) : { status: 404, headers: {}, body: { error: { message: 'Does Not Exist' } } };
+    }
+    // One web resource by id with the columns `$select` names, from its published layer (a plain read) or its saved one (RetrieveUnpublished):
+    //   GET /webresourceset(<id>)?$select=webresourceid,name,webresourcetype
+    //   GET /webresourceset(<id>)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=webresourceid,name,webresourcetype
+    //   -> { "@odata.etag": "W/\"5003\"", "webresourceid": "<id>", "name": "…", "webresourcetype": 3 }
+    // A row that is not there — or, for a plain read, has no published layer — is the documented 404 (0x80040217). The unpublished read of
+    // `content` answers the PUBLISHED bytes while a saved edit is pending (measured). `contentReadsDisplace`: a read that selects `content`
+    // of a row holding a saved edit moves its version and replaces the edit with a stale copy, which the next publish makes live (measured
+    // on the platform; off unless a test asks, as the read is not deterministic there).
+    if (method === 'GET' && (m = /^\/webresourceset\(([0-9a-f-]{36})\)(\/Microsoft\.Dynamics\.CRM\.RetrieveUnpublished\(\))?\?\$select=([a-z,]+)$/i.exec(p))) {
+      const row = resources.get(m[1].toLowerCase());
+      const saved = !!m[2];
+      if (!row || (!saved && row.publishedContent === undefined)) return { status: 404, headers: {}, body: { error: { code: '0x80040217', message: `webresource With Id = ${m[1]} Does Not Exist` } } };
+      const columns = m[3].split(',');
+      if (columns.includes('content') && contentReadsDisplace && row.publishedVersion !== undefined && row.version !== row.publishedVersion) {
+        row.content = row.publishedContent;
+        row.version = nextResourceVersion();
+      }
+      const layer = saved ? { ...row, content: row.publishedContent } : publishedRow(row);
+      const token = tag(saved ? row.version : row.publishedVersion);
+      const out = { '@odata.etag': token, webresourceid: row.webresourceid };
+      for (const c of columns) if (c in layer) out[c] = c === 'content' ? nullable(layer.content) : layer[c];
+      return { status: 200, headers: { etag: token }, body: out };
     }
     if (method === 'GET' && /^\/webresources(et)?\?/.test(p)) {
+      // Each row carries only the columns `$select` names, plus its id and `@odata.etag` as the service answers them (a metadata
+      // lookup by name has no `content`); a read with no `$select` carries the whole published row.
       const named = /name eq '([^']+)'/.exec(p);
-      const stored = named ? [...resources.values()].filter((row) => row.name === named[1] && row.publishedContent !== undefined).map(publishedRow) : [];
+      const select = /[?&]\$select=([^&]+)/.exec(p);
+      const project = (row) => (select ? Object.fromEntries(Object.entries(row).filter(([c]) => c === '@odata.etag' || c === 'webresourceid' || select[1].split(',').includes(c))) : row);
+      const stored = named ? [...resources.values()].filter((row) => row.name === named[1] && row.publishedContent !== undefined).map((row) => project({ ...publishedRow(row), '@odata.etag': tag(row.publishedVersion) })) : [];
       return rows(stored.length ? stored : p.includes('_icon') ? [{ webresourceid: ICON_ID }] : []);
     }
     // The environment's generative pages, plain or in the saved layer: every page of the list, whatever the filter asks (a test that needs a narrower answer intercepts).

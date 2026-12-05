@@ -15,6 +15,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
+const { fromHistory } = require('./git-history.js');
 const { makeTempDir } = require('./temp-dirs.js');
 
 const DOWNGRADE_RELEASE = 'cb07d811d384ebec4ef29be589539c08f2db7833'; // model-apps 2.27.0
@@ -22,19 +23,22 @@ const DOWNGRADE_VERSION = '2.27.0';
 const PATHS = ['plugins/model-apps/.plugin/plugin.json', 'plugins/model-apps/scripts/lib', 'plugins/model-apps/scripts/vendor'];
 const IN_CI = Boolean(process.env.GITHUB_ACTIONS);
 
+// Null only where the history (or git, or tar) is not there; any other failure is thrown, so it fails the tests instead of
+// skipping them (helpers/git-history.js).
 function extracted() {
+  const dir = makeTempDir('downgrade-release-');
+  const tar = path.join(dir, 'release.tar');
+  // `git archive` reads its paths from the top of the work tree only when run there.
+  const top = fromHistory(['rev-parse', '--show-toplevel'], { cwd: __dirname, encoding: 'utf8' });
+  if (top === null || fromHistory(['archive', '--format=tar', '-o', tar, DOWNGRADE_RELEASE, ...PATHS], { cwd: top.trim() }) === null) return null;
   try {
-    const dir = makeTempDir('downgrade-release-');
-    const tar = path.join(dir, 'release.tar');
-    // `git archive` reads its paths from the top of the work tree only when run there.
-    const top = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: __dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-    execFileSync('git', ['archive', '--format=tar', '-o', tar, DOWNGRADE_RELEASE, ...PATHS], { cwd: top, stdio: ['ignore', 'ignore', 'ignore'] });
     // Relative names, run in the folder: GNU tar reads a `C:` in a file name as a remote host.
-    execFileSync('tar', ['-xf', 'release.tar'], { cwd: dir, stdio: ['ignore', 'ignore', 'ignore'] });
-    return { scripts: path.join(dir, 'plugins', 'model-apps', 'scripts'), from: `git ${DOWNGRADE_RELEASE}` };
-  } catch {
-    return null;
+    execFileSync('tar', ['-xf', 'release.tar'], { cwd: dir, stdio: ['ignore', 'ignore', 'pipe'] });
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw new Error(`extracting model-apps ${DOWNGRADE_VERSION} from git ${DOWNGRADE_RELEASE} failed: ${String(error.stderr || error.message).trim()}`);
   }
+  return { scripts: path.join(dir, 'plugins', 'model-apps', 'scripts'), from: `git ${DOWNGRADE_RELEASE}` };
 }
 
 let found;

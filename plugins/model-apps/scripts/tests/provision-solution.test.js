@@ -173,6 +173,24 @@ test('runProvisionSolution: default publisher', async () => {
   assert.equal(createCall.opts.version, '1.0.0.0'); // default version
 });
 
+// A caller that passes null for an optional field (as for an absent one) got the defaults from the released script, which read them
+// with `||`: the default publisher, the generated description and version 1.0.0.0. The engine's input refuses null, so the entry
+// passes null as absent.
+test('runProvisionSolution: null optional fields take the defaults, as an absent one does', async () => {
+  const sdk = mockSdk({
+    solution: [{ _publisherid_value: 'default-pub' }],
+    publishers: [{ publisherid: 'default-pub', uniquename: 'defaultpub', customizationprefix: 'new' }],
+  });
+  const result = await runProvisionSolution(
+    { envUrl: 'https://test.crm.dynamics.com', uniqueName: 'NullOptions', friendlyName: 'Null Options', description: null, version: null, publisherUniqueName: null },
+    { sdk },
+  );
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.equal(result.publisherUniqueName, 'defaultpub');
+  const createCall = sdk.calls.find((c) => c.method === 'createSolution');
+  assert.equal(createCall.opts.description, 'Null Options (created by Power Platform model-apps)');
+  assert.equal(createCall.opts.version, '1.0.0.0');
+});
 test('runProvisionSolution: explicit publisher not found', async () => {
   const sdk = mockSdk({
     publishers: [],
@@ -213,6 +231,24 @@ test('runProvisionSolution: invalid uniqueName (starts with digit)', async () =>
 
   // No SDK calls should have been made
   assert.equal(sdk.calls.length, 0);
+});
+
+// The name is judged before the SDK is touched, as it always was: an SDK missing its methods is only found out when a call
+// needs one, so a bad name still answers with the name's error and a partial SDK still reads the publisher before it fails.
+test('runProvisionSolution: the name is judged before the SDK, and a partial SDK fails only at the call it lacks', async () => {
+  const bad = await runProvisionSolution({ envUrl: 'https://test.crm.dynamics.com', uniqueName: '1Bad', friendlyName: 'F' }, { sdk: {} });
+  assert.deepEqual(bad, { ok: false, error: 'uniqueName "1Bad" must start with a letter and contain only letters, digits, and underscores (no spaces or hyphens)' });
+  const reads = [];
+  const partial = {
+    queryRecords: async (table, options) => {
+      reads.push(table);
+      return table === 'publisher' ? [{ publisherid: 'p1', uniquename: 'contoso', customizationprefix: 'con' }] : [];
+    },
+  };
+  const result = await runProvisionSolution({ envUrl: 'https://test.crm.dynamics.com', uniqueName: 'Good', friendlyName: 'Good', publisherUniqueName: 'contoso' }, { sdk: partial });
+  assert.deepEqual(reads, ['publisher']);
+  assert.equal(result.ok, false);
+  assert.match(result.error, /createSolution is not a function/);
 });
 
 test('runProvisionSolution: invalid uniqueName (contains hyphen)', async () => {
@@ -287,7 +323,7 @@ const ENVU = 'https://contoso.crm.dynamics.com';
 
 function solutionHarness({ argv, sdkFactoryThrows = null, initThrows = null, rmThrows = null, createSolution } = {}) {
   const fsCalls = [];
-  const real = require('../lib/dataverse-auth.js');
+  const real = require('../host/dataverse-auth.js');
   const emitted = [];
   const fsStub = {
     mkdtempSync: (p) => { fsCalls.push({ op: 'mkdtemp', p }); return p + 'XXXX'; },
@@ -300,16 +336,20 @@ function solutionHarness({ argv, sdkFactoryThrows = null, initThrows = null, rmT
     argv: argv || [ENVU, 'my_solution', 'My Solution'],
     requires: {
       fs: fsStub,
-      // The throwaway workspace is made by the plugin's one maker of them (lib/temp-workspace.js), which works on the real file system: the harness stands
+      // The throwaway workspace is made by the plugin's one maker of them (host/temp-workspace.js), which works on the real file system: the harness stands
       // in for it with the very call the script made before it existed, so what this test pins — that it is made, and removed on every exit path — is as it was.
-      './lib/temp-workspace.js': { makeTempWorkspace: (prefix) => fsStub.mkdtempSync(path.join(require('node:os').tmpdir(), prefix)) },
-      './lib/dataverse-auth': {
+      // Its removal (sdkWorkspace) is the real one, removing through this stub.
+      './host/temp-workspace.js': {
+        makeTempWorkspace: (prefix) => fsStub.mkdtempSync(path.join(require('node:os').tmpdir(), prefix)),
+        sdkWorkspace: (dirs) => require('../host/temp-workspace.js').sdkWorkspace(dirs, { rmSync: fsStub.rmSync }),
+      },
+      './host/dataverse-auth': {
         parseArgs: real.parseArgs,
         validateFlags: real.validateFlags,
         emitResult: (ok, payload) => { emitted.push({ ok, payload }); },
       },
-      './lib/sdk-http-client': { createAzHttpClient: () => ({}) },
-      './lib/maker-sdk.js': {
+      './host/sdk-http-client': { createAzHttpClient: () => ({}) },
+      './host/maker-sdk.js': {
         // The CLI builds its store explicitly via the /node adapter, so the mocked bundle must
         // expose it. The marker carries the root so assertions can still check WHERE the throwaway
         // workspace was placed.
@@ -395,4 +435,27 @@ test('an omitted --version defaults to 1.0.0.0 and description is generated', as
   await h.cli.main();
   assert.equal(seen.version, '1.0.0.0');
   assert.match(seen.description, /My Solution/);
+});
+
+// The /genpage skill's packaging step runs this script for a solution that may already exist. The script does not look for the solution first: the create is sent, and
+// the service's refusal of a unique name that is taken (an HTTP 400 whose message says the name "is already being used") is the answer. So the skill's step has to say
+// that this answer means "it exists, go on" — and must not tell the agent to create the solution "only if it doesn't already exist", which names a check that the
+// script does not make and the skill gave no command for.
+test('a solution that already exists: the script does not read it first, the create\'s refusal is the answer — and the genpage skill says to go on from it', async () => {
+  const refusal = "HTTP 400: The solution unique name 'ContosoPack' is already being used and cannot be used again.";
+  const sdk = mockSdk({
+    publishers: [{ publisherid: 'pub-1', uniquename: 'contoso', customizationprefix: 'cto' }],
+    createSolutionError: refusal,
+  });
+  const result = await runProvisionSolution({ envUrl: 'https://contoso.crm.dynamics.com', uniqueName: 'ContosoPack', friendlyName: 'Contoso Pack', publisherUniqueName: 'contoso' }, { sdk });
+  assert.deepEqual(result, { ok: false, error: refusal });
+  assert.deepEqual(sdk.calls.map((c) => (c.method === 'queryRecords' ? `query ${c.entity}` : c.method)), ['query publisher', 'createSolution'], 'only the publisher is read: the solution is not looked for');
+
+  const skill = require('node:fs').readFileSync(path.join(__dirname, '..', '..', 'skills', 'genpage', 'SKILL.md'), 'utf8');
+  const start = skill.indexOf('### Phase 6.7: Solution Packaging');
+  assert.ok(start > 0, 'the packaging phase is there');
+  const phase = skill.slice(start, skill.indexOf('\n### ', start + 1)).replace(/\s+/g, ' ');
+  assert.match(phase, /1\. Ensure the solution exists\. The solution the pages joined in Phase 6 exists: skip this step for it\. For any other, create it: `node "\$\{PLUGIN_ROOT\}\/scripts\/provision-solution\.js"/);
+  assert.match(phase, /The script does not look for the solution first: when it already exists, the create exits 1 with an HTTP 400 that says the name `is already being used`\. Nothing was changed — go on to step 2\. Any other failure is a stop\./);
+  assert.doesNotMatch(phase, /only if it doesn't already exist/, 'no check is named that the script does not make');
 });

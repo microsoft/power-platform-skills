@@ -1,6 +1,6 @@
 'use strict';
-// The caller-held page turn id (`turnId`) of the page backend (lib/genpage-sdk.js), through the REAL vendored SDK bundle over the stateful fake of the page tables
-// (helpers/fake-genpage-server.js), with the turn record store on disk (lib/page-turn-store.js). What these pin:
+// The caller-held page turn id (`turnId`) of the page backend (host/genpage-sdk.js), through the REAL vendored SDK bundle over the stateful fake of the page tables
+// (helpers/fake-genpage-server.js), with the turn record store on disk (host/page-turn-store.js). What these pin:
 //   - a turn id is bound to the COMPLETE request — content, whether a stated binding list is merged into the page's entries or replaces them, the messages, publication,
 //     the publish receipt, the compiler and the environment — and any later use of it, from this backend or another, that asks for anything else is refused with nothing
 //     written and nothing published (GENPAGE_TURN_ID_REUSED);
@@ -13,8 +13,8 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { makeGenpageSdk, makeTurnBindingStore, readTurnRecord } = require('../lib/genpage-sdk.js');
-const { sha256 } = require('../lib/hash.js');
+const { makeGenpageSdk, makeTurnBindingStore, readTurnRecord } = require('../host/genpage-sdk.js');
+const { sha256 } = require('../../engine/support/hash.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE, appTransport, APP_EXISTING_PAGE_ID } = require('./helpers/fake-genpage-server.js');
 
@@ -458,6 +458,40 @@ test('a turn id is checked before anything is read — only a GUID (braces and c
     sparse[1] = { logicalName: 'x' };
     await assert.rejects(genpage.update(OTHER, { source: SOURCE, turnId: TURN, connectorBindings: sparse }), (e) => e.code === 'GENPAGE_BINDING_INVALID' && e.outcome === 'nothing');
     assert.deepStrictEqual([server.requests.length, server.writes()], [0, []], 'not one request');
+  });
+});
+
+// ── The compiler a turn binds is the SDK that compiles the page ──
+
+// The identity a turn was bound to when the v1 SDK compiled pages: the retired bundle's sha256 as its provenance recorded it while the plugin
+// still vendored it (SDK commit 0eef55f8c2d0), and the compiler read from its committed provenance.
+function retiredV1Identity() {
+  const vendor = path.join(__dirname, '..', 'vendor');
+  const read = (file) => JSON.parse(fs.readFileSync(path.join(vendor, file), 'utf8'));
+  const ts = read(path.join('typescript', 'PROVENANCE.json'));
+  return { kind: 'bundled', sdkBundleSha256: '3c1a945c4fab39f794a14ca4a6331c045ceda8dcf2eb733ff1de9fe9e5b6da22', typescriptVersion: ts.version, typescriptSha256: ts.minified.sha256 };
+}
+
+test('REAL BUNDLE: a turn binds the v2 SDK that compiles its page — and a record bound under the retired v1 SDK is refused with nothing written and advice to look first, never retried as the same request', async () => {
+  const { normalizeTurnRequest, makeTurnRecord } = require('../host/page-turn-intent.js');
+  await inWorld(async ({ server, genpage, open, turnsDir }) => {
+    const args = { source: SOURCE, prompt: 'change', turnId: TURN };
+    loseTheAnswer(server);
+    await assert.rejects(genpage.update(OTHER, args), (e) => e.outcome === 'unknown');
+    heal(server);
+    const bound = JSON.parse(fs.readFileSync(recordFile(turnsDir), 'utf8'));
+    const underV1 = normalizeTurnRequest({ operation: 'update', environment: INSTANCE, args, compilerIdentity: retiredV1Identity() }).requestSha256;
+    assert.notStrictEqual(bound.requestSha256, underV1, 'the turn is not bound to the retired v1 bundle, which compiles nothing now');
+
+    // The same request as the plugin bound it while the v1 SDK compiled pages: an interrupted turn from before the upgrade.
+    const old = makeTurnRecord({ turnId: TURN, operation: bound.operation, environmentFingerprint: bound.environmentFingerprint, pageId: bound.pageId, requestSha256: underV1, effectiveInputsSha256: bound.effectiveInputsSha256 });
+    const text = `${JSON.stringify(old)}\n`;
+    fs.writeFileSync(recordFile(turnsDir), text);
+    const at = mark(server);
+    await assert.rejects(open().update(OTHER, args), (e) => e.code === 'GENPAGE_TURN_STATE_INCOMPLETE' && e.outcome === 'nothing' && e.turnId === TURN
+      && /retired v1 SDK/.test(e.message) && /inspect the page/.test(e.message) && /Do not use a new ID merely to retry an unresolved create/.test(e.message));
+    assertNothingWritten(server, at);
+    assert.strictEqual(fs.readFileSync(recordFile(turnsDir), 'utf8'), text, 'the record is left exactly as it was');
   });
 });
 

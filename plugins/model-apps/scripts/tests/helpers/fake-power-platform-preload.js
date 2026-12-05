@@ -18,17 +18,21 @@
 //   realDataverseRequest                 dataverse-auth.js's own `dataverseRequest` runs — its token handling, its retries, its handling of an answer — over the fake transport and the
 //                                       Dataverse token, instead of the fake answering a script's connection-references read directly. What it asks is answered by the `failures`
 //                                       rules (a status and a body) — the fake platform itself answers no connection-references collection.
-//   realPrivateFolder                    the settings copy that solution-settings.js gives pac is made by lib/private-folder.js as it is — on Windows through whoami and icacls, half a second a copy.
+//   realPrivateFolder                    the settings copy that solution-settings.js gives pac is made by host/private-folder.js as it is — on Windows through whoami and icacls, half a second a copy.
 //                                       Without it the copy is made the plain way (helpers/plain-private-file.js), which is all a run that is not about the copy needs.
 // FAKE_PLATFORM_LOG names a file the requests, the state and the Azure CLI token reads ({ dataverse, powerApps }: one per call of getAuthToken[Async] /
 // getPowerAppsToken[Async], that is one per `az` process a real run would start) are written to when the process exits. The connection-references read a
 // script makes through `dataverseRequest` is answered without a token read here, so these counts are the reads of the SDK path and its preflight alone.
 //
-// This file must be loaded before the script: scripts destructure what they need from dataverse-auth.js when they load, which is after a preload.
+// The scripts send their Dataverse requests through the Node socket an entry script composes (host/node-transport.js), so that is replaced too: it hands
+// each request to `auth.makeRequest` when the request is made — the fake transport, or whatever a later preload wrapped it in (fake-stray-output-preload.js).
+//
+// This file must be loaded before the script: scripts destructure what they need from dataverse-auth.js and host/node-transport.js when they load, which is
+// after a preload.
 const fs = require('node:fs');
 const path = require('node:path');
 
-const auth = require(path.resolve(__dirname, '..', '..', 'lib', 'dataverse-auth.js'));
+const auth = require(path.resolve(__dirname, '..', '..', 'host', 'dataverse-auth.js'));
 const { createCloud } = require('./fake-power-platform.js');
 
 const config = JSON.parse(fs.readFileSync(process.env.FAKE_PLATFORM, 'utf8'));
@@ -53,13 +57,36 @@ if (config.instantWaits) {
   require('node:timers/promises').setTimeout = async (ms) => { cloud.state.waits.push(ms); };
 }
 auth.makeRequest = cloud.request;
+const nodeSocket = require(path.resolve(__dirname, '..', '..', 'host', 'node-transport.js'));
+nodeSocket.nodeTransport = () => ({ request: (opts) => auth.makeRequest(opts) });
+// The engine's port for an operation the command line runs through the engine (teardown-model-app.js's plan: host/app-teardown-plan.js),
+// over the same fake transport and signed with the fake's Azure CLI token, read as the older client read it: once, and again for a
+// fresh one after a 401 (request-http.js) — the run's own token source would start the real `az` for that fresh token. Its reading
+// stays the Node socket's: every case here is answered with a status, and a status is read alike by either reading.
+const { requestHttp } = require(path.resolve(__dirname, '..', '..', 'host', 'request-http.js'));
+nodeSocket.nodeEngineHttp = () => requestHttp({ request: (opts) => auth.makeRequest(opts), getToken: (origin, options) => auth.getAuthToken(origin, options) });
+// The process socket (host/node-transport.js processSocket), which the build's plan host (host/build-plan-host.js) and its write parts
+// send over through the product's own evidenced port: an in-memory https agent whose server hands each request to the same fake transport,
+// so a dry run reads the fake platform with the product's port, framing and evidence, never the network. A fake's `{ error }` (no answer at
+// all) is the connection reset with no status line, as a dropped connection reaches that port.
+nodeSocket.processSocket = (() => {
+  let socket = null;
+  const answer = async (req) => {
+    const res = await auth.makeRequest({ url: req.url, method: req.method, headers: req.headers, ...(req.body === undefined ? {} : { body: req.body.toString('utf8') }) });
+    return res && res.error !== undefined ? { reset: true } : res;
+  };
+  return () => {
+    if (!socket) socket = require('./in-memory-https.js').inMemoryHttps(answer);
+    return Object.freeze({ agents: Object.freeze({ https: socket.agent }) });
+  };
+})();
 auth.getAuthToken = () => { tokenReads.dataverse += 1; return config.noDataverseToken ? null : cloud.tokens.dataverse; };
 auth.getAuthTokenAsync = async () => auth.getAuthToken();
 auth.getPowerAppsToken = () => { tokenReads.powerApps += 1; return config.noPowerAppsToken ? null : cloud.tokens.powerApps; };
 auth.getPowerAppsTokenAsync = async () => auth.getPowerAppsToken();
 const realDataverseRequest = auth.dataverseRequest;
 auth.dataverseRequest = config.realDataverseRequest
-  ? (envUrl, method, apiPath, body, opts = {}) => realDataverseRequest(envUrl, method, apiPath, body, { request: cloud.request, getToken: () => cloud.tokens.dataverse, ...opts })
+  ? (envUrl, method, apiPath, body, opts = {}) => realDataverseRequest(envUrl, method, apiPath, body, { getToken: () => cloud.tokens.dataverse, ...opts, request: cloud.request })
   : async (envUrl, method, apiPath) => cloud.dataverseCollection(apiPath);
 
 process.on('exit', () => {

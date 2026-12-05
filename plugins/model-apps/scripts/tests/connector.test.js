@@ -5,9 +5,9 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
-const realAuth = require('../lib/dataverse-auth.js');
-const realPac = require('../lib/pac-fallback.js');
-const { connectivity, connectivityRefusal } = require('../lib/sdk-first.js');
+const realAuth = require('../host/dataverse-auth.js');
+const realPac = require('../host/pac-fallback.js');
+const { connectivity, connectivityRefusal } = require('../host/sdk-first.js');
 
 const SCRIPT = path.resolve(__dirname, '..', 'connector.js');
 const { readRequest, pacArgs, answer, describeFailure, connectorShortName } = require(SCRIPT);
@@ -218,7 +218,7 @@ test('each form accepts only the JSON that is its own answer', async () => {
 async function runCli(argv, { sdkFirst, runPac } = {}) {
   const emitted = [];
   const requires = {
-    './lib/dataverse-auth.js': {
+    './host/dataverse-auth.js': {
       ...realAuth,
       emitResult: (ok, payload, options) => {
         emitted.push({ ok, payload, options });
@@ -227,8 +227,8 @@ async function runCli(argv, { sdkFirst, runPac } = {}) {
         throw exit;
       },
     },
-    './lib/sdk-first.js': { connectivity, sdkFirst: sdkFirst || (async () => { throw new Error('unexpected SDK read'); }) },
-    './lib/pac-fallback.js': { ...realPac, runPac: runPac || (() => { throw new Error('unexpected pac run'); }) },
+    './host/sdk-first.js': { connectivity, sdkFirst: sdkFirst || (async () => { throw new Error('unexpected SDK read'); }) },
+    './host/pac-fallback.js': { ...realPac, runPac: runPac || (() => { throw new Error('unexpected pac run'); }) },
   };
   const cli = loadCli(SCRIPT, { requires, argv });
   let exitCode = 0;

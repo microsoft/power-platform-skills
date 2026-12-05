@@ -6,13 +6,13 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
-const ai = require('../lib/artifact-intent.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+const ai = require('../../engine/features/forms/artifact-intent.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
-const { verifySpec } = require('../lib/verify-spec.js');
+const { verifySpec } = require('../host/verify-spec.js');
 const { readerFor } = require('../verify-model-app.js');
 
 const guid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -319,7 +319,7 @@ for (const newField of [false, true]) {
     const afterSection = sectionOf(after, 'fields');
     assert.deepStrictEqual(afterSection.rows.map((r) => r.cells.map((c) => c.control.fieldName)),
       [['new_area', 'new_code'], ['new_name']], 'the serialized row split preserves flat adjacency');
-    const { fitsGrid } = require('../lib/form-occupancy.js');
+    const { fitsGrid } = require('../../engine/contract/form-occupancy.js');
     assert.strictEqual(fitsGrid(afterSection.rows, afterSection.columns), true);
     for (const beforeCell of beforeCells) {
       const actual = cellsOf(afterSection).find((c) => c.control.fieldName === beforeCell.control.fieldName);

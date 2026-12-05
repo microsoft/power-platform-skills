@@ -1,8 +1,8 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { hydrateSpec } = require('../lib/hydrate-spec.js');
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { hydrateSpec } = require('./helpers/node-read.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 
 // A deployed app with an entity subarea (+ icon) and a GenPage subarea, one entity, one genpage
 // (as if authored in Maker), and a solution.

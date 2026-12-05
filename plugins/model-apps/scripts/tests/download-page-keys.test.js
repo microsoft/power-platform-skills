@@ -15,9 +15,12 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { runDownload, assignPageKeys, readPreviousPageKeys, parseDownloadedPages, main } = require('../download-model-app.js');
+const { assignPageKeys, readPreviousPageKeys, parseDownloadedPages, main } = require('../download-model-app.js');
+const { runDownload } = require('./helpers/handed-sdk-download.js');
 const { currentReadSdk } = require('./helpers/app-membership-sdk.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
+const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
+const { createLifecycleHarness, kitchenSinkSpec, appUniqueName } = require('./helpers/lifecycle-harness.js');
 
 const g = (prefix, n) => `${prefix}-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const APP_ID = g('a1b2c3d4', 1);
@@ -99,6 +102,7 @@ function folder(t) {
   return dir;
 }
 
+const clone = (value) => JSON.parse(JSON.stringify(value));
 const keysOf = (res) => Object.fromEntries(res.spec.pages.map((p) => [p.pageId, p.key]));
 const idsOf = (pages) => pages.map((p) => ({ ...p, dataSources: [], codeFile: `pages/${p.pageId}/page.tsx` }));
 
@@ -221,7 +225,7 @@ test('the earlier spec of ANOTHER app is not read, and an unreadable one is said
 
 // A file whose app is not named is not this app's: a page id does not say which app a key belongs to — a page can be in several apps, each with
 // its own page manifest and its own keys — so the id is matched only inside a spec that says the spec is of THIS app. `app.uniqueName` says it;
-// an authored spec derives its identity from its publisher prefix and name (appUniqueName in lib/sdk-build.js) and carries none, and a hand-edited
+// an authored spec derives its identity from its publisher prefix and name (appUniqueName in host/sdk-build.js) and carries none, and a hand-edited
 // one can hold anything. None of these stands for "this app".
 const WITHOUT_IDENTITY = {
   'no app.uniqueName, as in an authored spec': (spec) => { delete spec.app.uniqueName; spec.app.name = 'Other App'; },
@@ -380,11 +384,12 @@ test('rows about pages the app no longer has never stop a download, and never vo
 
 // ── the switch on the command line ───────────────────────────────────────────────────────────────────────────────────────────
 
-// `main` with every side effect replaced: what it asked `runDownload` for, what it printed and with which exit status.
-async function cli(argv, runDownloadAnswer) {
-  const asked = [];
+// `main` as the command line runs it: argv, what it printed and with which exit status, and the requests it sent. `transport` is the socket, token and sleep of a
+// fake environment (helpers/lifecycle-harness.js commandLineTransport); a run that stops at its arguments needs none, and sends nothing.
+async function cli(argv, transport = null) {
   const emitted = [];
   const said = [];
+  const sent = [];
   let exited = null;
   await main({
     argv,
@@ -392,46 +397,72 @@ async function cli(argv, runDownloadAnswer) {
     exit: (code) => { exited = code; },
     emitResult: (ok, payload) => emitted.push({ ok, payload }),
     preflightAuth: async () => ({ ok: true }),
-    makeDownloadSdk: async () => ({ sdk: { queryRecords: async () => [{ uniquename: APP_UNIQUE }] }, cleanup() {} }),
-    makeGenpageSdk: () => ({}),
-    runDownload: async (args) => { asked.push(args); return runDownloadAnswer; },
+    transport: transport
+      ? { ...transport, request: (req) => { sent.push(req.url); return transport.request(req); } }
+      : { request: async (req) => { sent.push(req.url); throw new Error('no request is answered here'); }, getToken: () => 'token', sleep: async () => {} },
   });
-  return { asked, emitted, said: said.join(''), exited };
+  return { emitted, said: said.join(''), exited, sent };
+}
+
+// A built app whose one page the app's page manifest does not bind (the manifest is removed, as for an app made in Maker): the keys an earlier spec gives it decide.
+let keysApp = null;
+async function appWithoutManifest() {
+  if (keysApp) return keysApp;
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dl-keys-app-'));
+  test.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const org = createLifecycleOrg();
+  const harness = createLifecycleHarness(org, root);
+  const spec = kitchenSinkSpec();
+  const step = await harness.build(spec);
+  assert.ok(step.result.ok, JSON.stringify(step.result.steps || step.result));
+  const resources = org.rowsOf('webresourceset');
+  for (const [id, row] of resources) if (row.data.name === `${appUniqueName(spec)}_pagemanifest`) resources.delete(id);
+  const base = (out) => ['--env', org.origin, '--app', appUniqueName(spec), '--out', out];
+  const first = await cli(base(fs.mkdtempSync(path.join(root, 'first-'))), harness.commandLineTransport());
+  assert.ok(first.emitted[0].ok, JSON.stringify(first.emitted));
+  keysApp = { harness, base, earlier: JSON.parse(fs.readFileSync(first.emitted[0].payload.spec, 'utf8')) };
+  return keysApp;
 }
 
 test('--reset-page-keys is a switch of the download: off unless it is given, and given it reaches the download', async (t) => {
+  const { harness, base, earlier } = await appWithoutManifest();
   const out = folder(t);
-  const base = ['--env', 'https://contoso.crm.dynamics.com', '--app', APP_ID, '--out', out];
-  const refusal = { ok: false, code: 'page-keys-ambiguous', error: 'refused', pages: [] };
-  const plain = await cli(base, refusal);
-  assert.strictEqual(plain.asked.length, 1);
-  assert.strictEqual(plain.asked[0].resetPageKeys, false);
-  const reset = await cli([...base, '--reset-page-keys'], refusal);
-  assert.strictEqual(reset.asked[0].resetPageKeys, true);
+  // The earlier spec gives the app's one page two keys, and no manifest says which it was built with.
+  const twoKeys = clone(earlier);
+  twoKeys.pages.push({ ...twoKeys.pages[0], key: `${twoKeys.pages[0].key}-twin` });
+  const before = JSON.stringify(twoKeys, null, 2);
+  fs.writeFileSync(path.join(out, 'app-spec.json'), before);
+  const plain = await cli(base(out), harness.commandLineTransport());
+  // The refusal is the download's answer, printed as it is: the code and the pages are in the JSON a caller reads, and nothing is written.
+  assert.deepStrictEqual(plain.emitted.map((e) => [e.ok, e.payload.code, e.payload.pages.map((p) => p.pageId)]), [[false, 'page-keys-ambiguous', [earlier.pages[0].pageId]]]);
+  assert.ok(plain.emitted[0].payload.error.includes('--reset-page-keys'), plain.emitted[0].payload.error);
+  assert.deepStrictEqual(fs.readdirSync(out), ['app-spec.json']);
+  assert.strictEqual(fs.readFileSync(path.join(out, 'app-spec.json'), 'utf8'), before);
+  const reset = await cli([...base(out), '--reset-page-keys'], harness.commandLineTransport());
   assert.strictEqual(reset.exited, null, 'a known switch is no usage error');
-  // The refusal is the download's answer, printed as it is: the code and the pages are in the JSON a caller reads.
-  assert.deepStrictEqual(plain.emitted, [{ ok: false, payload: refusal }]);
+  assert.strictEqual(reset.emitted[0].ok, true, JSON.stringify(reset.emitted));
+  assert.match(reset.said, /WARNING: --reset-page-keys: 1 page\(s\) were given a fresh key/);
 });
 
 test('--include-capabilities is a switch of the download: off unless it is given, given it reaches the download, and the usage line names it', async (t) => {
-  const out = folder(t);
-  const base = ['--env', 'https://contoso.crm.dynamics.com', '--app', APP_ID, '--out', out];
-  const plain = await cli(base, { ok: false, error: 'stop' });
-  assert.strictEqual(plain.asked[0].includeCapabilities, false);
-  const on = await cli([...base, '--include-capabilities'], { ok: false, error: 'stop' });
-  assert.strictEqual(on.asked[0].includeCapabilities, true);
+  const { harness, base } = await appWithoutManifest();
+  // The built app has no theme the fake can answer: the theme is read only when the switch is given, and a theme that cannot be read stops that download.
+  const plain = await cli(base(folder(t)), harness.commandLineTransport());
+  assert.strictEqual(plain.emitted[0].ok, true, JSON.stringify(plain.emitted));
+  const on = await cli([...base(folder(t)), '--include-capabilities'], harness.commandLineTransport());
   assert.strictEqual(on.exited, null, 'a known switch is no usage error');
-  const bare = await cli([], { ok: true });
+  assert.deepStrictEqual([on.emitted[0].ok, on.emitted[0].payload.code], [false, 'APP_THEME_UNAVAILABLE'], JSON.stringify(on.emitted));
+  const bare = await cli([]);
   assert.match(bare.said, /\[--include-capabilities\]/);
 });
 
 test('the usage line names --reset-page-keys, and a misspelling of it is a usage error that suggests it', async () => {
-  const bare = await cli([], { ok: true });
+  const bare = await cli([]);
   assert.match(bare.said, /Usage: node download-model-app\.js --env <url> --app <appId\|uniqueName\|displayName> --out <dir> \[--allow-lossy-download\] \[--reset-page-keys\]/);
-  const typo = await cli(['--env', 'x', '--app', 'y', '--reset-page-key'], { ok: true });
+  const typo = await cli(['--env', 'x', '--app', 'y', '--reset-page-key']);
   assert.strictEqual(typo.exited, 1);
   assert.match(typo.said, /--reset-page-key \(did you mean --reset-page-keys\?\)/);
-  assert.strictEqual(typo.asked.length, 0);
+  assert.deepStrictEqual([typo.sent, typo.emitted], [[], []], 'nothing is read and nothing is printed as a result');
 });
 
 // ── the pieces ───────────────────────────────────────────────────────────────────────────────────────────────────────────────

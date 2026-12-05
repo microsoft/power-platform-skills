@@ -11,13 +11,13 @@ const LIB = path.join(__dirname, '..', 'lib');
 const themeModules = () => Object.keys(require.cache).filter((file) => /[\\/]lib[\\/]app-theme(-reads)?\.js$/.test(file));
 
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace } = require(path.join(LIB, 'sdk-build.js'));
+const { runSdkBuild: runSdkBuildInPlace } = require(path.join(LIB, '..', 'host', 'sdk-build.js'));
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { membershipSpec, membershipSdk } = require('./helpers/app-membership-sdk.js');
 
 test('loading the default build, verify, download and teardown entry points loads no theme module', () => {
-  require(path.join(LIB, 'maker-sdk.js'));
-  require(path.join(LIB, 'sdk-teardown.js'));
+  require(path.join(LIB, '..', 'host', 'maker-sdk.js'));
+  require(path.join(LIB, '..', 'host', 'sdk-teardown.js'));
   require(path.join(__dirname, '..', 'verify-model-app.js'));
   require(path.join(__dirname, '..', 'download-model-app.js'));
   assert.deepEqual(themeModules(), []);

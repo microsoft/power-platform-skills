@@ -1,0 +1,30 @@
+{
+  "moves": [
+    [
+      "scripts/lib/relationship-metadata.js",
+      "engine/features/tables/relationship-metadata.js"
+    ],
+    [
+      "scripts/lib/table-publish.js",
+      "engine/managed/table-publish.js"
+    ],
+    [
+      "scripts/lib/field-security.js",
+      "engine/features/tables/field-security.js"
+    ],
+    [
+      "scripts/lib/tables/entity-provision.js",
+      "engine/features/tables/entity-provision.js"
+    ],
+    [
+      "scripts/lib/app-pin-recovery.js",
+      "engine/features/app/app-pin-recovery.js"
+    ]
+  ],
+  "splits": {
+    "scripts/lib/entity-provision.js": [
+      "engine/features/tables/entity-provision.js",
+      "scripts/lib/entity-provision.js"
+    ]
+  }
+}

@@ -12,11 +12,11 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
-const { makeAppComponentScope } = require('../lib/app-component-scope.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { runSdkBuild, appUniqueName } = require('../lib/sdk-build.js');
+const { makeGenpageSdk } = require('../host/genpage-sdk.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
+const { makeAppComponentScope } = require('../host/app-component-scope.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
+const { runSdkBuild, appUniqueName } = require('../host/sdk-build.js');
 const genpageMain = require('../genpage.js').main;
 const uploadMain = require('../genpage-upload.js').main;
 // Both commands take the app's pages lease in a folder's .maker-workspace: this file's own folder, never the one the tests run in.
@@ -286,7 +286,7 @@ test('REAL BUNDLE: the build\'s pin of the tables its pages read — the pages p
       },
       updateWebResource: async (id, { content }) => { manifest = content; },
       addSolutionComponent: async () => {},
-      // The page joins the spec's solution, so the page table's component type is read first (lib/page-solution.js).
+      // The page joins the spec's solution, so the page table's component type is read first (engine/features/pages/solution.js).
       dataverse: { get: withPageType(async () => ({ status: 200, body: { value: [row] } })) },
     };
     const warnings = [];
@@ -307,7 +307,7 @@ test('REAL BUNDLE: the build\'s pin of the tables its pages read — the pages p
 // as a bundle that posted differently would change it — and show what a user would see: the push's own warning, nothing sent to the app, and the app's components as the maker left them.
 // (The requests the bundle sends today are the tests above: a re-vendor that changes their shape fails there first.)
 //
-// Beneath the limit sits the plugin's OWN transport (lib/sdk-http-client.js), with only the token and the network replaced by a fake service that reads the wire as the service would: the body as JSON, and a
+// Beneath the limit sits the plugin's OWN transport (host/sdk-http-client.js), with only the token and the network replaced by a fake service that reads the wire as the service would: the body as JSON, and a
 // Content-Length that must be exactly that body's length. A transport double that decodes what it is given — a Buffer, say — would hide a request the real transport sends otherwise: it sends text as it is and
 // JSON-serializes every other body, so a Buffer would reach the service as `{"type":"Buffer","data":[…]}`, and a Content-Length the caller declared is sent as it was written.
 const MISSING_VIEW = '99999999-9999-4999-8999-99999999999a';
@@ -565,7 +565,7 @@ for (const [label, sentAs] of SENT_AS) {
   });
 }
 
-// The bundled SDK's guarded pin (lib/app-component-scope.js, THE SDK'S GUARDED PIN). On the strict fake of a whole environment, an app the build made — app and sitemap with tokens of their own, so the
+// The bundled SDK's guarded pin (host/app-component-scope.js, THE SDK'S GUARDED PIN). On the strict fake of a whole environment, an app the build made — app and sitemap with tokens of their own, so the
 // SDK's gate after the sitemap write finds the app token it holds — whose maker then took the table's forms and views out of it. The page backend pins the table's default view: the SDK then sends its
 // pin as a change set (guard, action, echo), which the page's transport does not send; the bundle sends its plain action instead, limited to that view, as every earlier release did.
 async function inBuiltApp(fn) {
@@ -614,7 +614,7 @@ test('REAL BUNDLE: the default view a page edit pins is added when the SDK would
 
 test('REAL BUNDLE: the same state reaches the SDK\'s guarded pin — through a transport no page edit limits, the bundle sends guard, action and echo in one change set', async () => {
   await inBuiltApp(async ({ org, harness, appId }) => {
-    // A lent SDK keeps its lender's transport, so the edit through it is not limited (lib/genpage-sdk.js `deps.sdk`).
+    // A lent SDK keeps its lender's transport, so the edit through it is not limited (host/genpage-sdk.js `deps.sdk`).
     const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(tmp()), instanceUrl: org.origin, httpClient: harness.client });
     await sdk.initWorkspace();
     const genpage = makeGenpageSdk(org.origin, { sdk });
@@ -628,12 +628,12 @@ test('REAL BUNDLE: the same state reaches the SDK\'s guarded pin — through a t
     }
   });
 });
-// The managed fence (lib/managed-standalone-fence.js): a page edit that names an app writes and publishes it, which puts live the saved forms the app
+// The managed fence (host/managed-standalone-fence.js): a page edit that names an app writes and publishes it, which puts live the saved forms the app
 // holds. While a build of the app's workspace left a managed change unproved (pending) or a publish of it sent and not confirmed (uncertain), each
 // such entry is refused before anything is written — no navigation write, no AddAppComponents, no publish. An app folder with no store is unchanged
 // (every test above).
 const { seedManagedDebt } = require('./helpers/managed-debt.js');
-const { applyWorkspaceOf } = require('../lib/app-operation-lease.js');
+const { applyWorkspaceOf } = require('../host/app-operation-lease.js');
 
 function appFolderWithDebt(debt) {
   const appDir = tmp();
@@ -682,9 +682,9 @@ test('managed fence: an upload that names an app is refused with nothing written
 // reads the app's unique name to key the lease by — in which a build of the same workspace can run and leave debt; the build then lets its
 // lease go, and the entry takes it. Here that build runs inside the name read, under the real build lease, against a store that is absent at
 // the start and against one that is present and clean. The edit must see the debt it left and refuse with nothing written.
-const { withAppBuildLease } = require('../lib/app-operation-lease.js');
-const { openManagedBindings } = require('../lib/managed-bindings.js');
-const { openStandaloneManagedFence } = require('../lib/managed-standalone-fence.js');
+const { withAppBuildLease } = require('../host/app-operation-lease.js');
+const { openManagedBindings } = require('../host/managed-bindings.js');
+const { openStandaloneManagedFence } = require('../host/managed-standalone-fence.js');
 
 // A store file with no debt in it: an attempt that never started, retired through the store's own operation.
 function cleanStore(args) {

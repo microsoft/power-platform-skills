@@ -1,0 +1,4167 @@
+{
+  "lost@1:accept-current": {
+    "faulted": "POST /environmentvariabledefinitions body <h5>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204"
+        ],
+        "saved": [],
+        "unknown": [
+          "environmentVariable contoso_ApiBase configuration-create-pending"
+        ],
+        "refused": [
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open env-definition configuration-create-row-missing"
+        ],
+        "reads": 5
+      },
+      "resolutions": [
+        {
+          "prepared": "refused configuration-create-row-missing",
+          "resolved": null,
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "open env-definition configuration-create-row-missing"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "preflight": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "8a47f070a1f1e064"
+  },
+  "lost@2:accept-current": {
+    "faulted": "POST /environmentvariablevalues body <h11>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204"
+        ],
+        "saved": [],
+        "unknown": [
+          "environmentVariable contoso_ApiBase configuration-create-pending"
+        ],
+        "refused": [
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open env-definition match"
+        ],
+        "reads": 5
+      },
+      "resolutions": [
+        {
+          "prepared": "ok",
+          "resolved": "refused configuration-create-reconciled",
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "clear",
+        "clearPages": "clear",
+        "clearNoEnv": "clear",
+        "teardown": "clear",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": []
+      },
+      "next": {
+        "writes": [
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g9>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200"
+        ],
+        "saved": [
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g8>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g8>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g9>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g9>.meta.json",
+          "foldb-sdk-*/custom-apis/<g8>.json",
+          "foldb-sdk-*/duplicate-rules/<g9>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "8152f1503eb0853d"
+  },
+  "lost@3:accept-current": {
+    "faulted": "POST /connectionreferences body <h11>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create"
+        ],
+        "unknown": [
+          "connectionReference contoso_sp configuration-create-pending"
+        ],
+        "refused": [
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open connection-reference match"
+        ],
+        "reads": 9
+      },
+      "resolutions": [
+        {
+          "prepared": "ok",
+          "resolved": "refused configuration-create-reconciled",
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "clear",
+        "clearPages": "clear",
+        "clearNoEnv": "clear",
+        "teardown": "clear",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": []
+      },
+      "next": {
+        "writes": [
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g9>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200"
+        ],
+        "saved": [
+          "customApi contoso_Calc create",
+          "duplicateRule email create"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g8>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g8>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g9>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g9>.meta.json",
+          "foldb-sdk-*/custom-apis/<g8>.json",
+          "foldb-sdk-*/duplicate-rules/<g9>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "d4621b6247cdcd3e"
+  },
+  "lost@4:accept-current": {
+    "faulted": "POST /customapis body <h5>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc configuration-create-pending"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open custom-api configuration-create-row-missing"
+        ],
+        "reads": 13
+      },
+      "resolutions": [
+        {
+          "prepared": "refused configuration-create-row-missing",
+          "resolved": null,
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "open custom-api configuration-create-row-missing"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "preflight": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "79abdb3300b2aa48"
+  },
+  "lost@5:accept-current": {
+    "faulted": "POST /customapirequestparameters body <h5>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc configuration-create-pending"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open custom-api configuration-create-row-missing"
+        ],
+        "reads": 15
+      },
+      "resolutions": [
+        {
+          "prepared": "refused configuration-create-row-missing",
+          "resolved": null,
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "open custom-api configuration-create-row-missing"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "preflight": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "ba5d2af5811a81a7"
+  },
+  "lost@6:accept-current": {
+    "faulted": "POST /customapiresponseproperties body <h5>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc configuration-create-pending"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open custom-api configuration-create-membership-incomplete"
+        ],
+        "reads": 17
+      },
+      "resolutions": [
+        {
+          "prepared": "refused configuration-create-membership-incomplete",
+          "resolved": null,
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "open custom-api configuration-create-membership-incomplete"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "preflight": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "64b8b58d5e2a6804"
+  },
+  "lost@7:accept-current": {
+    "faulted": "POST /AddSolutionComponent body <h11>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc configuration-create-membership-incomplete"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-membership-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open custom-api match"
+        ],
+        "reads": 17
+      },
+      "resolutions": [
+        {
+          "prepared": "ok",
+          "resolved": "refused configuration-create-reconciled",
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "clear",
+        "clearPages": "clear",
+        "clearNoEnv": "clear",
+        "teardown": "clear",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": []
+      },
+      "next": {
+        "writes": [
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g11>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200"
+        ],
+        "saved": [
+          "duplicateRule email create"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g11>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g11>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/duplicate-rules/<g11>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "df55f2bfd4bc9039"
+  },
+  "lost@8:accept-current": {
+    "faulted": "POST /AddSolutionComponent body <h11>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc configuration-create-membership-incomplete"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-membership-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open custom-api match"
+        ],
+        "reads": 17
+      },
+      "resolutions": [
+        {
+          "prepared": "ok",
+          "resolved": "refused configuration-create-reconciled",
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "clear",
+        "clearPages": "clear",
+        "clearNoEnv": "clear",
+        "teardown": "clear",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": []
+      },
+      "next": {
+        "writes": [
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g11>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200"
+        ],
+        "saved": [
+          "duplicateRule email create"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g11>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g11>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/duplicate-rules/<g11>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "354c8fcd5b3a32e9"
+  },
+  "lost@9:accept-current": {
+    "faulted": "POST /duplicaterules body <h7>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email configuration-create-pending"
+        ],
+        "refused": [],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open duplicate-rule configuration-create-row-missing"
+        ],
+        "reads": 11
+      },
+      "resolutions": [
+        {
+          "prepared": "refused configuration-create-row-missing",
+          "resolved": null,
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "open duplicate-rule configuration-create-row-missing"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "preflight": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "bce7454110abbe3d"
+  },
+  "lost@10:accept-current": {
+    "faulted": "POST /duplicateruleconditions body <h7>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email configuration-create-pending"
+        ],
+        "refused": [],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g5>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open duplicate-rule configuration-create-membership-incomplete"
+        ],
+        "reads": 13
+      },
+      "resolutions": [
+        {
+          "prepared": "refused configuration-create-membership-incomplete",
+          "resolved": null,
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "open duplicate-rule configuration-create-membership-incomplete"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "preflight": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g5>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "2afe707fae051621"
+  },
+  "lost@11:accept-current": {
+    "faulted": "POST /AddSolutionComponent body <h7>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email configuration-create-membership-incomplete"
+        ],
+        "refused": [],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-membership-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-publication-pending",
+        "clearPages": "configuration-create-publication-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open duplicate-rule configuration-create-publication-pending"
+        ],
+        "reads": 13
+      },
+      "resolutions": [
+        {
+          "prepared": "refused configuration-create-publication-pending",
+          "resolved": null,
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "configuration-create-publication-pending",
+        "clearPages": "configuration-create-publication-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "open duplicate-rule configuration-create-publication-pending"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "preflight": {
+          "code": "configuration-create-publication-pending"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "f6ac5f0e8c2073ea"
+  },
+  "lost@12:accept-current": {
+    "faulted": "POST /duplicaterules(<g4>)/Microsoft.Dynamics.CRM.PublishDuplicateRule body <h11>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g4>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email configuration-create-publication-pending"
+        ],
+        "refused": [],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-publication-pending"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-publication-pending",
+        "clearPages": "configuration-create-publication-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open duplicate-rule match"
+        ],
+        "reads": 13
+      },
+      "resolutions": [
+        {
+          "prepared": "ok",
+          "resolved": "refused configuration-create-reconciled",
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "clear",
+        "clearPages": "clear",
+        "clearNoEnv": "clear",
+        "teardown": "clear",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": []
+      },
+      "next": {
+        "writes": [],
+        "saved": [],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc",
+          "duplicateRule email"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/duplicate-rules/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "d23878b532341a2e"
+  },
+  "lost@1:defer": {
+    "faulted": "POST /environmentvariabledefinitions body <h11>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204"
+        ],
+        "saved": [],
+        "unknown": [
+          "environmentVariable contoso_ApiBase configuration-create-pending"
+        ],
+        "refused": [
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open env-definition configuration-create-row-missing"
+        ],
+        "reads": 5
+      },
+      "resolutions": [
+        {
+          "prepared": "ok",
+          "resolved": "refused configuration-create-reconciled",
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "clear",
+        "clearPages": "clear",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "deferred env-definition configuration-create-row-missing"
+        ]
+      },
+      "next": {
+        "writes": [
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g9>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200"
+        ],
+        "saved": [
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g8>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g8>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g9>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g9>.meta.json",
+          "foldb-sdk-*/custom-apis/<g8>.json",
+          "foldb-sdk-*/duplicate-rules/<g9>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "a130700755f4f17c"
+  },
+  "lost@2:defer": {
+    "faulted": "POST /environmentvariablevalues body <h11>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204"
+        ],
+        "saved": [],
+        "unknown": [
+          "environmentVariable contoso_ApiBase configuration-create-pending"
+        ],
+        "refused": [
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open env-definition match"
+        ],
+        "reads": 5
+      },
+      "resolutions": [
+        {
+          "prepared": "ok",
+          "resolved": "refused configuration-create-reconciled",
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "clear",
+        "clearPages": "clear",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "deferred env-definition match"
+        ]
+      },
+      "next": {
+        "writes": [
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g9>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200"
+        ],
+        "saved": [
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create",
+          "duplicateRule email create"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g8>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g8>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g9>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g9>.meta.json",
+          "foldb-sdk-*/custom-apis/<g8>.json",
+          "foldb-sdk-*/duplicate-rules/<g9>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "66368f815cb55ad2"
+  },
+  "lost@3:defer": {
+    "faulted": "POST /connectionreferences body <h11>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create"
+        ],
+        "unknown": [
+          "connectionReference contoso_sp configuration-create-pending"
+        ],
+        "refused": [
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open connection-reference match"
+        ],
+        "reads": 9
+      },
+      "resolutions": [
+        {
+          "prepared": "ok",
+          "resolved": "refused configuration-create-reconciled",
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "clear",
+        "clearPages": "clear",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "deferred connection-reference match"
+        ]
+      },
+      "next": {
+        "writes": [
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g9>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200"
+        ],
+        "saved": [
+          "customApi contoso_Calc create",
+          "duplicateRule email create"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g8>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g8>.meta.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g9>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g9>.meta.json",
+          "foldb-sdk-*/custom-apis/<g8>.json",
+          "foldb-sdk-*/duplicate-rules/<g9>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "49e2d2307ef20e8b"
+  },
+  "lost@4:defer": {
+    "faulted": "POST /customapis body <h9>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc configuration-create-pending"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open custom-api configuration-create-row-missing"
+        ],
+        "reads": 13
+      },
+      "resolutions": [
+        {
+          "prepared": "ok",
+          "resolved": "refused configuration-create-reconciled",
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "clear",
+        "clearPages": "clear",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "deferred custom-api configuration-create-row-missing"
+        ]
+      },
+      "next": {
+        "writes": [
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g11>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200"
+        ],
+        "saved": [
+          "duplicateRule email create"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/duplicate-rules/<g11>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g11>.meta.json",
+          "foldb-sdk-*/duplicate-rules/<g11>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "d7210ff24346a951"
+  },
+  "lost@5:defer": {
+    "faulted": "POST /customapirequestparameters body <h9>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc configuration-create-pending"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open custom-api configuration-create-row-missing"
+        ],
+        "reads": 15
+      },
+      "resolutions": [
+        {
+          "prepared": "ok",
+          "resolved": "refused configuration-create-reconciled",
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "clear",
+        "clearPages": "clear",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "deferred custom-api configuration-create-row-missing"
+        ]
+      },
+      "next": {
+        "writes": [
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g11>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200"
+        ],
+        "saved": [
+          "duplicateRule email create"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/duplicate-rules/<g11>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g11>.meta.json",
+          "foldb-sdk-*/duplicate-rules/<g11>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "5d388bd0cad63960"
+  },
+  "lost@6:defer": {
+    "faulted": "POST /customapiresponseproperties body <h9>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc configuration-create-pending"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open custom-api configuration-create-membership-incomplete"
+        ],
+        "reads": 17
+      },
+      "resolutions": [
+        {
+          "prepared": "ok",
+          "resolved": "refused configuration-create-reconciled",
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "clear",
+        "clearPages": "clear",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "deferred custom-api configuration-create-membership-incomplete"
+        ]
+      },
+      "next": {
+        "writes": [
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g11>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200"
+        ],
+        "saved": [
+          "duplicateRule email create"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/duplicate-rules/<g11>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g11>.meta.json",
+          "foldb-sdk-*/duplicate-rules/<g11>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "df48672b6c5d63b5"
+  },
+  "lost@7:defer": {
+    "faulted": "POST /AddSolutionComponent body <h9>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc configuration-create-membership-incomplete"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-membership-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open custom-api match"
+        ],
+        "reads": 17
+      },
+      "resolutions": [
+        {
+          "prepared": "ok",
+          "resolved": "refused configuration-create-reconciled",
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "clear",
+        "clearPages": "clear",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "deferred custom-api match"
+        ]
+      },
+      "next": {
+        "writes": [
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g11>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200"
+        ],
+        "saved": [
+          "duplicateRule email create"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/duplicate-rules/<g11>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g11>.meta.json",
+          "foldb-sdk-*/duplicate-rules/<g11>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "586cb81e56fbb19a"
+  },
+  "lost@8:defer": {
+    "faulted": "POST /AddSolutionComponent body <h9>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc configuration-create-membership-incomplete"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-membership-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open custom-api match"
+        ],
+        "reads": 17
+      },
+      "resolutions": [
+        {
+          "prepared": "ok",
+          "resolved": "refused configuration-create-reconciled",
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "clear",
+        "clearPages": "clear",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "deferred custom-api match"
+        ]
+      },
+      "next": {
+        "writes": [
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g11>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200"
+        ],
+        "saved": [
+          "duplicateRule email create"
+        ],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/duplicate-rules/<g11>.baseline.json",
+          "foldb-sdk-*/.metadata/duplicate-rules/<g11>.meta.json",
+          "foldb-sdk-*/duplicate-rules/<g11>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "2585ac5fd746ba7f"
+  },
+  "lost@9:defer": {
+    "faulted": "POST /duplicaterules body <h8>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email configuration-create-pending"
+        ],
+        "refused": [],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open duplicate-rule configuration-create-row-missing"
+        ],
+        "reads": 11
+      },
+      "resolutions": [
+        {
+          "prepared": "ok",
+          "resolved": "refused configuration-create-reconciled",
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "clear",
+        "clearPages": "clear",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "deferred duplicate-rule configuration-create-row-missing"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "saved": [],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "e5a13e42ad73b5f1"
+  },
+  "lost@10:defer": {
+    "faulted": "POST /duplicateruleconditions body <h8>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email configuration-create-pending"
+        ],
+        "refused": [],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g5>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open duplicate-rule configuration-create-membership-incomplete"
+        ],
+        "reads": 13
+      },
+      "resolutions": [
+        {
+          "prepared": "ok",
+          "resolved": "refused configuration-create-reconciled",
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "clear",
+        "clearPages": "clear",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "deferred duplicate-rule configuration-create-membership-incomplete"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "saved": [],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g5>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "d79c9e2c89284dc3"
+  },
+  "lost@11:defer": {
+    "faulted": "POST /AddSolutionComponent body <h8>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email configuration-create-membership-incomplete"
+        ],
+        "refused": [],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-membership-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-publication-pending",
+        "clearPages": "configuration-create-publication-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open duplicate-rule configuration-create-publication-pending"
+        ],
+        "reads": 13
+      },
+      "resolutions": [
+        {
+          "prepared": "ok",
+          "resolved": "refused configuration-create-reconciled",
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "clear",
+        "clearPages": "clear",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "deferred duplicate-rule configuration-create-publication-pending"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "saved": [],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "88c87dcf30b26e61"
+  },
+  "lost@12:defer": {
+    "faulted": "POST /duplicaterules(<g4>)/Microsoft.Dynamics.CRM.PublishDuplicateRule body <h8>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g4>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email configuration-create-publication-pending"
+        ],
+        "refused": [],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-publication-pending"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-publication-pending",
+        "clearPages": "configuration-create-publication-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open duplicate-rule match"
+        ],
+        "reads": 13
+      },
+      "resolutions": [
+        {
+          "prepared": "ok",
+          "resolved": "refused configuration-create-reconciled",
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "clear",
+        "clearPages": "clear",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "deferred duplicate-rule match"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "saved": [],
+        "unknown": [],
+        "refused": [],
+        "unchanged": [
+          "environmentVariable contoso_ApiBase",
+          "connectionReference contoso_sp",
+          "customApi contoso_Calc"
+        ],
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "dbc7d1ed95d238e4"
+  },
+  "lost@1:cancel-unsent": {
+    "faulted": "POST /environmentvariabledefinitions body <h5>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204"
+        ],
+        "saved": [],
+        "unknown": [
+          "environmentVariable contoso_ApiBase configuration-create-pending"
+        ],
+        "refused": [
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open env-definition configuration-create-row-missing"
+        ],
+        "reads": 5
+      },
+      "resolutions": [
+        {
+          "prepared": "refused configuration-create-pending",
+          "resolved": null,
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "open env-definition configuration-create-row-missing"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "preflight": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "e1a97b48042b63a9"
+  },
+  "lost@2:cancel-unsent": {
+    "faulted": "POST /environmentvariablevalues body <h5>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204"
+        ],
+        "saved": [],
+        "unknown": [
+          "environmentVariable contoso_ApiBase configuration-create-pending"
+        ],
+        "refused": [
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open env-definition match"
+        ],
+        "reads": 5
+      },
+      "resolutions": [
+        {
+          "prepared": "refused configuration-create-pending",
+          "resolved": null,
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "open env-definition match"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "preflight": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "ee3f52a8fdc6c489"
+  },
+  "lost@3:cancel-unsent": {
+    "faulted": "POST /connectionreferences body <h5>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create"
+        ],
+        "unknown": [
+          "connectionReference contoso_sp configuration-create-pending"
+        ],
+        "refused": [
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open connection-reference match"
+        ],
+        "reads": 9
+      },
+      "resolutions": [
+        {
+          "prepared": "refused configuration-create-pending",
+          "resolved": null,
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "open connection-reference match"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "preflight": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "b3e8ed3b98c94411"
+  },
+  "lost@4:cancel-unsent": {
+    "faulted": "POST /customapis body <h5>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc configuration-create-pending"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open custom-api configuration-create-row-missing"
+        ],
+        "reads": 13
+      },
+      "resolutions": [
+        {
+          "prepared": "refused configuration-create-pending",
+          "resolved": null,
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "open custom-api configuration-create-row-missing"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "preflight": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "fd0e792c1fa18dc8"
+  },
+  "lost@5:cancel-unsent": {
+    "faulted": "POST /customapirequestparameters body <h5>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc configuration-create-pending"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open custom-api configuration-create-row-missing"
+        ],
+        "reads": 15
+      },
+      "resolutions": [
+        {
+          "prepared": "refused configuration-create-pending",
+          "resolved": null,
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "open custom-api configuration-create-row-missing"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "preflight": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "e202f8dfe36cf35a"
+  },
+  "lost@6:cancel-unsent": {
+    "faulted": "POST /customapiresponseproperties body <h5>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc configuration-create-pending"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open custom-api configuration-create-membership-incomplete"
+        ],
+        "reads": 17
+      },
+      "resolutions": [
+        {
+          "prepared": "refused configuration-create-pending",
+          "resolved": null,
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "open custom-api configuration-create-membership-incomplete"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "preflight": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "7787220fe9d69b60"
+  },
+  "lost@7:cancel-unsent": {
+    "faulted": "POST /AddSolutionComponent body <h5>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc configuration-create-membership-incomplete"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-membership-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open custom-api match"
+        ],
+        "reads": 17
+      },
+      "resolutions": [
+        {
+          "prepared": "refused configuration-create-pending",
+          "resolved": null,
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "open custom-api match"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "preflight": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "59eb8c4128a8c54f"
+  },
+  "lost@8:cancel-unsent": {
+    "faulted": "POST /AddSolutionComponent body <h5>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc configuration-create-membership-incomplete"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-membership-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open custom-api match"
+        ],
+        "reads": 17
+      },
+      "resolutions": [
+        {
+          "prepared": "refused configuration-create-pending",
+          "resolved": null,
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "open custom-api match"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "preflight": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "e85799aef26bb008"
+  },
+  "lost@9:cancel-unsent": {
+    "faulted": "POST /duplicaterules body <h7>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email configuration-create-pending"
+        ],
+        "refused": [],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open duplicate-rule configuration-create-row-missing"
+        ],
+        "reads": 11
+      },
+      "resolutions": [
+        {
+          "prepared": "refused configuration-create-pending",
+          "resolved": null,
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "open duplicate-rule configuration-create-row-missing"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "preflight": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "a2ba7baefa9b49f7"
+  },
+  "lost@10:cancel-unsent": {
+    "faulted": "POST /duplicateruleconditions body <h7>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email configuration-create-pending"
+        ],
+        "refused": [],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g5>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open duplicate-rule configuration-create-membership-incomplete"
+        ],
+        "reads": 13
+      },
+      "resolutions": [
+        {
+          "prepared": "refused configuration-create-pending",
+          "resolved": null,
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "open duplicate-rule configuration-create-membership-incomplete"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "preflight": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g5>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "92f22cbd0e7e9105"
+  },
+  "lost@11:cancel-unsent": {
+    "faulted": "POST /AddSolutionComponent body <h7>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email configuration-create-membership-incomplete"
+        ],
+        "refused": [],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-membership-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-publication-pending",
+        "clearPages": "configuration-create-publication-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open duplicate-rule configuration-create-publication-pending"
+        ],
+        "reads": 13
+      },
+      "resolutions": [
+        {
+          "prepared": "refused configuration-create-pending",
+          "resolved": null,
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "configuration-create-publication-pending",
+        "clearPages": "configuration-create-publication-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "open duplicate-rule configuration-create-publication-pending"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "preflight": {
+          "code": "configuration-create-publication-pending"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "bb4de72782458031"
+  },
+  "lost@12:cancel-unsent": {
+    "faulted": "POST /duplicaterules(<g4>)/Microsoft.Dynamics.CRM.PublishDuplicateRule body <h7>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules(<g4>)/Microsoft.Dynamics.CRM.PublishDuplicateRule 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email configuration-create-publication-pending"
+        ],
+        "refused": [],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-publication-pending"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-publication-pending",
+        "clearPages": "configuration-create-publication-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open duplicate-rule match"
+        ],
+        "reads": 13
+      },
+      "resolutions": [
+        {
+          "prepared": "refused configuration-create-pending",
+          "resolved": null,
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "configuration-create-publication-pending",
+        "clearPages": "configuration-create-publication-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "open duplicate-rule match"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "preflight": {
+          "code": "configuration-create-publication-pending"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "372bc240664dd477"
+  },
+  "500@1:accept-current": {
+    "faulted": "POST /environmentvariabledefinitions body <h5>",
+    "summary": {
+      "first": {
+        "writes": [],
+        "saved": [],
+        "unknown": [
+          "environmentVariable contoso_ApiBase configuration-create-pending"
+        ],
+        "refused": [
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open env-definition configuration-create-row-missing"
+        ],
+        "reads": 2
+      },
+      "resolutions": [
+        {
+          "prepared": "refused configuration-create-row-missing",
+          "resolved": null,
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "open env-definition configuration-create-row-missing"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "preflight": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "2a53af14f845ac5c"
+  },
+  "500@2:accept-current": {
+    "faulted": "POST /environmentvariablevalues body <h5>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204"
+        ],
+        "saved": [],
+        "unknown": [
+          "environmentVariable contoso_ApiBase configuration-create-pending"
+        ],
+        "refused": [
+          "connectionReference contoso_sp CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open env-definition configuration-create-row-missing"
+        ],
+        "reads": 5
+      },
+      "resolutions": [
+        {
+          "prepared": "refused configuration-create-row-missing",
+          "resolved": null,
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "open env-definition configuration-create-row-missing"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "preflight": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "b31df8d4780e9372"
+  },
+  "500@3:accept-current": {
+    "faulted": "POST /connectionreferences body <h5>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create"
+        ],
+        "unknown": [
+          "connectionReference contoso_sp configuration-create-pending"
+        ],
+        "refused": [
+          "customApi contoso_Calc CONFIGURATION_STOPPED_AFTER_UNKNOWN",
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open connection-reference configuration-create-row-missing"
+        ],
+        "reads": 1
+      },
+      "resolutions": [
+        {
+          "prepared": "refused configuration-create-row-missing",
+          "resolved": null,
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "open connection-reference configuration-create-row-missing"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "preflight": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "7562e49fbcb07cfa"
+  },
+  "500@4:accept-current": {
+    "faulted": "POST /customapis body <h5>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc configuration-create-pending"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open custom-api configuration-create-row-missing"
+        ],
+        "reads": 3
+      },
+      "resolutions": [
+        {
+          "prepared": "refused configuration-create-row-missing",
+          "resolved": null,
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "open custom-api configuration-create-row-missing"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "preflight": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "4e1670803fd859f9"
+  },
+  "500@5:accept-current": {
+    "faulted": "POST /customapirequestparameters body <h5>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc configuration-create-pending"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open custom-api configuration-create-row-missing"
+        ],
+        "reads": 13
+      },
+      "resolutions": [
+        {
+          "prepared": "refused configuration-create-row-missing",
+          "resolved": null,
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "open custom-api configuration-create-row-missing"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "preflight": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "ef02f7bf85b9fb51"
+  },
+  "500@6:accept-current": {
+    "faulted": "POST /customapiresponseproperties body <h5>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc configuration-create-pending"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open custom-api configuration-create-row-missing"
+        ],
+        "reads": 15
+      },
+      "resolutions": [
+        {
+          "prepared": "refused configuration-create-row-missing",
+          "resolved": null,
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "open custom-api configuration-create-row-missing"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "preflight": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "183c189bcc1fb5fb"
+  },
+  "500@7:accept-current": {
+    "faulted": "POST /AddSolutionComponent body <h5>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc configuration-create-membership-incomplete"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-membership-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open custom-api configuration-create-membership-incomplete"
+        ],
+        "reads": 17
+      },
+      "resolutions": [
+        {
+          "prepared": "refused configuration-create-membership-incomplete",
+          "resolved": null,
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "open custom-api configuration-create-membership-incomplete"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "preflight": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "974ebee9b84385ae"
+  },
+  "500@8:accept-current": {
+    "faulted": "POST /AddSolutionComponent body <h5>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create"
+        ],
+        "unknown": [
+          "customApi contoso_Calc configuration-create-membership-incomplete"
+        ],
+        "refused": [
+          "duplicateRule email CONFIGURATION_STOPPED_AFTER_UNKNOWN"
+        ],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-membership-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open custom-api configuration-create-membership-incomplete"
+        ],
+        "reads": 17
+      },
+      "resolutions": [
+        {
+          "prepared": "refused configuration-create-membership-incomplete",
+          "resolved": null,
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "open custom-api configuration-create-membership-incomplete"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "preflight": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "55514b1ed63f109e"
+  },
+  "500@9:accept-current": {
+    "faulted": "POST /duplicaterules body <h7>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email configuration-create-pending"
+        ],
+        "refused": [],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open duplicate-rule configuration-create-row-missing"
+        ],
+        "reads": 2
+      },
+      "resolutions": [
+        {
+          "prepared": "refused configuration-create-row-missing",
+          "resolved": null,
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "open duplicate-rule configuration-create-row-missing"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "preflight": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "a4a935788fd7062f"
+  },
+  "500@10:accept-current": {
+    "faulted": "POST /duplicateruleconditions body <h7>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email configuration-create-pending"
+        ],
+        "refused": [],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g5>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open duplicate-rule configuration-create-row-missing"
+        ],
+        "reads": 11
+      },
+      "resolutions": [
+        {
+          "prepared": "refused configuration-create-row-missing",
+          "resolved": null,
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "configuration-create-pending",
+        "clearPages": "configuration-create-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "open duplicate-rule configuration-create-row-missing"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "preflight": {
+          "code": "configuration-create-pending"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g5>.meta.json",
+          "foldb-sdk-*/custom-apis/<g5>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "64e44881df15be21"
+  },
+  "500@11:accept-current": {
+    "faulted": "POST /AddSolutionComponent body <h7>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email configuration-create-membership-incomplete"
+        ],
+        "refused": [],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-membership-incomplete"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-publication-pending",
+        "clearPages": "configuration-create-publication-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open duplicate-rule configuration-create-membership-incomplete"
+        ],
+        "reads": 13
+      },
+      "resolutions": [
+        {
+          "prepared": "refused configuration-create-membership-incomplete",
+          "resolved": null,
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "configuration-create-publication-pending",
+        "clearPages": "configuration-create-publication-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "open duplicate-rule configuration-create-membership-incomplete"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "preflight": {
+          "code": "configuration-create-publication-pending"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g4>.meta.json",
+          "foldb-sdk-*/custom-apis/<g4>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "b5274665de542bf2"
+  },
+  "500@12:accept-current": {
+    "faulted": "POST /duplicaterules(<g4>)/Microsoft.Dynamics.CRM.PublishDuplicateRule body <h7>",
+    "summary": {
+      "first": {
+        "writes": [
+          "POST /environmentvariabledefinitions 204",
+          "POST /environmentvariablevalues 204",
+          "POST /connectionreferences 204",
+          "POST /customapis 204",
+          "POST /customapirequestparameters 204",
+          "POST /customapiresponseproperties 204",
+          "POST /AddSolutionComponent 200",
+          "POST /AddSolutionComponent 200",
+          "POST /duplicaterules 204",
+          "POST /duplicateruleconditions 204",
+          "POST /AddSolutionComponent 200"
+        ],
+        "saved": [
+          "environmentVariable contoso_ApiBase create",
+          "connectionReference contoso_sp create",
+          "customApi contoso_Calc create"
+        ],
+        "unknown": [
+          "duplicateRule email configuration-create-publication-pending"
+        ],
+        "refused": [],
+        "unchanged": [],
+        "incomplete": {
+          "code": "configuration-create-publication-pending"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      },
+      "guards": {
+        "clear": "configuration-create-publication-pending",
+        "clearPages": "configuration-create-publication-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspect": {
+        "answer": "ok",
+        "units": [
+          "open duplicate-rule configuration-create-publication-pending"
+        ],
+        "reads": 13
+      },
+      "resolutions": [
+        {
+          "prepared": "refused configuration-create-publication-pending",
+          "resolved": null,
+          "writes": 0
+        }
+      ],
+      "guardsAfter": {
+        "clear": "configuration-create-publication-pending",
+        "clearPages": "configuration-create-publication-pending",
+        "clearNoEnv": "configuration-create-context-mismatch",
+        "teardown": "configuration-create-workspace-in-use",
+        "acknowledge": "clear"
+      },
+      "inspectAfter": {
+        "answer": "ok",
+        "units": [
+          "open duplicate-rule configuration-create-publication-pending"
+        ]
+      },
+      "next": {
+        "writes": [],
+        "preflight": {
+          "code": "configuration-create-publication-pending"
+        },
+        "files": [
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.baseline.json",
+          "foldb-sdk-*/.metadata/custom-apis/<g3>.meta.json",
+          "foldb-sdk-*/custom-apis/<g3>.json",
+          "foldb-sdk-*/manifest.json",
+          "foldb-app-*/.maker-workspace/configuration-create-state.v1.json",
+          "foldb-app-*/app-spec.json"
+        ]
+      }
+    },
+    "sha": "e421df1860bf94f0"
+  }
+}

@@ -14,14 +14,14 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { makeRunner, provisionDataModel, relationshipExists } = require('../lib/entity-provision.js');
-const { compareRelationship, sameRelationship } = require('../lib/relationship-metadata.js');
-const { annotateLivePlan } = require('../lib/sdk-build.js');
-const { verifySpec } = require('../lib/verify-spec.js');
+const { makeRunner, provisionDataModel, relationshipExists } = require('../host/entity-provision.js');
+const { compareRelationship, sameRelationship } = require('../../engine/features/tables/relationship-metadata.js');
+const { annotateLivePlan } = require('../host/sdk-build.js');
+const { verifySpec } = require('../host/verify-spec.js');
 const { readerFor } = require('../verify-model-app.js');
 const { isTransientHalt } = require('../build-model-app.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 const SCHEMA = 'contoso_project_contoso_task';
 
 const ONE_TO_MANY = {
@@ -271,7 +271,7 @@ async function runBuild({ spec, answer, sleeps = [] }) {
   let result;
   let error;
   try {
-    result = await provisionDataModel({ sdk, provision, runner: makeRunner({ emit: (e) => events.push(e), total: 8 }), spec, apply: true, sleep: async (ms) => { sleeps.push(ms); } });
+    result = await provisionDataModel({ sdk, provision, runner: makeRunner({ emit: (e) => events.push(e), total: 8 }), spec, apply: true, preResolvedLanguageCode: 1033, sleep: async (ms) => { sleeps.push(ms); } });
   } catch (e) { error = e; }
   return { result, error, events, reads, creates, sleeps };
 }

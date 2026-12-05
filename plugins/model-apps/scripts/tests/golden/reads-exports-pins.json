@@ -1,0 +1,2462 @@
+{
+  "readTables no args": {
+    "value": {
+      "ok": true,
+      "count": 2,
+      "tables": [
+        {
+          "logicalName": "account",
+          "displayName": "Account",
+          "schemaName": "Account",
+          "isCustom": false
+        },
+        {
+          "logicalName": "cr_ticket",
+          "displayName": "Ticket",
+          "schemaName": "cr_Ticket",
+          "isCustom": true
+        }
+      ]
+    },
+    "requests": [
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity"
+    ]
+  },
+  "readTables mixed-case terms": {
+    "value": {
+      "ok": true,
+      "search": [
+        "Account",
+        "CR_TICKET"
+      ],
+      "count": 2,
+      "tables": [
+        {
+          "logicalName": "account",
+          "displayName": "Account",
+          "schemaName": "Account",
+          "isCustom": false
+        },
+        {
+          "logicalName": "cr_ticket",
+          "displayName": "Ticket",
+          "schemaName": "cr_Ticket",
+          "isCustom": true
+        }
+      ]
+    },
+    "requests": [
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity",
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity"
+    ]
+  },
+  "readTables exact, mixed case, one missing": {
+    "value": {
+      "ok": true,
+      "search": [
+        "ACCOUNT",
+        "incident"
+      ],
+      "exact": true,
+      "count": 1,
+      "tables": [
+        {
+          "logicalName": "account",
+          "displayName": "Account",
+          "schemaName": "Account",
+          "isCustom": false
+        }
+      ],
+      "missing": [
+        "incident"
+      ]
+    },
+    "requests": [
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity"
+    ]
+  },
+  "readTables exact without terms": {
+    "value": {
+      "ok": true,
+      "count": 2,
+      "tables": [
+        {
+          "logicalName": "account",
+          "displayName": "Account",
+          "schemaName": "Account",
+          "isCustom": false
+        },
+        {
+          "logicalName": "cr_ticket",
+          "displayName": "Ticket",
+          "schemaName": "cr_Ticket",
+          "isCustom": true
+        }
+      ]
+    },
+    "requests": [
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity"
+    ]
+  },
+  "readTables exact as a string": {
+    "value": {
+      "ok": true,
+      "search": [
+        "account"
+      ],
+      "exact": true,
+      "count": 1,
+      "tables": [
+        {
+          "logicalName": "account",
+          "displayName": "Account",
+          "schemaName": "Account",
+          "isCustom": false
+        }
+      ],
+      "missing": []
+    },
+    "requests": [
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity"
+    ]
+  },
+  "readTables terms as a string": {
+    "value": {
+      "ok": true,
+      "search": "account",
+      "count": 2,
+      "tables": [
+        {
+          "logicalName": "account",
+          "displayName": "Account",
+          "schemaName": "Account",
+          "isCustom": false
+        },
+        {
+          "logicalName": "cr_ticket",
+          "displayName": "Ticket",
+          "schemaName": "cr_Ticket",
+          "isCustom": true
+        }
+      ]
+    },
+    "requests": [
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity",
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity",
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity",
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity",
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity",
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity",
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity"
+    ]
+  },
+  "readTables type custom": {
+    "value": {
+      "ok": true,
+      "type": "custom",
+      "count": 1,
+      "tables": [
+        {
+          "logicalName": "cr_ticket",
+          "displayName": "Ticket",
+          "schemaName": "cr_Ticket",
+          "isCustom": true
+        }
+      ]
+    },
+    "requests": [
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity"
+    ]
+  },
+  "readTables type standard": {
+    "value": {
+      "ok": true,
+      "search": [
+        "a"
+      ],
+      "type": "standard",
+      "count": 1,
+      "tables": [
+        {
+          "logicalName": "account",
+          "displayName": "Account",
+          "schemaName": "Account",
+          "isCustom": false
+        }
+      ]
+    },
+    "requests": [
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity"
+    ]
+  },
+  "readTables type Custom (mixed case)": {
+    "threw": {
+      "class": "Error",
+      "message": "type must be custom, standard or all (got 'Custom')"
+    },
+    "requests": []
+  },
+  "readTables type empty": {
+    "threw": {
+      "class": "Error",
+      "message": "type must be custom, standard or all (got '')"
+    },
+    "requests": []
+  },
+  "readTables type null": {
+    "threw": {
+      "class": "Error",
+      "message": "type must be custom, standard or all (got 'null')"
+    },
+    "requests": []
+  },
+  "readTables a failed read": {
+    "threw": {
+      "class": "ConnectionError",
+      "code": "CONNECTION_ERROR",
+      "statusCode": 403,
+      "message": "HTTP 403 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName%2CSchemaName%2CEntitySetName%2CDisplayName%2CIsCustomEntity: the service said 403"
+    },
+    "requests": [
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity",
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity"
+    ]
+  },
+  "readTables an unreadable answer": {
+    "threw": {
+      "class": "SdkError",
+      "code": "TABLES_UNREADABLE",
+      "message": "The environment's tables could not be read: the platform answered HTTP 200 with a JSON object with no \"value\" list, which is not a list of tables. Nothing is known about which tables the environment holds — this is not an empty environment, so no table is missing, none should be created and none is safe to delete on the strength of it. If a sign-in or proxy page stands in front of the API, sign in again with the Azure CLI as the identity that owns the environment; then retry."
+    },
+    "requests": [
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity"
+    ]
+  },
+  "searchTerms": {
+    "value": [
+      [
+        "a",
+        "B"
+      ],
+      [],
+      [],
+      [
+        "Account"
+      ],
+      [
+        "42"
+      ],
+      [
+        "null"
+      ]
+    ]
+  },
+  "readLanguages": {
+    "value": {
+      "baseLanguage": {
+        "lcid": 1033,
+        "code": "en-US",
+        "name": "English (United States)",
+        "rtl": false
+      },
+      "languages": [
+        {
+          "lcid": 1033,
+          "code": "en-US",
+          "name": "English (United States)",
+          "rtl": false
+        },
+        {
+          "lcid": 1025,
+          "code": "ar-SA",
+          "name": "Arabic (Saudi Arabia)",
+          "rtl": true
+        }
+      ],
+      "unmapped": [],
+      "summary": [
+        "1033 en-US — RTL: No",
+        "1025 ar-SA — RTL: Yes"
+      ]
+    },
+    "requests": [
+      "GET /api/data/v9.0/organizations?$select=languagecode",
+      "GET /api/data/v9.0/RetrieveProvisionedLanguages()",
+      "GET /api/data/v9.0/RetrieveAvailableLanguages()"
+    ]
+  },
+  "readLanguages a failed read": {
+    "threw": {
+      "class": "ConnectionError",
+      "code": "CONNECTION_ERROR",
+      "statusCode": 401,
+      "message": "HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/organizations?$select=languagecode: the service said 401"
+    },
+    "requests": [
+      "GET /api/data/v9.0/organizations?$select=languagecode",
+      "GET /api/data/v9.0/organizations?$select=languagecode",
+      "GET /api/data/v9.0/organizations?$select=languagecode",
+      "GET /api/data/v9.0/organizations?$select=languagecode",
+      "GET /api/data/v9.0/organizations?$select=languagecode",
+      "GET /api/data/v9.0/organizations?$select=languagecode"
+    ]
+  },
+  "readLanguages an unreadable answer": {
+    "threw": {
+      "class": "SdkError",
+      "code": "ENVIRONMENT_LANGUAGES_UNREADABLE",
+      "message": "The org's languages could not be read: the organization read did not answer one row with a language code. Nothing is assumed in its place — retry, or check the caller's access to the org."
+    },
+    "requests": [
+      "GET /api/data/v9.0/organizations?$select=languagecode"
+    ]
+  },
+  "inspectFromFlags found": {
+    "value": {
+      "ok": true,
+      "solution": {
+        "solutionId": "44444444-4444-4444-4444-444444444444",
+        "uniqueName": "ContosoCore",
+        "friendlyName": "Contoso Core",
+        "version": "1.0.0.0",
+        "isManaged": false,
+        "publisherUniqueName": "contoso"
+      },
+      "cost": {
+        "gets": 1,
+        "refusedWrites": 0
+      }
+    },
+    "requests": [
+      "GET /api/data/v9.0/solutions?$select=solutionid,uniquename,friendlyname,version,ismanaged&$expand=publisherid($select=publisherid,uniquename,customizationprefix,customizationoptionvalueprefix)&$filter=uniquename eq 'ContosoCore'"
+    ]
+  },
+  "inspectFromFlags padded name": {
+    "value": {
+      "ok": true,
+      "solution": {
+        "solutionId": "44444444-4444-4444-4444-444444444444",
+        "uniqueName": "ContosoCore",
+        "friendlyName": "Contoso Core",
+        "version": "1.0.0.0",
+        "isManaged": false,
+        "publisherUniqueName": "contoso"
+      },
+      "cost": {
+        "gets": 1,
+        "refusedWrites": 0
+      }
+    },
+    "requests": [
+      "GET /api/data/v9.0/solutions?$select=solutionid,uniquename,friendlyname,version,ismanaged&$expand=publisherid($select=publisherid,uniquename,customizationprefix,customizationoptionvalueprefix)&$filter=uniquename eq 'ContosoCore'"
+    ]
+  },
+  "inspectFromFlags no solution": {
+    "value": {
+      "ok": false,
+      "error": {
+        "code": "SOLUTION_INSPECT_INPUT_INVALID",
+        "message": "a solution unique name or id is required"
+      }
+    },
+    "requests": []
+  },
+  "inspectFromFlags empty solution": {
+    "value": {
+      "ok": false,
+      "error": {
+        "code": "SOLUTION_INSPECT_INPUT_INVALID",
+        "message": "a solution unique name or id is required"
+      }
+    },
+    "requests": []
+  },
+  "inspectFromFlags a number for solution": {
+    "value": {
+      "ok": false,
+      "error": {
+        "code": "SOLUTION_INSPECT_INPUT_INVALID",
+        "message": "a solution unique name or id is required"
+      }
+    },
+    "requests": []
+  },
+  "inspectFromFlags true for solution": {
+    "value": {
+      "ok": false,
+      "error": {
+        "code": "SOLUTION_INSPECT_INPUT_INVALID",
+        "message": "a solution unique name or id is required"
+      }
+    },
+    "requests": []
+  },
+  "inspectFromFlags include-artifacts as a string": {
+    "value": {
+      "ok": true,
+      "solution": {
+        "solutionId": "44444444-4444-4444-4444-444444444444",
+        "uniqueName": "ContosoCore",
+        "friendlyName": "Contoso Core",
+        "version": "1.0.0.0",
+        "isManaged": false,
+        "publisherUniqueName": "contoso"
+      },
+      "cost": {
+        "gets": 1,
+        "refusedWrites": 0
+      }
+    },
+    "requests": [
+      "GET /api/data/v9.0/solutions?$select=solutionid,uniquename,friendlyname,version,ismanaged&$expand=publisherid($select=publisherid,uniquename,customizationprefix,customizationoptionvalueprefix)&$filter=uniquename eq 'ContosoCore'"
+    ]
+  },
+  "inspectFromFlags mixed-case env": {
+    "value": {
+      "ok": true,
+      "solution": {
+        "solutionId": "44444444-4444-4444-4444-444444444444",
+        "uniqueName": "ContosoCore",
+        "friendlyName": "Contoso Core",
+        "version": "1.0.0.0",
+        "isManaged": false,
+        "publisherUniqueName": "contoso"
+      },
+      "cost": {
+        "gets": 1,
+        "refusedWrites": 0
+      }
+    },
+    "requests": [
+      "GET /api/data/v9.0/solutions?$select=solutionid,uniquename,friendlyname,version,ismanaged&$expand=publisherid($select=publisherid,uniquename,customizationprefix,customizationoptionvalueprefix)&$filter=uniquename eq 'ContosoCore'"
+    ]
+  },
+  "inspectFromFlags no env": {
+    "threw": {
+      "class": "Error",
+      "message": "'undefined' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials)."
+    },
+    "requests": []
+  },
+  "inspectFromFlags a failed read": {
+    "value": {
+      "ok": false,
+      "error": {
+        "code": "CONNECTION_ERROR",
+        "statusCode": 500,
+        "message": "The service answered HTTP 500 (a service error); its own error text is not shown, because it can quote a record value."
+      },
+      "cost": {
+        "gets": 1,
+        "refusedWrites": 0
+      }
+    },
+    "requests": [
+      "GET /api/data/v9.0/solutions?$select=solutionid,uniquename,friendlyname,version,ismanaged&$expand=publisherid($select=publisherid,uniquename,customizationprefix,customizationoptionvalueprefix)&$filter=uniquename eq 'ContosoCore'",
+      "GET /api/data/v9.0/solutions?$select=solutionid,uniquename,friendlyname,version,ismanaged&$expand=publisherid($select=publisherid,uniquename,customizationprefix,customizationoptionvalueprefix)&$filter=uniquename eq 'ContosoCore'",
+      "GET /api/data/v9.0/solutions?$select=solutionid,uniquename,friendlyname,version,ismanaged&$expand=publisherid($select=publisherid,uniquename,customizationprefix,customizationoptionvalueprefix)&$filter=uniquename eq 'ContosoCore'",
+      "GET /api/data/v9.0/solutions?$select=solutionid,uniquename,friendlyname,version,ismanaged&$expand=publisherid($select=publisherid,uniquename,customizationprefix,customizationoptionvalueprefix)&$filter=uniquename eq 'ContosoCore'",
+      "GET /api/data/v9.0/solutions?$select=solutionid,uniquename,friendlyname,version,ismanaged&$expand=publisherid($select=publisherid,uniquename,customizationprefix,customizationoptionvalueprefix)&$filter=uniquename eq 'ContosoCore'",
+      "GET /api/data/v9.0/solutions?$select=solutionid,uniquename,friendlyname,version,ismanaged&$expand=publisherid($select=publisherid,uniquename,customizationprefix,customizationoptionvalueprefix)&$filter=uniquename eq 'ContosoCore'"
+    ]
+  },
+  "list-custom-apis helpers": {
+    "value": {
+      "BINDING_TYPE": {
+        "0": "Global",
+        "1": "Entity",
+        "2": "EntityCollection"
+      },
+      "PARAMETER_KIND_BY_TYPE": {
+        "0": "Boolean",
+        "1": "DateTime",
+        "2": "Decimal",
+        "6": "Float",
+        "7": "Integer",
+        "8": "Money",
+        "9": "Picklist",
+        "10": "String",
+        "11": "StringArray",
+        "12": "Guid"
+      },
+      "bindingTypeLabel": [
+        {
+          "in": [
+            0
+          ],
+          "out": "Global"
+        },
+        {
+          "in": [
+            1
+          ],
+          "out": "Entity"
+        },
+        {
+          "in": [
+            2
+          ],
+          "out": "EntityCollection"
+        },
+        {
+          "in": [
+            3
+          ],
+          "out": "Global"
+        },
+        {
+          "in": [
+            "1"
+          ],
+          "out": "Entity"
+        },
+        {
+          "in": [
+            null
+          ],
+          "out": "Global"
+        }
+      ],
+      "mapParameterKind": [
+        {
+          "in": [
+            0
+          ],
+          "out": "Boolean"
+        },
+        {
+          "in": [
+            1
+          ],
+          "out": "DateTime"
+        },
+        {
+          "in": [
+            2
+          ],
+          "out": "Decimal"
+        },
+        {
+          "in": [
+            3
+          ],
+          "out": null
+        },
+        {
+          "in": [
+            4
+          ],
+          "out": null
+        },
+        {
+          "in": [
+            5
+          ],
+          "out": null
+        },
+        {
+          "in": [
+            6
+          ],
+          "out": "Float"
+        },
+        {
+          "in": [
+            7
+          ],
+          "out": "Integer"
+        },
+        {
+          "in": [
+            8
+          ],
+          "out": "Money"
+        },
+        {
+          "in": [
+            9
+          ],
+          "out": "Picklist"
+        },
+        {
+          "in": [
+            10
+          ],
+          "out": "String"
+        },
+        {
+          "in": [
+            11
+          ],
+          "out": "StringArray"
+        },
+        {
+          "in": [
+            12
+          ],
+          "out": "Guid"
+        },
+        {
+          "in": [
+            13
+          ],
+          "out": null
+        },
+        {
+          "in": [
+            99
+          ],
+          "out": null
+        },
+        {
+          "in": [
+            "5"
+          ],
+          "out": null
+        },
+        {
+          "in": [
+            null
+          ],
+          "out": null
+        }
+      ],
+      "buildCustomApiFilter": [
+        {
+          "in": [
+            []
+          ],
+          "out": "isprivate eq false and (bindingtype eq 0)"
+        },
+        {
+          "in": [
+            [
+              "account"
+            ]
+          ],
+          "out": "isprivate eq false and (bindingtype eq 0 or (boundentitylogicalname eq 'account'))"
+        },
+        {
+          "in": [
+            [
+              "Account",
+              "contact"
+            ]
+          ],
+          "out": "isprivate eq false and (bindingtype eq 0 or (boundentitylogicalname eq 'Account' or boundentitylogicalname eq 'contact'))"
+        },
+        {
+          "in": [
+            [
+              "o'brien"
+            ]
+          ],
+          "out": "isprivate eq false and (bindingtype eq 0 or (boundentitylogicalname eq 'o''brien'))"
+        },
+        {
+          "in": [
+            null
+          ],
+          "out": "isprivate eq false and (bindingtype eq 0)"
+        }
+      ],
+      "parameterKindsFromRows": [
+        {
+          "in": [
+            []
+          ],
+          "out": {}
+        },
+        {
+          "in": [
+            [
+              {
+                "uniquename": "Target",
+                "type": 5,
+                "isoptional": true,
+                "logicalentityname": "account"
+              },
+              {
+                "uniquename": "Count",
+                "type": 7
+              }
+            ]
+          ],
+          "out": {
+            "Count": "Integer"
+          }
+        },
+        {
+          "in": [
+            null
+          ],
+          "out": {}
+        }
+      ],
+      "toCustomApiEntry": [
+        {
+          "in": [
+            {
+              "uniquename": "contoso_A",
+              "isprivate": false,
+              "bindingtype": 1,
+              "boundentitylogicalname": "Account",
+              "isfunction": true,
+              "CustomAPIRequestParameters": [
+                {
+                  "uniquename": "Target",
+                  "type": 5,
+                  "logicalentityname": "account"
+                }
+              ],
+              "CustomAPIResponseProperties": [
+                {
+                  "type": 3
+                }
+              ]
+            }
+          ],
+          "out": {
+            "name": "contoso_A",
+            "displayName": "contoso_A",
+            "isFunction": true,
+            "bindingType": "Entity",
+            "parameterKinds": {},
+            "boundEntityLogicalName": "Account",
+            "lookupParameters": {
+              "Target": {
+                "isOptional": false,
+                "logicalEntityName": "account"
+              }
+            }
+          }
+        },
+        {
+          "in": [
+            {
+              "uniquename": "contoso_B"
+            }
+          ],
+          "out": {
+            "name": "contoso_B",
+            "displayName": "contoso_B",
+            "isFunction": false,
+            "bindingType": "Global",
+            "parameterKinds": {}
+          }
+        }
+      ]
+    }
+  },
+  "write-app-spec-doc designGaps": {
+    "value": [
+      [
+        "no jobs-to-be-done captured (personas[] is empty) — the app has no recorded purpose, and this spec authors no security role, so it does not say who can open the app",
+        "no generative pages — per the genpage-first policy, overview/dashboard/analytics/wizard surfaces should be pages"
+      ],
+      [
+        "no jobs-to-be-done captured (personas[] is empty) — the app has no recorded purpose, and this spec authors no security role, so it does not say who can open the app",
+        "no generative pages — per the genpage-first policy, overview/dashboard/analytics/wizard surfaces should be pages"
+      ],
+      [
+        "no jobs-to-be-done captured (personas[] is empty) — the app has no recorded purpose, and this spec authors no security role, so it does not say who can open the app",
+        "no generative pages — per the genpage-first policy, overview/dashboard/analytics/wizard surfaces should be pages"
+      ],
+      [
+        "no jobs-to-be-done captured (personas[] is empty) — the app has no recorded purpose, and this spec authors no security role, so it does not say who can open the app",
+        "no generative pages — per the genpage-first policy, overview/dashboard/analytics/wizard surfaces should be pages"
+      ]
+    ]
+  },
+  "write-app-spec-doc discoverAppAccess": {
+    "value": [
+      {
+        "state": "unreadable",
+        "appUnique": "",
+        "reason": "the spec does not name the app (it needs app.uniqueName, or app.name and solution.publisherPrefix)"
+      },
+      {
+        "state": "unreadable",
+        "appUnique": "",
+        "reason": "the spec does not name the app (it needs app.uniqueName, or app.name and solution.publisherPrefix)"
+      },
+      {
+        "state": "unreadable",
+        "appUnique": "contoso_App",
+        "reason": "'not a url' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials)."
+      },
+      {
+        "state": "unreadable",
+        "appUnique": "cr_contoso",
+        "reason": "'https://example.com' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials)."
+      },
+      {
+        "state": "unreadable",
+        "appUnique": "",
+        "reason": "the spec does not name the app (it needs app.uniqueName, or app.name and solution.publisherPrefix)"
+      }
+    ]
+  },
+  "planFromFlags a package nobody answers": {
+    "value": {
+      "ok": false,
+      "applied": false,
+      "applyAvailable": false,
+      "fallbackImport": false,
+      "error": {
+        "code": "PROMOTION_VERIFICATION_UNAVAILABLE",
+        "problem": {
+          "code": "PROMOTION_VERIFICATION_UNAVAILABLE",
+          "phase": "preflight",
+          "blocking": true,
+          "message": "A required reader, condition or certified protocol is unavailable (the environment identity could not be read)."
+        }
+      },
+      "gets": 2,
+      "writeAttempts": 0
+    },
+    "requests": {
+      "source": [
+        "GET /api/data/v9.0/WhoAmI",
+        "GET /api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default'"
+      ],
+      "target": []
+    }
+  },
+  "planFromFlags every switch and a mode": {
+    "value": {
+      "ok": false,
+      "applied": false,
+      "applyAvailable": false,
+      "fallbackImport": false,
+      "error": {
+        "code": "PROMOTION_VERIFICATION_UNAVAILABLE",
+        "problem": {
+          "code": "PROMOTION_VERIFICATION_UNAVAILABLE",
+          "phase": "preflight",
+          "blocking": true,
+          "message": "A required reader, condition or certified protocol is unavailable (the environment identity could not be read)."
+        }
+      },
+      "gets": 2,
+      "writeAttempts": 0
+    },
+    "requests": {
+      "source": [
+        "GET /api/data/v9.0/WhoAmI",
+        "GET /api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default'"
+      ],
+      "target": []
+    }
+  },
+  "planFromFlags switches as strings": {
+    "value": {
+      "ok": false,
+      "applied": false,
+      "applyAvailable": false,
+      "fallbackImport": false,
+      "error": {
+        "code": "PROMOTION_VERIFICATION_UNAVAILABLE",
+        "problem": {
+          "code": "PROMOTION_VERIFICATION_UNAVAILABLE",
+          "phase": "preflight",
+          "blocking": true,
+          "message": "A required reader, condition or certified protocol is unavailable (the environment identity could not be read)."
+        }
+      },
+      "gets": 2,
+      "writeAttempts": 0
+    },
+    "requests": {
+      "source": [
+        "GET /api/data/v9.0/WhoAmI",
+        "GET /api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default'"
+      ],
+      "target": []
+    }
+  },
+  "planFromFlags not a zip": {
+    "value": {
+      "ok": false,
+      "applied": false,
+      "applyAvailable": false,
+      "fallbackImport": false,
+      "error": {
+        "code": "PROMOTION_PACKAGE_UNREADABLE",
+        "problem": {
+          "code": "PROMOTION_PACKAGE_UNREADABLE",
+          "phase": "preflight",
+          "blocking": true,
+          "message": "The package is not a solution package this SDK reads safely (no end-of-central-directory record)."
+        }
+      },
+      "gets": 0,
+      "writeAttempts": 0
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags an empty package": {
+    "threw": {
+      "class": "PromotionPlanInputError",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "The solution package must be a non-empty file."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags a missing package": {
+    "threw": {
+      "class": "Error",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "--package must name a readable file."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags no package": {
+    "threw": {
+      "class": "Error",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "--package must name a readable file."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags unreadable settings": {
+    "threw": {
+      "class": "Error",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "--settings must name a readable JSON file."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags settings not JSON": {
+    "threw": {
+      "class": "Error",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "--settings must name a readable JSON file."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags settings an array": {
+    "threw": {
+      "class": "PromotionPlanInputError",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "The deployment settings must be a JSON object."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags settings variables not a list": {
+    "threw": {
+      "class": "PromotionPlanInputError",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "The deployment settings' EnvironmentVariables must be an array."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags settings null": {
+    "value": {
+      "ok": false,
+      "applied": false,
+      "applyAvailable": false,
+      "fallbackImport": false,
+      "error": {
+        "code": "PROMOTION_VERIFICATION_UNAVAILABLE",
+        "problem": {
+          "code": "PROMOTION_VERIFICATION_UNAVAILABLE",
+          "phase": "preflight",
+          "blocking": true,
+          "message": "A required reader, condition or certified protocol is unavailable (the environment identity could not be read)."
+        }
+      },
+      "gets": 2,
+      "writeAttempts": 0
+    },
+    "requests": {
+      "source": [
+        "GET /api/data/v9.0/WhoAmI",
+        "GET /api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default'"
+      ],
+      "target": []
+    }
+  },
+  "planFromFlags unreadable requirements": {
+    "threw": {
+      "class": "Error",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "--requirements must name a readable JSON file."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags requirements not a list": {
+    "threw": {
+      "class": "PromotionPlanInputError",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "The requirements must be an array."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags a bad mode": {
+    "threw": {
+      "class": "PromotionPlanInputError",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "The mode must be managed or unmanaged."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags no app": {
+    "threw": {
+      "class": "PromotionPlanInputError",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "The app unique name is required."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags an empty app": {
+    "threw": {
+      "class": "PromotionPlanInputError",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "The app unique name is required."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags a number for app": {
+    "threw": {
+      "class": "PromotionPlanInputError",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "The app unique name is required."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags a bad source env": {
+    "threw": {
+      "class": "Error",
+      "message": "'https://contoso.crm.dynamics.com/x' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials)."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags no target env": {
+    "threw": {
+      "class": "Error",
+      "message": "'undefined' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials)."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags a mixed-case env": {
+    "value": {
+      "ok": false,
+      "applied": false,
+      "applyAvailable": false,
+      "fallbackImport": false,
+      "error": {
+        "code": "PROMOTION_VERIFICATION_UNAVAILABLE",
+        "problem": {
+          "code": "PROMOTION_VERIFICATION_UNAVAILABLE",
+          "phase": "preflight",
+          "blocking": true,
+          "message": "A required reader, condition or certified protocol is unavailable (the environment identity could not be read)."
+        }
+      },
+      "gets": 2,
+      "writeAttempts": 0
+    },
+    "requests": {
+      "source": [
+        "GET /api/data/v9.0/WhoAmI",
+        "GET /api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default'"
+      ],
+      "target": []
+    }
+  },
+  "readTables odd: terms a number": {
+    "value": {
+      "ok": true,
+      "count": 2,
+      "tables": [
+        {
+          "logicalName": "account",
+          "displayName": "Account",
+          "schemaName": "Account",
+          "isCustom": false
+        },
+        {
+          "logicalName": "cr_ticket",
+          "displayName": "Ticket",
+          "schemaName": "cr_Ticket",
+          "isCustom": true
+        }
+      ]
+    },
+    "requests": [
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity"
+    ]
+  },
+  "readTables odd: terms an object": {
+    "value": {
+      "ok": true,
+      "count": 2,
+      "tables": [
+        {
+          "logicalName": "account",
+          "displayName": "Account",
+          "schemaName": "Account",
+          "isCustom": false
+        },
+        {
+          "logicalName": "cr_ticket",
+          "displayName": "Ticket",
+          "schemaName": "cr_Ticket",
+          "isCustom": true
+        }
+      ]
+    },
+    "requests": [
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity"
+    ]
+  },
+  "readTables odd: terms an empty object": {
+    "value": {
+      "ok": true,
+      "count": 2,
+      "tables": [
+        {
+          "logicalName": "account",
+          "displayName": "Account",
+          "schemaName": "Account",
+          "isCustom": false
+        },
+        {
+          "logicalName": "cr_ticket",
+          "displayName": "Ticket",
+          "schemaName": "cr_Ticket",
+          "isCustom": true
+        }
+      ]
+    },
+    "requests": [
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity"
+    ]
+  },
+  "readTables odd: terms true": {
+    "value": {
+      "ok": true,
+      "count": 2,
+      "tables": [
+        {
+          "logicalName": "account",
+          "displayName": "Account",
+          "schemaName": "Account",
+          "isCustom": false
+        },
+        {
+          "logicalName": "cr_ticket",
+          "displayName": "Ticket",
+          "schemaName": "cr_Ticket",
+          "isCustom": true
+        }
+      ]
+    },
+    "requests": [
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity"
+    ]
+  },
+  "readTables odd: terms null": {
+    "value": {
+      "ok": true,
+      "count": 2,
+      "tables": [
+        {
+          "logicalName": "account",
+          "displayName": "Account",
+          "schemaName": "Account",
+          "isCustom": false
+        },
+        {
+          "logicalName": "cr_ticket",
+          "displayName": "Ticket",
+          "schemaName": "cr_Ticket",
+          "isCustom": true
+        }
+      ]
+    },
+    "requests": [
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity"
+    ]
+  },
+  "readTables odd: terms a string, exact": {
+    "threw": {
+      "class": "TypeError",
+      "message": "terms.filter is not a function"
+    },
+    "requests": [
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity"
+    ]
+  },
+  "readTables odd: terms a number, exact": {
+    "value": {
+      "ok": true,
+      "count": 2,
+      "tables": [
+        {
+          "logicalName": "account",
+          "displayName": "Account",
+          "schemaName": "Account",
+          "isCustom": false
+        },
+        {
+          "logicalName": "cr_ticket",
+          "displayName": "Ticket",
+          "schemaName": "cr_Ticket",
+          "isCustom": true
+        }
+      ]
+    },
+    "requests": [
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity"
+    ]
+  },
+  "readTables odd: terms a string beyond the BMP": {
+    "value": {
+      "ok": true,
+      "search": "a😀",
+      "count": 1,
+      "tables": [
+        {
+          "logicalName": "account",
+          "displayName": "Account",
+          "schemaName": "Account",
+          "isCustom": false
+        }
+      ]
+    },
+    "requests": [
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity",
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity",
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity"
+    ]
+  },
+  "readTables odd: terms array-like": {
+    "value": {
+      "ok": true,
+      "search": {
+        "0": "account",
+        "length": 1
+      },
+      "count": 1,
+      "tables": [
+        {
+          "logicalName": "account",
+          "displayName": "Account",
+          "schemaName": "Account",
+          "isCustom": false
+        }
+      ]
+    },
+    "requests": [
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity"
+    ]
+  },
+  "readTables odd: terms array-like, exact": {
+    "threw": {
+      "class": "TypeError",
+      "message": "terms is not iterable"
+    },
+    "requests": [
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity"
+    ]
+  },
+  "readTables odd: terms holding a number": {
+    "threw": {
+      "class": "TypeError",
+      "message": "(e ?? \"\").toLowerCase is not a function"
+    },
+    "requests": [
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity"
+    ]
+  },
+  "readTables odd: terms holding null, exact": {
+    "threw": {
+      "class": "TypeError",
+      "message": "Cannot read properties of null (reading 'toLowerCase')"
+    },
+    "requests": [
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity"
+    ]
+  },
+  "readTables odd: terms holding an array": {
+    "threw": {
+      "class": "TypeError",
+      "message": "(e ?? \"\").toLowerCase is not a function"
+    },
+    "requests": [
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity"
+    ]
+  },
+  "readTables odd: args null": {
+    "threw": {
+      "class": "TypeError",
+      "message": "Cannot read properties of null (reading 'terms')"
+    },
+    "requests": []
+  },
+  "readTables odd: args a number": {
+    "value": {
+      "ok": true,
+      "count": 2,
+      "tables": [
+        {
+          "logicalName": "account",
+          "displayName": "Account",
+          "schemaName": "Account",
+          "isCustom": false
+        },
+        {
+          "logicalName": "cr_ticket",
+          "displayName": "Ticket",
+          "schemaName": "cr_Ticket",
+          "isCustom": true
+        }
+      ]
+    },
+    "requests": [
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity"
+    ]
+  },
+  "readTables odd: args a string": {
+    "value": {
+      "ok": true,
+      "count": 2,
+      "tables": [
+        {
+          "logicalName": "account",
+          "displayName": "Account",
+          "schemaName": "Account",
+          "isCustom": false
+        },
+        {
+          "logicalName": "cr_ticket",
+          "displayName": "Ticket",
+          "schemaName": "cr_Ticket",
+          "isCustom": true
+        }
+      ]
+    },
+    "requests": [
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity"
+    ]
+  },
+  "readTables odd: args an array": {
+    "value": {
+      "ok": true,
+      "count": 2,
+      "tables": [
+        {
+          "logicalName": "account",
+          "displayName": "Account",
+          "schemaName": "Account",
+          "isCustom": false
+        },
+        {
+          "logicalName": "cr_ticket",
+          "displayName": "Ticket",
+          "schemaName": "cr_Ticket",
+          "isCustom": true
+        }
+      ]
+    },
+    "requests": [
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity"
+    ]
+  },
+  "readTables odd: exact null": {
+    "value": {
+      "ok": true,
+      "search": [
+        "account"
+      ],
+      "count": 1,
+      "tables": [
+        {
+          "logicalName": "account",
+          "displayName": "Account",
+          "schemaName": "Account",
+          "isCustom": false
+        }
+      ]
+    },
+    "requests": [
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity"
+    ]
+  },
+  "readTables odd: exact an object": {
+    "value": {
+      "ok": true,
+      "search": [
+        "account"
+      ],
+      "exact": true,
+      "count": 1,
+      "tables": [
+        {
+          "logicalName": "account",
+          "displayName": "Account",
+          "schemaName": "Account",
+          "isCustom": false
+        }
+      ],
+      "missing": []
+    },
+    "requests": [
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity"
+    ]
+  },
+  "readTables odd: type a number": {
+    "threw": {
+      "class": "Error",
+      "message": "type must be custom, standard or all (got '42')"
+    },
+    "requests": []
+  },
+  "readTables odd: type an array": {
+    "threw": {
+      "class": "Error",
+      "message": "type must be custom, standard or all (got 'custom')"
+    },
+    "requests": []
+  },
+  "readTables odd: a frozen bag": {
+    "value": {
+      "ok": true,
+      "search": [
+        "ACCOUNT",
+        "nope"
+      ],
+      "exact": true,
+      "type": "all",
+      "count": 1,
+      "tables": [
+        {
+          "logicalName": "account",
+          "displayName": "Account",
+          "schemaName": "Account",
+          "isCustom": false
+        }
+      ],
+      "missing": [
+        "nope"
+      ]
+    },
+    "requests": [
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity"
+    ]
+  },
+  "readTables odd: a getter-backed bag, exact": {
+    "value": {
+      "ok": true,
+      "search": [
+        "account",
+        "nope"
+      ],
+      "exact": true,
+      "type": "standard",
+      "count": 1,
+      "tables": [
+        {
+          "logicalName": "account",
+          "displayName": "Account",
+          "schemaName": "Account",
+          "isCustom": false
+        }
+      ],
+      "missing": [
+        "nope"
+      ]
+    },
+    "requests": [
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity"
+    ],
+    "reads": {
+      "terms": 1,
+      "type": 6,
+      "exact": 1
+    }
+  },
+  "readTables odd: a getter-backed bag": {
+    "value": {
+      "ok": true,
+      "search": [
+        "a",
+        "T"
+      ],
+      "type": "custom",
+      "count": 1,
+      "tables": [
+        {
+          "logicalName": "cr_ticket",
+          "displayName": "Ticket",
+          "schemaName": "cr_Ticket",
+          "isCustom": true
+        }
+      ]
+    },
+    "requests": [
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity",
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity"
+    ],
+    "reads": {
+      "terms": 1,
+      "type": 8
+    }
+  },
+  "readTables odd: a getter-backed bag with a string": {
+    "value": {
+      "ok": true,
+      "search": "ac",
+      "count": 2,
+      "tables": [
+        {
+          "logicalName": "account",
+          "displayName": "Account",
+          "schemaName": "Account",
+          "isCustom": false
+        },
+        {
+          "logicalName": "cr_ticket",
+          "displayName": "Ticket",
+          "schemaName": "cr_Ticket",
+          "isCustom": true
+        }
+      ]
+    },
+    "requests": [
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity",
+      "GET /api/data/v9.0/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity"
+    ],
+    "reads": {
+      "terms": 1,
+      "exact": 1
+    }
+  },
+  "searchTerms odd": {
+    "value": [
+      [
+        "undefined"
+      ],
+      [
+        "[object Object]"
+      ],
+      [],
+      [
+        "a",
+        "b"
+      ],
+      [
+        "x",
+        "y"
+      ],
+      [
+        "true"
+      ],
+      [
+        "c"
+      ]
+    ]
+  },
+  "readLanguages odd env: null": {
+    "threw": {
+      "class": "InvalidArgumentError",
+      "code": "INVALID_ARGUMENT",
+      "message": "A connection binding needs an absolute https instance URL (http only for this machine) with no path, query, fragment or credentials."
+    },
+    "requests": []
+  },
+  "readLanguages odd env: a number": {
+    "threw": {
+      "class": "InvalidArgumentError",
+      "code": "INVALID_ARGUMENT",
+      "message": "A connection binding needs an absolute https instance URL (http only for this machine) with no path, query, fragment or credentials."
+    },
+    "requests": []
+  },
+  "readLanguages odd env: undefined": {
+    "threw": {
+      "class": "InvalidArgumentError",
+      "code": "INVALID_ARGUMENT",
+      "message": "A connection binding needs an absolute https instance URL (http only for this machine) with no path, query, fragment or credentials."
+    },
+    "requests": []
+  },
+  "readLanguages odd env: not a URL": {
+    "threw": {
+      "class": "InvalidArgumentError",
+      "code": "INVALID_ARGUMENT",
+      "message": "A connection binding needs an absolute https instance URL (http only for this machine) with no path, query, fragment or credentials."
+    },
+    "requests": []
+  },
+  "readLanguages odd env: an object": {
+    "threw": {
+      "class": "InvalidArgumentError",
+      "code": "INVALID_ARGUMENT",
+      "message": "A connection binding needs an absolute https instance URL (http only for this machine) with no path, query, fragment or credentials."
+    },
+    "requests": []
+  },
+  "inspectFromFlags odd: flags null": {
+    "threw": {
+      "class": "TypeError",
+      "message": "Cannot read properties of null (reading 'env')"
+    },
+    "requests": []
+  },
+  "inspectFromFlags odd: flags a number": {
+    "threw": {
+      "class": "Error",
+      "message": "'undefined' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials)."
+    },
+    "requests": []
+  },
+  "inspectFromFlags odd: flags an array": {
+    "threw": {
+      "class": "Error",
+      "message": "'undefined' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials)."
+    },
+    "requests": []
+  },
+  "inspectFromFlags odd: solution an array": {
+    "value": {
+      "ok": false,
+      "error": {
+        "code": "SOLUTION_INSPECT_INPUT_INVALID",
+        "message": "a solution unique name or id is required"
+      }
+    },
+    "requests": []
+  },
+  "inspectFromFlags odd: solution an object": {
+    "value": {
+      "ok": false,
+      "error": {
+        "code": "SOLUTION_INSPECT_INPUT_INVALID",
+        "message": "a solution unique name or id is required"
+      }
+    },
+    "requests": []
+  },
+  "inspectFromFlags odd: solution null": {
+    "value": {
+      "ok": false,
+      "error": {
+        "code": "SOLUTION_INSPECT_INPUT_INVALID",
+        "message": "a solution unique name or id is required"
+      }
+    },
+    "requests": []
+  },
+  "inspectFromFlags odd: include-artifacts null": {
+    "value": {
+      "ok": true,
+      "solution": {
+        "solutionId": "44444444-4444-4444-4444-444444444444",
+        "uniqueName": "ContosoCore",
+        "friendlyName": "Contoso Core",
+        "version": "1.0.0.0",
+        "isManaged": false,
+        "publisherUniqueName": "contoso"
+      },
+      "cost": {
+        "gets": 1,
+        "refusedWrites": 0
+      }
+    },
+    "requests": [
+      "GET /api/data/v9.0/solutions?$select=solutionid,uniquename,friendlyname,version,ismanaged&$expand=publisherid($select=publisherid,uniquename,customizationprefix,customizationoptionvalueprefix)&$filter=uniquename eq 'ContosoCore'"
+    ]
+  },
+  "inspectFromFlags odd: include-artifacts true": {
+    "value": {
+      "ok": false,
+      "solution": {
+        "solutionId": "44444444-4444-4444-4444-444444444444",
+        "uniqueName": "ContosoCore",
+        "friendlyName": "Contoso Core",
+        "version": "1.0.0.0",
+        "isManaged": false,
+        "publisherUniqueName": "contoso"
+      },
+      "cost": {
+        "gets": 7,
+        "refusedWrites": 0
+      },
+      "error": {
+        "code": "CONNECTION_ERROR",
+        "statusCode": 404,
+        "message": "The service answered HTTP 404 (not found: it does not exist, or this user cannot see it); its own error text is not shown, because it can quote a record value."
+      }
+    },
+    "requests": [
+      "GET /api/data/v9.0/solutions?$select=solutionid,uniquename,friendlyname,version,ismanaged&$expand=publisherid($select=publisherid,uniquename,customizationprefix,customizationoptionvalueprefix)&$filter=uniquename eq 'ContosoCore'",
+      "GET /api/data/v9.0/EntityDefinitions(LogicalName='uxagentproject')?$select=ObjectTypeCode",
+      "GET /api/data/v9.0/EntityDefinitions(LogicalName='connectionreference')?$select=ObjectTypeCode",
+      "GET /api/data/v9.0/EntityDefinitions(LogicalName='customapi')?$select=ObjectTypeCode",
+      "GET /api/data/v9.0/EntityDefinitions(LogicalName='customapirequestparameter')?$select=ObjectTypeCode",
+      "GET /api/data/v9.0/EntityDefinitions(LogicalName='customapiresponseproperty')?$select=ObjectTypeCode",
+      "GET /api/data/v9.0/solutioncomponents?$select=objectid,componenttype,rootcomponentbehavior&$filter=_solutionid_value eq 44444444-4444-4444-4444-444444444444 and (componenttype eq 1 or componenttype eq 26 or componenttype eq 29 or componenttype eq 59 or componenttype eq 60 or componenttype eq 80 or componenttype eq 380 or componenttype eq 381 or componenttype eq 70 or componenttype eq 4414 or componenttype eq 4416 or componenttype eq 44 or componenttype eq 45)"
+    ]
+  },
+  "inspectFromFlags odd: env a number": {
+    "threw": {
+      "class": "Error",
+      "message": "'42' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials)."
+    },
+    "requests": []
+  },
+  "inspectFromFlags odd: a frozen bag": {
+    "value": {
+      "ok": true,
+      "solution": {
+        "solutionId": "44444444-4444-4444-4444-444444444444",
+        "uniqueName": "ContosoCore",
+        "friendlyName": "Contoso Core",
+        "version": "1.0.0.0",
+        "isManaged": false,
+        "publisherUniqueName": "contoso"
+      },
+      "cost": {
+        "gets": 1,
+        "refusedWrites": 0
+      }
+    },
+    "requests": [
+      "GET /api/data/v9.0/solutions?$select=solutionid,uniquename,friendlyname,version,ismanaged&$expand=publisherid($select=publisherid,uniquename,customizationprefix,customizationoptionvalueprefix)&$filter=uniquename eq 'ContosoCore'"
+    ]
+  },
+  "inspectFromFlags odd: undefined flags": {
+    "threw": {
+      "class": "TypeError",
+      "message": "Cannot read properties of undefined (reading 'env')"
+    },
+    "requests": []
+  },
+  "inspectFromFlags odd: a getter-backed bag": {
+    "value": {
+      "ok": false,
+      "solution": {
+        "solutionId": "44444444-4444-4444-4444-444444444444",
+        "uniqueName": "ContosoCore",
+        "friendlyName": "Contoso Core",
+        "version": "1.0.0.0",
+        "isManaged": false,
+        "publisherUniqueName": "contoso"
+      },
+      "cost": {
+        "gets": 7,
+        "refusedWrites": 0
+      },
+      "error": {
+        "code": "CONNECTION_ERROR",
+        "statusCode": 404,
+        "message": "The service answered HTTP 404 (not found: it does not exist, or this user cannot see it); its own error text is not shown, because it can quote a record value."
+      }
+    },
+    "requests": [
+      "GET /api/data/v9.0/solutions?$select=solutionid,uniquename,friendlyname,version,ismanaged&$expand=publisherid($select=publisherid,uniquename,customizationprefix,customizationoptionvalueprefix)&$filter=uniquename eq 'ContosoCore'",
+      "GET /api/data/v9.0/EntityDefinitions(LogicalName='uxagentproject')?$select=ObjectTypeCode",
+      "GET /api/data/v9.0/EntityDefinitions(LogicalName='connectionreference')?$select=ObjectTypeCode",
+      "GET /api/data/v9.0/EntityDefinitions(LogicalName='customapi')?$select=ObjectTypeCode",
+      "GET /api/data/v9.0/EntityDefinitions(LogicalName='customapirequestparameter')?$select=ObjectTypeCode",
+      "GET /api/data/v9.0/EntityDefinitions(LogicalName='customapiresponseproperty')?$select=ObjectTypeCode",
+      "GET /api/data/v9.0/solutioncomponents?$select=objectid,componenttype,rootcomponentbehavior&$filter=_solutionid_value eq 44444444-4444-4444-4444-444444444444 and (componenttype eq 1 or componenttype eq 26 or componenttype eq 29 or componenttype eq 59 or componenttype eq 60 or componenttype eq 80 or componenttype eq 380 or componenttype eq 381 or componenttype eq 70 or componenttype eq 4414 or componenttype eq 4416 or componenttype eq 44 or componenttype eq 45)"
+    ],
+    "reads": {
+      "env": 1,
+      "solution": 1,
+      "include-artifacts": 1
+    }
+  },
+  "list-custom-apis helpers odd": {
+    "value": {
+      "bindingTypeLabel": [
+        {
+          "in": "undefined",
+          "out": "Global"
+        },
+        {
+          "in": "object",
+          "out": "Global"
+        },
+        {
+          "in": "object",
+          "out": "Global"
+        },
+        {
+          "in": "number",
+          "out": "Global"
+        },
+        {
+          "in": "number",
+          "out": "Global"
+        },
+        {
+          "in": "string",
+          "out": "Global"
+        },
+        {
+          "in": "boolean",
+          "out": "Global"
+        },
+        {
+          "in": "object",
+          "out": "Global"
+        }
+      ],
+      "mapParameterKind": [
+        {
+          "in": "undefined",
+          "out": null
+        },
+        {
+          "in": "object",
+          "out": null
+        },
+        {
+          "in": "object",
+          "out": null
+        },
+        {
+          "in": "number",
+          "out": null
+        },
+        {
+          "in": "number",
+          "out": null
+        },
+        {
+          "in": "string",
+          "out": null
+        },
+        {
+          "in": "boolean",
+          "out": null
+        },
+        {
+          "in": "object",
+          "out": null
+        }
+      ],
+      "buildCustomApiFilter": [
+        {
+          "in": "undefined",
+          "out": "isprivate eq false and (bindingtype eq 0)"
+        },
+        {
+          "in": "object",
+          "threw": {
+            "class": "TypeError",
+            "message": "(entities || []).map is not a function"
+          }
+        },
+        {
+          "in": "object",
+          "out": "isprivate eq false and (bindingtype eq 0)"
+        },
+        {
+          "in": "number",
+          "threw": {
+            "class": "TypeError",
+            "message": "(entities || []).map is not a function"
+          }
+        },
+        {
+          "in": "number",
+          "threw": {
+            "class": "TypeError",
+            "message": "(entities || []).map is not a function"
+          }
+        },
+        {
+          "in": "string",
+          "threw": {
+            "class": "TypeError",
+            "message": "(entities || []).map is not a function"
+          }
+        },
+        {
+          "in": "boolean",
+          "threw": {
+            "class": "TypeError",
+            "message": "(entities || []).map is not a function"
+          }
+        },
+        {
+          "in": "object",
+          "threw": {
+            "class": "TypeError",
+            "message": "(entities || []).map is not a function"
+          }
+        },
+        {
+          "in": "object",
+          "out": "isprivate eq false and (bindingtype eq 0)"
+        },
+        {
+          "in": "string",
+          "threw": {
+            "class": "TypeError",
+            "message": "(entities || []).map is not a function"
+          }
+        },
+        {
+          "in": "object",
+          "out": "isprivate eq false and (bindingtype eq 0 or (boundentitylogicalname eq '42'))"
+        },
+        {
+          "in": "object",
+          "out": "isprivate eq false and (bindingtype eq 0)"
+        },
+        {
+          "in": "object",
+          "out": "isprivate eq false and (bindingtype eq 0 or (boundentitylogicalname eq 'null'))"
+        },
+        {
+          "in": "object",
+          "out": "isprivate eq false and (bindingtype eq 0 or (boundentitylogicalname eq 'Account'))"
+        }
+      ],
+      "parameterKindsFromRows": [
+        {
+          "in": "undefined",
+          "out": {}
+        },
+        {
+          "in": "object",
+          "threw": {
+            "class": "TypeError",
+            "message": "(rows || []) is not iterable"
+          }
+        },
+        {
+          "in": "object",
+          "out": {}
+        },
+        {
+          "in": "number",
+          "threw": {
+            "class": "TypeError",
+            "message": "(rows || []) is not iterable"
+          }
+        },
+        {
+          "in": "number",
+          "threw": {
+            "class": "TypeError",
+            "message": "(rows || []) is not iterable"
+          }
+        },
+        {
+          "in": "string",
+          "out": {}
+        },
+        {
+          "in": "boolean",
+          "threw": {
+            "class": "TypeError",
+            "message": "(rows || []) is not iterable"
+          }
+        },
+        {
+          "in": "object",
+          "threw": {
+            "class": "TypeError",
+            "message": "(rows || []) is not iterable"
+          }
+        },
+        {
+          "in": "object",
+          "out": {}
+        },
+        {
+          "in": "object",
+          "threw": {
+            "class": "TypeError",
+            "message": "Cannot read properties of null (reading 'uniquename')"
+          }
+        },
+        {
+          "in": "object",
+          "out": {}
+        },
+        {
+          "in": "object",
+          "out": {}
+        },
+        {
+          "in": "object",
+          "out": {
+            "B": "Integer"
+          }
+        }
+      ],
+      "toCustomApiEntry": [
+        {
+          "in": "undefined",
+          "threw": {
+            "class": "TypeError",
+            "message": "Cannot read properties of undefined (reading 'bindingtype')"
+          }
+        },
+        {
+          "in": "object",
+          "out": {
+            "isFunction": false,
+            "bindingType": "Global",
+            "parameterKinds": {}
+          }
+        },
+        {
+          "in": "object",
+          "out": {
+            "isFunction": false,
+            "bindingType": "Global",
+            "parameterKinds": {}
+          }
+        },
+        {
+          "in": "number",
+          "out": {
+            "isFunction": false,
+            "bindingType": "Global",
+            "parameterKinds": {}
+          }
+        },
+        {
+          "in": "number",
+          "out": {
+            "isFunction": false,
+            "bindingType": "Global",
+            "parameterKinds": {}
+          }
+        },
+        {
+          "in": "string",
+          "out": {
+            "isFunction": false,
+            "bindingType": "Global",
+            "parameterKinds": {}
+          }
+        },
+        {
+          "in": "boolean",
+          "out": {
+            "isFunction": false,
+            "bindingType": "Global",
+            "parameterKinds": {}
+          }
+        },
+        {
+          "in": "object",
+          "out": {
+            "isFunction": false,
+            "bindingType": "Global",
+            "parameterKinds": {}
+          }
+        },
+        {
+          "in": "object",
+          "threw": {
+            "class": "TypeError",
+            "message": "Cannot read properties of null (reading 'bindingtype')"
+          }
+        },
+        {
+          "in": "object",
+          "out": {
+            "name": "contoso_C",
+            "displayName": "contoso_C",
+            "isFunction": false,
+            "bindingType": "Global",
+            "parameterKinds": {}
+          }
+        },
+        {
+          "in": "object",
+          "out": {
+            "name": 42,
+            "displayName": 42,
+            "isFunction": true,
+            "bindingType": "Entity",
+            "parameterKinds": {}
+          }
+        }
+      ]
+    }
+  },
+  "write-app-spec-doc designGaps odd": {
+    "value": [
+      [
+        "no jobs-to-be-done captured (personas[] is empty) — the app has no recorded purpose, and this spec authors no security role, so it does not say who can open the app",
+        "no generative pages — per the genpage-first policy, overview/dashboard/analytics/wizard surfaces should be pages"
+      ],
+      [
+        "no jobs-to-be-done captured (personas[] is empty) — the app has no recorded purpose, and this spec authors no security role, so it does not say who can open the app",
+        "no generative pages — per the genpage-first policy, overview/dashboard/analytics/wizard surfaces should be pages"
+      ],
+      [
+        "no jobs-to-be-done captured (personas[] is empty) — the app has no recorded purpose, and this spec authors no security role, so it does not say who can open the app",
+        "no generative pages — per the genpage-first policy, overview/dashboard/analytics/wizard surfaces should be pages"
+      ],
+      [
+        "no jobs-to-be-done captured (personas[] is empty) — the app has no recorded purpose, and this spec authors no security role, so it does not say who can open the app",
+        "no generative pages — per the genpage-first policy, overview/dashboard/analytics/wizard surfaces should be pages"
+      ],
+      [
+        "no jobs-to-be-done captured (personas[] is empty) — the app has no recorded purpose, and this spec authors no security role, so it does not say who can open the app",
+        "no generative pages — per the genpage-first policy, overview/dashboard/analytics/wizard surfaces should be pages"
+      ],
+      [
+        "no jobs-to-be-done captured (personas[] is empty) — the app has no recorded purpose, and this spec authors no security role, so it does not say who can open the app",
+        "no generative pages — per the genpage-first policy, overview/dashboard/analytics/wizard surfaces should be pages"
+      ],
+      [
+        "no jobs-to-be-done captured (personas[] is empty) — the app has no recorded purpose, and this spec authors no security role, so it does not say who can open the app",
+        "no generative pages — per the genpage-first policy, overview/dashboard/analytics/wizard surfaces should be pages"
+      ],
+      [
+        "no jobs-to-be-done captured (personas[] is empty) — the app has no recorded purpose, and this spec authors no security role, so it does not say who can open the app",
+        "no generative pages — per the genpage-first policy, overview/dashboard/analytics/wizard surfaces should be pages"
+      ],
+      [
+        "no jobs-to-be-done captured (personas[] is empty) — the app has no recorded purpose, and this spec authors no security role, so it does not say who can open the app",
+        "no generative pages — per the genpage-first policy, overview/dashboard/analytics/wizard surfaces should be pages"
+      ],
+      [
+        "no jobs-to-be-done captured (personas[] is empty) — the app has no recorded purpose, and this spec authors no security role, so it does not say who can open the app",
+        "no generative pages — per the genpage-first policy, overview/dashboard/analytics/wizard surfaces should be pages"
+      ]
+    ]
+  },
+  "write-app-spec-doc discoverAppAccess odd": {
+    "value": [
+      {
+        "state": "unreadable",
+        "appUnique": "",
+        "reason": "the spec does not name the app (it needs app.uniqueName, or app.name and solution.publisherPrefix)"
+      },
+      {
+        "state": "unreadable",
+        "appUnique": "",
+        "reason": "the spec does not name the app (it needs app.uniqueName, or app.name and solution.publisherPrefix)"
+      },
+      {
+        "state": "unreadable",
+        "appUnique": "",
+        "reason": "the spec does not name the app (it needs app.uniqueName, or app.name and solution.publisherPrefix)"
+      },
+      {
+        "state": "unreadable",
+        "appUnique": "",
+        "reason": "the spec does not name the app (it needs app.uniqueName, or app.name and solution.publisherPrefix)"
+      },
+      {
+        "state": "unreadable",
+        "appUnique": "",
+        "reason": "the spec does not name the app (it needs app.uniqueName, or app.name and solution.publisherPrefix)"
+      },
+      {
+        "state": "unreadable",
+        "appUnique": "",
+        "reason": "the spec does not name the app (it needs app.uniqueName, or app.name and solution.publisherPrefix)"
+      },
+      {
+        "state": "unreadable",
+        "appUnique": "",
+        "reason": "the spec does not name the app (it needs app.uniqueName, or app.name and solution.publisherPrefix)"
+      }
+    ]
+  },
+  "planFromFlags odd: flags null": {
+    "threw": {
+      "class": "TypeError",
+      "message": "Cannot read properties of null (reading 'source-env')"
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags odd: flags a number": {
+    "threw": {
+      "class": "Error",
+      "message": "'undefined' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials)."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags odd: flags an array": {
+    "threw": {
+      "class": "Error",
+      "message": "'undefined' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials)."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags odd: a frozen bag": {
+    "value": {
+      "ok": false,
+      "applied": false,
+      "applyAvailable": false,
+      "fallbackImport": false,
+      "error": {
+        "code": "PROMOTION_VERIFICATION_UNAVAILABLE",
+        "problem": {
+          "code": "PROMOTION_VERIFICATION_UNAVAILABLE",
+          "phase": "preflight",
+          "blocking": true,
+          "message": "A required reader, condition or certified protocol is unavailable (the environment identity could not be read)."
+        }
+      },
+      "gets": 2,
+      "writeAttempts": 0
+    },
+    "requests": {
+      "source": [
+        "GET /api/data/v9.0/WhoAmI",
+        "GET /api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default'"
+      ],
+      "target": []
+    }
+  },
+  "planFromFlags odd: a package number": {
+    "threw": {
+      "class": "Error",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "--package must name a readable file."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags odd: a package object": {
+    "threw": {
+      "class": "Error",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "--package must name a readable file."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags odd: a package array": {
+    "threw": {
+      "class": "Error",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "--package must name a readable file."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags odd: settings a number": {
+    "threw": {
+      "class": "Error",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "--settings must name a readable JSON file."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags odd: requirements null": {
+    "value": {
+      "ok": false,
+      "applied": false,
+      "applyAvailable": false,
+      "fallbackImport": false,
+      "error": {
+        "code": "PROMOTION_VERIFICATION_UNAVAILABLE",
+        "problem": {
+          "code": "PROMOTION_VERIFICATION_UNAVAILABLE",
+          "phase": "preflight",
+          "blocking": true,
+          "message": "A required reader, condition or certified protocol is unavailable (the environment identity could not be read)."
+        }
+      },
+      "gets": 2,
+      "writeAttempts": 0
+    },
+    "requests": {
+      "source": [
+        "GET /api/data/v9.0/WhoAmI",
+        "GET /api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default'"
+      ],
+      "target": []
+    }
+  },
+  "planFromFlags odd: mode null": {
+    "threw": {
+      "class": "PromotionPlanInputError",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "The mode must be managed or unmanaged."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags odd: mode a number": {
+    "threw": {
+      "class": "PromotionPlanInputError",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "The mode must be managed or unmanaged."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags odd: app an object": {
+    "threw": {
+      "class": "PromotionPlanInputError",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "The app unique name is required."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags odd: app an array": {
+    "threw": {
+      "class": "PromotionPlanInputError",
+      "code": "PROMOTION_PLAN_INPUT_INVALID",
+      "message": "The app unique name is required."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags odd: source env a number": {
+    "threw": {
+      "class": "Error",
+      "message": "'42' is not a Dataverse environment URL. Pass the environment's https origin only, for example https://contoso.crm.dynamics.com (no path, query, port or credentials)."
+    },
+    "requests": {
+      "source": [],
+      "target": []
+    }
+  },
+  "planFromFlags odd: switches null": {
+    "value": {
+      "ok": false,
+      "applied": false,
+      "applyAvailable": false,
+      "fallbackImport": false,
+      "error": {
+        "code": "PROMOTION_VERIFICATION_UNAVAILABLE",
+        "problem": {
+          "code": "PROMOTION_VERIFICATION_UNAVAILABLE",
+          "phase": "preflight",
+          "blocking": true,
+          "message": "A required reader, condition or certified protocol is unavailable (the environment identity could not be read)."
+        }
+      },
+      "gets": 2,
+      "writeAttempts": 0
+    },
+    "requests": {
+      "source": [
+        "GET /api/data/v9.0/WhoAmI",
+        "GET /api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default'"
+      ],
+      "target": []
+    }
+  },
+  "planFromFlags odd: a getter-backed bag": {
+    "value": {
+      "ok": false,
+      "applied": false,
+      "applyAvailable": false,
+      "fallbackImport": false,
+      "error": {
+        "code": "PROMOTION_VERIFICATION_UNAVAILABLE",
+        "problem": {
+          "code": "PROMOTION_VERIFICATION_UNAVAILABLE",
+          "phase": "preflight",
+          "blocking": true,
+          "message": "A required reader, condition or certified protocol is unavailable (the environment identity could not be read)."
+        }
+      },
+      "gets": 2,
+      "writeAttempts": 0
+    },
+    "requests": {
+      "source": [
+        "GET /api/data/v9.0/WhoAmI",
+        "GET /api/data/v9.0/RetrieveCurrentOrganization(AccessType=@p1)?@p1=Microsoft.Dynamics.CRM.EndpointAccessType'Default'"
+      ],
+      "target": []
+    },
+    "reads": {
+      "source-env": 1,
+      "target-env": 1,
+      "package": 1,
+      "app": 1,
+      "mode": 1,
+      "publish-app": 1
+    }
+  }
+}

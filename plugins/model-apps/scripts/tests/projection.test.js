@@ -4,7 +4,31 @@ const assert = require('node:assert');
 const {
   sha256, formProjection, formProjectionHash, sitemapProjection, sitemapProjectionHash,
   cellProjection, normId,
-} = require('../lib/projection.js');
+} = require('../../engine/build/changed-only/projection.js');
+
+// No build reads these projections: the v1 fast path is pages-only and is checked by the build's page verify. What the module
+// and the design record say must match that, so neither can again present them as the checks a fast apply passes.
+test('the projections are labelled as checks no build runs, and no product module loads them', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.join(__dirname, '..', '..');
+  const callers = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) { if (!['tests', 'node_modules', 'vendor'].includes(entry.name)) walk(full); continue; }
+      if (/\.(c?js|mjs)$/.test(entry.name) && /changed-only\/projection(\.js)?['"]/.test(fs.readFileSync(full, 'utf8'))) callers.push(path.relative(root, full));
+    }
+  };
+  for (const dir of ['engine', 'scripts', 'hooks']) if (fs.existsSync(path.join(root, dir))) walk(path.join(root, dir));
+  assert.deepEqual(callers, [], 'a product caller would make these real checks: change the labels below with it');
+  const header = fs.readFileSync(path.join(root, 'engine', 'build', 'changed-only', 'projection.js'), 'utf8').split('\n').slice(0, 20).join('\n');
+  assert.match(header, /NOT run by any build/);
+  assert.doesNotMatch(header, /these projections are the post-apply\s+(\/\/\s*)?EXACT verifiers/);
+  const design = fs.readFileSync(path.join(root, 'docs', 'app-builder-design.md'), 'utf8');
+  assert.doesNotMatch(design, /serve as the EXACT post-apply verifiers/);
+  assert.doesNotMatch(design, /EXACT projection verifier proves/);
+});
 
 // Minimal NEW-topology form intent: tabs → columns → sections → rows → cells.
 const field = (name, required) => ({ control: { fieldName: name, ...(required ? { isRequired: true } : {}) } });

@@ -1,0 +1,12 @@
+{
+  "moves": [
+    [
+      "engine/compat/sdk-v1-over-v2.js",
+      "engine/transport/sdk-facade.js"
+    ],
+    [
+      "engine/compat/request-port.js",
+      "engine/transport/request-port.js"
+    ]
+  ]
+}

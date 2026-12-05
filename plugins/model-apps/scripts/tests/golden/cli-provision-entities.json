@@ -1,0 +1,190 @@
+{
+  "contract/apply-no-az": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--input",
+      "@app/app-spec.json",
+      "--apply"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "solution failed: Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName: Could not get an Azure CLI token for https://contoso.crm.dynamics.com: Azure CLI (`az`) is not on PATH. Install it from https://aka.ms/azure-cli and run `az login`.\n",
+    "files": {}
+  },
+  "contract/apply-with-value": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--input",
+      "@app/app-spec.json",
+      "--apply",
+      "yes"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"dryRun\":true,\"plan\":[\"solution ContosoSupportDesk\",\"table new_customer\",\"column new_customer.new_segment (Choice)\",\"column new_customer.new_accountmanager (Text)\",\"table new_ticket\",\"column new_ticket.new_priority (Choice)\",\"column new_ticket.new_status (Choice)\",\"column new_ticket.new_duedate (DateTime)\",\"column new_ticket.new_description (Memo)\",\"table new_comment\",\"column new_comment.new_body (Memo)\",\"column new_comment.new_author (Text)\",\"column new_comment.new_postedon (DateTime)\",\"relationship 1:N new_customer->new_ticket\",\"relationship 1:N new_ticket->new_comment\"]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/bad-env": {
+    "argv": [
+      "--env",
+      "contoso",
+      "--input",
+      "@app/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Invalid Dataverse org URL \"contoso\": expected the environment's https:// origin only (e.g. https://contoso.crm.dynamics.com).\n",
+    "files": {}
+  },
+  "contract/bad-language-code": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--input",
+      "@app/app-spec.json",
+      "--language-code",
+      "en-US"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --language-code / --languageCode must be digits only, a positive integer LCID up to 65535 (got 'en-US')\n",
+    "files": {}
+  },
+  "contract/bom-input": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--input",
+      "@app/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "<JSON.parse error>\n",
+    "files": {}
+  },
+  "contract/help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --help\nUsage: node provision-entities.js --env <url> --input @<path> [--apply] [--sample-data] [--language-code|--languageCode <lcid>]\n",
+    "files": {}
+  },
+  "contract/input-without-value": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--input"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --input requires a value\nUsage: node provision-entities.js --env <url> --input @<path> [--apply] [--sample-data] [--language-code|--languageCode <lcid>]\n",
+    "files": {}
+  },
+  "contract/missing-input": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--input",
+      "@nowhere.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "ENOENT: no such file or directory, open '<RUN>/nowhere.json'\n",
+    "files": {}
+  },
+  "contract/no-args": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node provision-entities.js --env <url> --input @<path> [--apply] [--sample-data] [--language-code|--languageCode <lcid>]\n",
+    "files": {}
+  },
+  "contract/no-az": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--input",
+      "@app/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"dryRun\":true,\"plan\":[\"solution ContosoSupportDesk\",\"table new_customer\",\"column new_customer.new_segment (Choice)\",\"column new_customer.new_accountmanager (Text)\",\"table new_ticket\",\"column new_ticket.new_priority (Choice)\",\"column new_ticket.new_status (Choice)\",\"column new_ticket.new_duedate (DateTime)\",\"column new_ticket.new_description (Memo)\",\"table new_comment\",\"column new_comment.new_body (Memo)\",\"column new_comment.new_author (Text)\",\"column new_comment.new_postedon (DateTime)\",\"relationship 1:N new_customer->new_ticket\",\"relationship 1:N new_ticket->new_comment\"]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/unknown-flag": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--input",
+      "@app/app-spec.json",
+      "--bogus",
+      "x"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ unknown flag(s): --bogus\nUsage: node provision-entities.js --env <url> --input @<path> [--apply] [--sample-data] [--language-code|--languageCode <lcid>]\n",
+    "files": {}
+  },
+  "contract/unparseable-input": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--input",
+      "@app/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "<JSON.parse error>\n",
+    "files": {}
+  },
+  "contract/without-env": {
+    "argv": [
+      "--input",
+      "@app/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node provision-entities.js --env <url> --input @<path> [--apply] [--sample-data] [--language-code|--languageCode <lcid>]\n",
+    "files": {}
+  },
+  "contract/without-input": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node provision-entities.js --env <url> --input @<path> [--apply] [--sample-data] [--language-code|--languageCode <lcid>]\n",
+    "files": {}
+  },
+  "fake/401": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--input",
+      "@app/app-spec.json",
+      "--apply"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "solution failed: HTTP 401 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName: The user is not a member of the organization.\n",
+    "files": {}
+  },
+  "fake/404": {
+    "argv": [
+      "--env",
+      "https://contoso.crm.dynamics.com",
+      "--input",
+      "@app/app-spec.json",
+      "--apply"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "solution failed: HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='solution')?$select=EntitySetName: Resource not found for the segment.\n",
+    "files": {}
+  }
+}

@@ -1,7 +1,7 @@
 'use strict';
 // The page table's solution component type, as a test's stand-in for the SDK's Dataverse client answers it. A generative page is a `uxagentproject` row, a
 // custom table whose ObjectTypeCode — its solution component type — the environment allocates; every path that makes pages "in" a solution reads it to add
-// them (lib/page-solution.js), so a stand-in that models an environment answers it as the platform does:
+// them (engine/features/pages/solution.js), so a stand-in that models an environment answers it as the platform does:
 //   GET /EntityDefinitions(LogicalName='uxagentproject')?$select=ObjectTypeCode   ->   200 { "ObjectTypeCode": 10372, "MetadataId": "…" }
 // (the number is an example: each environment has its own).
 const PAGE_TYPE_PATH = "/EntityDefinitions(LogicalName='uxagentproject')?$select=ObjectTypeCode";

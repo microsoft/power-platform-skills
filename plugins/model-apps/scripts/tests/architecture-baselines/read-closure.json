@@ -1,0 +1,8 @@
+{
+  "description": "Modules outside engine/ that readModelApp (app.read) still runs, measured by scripts/tests/helpers/read-closure-driver.js under the read-closure.js hook; constants are modules download-model-app.js takes a non-function value from. Both lists may only shrink: app.read is moving into the engine, where there is no Node.",
+  "lower": "node scripts/tests/helpers/read-closure-baseline.js --lower",
+  "executed": [
+    "scripts/vendor/cds-maker-sdk.v2.core.cjs"
+  ],
+  "constants": []
+}

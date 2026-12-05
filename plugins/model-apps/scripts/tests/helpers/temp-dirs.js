@@ -14,16 +14,13 @@ const test = require('node:test');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { removeTreeSync } = require('./remove-tree.js');
 
 const made = [];
 
 test.after(() => {
-  for (const dir of made.splice(0)) {
-    // On Windows a folder can refuse removal for a moment after a child process that used it exits (EBUSY, EPERM,
-    // ENOTEMPTY while a scanner or a detached hook still holds a file in it). Node retries exactly those errors, with
-    // a back-off that grows by retryDelay each time, so these settings wait up to about five seconds in all.
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-  }
+  // A folder a child process just used can refuse its removal for a moment on Windows (helpers/remove-tree.js).
+  for (const dir of made.splice(0)) removeTreeSync(dir);
 });
 
 /**
@@ -37,4 +34,33 @@ function makeTempDir(prefix) {
   return dir;
 }
 
-module.exports = { makeTempDir };
+let configDir = null;
+
+/**
+ * The POWER_PLATFORM_SKILLS_CONFIG_DIR to give a plugin script this test file runs as a process of its own, made on first use and
+ * removed with the file's other folders. A script that reports its run (build-model-app, genpage-upload) starts a detached telemetry
+ * sender; the opt-out stops it sending, not logging the event under its config folder, and with no folder named that log goes to the
+ * real home's ~/.power-platform-skills — a session folder per run, for good. A helper that removes NODE_TEST_CONTEXT from its child
+ * (which otherwise keeps the event from being reported at all) must name this folder too.
+ * @returns {string}
+ */
+function childConfigDir() {
+  configDir ??= makeTempDir('child-config-');
+  return configDir;
+}
+
+/**
+ * `text` with every mention of `dir` — as written, and as JSON writes it (a Windows path's backslashes doubled) — replaced by `<dir>`.
+ * A message that names a file by its full path carries the name of the OS temp folder, which is the machine's and not the code's: a check
+ * that the message never says a word (`delete`) failed whenever the temp folder's own path held it. Check the words with the path taken out.
+ * @param {string} text
+ * @param {string} dir
+ * @returns {string}
+ */
+function withoutPath(text, dir) {
+  // An empty `dir` would split between every character and leave a word check nothing to find: refused, so a check can never pass that way.
+  if (typeof dir !== 'string' || dir.length === 0) throw new TypeError('withoutPath: a non-empty dir is required');
+  return [dir, JSON.stringify(dir).slice(1, -1)].reduce((out, spelling) => out.split(spelling).join('<dir>'), text);
+}
+
+module.exports = { makeTempDir, childConfigDir, withoutPath };

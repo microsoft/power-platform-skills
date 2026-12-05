@@ -1,20 +1,20 @@
 'use strict';
-// lib/genpage-sdk.js against the REAL vendored SDK bundle (not a stand-in), over a stateful fake of the Dataverse tables behind a page
+// host/genpage-sdk.js against the REAL vendored SDK bundle (not a stand-in), over a stateful fake of the Dataverse tables behind a page
 // (helpers/fake-genpage-server.js — a port of the fake the SDK's own tests drive). What these prove that the logic tests cannot: the
 // SDK itself accepts what the backend sends, the rows it writes are the ones a page is made of, an untouched push writes nothing, an
 // update writes only the rows that changed, a page that does not compile writes nothing, and a lost response on the one atomic
 // change set leaves exactly the two states the backend's settling logic assumes — landed, or nothing.
-// This file checks where lib/temp-workspace.js makes a workspace, so it works in a temp folder of its own (helpers/own-temp-folder.js): in the
+// This file checks where host/temp-workspace.js makes a workspace, so it works in a temp folder of its own (helpers/own-temp-folder.js): in the
 // suite's shared one, other test processes make and remove the plugin's workspace folder. Required first, so every path below is inside it.
 require('./helpers/own-temp-folder.js');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { makeGenpageSdk, pageFolderFiles, contentFingerprint } = require('../lib/genpage-sdk.js');
-const { workspaceParent } = require('../lib/temp-workspace.js');
+const { makeGenpageSdk, pageFolderFiles, contentFingerprint } = require('../host/genpage-sdk.js');
+const { workspaceParent } = require('../host/temp-workspace.js');
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE: accountTable } = require('./helpers/fake-genpage-server.js');
-const { sha256 } = require('../lib/hash.js');
+const { sha256 } = require('../../engine/support/hash.js');
 
 const SOURCE = "import * as React from 'react';\nexport default function Page() { return <div>Hello</div>; }\n";
 const PAGE_TSX = 'src/pages/page.tsx';
@@ -26,7 +26,7 @@ function makeServer() {
   return server;
 }
 
-// A backend on the default path — the real bundle through lib/maker-sdk.js, on a throwaway workspace folder — whose folders are
+// A backend on the default path — the real bundle through host/maker-sdk.js, on a throwaway workspace folder — whose folders are
 // recorded, so a test can prove they exist while it works and are gone after dispose().
 function harness(server, deps = {}) {
   const made = [];
@@ -269,69 +269,74 @@ test('REAL BUNDLE: bytes that are not UTF-8 are refused before the SDK sends a s
   });
 });
 
-test('REAL BUNDLE: a create whose RESPONSE is lost leaves the page written — the minted id is read, found, published, and no second page exists', async () => {
+// The SDK answers a page write whose answer was lost, that never arrived, or that was refused with anything but the service
+// protection limit's 429 with a Retry-After as `unknown`, and a write in doubt is sent once. The backend then does not read the
+// page to settle it either — a read can be stale, and a page that reads as absent or unchanged is exactly the one a second send would
+// duplicate — nor publish it: it stops with the page's id and the instruction to reconcile it, `transient: false`, so the build does
+// not run the write again (engine/features/pages/typed-push.js). Older bundles read the minted id and adopted or re-sent the page.
+const finalStop = (what) => (e) => {
+  assert.strictEqual(e.outcome, 'unknown', what);
+  assert.strictEqual(e.transient, false, what);
+  assert.ok(e.pageId, what);
+  assert.match(e.message, /NOT sent again and NOT published\. Read page \S+ back from the environment and reconcile it/, what);
+  return true;
+};
+
+test('REAL BUNDLE: a create whose RESPONSE is lost stops UNKNOWN with the minted id — written on the server, not sent again, not published', async () => {
   const server = makeServer();
   server.afterCommit = lostResponse;
   await withBackend(server, async (genpage) => {
-    const out = await genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p', agentMessage: 'r' });
+    let pageId;
+    await assert.rejects(genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p', agentMessage: 'r' }), (e) => { pageId = e.pageId; return finalStop('lost')(e); });
     server.afterCommit = undefined;
-    assert.strictEqual(server.state.projects.size, 1, 'exactly one page — it was not sent again');
-    assert.strictEqual(out.pageId, [...server.state.projects.keys()][0]);
-    assert.match(out.warnings.join('\n'), /was lost.*had been written/s);
-    assert.deepStrictEqual(server.published, [out.pageId]);
-    assert.deepStrictEqual(snapshot(server, out.pageId).messages, ['p', 'r'], 'the turn is recorded once');
+    assert.strictEqual(server.batches.length, 1, 'sent once');
+    assert.deepStrictEqual([...server.state.projects.keys()], [pageId], 'the one page is the id the stop names');
+    assert.deepStrictEqual(server.published, []);
+    assert.deepStrictEqual(snapshot(server, pageId).messages, ['p', 'r'], 'the turn is recorded once');
   });
 });
 
-test('REAL BUNDLE: a create that NEVER ARRIVED is sent once more under the same id, and one page results; two that never arrive end as "unknown", with nothing written', async () => {
+test('REAL BUNDLE: a create that NEVER ARRIVED stops UNKNOWN with its id after one send — nothing written, nothing published', async () => {
   const server = makeServer();
   let arrivals = 0;
-  server.beforeBatch = () => { arrivals += 1; if (arrivals === 1) throw new Error('Request failed: connect ETIMEDOUT'); };
+  server.beforeBatch = () => { arrivals += 1; throw new Error('Request failed: connect ETIMEDOUT'); };
   await withBackend(server, async (genpage) => {
-    const out = await genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p', agentMessage: 'r' });
-    assert.strictEqual(arrivals, 2, 'sent twice');
-    assert.strictEqual(server.state.projects.size, 1);
-    assert.strictEqual(out.pageId, [...server.state.projects.keys()][0]);
-  });
-
-  const down = makeServer();
-  let attempts = 0;
-  down.beforeBatch = () => { attempts += 1; throw new Error('Request failed: connect ETIMEDOUT'); };
-  await withBackend(down, async (genpage) => {
-    await assert.rejects(genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p' }), (e) => e.outcome === 'unknown' && e.transient === false && /sent twice/.test(e.message) && Boolean(e.pageId));
-    assert.strictEqual(attempts, 2, 'never a third send');
-    assert.strictEqual(down.state.projects.size, 0);
+    await assert.rejects(genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p' }), finalStop('never arrived'));
+    assert.strictEqual(arrivals, 1, 'never a second send');
+    assert.strictEqual(server.state.projects.size, 0);
+    assert.deepStrictEqual(server.published, []);
   });
 });
 
-test('REAL BUNDLE: an update whose RESPONSE is lost landed once — it is not sent again and its turn is recorded once', async () => {
+test('REAL BUNDLE: an update whose RESPONSE is lost stops UNKNOWN — it landed once, is not sent again and is not published', async () => {
   const server = makeServer();
   await withBackend(server, async (genpage) => {
     const { pageId } = await genpage.create({ name: 'Overview', source: SOURCE, prompt: 'first', agentMessage: 'ok' });
+    const sent = server.batches.length;
+    const published = server.published.length;
     server.afterCommit = lostResponse;
-    const out = await genpage.update(pageId, { source: SOURCE.replace('Hello', 'Third'), prompt: 'third', agentMessage: 'done' });
+    await assert.rejects(genpage.update(pageId, { source: SOURCE.replace('Hello', 'Third'), prompt: 'third', agentMessage: 'done' }), (e) => finalStop('lost')(e) && e.pageId === pageId);
     server.afterCommit = undefined;
-    assert.match(out.warnings.join('\n'), /was lost.*had been written — so it was not sent again/s);
-    assert.deepStrictEqual(snapshot(server, pageId).messages, ['first', 'ok', 'third', 'done']);
-    assert.strictEqual(snapshot(server, pageId).files[PAGE_TSX], SOURCE.replace('Hello', 'Third'));
+    assert.strictEqual(server.batches.length, sent + 1, 'sent once');
+    assert.strictEqual(server.published.length, published, 'not published');
+    assert.deepStrictEqual(snapshot(server, pageId).messages, ['first', 'ok', 'third', 'done'], 'the turn is recorded once');
   });
 });
 
-test('REAL BUNDLE: an update that NEVER ARRIVED is sent once more from what the page holds, and lands once', async () => {
+test('REAL BUNDLE: an update that NEVER ARRIVED stops UNKNOWN after one send — the page holds what it held', async () => {
   const server = makeServer();
   await withBackend(server, async (genpage) => {
     const { pageId } = await genpage.create({ name: 'Overview', source: SOURCE, prompt: 'first', agentMessage: 'ok' });
     let arrivals = 0;
-    server.beforeBatch = () => { arrivals += 1; if (arrivals === 1) throw new Error('Request failed: connect ETIMEDOUT'); };
-    const out = await genpage.update(pageId, { source: SOURCE.replace('Hello', 'Fourth'), prompt: 'fourth', agentMessage: 'done' });
+    server.beforeBatch = () => { arrivals += 1; throw new Error('Request failed: connect ETIMEDOUT'); };
+    await assert.rejects(genpage.update(pageId, { source: SOURCE.replace('Hello', 'Fourth'), prompt: 'fourth', agentMessage: 'done' }), finalStop('never arrived'));
     server.beforeBatch = undefined;
-    assert.strictEqual(arrivals, 2);
-    assert.deepStrictEqual(out.warnings, []);
-    assert.deepStrictEqual(snapshot(server, pageId).messages, ['first', 'ok', 'fourth', 'done'], 'the turn is recorded once, not twice');
+    assert.strictEqual(arrivals, 1);
+    assert.deepStrictEqual(snapshot(server, pageId).messages, ['first', 'ok']);
   });
 });
 
-test('REAL BUNDLE: an update that was OVERTAKEN by another writer while its answer was lost is refused and not sent again', async () => {
+test('REAL BUNDLE: an update that was OVERTAKEN by another writer while its answer was lost stops UNKNOWN and is not sent again', async () => {
   const server = makeServer();
   await withBackend(server, async (genpage) => {
     const { pageId } = await genpage.create({ name: 'Overview', source: SOURCE, prompt: 'first', agentMessage: 'ok' });
@@ -343,12 +348,7 @@ test('REAL BUNDLE: an update that was OVERTAKEN by another writer while its answ
       row.etag = server.nextEtag();
       throw new Error('Request failed: connect ETIMEDOUT');
     };
-    await assert.rejects(genpage.update(pageId, { source: SOURCE.replace('Hello', 'Mine'), prompt: 'mine', agentMessage: 'x' }), (e) => {
-      assert.strictEqual(e.outcome, 'unknown');
-      assert.strictEqual(e.transient, false);
-      assert.match(e.message, /MAY HAVE LANDED or been overtaken/);
-      return true;
-    });
+    await assert.rejects(genpage.update(pageId, { source: SOURCE.replace('Hello', 'Mine'), prompt: 'mine', agentMessage: 'x' }), finalStop('overtaken'));
     assert.strictEqual(server.rowText(pageId, PAGE_TSX), 'export default function Theirs() { return null; }\n', 'the other writer\'s save was not overwritten');
   });
 });
@@ -414,7 +414,7 @@ test('REAL BUNDLE: a page made the way the maker lays it out is read as one — 
 // A caller turns the bytes of its file into text once (sourceText) and checks, hashes and sends that text. The backend used to normalize it again, so a
 // file that started with two byte order marks was sent with neither, and what the build recorded as deployed was not what the SDK stored.
 test('REAL BUNDLE: text that starts with a byte order mark is stored with it — create and update — because the one normalization already ran on the bytes', async () => {
-  const { sourceText } = require('../lib/genpage-sdk.js');
+  const { sourceText } = require('../host/genpage-sdk.js');
   const server = makeServer();
   await withBackend(server, async (genpage) => {
     const canonical = sourceText(Buffer.from(`\uFEFF\uFEFF${SOURCE}`, 'utf8'));
@@ -439,7 +439,7 @@ test('REAL BUNDLE: dispose() removes the throwaway workspace the SDK worked in �
   assert.strictEqual(made.length, 1);
   assert.ok(fs.existsSync(made[0]), 'the workspace exists while the backend works');
   assert.ok(path.basename(made[0]).startsWith('genpage-'));
-  assert.strictEqual(path.dirname(made[0]), workspaceParent(), 'in the plugin\u2019s own folder of the temp directory (lib/temp-workspace.js), never the app folder');
+  assert.strictEqual(path.dirname(made[0]), workspaceParent(), 'in the plugin\u2019s own folder of the temp directory (host/temp-workspace.js), never the app folder');
   genpage.dispose();
   assert.ok(!fs.existsSync(made[0]));
   genpage.dispose();
@@ -455,7 +455,7 @@ test('REAL BUNDLE: the backend never touches the app folder: nothing is written 
 // ── What a failed send proves, and what a read proves ───────────────────────────────────────────────────────────────────────────
 // A workspace storage the test can fill up or stop: what the SDK's disk does. `control.full` is how many of the next writes fail with ENOSPC
 // (Infinity: all of them); `control.hold(method)` returns a promise to await first, to stop a call part-way.
-const { createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+const { createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
 function flakyStorage(dir, control) {
   const inner = createNodeWorkspaceStorage(dir);
   const storage = {};
@@ -477,79 +477,61 @@ const projectIds = (server) => [...server.state.projects.keys()];
 
 // The race: the SDK persists its workspace once the change set has committed, the disk is full, and pushArtifact throws ENOSPC for a
 // page the server holds whole. That used to be reported as "nothing was written", with no page id, beside a complete page on the server.
-test('REAL BUNDLE: a create whose workspace write fails with ENOSPC AFTER the change set committed is settled by reading the id — the page is found and published, not "nothing written"', async () => {
-  const server = makeServer();
-  const disk = { full: 0 };
-  server.afterCommit = () => { disk.full = 1; };
-  await withBackend(server, async (genpage) => {
-    const out = await genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p', agentMessage: 'r' });
-    assert.deepStrictEqual(projectIds(server), [out.pageId], 'one page — it was not created again');
-    assert.strictEqual(server.batches.length, 1, 'one change set was sent');
-    assert.strictEqual(out.publish.kind, 'verified');
-    assert.match(out.warnings.join('\n'), /ENOSPC/);
-    assert.deepStrictEqual(snapshot(server, out.pageId).messages, ['p', 'r']);
-  }, { createStorage: (dir) => flakyStorage(dir, disk) });
+// The SDK reports a change set that committed while the workspace could not record it (ENOSPC) as PUSH_SAVED_NOT_RECORDED, a write that
+// may stand without the workspace knowing it: the backend stops, names the page and says to fetch it with overwrite, and neither sends
+// it again nor publishes it. Older bundles read the id and adopted the page.
+const notRecordedStop = (what) => (e) => {
+  assert.strictEqual(e.code, 'PUSH_SAVED_NOT_RECORDED', what);
+  assert.strictEqual(e.outcome, 'unknown', what);
+  assert.strictEqual(e.transient, false, what);
+  assert.ok(e.pageId, what);
+  assert.match(e.message, /the service saved page \S+, but the workspace could not record it .*NOT sent again and NOT published\. Fetch page \S+ with overwrite/s, what);
+  return true;
+};
+
+test('REAL BUNDLE: a create whose workspace write fails with ENOSPC AFTER the change set committed — once, or for good — stops with the id: saved, not recorded, not sent again, not published', async () => {
+  for (const full of [1, Infinity]) {
+    const server = makeServer();
+    const disk = { full: 0 };
+    server.afterCommit = () => { disk.full = full; };
+    await withBackend(server, async (genpage) => {
+      let pageId;
+      await assert.rejects(genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p', agentMessage: 'r' }), (e) => { pageId = e.pageId; return notRecordedStop(String(full))(e); });
+      assert.deepStrictEqual(projectIds(server), [pageId], 'one page, the one the stop names');
+      assert.strictEqual(server.batches.length, 1, 'one change set was sent');
+      assert.deepStrictEqual(server.published, []);
+      assert.strictEqual(snapshot(server, pageId).files[PAGE_TSX], SOURCE, 'complete on the server');
+    }, { createStorage: (dir) => flakyStorage(dir, disk) });
+  }
 });
 
-test('REAL BUNDLE: a create whose disk stays full cannot read the page it wrote — UNKNOWN, with the id, beside the complete page on the server', async () => {
-  const server = makeServer();
-  const disk = { full: 0 };
-  server.afterCommit = () => { disk.full = Infinity; };
-  await withBackend(server, async (genpage) => {
-    const error = await genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p', agentMessage: 'r' }).then(() => null, (e) => e);
-    assert.ok(error, 'the create is reported as failed');
-    assert.strictEqual(error.outcome, 'unknown', 'the page is complete on the server, so "nothing was written" is false');
-    assert.ok(error.pageId, 'the page id is kept');
-    assert.strictEqual(error.code, 'ENOSPC');
-    assert.strictEqual(error.transient, false);
-    assert.deepStrictEqual(projectIds(server), [error.pageId], 'and that is the page the server holds');
-    assert.strictEqual(snapshot(server, error.pageId).files[PAGE_TSX], SOURCE);
-  }, { createStorage: (dir) => flakyStorage(dir, disk) });
-});
-
-test('REAL BUNDLE: an update whose workspace write fails with ENOSPC after the change set committed landed once — read, found with its turn, published', async () => {
+test('REAL BUNDLE: an update whose workspace write fails with ENOSPC after the change set committed landed once — it stops saved and not recorded, and is not sent again', async () => {
   const server = makeServer();
   const disk = { full: 0 };
   await withBackend(server, async (genpage) => {
     const { pageId } = await genpage.create({ name: 'Overview', source: SOURCE, prompt: 'first', agentMessage: 'ok' });
     server.afterCommit = () => { disk.full = 1; };
-    const out = await genpage.update(pageId, { source: SOURCE.replace('Hello', 'Fifth'), prompt: 'fifth', agentMessage: 'done' });
+    await assert.rejects(genpage.update(pageId, { source: SOURCE.replace('Hello', 'Fifth'), prompt: 'fifth', agentMessage: 'done' }), notRecordedStop('update'));
     server.afterCommit = undefined;
-    assert.match(out.warnings.join('\n'), /ENOSPC.*had been written/s);
     assert.deepStrictEqual(snapshot(server, pageId).messages, ['first', 'ok', 'fifth', 'done'], 'the turn is recorded once');
     assert.strictEqual(server.batches.length, 2, 'two change sets in all: the create and the update — not sent again');
   }, { createStorage: (dir) => flakyStorage(dir, disk) });
 });
 
-// The race: the first create is held in flight, the read for it finds no page, then the first request commits while the retry is rejected
-// (HTTP 429). A rejected retry is a known failure of the retry only: the page the first request wrote is complete on the server.
-test('REAL BUNDLE: a create whose first send is still in flight lands while its resend is refused (429) — the read that follows the refusal finds the page; it is adopted and published, never "nothing written"', async () => {
+// The race the older bundles met: a first send held in flight that lands later. With a write in doubt sent once, there is no second send
+// for it to race: the create stops unknown with the id, and the page is there once the first send lands.
+test('REAL BUNDLE: a create whose first send is still in flight is not sent again — UNKNOWN with the id, and the page IS there once that send lands', async () => {
   const server = makeServer();
   server.strandBatch = (n) => n === 1;
-  server.failBatch = (n) => { if (n === 2) { server.landStranded(); return 429; } return undefined; };
   await withBackend(server, async (genpage) => {
-    const out = await genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p', agentMessage: 'r' });
-    assert.deepStrictEqual(projectIds(server), [out.pageId], 'exactly one page, and it is the one reported');
-    assert.strictEqual(server.batches.length, 2);
-    assert.strictEqual(out.publish.kind, 'verified');
-    assert.match(out.warnings.join('\n'), /429/);
-    assert.deepStrictEqual(snapshot(server, out.pageId).messages, ['p', 'r']);
-  });
-});
-
-// The same race with the other answer a rejected resend can give: the first request lands immediately BEFORE the resend's change set, so the resend collides on the
-// project id and is rolled back whole (a 412 part). That is the page existing — read, adopted and published — and not "nothing was written".
-test('REAL BUNDLE: a create whose first send lands immediately before its resend — the resend collides on the id and is rolled back (412) — is adopted and published: one page, one turn', async () => {
-  const server = makeServer();
-  server.strandBatch = (n) => n === 1;
-  server.beforeBatch = () => { if (server.batches.length === 2) server.landStranded(); };
-  await withBackend(server, async (genpage) => {
-    const out = await genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p', agentMessage: 'r' });
-    assert.deepStrictEqual(projectIds(server), [out.pageId], 'one page');
-    assert.strictEqual(server.batches.length, 2, 'the create went out twice');
-    assert.strictEqual(out.publish.kind, 'verified');
-    assert.match(out.warnings.join('\n'), /had been written — so it was not sent again/);
-    assert.deepStrictEqual(snapshot(server, out.pageId).messages, ['p', 'r'], 'the conversation holds the turn once');
+    let pageId;
+    await assert.rejects(genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p', agentMessage: 'r' }), (e) => { pageId = e.pageId; return finalStop('in flight')(e); });
+    assert.strictEqual(server.batches.length, 1, 'sent once');
+    assert.strictEqual(server.state.projects.size, 0, 'nothing has landed yet');
+    await server.landStranded();
+    assert.deepStrictEqual(projectIds(server), [pageId], 'the first send lands under the id the stop named');
+    assert.deepStrictEqual(snapshot(server, pageId).messages, ['p', 'r']);
+    assert.deepStrictEqual(server.published, []);
   });
 });
 
@@ -705,75 +687,28 @@ test('REAL BUNDLE: a create the service answers with a 412 (the id exists) but w
   });
 });
 
-test('REAL BUNDLE: a create whose resend is refused (429) while the first send has not landed is UNKNOWN, with the id — and the page IS there once the first send lands', async () => {
-  const server = makeServer();
-  server.strandBatch = (n) => n === 1;
-  server.failBatch = (n) => (n === 2 ? 429 : undefined);
-  await withBackend(server, async (genpage) => {
-    const error = await genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p', agentMessage: 'r' }).then(() => null, (e) => e);
-    assert.ok(error);
-    assert.strictEqual(error.outcome, 'unknown', 'a refused resend does not settle the send that is still in flight');
-    assert.ok(error.pageId, 'the id to look for is kept');
-    assert.match(error.message, /429/);
-    assert.strictEqual(error.transient, false);
-    assert.deepStrictEqual(projectIds(server), [], 'nothing has landed yet…');
-    await server.landStranded();
-    assert.deepStrictEqual(projectIds(server), [error.pageId], '…and now it has, under exactly the id the error named');
-  });
-});
-
-// The race: the first update is held in flight; the read for it finds the page as it was; the first commits immediately before the resend's
-// change set. The resend recorded the turn under new message ids, so both change sets committed and the conversation held the prompt and the reply twice.
-test('REAL BUNDLE: an update whose first send lands immediately before its resend records its turn ONCE — the resend reuses the first send\'s turn identity, so its message rows collide and the change set is rolled back', async () => {
+// An update in flight when its answer is lost is not sent again either, so the turn it carries can land only once: the conversation holds
+// the prompt and the reply once when that send lands.
+test('REAL BUNDLE: an update whose first send is still in flight is not sent again — UNKNOWN with the id, and its turn lands ONCE when that send does', async () => {
   const server = makeServer();
   await withBackend(server, async (genpage) => {
     const { pageId } = await genpage.create({ name: 'Overview', source: SOURCE, prompt: 'first', agentMessage: 'ok' });
     server.strandBatch = (n) => n === 2;
-    server.beforeBatch = () => { if (server.batches.length === 3) server.landStranded(); };
-    const out = await genpage.update(pageId, { source: SOURCE.replace('Hello', 'Sixth'), prompt: 'sixth', agentMessage: 'done' });
+    await assert.rejects(genpage.update(pageId, { source: SOURCE.replace('Hello', 'Sixth'), prompt: 'sixth', agentMessage: 'done' }), (e) => finalStop('in flight')(e) && e.pageId === pageId);
     server.strandBatch = undefined;
-    server.beforeBatch = undefined;
-    assert.strictEqual(server.batches.length, 3, 'the update went out twice');
+    assert.strictEqual(server.batches.length, 2, 'the update went out once');
+    assert.strictEqual(snapshot(server, pageId).files[PAGE_TSX], SOURCE, 'nothing has landed yet');
+    await server.landStranded();
     assert.deepStrictEqual(snapshot(server, pageId).messages, ['first', 'ok', 'sixth', 'done'], 'the prompt and the reply are in the conversation once');
     assert.strictEqual(snapshot(server, pageId).files[PAGE_TSX], SOURCE.replace('Hello', 'Sixth'));
-    assert.strictEqual(server.messagesOf(pageId).length, 4);
-    assert.strictEqual(out.publish.kind, 'verified');
-    assert.match(out.warnings.join('\n'), /had been written — so it was not sent again/);
-    // The bundled SDK names a push's versioning checkpoint after the turn it records (`uxagentproject_<turn id>`), so the resend of the
-    // same edit addresses the same checkpoint; the bundles before model-apps 2.20.6 minted a new one per send.
+    // The bundled SDK names a push's versioning checkpoint after the turn it records (`uxagentproject_<turn id>`); the bundles before
+    // model-apps 2.20.6 minted a new one per send.
     const checkpoints = server.batches.map((body) => [...new Set(String(body).match(/MSCRM\.VersioningChangeset: \S+/g) || [])]);
     assert.strictEqual(checkpoints[1].length, 1, 'one checkpoint per change set');
-    assert.deepStrictEqual(checkpoints[2], checkpoints[1], 'the resend of the same turn names the same checkpoint');
     assert.notDeepStrictEqual(checkpoints[1], checkpoints[0], 'another turn, another checkpoint');
     assert.match(checkpoints[1][0], /^MSCRM\.VersioningChangeset: uxagentproject_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, 'lower case, no braces');
   });
 });
-
-test('REAL BUNDLE: an update whose resend is refused (429) while the first send lands is read, found with its turn and published; with nothing landed it is UNKNOWN', async () => {
-  const server = makeServer();
-  await withBackend(server, async (genpage) => {
-    const { pageId } = await genpage.create({ name: 'Overview', source: SOURCE, prompt: 'first', agentMessage: 'ok' });
-    server.strandBatch = (n) => n === 2;
-    server.failBatch = (n) => { if (n === 3) { server.landStranded(); return 429; } return undefined; };
-    const out = await genpage.update(pageId, { source: SOURCE.replace('Hello', 'Seventh'), prompt: 'seventh', agentMessage: 'done' });
-    assert.deepStrictEqual(snapshot(server, pageId).messages, ['first', 'ok', 'seventh', 'done']);
-    assert.match(out.warnings.join('\n'), /429|was lost/);
-
-    // Now the same, with the first send never arriving: the refusal leaves it open.
-    const calls = server.batches.length;
-    server.strandBatch = (n) => n === calls + 1;
-    server.failBatch = (n) => (n === calls + 2 ? 429 : undefined);
-    const error = await genpage.update(pageId, { source: SOURCE.replace('Hello', 'Eighth'), prompt: 'eighth', agentMessage: 'done' }).then(() => null, (e) => e);
-    assert.ok(error);
-    assert.strictEqual(error.outcome, 'unknown');
-    assert.strictEqual(error.pageId, pageId);
-    assert.match(error.message, /can still land/);
-    assert.strictEqual(snapshot(server, pageId).files[PAGE_TSX], SOURCE.replace('Hello', 'Seventh'), 'nothing has landed yet');
-    await server.landStranded();
-    assert.strictEqual(snapshot(server, pageId).files[PAGE_TSX], SOURCE.replace('Hello', 'Eighth'), 'and it does: the error said where to look');
-  });
-});
-
 // The transport the backend composes for the real bundle — the app-component scope over the throttle watch, under the SDK factory's guards — delegates every member to the client it is
 // given, so a client whose methods keep private state, and a frozen one, list, write, read and publish pages as a plain one does (a watch made with `Object.create` ran the client's methods
 // with itself as the receiver, and assigned `postRaw` over a frozen client's own: the backend could not even list the pages).
@@ -850,16 +785,26 @@ test('REAL BUNDLE: a create the service refuses with a throttle (429) wrote noth
   }, deps);
 });
 
-test('REAL BUNDLE: what a throttled answer asks for is waited out whole, and the schedule is the floor — no header, a short one, one longer than the HTTP client\'s cap', async () => {
+// The service protection limit's refusal always carries a Retry-After; a 429 without one, or one that asks for no wait (`0`), proves
+// nothing about whether the change set started, so it is sent once and the create stops for a reconcile (typed-push.js refusedToStart).
+test('REAL BUNDLE: what a throttled answer asks for is waited out whole, and the schedule is the floor — a short one, one longer than the HTTP client\'s cap; one that asks for no wait, or none at all, is not sent again', async () => {
   for (const [what, answer, waits] of [
-    ['no Retry-After', 429, [1000]],
-    ['one shorter than the schedule', { status: 429, headers: { 'retry-after': '0' } }, [1000]],
+    ['no Retry-After', 429, null],
+    ['one that asks for no wait', { status: 429, headers: { 'retry-after': '0' } }, null],
+    // Retry-After is whole seconds (RFC 9110 §10.2.3), so the shortest ask is one second: the schedule's first wait. The schedule as a
+    // floor over a shorter ask is the next test's (1 s asked, 2 s and 4 s waited).
+    ['one second', { status: 429, headers: { 'retry-after': '1' } }, [1000]],
     ['one longer than the client\'s cap of a minute, which fits the budget', { status: 429, headers: { 'Retry-After': '240' } }, [240000]],
   ]) {
     const server = makeServer();
     server.failBatch = (n) => (n === 1 ? answer : undefined);
     const { slept, deps } = quickly();
     await withBackend(server, async (genpage) => {
+      if (!waits) {
+        await assert.rejects(genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p', agentMessage: 'r' }), finalStop(what));
+        assert.deepStrictEqual([server.batches.length, slept], [1, []], what);
+        return;
+      }
       const out = await genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p', agentMessage: 'r' });
       assert.deepStrictEqual(projectIds(server), [out.pageId], what);
       assert.deepStrictEqual(slept, waits, what);
@@ -915,7 +860,8 @@ test('REAL BUNDLE: a page another writer saves while an update waits out a throt
   const slept = [];
   await withBackend(server, async (genpage) => {
     ({ pageId } = await genpage.create({ name: 'Overview', source: SOURCE, prompt: 'first', agentMessage: 'ok' }));
-    server.failBatch = (n) => (n === 2 ? 429 : undefined);
+    // The service protection limit's refusal carries a Retry-After; only that one is waited out and sent again (typed-push.js refusedToStart).
+    server.failBatch = (n) => (n === 2 ? { status: 429, headers: { 'retry-after': '1' } } : undefined);
     const batches = server.batches.length;
     const error = await genpage.update(pageId, { source: SOURCE.replace('Hello', 'Tenth'), prompt: 'tenth', agentMessage: 'done', caller: 'build' }).then(() => null, (e) => e);
     assert.ok(error, 'the update is refused');
@@ -931,7 +877,7 @@ test('REAL BUNDLE: a page another writer saves while an update waits out a throt
 
 test('REAL BUNDLE: a throttle that outlasts the waits writes nothing and is not final — six change sets were sent and refused, no page exists, and a healthy run afterwards creates it', async () => {
   const server = makeServer();
-  server.failBatch = () => 429;
+  server.failBatch = () => ({ status: 429, headers: { 'retry-after': '1' } });
   const { slept, deps } = quickly();
   await withBackend(server, async (genpage) => {
     const error = await genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p', agentMessage: 'r' }).then(() => null, (e) => e);
@@ -972,71 +918,48 @@ test('REAL BUNDLE: dispose() while a throttle is being waited out ends the wait 
   for (const dir of made) assert.ok(!fs.existsSync(dir), 'the workspace is gone');
 });
 
-// A 503 is a different answer: it comes from something between the caller and the service, so the request may have committed. It is settled the way every unknown outcome is — the page is read, and it is sent once
-// more only if it is not there — and when the answer asks to wait (Retry-After) the wait comes BEFORE that read, so a request still on its way has had the time to land. Without a Retry-After nothing is waited for.
-test('REAL BUNDLE: a send the gateway answers 503 with a Retry-After is read for only after the wait — and, not found, sent once more under the same id', async () => {
-  const server = makeServer();
-  server.failBatch = (n) => (n === 1 ? { status: 503, headers: { 'retry-after': '3' } } : undefined);
-  const before = [];
-  const slept = [];
-  await withBackend(server, async (genpage) => {
-    const out = await genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p', agentMessage: 'r' });
-    assert.deepStrictEqual(slept, [3000]);
-    assert.deepStrictEqual(before, ['POST /$batch'], 'the last thing the service heard before the wait was the refused change set: the read comes after it');
-    assert.strictEqual(server.batches.length, 2);
-    const sends = server.requests.map((r, at) => (r.path === '/$batch' ? at : -1)).filter((at) => at >= 0);
-    assert.ok(server.requests.slice(sends[0] + 1, sends[1]).some((r) => r.method === 'GET' && /^\/uxagentprojects\(/.test(r.path)), 'the page was read between the two sends: a 503 may have committed, so it is reconciled and not simply sent again');
-    assert.deepStrictEqual(projectIds(server), [out.pageId], 'one page');
-    assert.deepStrictEqual(snapshot(server, out.pageId).messages, ['p', 'r']);
-  }, { sleep: async (ms) => { slept.push(ms); before.push(`${server.requests[server.requests.length - 1].method} ${server.requests[server.requests.length - 1].path}`); }, random: () => 0 });
+// A 503 is a different answer: it comes from something between the caller and the service, so the request may have committed. On the typed bundle it is an unknown outcome like a lost
+// answer: nothing is waited for — its Retry-After included, since no second send follows it — the page is not read to settle it, and the write stops for a reconcile after its one send.
+test('REAL BUNDLE: a create the gateway answers 503 — with a Retry-After or without — waits nothing, is sent once, and stops UNKNOWN with its id', async () => {
+  for (const refusal of [{ status: 503, headers: { 'retry-after': '3' } }, 503]) {
+    const server = makeServer();
+    server.failBatch = (n) => (n === 1 ? refusal : undefined);
+    const { slept, deps } = quickly();
+    await withBackend(server, async (genpage) => {
+      await assert.rejects(genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p', agentMessage: 'r' }), finalStop(JSON.stringify(refusal)));
+      assert.strictEqual(server.batches.length, 1, 'sent once');
+      assert.deepStrictEqual(server.published, []);
+    }, deps);
+    assert.deepStrictEqual(slept, [], 'nothing to wait for: no send follows');
+  }
 
-  // No Retry-After: the unknown outcome is read for at once, as it always was.
-  const plain = makeServer();
-  plain.failBatch = (n) => (n === 1 ? 503 : undefined);
-  const { slept: none, deps } = quickly();
-  await withBackend(plain, async (genpage) => {
-    const out = await genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p', agentMessage: 'r' });
-    assert.deepStrictEqual(projectIds(plain), [out.pageId]);
-    assert.strictEqual(plain.batches.length, 2);
-  }, deps);
-  assert.deepStrictEqual(none, [], 'nothing to wait for');
-
-  // What an answer asks for is the business of that answer alone: a throttle that asked for 7 s, then a 503 that asked for nothing, is not waited for a second time before the page is read.
+  // What an answer asks for is the business of that answer alone: a throttle that asked for 7 s is waited out and sent again, and the 503 that answers that send stops the write.
   const mixed = makeServer();
   mixed.failBatch = (n) => (n === 1 ? { status: 429, headers: { 'retry-after': '7' } } : n === 2 ? 503 : undefined);
   const { slept: once, deps: onceDeps } = quickly();
   await withBackend(mixed, async (genpage) => {
-    const out = await genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p', agentMessage: 'r' });
-    assert.deepStrictEqual(projectIds(mixed), [out.pageId]);
-    assert.strictEqual(mixed.batches.length, 3, 'refused, lost, and the one more that was sent after the page was read');
+    await assert.rejects(genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p', agentMessage: 'r' }), finalStop('throttled, then lost'));
+    assert.strictEqual(mixed.batches.length, 2, 'refused, then the one more send the 503 answered');
   }, onceDeps);
   assert.deepStrictEqual(once, [7000], 'the throttle\'s wait, and no other');
 });
 
-test('REAL BUNDLE: an update the gateway answers 503 with a Retry-After is read for only after the wait — and, found as it was, sent once more with the same turn', async () => {
+test('REAL BUNDLE: an update the gateway answers 503 with a Retry-After waits nothing, is sent once, and stops UNKNOWN — the page keeps what it had', async () => {
   const server = makeServer();
-  const before = [];
-  const slept = [];
+  const { slept, deps } = quickly();
   await withBackend(server, async (genpage) => {
     const { pageId } = await genpage.create({ name: 'Overview', source: SOURCE, prompt: 'first', agentMessage: 'ok' });
     server.failBatch = (n) => (n === 2 ? { status: 503, headers: { 'retry-after': '4' } } : undefined);
-    const mark = server.requests.length;
-    const out = await genpage.update(pageId, { source: SOURCE.replace('Hello', 'Eleventh'), prompt: 'eleventh', agentMessage: 'done' });
-    assert.deepStrictEqual(slept, [4000]);
-    assert.deepStrictEqual(before, ['POST /$batch'], 'the last thing the service heard before the wait was the refused change set');
-    const sends = server.requests.map((r, at) => (r.path === '/$batch' && at >= mark ? at : -1)).filter((at) => at >= 0);
-    assert.strictEqual(sends.length, 2, 'the update was sent twice');
-    assert.ok(server.requests.slice(sends[0] + 1, sends[1]).some((r) => r.method === 'GET' && /^\/uxagentprojects\(/.test(r.path)), 'and the page was read between the two sends');
-    assert.deepStrictEqual(snapshot(server, pageId).messages, ['first', 'ok', 'eleventh', 'done'], 'the turn is recorded once');
-    assert.strictEqual(snapshot(server, pageId).files[PAGE_TSX], SOURCE.replace('Hello', 'Eleventh'));
-    assert.strictEqual(out.publish.kind, 'verified');
-  }, { sleep: async (ms) => { slept.push(ms); const last = server.requests[server.requests.length - 1]; before.push(`${last.method} ${last.path}`); }, random: () => 0 });
+    await assert.rejects(genpage.update(pageId, { source: SOURCE.replace('Hello', 'Eleventh'), prompt: 'eleventh', agentMessage: 'done' }), (e) => finalStop('503')(e) && e.pageId === pageId);
+    assert.strictEqual(server.batches.length, 2, 'the create, and the update sent once');
+    assert.deepStrictEqual(snapshot(server, pageId).messages, ['first', 'ok'], 'the refused update recorded nothing');
+  }, deps);
+  assert.deepStrictEqual(slept, []);
 });
-
 // The production client does not send a page's `$batch` again itself (sdk-http-client.test.js holds that: an update's `If-Match: *` writes would skip the SDK's version check), so the throttle reaches the backend, with the
 // headers its answer carried: that is what the backend reads Retry-After from.
 test('REAL BUNDLE: through the production HTTP client a throttled page write is not re-sent by the client — the backend waits what the answer\'s Retry-After asked, and sends it again', async () => {
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
   const server = makeServer();
   server.failBatch = (n) => (n === 1 ? { status: 429, headers: { 'retry-after': '5' } } : undefined);
   const raw = server.http();
@@ -1067,8 +990,8 @@ test('REAL BUNDLE: through the production HTTP client a throttled page write is 
 // A refused atomic change set is answered HTTP 200 with the ONE part that failed, and the SDK reports it as an answer it cannot account for (a ConnectionError of status 200: "the change set reported 1 result(s) for 12 operation(s)").
 // That says nothing of WHY, so the backend used to take every such answer for an unknown outcome: read the page, send once more, and end "sent twice and neither answer could be used" — for a 403 that no send could change, and for a 429
 // whose next send would have been taken. The backend reads the parts where the answer passes (watchThrottles), with the HTTP client's own strict parser: a COMPLETE answer whose every part is one 400, 403 or 404 proves the change set wrote
-// nothing and is sent once; one whose every part is a 429 is waited out on the page's throttle path — the same sends, the same waits, the SDK's version check on every one. Anything else (a mix, an answer cut off, a collision, a 500) is
-// exactly what it was: an unknown outcome, read for before anything is sent again.
+// nothing and is sent once; one whose every part is a 429 is, on the typed bundle, a write in doubt like any other: sent once and stopped for a reconcile. Anything else (a mix, an answer cut off, a collision, a 500) is
+// exactly what it was: an unknown outcome, never sent again.
 const { batchEnvelope } = require('./helpers/fake-genpage-server.js');
 
 test('REAL BUNDLE: a change set refused as a whole with a 400, a 403 or a 404 — an HTTP 200 whose one part says so — wrote nothing and is sent ONCE, whether it creates a page or updates one', async () => {
@@ -1108,7 +1031,9 @@ test('REAL BUNDLE: a change set refused as a whole with a 400, a 403 or a 404 �
   }
 });
 
-test('REAL BUNDLE: a change set refused as a whole with a 429 inside its HTTP 200 is waited out — the refused part\'s own Retry-After — and sent again: one page, one turn, and the update\'s version check on the send that is taken', async () => {
+// A 429 inside an HTTP 200 is not the service protection limit's refusal of the request: the `$batch` was taken and its change set answered, so on the typed bundle it is an
+// unknown outcome — sent once, its Retry-After not waited for, nothing read or published. Because no second send follows, a page another writer saves meanwhile cannot be written over.
+test('REAL BUNDLE: a change set refused as a whole with a 429 inside its HTTP 200 is sent ONCE and stops UNKNOWN — its Retry-After is not waited for, and the page keeps what it had', async () => {
   for (const mode of ['create', 'update']) {
     const server = makeServer();
     const { slept, deps } = quickly();
@@ -1116,44 +1041,22 @@ test('REAL BUNDLE: a change set refused as a whole with a 429 inside its HTTP 20
       let pageId;
       if (mode === 'update') ({ pageId } = await genpage.create({ name: 'Overview', source: SOURCE, prompt: 'first', agentMessage: 'ok' }));
       const before = server.batches.length;
-      let refused = 0;
-      server.failOn = (_method, _path, batched) => (batched && refused++ < 2 ? { status: 429, headers: { 'Retry-After': '7' } } : undefined);
-      const out = mode === 'create'
-        ? await genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p', agentMessage: 'r' })
-        : await genpage.update(pageId, { source: SOURCE.replace('Hello', 'Second'), prompt: 'second', agentMessage: 'done' });
-      assert.strictEqual(server.batches.length - before, 3, `${mode}: two refusals, and the change set that was taken`);
-      assert.deepStrictEqual(slept, [7000, 7000], `${mode}: what the refused part asked for, each time`);
-      assert.deepStrictEqual(projectIds(server), [out.pageId], `${mode}: one page`);
-      assert.deepStrictEqual(snapshot(server, out.pageId).messages, mode === 'create' ? ['p', 'r'] : ['first', 'ok', 'second', 'done'], `${mode}: the turn is in the conversation once`);
-      assert.strictEqual(out.publish.kind, 'verified');
-      assert.match(out.warnings.join('\n'), /the service throttled the write of generative page .* \(HTTP 429\) 2 times: a refused request writes nothing, so it was sent again after waiting 7 s, 7 s, and written once$/, mode);
+      const published = server.published.length;
+      server.failOn = (_method, _path, batched) => (batched ? { status: 429, headers: { 'Retry-After': '7' } } : undefined);
+      const write = mode === 'create'
+        ? genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p', agentMessage: 'r' })
+        : genpage.update(pageId, { source: SOURCE.replace('Hello', 'Second'), prompt: 'second', agentMessage: 'done' });
+      await assert.rejects(write, finalStop(mode));
+      assert.strictEqual(server.batches.length - before, 1, `${mode}: sent once`);
+      assert.strictEqual(server.published.length, published, `${mode}: nothing published`);
+      if (mode === 'update') assert.deepStrictEqual(snapshot(server, pageId).messages, ['first', 'ok'], 'the refused update recorded nothing');
     }, deps);
+    assert.deepStrictEqual(slept, [], `${mode}: nothing waited for`);
   }
 });
 
-test('REAL BUNDLE: an update whose change set is refused with a 429 inside HTTP 200 meets the SDK\'s version check again — a page another writer saves during the wait is NOT overwritten', async () => {
-  const server = makeServer();
-  const theirs = 'export default function Theirs() { return null; }\n';
-  const slept = [];
-  await withBackend(server, async (genpage) => {
-    const { pageId } = await genpage.create({ name: 'Overview', source: SOURCE, prompt: 'first', agentMessage: 'ok' });
-    let refused = 0;
-    server.failOn = (_method, _path, batched) => (batched && refused++ < 1 ? { status: 429, headers: { 'Retry-After': '3' } } : undefined);
-    const batches = server.batches.length;
-    const error = await genpage.update(pageId, { source: SOURCE.replace('Hello', 'Tenth'), prompt: 'tenth', agentMessage: 'done', caller: 'build' }).then(() => null, (e) => e);
-    assert.ok(error, 'the update is refused');
-    assert.strictEqual(error.code, 'VERSION_CONFLICT');
-    assert.strictEqual(error.outcome, 'nothing');
-    assert.strictEqual(error.transient, false);
-    assert.strictEqual(server.batches.length, batches + 1, 'only the refused change set was ever sent: the resend stopped at the version check');
-    assert.strictEqual(snapshot(server, pageId).files[PAGE_TSX], theirs, 'the other writer\'s save is what the page holds');
-    assert.deepStrictEqual(snapshot(server, pageId).messages, ['first', 'ok'], 'and no turn was recorded');
-    assert.deepStrictEqual(slept, [3000]);
-  }, { sleep: async (ms) => { slept.push(ms); server.otherWorkspaceDraft(projectIds(server)[0], PAGE_TSX, theirs); }, random: () => 0 });
-});
-
 // What the answer does NOT prove stays what it was. `crafted` rewrites the answer the service gave, the way a mix, a cut-off and a collision look on the wire.
-test('REAL BUNDLE: a refused change set that is not a COMPLETE refusal — a mix of statuses, an answer cut off, a part or a change set left incomplete inside a closed envelope (an operation with no response, a change set declared and absent, a body shorter than its Content-Length, a body that declares a transfer coding), a collision (409, 412) or an internal error (500) — is still an unknown outcome: read for, sent once more, and never "nothing was written"', async () => {
+test('REAL BUNDLE: a refused change set that is not a COMPLETE refusal — a mix of statuses, an answer cut off, a part or a change set left incomplete inside a closed envelope (an operation with no response, a change set declared and absent, a body shorter than its Content-Length, a body that declares a transfer coding), a collision (409, 412) or an internal error (500) — is still an unknown outcome — sent once, or read for and sent once more where the SDK read a refusal in it — and never "nothing was written"', async () => {
   const { isTransientHalt } = require('../build-model-app.js');
   const mix = (answer) => ({ ...answer, body: batchEnvelope([{ contentId: 1, status: 403 }, { contentId: 2, status: 429, headers: { 'Retry-After': '7' } }]) });
   const cut = (answer) => ({ ...answer, body: answer.body.replace(/--batchresponse_[^\r\n]+--\r\n$/, '') });
@@ -1176,46 +1079,52 @@ test('REAL BUNDLE: a refused change set that is not a COMPLETE refusal — a mix
   const cutTrailer = chunked('2\r\n{}\r\n0\r\nX-Trace:\r\n');
   const wholeChunks = chunked('2\r\n{}\r\n0\r\n\r\n');
   const RETRY_429 = { status: 429, headers: { 'Retry-After': '7' } };
+  // The last column is the number of sends. The typed SDK calls a write whose answer it cannot read `unknown` and says it is never to be sent again: it is
+  // sent once. Where it reads a complete 403, 409 or 412 part in the change set it calls the write `failed` — nothing committed, no ban on a resend — and
+  // the backend, whose stricter parser proves no refusal there, settles it as it always did: it reads the page and sends it once more under the same id.
   const CASES = [
-    ['a mix of a 403 and a 429', 403, mix],
-    ['an answer cut off before its closing boundary', 403, cut],
-    ['an answer closed at its outer boundary whose change set is never closed, beside a 429', RETRY_429, unclosed],
-    ['an answer closed at its outer boundary with a part cut off in its status line, beside a 429', RETRY_429, partCutOff],
-    ['the same beside a 403', 403, partCutOff],
-    ['an operation part with no response at all, after a complete 429', RETRY_429, emptyPart],
-    ['an operation part with no response at all, after a complete 403', 403, emptyPart],
-    ['a part that declares a change set the answer never contains, beside a complete 429', RETRY_429, declaredAbsent],
-    ['the same beside a 403', 403, declaredAbsent],
-    ['a declared change-set boundary the delimiters do not use, around a complete 429', RETRY_429, otherBoundary],
-    ['a body shorter than the Content-Length its response declares, on a 429', RETRY_429, shortBody],
-    ['a body shorter than the Content-Length its response declares, on a 403', 403, shortBody],
-    ['a chunked body with no terminal chunk, on a 429', RETRY_429, noTerminalChunk],
-    ['the same on a 403', 403, noTerminalChunk],
-    ['a first chunk longer than the body that follows it, on a 429', RETRY_429, longChunk],
-    ['the same on a 403', 403, longChunk],
-    ['a response that says it is chunked and has no chunk stream, on a 429', RETRY_429, noChunkStream],
-    ['the same on a 403', 403, noChunkStream],
-    ['a chunk size that is not hexadecimal, on a 429', RETRY_429, badChunkSize],
-    ['the same on a 403', 403, badChunkSize],
-    ['a chunked trailer that is cut off, on a 429', RETRY_429, cutTrailer],
-    ['the same on a 403', 403, cutTrailer],
-    ['a chunked body that is whole, on a 429 — a transfer coding is not read', RETRY_429, wholeChunks],
-    ['the same on a 403', 403, wholeChunks],
-    ['a 409', 409, (answer) => answer],
-    ['a 412', 412, (answer) => answer],
-    ['a 500', 500, (answer) => answer],
+    ['a mix of a 403 and a 429', 403, mix, 2],
+    ['an answer cut off before its closing boundary', 403, cut, 1],
+    ['an answer closed at its outer boundary whose change set is never closed, beside a 429', RETRY_429, unclosed, 1],
+    ['an answer closed at its outer boundary with a part cut off in its status line, beside a 429', RETRY_429, partCutOff, 1],
+    ['the same beside a 403', 403, partCutOff, 1],
+    ['an operation part with no response at all, after a complete 429', RETRY_429, emptyPart, 1],
+    ['an operation part with no response at all, after a complete 403', 403, emptyPart, 1],
+    ['a part that declares a change set the answer never contains, beside a complete 429', RETRY_429, declaredAbsent, 1],
+    ['the same beside a 403', 403, declaredAbsent, 1],
+    ['a declared change-set boundary the delimiters do not use, around a complete 429', RETRY_429, otherBoundary, 1],
+    ['a body shorter than the Content-Length its response declares, on a 429', RETRY_429, shortBody, 1],
+    ['a body shorter than the Content-Length its response declares, on a 403', 403, shortBody, 2],
+    ['a chunked body with no terminal chunk, on a 429', RETRY_429, noTerminalChunk, 1],
+    ['the same on a 403', 403, noTerminalChunk, 2],
+    ['a first chunk longer than the body that follows it, on a 429', RETRY_429, longChunk, 1],
+    ['the same on a 403', 403, longChunk, 2],
+    ['a response that says it is chunked and has no chunk stream, on a 429', RETRY_429, noChunkStream, 1],
+    ['the same on a 403', 403, noChunkStream, 2],
+    ['a chunk size that is not hexadecimal, on a 429', RETRY_429, badChunkSize, 1],
+    ['the same on a 403', 403, badChunkSize, 2],
+    ['a chunked trailer that is cut off, on a 429', RETRY_429, cutTrailer, 1],
+    ['the same on a 403', 403, cutTrailer, 2],
+    ['a chunked body that is whole, on a 429 — a transfer coding is not read', RETRY_429, wholeChunks, 1],
+    ['the same on a 403', 403, wholeChunks, 2],
+    ['a 409', 409, (answer) => answer, 2],
+    ['a 412', 412, (answer) => answer, 2],
+    ['a 500', 500, (answer) => answer, 1],
   ];
   for (const mode of ['create', 'update']) {
-    for (const [what, status, rewrite] of CASES) {
+    for (const [what, status, rewrite, sends] of CASES) {
       const server = makeServer();
       const { slept, deps } = quickly();
       const raw = server.http();
-      const crafted = { ...raw, postRaw: async (url, body, options) => rewrite(await raw.postRaw(url, body, options)) };
+      // Only the write under test meets the damaged answer: on the typed bundle the update's own first create would stop on it.
+      let armed = false;
+      const crafted = { ...raw, postRaw: async (url, body, options) => { const answer = await raw.postRaw(url, body, options); return armed ? rewrite(answer) : answer; } };
       await withBackend(server, async (genpage) => {
         let pageId;
         if (mode === 'update') ({ pageId } = await genpage.create({ name: 'Overview', source: SOURCE, prompt: 'first', agentMessage: 'ok' }));
         const before = server.batches.length;
         server.failOn = (_method, _path, batched) => (batched ? status : undefined);
+        armed = true;
         const error = await (mode === 'create'
           ? genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p', agentMessage: 'r' })
           : genpage.update(pageId, { source: SOURCE.replace('Hello', 'Second'), prompt: 'second', agentMessage: 'done' })).then(() => null, (e) => e);
@@ -1224,7 +1133,7 @@ test('REAL BUNDLE: a refused change set that is not a COMPLETE refusal — a mix
         assert.strictEqual(error.outcome, 'unknown', `${where}: the answer proves nothing, so nothing is said to be unwritten`);
         assert.strictEqual(error.transient, false, where);
         assert.strictEqual(isTransientHalt(error), false, `${where}: the build does not run it again either — a third send would be made on no proof`);
-        assert.strictEqual(server.batches.length - before, 2, `${where}: sent, read for, and sent once more — never a third time`);
+        assert.strictEqual(server.batches.length - before, sends, sends === 1 ? `${where}: sent once — a write in doubt is not sent again` : `${where}: sent, read for, and sent once more — never a third time`);
         assert.deepStrictEqual(slept, [], `${where}: and no throttle was waited out`);
         assert.doesNotMatch(error.message, /the service refused the change set with/, where);
       }, { ...deps, httpClient: crafted });
@@ -1233,8 +1142,8 @@ test('REAL BUNDLE: a refused change set that is not a COMPLETE refusal — a mix
 });
 
 // The production client hands the backend the answer as a string, with the headers it carried: this is the shape the parts are read from.
-test('REAL BUNDLE: through the production HTTP client a change set refused with a 403, or a 429 inside HTTP 200, is read the same way — once, or waited out whole', async () => {
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+test('REAL BUNDLE: through the production HTTP client a change set refused with a 403, or a 429 inside HTTP 200, is read the same way — once, and never waited out', async () => {
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
   // `rewrite` changes the text of a `$batch` answer on its way out of the transport, the way a gateway can damage one.
   const productionClient = (server, rewrite = (text) => text) => {
     const raw = server.http();
@@ -1266,11 +1175,10 @@ test('REAL BUNDLE: through the production HTTP client a change set refused with 
   throttled.failOn = (_method, _path, batched) => (batched && refused++ < 1 ? { status: 429, headers: { 'Retry-After': '5' } } : undefined);
   const second = quickly();
   await withBackend(throttled, async (genpage) => {
-    const out = await genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p', agentMessage: 'r' });
-    assert.deepStrictEqual(projectIds(throttled), [out.pageId]);
-    assert.strictEqual(throttled.batches.length, 2);
+    await assert.rejects(genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p', agentMessage: 'r' }), finalStop('a 429 inside HTTP 200'));
+    assert.strictEqual(throttled.batches.length, 1);
   }, { ...second.deps, httpClient: productionClient(throttled) });
-  assert.deepStrictEqual(second.slept, [5000]);
+  assert.deepStrictEqual(second.slept, []);
 
   // The same answer with its change set's closing delimiter taken away — the outer boundary still closes — proves nothing through the production client either: the 429 in it is not waited out, and the write is an unknown outcome.
   const damaged = makeServer();
@@ -1280,12 +1188,12 @@ test('REAL BUNDLE: through the production HTTP client a change set refused with 
     const error = await genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p', agentMessage: 'r' }).then(() => null, (e) => e);
     assert.strictEqual(error.outcome, 'unknown');
     assert.strictEqual(error.transient, false);
-    assert.strictEqual(damaged.batches.length, 2, 'sent, read for, and sent once more — never a third time');
+    assert.strictEqual(damaged.batches.length, 1, 'sent once');
   }, { ...third.deps, httpClient: productionClient(damaged, (text) => text.replace(/--changesetresponse_[^\r\n]+--\r\n/, '')) });
   assert.deepStrictEqual(third.slept, []);
 });
 
-// An envelope that closes its OUTER boundary and is incomplete inside, answered to EVERY send by a service that answers nothing else: the backend still ends the create as an unknown outcome, sent twice under the same id and never
+// An envelope that closes its OUTER boundary and is incomplete inside, answered to EVERY send by a service that answers nothing else: the backend still ends the create as an unknown outcome, sent once under its id and never
 // waited out, and the build does not run it again.
 const incompleteEnvelope = (shape) => {
   const lines = [
@@ -1300,7 +1208,7 @@ const incompleteEnvelope = (shape) => {
 for (const shape of ['a change set that is never closed', 'a part cut off in its status line']) {
   test(`REAL BUNDLE: an HTTP 200 that closes its outer boundary but holds ${shape}, beside a complete 429, is an unknown outcome — never a throttle and never "nothing was written"`, async () => {
     const { isTransientHalt } = require('../build-model-app.js');
-    const { completeBatchStatus, isBatchThrottled } = require('../lib/sdk-http-client.js');
+    const { completeBatchStatus, isBatchThrottled } = require('../host/sdk-http-client.js');
     const body = incompleteEnvelope(shape);
     assert.strictEqual(completeBatchStatus({ body }), 0, 'the parser proves no status');
     assert.strictEqual(isBatchThrottled({ statusCode: 200, body }), false, 'and no throttle');
@@ -1314,18 +1222,18 @@ for (const shape of ['a change set that is never closed', 'a part cut off in its
       assert.strictEqual(error.outcome, 'unknown', 'an incomplete change set answer does not prove that nothing was written');
       assert.strictEqual(error.transient, false);
       assert.strictEqual(isTransientHalt(error), false, 'the build does not replay an unaccounted page create');
-      assert.strictEqual(sends, 2, 'only the id-preserving reconciliation resends it, once');
+      assert.strictEqual(sends, 1, 'a write in doubt is sent once');
       assert.deepStrictEqual(slept, [], 'and no throttle is waited out');
-      assert.match(error.message, /sent twice and neither answer could be used/);
+      finalStop('incomplete envelope')(error);
       assert.match(error.pageId, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, 'the error names the id the create was sent under, so the page can be looked for');
     }, { ...deps, httpClient: { ...raw, postRaw: async () => { sends += 1; return { status: 200, headers: {}, body }; } } });
   });
 }
 
 // ── The waits of a throttled page write are one budget, and what the service asked travels with the error ─────────────────────────────────────────────
-// A throttled answer's Retry-After is waited out WHOLE — the HTTP client's cap is for its own retries — but inside the budget a run allows its own retry layers for waiting out a throttle (lib/throttle-budget.js: five minutes). When the next
+// A throttled answer's Retry-After is waited out WHOLE — the HTTP client's cap is for its own retries — but inside the budget a run allows its own retry layers for waiting out a throttle (engine/transport/throttle-budget.js: five minutes). When the next
 // wait does not fit, the write stops: nothing more is sent, and the error says what the service asked and carries the moment before which nothing may be sent (`retryNotBefore`), for the layer that runs the build again.
-const { makeThrottleBudget } = require('../lib/throttle-budget.js');
+const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
 const asking = (seconds, until = Infinity) => (n) => (n <= until ? { status: 429, headers: { 'retry-after': String(seconds) } } : undefined);
 
 test('REAL BUNDLE: a Retry-After longer than the HTTP client\'s cap is waited out whole when it fits the budget — two minutes are two minutes', async () => {
@@ -1392,17 +1300,19 @@ test('REAL BUNDLE: a throttle that outlasts the sends carries the last ask and i
     assert.strictEqual(error.statusCode, 429);
     assert.doesNotMatch(error.message, /does not fit/, 'the sends ran out, not the budget');
   }, deps);
-  // A throttle that never said how long carries no ask — the build's own backoff is then all there is.
+  // A throttle that never said how long proves nothing on the typed bundle: the service protection refusal always carries a Retry-After, so without one
+  // the change set may have started. It is sent once and stops for a reconcile, with no ask to carry.
   const bare = makeServer();
   bare.failBatch = () => 429;
   const plain = quickly();
   await withBackend(bare, async (genpage) => {
     const error = await genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p', agentMessage: 'r' }).then(() => null, (e) => e);
+    finalStop('a bare 429')(error);
     assert.strictEqual(error.retryAfterMs, undefined);
     assert.strictEqual(error.retryNotBefore, undefined);
-    assert.strictEqual(error.statusCode, 429);
+    assert.strictEqual(bare.batches.length, 1);
   }, plain.deps);
-  assert.deepStrictEqual(plain.slept, [1000, 2000, 4000, 8000, 8000]);
+  assert.deepStrictEqual(plain.slept, []);
 });
 
 test('REAL BUNDLE: the budget is one for everything that uses it — what the first page spent is not there for the second, whose ask then does not fit', async () => {
@@ -1446,21 +1356,22 @@ test('REAL BUNDLE: a wait longer than five seconds is announced on the budget\'s
   }, deps);
 });
 
-// A 503's Retry-After is waited for before the page is read, so a request still on its way has had the time to land (that read decides whether the page is sent again). It is not a refusal and nothing stops for it, but it is a wait the
-// service asked for, so it is counted: what the budget has left is the most it takes, and the client's own cap of a minute is the most it ever took.
-test('REAL BUNDLE: the wait before the read that follows a 503 with a Retry-After counts against the budget — at most a minute, and at most what is left — and never stops the write', async () => {
-  for (const [what, asked, left, want] of [['a long ask is cut to a minute', 600, 300000, [60000]], ['and to what the budget has left', 600, 10000, [10000]], ['a short one is waited whole', 3, 300000, [3000]], ['nothing left, nothing waited', 30, 0, []]]) {
+// A 503 leaves a page write in doubt, so on the typed bundle it is sent once and not read for: no send and no read follow it, so its Retry-After is
+// not waited for and takes nothing from the budget, whatever it asked and whatever is left.
+test('REAL BUNDLE: a 503 with a Retry-After takes nothing from the budget — no read and no send follow it, so nothing is waited for', async () => {
+  for (const [asked, left] of [[600, 300000], [3, 300000], [30, 0]]) {
+    const what = `asked ${asked} s with ${left} ms left`;
     const server = makeServer();
     server.failBatch = (n) => (n === 1 ? { status: 503, headers: { 'retry-after': String(asked) } } : undefined);
     const { slept, deps } = quickly();
     const budget = makeThrottleBudget();
     budget.spend(300000 - left);
     await withBackend(server, async (genpage) => {
-      const out = await genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p', agentMessage: 'r', throttle: budget });
-      assert.deepStrictEqual(projectIds(server), [out.pageId], `${what}: the page was read for, found absent, and sent once more`);
-      assert.deepStrictEqual(slept, want, what);
-      assert.strictEqual(budget.spentMs(), 300000 - left + want.reduce((sum, ms) => sum + ms, 0), what);
+      await assert.rejects(genpage.create({ name: 'Overview', source: SOURCE, prompt: 'p', agentMessage: 'r', throttle: budget }), finalStop(what));
+      assert.strictEqual(server.batches.length, 1, what);
     }, deps);
+    assert.deepStrictEqual(slept, [], what);
+    assert.strictEqual(budget.spentMs(), 300000 - left, what);
   }
 });
 
@@ -1512,8 +1423,9 @@ test('REAL BUNDLE: a resumed create that was given no budget spends the one it m
     const server = makeServer();
     await earlierCreateLandedLate(server, id, { name: 'Overview', source: SOURCE, model: 'model-one' });
     const prior = server.batches.length;
-    // The resumed create's own send is answered by a gateway that asks to wait (the pause before the page is read, a minute at most); the update that follows is throttled.
-    server.failBatch = (n) => (n === prior + 1 ? { status: 503, headers: { 'retry-after': '100' } } : n === prior + 2 ? { status: 429, headers: { 'retry-after': String(askSeconds) } } : undefined);
+    // The resumed create's own send is refused by the service protection limits, asking 100 s: a create that was sent before is settled by a read (the pause before it, a minute at most)
+    // rather than sent again. (A 503 is no longer the answer for this: on the typed bundle it stops the create, sent once.) The update that follows is throttled.
+    server.failBatch = (n) => (n === prior + 1 ? { status: 429, headers: { 'retry-after': '100' } } : n === prior + 2 ? { status: 429, headers: { 'retry-after': String(askSeconds) } } : undefined);
     const { slept, deps } = quickly();
     const lines = [];
     await withBackend(server, async (genpage) => {

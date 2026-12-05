@@ -7,12 +7,12 @@
 // broke, not by the shape of the fix.
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { validateAppSpec, choiceValueMap, labelText, resolveSampleRecords } = require('../lib/app-spec.js');
-const { validateProvisionInput } = require('../lib/provision-input.js');
-const { phaseInputs } = (() => { const m = require('../lib/phase-diff.js'); return { phaseInputs: m.PHASE_INPUTS || m.phaseInputs }; })();
+const { validateAppSpec, choiceValueMap, labelText, resolveSampleRecords } = require('../host/app-spec.js');
+const { validateProvisionInput } = require('../../engine/features/tables/provision-input.js');
+const { phaseInputs } = (() => { const m = require('../../engine/contract/phase-diff.js'); return { phaseInputs: m.PHASE_INPUTS || m.phaseInputs }; })();
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace, subgridLabel, viewDef } = require('../lib/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace, subgridLabel, viewDef } = require('../host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { notRoundTrippedSummary, notRoundTrippedWarning } = require('../download-model-app.js');
 const { currentReadSdk } = require('./helpers/app-membership-sdk.js');
@@ -36,7 +36,7 @@ test('a roleGrant-only change is VISIBLE to the changed-only phase diff', async 
   // diffed as "nothing changed": --changed-only reported "deployed app already matches the spec" and
   // never called AddPrivilegesRole. The table deployed and the role still had no access to it —
   // which IS the bug roleGrants[] exists to fix, reintroduced through the fast path.
-  const { diffPhases } = require('../lib/phase-diff.js');
+  const { diffPhases } = require('../../engine/contract/phase-diff.js');
   const before = base();
   const after = base();
   after.roleGrants = [{ role: 'Viewer', privileges: [{ entity: 'contoso_order', access: ['read'], scope: 'organization' }] }];
@@ -461,25 +461,25 @@ test('the AI prompt, design doc and schema facts all resolve in the SPEC languag
   s.entities[0].primaryAttribute.displayName = { 1033: 'Name', 3082: 'Nombre' };
   s.entities[0].columns = [{ schemaName: 'contoso_note', type: 'Text', displayName: { 1033: 'Note', 3082: 'Nota' } }];
 
-  const { buildPromptSpec } = require('../lib/ai-prompt.js');
+  const { buildPromptSpec } = require('../../engine/features/ai/prompt.js');
   const p = buildPromptSpec(s.entities[0], { spec: s });
   assert.match(p.instruction, /Pedido/, `AI prompt used the wrong language: ${p.instruction}`);
   assert.deepStrictEqual(p.columns.map((c) => c.display), ['Nota']);
 
-  const { schemaFacts } = require('../lib/schema-facts.js');
+  const { schemaFacts } = require('../../engine/features/tables/schema-facts.js');
   const facts = schemaFacts(s);
   const t = (facts.tables || facts.entities || [])[0];
   assert.strictEqual(t.displayName, 'Pedido');
   assert.strictEqual(t.primary.displayName, 'Nombre');
 
-  const { renderAppSpecDoc } = require('../lib/app-spec-doc.js');
+  const { renderAppSpecDoc } = require('../../engine/features/app/spec-doc.js');
   assert.match(renderAppSpecDoc(s), /Nota/);
 });
 
 test('a localized Choice option renders in the design doc instead of an empty cell', () => {
   // The doc treated any object option as the legacy `{label}` shape, so a localized option — an
   // object with no `label` key — rendered as "choices: —, —".
-  const { renderAppSpecDoc } = require('../lib/app-spec-doc.js');
+  const { renderAppSpecDoc } = require('../../engine/features/app/spec-doc.js');
   const s = base();
   s.entities[0].columns = [{ schemaName: 'contoso_status', type: 'Choice', options: [{ 1033: 'Open', 3082: 'Abierto' }, { 1033: 'Closed', 3082: 'Cerrado' }] }];
   const doc = renderAppSpecDoc(s);
@@ -487,7 +487,7 @@ test('a localized Choice option renders in the design doc instead of an empty ce
 });
 
 test('a localized lookup label reaches relationship facts as a STRING', () => {
-  const { schemaFacts } = require('../lib/schema-facts.js');
+  const { schemaFacts } = require('../../engine/features/tables/schema-facts.js');
   const s = base();
   s.entities.push({ schemaName: 'contoso_line', displayName: 'Line', primaryAttribute: { schemaName: 'contoso_name' }, columns: [] });
   s.relationships = [{ type: 'OneToMany', referenced: 'contoso_order', referencing: 'contoso_line', lookup: { schemaName: 'contoso_orderid', displayName: { 1033: 'Order', 3082: 'Pedido' } } }];
@@ -498,7 +498,7 @@ test('a localized lookup label reaches relationship facts as a STRING', () => {
 });
 
 test('a form wireframe renders localized field labels in the spec language', () => {
-  const { renderFormWireframe } = require('../lib/form-preview.js');
+  const { renderFormWireframe } = require('../../engine/features/forms/preview.js');
   const s = base();
   s.languageCode = 3082;
   s.entities[0].primaryAttribute.displayName = { 1033: 'Name', 3082: 'Nombre' };
@@ -601,7 +601,7 @@ test('the dry-run plan never shows a table as an empty quoted label', () => {
     return s;
   };
   const tableLine = (s) => {
-    const { planFor } = require('../lib/sdk-build.js');
+    const { planFor } = require('../host/sdk-build.js');
     return (planFor(s, {}) || []).map((x) => x.label).find((l) => /^table /.test(l));
   };
   for (const absent of [undefined, '', { 9999: '' }]) {

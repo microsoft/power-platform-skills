@@ -16,7 +16,7 @@ const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
 
-const { WORKSPACE_DIR_NAME, WORKSPACE_MANIFEST, checkWorkspaceClearable } = require('../lib/workspace-paths.js');
+const { WORKSPACE_DIR_NAME, WORKSPACE_MANIFEST, checkWorkspaceClearable } = require('../host/workspace-paths.js');
 
 const dirs = [];
 test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });

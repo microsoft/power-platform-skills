@@ -1,15 +1,16 @@
 'use strict';
-// The generic lifecycle of a protected create set (lib/managed-create-context.js) over the real binding store and the
+// The generic lifecycle of a protected create set (host/managed-create-context.js) over the real binding store and the
 // real request boundary: prepare -> send in scope -> fresh read -> receipts -> commit, and the read-only recovery of an
 // attempt an earlier run left pending. A "new process" is a new context over a freshly opened store: it shares the
 // persisted attempt, never the earlier process's in-memory answers.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { createDeferredManagedCreateGate, sentProjection } = require('../lib/managed-create-transport.js');
-const { CODES, createManagedCreateContext, buildRowPlan, defaultApprovalToken, acceptSaved } = require('../lib/managed-create-context.js');
-const { CODES: STORE } = require('../lib/managed-bindings.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const { carriedBy } = require('./helpers/sdk-views.js');
+const { createDeferredManagedCreateGate, sentProjection } = require('../host/managed-create-transport.js');
+const { CODES, createManagedCreateContext, buildRowPlan, defaultApprovalToken, acceptSaved } = require('../host/managed-create-context.js');
+const { CODES: STORE } = require('../host/managed-bindings.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { H, API, REQ, API_KEY, REQ_KEY, URL_API, URL_MEMBER, open, codeOf, apiBody, apiClassifier } = require('./helpers/managed-rows.js');
 
 const NOT_FOUND = 'configuration-row-not-found';
@@ -52,14 +53,14 @@ function apiRead({ key = API_KEY, api = API, req = REQ, root = {}, child = {}, m
 async function send(ctx, store, attempts, { classify, answer = { statusCode: 204, headers: {} }, body = apiBody(), members = [API, REQ], accept = () => true } = {}) {
   const gate = createDeferredManagedCreateGate();
   gate.bind(store);
-  const exchange = (req) => {
-    const h = gate.screen(req);
+  const exchange = (req, view) => {
+    const h = gate.screen({ ...req, scope: carriedBy(view) });
     h.dispatching();
     h.answered(answer);
   };
-  return ctx.run({ attempts, classify: classify || apiClassifier(attempts[0].token), acceptResult: accept }, async () => {
-    exchange({ method: 'POST', url: URL_API, body: JSON.stringify(body) });
-    for (const id of members) exchange({ method: 'POST', url: URL_MEMBER, body: JSON.stringify({ ComponentId: id }) });
+  return ctx.run({ attempts, classify: classify || apiClassifier(attempts[0].token), acceptResult: accept }, async (view) => {
+    exchange({ method: 'POST', url: URL_API, body: JSON.stringify(body) }, view);
+    for (const id of members) exchange({ method: 'POST', url: URL_MEMBER, body: JSON.stringify({ ComponentId: id }) }, view);
   });
 }
 
@@ -267,8 +268,8 @@ test('each item of a set settles on its own: one halting never holds back anothe
 });
 
 // One request through a bound gate inside a context's run, answered as `answer` says (null: dispatched, never answered).
-function exchangeVia(gate, req, answer) {
-  const h = gate.screen(req);
+function exchangeVia(gate, req, answer, view) {
+  const h = gate.screen({ ...req, scope: carriedBy(view) });
   h.dispatching();
   if (answer) h.answered(answer);
 }
@@ -293,9 +294,9 @@ test('only a checked run acknowledges a create: no check, a failed check, a thro
     const dir = makeTempDir('mc-context-');
     const { store, ctx, attempts } = begun(dir);
     const gate = gateOf(store);
-    const out = await ctx.run({ attempts, classify: apiClassifier(attempts[0].token), ...opts }, async () => {
-      exchangeVia(gate, deepInsert(), OK);
-      for (const id of [API, REQ]) exchangeVia(gate, membership(id), OK);
+    const out = await ctx.run({ attempts, classify: apiClassifier(attempts[0].token), ...opts }, async (view) => {
+      exchangeVia(gate, deepInsert(), OK, view);
+      for (const id of [API, REQ]) exchangeVia(gate, membership(id), OK, view);
       return after();
     });
     assert.equal(out.checked, false, name);
@@ -308,8 +309,8 @@ test('only a checked run acknowledges a create: no check, a failed check, a thro
   const dir = makeTempDir('mc-context-');
   const { store, ctx, attempts } = begun(dir);
   const gate = gateOf(store);
-  const out = await ctx.run({ attempts, classify: apiClassifier(attempts[0].token), acceptResult: () => true }, async () => {
-    exchangeVia(gate, deepInsert(), { statusCode: 204, headers: { 'OData-EntityId': `${URL_API}(${OTHER})` } });
+  const out = await ctx.run({ attempts, classify: apiClassifier(attempts[0].token), acceptResult: () => true }, async (view) => {
+    exchangeVia(gate, deepInsert(), { statusCode: 204, headers: { 'OData-EntityId': `${URL_API}(${OTHER})` } }, view);
     return { saved: true };
   });
   assert.equal(out.checked, false);
@@ -317,7 +318,7 @@ test('only a checked run acknowledges a create: no check, a failed check, a thro
   assert.equal(ctx.classify(attempts[0].token, apiRead()).code, CODES.conflict);
   const lost = begun(makeTempDir('mc-context-'));
   const lostGate = gateOf(lost.store);
-  const l = await lost.ctx.run({ attempts: lost.attempts, classify: apiClassifier(lost.attempts[0].token), acceptResult: () => true }, async () => { exchangeVia(lostGate, deepInsert(), null); return { saved: true }; });
+  const l = await lost.ctx.run({ attempts: lost.attempts, classify: apiClassifier(lost.attempts[0].token), acceptResult: () => true }, async (view) => { exchangeVia(lostGate, deepInsert(), null, view); return { saved: true }; });
   assert.equal(l.checked, false, 'an unanswered content request is never laundered by saved:true');
   assert.deepEqual(lost.ctx.facts(lost.attempts[0].token).map((f) => [f.outcome, f.unanswered]), [['unknown', true], ['unknown', true]]);
 });
@@ -327,14 +328,14 @@ test('a checked run receipts its new root before anything else: the attempt stay
   const { store, ctx, attempts } = begun(dir);
   const gate = gateOf(store);
   const token = attempts[0].token;
-  const out = await ctx.run({ attempts, classify: apiClassifier(token), acceptResult: () => true }, async () => { exchangeVia(gate, deepInsert(), OK); return 'saved'; });
+  const out = await ctx.run({ attempts, classify: apiClassifier(token), acceptResult: () => true }, async (view) => { exchangeVia(gate, deepInsert(), OK, view); return 'saved'; });
   assert.equal(out.checked, true);
   const [a] = attemptsOf(dir);
   assert.deepEqual([a.acknowledgedRoot, a.phase, a.savedObservation, a.acknowledgedChildCreates], [true, 'sending', null, undefined], 'the root alone, before any read-back');
   // The membership work comes after the receipt, and one of its answers is lost: the receipt stands, the debt stays.
-  const later = await ctx.run({ attempts, classify: apiClassifier(token), acceptResult: () => true }, async () => {
-    exchangeVia(gate, membership(API), OK);
-    exchangeVia(gate, membership(REQ), { statusCode: 500, headers: {} });
+  const later = await ctx.run({ attempts, classify: apiClassifier(token), acceptResult: () => true }, async (view) => {
+    exchangeVia(gate, membership(API), OK, view);
+    exchangeVia(gate, membership(REQ), { statusCode: 500, headers: {} }, view);
     return 'saved';
   });
   assert.equal(later.localError, null);
@@ -365,7 +366,7 @@ test('a receipt the store cannot write is the run\'s typed local failure, and no
   const gate = gateOf(store);
   const full = Object.assign(new Error('the managed binding store would be too large'), { code: STORE.storeFull });
   store.noteSaved = () => { throw full; };
-  const out = await ctx.run({ attempts, classify: apiClassifier(attempts[0].token), acceptResult: () => true }, async () => { exchangeVia(gate, deepInsert(), OK); return 'saved'; });
+  const out = await ctx.run({ attempts, classify: apiClassifier(attempts[0].token), acceptResult: () => true }, async (view) => { exchangeVia(gate, deepInsert(), OK, view); return 'saved'; });
   assert.deepEqual([out.checked, out.localError], [false, full]);
   assert.deepEqual(ctx.facts(attempts[0].token).map((f) => f.outcome), ['unchecked', 'unchecked']);
   let called = false;
@@ -495,7 +496,7 @@ test('a read-only acceptance keeps a bound row\'s origin and refuses anything el
   assert.throws(() => s.ctx.acceptReadOnly([{ token: s.attempts[0].token, observation: apiRead(), capture: s.ctx.captureReadOnly([s.attempts[0].token])[0] }]), /held/);
   s.store.commitReadOnlyGroupSet = real;
   const gate = gateOf(s.store);
-  await s.ctx.run({ attempts: s.attempts, classify: apiClassifier(s.attempts[0].token) }, async () => exchangeVia(gate, membership(API), null));
+  await s.ctx.run({ attempts: s.attempts, classify: apiClassifier(s.attempts[0].token) }, async (view) => exchangeVia(gate, membership(API), null, view));
   const [sc] = s.ctx.captureReadOnly([s.attempts[0].token]);
   const [refused] = s.ctx.acceptReadOnly([{ token: s.attempts[0].token, observation: apiRead(), capture: sc }]);
   assert.deepEqual([refused.verdict.code, refused.group], [STORE.pending, undefined]);
@@ -572,7 +573,7 @@ test('a 2xx whose identity repeats a member name is never a create receipt, thro
     const client = createAzHttpClient('https://contoso.crm.dynamics.com', {
       getToken: () => 'offline-token', workflowEffectGate: gate, sleep: async () => {}, request: async () => ({ statusCode: 201, headers: {}, body }),
     });
-    const out = await ctx.run({ attempts, classify: apiClassifier(attempts[0].token), acceptResult: () => true }, () => client.post(URL_API, JSON.stringify(apiBody())));
+    const out = await ctx.run({ attempts, classify: apiClassifier(attempts[0].token), acceptResult: () => true }, (view) => view(client).post(URL_API, JSON.stringify(apiBody())));
     const [done] = ctx.settle([{ token: attempts[0].token, observation: apiRead() }]);
     assert.deepEqual([out.checked, done.verdict.code, done.group, groupOf(dir)], [false, CODES.ownership, undefined, null], body);
   }

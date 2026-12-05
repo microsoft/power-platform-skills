@@ -1,5 +1,5 @@
 'use strict';
-// lib/temp-workspace.js: the one maker of the plugin's throwaway workspace folders, and the sweep of the ones a killed run left. The sweep removes a
+// host/temp-workspace.js: the one maker of the plugin's throwaway workspace folders, and the sweep of the ones a killed run left. The sweep removes a
 // folder — and the page source in it — so the tests spend their words on what it must NOT remove, and on what it does when it is racing live runs.
 // Real processes decide what a kill leaves, and race the sweep; the rest is driven through the module's seams, in folders of the test's own.
 const { test } = require('node:test');
@@ -9,16 +9,16 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {
-  PARENT_NAME, OWNER_FILE, REMOVING_SUFFIX, CURSOR_FILE, HOLD_PREFIX, LENT_KEEP_MS, LIMITS, workspaceParent, makeTempWorkspace, sweepDeadWorkspaces, sweepWarning, pruneWorkspaceParents,
-} = require('../lib/temp-workspace.js');
-const { ownerStamp, isOwnerStamp } = require('../lib/process-owner.js');
+  PARENT_NAME, OWNER_FILE, REMOVING_SUFFIX, CURSOR_FILE, HOLD_PREFIX, LENT_KEEP_MS, LIMITS,   workspaceParent, makeTempWorkspace, removeTempWorkspace, removePartialWorkspace, isRegisteredWorkspace, sweepDeadWorkspaces, sweepWarning, pruneWorkspaceParents,
+} = require('../host/temp-workspace.js');
+const { ownerStamp, isOwnerStamp } = require('../host/process-owner.js');
 const { privateTempRoot, tempEnv, startTarget, deadPid, pause, waitUntil } = require('./helpers/kill-target-client.js');
 const { systemTool, sddlNamesOf } = require('./helpers/windows-system-tools.js');
 
 const POSIX = process.platform !== 'win32';
 const onlyPosix = { skip: !POSIX && 'POSIX modes, owners and links' };
 
-// A temp folder of the test's own, and the `os` that names it, so that nothing the plugin makes is outside it. On Windows an existing plugin's folder is judged by its access list (lib/windows-folder-acl.js), which
+// A temp folder of the test's own, and the `os` that names it, so that nothing the plugin makes is outside it. On Windows an existing plugin's folder is judged by its access list (host/windows-folder-acl.js), which
 // in a folder made in the machine's own temp folder is whatever that machine gives it, and a folder the plugin makes is given a list of its own: the tests of what the maker and the sweep do with a folder of their
 // own are not about that machine, so the reader and the maker of that list are stood in for (`folderPrivacy` and `folderProtect`, seams that POSIX ignores) — `realReader` takes the stand-ins away, for the
 // few tests that are about the Windows tools.
@@ -466,7 +466,7 @@ function listedWorkspaces(deps, count, system) {
     realpathSync: Object.assign((p) => fs.realpathSync(p), { native: (p) => (folderOf(p) ? path.join(realParent, folderOf(p)) : fs.realpathSync.native(p)) }),
     lstatSync: (p, ...rest) => (isRecord(p) ? { isFile: () => true, size: 100 } : fs.lstatSync(p, ...rest)),
     readFileSync: (p, ...rest) => (isRecord(p) ? JSON.stringify(ownerStamp({ pid: Number(/-(\d+)-/.exec(folderOf(p))[1]), platform: system, now: () => 1 })) : fs.readFileSync(p, ...rest)),
-    // A folder is removed by taking its record out of it and then removing the folder (lib/temp-workspace.js removeWorkspace): the folder counts as removed when it is.
+    // A folder is removed by taking its record out of it and then removing the folder (host/temp-workspace.js removeWorkspace): the folder counts as removed when it is.
     renameSync: (from, to) => (isRecord(from) ? undefined : fs.renameSync(from, to)),
     rmdirSync: (p, ...rest) => { if (folderOf(p)) { removed.push(p); return undefined; } return fs.rmdirSync(p, ...rest); },
     rmSync: (p, ...rest) => (folderOf(p) ? undefined : fs.rmSync(p, ...rest)),
@@ -566,12 +566,22 @@ test('no script of the plugin makes a workspace folder by hand: every one goes t
   // regenerate-verified-icons.js runs `npm install` in a scratch folder: a maintainer runs each by hand, and neither is a step of a skill. run-tests.js makes the folder the
   // test suite runs in (its TEMP), which is not a workspace: a sweep a test makes must not take it for one, and the runner removes it itself when the suite ends.
   // The write-safety hook reads the temp folder's path to judge where a write goes; it makes no folder.
-  assert.deepStrictEqual(scriptsMatching(/\btmpdir\s*\(/), ['../hooks/validate-write-safety.js', 'lib/temp-workspace.js', 'regenerate-verified-icons.js', 'run-tests.js', 'smoke-eval.js']);
+  assert.deepStrictEqual(scriptsMatching(/\btmpdir\s*\(/), ['../hooks/validate-write-safety.js', 'host/temp-workspace.js', 'regenerate-verified-icons.js', 'run-tests.js', 'smoke-eval.js']);
   const makers = scriptsMatching(/\bmakeTempWorkspace\(/);
-  for (const script of ['ai-preflight.js', 'build-model-app.js', 'download-model-app.js', 'provision-entities.js', 'provision-solution.js', 'solution-settings.js', 'teardown-model-app.js', 'verify-model-app.js',
-    'lib/genpage-sdk.js', 'lib/sdk-first.js', 'lib/throwaway-sdk.js']) {
+  // The download makes no workspace of its own: its read runs on app.read, whose pages go through the host's staging session.
+  for (const script of ['ai-preflight.js', 'provision-entities.js', 'provision-solution.js', 'host/solution-settings-node.js', 'teardown-model-app.js', 'host/verify-node.js',
+    '../engine/features/app/genpage-backend.js', 'host/node/scratch.js']) {
     assert.ok(makers.includes(script), `${script} makes its workspace through the maker`);
   }
+  // The two SDK bindings make their folder through the `scratch` key of the Node ports, whose adapter (host/node/scratch.js, held to the
+  // maker above) is the only code that makes it: a binding that named the maker itself again, or made a folder another way, would be a
+  // second way to make a workspace.
+  const viaScratchPort = scriptsMatching(/require\(\s*['"](?:\.\.\/host|\.)\/node\/ports\/scratch\.js['"]\s*\)/);
+  for (const script of ['host/sdk-first.js', 'host/throwaway-sdk.js']) {
+    assert.ok(viaScratchPort.includes(script), `${script} takes its workspace from the scratch port`);
+    assert.ok(!makers.includes(script), `${script} does not name the maker beside the scratch port`);
+  }
+  assert.deepStrictEqual(scriptsMatching(/\bmkdtemp(Sync)?\s*\(/).filter((name) => name.startsWith('host/sdk-first') || name.startsWith('host/throwaway-sdk')), []);
 });
 
 test('REAL KILL: the workspace a killed run left is removed by a sweep — with the page source in it — and the workspace of a run that is going is not', async (t) => {
@@ -639,7 +649,7 @@ test('when a process ends it removes the plugin\'s folder if nothing is left in 
   assert.deepStrictEqual(fs.readdirSync(root), [], 'a normal run leaves the temp folder as it found it');
 });
 
-// A cleanup of a caller's own — the one solution-settings.js registers with lib/exit-cleanup.js, which removes the workspace it LENT — runs after the maker's listener for the end of the process, so it asks for the same removal of
+// A cleanup of a caller's own — the one solution-settings.js registers with host/node/exit-cleanup.js, which removes the workspace it LENT — runs after the maker's listener for the end of the process, so it asks for the same removal of
 // the plugin's folder once the workspace is gone. The removal is the same one: a plain `rmdir`, which takes a folder only when it is empty.
 test('pruneWorkspaceParents takes the plugin\'s folder when nothing is left in it, and only then — a workspace in it, lent or not, keeps it, whole', (t) => {
   const { deps } = tempRoot(t);
@@ -913,7 +923,7 @@ test('(Windows) a plugin\'s folder that is being removed refuses a new entry for
   assert.deepStrictEqual(askedC, [c.root], 'the folder that refused is not asked again by this process');
 });
 
-// A folder that is being removed cannot be opened, so its access list cannot be got either — icacls runs and says so (lib/windows-folder-acl.js `unreadable`). That says nothing about who may change
+// A folder that is being removed cannot be opened, so its access list cannot be got either — icacls runs and says so (host/windows-folder-acl.js `unreadable`). That says nothing about who may change
 // the folder: it is not remembered as a verdict, and the run asks again after a wait, finding the folder gone (and making it) or readable.
 test('(Windows) an access list that cannot be got for a moment is no verdict: it is not remembered, and the run asks again after a short wait — and a folder that is replaced while it is being judged is judged again', (t) => {
   const unreadable = { ok: false, unreadable: true, reason: 'its access list could not be saved (icacls /save)' };
@@ -1033,7 +1043,7 @@ test('Windows: an existing plugin\'s folder that others can write to is neither 
   const cleanParent = workspaceParent(clean.deps);
   fs.mkdirSync(cleanParent);
   runWindows('icacls', [cleanParent, '/inheritance:r', '/grant:r', `*${currentSid()}:(OI)(CI)F`]);
-  const { windowsFolderIsPrivate } = require('../lib/windows-folder-acl.js');
+  const { windowsFolderIsPrivate } = require('../host/windows-folder-acl.js');
   const verdict = windowsFolderIsPrivate(cleanParent);
   assert.strictEqual(verdict.ok, true, verdict.reason);
   assert.strictEqual(path.dirname(makeTempWorkspace('genpage-', clean.deps)), cleanParent, 'an existing folder only this user can change is used');
@@ -1427,11 +1437,11 @@ test('(Windows) a folder that cannot be made private is not used and not left: i
 
 // A run, as another process has it: what a process remembers (its verdicts, the folders it refuses) is its own.
 function anotherRun() {
-  const file = require.resolve('../lib/temp-workspace.js');
+  const file = require.resolve('../host/temp-workspace.js');
   const mine = require.cache[file];
   delete require.cache[file];
   try {
-    return require('../lib/temp-workspace.js');
+    return require('../host/temp-workspace.js');
   } finally {
     require.cache[file] = mine;
   }
@@ -1487,10 +1497,11 @@ test('(Windows) a maker waiting to remove the folder it could not make private r
     const parent = workspaceParent({ ...deps, uid: null });
     const away = path.join(root, 'moved-away');
     let replacement = null;
-    const a = failingMaker(deps, parent, { onPause: (n) => { if (n === 2) { fs.renameSync(parent, away); fs.mkdirSync(parent); replacement = fs.lstatSync(parent); } } });
+    const a = failingMaker(deps, parent, { onPause: (n) => { if (n === 2) { fs.renameSync(parent, away); fs.mkdirSync(parent); replacement = fs.lstatSync(parent, { bigint: true }); } } });
     assert.strictEqual(path.dirname(anotherRun().makeTempWorkspace('genpage-', a.run)), root);
     assert.deepStrictEqual(a.paused, [20, 20], 'it stopped at the first look after the swap');
-    const now = fs.lstatSync(parent);
+    // `bigint`: on a Windows Dev Drive two folders' ids differ only past a number's precision (host/temp-workspace.js, lstatExact).
+    const now = fs.lstatSync(parent, { bigint: true });
     assert.deepStrictEqual([now.isDirectory(), now.ino, now.birthtimeMs, fs.readdirSync(parent)], [true, replacement.ino, replacement.birthtimeMs, []], 'the replacement is there, untouched');
     assert.deepStrictEqual(fs.readdirSync(away), [holdOfB], 'and the folder it made is where it was moved, as it was');
   }
@@ -1508,6 +1519,58 @@ test('(Windows) a maker waiting to remove the folder it could not make private r
     const left = entriesOf(parent);
     assert.deepStrictEqual([what, a.paused], [what, []], `${what}: not waited for`);
     assert.ok(left.length > 0 && left.every((name) => fs.existsSync(path.join(parent, name))), `${what}: left as it was`);
+  }
+});
+
+// A volume whose file ids are 64-bit values above 2^53 (a Windows Dev Drive, ReFS), as Node reports it: `lstat` with `bigint` gives the id exactly, and
+// `lstat` without gives the nearest number — two folders made one after the other there, 5764607523034381261 and 5764607523034381262, are both
+// 5764607523034381000 as numbers. A folder made in place of one renamed away often has the same creation time there, to the millisecond; here it is the
+// same exactly. Each real folder at `parent` gets the next such id in the order it is first seen, so the test runs the same on any file system.
+function sequentialHighIds(parent) {
+  const ids = new Map();
+  const bornNs = 1763260000000123456n;
+  return { ...fs, lstatSync: (target, options) => {
+    const st = fs.lstatSync(target, options);
+    if (target !== parent) return st;
+    const real = fs.lstatSync(target, { bigint: true });
+    const key = `${real.dev}|${real.ino}`;
+    if (!ids.has(key)) ids.set(key, 5764607523034381261n + BigInt(ids.size));
+    const id = ids.get(key);
+    const exact = Boolean(options && options.bigint);
+    return Object.assign(Object.create(Object.getPrototypeOf(st)), st, exact
+      ? { ino: id, birthtimeNs: bornNs, birthtimeMs: bornNs / 1000000n }
+      : { ino: Number(id), birthtimeMs: Number(bornNs) / 1e6 });
+  } };
+}
+
+test('a folder put in place of the plugin\'s folder is told apart from it where file ids are too large for a number (a Windows Dev Drive): the maker does not remove it, and a verdict about the one is not taken for the other', (t) => {
+  assert.strictEqual(Number(5764607523034381261n), Number(5764607523034381262n), 'the premise: as numbers the two ids are one');
+  // The maker waiting to remove the folder it could not make private: renamed away during the wait, and an empty folder put at the path.
+  {
+    const { root, deps } = tempRoot(t);
+    const parent = workspaceParent({ ...deps, uid: null });
+    const away = path.join(root, 'moved-away');
+    const a = failingMaker(deps, parent, { onPause: (n) => { if (n === 2) { fs.renameSync(parent, away); fs.mkdirSync(parent); } } });
+    a.run.fs = sequentialHighIds(parent);
+    assert.strictEqual(path.dirname(anotherRun().makeTempWorkspace('genpage-', a.run)), root);
+    assert.ok(fs.existsSync(parent), 'the replacement is not removed');
+    assert.deepStrictEqual([fs.readdirSync(parent), fs.readdirSync(away)], [[], [holdOfB]], 'it is untouched, and the folder the maker made is where it was moved, as it was');
+  }
+  // A verdict this run remembers about the folder: one put in its place is asked about again.
+  {
+    const { deps } = tempRoot(t);
+    const parent = workspaceParent({ ...deps, uid: null });
+    fs.mkdirSync(parent);
+    let private_ = true;
+    let asked = 0;
+    const own = { ...deps, uid: null, fs: sequentialHighIds(parent), folderPrivacy: () => { asked += 1; return { ok: private_, reason: 'asked' }; } };
+    const run = anotherRun();
+    assert.strictEqual(path.dirname(run.makeTempWorkspace('genpage-', own)), parent, 'a folder that is private is used');
+    fs.renameSync(parent, path.join(path.dirname(parent), 'moved-away'));
+    fs.mkdirSync(parent);
+    private_ = false;
+    assert.strictEqual(path.dirname(run.makeTempWorkspace('genpage-', own)), deps.os.tmpdir(), 'the folder put in its place has to answer for itself');
+    assert.strictEqual(asked, 2);
   }
 });
 
@@ -1614,7 +1677,7 @@ test('Windows: a folder this process makes in a temp folder that EVERYONE can wr
   assert.ok(sddlNamesOf(sid).some((name) => list.includes(`;;;${name})`)) && list.includes(';;;SY)') && list.includes(';;;BA)'), `this user, the system and the administrators: ${list}`);
   assert.doesNotMatch(savedList(dir), /;;;WD\)/, 'the workspace made inside it inherits nothing for Everyone');
   assert.doesNotMatch(savedList(path.join(dir, OWNER_FILE)), /;;;WD\)/, 'nor does its record, which a sweep believes');
-  const { windowsFolderIsPrivate } = require('../lib/windows-folder-acl.js');
+  const { windowsFolderIsPrivate } = require('../host/windows-folder-acl.js');
   const verdict = windowsFolderIsPrivate(parent);
   assert.strictEqual(verdict.ok, true, verdict.reason);
   assert.strictEqual(sweepDeadWorkspaces(deps).removed.length, 0, 'and a sweep of it (by this process, which made it) works');
@@ -1635,7 +1698,7 @@ test('Windows: an existing plugin\'s folder that grants Everyone modify ONLY to 
   assert.ok(fs.existsSync(planted));
   // The control: without that one entry the same folder is used.
   runWindows('icacls', [parent, '/remove:g', '*S-1-1-0']);
-  const { windowsFolderIsPrivate } = require('../lib/windows-folder-acl.js');
+  const { windowsFolderIsPrivate } = require('../host/windows-folder-acl.js');
   assert.strictEqual(windowsFolderIsPrivate(parent).ok, true);
 });
 
@@ -1799,18 +1862,19 @@ test('a workspace that is lent keeps the record it was made with, for as long as
   // Nothing changes a record after the folder is made — no step that lends a folder later, no hook that tells the plugin when a program has started — so none of the names such a thing would have is in the plugin.
   assert.deepStrictEqual(mentioning(/\b(?:lendWorkspace|changeRecord|rewriteRecord|stillRunning|onSpawn)\b/), []);
   // The one script that names the record's file is the one that makes it, sweeps it and removes it.
-  assert.deepStrictEqual(mentioning(/\.owner\.json|\bOWNER_FILE\b/), ['lib/temp-workspace.js']);
+  assert.deepStrictEqual(mentioning(/\.owner\.json|\bOWNER_FILE\b/), ['host/temp-workspace.js']);
   // And of what it does with it, only the maker writes it: `mark`, once. Nothing PUTS a record back by writing it into a folder again — a write can be cut off (a full disk, a kill), and a record that is cut
   // off, beside the whole one that a removal moved out of the folder, leaves neither that removal nor the next sweep able to finish it. The one `writeFileSync` in the module writes a file WHOLE — to a name
-  // of its own that nothing else reads, then renamed into place — and is called twice: for the record, by the maker, and for the sweep's cursor.
-  const source = fs.readFileSync(path.join(SCRIPTS_DIR, 'lib', 'temp-workspace.js'), 'utf8');
+  // of its own that nothing else reads, then renamed into place — and is called four times: for the record, by the maker and by the strict maker; for the copy of it a strict maker puts beside the folder
+  // first; and for the sweep's cursor.
+  const source = fs.readFileSync(path.join(SCRIPTS_DIR, 'host', 'temp-workspace.js'), 'utf8');
   const lines = (pattern) => source.split('\n').filter((line) => pattern.test(line) && !/^\s*\/\//.test(line));
   const writers = lines(/writeFileSync\(/);
   assert.strictEqual(writers.length, 1, writers.join('\n'));
   assert.ok(/temp, text, \{ flag: 'wx'/.test(writers[0]), 'a whole-file write: to a temp file that did not exist, then renamed');
   const callers = lines(/\bwriteWhole\(/).filter((line) => !/^\s*function /.test(line));
-  assert.strictEqual(callers.length, 2, callers.join('\n'));
-  assert.ok(callers.some((line) => /OWNER_FILE/.test(line)) && callers.some((line) => /CURSOR_FILE/.test(line)), 'the maker\'s record, and the sweep\'s cursor');
+  assert.strictEqual(callers.length, 4, callers.join('\n'));
+  assert.ok(callers.some((line) => /OWNER_FILE/.test(line)) && callers.some((line) => /CURSOR_FILE/.test(line)) && callers.some((line) => /\baside\b/.test(line)), 'the maker\'s record, the strict maker\'s copy beside the folder, and the sweep\'s cursor');
 });
 
 // A record that was moved out of its folder by a removal that was killed — `<folder>.removing` — is finished by the next sweep, when everything agrees.
@@ -1913,7 +1977,7 @@ test('a record of a run that is going is never opened by a sweep that looks for 
   const looked = opened.filter(ours);
   if (process.platform === 'linux') {
     // On Linux a pid that runs is looked into too: the record's start time can show the pid was handed out again
-    // (lib/process-owner.js). That needs the record and nothing else — and on Linux a file another process has open
+    // (host/process-owner.js). That needs the record and nothing else — and on Linux a file another process has open
     // can be removed, so reading it costs that run nothing. Windows and macOS never open it (the branch below).
     const records = new Set([path.join(left.dir, '.owner.json'), left.sidecar]);
     assert.deepStrictEqual(looked.filter((file) => !records.has(file)), [], 'nothing but the record was looked at — the folder was not listed or opened');
@@ -2500,4 +2564,367 @@ test('the removal cap does not narrow the window: what a sweep looked at and kep
   }
   assert.deepStrictEqual(left(), [], `every one is taken, in ${sweeps} sweeps`);
   assert.deepStrictEqual(fs.readdirSync(parent), [], 'and the folder is left as empty as it was found: no cursor either');
+});
+
+// ---- strict allocation, and the removal that forgets a folder only once it is gone ------------------------------------------
+test('strict: the workspace is made in the plugin\'s folder, recorded, registered for the end of the process, and nothing is left beside it', (t) => {
+  const { deps } = tempRoot(t);
+  const dir = makeTempWorkspace('model-app-storage-', { ...deps, strict: true });
+  const parent = workspaceParent(deps);
+  assert.strictEqual(path.dirname(dir), parent);
+  assert.match(path.basename(dir), new RegExp(`^model-app-storage-${process.pid}-[A-Za-z0-9]{6}$`));
+  assert.deepStrictEqual(entriesOf(dir), [OWNER_FILE]);
+  assert.ok(isOwnerStamp(JSON.parse(fs.readFileSync(path.join(dir, OWNER_FILE), 'utf8'))));
+  assert.deepStrictEqual(entriesOf(parent), [path.basename(dir)], 'the record written beside it first is gone');
+  assert.ok(isRegisteredWorkspace(dir));
+  if (POSIX) assert.strictEqual(fs.statSync(dir).mode & 0o777, 0o700);
+  removeTempWorkspace(dir);
+  assert.ok(!fs.existsSync(dir));
+  assert.ok(!isRegisteredWorkspace(dir));
+  assert.throws(() => makeTempWorkspace('x-', { ...deps, strict: true, lent: true }), TypeError);
+  assert.throws(() => makeTempWorkspace('../x-', { ...deps, strict: true }), TypeError);
+});
+
+test('strict: a plugin\'s folder that cannot be used, or a record that cannot be written, is thrown — never a workspace in the plain temp folder', (t) => {
+  const { root, deps } = tempRoot(t);
+  fs.writeFileSync(workspaceParent(deps), 'a file where the plugin\'s folder would be');
+  assert.throws(() => makeTempWorkspace('genpage-', { ...deps, strict: true }));
+  assert.deepStrictEqual(entriesOf(root), [path.basename(workspaceParent(deps))], 'nothing was made in the plain temp folder');
+  const loose = makeTempWorkspace('genpage-', deps);
+  assert.strictEqual(path.dirname(loose), root, 'without strict, the fallback is as before');
+  fs.rmSync(loose, { recursive: true });
+  fs.rmSync(workspaceParent(deps));
+
+  const refusing = { ...fs, renameSync: (from, to) => { if (path.basename(to) === OWNER_FILE) throw Object.assign(new Error('full (test)'), { code: 'ENOSPC' }); return fs.renameSync(from, to); } };
+  assert.throws(() => makeTempWorkspace('genpage-', { ...deps, strict: true, fs: refusing }), (e) => e.code === 'ENORECORD');
+  assert.deepStrictEqual(fs.readdirSync(workspaceParent(deps)), [], 'neither the folder nor the record beside it is left');
+});
+
+// Two commands at once: on POSIX nothing holds the plugin's folder while a strict make writes the record beside its workspace, so another process that ends with nothing in
+// the folder removes it (prune) in that moment. Stood in for here by removing the folder just before the first write into it: the make must start again, as for every other ENOENT.
+test('strict: the plugin\'s folder removed by another process just before the record beside the workspace is written is made again, and the workspace is made', (t) => {
+  const { root, deps } = tempRoot(t);
+  const parent = workspaceParent(deps);
+  // `times` removals at most: each just before a write of the record beside a workspace (writeWhole's staged copy, `<name>.removing.<pid>.<random>.tmp`). The retries are for Windows,
+  // where a scanner can hold the run's hold file (holdParent) in the folder for a moment.
+  const racing = (times) => {
+    const seam = { pruned: 0, fs: { ...fs, writeFileSync(file, ...rest) {
+      if (seam.pruned < times && path.basename(String(file)).includes(`${REMOVING_SUFFIX}.`)) { seam.pruned += 1; fs.rmSync(parent, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
+      return fs.writeFileSync(file, ...rest);
+    } } };
+    return seam;
+  };
+  const once = racing(1);
+  const dir = makeTempWorkspace('model-app-storage-', { ...deps, strict: true, fs: once.fs });
+  assert.strictEqual(once.pruned, 1, 'the folder was taken away once, mid-make');
+  assert.strictEqual(path.dirname(dir), parent);
+  assert.deepStrictEqual([entriesOf(dir), entriesOf(parent)], [[OWNER_FILE], [path.basename(dir)]]);
+  removeTempWorkspace(dir);
+  fs.rmdirSync(parent);
+  // Taken away at every try: the make gives up after its bounded attempts (MAKE_ATTEMPTS, 6) with the ENOENT, never loops, and makes nothing anywhere — not in the plain temp folder either.
+  const always = racing(Infinity);
+  assert.throws(() => makeTempWorkspace('model-app-storage-', { ...deps, strict: true, fs: always.fs }), (e) => e.code === 'ENOENT');
+  assert.strictEqual(always.pruned, 6, 'one removal for each attempt, and no more');
+  assert.deepStrictEqual(entriesOf(root), []);
+});
+
+// Make a strict workspace in a child process that is killed — SIGKILL, so nothing of its own runs — just after `step`.
+function killedAt(root, step) {
+  const lib = path.join(__dirname, '..', 'host', 'temp-workspace.js');
+  const script = `
+    const fs = require('node:fs'); const path = require('node:path');
+    const { makeTempWorkspace, OWNER_FILE, REMOVING_SUFFIX } = require(${JSON.stringify(lib)});
+    const step = ${JSON.stringify(step)};
+    const die = (at) => { if (at === step) process.kill(process.pid, 'SIGKILL'); };
+    const isOurs = (p) => path.basename(String(p)).startsWith('killed-');
+    const wrapped = { ...fs,
+      writeFileSync(p, ...rest) {
+        const out = fs.writeFileSync(p, ...rest);
+        if (isOurs(p) && String(p).includes(REMOVING_SUFFIX + '.')) die('copy');
+        // The staged copy of the folder's own record, inside the folder, before it is renamed into place.
+        if (path.basename(String(p)).startsWith(OWNER_FILE + '.') && isOurs(path.dirname(String(p)))) die('inner-copy');
+        return out;
+      },
+      mkdirSync(p, ...rest) { const out = fs.mkdirSync(p, ...rest); if (isOurs(p)) die('folder'); return out; },
+      renameSync(a, b) { const out = fs.renameSync(a, b); if (isOurs(b) && String(b).endsWith(REMOVING_SUFFIX)) die('beside'); if (path.basename(b) === OWNER_FILE) die('record'); return out; },
+      unlinkSync(p) { const out = fs.unlinkSync(p); if (isOurs(p) && String(p).endsWith(REMOVING_SUFFIX)) die('unbeside'); return out; },
+    };
+    const stand = () => ({ ok: true, reason: 'stood in for' });
+    const dir = makeTempWorkspace('killed-', { os: { tmpdir: () => ${JSON.stringify(root)} }, strict: true, fs: wrapped, folderPrivacy: stand, folderProtect: stand });
+    fs.writeFileSync(path.join(dir, 'page.tsx'), 'the page source');
+    die('made');
+    process.stdout.write('not killed');
+  `;
+  const ran = spawnSync(process.execPath, ['-e', script], { encoding: 'utf8', env: { ...process.env, ...tempEnv(root) }, windowsHide: true, timeout: 60000 });
+  assert.notStrictEqual(ran.stdout, 'not killed', `the child was killed at ${step}`);
+  assertKilled(ran, step);
+  assert.strictEqual(ran.stderr.trim(), '', ran.stderr);
+}
+// The child died of the kill, and of nothing else: POSIX reports the signal; Windows terminates the process with exit code 1 (Node's
+// process.kill there is TerminateProcess) and no signal. A child that threw, or ran out its timeout, fails this.
+function assertKilled(ran, at) {
+  assert.ok(!ran.error, `${at}: ${ran.error && ran.error.message}`);
+  if (POSIX) assert.deepStrictEqual([ran.signal, ran.status], ['SIGKILL', null], `${at}: killed by SIGKILL`);
+  else assert.deepStrictEqual([ran.signal, ran.status], [null, 1], `${at}: terminated`);
+}
+
+test('REAL KILL: strict: a run killed at any step of making its workspace leaves what the next sweep removes whole — never an empty, unrecorded folder', (t) => {
+  for (const step of ['beside', 'folder', 'inner-copy', 'record', 'unbeside', 'made']) {
+    const { deps } = tempRoot(t);
+    killedAt(deps.os.tmpdir(), step);
+    const parent = workspaceParent(deps);
+    const left = entriesOf(parent).filter((name) => name.startsWith('killed-'));
+    assert.ok(left.length > 0, `killed at ${step}: something was left`);
+    sweepDeadWorkspaces({ ...deps, strict: true });
+    assert.deepStrictEqual(entriesOf(parent).filter((name) => name.startsWith('killed-')), [], `killed at ${step}: left ${left.join(', ')}, and the sweep took all of it`);
+  }
+  // Killed inside the write of the file beside the folder: only that write's own temporary copy is left — no folder. The sweep
+  // removes the copy once its pid is gone (it is no workspace, so it is not counted as one), and nothing else.
+  const { deps } = tempRoot(t);
+  killedAt(deps.os.tmpdir(), 'copy');
+  // (Windows: the killed run's hold on the plugin's folder is there too, until the sweep releases it.)
+  const copy = entriesOf(workspaceParent(deps)).filter((name) => !name.startsWith(HOLD_PREFIX));
+  assert.strictEqual(copy.length, 1, copy.join(', '));
+  assert.match(copy[0], new RegExp(`^killed-\\d+-[A-Za-z0-9]{6}\\${REMOVING_SUFFIX}\\.\\d+\\.[a-z0-9]*\\.tmp$`));
+  // A default sweep leaves it, as the module did before strict allocation (temp-workspace-default-path.test.js); a strict one takes it.
+  sweepDeadWorkspaces(deps);
+  assert.deepStrictEqual(entriesOf(workspaceParent(deps)).filter((name) => !name.startsWith(HOLD_PREFIX)), copy, 'a default sweep keeps it');
+  const swept = sweepDeadWorkspaces({ ...deps, strict: true });
+  assert.deepStrictEqual([swept.removed, swept.failed], [[], []]);
+  assert.deepStrictEqual(entriesOf(workspaceParent(deps)), [], 'and the stray copy is gone');
+});
+
+test('the sweep takes a stray staged copy only when it is provably a gone run\'s own: its name, its pid, and nothing else', (t) => {
+  const { deps } = tempRoot(t);
+  const parent = workspaceParent(deps);
+  fs.mkdirSync(parent, { recursive: true });
+  const dead = deadPid();
+  const names = {
+    dead: `genpage-${dead}-AbC123${REMOVING_SUFFIX}.${dead}.k3j4.tmp`,
+    alive: `genpage-${process.pid}-AbC123${REMOVING_SUFFIX}.${process.pid}.k3j4.tmp`,
+    otherPid: `genpage-${dead}-AbC123${REMOVING_SUFFIX}.${process.pid}.k3j4.tmp`,
+    large: `genpage-${dead}-XyZ789${REMOVING_SUFFIX}.${dead}.k3j4.tmp`,
+  };
+  for (const [kind, name] of Object.entries(names)) fs.writeFileSync(path.join(parent, name), kind === 'large' ? 'x'.repeat(5000) : '{"pid":');
+  fs.mkdirSync(path.join(parent, `genpage-${dead}-QqQ111${REMOVING_SUFFIX}.${dead}.k3j4.tmp`));
+  const before = entriesOf(parent);
+  sweepDeadWorkspaces(deps);
+  assert.deepStrictEqual(entriesOf(parent), before, 'a default sweep takes none of them');
+  sweepDeadWorkspaces({ ...deps, strict: true });
+  assert.deepStrictEqual(entriesOf(parent), [names.alive, names.otherPid, names.large, `genpage-${dead}-QqQ111${REMOVING_SUFFIX}.${dead}.k3j4.tmp`].sort(), 'only the dead run\'s own small copy went');
+});
+
+test('REAL KILL: strict: a run whose owner record could not be installed and whose rollback could not remove the folder keeps the file beside it — and the next sweep takes both', (t) => {
+  // In a child that exits normally once the make has thrown: the folder was never handed out, so the end of the process does not
+  // know it; only the file beside it says whose it is. 'empty': the record's rename is refused and so is the rmdir of the empty
+  // folder. 'staged': the record's rename is refused and so is the removal of its staged copy, which is left inside the folder.
+  for (const variant of ['empty', 'staged']) {
+    const { deps } = tempRoot(t);
+    const root = deps.os.tmpdir();
+    const lib = path.join(__dirname, '..', 'host', 'temp-workspace.js');
+    const script = `
+      const fs = require('node:fs'); const path = require('node:path');
+      const { makeTempWorkspace, OWNER_FILE } = require(${JSON.stringify(lib)});
+      const variant = ${JSON.stringify(variant)};
+      const refuse = (code) => { throw Object.assign(new Error('refused (test)'), { code }); };
+      const wrapped = { ...fs,
+        renameSync(a, b) { if (path.basename(b) === OWNER_FILE) refuse('ENOSPC'); return fs.renameSync(a, b); },
+        rmdirSync(p, ...rest) { if (variant === 'empty' && path.basename(String(p)).startsWith('rolled-')) refuse('EBUSY'); return fs.rmdirSync(p, ...rest); },
+        rmSync(p, ...rest) { if (variant === 'staged' && path.basename(String(p)).startsWith(OWNER_FILE + '.')) refuse('EBUSY'); return fs.rmSync(p, ...rest); },
+        unlinkSync(p) { if (variant === 'staged' && path.basename(String(p)).startsWith(OWNER_FILE + '.')) refuse('EBUSY'); return fs.unlinkSync(p); },
+      };
+      const stand = () => ({ ok: true, reason: 'stood in for' });
+      try {
+        makeTempWorkspace('rolled-', { os: { tmpdir: () => ${JSON.stringify(root)} }, strict: true, fs: wrapped, folderPrivacy: stand, folderProtect: stand });
+        process.stdout.write('made');
+      } catch (e) { process.stdout.write(e.code); }`;
+    const ran = spawnSync(process.execPath, ['-e', script], { encoding: 'utf8', env: { ...process.env, ...tempEnv(root) }, windowsHide: true, timeout: 60000 });
+    assert.deepStrictEqual([ran.status, ran.stdout, ran.stderr.trim()], [0, 'ENORECORD', ''], `${variant}: the make threw that no record was written`);
+    const parent = workspaceParent(deps);
+    const left = entriesOf(parent);
+    assert.strictEqual(left.length, 2, `${variant}: the folder and the file beside it: ${left.join(', ')}`);
+    assert.ok(left.some((name) => name.endsWith(REMOVING_SUFFIX)), `${variant}: the file beside the folder was kept`);
+    const folder = left.find((name) => !name.endsWith(REMOVING_SUFFIX));
+    assert.strictEqual(fs.readdirSync(path.join(parent, folder)).length, variant === 'empty' ? 0 : 1);
+    if (variant === 'staged') {
+      // The folder holds a staged record, so a default sweep keeps both, as before strict allocation; an empty one it took then too.
+      sweepDeadWorkspaces(deps);
+      assert.deepStrictEqual(entriesOf(parent), left, `${variant}: a default sweep keeps both`);
+    }
+    const swept = sweepDeadWorkspaces({ ...deps, strict: true });
+    assert.deepStrictEqual(swept.failed, []);
+    assert.deepStrictEqual(entriesOf(parent), [], `${variant}: the strict sweep took the folder and the file beside it`);
+  }
+});
+
+test('the sweep does not finish an interrupted removal of a folder holding anything but the gone run\'s own staged record', (t) => {
+  const { deps } = tempRoot(t);
+  const parent = workspaceParent(deps);
+  fs.mkdirSync(parent, { recursive: true });
+  const dead = deadPid();
+  const stamp = JSON.stringify(ownerStamp({ pid: dead }));
+  const cases = {
+    page: [`${OWNER_FILE}.${dead}.abc.tmp`, 'page.tsx'],
+    otherPid: [`${OWNER_FILE}.${process.pid}.abc.tmp`],
+    folderNamedLikeOne: [],
+    largeOne: [`${OWNER_FILE}.${dead}.abc.tmp`],
+  };
+  for (const [suffix, files] of Object.entries(cases)) {
+    const name = `genpage-${dead}-${suffix.slice(0, 6).padEnd(6, 'x')}`;
+    fs.mkdirSync(path.join(parent, name));
+    for (const file of files) fs.writeFileSync(path.join(parent, name, file), suffix === 'largeOne' ? 'x'.repeat(5000) : '{"pid":');
+    if (suffix === 'folderNamedLikeOne') fs.mkdirSync(path.join(parent, name, `${OWNER_FILE}.${dead}.abc.tmp`));
+    fs.writeFileSync(path.join(parent, name + REMOVING_SUFFIX), stamp);
+  }
+  const before = entriesOf(parent);
+  sweepDeadWorkspaces({ ...deps, strict: true });
+  assert.deepStrictEqual(entriesOf(parent), before, 'all kept as they were');
+});
+
+test('strict: a staged record another sweep took meanwhile does not end the removal early — the folder goes, and the file beside it only once the folder is gone', (t) => {
+  for (const variant of ['taken meanwhile', 'folder will not go']) {
+    const { deps } = tempRoot(t);
+    const parent = workspaceParent(deps);
+    fs.mkdirSync(parent, { recursive: true });
+    const dead = deadPid();
+    const name = `genpage-${dead}-RaCe11`;
+    const dir = path.join(parent, name);
+    fs.mkdirSync(dir);
+    const staged = path.join(dir, `${OWNER_FILE}.${dead}.abc.tmp`);
+    fs.writeFileSync(staged, '{"pid":');
+    fs.writeFileSync(path.join(parent, name + REMOVING_SUFFIX), JSON.stringify(ownerStamp({ pid: dead })));
+    const racing = { ...fs,
+      // The other sweep removes the staged copy just before this one does.
+      unlinkSync(p) { if (p === staged) { fs.unlinkSync(p); throw Object.assign(new Error('gone (test)'), { code: 'ENOENT' }); } return fs.unlinkSync(p); },
+      rmdirSync(p, ...rest) { if (variant === 'folder will not go' && p === dir) throw Object.assign(new Error('held (test)'), { code: 'EBUSY' }); return fs.rmdirSync(p, ...rest); },
+    };
+    const swept = sweepDeadWorkspaces({ ...deps, strict: true, fs: racing });
+    if (variant === 'taken meanwhile') {
+      assert.deepStrictEqual([swept.removed.map((item) => item.name), swept.failed], [[name], []]);
+      assert.deepStrictEqual(entriesOf(parent), [], `${variant}: the folder and the file beside it are gone — no folder is left without it`);
+    } else {
+      assert.deepStrictEqual(swept.failed.map((item) => [item.name, item.error]), [[name, 'EBUSY']]);
+      assert.deepStrictEqual(entriesOf(parent), [name, name + REMOVING_SUFFIX].sort(), `${variant}: the file beside the folder stays while the folder does`);
+      assert.deepStrictEqual(entriesOf(dir), []);
+    }
+  }
+});
+
+test('strict: a make whose rollback leaves something names it (`partial`), and removePartialWorkspace removes it — the folder first, the file beside it only once the folder is gone, and nothing it did not make', (t) => {
+  const refuse = (code) => { throw Object.assign(new Error('refused (test)'), { code }); };
+  const make = (deps, plan) => {
+    const wrapped = { ...fs,
+      renameSync(a, b) { if (plan.record && path.basename(b) === OWNER_FILE) refuse('ENOSPC'); return fs.renameSync(a, b); },
+      mkdirSync(p, ...rest) { if (plan.mkdir && path.basename(String(p)).startsWith('rolled-')) refuse('ENOSPC'); return fs.mkdirSync(p, ...rest); },
+      rmdirSync(p, ...rest) { if (plan.rmdir && path.basename(String(p)).startsWith('rolled-')) refuse('EBUSY'); return fs.rmdirSync(p, ...rest); },
+      unlinkSync(p) { if (plan.unlinkAside && String(p).endsWith(REMOVING_SUFFIX)) refuse('EBUSY'); return fs.unlinkSync(p); },
+    };
+    try { makeTempWorkspace('rolled-', { ...deps, strict: true, fs: wrapped }); } catch (e) { return { error: e, wrapped }; }
+    assert.fail('the make was to throw');
+  };
+  // Rolled back whole: nothing left, nothing named.
+  {
+    const { deps } = tempRoot(t);
+    const { error } = make(deps, { record: true });
+    assert.deepStrictEqual([error.code, error.partial], ['ENORECORD', undefined]);
+    assert.deepStrictEqual(entriesOf(workspaceParent(deps)).filter((n) => n.startsWith('rolled-')), []);
+  }
+  // The folder would not go: both named, in the order made, and both removed once it does.
+  {
+    const { deps } = tempRoot(t);
+    const plan = { record: true, rmdir: true };
+    const { error, wrapped } = make(deps, plan);
+    const parent = workspaceParent(deps);
+    assert.strictEqual(error.code, 'ENORECORD');
+    const [aside, folder] = error.partial;
+    assert.deepStrictEqual([error.partial.length, aside.kind, folder.kind, path.dirname(folder.path), aside.path], [2, 'file', 'folder', parent, folder.path + REMOVING_SUFFIX]);
+    assert.throws(() => removePartialWorkspace(error.partial, { fs: wrapped }), (e) => e.code === 'EBUSY' && e.partial.length === 2);
+    assert.ok(fs.existsSync(aside.path), 'the file beside a folder that is still there is kept');
+    plan.rmdir = false;
+    removePartialWorkspace(error.partial, { fs: wrapped });
+    assert.deepStrictEqual(entriesOf(parent).filter((n) => n.startsWith('rolled-')), []);
+    removePartialWorkspace(error.partial, { fs: wrapped });
+  }
+  // The folder was never made and the file beside it would not go: the file alone is named.
+  {
+    const { deps } = tempRoot(t);
+    const plan = { mkdir: true, unlinkAside: true };
+    const { error } = make(deps, plan);
+    assert.strictEqual(error.code, 'ENORECORD');
+    assert.deepStrictEqual(error.partial.map((item) => [path.basename(item.path).endsWith(REMOVING_SUFFIX), item.kind]), [[true, 'file']]);
+    removePartialWorkspace(error.partial);
+    assert.deepStrictEqual(entriesOf(workspaceParent(deps)).filter((n) => n.startsWith('rolled-')), []);
+  }
+  // A folder that holds anything it did not make is not emptied, and keeps the file beside it; a list that is not a make's is refused.
+  {
+    const { deps } = tempRoot(t);
+    const { error } = make(deps, { record: true, rmdir: true });
+    const [aside, folder] = error.partial;
+    fs.writeFileSync(path.join(folder.path, 'page.tsx'), 'the page source');
+    assert.throws(() => removePartialWorkspace(error.partial), { code: 'ENOTEMPTY' });
+    assert.deepStrictEqual([entriesOf(folder.path), fs.existsSync(aside.path)], [['page.tsx'], true]);
+    assert.throws(() => removePartialWorkspace({ dir: folder.path, aside: aside.path }), TypeError);
+  }
+});
+
+test('strict: a process\'s first strict make sweeps for what only a strict sweep takes, even after a default make swept the folder — and only once', (t) => {
+  const { deps } = tempRoot(t);
+  const parent = workspaceParent(deps);
+  const plantStaged = (suffix) => {
+    const dead = deadPid();
+    const name = `genpage-${dead}-${suffix}`;
+    fs.mkdirSync(path.join(parent, name), { recursive: true });
+    fs.writeFileSync(path.join(parent, name, `${OWNER_FILE}.${dead}.abc.tmp`), '{"pid":');
+    fs.writeFileSync(path.join(parent, name + REMOVING_SUFFIX), JSON.stringify(ownerStamp({ pid: dead })));
+    return name;
+  };
+  const first = makeTempWorkspace('genpage-', deps);
+  const early = plantStaged('Early1');
+  const plain = makeTempWorkspace('genpage-', deps);
+  assert.ok(entriesOf(parent).includes(early), 'no second default sweep');
+  const strict = makeTempWorkspace('genpage-', { ...deps, strict: true });
+  assert.ok(!entriesOf(parent).includes(early) && !entriesOf(parent).includes(early + REMOVING_SUFFIX), 'the first strict make swept it');
+  const late = plantStaged('Late11');
+  const again = makeTempWorkspace('genpage-', { ...deps, strict: true });
+  assert.ok(entriesOf(parent).includes(late), 'and no second strict sweep');
+  for (const dir of [first, plain, strict, again]) removeTempWorkspace(dir);
+});
+
+test('removeTempWorkspace: a removal that fails stays registered and recorded, for the end of the process and a later sweep; a folder is forgotten only once it is gone', (t) => {
+  const { deps } = tempRoot(t);
+  const dir = makeTempWorkspace('genpage-', { ...deps, strict: true });
+  fs.mkdirSync(path.join(dir, 'apps'));
+  fs.writeFileSync(path.join(dir, 'apps', 'page.json'), 'the page source');
+  const failing = { ...fs, rmSync: () => { throw Object.assign(new Error('held (test)'), { code: 'EBUSY' }); } };
+  assert.throws(() => removeTempWorkspace(dir, { fs: failing }), (e) => e.code === 'EBUSY');
+  assert.ok(isRegisteredWorkspace(dir));
+  assert.ok(fs.existsSync(path.join(dir, OWNER_FILE)), 'still recorded');
+  removeTempWorkspace(dir);
+  assert.ok(!fs.existsSync(dir) && !isRegisteredWorkspace(dir));
+  removeTempWorkspace(dir);
+  // A folder with no record (one made elsewhere) is emptied and removed the same way; a link where the folder was is not followed.
+  const plain = fs.mkdtempSync(path.join(deps.os.tmpdir(), 'plain-'));
+  fs.writeFileSync(path.join(plain, 'x'), 'x');
+  removeTempWorkspace(plain);
+  assert.ok(!fs.existsSync(plain));
+  const target = fs.mkdtempSync(path.join(deps.os.tmpdir(), 'target-'));
+  fs.writeFileSync(path.join(target, 'keep'), 'keep');
+  const link = path.join(deps.os.tmpdir(), 'link');
+  fs.symlinkSync(target, link, POSIX ? 'dir' : 'junction');
+  assert.throws(() => removeTempWorkspace(link), (e) => e.code === 'ENOTDIR');
+  assert.ok(fs.existsSync(path.join(target, 'keep')));
+});
+
+test('strict: two hundred workspaces made and removed leave the plugin\'s folder and the registry as they were', (t) => {
+  const { deps } = tempRoot(t);
+  const made = [];
+  for (let i = 0; i < 200; i += 1) {
+    const dir = makeTempWorkspace('cycle-', { ...deps, strict: true });
+    made.push(dir);
+    fs.writeFileSync(path.join(dir, 'f'), String(i));
+    removeTempWorkspace(dir);
+  }
+  assert.strictEqual(new Set(made).size, 200);
+  assert.deepStrictEqual(made.filter(isRegisteredWorkspace), []);
+  assert.deepStrictEqual(fs.readdirSync(workspaceParent(deps)), []);
 });

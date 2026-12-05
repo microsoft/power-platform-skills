@@ -10,6 +10,7 @@ const { loadCli } = require('./helpers/cli-harness.js');
 const { loadMatrix, dependencySet } = require('../lib/pcf-matrix.js');
 const { planScaffold, writeScaffold } = require('../lib/pcf-scaffold.js');
 const { pcfprojBuildMode } = require('../lib/pcf-doctor.js');
+const { spawnResultSync } = require('../host/process-runner.js');
 
 const MATRIX = loadMatrix();
 const cliPath = path.join(__dirname, '..', 'pcf-upgrade.js');
@@ -279,12 +280,12 @@ test('planUpgrade prints legacy ESLint and feature declarations as manual steps 
 });
 
 test('CLI refuses to apply when the project has git changes', async () => {
-  const realAuth = require('../lib/dataverse-auth.js');
+  const realAuth = require('../host/dataverse-auth.js');
   const emitted = { stdout: '', stderr: '', exitCode: null };
   const cli = loadCli(cliPath, {
     argv: ['--project', 'D:\\Projects\\controls\\StarRating', '--apply'],
     requires: {
-      './lib/dataverse-auth': {
+      './host/dataverse-auth': {
         parseArgs: realAuth.parseArgs,
         validateFlags: realAuth.validateFlags,
         emitResult: (ok, payload) => {
@@ -313,12 +314,12 @@ test('CLI refuses to apply when the project has git changes', async () => {
 });
 
 test('CLI passes --steps to runUpgrade and rejects a value on boolean --apply', async () => {
-  const realAuth = require('../lib/dataverse-auth.js');
+  const realAuth = require('../host/dataverse-auth.js');
   const calls = [];
   const runWithSteps = loadCli(cliPath, {
     argv: ['--project', 'D:\\Projects\\controls\\StarRating', '--apply', '--allow-dirty', '--steps', 'PLATFORM_LIB_VERSION'],
     requires: {
-      './lib/dataverse-auth': {
+      './host/dataverse-auth': {
         parseArgs: realAuth.parseArgs,
         validateFlags: realAuth.validateFlags,
         emitResult: (ok, payload) => {
@@ -346,7 +347,7 @@ test('CLI passes --steps to runUpgrade and rejects a value on boolean --apply', 
   const applyValue = loadCli(cliPath, {
     argv: ['--project', 'D:\\Projects\\controls\\StarRating', '--apply=PLATFORM_LIB_VERSION'],
     requires: {
-      './lib/dataverse-auth': realAuth,
+      './host/dataverse-auth': realAuth,
       './lib/pcf-upgrade': { runUpgrade: () => { throw new Error('runUpgrade should not run'); } },
     },
   });
@@ -360,7 +361,7 @@ test('CLI passes --steps to runUpgrade and rejects a value on boolean --apply', 
 });
 
 test('CLI rejects unknown and empty --hosts before runUpgrade', async () => {
-  const realAuth = require('../lib/dataverse-auth.js');
+  const realAuth = require('../host/dataverse-auth.js');
   for (const [argv, pattern] of [
     [['--project', 'D:\\Projects\\controls\\StarRating', '--hosts', 'model,console'], /--hosts contains unknown value 'console'/],
     [['--project', 'D:\\Projects\\controls\\StarRating', '--hosts', ','], /--hosts must include at least one value/],
@@ -368,7 +369,7 @@ test('CLI rejects unknown and empty --hosts before runUpgrade', async () => {
     const cli = loadCli(cliPath, {
       argv,
       requires: {
-        './lib/dataverse-auth': realAuth,
+        './host/dataverse-auth': realAuth,
         './lib/pcf-upgrade': { runUpgrade: () => { throw new Error('runUpgrade should not run'); } },
       },
     });
@@ -526,8 +527,14 @@ test('runUpgrade refuses apply outside a git work tree unless allowDirty is pass
     fs.writeFileSync(path.join(projectDir, 'package.json'), packageText('standard'));
     fs.mkdirSync(path.join(projectDir, 'node_modules'), { recursive: true });
 
-    const refused = runUpgrade({ project: projectDir, apply: true }, { runNpm: () => ({ status: 0, stdout: '', stderr: '' }) });
-    const allowed = runUpgrade({ project: projectDir, apply: true, allowDirty: true }, { runNpm: () => ({ status: 0, stdout: '', stderr: '' }) });
+    // A caller can put TEMP inside its checkout. Keep the real Git probe, but don't let it discover that checkout.
+    const env = { ...process.env, GIT_CEILING_DIRECTORIES: fs.realpathSync.native(tmp) };
+    const deps = {
+      runNpm: () => ({ status: 0, stdout: '', stderr: '' }),
+      spawnResultSync: (name, args, options) => spawnResultSync(name, args, { ...options, env }),
+    };
+    const refused = runUpgrade({ project: projectDir, apply: true }, deps);
+    const allowed = runUpgrade({ project: projectDir, apply: true, allowDirty: true }, deps);
 
     assert.equal(refused.ok, false);
     assert.match(refused.error, /not inside a readable git work tree/);

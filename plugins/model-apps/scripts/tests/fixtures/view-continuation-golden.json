@@ -1,0 +1,4424 @@
+{
+  "continuation": {
+    "no workspace keeps nothing and answers the lookup as it came": [
+      [
+        "lookup"
+      ],
+      {
+        "step": "resolve",
+        "same": true,
+        "value": null,
+        "records": []
+      },
+      {
+        "step": "kept",
+        "value": null,
+        "records": []
+      },
+      {
+        "step": "drafted",
+        "same": true,
+        "value": {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "entityLogicalName": "contoso_project",
+          "name": "Open Projects",
+          "layoutXml": "<grid name=\"resultset\"><row/></grid>"
+        },
+        "records": []
+      },
+      {
+        "step": "lost",
+        "error": {
+          "name": "BuildHalt",
+          "message": "The view create for 'Open Projects' was answered HTTP 502, so it may have been applied. The view may exist at 11111111-1111-4111-8111-111111111111; no second create was sent. Keep the draft. Check that ID before rerunning.",
+          "code": "ARTIFACT_CREATE_OUTCOME_UNKNOWN",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never",
+          "cause": "Request failed with status 502 (Bad Gateway)"
+        },
+        "records": []
+      }
+    ],
+    "no record: the lookup, the draft and the send are each the writer's own value": [
+      [
+        "lookup"
+      ],
+      {
+        "step": "resolve",
+        "same": true,
+        "value": null,
+        "records": []
+      },
+      {
+        "step": "kept",
+        "value": null,
+        "records": []
+      },
+      {
+        "step": "drafted",
+        "same": true,
+        "value": {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "entityLogicalName": "contoso_project",
+          "name": "Open Projects",
+          "layoutXml": "<grid name=\"resultset\"><row/></grid>"
+        },
+        "records": []
+      },
+      [
+        "send"
+      ],
+      {
+        "step": "push",
+        "same": true,
+        "value": {
+          "type": "view",
+          "id": "11111111-1111-4111-8111-111111111111",
+          "saved": true
+        },
+        "records": []
+      }
+    ],
+    "a lost view create is recorded before the stop promises a rerun at the same id": [
+      [
+        "lookup"
+      ],
+      {
+        "step": "resolve",
+        "same": true,
+        "value": null,
+        "records": []
+      },
+      {
+        "step": "kept",
+        "value": null,
+        "records": []
+      },
+      {
+        "step": "drafted",
+        "same": true,
+        "value": {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "entityLogicalName": "contoso_project",
+          "name": "Open Projects",
+          "layoutXml": "<grid name=\"resultset\"><row/></grid>"
+        },
+        "records": []
+      },
+      [
+        "send"
+      ],
+      {
+        "step": "push",
+        "same": true,
+        "value": {
+          "type": "view",
+          "id": "11111111-1111-4111-8111-111111111111",
+          "saved": true
+        },
+        "records": []
+      },
+      {
+        "step": "lost",
+        "error": {
+          "name": "BuildHalt",
+          "message": "The create of view 'Open Projects' returned HTTP 502. It may exist at 11111111-1111-4111-8111-111111111111; no second create was sent. Keep this workspace and the view definition unchanged, then run the build again. It will use the same ID, not create another view with a new ID.",
+          "code": "ARTIFACT_CREATE_OUTCOME_UNKNOWN",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never",
+          "cause": "Request failed with status 502 (Bad Gateway)"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "rev-1"
+            }
+          }
+        ]
+      }
+    ],
+    "the lost create resent at the kept id: same id, same body, then the record proved and retired": [
+      [
+        "lookup"
+      ],
+      {
+        "step": "resolve",
+        "same": true,
+        "value": null,
+        "records": []
+      },
+      {
+        "step": "kept",
+        "value": null,
+        "records": []
+      },
+      {
+        "step": "drafted",
+        "same": true,
+        "value": {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "entityLogicalName": "contoso_project",
+          "name": "Open Projects",
+          "layoutXml": "<grid name=\"resultset\"><row/></grid>"
+        },
+        "records": []
+      },
+      [
+        "send"
+      ],
+      {
+        "step": "push",
+        "same": true,
+        "value": {
+          "type": "view",
+          "id": "11111111-1111-4111-8111-111111111111",
+          "saved": true
+        },
+        "records": []
+      },
+      {
+        "step": "lost",
+        "error": {
+          "name": "BuildHalt",
+          "message": "The create of view 'Open Projects' returned HTTP 502. It may exist at 11111111-1111-4111-8111-111111111111; no second create was sent. Keep this workspace and the view definition unchanged, then run the build again. It will use the same ID, not create another view with a new ID.",
+          "code": "ARTIFACT_CREATE_OUTCOME_UNKNOWN",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never",
+          "cause": "Request failed with status 502 (Bad Gateway)"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "rev-1"
+            }
+          }
+        ]
+      },
+      [
+        "lookup"
+      ],
+      {
+        "step": "resolve",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "rev-1"
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": {
+          "id": "11111111-1111-4111-8111-111111111111"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "rev-1"
+            }
+          }
+        ]
+      },
+      [
+        "listArtifacts",
+        "view"
+      ],
+      [
+        "diffArtifact",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      [
+        "preparePush",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      [
+        "diffArtifact",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      [
+        "pushPrepared",
+        {
+          "kind": "create",
+          "type": "view",
+          "id": "11111111-1111-4111-8111-111111111111",
+          "body": {
+            "id": "11111111-1111-4111-8111-111111111111",
+            "entityLogicalName": "contoso_project",
+            "name": "Open Projects",
+            "layoutXml": "<grid name=\"resultset\"><row/></grid>"
+          },
+          "version": null
+        }
+      ],
+      {
+        "step": "push",
+        "value": {
+          "type": "view",
+          "id": "11111111-1111-4111-8111-111111111111",
+          "saved": true
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "proved",
+              "revision": "rev-2"
+            }
+          }
+        ]
+      },
+      [
+        "lookup"
+      ],
+      {
+        "step": "resolve",
+        "value": "11111111-1111-4111-8111-111111111111",
+        "records": []
+      },
+      {
+        "step": "kept",
+        "value": null,
+        "records": []
+      }
+    ],
+    "a failure that is not a lost answer is handed back as it came, and recorded nowhere": [
+      [
+        "lookup"
+      ],
+      {
+        "step": "resolve",
+        "same": true,
+        "value": null,
+        "records": []
+      },
+      {
+        "step": "kept",
+        "value": null,
+        "records": []
+      },
+      {
+        "step": "drafted",
+        "same": true,
+        "value": {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "entityLogicalName": "contoso_project",
+          "name": "Open Projects",
+          "layoutXml": "<grid name=\"resultset\"><row/></grid>"
+        },
+        "records": []
+      },
+      [
+        "send"
+      ],
+      {
+        "step": "push",
+        "same": true,
+        "value": {
+          "type": "view",
+          "id": "11111111-1111-4111-8111-111111111111",
+          "saved": true
+        },
+        "records": []
+      },
+      {
+        "step": "lost",
+        "same": true,
+        "error": {
+          "name": "Error",
+          "message": "The view name is already in use",
+          "code": "HTTP_400",
+          "statusCode": 400
+        },
+        "records": []
+      }
+    ],
+    "a lost form create keeps push-outcome's rule and no view record": [
+      {
+        "step": "lost",
+        "error": {
+          "name": "BuildHalt",
+          "message": "The form create for 'Main' was answered HTTP 502, so it may have been applied. The form may exist at 11111111-1111-4111-8111-111111111111; no second create was sent. Keep the draft. Check that ID before rerunning. If it is your form, set `forms[].formId` to this ID and run the build again.",
+          "code": "ARTIFACT_CREATE_OUTCOME_UNKNOWN",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never",
+          "cause": "Request failed with status 502 (Bad Gateway)"
+        },
+        "records": []
+      },
+      {
+        "step": "lost-refused",
+        "same": true,
+        "error": {
+          "name": "Error",
+          "message": "The view name is already in use",
+          "code": "HTTP_400",
+          "statusCode": 400
+        },
+        "records": []
+      }
+    ],
+    "a lost view create never drafted in this build cannot be recorded": [
+      [
+        "lookup"
+      ],
+      {
+        "step": "resolve",
+        "value": null,
+        "records": []
+      },
+      {
+        "step": "lost",
+        "error": {
+          "name": "BuildHalt",
+          "message": "The build could not record view ID 11111111-1111-4111-8111-111111111111 for a rerun. Do not rerun or reset this workspace. Check this ID in the environment; only continue once its outcome is known.",
+          "code": "ARTIFACT_CREATE_OUTCOME_UNKNOWN",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never",
+          "cause": "Request failed with status 502 (Bad Gateway)"
+        },
+        "records": []
+      }
+    ],
+    "a lost create whose id another create holds the record of is not recorded over it": [
+      [
+        "lookup"
+      ],
+      {
+        "step": "resolve",
+        "same": true,
+        "value": null,
+        "records": []
+      },
+      {
+        "step": "kept",
+        "value": null,
+        "records": []
+      },
+      {
+        "step": "drafted",
+        "same": true,
+        "value": {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "entityLogicalName": "contoso_project",
+          "name": "Open Projects",
+          "layoutXml": "<grid name=\"resultset\"><row/></grid>"
+        },
+        "records": []
+      },
+      [
+        "send"
+      ],
+      {
+        "step": "push",
+        "same": true,
+        "value": {
+          "type": "view",
+          "id": "11111111-1111-4111-8111-111111111111",
+          "saved": true
+        },
+        "records": []
+      },
+      {
+        "step": "lost",
+        "error": {
+          "name": "BuildHalt",
+          "message": "The build could not record view ID 11111111-1111-4111-8111-111111111111 for a rerun. Do not rerun or reset this workspace. Check this ID in the environment; only continue once its outcome is known.",
+          "code": "ARTIFACT_CREATE_OUTCOME_UNKNOWN",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never",
+          "cause": "Request failed with status 502 (Bad Gateway)"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "22222222-2222-4222-8222-222222222222",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "other-revision"
+            }
+          }
+        ]
+      }
+    ],
+    "the same create already recorded is found, not written again": [
+      [
+        "lookup"
+      ],
+      {
+        "step": "resolve",
+        "same": true,
+        "value": null,
+        "records": []
+      },
+      {
+        "step": "kept",
+        "value": null,
+        "records": []
+      },
+      {
+        "step": "drafted",
+        "same": true,
+        "value": {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "entityLogicalName": "contoso_project",
+          "name": "Open Projects",
+          "layoutXml": "<grid name=\"resultset\"><row/></grid>"
+        },
+        "records": []
+      },
+      [
+        "send"
+      ],
+      {
+        "step": "push",
+        "same": true,
+        "value": {
+          "type": "view",
+          "id": "11111111-1111-4111-8111-111111111111",
+          "saved": true
+        },
+        "records": []
+      },
+      {
+        "step": "lost",
+        "error": {
+          "name": "BuildHalt",
+          "message": "The create of view 'Open Projects' returned HTTP 502. It may exist at 11111111-1111-4111-8111-111111111111; no second create was sent. Keep this workspace and the view definition unchanged, then run the build again. It will use the same ID, not create another view with a new ID.",
+          "code": "ARTIFACT_CREATE_OUTCOME_UNKNOWN",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never",
+          "cause": "Request failed with status 502 (Bad Gateway)"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      }
+    ],
+    "a record whose lease another build holds is not written, and the stop promises nothing": [
+      [
+        "lookup"
+      ],
+      {
+        "step": "resolve",
+        "same": true,
+        "value": null,
+        "records": []
+      },
+      {
+        "step": "kept",
+        "value": null,
+        "records": []
+      },
+      {
+        "step": "drafted",
+        "same": true,
+        "value": {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "entityLogicalName": "contoso_project",
+          "name": "Open Projects",
+          "layoutXml": "<grid name=\"resultset\"><row/></grid>"
+        },
+        "records": []
+      },
+      [
+        "send"
+      ],
+      {
+        "step": "push",
+        "same": true,
+        "value": {
+          "type": "view",
+          "id": "11111111-1111-4111-8111-111111111111",
+          "saved": true
+        },
+        "records": []
+      },
+      {
+        "step": "lost",
+        "error": {
+          "name": "BuildHalt",
+          "message": "The build could not record view ID 11111111-1111-4111-8111-111111111111 for a rerun. Do not rerun or reset this workspace. Check this ID in the environment; only continue once its outcome is known.",
+          "code": "ARTIFACT_CREATE_OUTCOME_UNKNOWN",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never",
+          "cause": "Request failed with status 502 (Bad Gateway)"
+        },
+        "records": []
+      }
+    ],
+    "a kept create whose name finds another view is refused": [
+      [
+        "lookup"
+      ],
+      {
+        "step": "resolve",
+        "stop": {
+          "name": "BuildHalt",
+          "message": "The build stopped the create of view ' Open Projects ' at 11111111-1111-4111-8111-111111111111 earlier and kept it for this run, but another view named ' Open Projects ' exists at 22222222-2222-4222-8222-222222222222. Nothing was created or changed. Check that ID in the environment before running the build again.",
+          "code": "view-continuation-refused",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": {
+          "id": "11111111-1111-4111-8111-111111111111"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      }
+    ],
+    "a kept create whose definition changed is refused": [
+      [
+        "lookup"
+      ],
+      {
+        "step": "resolve",
+        "stop": {
+          "name": "BuildHalt",
+          "message": "The build stopped the create of view ' Open Projects ' at 11111111-1111-4111-8111-111111111111 earlier and kept it for this run, but the view definition changed since that run. Nothing was created or changed. Check that ID in the environment before running the build again.",
+          "code": "view-continuation-refused",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": {
+          "id": "11111111-1111-4111-8111-111111111111"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      }
+    ],
+    "a kept create whose name finds it at its id is still sent, and the SDK judges the 412": [
+      [
+        "lookup"
+      ],
+      {
+        "step": "resolve",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": {
+          "id": "11111111-1111-4111-8111-111111111111"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      [
+        "listArtifacts",
+        "view"
+      ],
+      [
+        "diffArtifact",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      [
+        "preparePush",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      [
+        "diffArtifact",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      [
+        "pushPrepared",
+        {
+          "kind": "create",
+          "type": "view",
+          "id": "11111111-1111-4111-8111-111111111111",
+          "body": {
+            "id": "11111111-1111-4111-8111-111111111111",
+            "entityLogicalName": "contoso_project",
+            "name": "Open Projects",
+            "layoutXml": "<grid name=\"resultset\"><row/></grid>"
+          },
+          "version": null
+        }
+      ],
+      {
+        "step": "push",
+        "value": {
+          "type": "view",
+          "id": "11111111-1111-4111-8111-111111111111",
+          "saved": false,
+          "adoptedExisting": true
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "proved",
+              "revision": "rev-2"
+            }
+          }
+        ]
+      }
+    ],
+    "a clean synced copy at the kept id is proved by reads alone, then recorded proved": [
+      [
+        "lookup"
+      ],
+      {
+        "step": "resolve",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": {
+          "id": "11111111-1111-4111-8111-111111111111"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      [
+        "listArtifacts",
+        "view"
+      ],
+      [
+        "diffArtifact",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      [
+        "prove",
+        {
+          "client": true,
+          "env": "https://contoso.crm.dynamics.com",
+          "def": {
+            "entityLogicalName": "Contoso_Project",
+            "name": " Open Projects ",
+            "columns": [
+              "contoso_name",
+              "createdon"
+            ],
+            "layout": {
+              "width": 100
+            }
+          },
+          "id": "11111111-1111-4111-8111-111111111111",
+          "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+          "keys": [
+            "client",
+            "def",
+            "draftSha256",
+            "env",
+            "id"
+          ]
+        }
+      ],
+      [
+        "listArtifacts",
+        "view"
+      ],
+      [
+        "diffArtifact",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      {
+        "step": "push",
+        "value": {
+          "type": "view",
+          "id": "11111111-1111-4111-8111-111111111111"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "proved",
+              "revision": "rev-2"
+            }
+          }
+        ]
+      }
+    ],
+    "a clean synced copy the reads do not prove stops unconfirmed": [
+      [
+        "lookup"
+      ],
+      {
+        "step": "resolve",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": {
+          "id": "11111111-1111-4111-8111-111111111111"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      [
+        "listArtifacts",
+        "view"
+      ],
+      [
+        "diffArtifact",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      [
+        "prove",
+        {
+          "client": true,
+          "env": "https://contoso.crm.dynamics.com",
+          "def": {
+            "entityLogicalName": "Contoso_Project",
+            "name": " Open Projects ",
+            "columns": [
+              "contoso_name",
+              "createdon"
+            ],
+            "layout": {
+              "width": 100
+            }
+          },
+          "id": "11111111-1111-4111-8111-111111111111",
+          "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+          "keys": [
+            "client",
+            "def",
+            "draftSha256",
+            "env",
+            "id"
+          ]
+        }
+      ],
+      {
+        "step": "push",
+        "stop": {
+          "name": "BuildHalt",
+          "message": "The build could not confirm view ' Open Projects ' at 11111111-1111-4111-8111-111111111111: the reads of that ID did not prove it is the view that run sent (verdict none). It did not change the view. Keep this workspace. Compare that ID and the saved view definition in the environment; resolve the reported difference or read-access problem before rebuilding.",
+          "code": "view-continuation-refused",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      }
+    ],
+    "a clean synced copy edited while the build checked it stops unconfirmed": [
+      [
+        "lookup"
+      ],
+      {
+        "step": "resolve",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": {
+          "id": "11111111-1111-4111-8111-111111111111"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      [
+        "listArtifacts",
+        "view"
+      ],
+      [
+        "diffArtifact",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      [
+        "prove",
+        {
+          "client": true,
+          "env": "https://contoso.crm.dynamics.com",
+          "def": {
+            "entityLogicalName": "Contoso_Project",
+            "name": " Open Projects ",
+            "columns": [
+              "contoso_name",
+              "createdon"
+            ],
+            "layout": {
+              "width": 100
+            }
+          },
+          "id": "11111111-1111-4111-8111-111111111111",
+          "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+          "keys": [
+            "client",
+            "def",
+            "draftSha256",
+            "env",
+            "id"
+          ]
+        }
+      ],
+      [
+        "listArtifacts",
+        "view"
+      ],
+      [
+        "diffArtifact",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      {
+        "step": "push",
+        "stop": {
+          "name": "BuildHalt",
+          "message": "The build could not confirm view ' Open Projects ' at 11111111-1111-4111-8111-111111111111: the local copy views/11111111-1111-4111-8111-111111111111.json changed while the build checked it. It did not change the view. Keep this workspace. Compare that ID and the saved view definition in the environment; resolve the reported difference or read-access problem before rebuilding.",
+          "code": "view-continuation-refused",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      }
+    ],
+    "a synced copy with edits the environment has not seen stops unconfirmed": [
+      [
+        "lookup"
+      ],
+      {
+        "step": "resolve",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": {
+          "id": "11111111-1111-4111-8111-111111111111"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      [
+        "listArtifacts",
+        "view"
+      ],
+      [
+        "diffArtifact",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      {
+        "step": "push",
+        "stop": {
+          "name": "BuildHalt",
+          "message": "The build could not confirm view ' Open Projects ' at 11111111-1111-4111-8111-111111111111: the local copy views/11111111-1111-4111-8111-111111111111.json holds edits the environment has not seen (/name, /columns/0, /layout, /filter). It did not change the view. Keep this workspace. Compare that ID and the saved view definition in the environment; resolve the reported difference or read-access problem before rebuilding.",
+          "code": "view-continuation-refused",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      }
+    ],
+    "a synced listing whose file is gone is not the kept draft": [
+      [
+        "lookup"
+      ],
+      {
+        "step": "resolve",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": {
+          "id": "11111111-1111-4111-8111-111111111111"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      [
+        "listArtifacts",
+        "view"
+      ],
+      [
+        "diffArtifact",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      {
+        "step": "push",
+        "stop": {
+          "name": "BuildHalt",
+          "message": "The build stopped the create of view ' Open Projects ' at 11111111-1111-4111-8111-111111111111 earlier and kept it for this run, but the draft it kept at that ID is missing, changed or already sent (views/11111111-1111-4111-8111-111111111111.json is missing). Nothing was created or changed. Check that ID in the environment before running the build again.",
+          "code": "view-continuation-refused",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      }
+    ],
+    "an orphaned baseline at the kept id stops unconfirmed": [
+      [
+        "lookup"
+      ],
+      {
+        "step": "resolve",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": {
+          "id": "11111111-1111-4111-8111-111111111111"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      [
+        "listArtifacts",
+        "view"
+      ],
+      [
+        "diffArtifact",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      {
+        "step": "push",
+        "stop": {
+          "name": "BuildHalt",
+          "message": "The build could not confirm view ' Open Projects ' at 11111111-1111-4111-8111-111111111111: the local copy views/11111111-1111-4111-8111-111111111111.json is missing (a synced baseline remains without its artifact). It did not change the view. Keep this workspace. Compare that ID and the saved view definition in the environment; resolve the reported difference or read-access problem before rebuilding.",
+          "code": "view-continuation-refused",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      }
+    ],
+    "a fresh workspace at the kept id is refused": [
+      [
+        "lookup"
+      ],
+      {
+        "step": "resolve",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": {
+          "id": "11111111-1111-4111-8111-111111111111"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      [
+        "listArtifacts",
+        "view"
+      ],
+      [
+        "diffArtifact",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      {
+        "step": "push",
+        "stop": {
+          "name": "BuildHalt",
+          "message": "The build stopped the create of view ' Open Projects ' at 11111111-1111-4111-8111-111111111111 earlier and kept it for this run, but the draft it kept at that ID is missing, changed or already sent (views/11111111-1111-4111-8111-111111111111.json is missing). Nothing was created or changed. Check that ID in the environment before running the build again.",
+          "code": "view-continuation-refused",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      }
+    ],
+    "a local copy that cannot be read stops unconfirmed": [
+      [
+        "lookup"
+      ],
+      {
+        "step": "resolve",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": {
+          "id": "11111111-1111-4111-8111-111111111111"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      [
+        "listArtifacts",
+        "view"
+      ],
+      {
+        "step": "push",
+        "stop": {
+          "name": "BuildHalt",
+          "message": "The build could not confirm view ' Open Projects ' at 11111111-1111-4111-8111-111111111111: the local copy views/11111111-1111-4111-8111-111111111111.json cannot be read (view 11111111-1111-4111-8111-111111111111: the local workspace is in a state the build cannot continue from (the local list is not a list); nothing was changed). It did not change the view. Keep this workspace. Compare that ID and the saved view definition in the environment; resolve the reported difference or read-access problem before rebuilding.",
+          "code": "view-continuation-refused",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never",
+          "cause": "view 11111111-1111-4111-8111-111111111111: the local workspace is in a state the build cannot continue from (the local list is not a list); nothing was changed"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      }
+    ],
+    "a pending draft that is not the kept one is refused before anything is sent": [
+      [
+        "lookup"
+      ],
+      {
+        "step": "resolve",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": {
+          "id": "11111111-1111-4111-8111-111111111111"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      [
+        "listArtifacts",
+        "view"
+      ],
+      [
+        "diffArtifact",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      [
+        "preparePush",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      [
+        "diffArtifact",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      {
+        "step": "push",
+        "stop": {
+          "name": "BuildHalt",
+          "message": "The build stopped the create of view ' Open Projects ' at 11111111-1111-4111-8111-111111111111 earlier and kept it for this run, but the draft it kept at that ID is missing, changed or already sent (it is not the draft that run kept). Nothing was created or changed. Check that ID in the environment before running the build again.",
+          "code": "view-continuation-refused",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never",
+          "cause": "it is not the draft that run kept"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      }
+    ],
+    "a prepared push that is not a create at the id is refused": [
+      [
+        "lookup"
+      ],
+      {
+        "step": "resolve",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": {
+          "id": "11111111-1111-4111-8111-111111111111"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      [
+        "listArtifacts",
+        "view"
+      ],
+      [
+        "diffArtifact",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      [
+        "preparePush",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      [
+        "diffArtifact",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      {
+        "step": "push",
+        "stop": {
+          "name": "BuildHalt",
+          "message": "The build stopped the create of view ' Open Projects ' at 11111111-1111-4111-8111-111111111111 earlier and kept it for this run, but the draft it kept at that ID is missing, changed or already sent (it is not the draft that run kept). Nothing was created or changed. Check that ID in the environment before running the build again.",
+          "code": "view-continuation-refused",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never",
+          "cause": "it is not the draft that run kept"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      }
+    ],
+    "a prepared push that fails is refused": [
+      [
+        "lookup"
+      ],
+      {
+        "step": "resolve",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": {
+          "id": "11111111-1111-4111-8111-111111111111"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      [
+        "listArtifacts",
+        "view"
+      ],
+      [
+        "diffArtifact",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      [
+        "preparePush",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      {
+        "step": "push",
+        "stop": {
+          "name": "BuildHalt",
+          "message": "The build stopped the create of view ' Open Projects ' at 11111111-1111-4111-8111-111111111111 earlier and kept it for this run, but the draft it kept at that ID is missing, changed or already sent (the local copy changed after it was prepared). Nothing was created or changed. Check that ID in the environment before running the build again.",
+          "code": "view-continuation-refused",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never",
+          "cause": "the local copy changed after it was prepared"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      }
+    ],
+    "a resend whose answer is lost again stops for another rerun, the record kept": [
+      [
+        "lookup"
+      ],
+      {
+        "step": "resolve",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": {
+          "id": "11111111-1111-4111-8111-111111111111"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      [
+        "listArtifacts",
+        "view"
+      ],
+      [
+        "diffArtifact",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      [
+        "preparePush",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      [
+        "diffArtifact",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      [
+        "pushPrepared",
+        {
+          "kind": "create",
+          "type": "view",
+          "id": "11111111-1111-4111-8111-111111111111",
+          "body": {
+            "id": "11111111-1111-4111-8111-111111111111",
+            "entityLogicalName": "contoso_project",
+            "name": "Open Projects",
+            "layoutXml": "<grid name=\"resultset\"><row/></grid>"
+          },
+          "version": null
+        }
+      ],
+      {
+        "step": "push",
+        "stop": {
+          "name": "BuildHalt",
+          "message": "The create of view 'Open Projects' returned HTTP 502. It may exist at 11111111-1111-4111-8111-111111111111; no second create was sent. Keep this workspace and the view definition unchanged, then run the build again. It will use the same ID, not create another view with a new ID.",
+          "code": "ARTIFACT_CREATE_OUTCOME_UNKNOWN",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never",
+          "cause": "Request failed with status 502 (Bad Gateway)"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      }
+    ],
+    "a resend that fails otherwise is handed back as it came": [
+      [
+        "lookup"
+      ],
+      {
+        "step": "resolve",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": {
+          "id": "11111111-1111-4111-8111-111111111111"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      [
+        "listArtifacts",
+        "view"
+      ],
+      [
+        "diffArtifact",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      [
+        "preparePush",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      [
+        "diffArtifact",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      [
+        "pushPrepared",
+        {
+          "kind": "create",
+          "type": "view",
+          "id": "11111111-1111-4111-8111-111111111111",
+          "body": {
+            "id": "11111111-1111-4111-8111-111111111111",
+            "entityLogicalName": "contoso_project",
+            "name": "Open Projects",
+            "layoutXml": "<grid name=\"resultset\"><row/></grid>"
+          },
+          "version": null
+        }
+      ],
+      {
+        "step": "push",
+        "stop": {
+          "name": "Error",
+          "message": "The view name is already in use",
+          "code": "HTTP_400",
+          "statusCode": 400
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      [
+        "listArtifacts",
+        "view"
+      ],
+      [
+        "diffArtifact",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      [
+        "preparePush",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      [
+        "diffArtifact",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      [
+        "pushPrepared",
+        {
+          "kind": "create",
+          "type": "view",
+          "id": "11111111-1111-4111-8111-111111111111",
+          "body": {
+            "id": "11111111-1111-4111-8111-111111111111",
+            "entityLogicalName": "contoso_project",
+            "name": "Open Projects",
+            "layoutXml": "<grid name=\"resultset\"><row/></grid>"
+          },
+          "version": null
+        }
+      ],
+      [
+        "the same error",
+        true
+      ]
+    ],
+    "a resend the SDK answers as failed is refused and nothing is bound": [
+      [
+        "lookup"
+      ],
+      {
+        "step": "resolve",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": {
+          "id": "11111111-1111-4111-8111-111111111111"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      [
+        "listArtifacts",
+        "view"
+      ],
+      [
+        "diffArtifact",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      [
+        "preparePush",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      [
+        "diffArtifact",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      [
+        "pushPrepared",
+        {
+          "kind": "create",
+          "type": "view",
+          "id": "11111111-1111-4111-8111-111111111111",
+          "body": {
+            "id": "11111111-1111-4111-8111-111111111111",
+            "entityLogicalName": "contoso_project",
+            "name": "Open Projects",
+            "layoutXml": "<grid name=\"resultset\"><row/></grid>"
+          },
+          "version": null
+        }
+      ],
+      {
+        "step": "push",
+        "stop": {
+          "name": "BuildHalt",
+          "message": "The build stopped the create of view ' Open Projects ' at 11111111-1111-4111-8111-111111111111 earlier and kept it for this run, but the row at that ID is not the view that run sent (the row at that ID differs from the view sent); it was not bound, added to the solution or published. Nothing was created or changed. Check that ID in the environment before running the build again.",
+          "code": "view-continuation-refused",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never",
+          "cause": "the row at that ID differs from the view sent"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      }
+    ],
+    "a record that a second process rewrote meanwhile is not marked proved": [
+      [
+        "lookup"
+      ],
+      {
+        "step": "resolve",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": {
+          "id": "11111111-1111-4111-8111-111111111111"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      [
+        "listArtifacts",
+        "view"
+      ],
+      [
+        "diffArtifact",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      [
+        "preparePush",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      [
+        "diffArtifact",
+        "view",
+        "11111111-1111-4111-8111-111111111111"
+      ],
+      [
+        "pushPrepared",
+        {
+          "kind": "create",
+          "type": "view",
+          "id": "11111111-1111-4111-8111-111111111111",
+          "body": {
+            "id": "11111111-1111-4111-8111-111111111111",
+            "entityLogicalName": "contoso_project",
+            "name": "Open Projects",
+            "layoutXml": "<grid name=\"resultset\"><row/></grid>"
+          },
+          "version": null
+        }
+      ],
+      {
+        "step": "push",
+        "stop": {
+          "name": "BuildHalt",
+          "message": "View ' Open Projects ' was confirmed at 11111111-1111-4111-8111-111111111111, but the build could not save that confirmation. Keep this workspace and definition. Once the workspace is writable and no other build is using it, run the build again; it will check this ID.",
+          "code": "view-continuation-refused",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never",
+          "cause": "the record changed"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "other-revision"
+            }
+          }
+        ]
+      }
+    ],
+    "a proved record whose name finds it at its id is retired": [
+      [
+        "lookup"
+      ],
+      {
+        "step": "resolve",
+        "value": "11111111-1111-4111-8111-111111111111",
+        "records": []
+      },
+      {
+        "step": "kept",
+        "value": null,
+        "records": []
+      }
+    ],
+    "a proved record whose name finds another view is refused": [
+      [
+        "lookup"
+      ],
+      {
+        "step": "resolve",
+        "stop": {
+          "name": "BuildHalt",
+          "message": "The build stopped the create of view ' Open Projects ' at 11111111-1111-4111-8111-111111111111 earlier and kept it for this run, but another view named ' Open Projects ' exists at 22222222-2222-4222-8222-222222222222. Nothing was created or changed. Check that ID in the environment before running the build again.",
+          "code": "view-continuation-refused",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "proved",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "proved",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      }
+    ],
+    "a proved record saved but not published is reconciled at its id and kept": [
+      [
+        "lookup"
+      ],
+      [
+        "GET",
+        "https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries(11111111-1111-4111-8111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid"
+      ],
+      {
+        "step": "resolve",
+        "value": "11111111-1111-4111-8111-111111111111",
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "proved",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "proved",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      }
+    ],
+    "a proved record gone from both layers is retired and the view created afresh": [
+      [
+        "lookup"
+      ],
+      [
+        "GET",
+        "https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries(11111111-1111-4111-8111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid"
+      ],
+      [
+        "GET",
+        "https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries(11111111-1111-4111-8111-111111111111)?$select=savedqueryid"
+      ],
+      {
+        "step": "resolve",
+        "value": null,
+        "records": []
+      },
+      {
+        "step": "kept",
+        "value": null,
+        "records": []
+      }
+    ],
+    "a proved record still in the published layer stops unconfirmed": [
+      [
+        "lookup"
+      ],
+      [
+        "GET",
+        "https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries(11111111-1111-4111-8111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid"
+      ],
+      [
+        "GET",
+        "https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries(11111111-1111-4111-8111-111111111111)?$select=savedqueryid"
+      ],
+      {
+        "step": "resolve",
+        "stop": {
+          "name": "BuildHalt",
+          "message": "The build could not confirm view ' Open Projects ' at 11111111-1111-4111-8111-111111111111: the saved layer answered \"Does Not Exist\" but the published layer still holds the row. It did not change the view. Keep this workspace. Compare that ID and the saved view definition in the environment; resolve the reported difference or read-access problem before rebuilding.",
+          "code": "view-continuation-refused",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "proved",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "proved",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      }
+    ],
+    "a proved record whose layers answer something else stops unconfirmed": [
+      [
+        "lookup"
+      ],
+      [
+        "GET",
+        "https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries(11111111-1111-4111-8111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid"
+      ],
+      {
+        "step": "resolve",
+        "stop": {
+          "name": "BuildHalt",
+          "message": "The build could not confirm view ' Open Projects ' at 11111111-1111-4111-8111-111111111111: the read of that ID answered HTTP 500 (An unexpected error occurred.). It did not change the view. Keep this workspace. Compare that ID and the saved view definition in the environment; resolve the reported difference or read-access problem before rebuilding.",
+          "code": "view-continuation-refused",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "proved",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "proved",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      [
+        "lookup"
+      ],
+      [
+        "GET",
+        "https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries(11111111-1111-4111-8111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid"
+      ],
+      {
+        "step": "resolve",
+        "stop": {
+          "name": "BuildHalt",
+          "message": "The build could not confirm view ' Open Projects ' at 11111111-1111-4111-8111-111111111111: the read of that ID answered HTTP 200 with no row the build can read. It did not change the view. Keep this workspace. Compare that ID and the saved view definition in the environment; resolve the reported difference or read-access problem before rebuilding.",
+          "code": "view-continuation-refused",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "proved",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "proved",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      [
+        "lookup"
+      ],
+      [
+        "GET",
+        "https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries(11111111-1111-4111-8111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid"
+      ],
+      {
+        "step": "resolve",
+        "stop": {
+          "name": "BuildHalt",
+          "message": "The build could not confirm view ' Open Projects ' at 11111111-1111-4111-8111-111111111111: the read of that ID got no answer (socket hang up). It did not change the view. Keep this workspace. Compare that ID and the saved view definition in the environment; resolve the reported difference or read-access problem before rebuilding.",
+          "code": "view-continuation-refused",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "proved",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "proved",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      [
+        "lookup"
+      ],
+      [
+        "GET",
+        "https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries(11111111-1111-4111-8111-111111111111)/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=savedqueryid"
+      ],
+      [
+        "GET",
+        "https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries(11111111-1111-4111-8111-111111111111)?$select=savedqueryid"
+      ],
+      {
+        "step": "resolve",
+        "stop": {
+          "name": "BuildHalt",
+          "message": "The build could not confirm view ' Open Projects ' at 11111111-1111-4111-8111-111111111111: the read of that ID answered HTTP 403 with no row the build can read. It did not change the view. Keep this workspace. Compare that ID and the saved view definition in the environment; resolve the reported difference or read-access problem before rebuilding.",
+          "code": "view-continuation-refused",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "proved",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "proved",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      [
+        "lookup"
+      ],
+      {
+        "step": "resolve",
+        "stop": {
+          "name": "BuildHalt",
+          "message": "The build could not confirm view ' Open Projects ' at 11111111-1111-4111-8111-111111111111: the build has no client to read that ID with. It did not change the view. Keep this workspace. Compare that ID and the saved view definition in the environment; resolve the reported difference or read-access problem before rebuilding.",
+          "code": "view-continuation-refused",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "proved",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "proved",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      }
+    ],
+    "a proved record another build changed meanwhile could not be retired": [
+      [
+        "lookup"
+      ],
+      {
+        "step": "resolve",
+        "stop": {
+          "name": "BuildHalt",
+          "message": "The build stopped the create of view ' Open Projects ' at 11111111-1111-4111-8111-111111111111 earlier and kept it for this run, but its record of that create could not be retired (another build changed it meanwhile). Nothing was created or changed. Check that ID in the environment before running the build again.",
+          "code": "view-continuation-refused",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never",
+          "cause": "another build changed it meanwhile"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "proved",
+              "revision": "other-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "proved",
+              "revision": "other-revision"
+            }
+          }
+        ]
+      }
+    ],
+    "a record that cannot be read, a foreign one, an older one and one under another scope's name are each refused": [
+      {
+        "step": "resolve",
+        "stop": {
+          "name": "BuildHalt",
+          "message": "The build stopped the create of view ' Open Projects ' at an unknown ID earlier and kept it for this run, but its record of that create cannot be read (Unexpected token 'o', \"not json\" is not valid JSON). Nothing was created or changed. Check that ID in the environment before running the build again.",
+          "code": "view-continuation-refused",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never",
+          "cause": "Unexpected token 'o', \"not json\" is not valid JSON"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "text": "not json"
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "text": "not json"
+          }
+        ]
+      },
+      {
+        "step": "resolve",
+        "stop": {
+          "name": "BuildHalt",
+          "message": "The build stopped the create of view ' Open Projects ' at an unknown ID earlier and kept it for this run, but its record of that create cannot be read (<ws>/ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json is not a view create record this build can read). Nothing was created or changed. Check that ID in the environment before running the build again.",
+          "code": "view-continuation-refused",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never",
+          "cause": "<ws>/ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json is not a view create record this build can read"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision",
+              "extra": true
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision",
+              "extra": true
+            }
+          }
+        ]
+      },
+      {
+        "step": "resolve",
+        "stop": {
+          "name": "BuildHalt",
+          "message": "The build stopped the create of view ' Open Projects ' at an unknown ID earlier and kept it for this run, but its record of that create cannot be read (<ws>/ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json is not a view create record this build can read). Nothing was created or changed. Check that ID in the environment before running the build again.",
+          "code": "view-continuation-refused",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never",
+          "cause": "<ws>/ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json is not a view create record this build can read"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 0,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 0,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "resolve",
+        "stop": {
+          "name": "BuildHalt",
+          "message": "The build stopped the create of view ' Open Projects ' at an unknown ID earlier and kept it for this run, but its record of that create cannot be read (<ws>/ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json is not a view create record this build can read). Nothing was created or changed. Check that ID in the environment before running the build again.",
+          "code": "view-continuation-refused",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never",
+          "cause": "<ws>/ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json is not a view create record this build can read"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "done",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "done",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "resolve",
+        "stop": {
+          "name": "BuildHalt",
+          "message": "The build stopped the create of view ' Open Projects ' at an unknown ID earlier and kept it for this run, but its record of that create cannot be read (<ws>/ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json is not a view create record this build can read). Nothing was created or changed. Check that ID in the environment before running the build again.",
+          "code": "view-continuation-refused",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never",
+          "cause": "<ws>/ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json is not a view create record this build can read"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "{11111111-1111-4111-8111-111111111111}",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "{11111111-1111-4111-8111-111111111111}",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "resolve",
+        "stop": {
+          "name": "BuildHalt",
+          "message": "The build stopped the create of view ' Open Projects ' at an unknown ID earlier and kept it for this run, but its record of that create cannot be read (<ws>/ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json is not a view create record this build can read). Nothing was created or changed. Check that ID in the environment before running the build again.",
+          "code": "view-continuation-refused",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never",
+          "cause": "<ws>/ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json is not a view create record this build can read"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "abc",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "open projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "abc",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "resolve",
+        "stop": {
+          "name": "BuildHalt",
+          "message": "The build stopped the create of view ' Open Projects ' at an unknown ID earlier and kept it for this run, but its record of that create cannot be read (<ws>/ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json is not a view create record this build can read). Nothing was created or changed. Check that ID in the environment before running the build again.",
+          "code": "view-continuation-refused",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never",
+          "cause": "<ws>/ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json is not a view create record this build can read"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "closed projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": {
+              "schemaVersion": 1,
+              "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+              "appUniqueName": "contoso_app",
+              "solutionUniqueName": "contososolution",
+              "table": "contoso_project",
+              "queryType": 0,
+              "nameKey": "closed projects",
+              "viewId": "11111111-1111-4111-8111-111111111111",
+              "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+              "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+              "phase": "sent",
+              "revision": "planted-revision"
+            }
+          }
+        ]
+      },
+      {
+        "step": "resolve",
+        "stop": {
+          "name": "BuildHalt",
+          "message": "The build stopped the create of view ' Open Projects ' at an unknown ID earlier and kept it for this run, but its record of that create cannot be read (<ws>/ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json is not a view create record this build can read). Nothing was created or changed. Check that ID in the environment before running the build again.",
+          "code": "view-continuation-refused",
+          "phase": "push",
+          "recoverable": true,
+          "retry": "never",
+          "cause": "<ws>/ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json is not a view create record this build can read"
+        },
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": [
+              {
+                "schemaVersion": 1,
+                "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+                "appUniqueName": "contoso_app",
+                "solutionUniqueName": "contososolution",
+                "table": "contoso_project",
+                "queryType": 0,
+                "nameKey": "open projects",
+                "viewId": "11111111-1111-4111-8111-111111111111",
+                "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+                "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+                "phase": "sent",
+                "revision": "planted-revision"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "step": "kept",
+        "value": null,
+        "records": [
+          {
+            "file": "ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json",
+            "record": [
+              {
+                "schemaVersion": 1,
+                "environmentFingerprint": "e18dcb8d70cd77ed3905a49454684aaf8edc4648e1861d5a311caa9937e07c15",
+                "appUniqueName": "contoso_app",
+                "solutionUniqueName": "contososolution",
+                "table": "contoso_project",
+                "queryType": 0,
+                "nameKey": "open projects",
+                "viewId": "11111111-1111-4111-8111-111111111111",
+                "definitionSha256": "188107fb873b8528daa6c8ce9540a6c28bee7cdb365cec29647b2e8d0119a48b",
+                "draftSha256": "a9dcd2610382cc1d256c6db521096ace1ae9c9c7cea995493933af6fdbb9b4bd",
+                "phase": "sent",
+                "revision": "planted-revision"
+              }
+            ]
+          }
+        ]
+      },
+      [
+        "other scope file",
+        "ordinary-view-create.e5090916fc3ec02210aaacdf38afa156af8ae2df8c42c89a2813e89d4a987373.json"
+      ]
+    ]
+  },
+  "proof": {
+    "no client": {
+      "answer": "the build has no client to read that ID with",
+      "log": []
+    },
+    "a client without get": {
+      "answer": "the build has no client to read that ID with",
+      "log": []
+    },
+    "proved: the probe goes to the saved layer, every other read passes as it came": {
+      "answer": "<null>",
+      "log": [
+        [
+          "createMakerSdk",
+          {
+            "keys": [
+              "createRecovery",
+              "httpClient",
+              "instanceUrl",
+              "workspaceStorage"
+            ],
+            "storage": "object",
+            "instanceUrl": "https://contoso.crm.dynamics.com",
+            "createRecovery": "adoptExact",
+            "client": [
+              "delete",
+              "get",
+              "patch",
+              "post"
+            ]
+          }
+        ],
+        [
+          "initWorkspace"
+        ],
+        [
+          "createArtifact",
+          "view",
+          {
+            "entityLogicalName": "Contoso_Project",
+            "name": " Open Projects ",
+            "columns": [
+              "contoso_name",
+              "createdon"
+            ],
+            "layout": {
+              "width": 100
+            },
+            "id": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        [
+          "previewPush",
+          "view",
+          "11111111-1111-4111-8111-111111111111"
+        ],
+        [
+          "client GET",
+          "https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryid&$filter=savedqueryid%20eq%2011111111-1111-4111-8111-111111111111",
+          "<none>"
+        ],
+        [
+          "client GET",
+          "https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries(11111111-1111-4111-8111-111111111111)?$select=name",
+          "<none>"
+        ],
+        [
+          "dispose"
+        ]
+      ]
+    },
+    "proved in the authoring language": {
+      "answer": "<null>",
+      "log": [
+        [
+          "createMakerSdk",
+          {
+            "keys": [
+              "createRecovery",
+              "httpClient",
+              "instanceUrl",
+              "languageCode",
+              "workspaceStorage"
+            ],
+            "storage": "object",
+            "instanceUrl": "https://contoso.crm.dynamics.com",
+            "createRecovery": "adoptExact",
+            "languageCode": 1036,
+            "client": [
+              "delete",
+              "get",
+              "patch",
+              "post"
+            ]
+          }
+        ],
+        [
+          "initWorkspace"
+        ],
+        [
+          "createArtifact",
+          "view",
+          {
+            "entityLogicalName": "Contoso_Project",
+            "name": " Open Projects ",
+            "columns": [
+              "contoso_name",
+              "createdon"
+            ],
+            "layout": {
+              "width": 100
+            },
+            "id": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        [
+          "previewPush",
+          "view",
+          "11111111-1111-4111-8111-111111111111"
+        ],
+        [
+          "client GET",
+          "https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryid&$filter=savedqueryid%20eq%2011111111-1111-4111-8111-111111111111",
+          "<none>"
+        ],
+        [
+          "client GET",
+          "https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries(11111111-1111-4111-8111-111111111111)?$select=name",
+          "<none>"
+        ],
+        [
+          "dispose"
+        ]
+      ]
+    },
+    "the definition no longer drafts the view sent": {
+      "answer": "the view definition no longer drafts the view that run sent",
+      "log": [
+        [
+          "createMakerSdk",
+          {
+            "keys": [
+              "createRecovery",
+              "httpClient",
+              "instanceUrl",
+              "workspaceStorage"
+            ],
+            "storage": "object",
+            "instanceUrl": "https://contoso.crm.dynamics.com",
+            "createRecovery": "adoptExact",
+            "client": [
+              "delete",
+              "get",
+              "patch",
+              "post"
+            ]
+          }
+        ],
+        [
+          "initWorkspace"
+        ],
+        [
+          "createArtifact",
+          "view",
+          {
+            "entityLogicalName": "Contoso_Project",
+            "name": " Open Projects ",
+            "columns": [
+              "contoso_name",
+              "createdon"
+            ],
+            "layout": {
+              "width": 100
+            },
+            "id": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        [
+          "dispose"
+        ]
+      ]
+    },
+    "the draft at another id": {
+      "answer": "the view definition no longer drafts the view that run sent",
+      "log": [
+        [
+          "createMakerSdk",
+          {
+            "keys": [
+              "createRecovery",
+              "httpClient",
+              "instanceUrl",
+              "workspaceStorage"
+            ],
+            "storage": "object",
+            "instanceUrl": "https://contoso.crm.dynamics.com",
+            "createRecovery": "adoptExact",
+            "client": [
+              "delete",
+              "get",
+              "patch",
+              "post"
+            ]
+          }
+        ],
+        [
+          "initWorkspace"
+        ],
+        [
+          "createArtifact",
+          "view",
+          {
+            "entityLogicalName": "Contoso_Project",
+            "name": " Open Projects ",
+            "columns": [
+              "contoso_name",
+              "createdon"
+            ],
+            "layout": {
+              "width": 100
+            },
+            "id": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        [
+          "dispose"
+        ]
+      ]
+    },
+    "no draft": {
+      "answer": "the view definition no longer drafts the view that run sent",
+      "log": [
+        [
+          "createMakerSdk",
+          {
+            "keys": [
+              "createRecovery",
+              "httpClient",
+              "instanceUrl",
+              "workspaceStorage"
+            ],
+            "storage": "object",
+            "instanceUrl": "https://contoso.crm.dynamics.com",
+            "createRecovery": "adoptExact",
+            "client": [
+              "delete",
+              "get",
+              "patch",
+              "post"
+            ]
+          }
+        ],
+        [
+          "initWorkspace"
+        ],
+        [
+          "createArtifact",
+          "view",
+          {
+            "entityLogicalName": "Contoso_Project",
+            "name": " Open Projects ",
+            "columns": [
+              "contoso_name",
+              "createdon"
+            ],
+            "layout": {
+              "width": 100
+            },
+            "id": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        [
+          "dispose"
+        ]
+      ]
+    },
+    "the saved view differs": {
+      "answer": "the saved view differs from the view that run sent (name differs; layout differs)",
+      "log": [
+        [
+          "createMakerSdk",
+          {
+            "keys": [
+              "createRecovery",
+              "httpClient",
+              "instanceUrl",
+              "workspaceStorage"
+            ],
+            "storage": "object",
+            "instanceUrl": "https://contoso.crm.dynamics.com",
+            "createRecovery": "adoptExact",
+            "client": [
+              "delete",
+              "get",
+              "patch",
+              "post"
+            ]
+          }
+        ],
+        [
+          "initWorkspace"
+        ],
+        [
+          "createArtifact",
+          "view",
+          {
+            "entityLogicalName": "Contoso_Project",
+            "name": " Open Projects ",
+            "columns": [
+              "contoso_name",
+              "createdon"
+            ],
+            "layout": {
+              "width": 100
+            },
+            "id": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        [
+          "previewPush",
+          "view",
+          "11111111-1111-4111-8111-111111111111"
+        ],
+        [
+          "client GET",
+          "https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryid&$filter=savedqueryid%20eq%2011111111-1111-4111-8111-111111111111",
+          "<none>"
+        ],
+        [
+          "client GET",
+          "https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries(11111111-1111-4111-8111-111111111111)?$select=name",
+          "<none>"
+        ],
+        [
+          "dispose"
+        ]
+      ]
+    },
+    "reads failed and more was not evaluated": {
+      "answer": "the reads of that ID did not prove it is the view that run sent (row read: HTTP 503; not evaluated: solution; verdict unknown)",
+      "log": [
+        [
+          "createMakerSdk",
+          {
+            "keys": [
+              "createRecovery",
+              "httpClient",
+              "instanceUrl",
+              "workspaceStorage"
+            ],
+            "storage": "object",
+            "instanceUrl": "https://contoso.crm.dynamics.com",
+            "createRecovery": "adoptExact",
+            "client": [
+              "delete",
+              "get",
+              "patch",
+              "post"
+            ]
+          }
+        ],
+        [
+          "initWorkspace"
+        ],
+        [
+          "createArtifact",
+          "view",
+          {
+            "entityLogicalName": "Contoso_Project",
+            "name": " Open Projects ",
+            "columns": [
+              "contoso_name",
+              "createdon"
+            ],
+            "layout": {
+              "width": 100
+            },
+            "id": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        [
+          "previewPush",
+          "view",
+          "11111111-1111-4111-8111-111111111111"
+        ],
+        [
+          "client GET",
+          "https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryid&$filter=savedqueryid%20eq%2011111111-1111-4111-8111-111111111111",
+          "<none>"
+        ],
+        [
+          "client GET",
+          "https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries(11111111-1111-4111-8111-111111111111)?$select=name",
+          "<none>"
+        ],
+        [
+          "dispose"
+        ]
+      ]
+    },
+    "no adoption warning": {
+      "answer": "the reads of that ID did not prove it is the view that run sent (verdict exists)",
+      "log": [
+        [
+          "createMakerSdk",
+          {
+            "keys": [
+              "createRecovery",
+              "httpClient",
+              "instanceUrl",
+              "workspaceStorage"
+            ],
+            "storage": "object",
+            "instanceUrl": "https://contoso.crm.dynamics.com",
+            "createRecovery": "adoptExact",
+            "client": [
+              "delete",
+              "get",
+              "patch",
+              "post"
+            ]
+          }
+        ],
+        [
+          "initWorkspace"
+        ],
+        [
+          "createArtifact",
+          "view",
+          {
+            "entityLogicalName": "Contoso_Project",
+            "name": " Open Projects ",
+            "columns": [
+              "contoso_name",
+              "createdon"
+            ],
+            "layout": {
+              "width": 100
+            },
+            "id": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        [
+          "previewPush",
+          "view",
+          "11111111-1111-4111-8111-111111111111"
+        ],
+        [
+          "client GET",
+          "https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryid&$filter=savedqueryid%20eq%2011111111-1111-4111-8111-111111111111",
+          "<none>"
+        ],
+        [
+          "client GET",
+          "https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries(11111111-1111-4111-8111-111111111111)?$select=name",
+          "<none>"
+        ],
+        [
+          "dispose"
+        ]
+      ]
+    },
+    "an update, not a create": {
+      "answer": "the reads of that ID did not prove it is the view that run sent (verdict exists)",
+      "log": [
+        [
+          "createMakerSdk",
+          {
+            "keys": [
+              "createRecovery",
+              "httpClient",
+              "instanceUrl",
+              "workspaceStorage"
+            ],
+            "storage": "object",
+            "instanceUrl": "https://contoso.crm.dynamics.com",
+            "createRecovery": "adoptExact",
+            "client": [
+              "delete",
+              "get",
+              "patch",
+              "post"
+            ]
+          }
+        ],
+        [
+          "initWorkspace"
+        ],
+        [
+          "createArtifact",
+          "view",
+          {
+            "entityLogicalName": "Contoso_Project",
+            "name": " Open Projects ",
+            "columns": [
+              "contoso_name",
+              "createdon"
+            ],
+            "layout": {
+              "width": 100
+            },
+            "id": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        [
+          "previewPush",
+          "view",
+          "11111111-1111-4111-8111-111111111111"
+        ],
+        [
+          "client GET",
+          "https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryid&$filter=savedqueryid%20eq%2011111111-1111-4111-8111-111111111111",
+          "<none>"
+        ],
+        [
+          "client GET",
+          "https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries(11111111-1111-4111-8111-111111111111)?$select=name",
+          "<none>"
+        ],
+        [
+          "dispose"
+        ]
+      ]
+    },
+    "a preview that is not an object": {
+      "answer": "the reads of that ID did not prove it is the view that run sent (verdict none)",
+      "log": [
+        [
+          "createMakerSdk",
+          {
+            "keys": [
+              "createRecovery",
+              "httpClient",
+              "instanceUrl",
+              "workspaceStorage"
+            ],
+            "storage": "object",
+            "instanceUrl": "https://contoso.crm.dynamics.com",
+            "createRecovery": "adoptExact",
+            "client": [
+              "delete",
+              "get",
+              "patch",
+              "post"
+            ]
+          }
+        ],
+        [
+          "initWorkspace"
+        ],
+        [
+          "createArtifact",
+          "view",
+          {
+            "entityLogicalName": "Contoso_Project",
+            "name": " Open Projects ",
+            "columns": [
+              "contoso_name",
+              "createdon"
+            ],
+            "layout": {
+              "width": 100
+            },
+            "id": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        [
+          "previewPush",
+          "view",
+          "11111111-1111-4111-8111-111111111111"
+        ],
+        [
+          "client GET",
+          "https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryid&$filter=savedqueryid%20eq%2011111111-1111-4111-8111-111111111111",
+          "<none>"
+        ],
+        [
+          "client GET",
+          "https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries(11111111-1111-4111-8111-111111111111)?$select=name",
+          "<none>"
+        ],
+        [
+          "dispose"
+        ]
+      ]
+    },
+    "proved, but a check attempted a write": {
+      "answer": "a check attempted a write",
+      "log": [
+        [
+          "createMakerSdk",
+          {
+            "keys": [
+              "createRecovery",
+              "httpClient",
+              "instanceUrl",
+              "workspaceStorage"
+            ],
+            "storage": "object",
+            "instanceUrl": "https://contoso.crm.dynamics.com",
+            "createRecovery": "adoptExact",
+            "client": [
+              "delete",
+              "get",
+              "patch",
+              "post"
+            ]
+          }
+        ],
+        [
+          "initWorkspace"
+        ],
+        [
+          "createArtifact",
+          "view",
+          {
+            "entityLogicalName": "Contoso_Project",
+            "name": " Open Projects ",
+            "columns": [
+              "contoso_name",
+              "createdon"
+            ],
+            "layout": {
+              "width": 100
+            },
+            "id": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        [
+          "previewPush",
+          "view",
+          "11111111-1111-4111-8111-111111111111"
+        ],
+        [
+          "client GET",
+          "https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryid&$filter=savedqueryid%20eq%2011111111-1111-4111-8111-111111111111",
+          "<none>"
+        ],
+        [
+          "client GET",
+          "https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries(11111111-1111-4111-8111-111111111111)?$select=name",
+          "<none>"
+        ],
+        [
+          "write refused",
+          "READ_ONLY_TRANSPORT_WRITE_REFUSED",
+          "a read-only operation attempted a POST request; nothing was sent"
+        ],
+        [
+          "dispose"
+        ]
+      ]
+    },
+    "a write attempted and the reads not proving": {
+      "answer": "the reads of that ID did not prove it is the view that run sent (verdict exists)",
+      "log": [
+        [
+          "createMakerSdk",
+          {
+            "keys": [
+              "createRecovery",
+              "httpClient",
+              "instanceUrl",
+              "workspaceStorage"
+            ],
+            "storage": "object",
+            "instanceUrl": "https://contoso.crm.dynamics.com",
+            "createRecovery": "adoptExact",
+            "client": [
+              "delete",
+              "get",
+              "patch",
+              "post"
+            ]
+          }
+        ],
+        [
+          "initWorkspace"
+        ],
+        [
+          "createArtifact",
+          "view",
+          {
+            "entityLogicalName": "Contoso_Project",
+            "name": " Open Projects ",
+            "columns": [
+              "contoso_name",
+              "createdon"
+            ],
+            "layout": {
+              "width": 100
+            },
+            "id": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        [
+          "previewPush",
+          "view",
+          "11111111-1111-4111-8111-111111111111"
+        ],
+        [
+          "client GET",
+          "https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryid&$filter=savedqueryid%20eq%2011111111-1111-4111-8111-111111111111",
+          "<none>"
+        ],
+        [
+          "client GET",
+          "https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries(11111111-1111-4111-8111-111111111111)?$select=name",
+          "<none>"
+        ],
+        [
+          "write refused",
+          "READ_ONLY_TRANSPORT_WRITE_REFUSED",
+          "a read-only operation attempted a POST request; nothing was sent"
+        ],
+        [
+          "dispose"
+        ]
+      ]
+    },
+    "the preview failed": {
+      "answer": "the read of that ID failed (the read of savedqueries timed out)",
+      "log": [
+        [
+          "createMakerSdk",
+          {
+            "keys": [
+              "createRecovery",
+              "httpClient",
+              "instanceUrl",
+              "workspaceStorage"
+            ],
+            "storage": "object",
+            "instanceUrl": "https://contoso.crm.dynamics.com",
+            "createRecovery": "adoptExact",
+            "client": [
+              "delete",
+              "get",
+              "patch",
+              "post"
+            ]
+          }
+        ],
+        [
+          "initWorkspace"
+        ],
+        [
+          "createArtifact",
+          "view",
+          {
+            "entityLogicalName": "Contoso_Project",
+            "name": " Open Projects ",
+            "columns": [
+              "contoso_name",
+              "createdon"
+            ],
+            "layout": {
+              "width": 100
+            },
+            "id": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        [
+          "previewPush",
+          "view",
+          "11111111-1111-4111-8111-111111111111"
+        ],
+        [
+          "client GET",
+          "https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryid&$filter=savedqueryid%20eq%2011111111-1111-4111-8111-111111111111",
+          "<none>"
+        ],
+        [
+          "client GET",
+          "https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries(11111111-1111-4111-8111-111111111111)?$select=name",
+          "<none>"
+        ],
+        [
+          "dispose"
+        ]
+      ]
+    },
+    "the workspace could not be laid out": {
+      "answer": "the read of that ID failed (storage full)",
+      "log": [
+        [
+          "createMakerSdk",
+          {
+            "keys": [
+              "createRecovery",
+              "httpClient",
+              "instanceUrl",
+              "workspaceStorage"
+            ],
+            "storage": "object",
+            "instanceUrl": "https://contoso.crm.dynamics.com",
+            "createRecovery": "adoptExact",
+            "client": [
+              "delete",
+              "get",
+              "patch",
+              "post"
+            ]
+          }
+        ],
+        [
+          "initWorkspace"
+        ],
+        [
+          "dispose"
+        ]
+      ]
+    },
+    "the SDK could not be made": {
+      "answer": "the read of that ID failed (bad options)",
+      "log": [
+        [
+          "createMakerSdk",
+          {
+            "keys": [
+              "createRecovery",
+              "httpClient",
+              "instanceUrl",
+              "workspaceStorage"
+            ],
+            "storage": "object",
+            "instanceUrl": "https://contoso.crm.dynamics.com",
+            "createRecovery": "adoptExact",
+            "client": [
+              "delete",
+              "get",
+              "patch",
+              "post"
+            ]
+          }
+        ]
+      ]
+    },
+    "dispose throws": {
+      "answer": "<null>",
+      "log": [
+        [
+          "createMakerSdk",
+          {
+            "keys": [
+              "createRecovery",
+              "httpClient",
+              "instanceUrl",
+              "workspaceStorage"
+            ],
+            "storage": "object",
+            "instanceUrl": "https://contoso.crm.dynamics.com",
+            "createRecovery": "adoptExact",
+            "client": [
+              "delete",
+              "get",
+              "patch",
+              "post"
+            ]
+          }
+        ],
+        [
+          "initWorkspace"
+        ],
+        [
+          "createArtifact",
+          "view",
+          {
+            "entityLogicalName": "Contoso_Project",
+            "name": " Open Projects ",
+            "columns": [
+              "contoso_name",
+              "createdon"
+            ],
+            "layout": {
+              "width": 100
+            },
+            "id": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        [
+          "previewPush",
+          "view",
+          "11111111-1111-4111-8111-111111111111"
+        ],
+        [
+          "client GET",
+          "https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=savedqueryid&$filter=savedqueryid%20eq%2011111111-1111-4111-8111-111111111111",
+          "<none>"
+        ],
+        [
+          "client GET",
+          "https://contoso.crm.dynamics.com/api/data/v9.2/savedqueries(11111111-1111-4111-8111-111111111111)?$select=name",
+          "<none>"
+        ],
+        [
+          "dispose"
+        ]
+      ]
+    }
+  },
+  "assertClear": {
+    "no workspace": "clear",
+    "an empty workspace": "clear",
+    "a proved record": "clear",
+    "two creates still owed": "the workspace holds a view create still owed at 11111111-1111-4111-8111-111111111111, 22222222-2222-4222-8222-222222222222; run the build again to finish that view at that ID, then clear the workspace",
+    "a record it cannot read": "the workspace holds a view create record this build cannot read (ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json: Unexpected token 'o', \"not json\" is not valid JSON); it is kept, as removing it may make the next build create a second view",
+    "a lock beside a record": "a build may be writing a view create record (ordinary-view-create.6a2a227874ec3388689cc54189d59d092f88a4acbaed14c0ea66d8d857db26cf.json.lock); once no build is using this workspace, clear it again"
+  }
+}

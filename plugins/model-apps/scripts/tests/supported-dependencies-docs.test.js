@@ -12,7 +12,7 @@ const {
   FEATURE_DEV_KEYS,
   buildDependencyMap,
   buildDevDependencyMap,
-} = require('../lib/supported-dependencies.js');
+} = require('../../engine/features/pages/supported-dependencies.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 

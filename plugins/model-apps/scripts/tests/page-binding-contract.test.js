@@ -1,5 +1,5 @@
 'use strict';
-// What an App Spec states of a generative page's connector and Custom API bindings, and what a rebuild does with it (lib/page-bindings.js).
+// What an App Spec states of a generative page's connector and Custom API bindings, and what a rebuild does with it (host/page-bindings.js).
 //
 // A binding a page holds can carry more than the runtime reads: a connection id of the environment it was made in, a credential someone put in a connectors.json (genpage-upload.js takes any JSON array),
 // a property a later runtime adds — as a value, as a key, inside a URL. The spec is committed, reviewed and shared, so it states a list only WHOLE: every key one of the properties references/connectors.md and
@@ -19,7 +19,7 @@ const {
   statableBindings,
   bindingProblemText,
   mergeBindings,
-} = require('../lib/page-bindings.js');
+} = require('../host/page-bindings.js');
 const { PARAMETER_KIND_BY_TYPE } = require('../list-custom-apis.js');
 
 const WEATHER = { logicalName: 'contoso_msnweather', connectorId: '/providers/Microsoft.PowerApps/apis/shared_msnweather', dataset: '', operations: ['CurrentWeather'] };
@@ -73,7 +73,7 @@ test('declared Custom API kinds: the vocabulary contains exactly ten declared pr
 });
 
 test('declared Custom API kinds: discovery and validation use one immutable pure contract without a CLI dependency', () => {
-  const shared = require('../lib/custom-api-kinds.js');
+  const shared = require('../../engine/contract/custom-api-kinds.js');
   assert.strictEqual(PARAMETER_KINDS, shared.PARAMETER_KINDS);
   assert.strictEqual(PARAMETER_KIND_BY_TYPE, shared.PARAMETER_KIND_BY_TYPE);
   assert.ok(Object.isFrozen(shared.PARAMETER_KINDS) && Object.isFrozen(shared.PARAMETER_KIND_BY_TYPE));
@@ -83,9 +83,9 @@ test('declared Custom API kinds: discovery and validation use one immutable pure
     visited.add(module.id);
     for (const child of module.children) visit(child);
   }
-  visit(require.cache[require.resolve('../lib/page-bindings.js')]);
+  visit(require.cache[require.resolve('../host/page-bindings.js')]);
   assert.ok(!visited.has(require.resolve('../list-custom-apis.js')), 'production statability never loads the CLI entry point');
-  assert.deepStrictEqual(require.cache[require.resolve('../lib/custom-api-kinds.js')].children, []);
+  assert.deepStrictEqual(require.cache[require.resolve('../../engine/contract/custom-api-kinds.js')].children, []);
 });
 
 test('declared Custom API kinds: both App Spec references agree with the runtime vocabulary', () => {

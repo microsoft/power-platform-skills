@@ -1,5 +1,5 @@
 'use strict';
-// lib/dataverse-operations.js: the reviewed catalogue of built-in Dataverse operations a generative page may bind — exactly WhoAmI and
+// engine/contract/dataverse-operations.js: the reviewed catalogue of built-in Dataverse operations a generative page may bind — exactly WhoAmI and
 // RetrieveVersion — and the one projection of a descriptor onto the four-key `actionBindings` wire entry.
 //
 // What these pin: a name is recognized only by an exact match (no case, prefix, namespace or display-name folding, and no inherited name such as
@@ -8,8 +8,8 @@
 // descriptor is refused, never repaired; and a refusal names a fixed code and a fixed sentence, never the text it was given.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const ops = require('../lib/dataverse-operations.js');
-const { statableBindings } = require('../lib/page-bindings.js');
+const ops = require('../../engine/contract/dataverse-operations.js');
+const { statableBindings } = require('../host/page-bindings.js');
 
 const WHO_AM_I = {
   name: 'WhoAmI',

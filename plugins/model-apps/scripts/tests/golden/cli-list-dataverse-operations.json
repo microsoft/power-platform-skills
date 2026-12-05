@@ -1,0 +1,114 @@
+{
+  "contract/flag-off": {
+    "argv": [],
+    "exit": 3,
+    "stdout": "",
+    "stderr": "Dataverse built-in operation authoring is disabled (feature flag \"dataverse-operations\" is OFF). Set GENPAGE_ENABLE_DATAVERSE_OPERATIONS=1 to offer WhoAmI and RetrieveVersion. Existing bindings are preserved; runtime governance and user privileges still apply.\n",
+    "files": {}
+  },
+  "contract/flag-off-help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 3,
+    "stdout": "",
+    "stderr": "Dataverse built-in operation authoring is disabled (feature flag \"dataverse-operations\" is OFF). Set GENPAGE_ENABLE_DATAVERSE_OPERATIONS=1 to offer WhoAmI and RetrieveVersion. Existing bindings are preserved; runtime governance and user privileges still apply.\n",
+    "files": {}
+  },
+  "contract/flag-on": {
+    "argv": [],
+    "exit": 0,
+    "stdout": "{\"ok\":true,\"catalogueVersion\":1,\"verification\":{\"mode\":\"catalogue-only\",\"environment\":\"not-checked\",\"runtime\":\"not-checked\",\"privileges\":\"not-checked\"},\"operations\":[{\"name\":\"WhoAmI\",\"displayName\":\"Current Dataverse identity\",\"isFunction\":true,\"bindingType\":\"Global\",\"parameters\":[],\"parameterKinds\":{},\"response\":{\"typeName\":\"Microsoft.Dynamics.CRM.WhoAmIResponse\",\"properties\":{\"BusinessUnitId\":\"Edm.Guid\",\"UserId\":\"Edm.Guid\",\"OrganizationId\":\"Edm.Guid\"}},\"outputPrivacy\":\"identity\",\"invocation\":\"user-triggered\",\"requiresExplicitSelection\":true},{\"name\":\"RetrieveVersion\",\"displayName\":\"Dataverse server version\",\"isFunction\":true,\"bindingType\":\"Global\",\"parameters\":[],\"parameterKinds\":{},\"response\":{\"typeName\":\"Microsoft.Dynamics.CRM.RetrieveVersionResponse\",\"properties\":{\"Version\":\"Edm.String\"}},\"outputPrivacy\":\"service-version\",\"invocation\":\"user-triggered\",\"requiresExplicitSelection\":true}]}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/flag-on-help": {
+    "argv": [
+      "--help"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node scripts/list-dataverse-operations.js\n",
+    "files": {}
+  },
+  "contract/flag-on-unknown-flag": {
+    "argv": [
+      "--bogus",
+      "x"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Usage: node scripts/list-dataverse-operations.js\n",
+    "files": {}
+  },
+  "contract/flag-zero": {
+    "argv": [],
+    "exit": 3,
+    "stdout": "",
+    "stderr": "Dataverse built-in operation authoring is disabled (feature flag \"dataverse-operations\" is OFF). Set GENPAGE_ENABLE_DATAVERSE_OPERATIONS=1 to offer WhoAmI and RetrieveVersion. Existing bindings are preserved; runtime governance and user privileges still apply.\n",
+    "files": {}
+  },
+  "fake/action": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "The built-in operation catalogue could not be read. No built-in operations were offered.\n",
+    "files": {}
+  },
+  "fake/empty": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "The built-in operation catalogue could not be read. No built-in operations were offered.\n",
+    "files": {}
+  },
+  "fake/missing": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "The built-in operation catalogue could not be read. No built-in operations were offered.\n",
+    "files": {}
+  },
+  "fake/not-an-object": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "The built-in operation catalogue could not be read. No built-in operations were offered.\n",
+    "files": {}
+  },
+  "fake/renamed": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "The built-in operation catalogue could not be read. No built-in operations were offered.\n",
+    "files": {}
+  },
+  "fake/reordered": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "The built-in operation catalogue could not be read. No built-in operations were offered.\n",
+    "files": {}
+  },
+  "fake/throws": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "The built-in operation catalogue could not be read. No built-in operations were offered.\n",
+    "files": {}
+  },
+  "fake/unloadable": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "The built-in operation catalogue could not be read. No built-in operations were offered.\n",
+    "files": {}
+  },
+  "fake/widened": {
+    "argv": [],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "The built-in operation catalogue could not be read. No built-in operations were offered.\n",
+    "files": {}
+  }
+}

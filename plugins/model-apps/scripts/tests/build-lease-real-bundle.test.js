@@ -1,5 +1,5 @@
 'use strict';
-// The build lease (lib/app-operation-lease.js) over the REAL vendored SDK, the plugin's own HTTP client and the stateful fake Dataverse of
+// The build lease (host/app-operation-lease.js) over the REAL vendored SDK, the plugin's own HTTP client and the stateful fake Dataverse of
 // helpers/fake-lifecycle-org.js, through the harness the lifecycle tests share (helpers/lifecycle-harness.js): two builds of one app started
 // in one workspace, the second while the first is inside a window where two builds would each create what only one may.
 //
@@ -20,8 +20,8 @@ const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, ICON_SVG } = require('./helpers/lifecycle-harness.js');
-const { appUniqueName } = require('../lib/sdk-build.js');
-const { sha256 } = require('../lib/hash.js');
+const { appUniqueName } = require('../host/sdk-build.js');
+const { sha256 } = require('../../engine/support/hash.js');
 
 // One table and an app over it, with a generated icon (the spec names none). `authored` adds a web resource the spec authors; `pagesOnly` makes
 // the navigation one generative page, so the app is created at the end of the pages phase (the page's source is the file the harness writes into
@@ -176,6 +176,10 @@ test('a teardown deletes the one generated icon its lookup answers ($top=1) — 
 // for the first build and an unchanged rebuild of the same spec. The lease is a file in the workspace: a build that meets no other sends exactly
 // this, and a request the lease added would show here. Since then the build's own verify reads each web resource the spec declares, with
 // its content (one GET /webresourceset in each run: the spec declares one).
+// On the v2 SDK the writes are unchanged, and each table's EntitySetName is read as often as before (GET /EntityDefinitions(): the compat
+// entry remembers a set name for the SDK, as the v1 SDK did); the other reads differ: the app
+// publish no longer brackets itself with re-reads of the app, its sitemap and its layer (rebuild -1 /appmodules(), -3 and -1
+// RetrieveUnpublishedMultiple, -2 /appmodulecomponents, -1 /sitemaps()).
 const ALONE = {
   build: {
     'GET /appmodulecomponents': 5,
@@ -214,18 +218,18 @@ const ALONE = {
     // The rebuild's app update re-adds the app's components unpublished; before that action the bundled SDK reads the app row's token
     // (+1 GET /appmodules()) and, as it matches the one it holds, the app's current layer (+1 RetrieveUnpublishedMultiple) and that
     // layer's components (+1 GET /appmodulecomponents). Every component is there, so the action is sent as before: no write changes.
-    'GET /appmodulecomponents': 20,
+    'GET /appmodulecomponents': 18,
     'GET /appmodules': 6,
-    'GET /appmodules()': 7,
-    'GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()': 23,
+    'GET /appmodules()': 6,
+    'GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()': 20,
     'GET /EntityDefinitions': 1,
     'GET /EntityDefinitions()': 10,
     'GET /EntityDefinitions()/Attributes': 2,
     'GET /savedqueries': 1,
     'GET /savedqueryvisualizations': 1,
     'GET /sitemaps': 3,
-    'GET /sitemaps()': 6,
-    'GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()': 6,
+    'GET /sitemaps()': 5,
+    'GET /sitemaps/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()': 5,
     'GET /solutioncomponents': 1,
     'GET /solutions': 3,
     'GET /systemforms': 1,

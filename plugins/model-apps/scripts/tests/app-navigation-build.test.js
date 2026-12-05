@@ -1,5 +1,5 @@
 'use strict';
-// The navigation check in the build, the dry run and the writes (lib/app-navigation.js, sdk-build.js).
+// The navigation check in the build, the dry run and the writes (engine/contract/app-navigation.js, sdk-build.js).
 //
 // A new app is created with its navigation MINUS the pages, and Dataverse refuses to CREATE a sitemap with no non-empty
 // area holding a non-empty group (HTTP 400). It accepts the same navigation when the sitemap of an app that already
@@ -27,10 +27,10 @@ const fs = require('node:fs');
 
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace, existingAppSitemapIsWritten, pagesFirstRule, planFor, PHASES, BuildHalt } = require('../lib/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace, existingAppSitemapIsWritten, pagesFirstRule, planFor, PHASES, BuildHalt } = require('../host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
-const { STAGES } = require('../lib/stages.js');
-const { buildModelApp: buildModelAppInPlace, isTransientHalt, discoverOpDiffState } = require('../build-model-app.js');
+const { STAGES } = require('../../engine/support/stages.js');
+const { buildModelApp: buildModelAppInPlace, isTransientHalt, discoverOpDiffState } = require('./helpers/build-host-for-test.js');
 const buildModelApp = inOwnFolder(buildModelAppInPlace);
 const { SHAPES, specFor } = require('./helpers/navigation-shapes.js');
 const { writesIn, environment, pagesEnvironment, pageBackend, appFolder } = require('./helpers/navigation-fakes.js');
@@ -282,6 +282,10 @@ test('buildModelApp prints the plan line with its reason, and the summary counts
     assert.ok(logs.some((l) => /\? unknown app module "Support Desk" \+ sitemap — the build would stop before writing anything: the navigation has no entry \(appShell\.areas is empty\)/.test(l)), logs.join('\n'));
     assert.ok(logs.some((l) => /▢ dry run — .*\b1 would stop the build\b.*\(\d+ steps\)\. Fix the steps marked \? above, then re-run with --apply to execute\./.test(l)), logs.join('\n'));
     assert.ok(!logs.some((l) => /Re-run with --apply to execute/.test(l)), 'a dry run that would stop the build does not say to run it');
+    // Unattended, an app that exists is refused by the collision gate as well: a step that would stop the build does not hide that.
+    const unattended = [];
+    await buildModelApp(specFor(undeclared[0]), { apply: false, env: 'https://contoso.example', appDir, livePlan: true, nonInteractive: true }, { sdk: environment({ app: 'present' }).sdk, log: (m) => unattended.push(m) });
+    assert.ok(unattended.some((l) => /\b1 would stop the build\b.*Fix the steps marked \? above, then re-run with --apply to execute\. An unattended apply \(--non-interactive\) will refuse: app '\w+' already exists/.test(l)), unattended.join('\n'));
 
     const fine = [];
     await buildModelApp(specFor(shapeNamed('a table entry')), { apply: false, env: 'https://contoso.example', appDir, livePlan: true }, { sdk: environment({ app: 'absent' }).sdk, log: (m) => fine.push(m) });
@@ -830,10 +834,10 @@ test('an existing app with an appShell that has no areas is refused by the navig
   } finally { fs.rmSync(appDir, { recursive: true, force: true }); }
 });
 
-// app.theme (Preview) on the two app-step shapes only this harness builds. lib/app-theme.js applyDeclaredAppTheme is
+// app.theme (Preview) on the two app-step shapes only this harness builds. engine/features/app/app-theme.js applyDeclaredAppTheme is
 // replaced by a recorder that queues the app's publication as the real one does, and verifyAppTheme (the build's read-back
 // after the paying publication) by one that records the call and answers live; app-theme-wiring.test.js has the rest.
-const appTheme = require('../lib/app-theme.js');
+const appTheme = require('../../engine/features/app/app-theme.js');
 function recordTheme(t, calls) {
   t.mock.method(appTheme, 'applyDeclaredAppTheme', async (spec, ctx) => {
     calls.push(['theme', ctx.appId]);

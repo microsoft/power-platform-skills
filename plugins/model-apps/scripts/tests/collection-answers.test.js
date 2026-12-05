@@ -1,15 +1,15 @@
 'use strict';
-// lib/collection-answers.js — the answer to a read of a collection, held to being one, at the HTTP client the SDK is given. The scripts' use of it, over the real client and the
+// engine/transport/collection-answers.js — the answer to a read of a collection, held to being one, at the HTTP client the SDK is given. The scripts' use of it, over the real client and the
 // real bundle, is in unreadable-collection-answers.test.js (list-tables.js) and unreadable-table-list-callers.test.js (the build, the teardown, the verifier); this holds the helper itself,
-// its table-list policy (`guardTableLists`), and how lib/maker-sdk.js hands it to every SDK a script makes.
+// its table-list policy (`guardTableLists`), and how host/maker-sdk.js hands it to every SDK a script makes.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { requireCollectionAnswers, unreadableAnswer, isCollection, describeAnswer, guardTableLists, TABLES_UNREADABLE } = require('../lib/collection-answers.js');
-const bundle = require('../vendor/cds-maker-sdk.cjs');
-const { createMakerSdk, createNodeWorkspaceStorage, SdkError, ConnectionError } = require('../lib/maker-sdk.js');
+const { requireCollectionAnswers, unreadableAnswer, isCollection, describeAnswer, guardTableLists, TABLES_UNREADABLE } = require('../../engine/transport/collection-answers.js');
+const bundle = require('../host/sdk-bundle.js');
+const { createMakerSdk, createNodeWorkspaceStorage, SdkError, ConnectionError } = require('../host/maker-sdk.js');
 
 const TABLE_LIST = /\/EntityDefinitions\?/;
 const URL_LIST = 'https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions?$select=LogicalName';
@@ -209,7 +209,7 @@ test('guardTableLists makes the failure the caller asks for — the SDK factory\
   assert.strictEqual(guardTableLists(undefined), undefined);
 });
 
-// --- lib/maker-sdk.js: every SDK a script makes is given the guarded client ------------------------------------------------------------------
+// --- host/maker-sdk.js: every SDK a script makes is given the guarded client ------------------------------------------------------------------
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const withWorkspace = (t) => {
@@ -225,7 +225,7 @@ const recording = (response) => {
 };
 const TABLE = { LogicalName: 'new_widget', SchemaName: 'new_Widget', EntitySetName: 'new_widgets', IsCustomEntity: true, DisplayName: { UserLocalizedLabel: { Label: 'Widget' } } };
 
-test('REAL BUNDLE: an SDK made through lib/maker-sdk.js fails findTables() on an answer that is no list — as an SdkError with its own code, not the SDK\u2019s ConnectionError — and the bundle\u2019s own factory refuses it too, without that code', async (t) => {
+test('REAL BUNDLE: an SDK made through host/maker-sdk.js fails findTables() on an answer that is no list — as an SdkError with its own code, not the SDK\u2019s ConnectionError — and the bundle\u2019s own factory refuses it too, without that code', async (t) => {
   const noValue = [answerOf(200, '{}'), answerOf(200, null), answerHtml, answerOf(200, 'Service Unavailable')];
   for (const response of [...noValue, answerOf(200, { value: 'x' })]) {
     const sdk = createMakerSdk({ workspaceStorage: withWorkspace(t), instanceUrl: ORIGIN, httpClient: recording(response) });
@@ -265,8 +265,8 @@ test('REAL BUNDLE: a list — an empty one too — is read as before, with the s
   }
 });
 
-test('lib/maker-sdk.js hands the SDK a guarded client — once — and options with no HTTP client, or one with no `get`, are what they were', () => {
-  const { withVendoredCompiler } = require('../lib/maker-sdk.js');
+test('host/maker-sdk.js hands the SDK a guarded client — once — and options with no HTTP client, or one with no `get`, are what they were', () => {
+  const { withVendoredCompiler } = require('../host/maker-sdk.js');
   const seen = [];
   const create = withVendoredCompiler((options) => { seen.push(options); return options; });
   const client = fakeClient(answerHtml);

@@ -1,5 +1,5 @@
 'use strict';
-// Does a generated page establish its own scroll context? (AB#6793599) — lib/page-scroll.js, which check-griffel-styles.js runs on every page.
+// Does a generated page establish its own scroll context? (AB#6793599) — host/page-scroll.js, which check-griffel-styles.js runs on every page.
 //
 // The host shows a page in a container of fixed height and never scrolls it, so a page in which nothing both has a bounded height and
 // scrolls is cut off below the fold, silently. Measured on the host for each root shape: a root with `height: "100%"` and `overflowY: "auto"`
@@ -16,9 +16,9 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
 
-const { analyzePageScroll, pageScrollProblems, REMEDY_KEYS } = require('../lib/page-scroll.js');
-const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
-const { griffelStyleProblems } = require('../lib/griffel-styles.js');
+const { analyzePageScroll, pageScrollProblems, REMEDY_KEYS } = require('../host/page-scroll.js');
+const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
+const { griffelStyleProblems } = require('../../engine/features/pages/griffel-styles.js');
 
 const ts = loadVendoredTypeScript();
 const PLUGIN = path.join(__dirname, '..', '..');
@@ -549,4 +549,45 @@ test('page-scroll: every code sample in the plugin\'s instructions that is a who
     walk(path.join(PLUGIN, dir));
   }
   assert.deepEqual(seen.filter((s) => !s.endsWith(' pass')).sort(), [...EXCERPTS].sort());
+});
+
+// The engine half (engine/features/pages/page-scroll.js) takes the compiler from its host: handed neither a compiler nor the port that
+// loads one, it is refused at entry, by name, with nothing loaded — a fragment included; and handed the host's compiler it judges every
+// case above in a V8 realm with nothing of Node exactly as the library judges it on Node.
+test('page-scroll: the engine half refuses a host with no compiler, and judges alike in a bare V8 realm', () => {
+  const engine = require('../../engine/features/pages/page-scroll.js');
+  const loads = [];
+  for (const options of [undefined, {}, { ts: null }, { loadTypeScript: 'vendored' }]) {
+    for (const source of [CASES[0][1], 'const fragment = 1;\n']) {
+      assert.throws(() => engine.analyzePageScroll(source, options), (e) => e instanceof TypeError && e.code === 'PORT_MISSING'
+        && JSON.stringify(e.ports) === '["loadTypeScript"]' && e.message.startsWith('page-scroll analyzePageScroll:'));
+    }
+  }
+  const loaded = engine.analyzePageScroll(CASES[0][1], { loadTypeScript: () => { loads.push(1); return ts; } });
+  assert.deepStrictEqual(loads, [1]);
+  assert.deepStrictEqual(loaded, analyzePageScroll(CASES[0][1]));
+  const { createBareRealm, moduleTexts } = require('./helpers/bare-commonjs.js');
+  const MODULE = 'engine/features/pages/page-scroll.js';
+  const realm = createBareRealm({ texts: moduleTexts([MODULE]) });
+  const bare = realm.require(MODULE);
+  for (const [name, source] of CASES) {
+    assert.equal(JSON.stringify(bare.analyzePageScroll(source, { ts })), JSON.stringify(analyzePageScroll(source, { ts })), name);
+  }
+  assert.deepStrictEqual([...realm.refused], []);
+  assert.deepStrictEqual(realm.injected, []);
+});
+
+// A compiler handed in is held to its shape at entry, as a missing one is: an object that is not a TypeScript namespace is refused by name
+// before the page is read — a fragment included, which never reaches the parser — and so are options that are not an object at all. Each
+// entry point refuses under its own name.
+test('page-scroll: a malformed compiler or no options at all is refused at entry, by the name of the entry point called', () => {
+  const engine = require('../../engine/features/pages/page-scroll.js');
+  for (const [where, call] of [['analyzePageScroll', engine.analyzePageScroll], ['pageScrollProblems', engine.pageScrollProblems]]) {
+    for (const source of [CASES[0][1], 'const fragment = 1;\n']) {
+      for (const [options, missing] of [[null, ['loadTypeScript']], [{ ts: {} }, ['ts.createSourceFile', 'ts.forEachChild']], [{ ts: 'typescript' }, ['ts.createSourceFile', 'ts.forEachChild']], [{}, ['loadTypeScript']]]) {
+        assert.throws(() => call(source, options), (e) => e instanceof TypeError && e.code === 'PORT_MISSING'
+          && JSON.stringify(e.ports) === JSON.stringify(missing) && e.message.startsWith(`page-scroll ${where}:`), `${where} ${JSON.stringify(options)}`);
+      }
+    }
+  }
 });

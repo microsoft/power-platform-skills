@@ -8,17 +8,19 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 
 const scriptPath = path.join(__dirname, '..', 'list-custom-apis.js');
 const scriptSrc = fs.readFileSync(scriptPath, 'utf8');
+// The query is built by the engine's read module the script runs (customApi.list).
+const querySrc = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'read', 'custom-apis.js'), 'utf8');
 
 // --- Source-shape guards (cheap contract checks) ---------------------------
 
 test('queries customapi with request parameters expanded inline (no OR-of-ids param query)', () => {
-  assert.match(scriptSrc, /customapis\?\$select=customapiid,uniquename,name,displayname,isfunction,bindingtype,boundentitylogicalname/);
+  assert.match(querySrc, /customapis\?\$select=customapiid,uniquename,name,displayname,isfunction,bindingtype,boundentitylogicalname/);
   // Parameters are pulled inline via $expand of the CustomAPIRequestParameters navigation property...
-  assert.match(scriptSrc, /CustomAPIRequestParameters\(\$select=uniquename,type,isoptional,logicalentityname\)/);
-  assert.match(scriptSrc, /CustomAPIResponseProperties\(\$select=type\)/);
+  assert.match(querySrc, /CustomAPIRequestParameters\(\$select=uniquename,type,isoptional,logicalentityname\)/);
+  assert.match(querySrc, /CustomAPIResponseProperties\(\$select=type\)/);
   // ...NOT via a second query that ORs every matched API id into one $filter. That pattern overran the
   // server's URL-length limit (HTTP 414) in real environments with hundreds of Global Custom APIs.
-  assert.doesNotMatch(scriptSrc, /_customapiid_value eq/);
+  assert.doesNotMatch(querySrc, /_customapiid_value eq/);
 });
 
 // Custom API support has no feature flag any more: the script reads no gate, so nothing it does depends on GENPAGE_ENABLE_CUSTOM_API.
@@ -86,7 +88,7 @@ test('buildCustomApiFilter includes Global plus the page tables, escaping quotes
   assert.match(escaped, /boundentitylogicalname eq 'o''brien'/);
 });
 
-// The kind and lookup maps are null-prototype objects (a defence, lib/own-keys.js — Dataverse requires a parameter's name to begin with a
+// The kind and lookup maps are null-prototype objects (a defence, engine/support/own-keys.js — Dataverse requires a parameter's name to begin with a
 // letter, so none is called `__proto__`), so the assertions below compare their entries: `{ ...map }`.
 test('parameterKindsFromRows maps one API\'s expanded params and drops unknown types', () => {
   // Rows arrive inline via $expand — each element has uniquename + type, but no parent id.

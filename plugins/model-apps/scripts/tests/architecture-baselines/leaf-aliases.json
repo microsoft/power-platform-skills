@@ -1,0 +1,12 @@
+{
+  "description": "Leaf aliases left at the old scripts/lib path of a module that moved into the engine, and the named wrappers; 1 = present. uses: '<old path> <- <importer> :: <member>' for every first-party importer that is not a test (this plugin, PCF, and their evaluation code); '*' means the importer uses the whole object. Every list may only shrink; an alias or wrapper with no use left is deleted unless keep names it with the reason.",
+  "lower": "node scripts/tests/helpers/architecture.js --lower",
+  "wrappers": {},
+  "keep": {},
+  "groups": {
+    "aliases": {},
+    "wrappers": {},
+    "impure": {},
+    "uses": {}
+  }
+}

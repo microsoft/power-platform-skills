@@ -1,5 +1,5 @@
 'use strict';
-// A stand-in for the page backend (lib/genpage-sdk.js `makeGenpageSdk`) for tests of its CALLERS — download, verify, the build's pages
+// A stand-in for the page backend (host/genpage-sdk.js `makeGenpageSdk`) for tests of its CALLERS — download, verify, the build's pages
 // phase, the standalone upload. It answers what the real backend answers, from pages held in memory, so a caller test says what it
 // protects (a name read from the environment, a page created under a minted id, a read that fails) and not how a page is stored.
 // The backend itself is tested in genpage-sdk*.test.js, against a stand-in SDK and against the real bundle.
@@ -31,10 +31,10 @@
 //   solutionAdd     (pageId, target) => void | throw: what `addToSolution` does; default nothing. Every page it adds is in `backend.inSolution` ({ pageId, solution, componentType })
 //   left            the folders `dispose` answers it could not remove, as the real backend's `{ left }` (default none)
 //   appUniqueNames  { [appId]: name | null }: what `appUniqueName` answers (default 'contoso_app'; null: the app is not there). The read names the pages lease an
-//                   edit outside a build takes (lib/standalone-page-lease.js); it is no page operation, so it is kept out of `calls` and listed in `appNameReads`
+//                   edit outside a build takes (host/standalone-page-lease.js); it is no page operation, so it is kept out of `calls` and listed in `appNameReads`
 //   `describe` answers from `pages`: a page with `raw: true` is not editable and its tables are not known (`null`)
 const DEFAULT_SOURCE = 'export default function Page() { return null; }\n';
-const { sha256 } = require('../../lib/hash.js');
+const { sha256 } = require('../../../engine/support/hash.js');
 
 function fakeGenpage(options = {}) {
   const calls = [];

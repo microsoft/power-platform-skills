@@ -1,9 +1,9 @@
 'use strict';
-// Unit tests for lib/sitemap-merge.js (AB#6726727). The end-to-end behaviour through the real SDK is in
+// Unit tests for engine/features/app/sitemap-merge.js (AB#6726727). The end-to-end behaviour through the real SDK is in
 // sitemap-adopt-real-bundle.test.js; these pin the correspondence rules one at a time.
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { adoptLiveSitemap, chromeByTargetKey, describeSitemapNotes, subAreaTargetKey, specSubAreaTargetKey, keepsLiveValue, isDashboardLauncherUrl, DASHBOARD_LAUNCHER_URL } = require('../lib/sitemap-merge.js');
+const { adoptLiveSitemap, chromeByTargetKey, describeSitemapNotes, subAreaTargetKey, specSubAreaTargetKey, keepsLiveValue, isDashboardLauncherUrl, DASHBOARD_LAUNCHER_URL } = require('../../engine/features/app/sitemap-merge.js');
 
 const bag = (id, extra = []) => ({ a: [['Id', id], ...extra], c: [] });
 const entitySub = (id, entity, title, b) => ({ id, type: 'Entity', entity, title, ...(b ? { bag: b } : {}) });

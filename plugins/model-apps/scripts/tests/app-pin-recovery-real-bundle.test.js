@@ -11,9 +11,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
-const { applyAppMainForms } = require('../lib/app-components.js');
-const { pinWarningOf, pinIntentOf, reconcileUnconfirmedPin } = require('../lib/app-pin-recovery.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+const { applyAppMainForms } = require('../../engine/managed/app-components.js');
+const { pinWarningOf, pinIntentOf, reconcileUnconfirmedPin } = require('../../engine/features/app/app-pin-recovery.js');
 const { APP, FORM_A, FORM_B, META } = require('./helpers/app-membership-sdk.js');
 const { appPinServer, navigation, VIEW, CHART } = require('./helpers/app-pin-server.js');
 

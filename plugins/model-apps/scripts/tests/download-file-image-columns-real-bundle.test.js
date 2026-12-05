@@ -16,8 +16,8 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, appUniqueName } = require('./helpers/lifecycle-harness.js');
 const { entityFromMetadata, readEntityWithDescriptions } = require('../download-model-app.js');
-const { DEFAULT_MAX_SIZE_KB } = require('../lib/entity-provision.js');
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { DEFAULT_MAX_SIZE_KB } = require('../../engine/contract/column-types.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 
 // ====================================================================================================================================
 // THE PROJECTION, against a scripted SDK. `attributes` is the SDK's own projection of the table (fetchEntityMetadata), `rows` what the

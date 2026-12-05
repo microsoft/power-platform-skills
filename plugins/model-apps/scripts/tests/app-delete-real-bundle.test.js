@@ -22,8 +22,8 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { appSitemapLinkRows } = require('./helpers/app-sitemap-link-rows.js');
 
 const APP_ID = '11111111-1111-1111-1111-111111111111';
@@ -294,7 +294,7 @@ test('REAL BUNDLE: a sitemap by-id read with no ETag refuses to delete (fails CL
 });
 
 test('REAL BUNDLE: an HttpClient without postRaw REFUSES the delete rather than doing it non-atomically', async () => {
-  // This is why lib/sdk-http-client.js must implement postRaw: the SDK does NOT silently degrade
+  // This is why host/sdk-http-client.js must implement postRaw: the SDK does NOT silently degrade
   // to two sequential deletes. A plugin transport missing postRaw breaks teardown outright.
   const { sdk, calls } = await freshSdk({ omitPostRaw: true });
   await assert.rejects(() => sdk.deleteAppCascade(APP_ID, APP_UNIQUE_ID), /APP_DELETE_NOT_ATOMIC|atomic/);
@@ -364,10 +364,12 @@ test('REAL BUNDLE + REAL TRANSPORT: the plugin HttpClient satisfies the SDK atom
 });
 
 // Measured live: a teardown's app delete — this change set — lost a SQL deadlock, and the whole teardown
-// stopped with nothing removed. A change set is atomic, so that answer proves nothing committed, and the
-// transport re-sends the same batch (sdk-http-client.js, isBatchDeadlockVictim). The first answer below is
-// the captured one: HTTP 500 for the batch, and only the failing operation answered inside it.
-test('REAL BUNDLE + REAL TRANSPORT: an app delete whose change set lost a SQL deadlock is re-sent and succeeds', async () => {
+// stopped with nothing removed. The answer below is the captured one: HTTP 500 for the batch, and only the
+// failing operation answered inside it. The SDK that answers typed push outcomes sends each of its writes
+// ONCE, and the transport honours that (engine/transport/answer-evidence.js writesOnce): only a service
+// protection 429 that asks for a wait is sent again. A deadlock victim's 500 is handed back as it came, so the
+// delete fails after one send and the maker re-runs the teardown, which was clean on a re-run when measured.
+test('REAL BUNDLE + REAL TRANSPORT: an app delete whose change set lost a SQL deadlock is sent once and reported as failed', async () => {
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'appdel-'));
   tempDirs.push(dir);
@@ -398,20 +400,23 @@ test('REAL BUNDLE + REAL TRANSPORT: an app delete whose change set lost a SQL de
   const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl: 'https://example.crm.dynamics.com', httpClient });
   await sdk.initWorkspace();
 
-  const r = await sdk.deleteAppCascade(APP_ID, APP_UNIQUE_ID);
-  assert.ok(r.success, `cascade reported failure: ${JSON.stringify(r.failures)}`);
-  assert.strictEqual(batches.length, 2, 'the deadlocked change set was sent once more');
-  assert.strictEqual(batches[1], batches[0], 'the same change set, byte for byte (the same conditional DELETEs)');
-  assert.deepStrictEqual(slept, [1000]);
+  let error = null;
+  try { await sdk.deleteAppCascade(APP_ID, APP_UNIQUE_ID); } catch (e) { error = e; }
+  assert.ok(error, 'the deadlock is reported, not swallowed');
+  assert.strictEqual(error.statusCode, 500);
+  assert.match(String(error.message), /Sql Number: 1205/);
+  assert.strictEqual(batches.length, 1, 'the deadlocked change set is not sent again');
+  assert.deepStrictEqual(slept, []);
 });
 
-// A 429 is the other answer that proves nothing ran: the server refused to START the request. Two shapes
-// are re-sent (sdk-http-client.js, isBatchThrottled): the whole batch refused before any operation was read
-// (service protection answers with a plain error), and a change set whose one answered operation is a 429
-// (the customization lock the platform holds right after a table delete).
-for (const [shape, refusal] of [
-  ['the whole request refused (service protection)', { statusCode: 429, headers: { 'retry-after': '3' }, body: JSON.stringify({ error: { code: '0x80072322', message: 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.' } }) }],
-  ['its change set refused (customization lock)', { statusCode: 429, headers: {}, body: [
+// Two 429 shapes. The whole batch refused by the service protection limits with a `Retry-After` is the one
+// documented answer to a request the service did not start, so it is sent again after that wait. A change set
+// whose one answered operation is the customization lock's 429 (the lock the platform holds right after a
+// table delete) proves no such thing — measured live, a lock 429 does not show the request did not run — so
+// the SDK's one write is not sent again (engine/transport/answer-evidence.js writesOnce) and the delete fails.
+for (const [shape, resent, refusal] of [
+  ['the whole request refused (service protection)', true, { statusCode: 429, headers: { 'retry-after': '3' }, body: JSON.stringify({ error: { code: '0x80072322', message: 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.' } }) }],
+  ['its change set refused (customization lock)', false, { statusCode: 429, headers: {}, body: [
     '--batchresponse_y', 'Content-Type: multipart/mixed; boundary=changesetresponse_y', '',
     '--changesetresponse_y', 'Content-Type: application/http', 'Content-Transfer-Encoding: binary', 'Content-ID: 1', '',
     'HTTP/1.1 429 Too Many Requests', 'Content-Type: application/json; odata.metadata=minimal', 'OData-Version: 4.0', '',
@@ -419,7 +424,7 @@ for (const [shape, refusal] of [
     '--changesetresponse_y--', '--batchresponse_y--', '',
   ].join('\r\n') }],
 ]) {
-  test(`REAL BUNDLE + REAL TRANSPORT: an app delete refused with 429 — ${shape} — is re-sent and succeeds`, async () => {
+  test(`REAL BUNDLE + REAL TRANSPORT: an app delete refused with 429 — ${shape} — ${resent ? 'is re-sent and succeeds' : 'is sent once and reported as failed'}`, async () => {
     const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'appdel-'));
     tempDirs.push(dir);
@@ -443,18 +448,30 @@ for (const [shape, refusal] of [
     const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl: 'https://example.crm.dynamics.com', httpClient });
     await sdk.initWorkspace();
 
+    if (!resent) {
+      let error = null;
+      try { await sdk.deleteAppCascade(APP_ID, APP_UNIQUE_ID); } catch (e) { error = e; }
+      assert.ok(error, 'the lock is reported, not swallowed');
+      assert.strictEqual(error.statusCode, 429);
+      assert.strictEqual(batches.length, 1, 'the refused change set is not sent again');
+      assert.deepStrictEqual(slept, []);
+      return;
+    }
     const r = await sdk.deleteAppCascade(APP_ID, APP_UNIQUE_ID);
     assert.ok(r.success, `cascade reported failure: ${JSON.stringify(r.failures)}`);
     assert.strictEqual(batches.length, 2, 'the refused change set was sent once more');
     assert.strictEqual(batches[1], batches[0], 'the same change set, byte for byte');
-    assert.deepStrictEqual(slept, [refusal.headers['retry-after'] ? 3000 : 1000], 'the throttle backoff, or longer when Retry-After asks');
+    assert.deepStrictEqual(slept, [3000], 'the wait Retry-After asks for');
   });
 }
 
 // Measured live, in two teardowns: the solution delete that ends a teardown was refused with
 // `[Uninstall] … another [EntityCustomization] running … Please try again later`, and both finished with the
-// solution left behind. The same answer, through the real SDK's deleteSolution and the plugin transport.
-test('REAL BUNDLE + REAL TRANSPORT: a solution delete refused with 429 is re-sent; one refused every time surfaces as the failure it is', async () => {
+// solution left behind. The same answer, through the real SDK's deleteSolution and the plugin transport. The SDK's
+// delete is one write it sends once (engine/transport/answer-evidence.js writesOnce): the lock's 429 asks no wait and
+// does not prove the delete did not run, so it is reported after one send; only the service protection limits' 429
+// with a `Retry-After` is waited out and sent again.
+test('REAL BUNDLE + REAL TRANSPORT: a solution delete refused by the customization lock is reported after one send; one throttled by service protection is re-sent', async () => {
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
   const SOLUTION_ID = '44444444-4444-4444-4444-444444444444';
   const refused = { statusCode: 429, headers: {}, body: JSON.stringify({ error: { code: '0x80071151', message: 'Cannot start the requested operation [Uninstall] because there is another [EntityCustomization] running at this moment. Use Solution History for more details. -- The solution installation or removal failed due to the installation or removal of another solution at the same time. Please try again later.' } }) };
@@ -474,13 +491,14 @@ test('REAL BUNDLE + REAL TRANSPORT: a solution delete refused with 429 is re-sen
     return { deletes, error };
   };
 
-  const recovered = await run((n) => (n <= 2 ? refused : { statusCode: 204, headers: {}, body: '' }));
+  const throttled = { statusCode: 429, headers: { 'retry-after': '1' }, body: JSON.stringify({ error: { code: '0x80072322', message: 'Number of requests exceeded the limit of 6000 over time window of 300 seconds.' } }) };
+  const recovered = await run((n) => (n <= 2 ? throttled : { statusCode: 204, headers: {}, body: '' }));
   assert.strictEqual(recovered.error, null, recovered.error && recovered.error.message);
   assert.strictEqual(recovered.deletes.length, 3, 'two refusals, then the delete that ran');
   assert.ok(recovered.deletes.every((u) => u.includes(`solutions(${SOLUTION_ID})`)));
 
-  const stuck = await run(() => refused);
-  assert.ok(stuck.error, 'a lock that never clears is still reported, not swallowed');
-  assert.match(String(stuck.error.message), /429|EntityCustomization/);
-  assert.strictEqual(stuck.deletes.length, 6, 'six attempts, like any other throttled request');
+  const locked = await run(() => refused);
+  assert.ok(locked.error, 'the lock is reported, not swallowed');
+  assert.match(String(locked.error.message), /429|EntityCustomization/);
+  assert.strictEqual(locked.deletes.length, 1, 'the lock refusal is not sent again');
 });

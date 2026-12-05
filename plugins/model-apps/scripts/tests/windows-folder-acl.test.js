@@ -1,5 +1,5 @@
 'use strict';
-// lib/windows-folder-acl.js: who can change a folder on Windows. Node reports no owner and no permissions there, so the folder's access list is read with the program Windows
+// host/windows-folder-acl.js: who can change a folder on Windows. Node reports no owner and no permissions there, so the folder's access list is read with the program Windows
 // has for it (icacls), as SDDL — which names its principals by SID, in every language — and the answer is one-sided: only a folder that nobody but this user, the system and the
 // administrators can add to, remove from or take over is private; everything that cannot be read or understood is not.
 const { test } = require('node:test');
@@ -8,7 +8,7 @@ const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { windowsFolderIsPrivate, makeWindowsFolderPrivate, parseDacl, foreignWriters, WRITE_RIGHTS } = require('../lib/windows-folder-acl.js');
+const { windowsFolderIsPrivate, makeWindowsFolderPrivate, parseDacl, foreignWriters, WRITE_RIGHTS } = require('../host/windows-folder-acl.js');
 const { systemTool, sddlNamesOf, ADMINISTRATORS_SID } = require('./helpers/windows-system-tools.js');
 
 const USER = 'S-1-5-21-1111111111-2222222222-3333333333-1001';
@@ -193,7 +193,7 @@ test('windowsFolderIsPrivate: not private when anyone else can change the folder
   assert.deepStrictEqual(fs.readdirSync(tmp), []);
 });
 
-// A folder made in a temp folder that lets others write takes their entries until its maker gives it its own list (makeWindowsFolderPrivate): a caller may ask again about that "no" (lib/temp-workspace.js).
+// A folder made in a temp folder that lets others write takes their entries until its maker gives it its own list (makeWindowsFolderPrivate): a caller may ask again about that "no" (host/temp-workspace.js).
 test('windowsFolderIsPrivate: a "no" about a list that is still only what the folder took from the one above — not protected, every entry inherited — says so (`inherited`); a "no" about a list anyone set does not', (t) => {
   const tmp = scratchTemp(t);
   const verdictFor = (sddl) => windowsFolderIsPrivate('C:\\Temp\\p', { run: fakeWindows({ sddl }).run, saveIn: tmp });

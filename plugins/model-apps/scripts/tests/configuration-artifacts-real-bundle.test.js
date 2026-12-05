@@ -1,6 +1,6 @@
 'use strict';
 
-// lib/configuration-artifacts.js against the REAL maker-SDK bundle (lib/maker-sdk.js) and a strict
+// host/configuration-artifacts.js against the REAL maker-SDK bundle (host/maker-sdk.js) and a strict
 // in-memory org (tests/helpers/fake-config-org.js) that answers every request the SDK sends and
 // records it. These tests pin the wire: what each plan decision actually sends, that an unchanged
 // spec sends nothing, and that refusals happen before the first write.
@@ -8,14 +8,14 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
 const { createStableCreatePort, readFromOrg } = require('./helpers/stable-create-port.js');
-const { configurationSendOnce, withConfigurationWrite, inConfigurationWrite } = require('../lib/configuration-transport.js');
-const { createConfigurationRuntime } = require('../lib/configuration-build.js');
-const { attachConfigurationCreateBridge } = require('../lib/configuration-create-writer.js');
-const C = require('../lib/configuration-artifacts.js');
+const { configurationSendOnce, withConfigurationWrite, withConfigurationWriteView, configurationWriteFacets, inConfigurationWrite } = require('../host/configuration-transport.js');
+const { createConfigurationRuntime } = require('../host/configuration-build.js');
+const { attachConfigurationCreateBridge } = require('../host/configuration-create-writer.js');
+const C = require('../host/configuration-artifacts.js');
 
 const SP = '/providers/Microsoft.PowerApps/apis/shared_sharepointonline';
 const SQL = '/providers/Microsoft.PowerApps/apis/shared_sql';
@@ -60,7 +60,7 @@ async function harness({ lose, unversioned, retrying = false, port = {}, ...orgO
   return { org, sdk, httpClient, creates, run };
 }
 
-// The build's create bridge (lib/configuration-create-writer.js), as build-model-app.js makeSdk attaches it, with a durable
+// The build's create bridge (host/configuration-create-writer.js), as build-model-app.js makeSdk attaches it, with a durable
 // workspace of its own for the receipts: what a configuration runtime with no accepted create port writes new rows through.
 function bridged(h) {
   attachConfigurationCreateBridge(h.sdk, { httpClient: h.httpClient, apiUrl: (p) => h.sdk.dataverse.apiUrl(p), sleep: async () => {} });
@@ -156,7 +156,7 @@ test('values: replacing or deleting a value, and rebinding or unbinding a refere
   assert.deepEqual(h.org.unexpected, []);
 });
 
-test('refusals happen before the first write: another connector, a changed Custom API contract, a label edit in a multilingual org', async () => {
+test('refusals happen before the first write: another connector, a changed Custom API contract; a label edit in a multilingual org is saved', async () => {
   const h = await harness({ languages: [1033, 1036] });
   const s = spec();
   delete s.duplicateDetectionRules;
@@ -176,9 +176,14 @@ test('refusals happen before the first write: another connector, a changed Custo
   const label = spec();
   delete label.duplicateDetectionRules;
   label.customApis[0].displayName = 'Calculate';
+  // The SDK used to refuse a label edit on an org with several languages (CUSTOM_API_LABELS_UNSUPPORTED). It now reads the
+  // labels in every language and writes the edit in the org's language with SetLocLabels, beside the row's PATCH.
   const labelled = await h.run(label);
-  assert.deepEqual(labelled.result.refused, [{ kind: 'customApi', key: 'contoso_Calc', id: ids.calc, code: 'CUSTOM_API_LABELS_UNSUPPORTED' }]);
-  assert.deepEqual(labelled.writes, []);
+  assert.deepEqual(labelled.result.refused, []);
+  assert.deepEqual(labelled.result.saved.map((x) => [x.kind, x.key, x.id, x.action, x.fields]), [['customApi', 'contoso_Calc', ids.calc, 'update', ['/displayName']]]);
+  assert.deepEqual(labelled.writes, [`PATCH /customapis(${ids.calc})`, 'POST /SetLocLabels']);
+  assert.equal(h.org.rows('customapis')[0].displayname, 'Calculate');
+  assert.deepEqual((await h.run(label)).writes, [], 'the saved label reads back as unchanged');
   assert.deepEqual(h.org.unexpected, []);
 });
 
@@ -265,7 +270,8 @@ test('a create whose answer was lost is the typed unknown with its cause and saf
   const s = referenceOnly();
   const first = await h.run(s);
   const id = h.creates.idOf('connectionReference', 'contoso_sp');
-  assert.deepEqual(first.result.unknown, [{ kind: 'connectionReference', key: 'contoso_sp', id, code: 'create-outcome-unknown', cause: 'CONNECTION_ERROR' }]);
+  // The SDK types a create whose answer was lost as a push of unknown outcome; that is the cause the item carries.
+  assert.deepEqual(first.result.unknown, [{ kind: 'connectionReference', key: 'contoso_sp', id, code: 'create-outcome-unknown', cause: 'PUSH_OUTCOME_UNKNOWN' }]);
   assert.deepEqual(first.result.unknown[0].handle, { formatVersion: 1, kind: 'connectionReference', key: 'contoso_sp', identity: { uniqueName: 'contoso_sp' }, ids: { id, childIds: {} } });
   assert.ok(!Object.keys(first.result.unknown[0]).includes('handle'), 'the handle never reaches a printed result');
   // Sent once: the configuration send-once rule keeps the client from re-sending a create whose answer was lost.
@@ -388,7 +394,7 @@ test('a child create whose answer was lost leaves the item unknown and stops the
   edited.customApis[0].requestParameters.push({ uniqueName: 'C', type: 'string' });
   edited.duplicateDetectionRules[0].description = 'later';
   const lost = await h.run(edited);
-  assert.deepEqual(lost.result.unknown.map((u) => [u.kind, u.key, u.code, u.cause]), [['customApi', 'contoso_Calc', 'CONFIGURATION_WRITE_UNKNOWN', 'CONNECTION_ERROR']]);
+  assert.deepEqual(lost.result.unknown.map((u) => [u.kind, u.key, u.code, u.cause]), [['customApi', 'contoso_Calc', 'CONFIGURATION_WRITE_UNKNOWN', 'PUSH_OUTCOME_UNKNOWN']]);
   assert.deepEqual(lost.result.refused.map((r) => [r.kind, r.code]), [['duplicateRule', 'CONFIGURATION_STOPPED_AFTER_UNKNOWN']]);
   assert.ok(!lost.writes.some((w) => w.includes('duplicaterule')));
   const params = () => h.org.rows('customapirequestparameters').filter((p) => p.uniquename === 'C');
@@ -687,15 +693,17 @@ test('a create committed behind a lost answer is never reported as nothing writt
   const sentOnce = await once.run(s);
   assert.equal(sentOnce.requests.filter((r) => r.method === 'POST').length, 1);
   assert.equal(sentOnce.result.unknown.length, 1);
-  // A client without the rule re-sends; the re-send is refused 412 because the first one committed, which the SDK
-  // answers as ARTIFACT_ALREADY_EXISTS (saved: false). That is a create that landed, so it stays unknown.
+  // A client without the rule (the generic retry loop) does not re-send it either: the SDK sends a create whose answer was
+  // lost once and types it as a push of unknown outcome, whatever the client would retry. The create landed, so it stays
+  // unknown — never refused, never saved.
   let sends = 0;
   const retrying = await harness({ retrying: true, lose: ({ method, path }) => method === 'POST' && path.startsWith('/connectionreferences') && ++sends === 1 });
   const resent = await retrying.run(s);
+  assert.equal(sends, 1, 'the create is sent once');
   assert.equal(retrying.org.rows('connectionreferences').length, 1);
   assert.deepEqual(resent.result.refused, []);
   assert.deepEqual(resent.result.saved, []);
-  assert.deepEqual(resent.result.unknown.map((u) => [u.code, u.cause]), [['create-outcome-unknown', 'ARTIFACT_ALREADY_EXISTS']]);
+  assert.deepEqual(resent.result.unknown.map((u) => [u.code, u.cause]), [['create-outcome-unknown', 'PUSH_OUTCOME_UNKNOWN']]);
   // A refusal of a first, only send is still a refusal: nothing was written.
   const refusing = await harness({ intercept: ({ method, path }) => (method === 'POST' && path.startsWith('/connectionreferences') ? { statusCode: 400, body: { error: { code: '0x80040203', message: 'bad' } } } : undefined) });
   const refused = await refusing.run(s);
@@ -846,13 +854,13 @@ test('build wiring: one step per phase; authority is the normalized token Set; a
 // A rule key is an identity kept byte for byte, so it may hold white space or quote characters, and the consent flag a halt prints carries it. Pasted into a
 // shell the skill's commands are written for (PowerShell, or a POSIX shell), the printed flag must reach the CLI as ONE argument the CLI's own parser accepts:
 // a plain token is written bare, as before; one that needs quoting is single-quoted; one no spelling carries unchanged through both shells (a quote
-// character) is a placeholder whose value the message gives as data (lib/cli-failure.js commandArg). The halt item keeps the raw token either way.
+// character) is a placeholder whose value the message gives as data (host/cli-failure.js commandArg). The halt item keeps the raw token either way.
 test('a consent halt for a rule key with spaces or quotes prints a flag that reaches the CLI as one argument, and that flag lets the next step apply', async () => {
   const fs = require('node:fs');
   const path = require('node:path');
   const { spawnSync } = require('node:child_process');
   const { authorizationKeys } = require('../build-model-app.js');
-  const { commandArg } = require('../lib/cli-failure.js');
+  const { commandArg } = require('../host/cli-failure.js');
   const dir = makeTempDir('config-authorize-shell-');
   const probe = path.join(dir, 'argv.js');
   fs.writeFileSync(probe, "require('node:fs').writeFileSync(process.env.AUTHORIZE_ARGV_OUT, JSON.stringify(process.argv.slice(2)));\n", 'utf8');
@@ -934,41 +942,37 @@ test('build wiring: an unknown outcome is never retried by a whole-build retry',
   assert.deepEqual(step.halt.items, [{ kind: 'connectionReference', key: 'contoso_sp', code: 'create-outcome-unknown' }]);
 });
 
-test('send-once scope: inside a configuration write every mutating request, a $batch included, is sent once; a read and everything outside keep their retry', async () => {
+test('send-once scope: a request a configuration-write view carries, a $batch included, is sent once if it mutates; a read and everything outside keep their retry; the ambient enter refuses', async () => {
   assert.equal(configurationSendOnce('POST', '/$batch'), false);
-  await withConfigurationWrite(async () => {
-    for (const method of ['POST', 'patch', 'PUT', 'DELETE']) assert.equal(configurationSendOnce(method, '/anything'), true, method);
-    assert.equal(configurationSendOnce('GET', '/customapis'), false);
-    await withConfigurationWrite(async () => assert.equal(inConfigurationWrite(), true));
-    assert.equal(inConfigurationWrite(), true, 'a nested scope does not close the outer one');
-  });
-  await assert.rejects(withConfigurationWrite(async () => { throw new Error('boom'); }), /boom/);
-  assert.equal(inConfigurationWrite(), false, 'the scope closes when the work throws');
-  // Two writes side by side do not share a scope.
-  let release;
-  const gate = new Promise((resolve) => { release = resolve; });
-  const beside = (async () => { await gate; return inConfigurationWrite(); })();
-  await withConfigurationWrite(async () => { release(); await Promise.resolve(); });
-  assert.equal(await beside, false);
+  const { facets, end } = configurationWriteFacets();
+  for (const method of ['POST', 'patch', 'PUT', 'DELETE']) assert.equal(configurationSendOnce(method, '/anything', facets), true, method);
+  assert.equal(configurationSendOnce('GET', '/customapis', facets), false);
+  end();
+  // No scope follows an awaited call: the ambient enter refuses before its work runs, and nothing is ever inside one.
+  let ran = false;
+  assert.throws(() => withConfigurationWrite(async () => { ran = true; }), { code: 'RUN_SCOPE_MISSING' });
+  assert.equal(ran, false);
+  assert.equal(inConfigurationWrite(), false);
 
-  // Through the real client: a 503 to a PATCH is sent once inside the scope and retried outside it; a raw $batch
-  // inside the scope is sent once too.
+  // Through the real client: a 503 to a PATCH is sent once through the view and retried outside it; a raw $batch
+  // through the view is sent once too.
   let sends = 0;
   const request = async () => { sends += 1; return { statusCode: 503, headers: { 'content-type': 'application/json' }, body: '{"error":{"code":"0x80040216","message":"x"}}' }; };
   const client = createAzHttpClient('https://contoso.crm.dynamics.com', { getToken: () => 'test-token-0123456789abcdef', request, sleep: async () => {}, sendOnce: configurationSendOnce });
-  const batch = () => client.postRaw('https://contoso.crm.dynamics.com/api/data/v9.2/$batch', '--b\r\n--b--', { headers: { 'Content-Type': 'multipart/mixed; boundary=b' } }).catch((e) => e);
-  await withConfigurationWrite(batch);
+  const batch = (c) => c.postRaw('https://contoso.crm.dynamics.com/api/data/v9.2/$batch', '--b\r\n--b--', { headers: { 'Content-Type': 'multipart/mixed; boundary=b' } }).catch((e) => e);
+  await withConfigurationWriteView((view) => batch(view(client)));
   assert.equal(sends, 1);
   sends = 0;
-  await withConfigurationWrite(() => client.get('https://contoso.crm.dynamics.com/api/data/v9.2/customapis').catch((e) => e));
-  assert.ok(sends > 1, 'a read inside the scope keeps its retry');
-  const patch = () => client.patch('https://contoso.crm.dynamics.com/api/data/v9.2/connectionreferences(00000000-0000-0000-0000-000000000001)', { description: 'x' }).catch((e) => e);
+  await withConfigurationWriteView((view) => view(client).get('https://contoso.crm.dynamics.com/api/data/v9.2/customapis').catch((e) => e));
+  assert.ok(sends > 1, 'a read through the view keeps its retry');
+  const patch = (c) => c.patch('https://contoso.crm.dynamics.com/api/data/v9.2/connectionreferences(00000000-0000-0000-0000-000000000001)', { description: 'x' }).catch((e) => e);
   sends = 0;
-  await withConfigurationWrite(patch);
+  await withConfigurationWriteView((view) => patch(view(client)));
   assert.equal(sends, 1);
   sends = 0;
-  await patch();
-  assert.ok(sends > 1, 'outside the scope nothing changes');
+  // The same client, sent bare while another write's view is live, is outside every scope.
+  await withConfigurationWriteView(() => patch(client));
+  assert.ok(sends > 1, 'outside the view nothing changes');
 });
 
 const pageUsing = (key, { references = [], apis = [] }) => ({ key, connectorBindings: references.map((logicalName) => ({ logicalName })), actionBindings: apis.map((name) => ({ name })) });
@@ -1114,7 +1118,7 @@ test('build runtime: the build\'s create port is used for configuration only whe
 });
 
 test('build runtime: with no port, or the build\'s plain pass-through, every kind is created through the default create writer at derived ids, and a rerun writes nothing', async () => {
-  const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
+  const { createPassthroughCreates } = require('../host/creates-passthrough.js');
   for (const creates of [undefined, createPassthroughCreates()]) {
     const label = creates ? 'pass-through' : 'no port';
     const h = await harness();

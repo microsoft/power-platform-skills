@@ -1,0 +1,19 @@
+{
+  "id": "data.plan",
+  "order": 100,
+  "module": "data-plan.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "data.plan": "on"
+  },
+  "hosting": {
+    "data.plan": "off"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {
+      "data.plan": "the sample-data preview reads its rows from the host's own object (environment.sampleRows), which no hosted host supplies yet, and it has not been verified through a hosted host"
+    }
+  }
+}

@@ -149,7 +149,7 @@ test("the note's promise is TRUE: a downloaded spec plans no form/view/chart mut
   // whose spec declares an EXPLICIT layout (unreachable with `forms: []`), and the views phase
   // enriches a table's stock Active/Inactive views (skipped because download flags every recovered
   // table `existing: true`).
-  const { planFor, enrichesDefaultViews } = require('../lib/sdk-build.js');
+  const { planFor, enrichesDefaultViews } = require('../host/sdk-build.js');
   const downloaded = {
     solution: { uniqueName: 's', publisherPrefix: 'p' },
     app: { name: 'A' },
@@ -333,8 +333,8 @@ test('a failed command read is reported as UNKNOWN, not as an app with no comman
     assert.deepStrictEqual(sdk.queries.filter((q) => q.set === 'appaction'), [], JSON.stringify(opts));
   }
 });
-// --- the managed download's report seam (lib/managed-restore-report.js) ---------------------------------------------------------
-const { subtractRestored, omission, REASONS } = require('../lib/managed-restore-report.js');
+// --- the managed download's report seam (host/managed-restore-report.js) ---------------------------------------------------------
+const { subtractRestored, omission, REASONS } = require('../host/managed-restore-report.js');
 
 test('subtractRestored drops the restored rows by normalized id only, drops a class it empties, and leaves everything else as it was', () => {
   const V1 = '0a0a0a0a-0000-4000-8000-000000000001';

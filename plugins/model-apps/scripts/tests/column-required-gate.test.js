@@ -4,20 +4,20 @@
 //
 // Every other value (`"ApplicationRequired"`, `"true"`, `"required"`, `"Recommended"`, `1`, `null` ...) was read by the build as "not required": a new
 // column came out not required, and on an EXISTING column — which the build reconciles whenever the spec states a `required` — it wrote None where the level
-// differed, demoting a column a maker had made Business Required. The rule lives in lib/app-spec.js (requiredValueProblem) and is applied by BOTH gates a
+// differed, demoting a column a maker had made Business Required. The rule lives in host/app-spec.js (requiredValueProblem) and is applied by BOTH gates a
 // build can come through: validateAppSpec (/app-builder) and the provision-entities input validator (/genpage and /app-builder). Teardown validates under the
 // structural profile and must keep accepting a spec an earlier release built from such a value, so that profile does not apply it.
 //
-// What else reads a column's `required` is held to the same set: the build (REQUIRED, lib/entity-provision.js), the plan document, the forms and the schema facts.
+// What else reads a column's `required` is held to the same set: the build (REQUIRED, host/entity-provision.js), the plan document, the forms and the schema facts.
 
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { validateAppSpec } = require('../lib/app-spec.js');
-const { validateProvisionInput } = require('../lib/provision-input.js');
+const { validateAppSpec } = require('../host/app-spec.js');
+const { validateProvisionInput } = require('../../engine/features/tables/provision-input.js');
 const { provisionEntities } = require('../provision-entities.js');
-const { makeRunner, provisionDataModel } = require('../lib/entity-provision.js');
+const { makeRunner, provisionDataModel } = require('../host/entity-provision.js');
 const { entityFromMetadata } = require('../download-model-app.js');
-const { renderAppSpecDoc } = require('../lib/app-spec-doc.js');
+const { renderAppSpecDoc } = require('../../engine/features/app/spec-doc.js');
 const { BUILDING_PROFILES, column, nameColumn, appSpec, provisionInput, tail, watchedDeps } = require('./helpers/column-gate-specs.js');
 
 const FORMAT_HINT = 'give it a format such as "C-{SEQNUM:5}", or use type "Text" for a plain text column';

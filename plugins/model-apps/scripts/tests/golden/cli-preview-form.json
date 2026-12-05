@@ -1,0 +1,64 @@
+{
+  "contract/bom-spec": {
+    "argv": [
+      "--spec",
+      "@app/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "[uncaught] SyntaxError: <JSON.parse error>\n",
+    "files": {}
+  },
+  "contract/missing-spec": {
+    "argv": [
+      "--spec",
+      "@nowhere.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "[uncaught] Error: ENOENT: no such file or directory, open '<RUN>/nowhere.json'\n",
+    "files": {}
+  },
+  "contract/not-an-object": {
+    "argv": [
+      "--spec",
+      "@app/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "Invalid App Spec:\n  - solution.uniqueName is required\n  - solution.publisherPrefix is required\n  - app.name is required\n  - at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)\n",
+    "files": {}
+  },
+  "contract/spec-without-at": {
+    "argv": [
+      "--spec",
+      "app/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "┌─ Customer ──────────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Customer Name *  [____]                                       │\n│   Segment  [▼ select]                                           │\n│   Account Manager  [____]                                       │\n│  ▦ Sub-grids ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│    • Related Tickets  →  new_ticket                             │\n└─────────────────────────────────────────────────────────────────┘\n\n┌─ Ticket ────────────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Title *  [____]                                               │\n│   Priority  [▼ select]                                          │\n│   Status  [▼ select]                                            │\n│   Due Date  [date/time]                                         │\n│   Description  [text area]                                      │\n│   Customer  [lookup]                                            │\n│  ▦ Sub-grids ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│    • Related Comments  →  new_comment                           │\n└─────────────────────────────────────────────────────────────────┘\n\n┌─ Comment ───────────────────────────────────────────────────────┐\n│  (no heading) ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ │\n│   Comment *  [____]                                             │\n│   Body  [text area]                                             │\n│   Author  [____]                                                │\n│   Posted On  [date/time]                                        │\n│   Ticket  [lookup]                                              │\n└─────────────────────────────────────────────────────────────────┘\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/unknown-entity": {
+    "argv": [
+      "--spec",
+      "@app/app-spec.json",
+      "--entity",
+      "nope"
+    ],
+    "exit": 0,
+    "stdout": "(no forms in spec for 'nope')\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/unparseable-spec": {
+    "argv": [
+      "--spec",
+      "@app/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "[uncaught] SyntaxError: <JSON.parse error>\n",
+    "files": {}
+  }
+}

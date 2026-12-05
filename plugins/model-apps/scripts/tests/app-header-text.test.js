@@ -1,5 +1,5 @@
 'use strict';
-// lib/app-header-text.js: the app header's texts held to being plain text, at the HTTP client the bundled SDK is given.
+// engine/transport/app-header-writes.js: the app header's texts held to being plain text, at the HTTP client the bundled SDK is given.
 //
 // The SDK's push of an app writes the header — `{ name, description }`, from the workspace copy — when its own comparison read of the header finds a difference, and
 // also when that read cannot be made. The build never edits a header text that is not plain, but it cannot stop the SDK from writing the copy it holds; the client can.
@@ -7,8 +7,12 @@
 // for each way the comparison read can fail, is in app-header-text-real-bundle.test.js.
 const test = require('node:test');
 const assert = require('node:assert');
-const { guardAppHeaderWrites, nonPlainHeaderTexts, describeHeldAppText, APP_HEADER_NOT_PLAIN_TEXT } = require('../lib/app-header-text.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+const appHeaderWrites = require('../../engine/transport/app-header-writes.js');
+const { parseUrlFacts } = require('../host/contract-host.js');
+// The guard as every SDK is given it (engine/transport/sdk-session.js): reading addresses with the host's url port.
+const guardAppHeaderWrites = (client, makeError) => appHeaderWrites.guardAppHeaderWrites(client, makeError, { parseUrl: parseUrlFacts });
+const { nonPlainHeaderTexts, describeHeldAppText, APP_HEADER_NOT_PLAIN_TEXT } = appHeaderWrites;
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
 
 const API = 'https://contoso.crm.dynamics.com/api/data/v9.0';
 const APP = '11111111-2222-3333-4444-555555555555';
@@ -185,7 +189,7 @@ test('a text that is not plain reads as what it is — a text per language, or t
 // --- the wiring: every SDK a script makes ------------------------------------------------------------------------------------------------------------------
 
 test('every SDK the plugin makes is given the guarded client, the bundle\'s own SdkError is the refusal, and a caller that names no client gets none', async () => {
-  const { withVendoredCompiler, SdkError } = require('../lib/maker-sdk.js');
+  const { withVendoredCompiler, SdkError } = require('../host/maker-sdk.js');
   const create = withVendoredCompiler((options) => options);
   const { client, calls } = recordingClient();
   const made = create({ instanceUrl: 'https://contoso.crm.dynamics.com', httpClient: client });
@@ -200,13 +204,13 @@ test('every SDK the plugin makes is given the guarded client, the bundle\'s own 
   assert.deepStrictEqual(calls, []);
   await made.httpClient.patch(ROW, { name: 'Probe', description: 'Tickets' }, OPTIONS);
   assert.strictEqual(calls.length, 1);
-  // No client: no key is added. The factory also holds the table list to being a list (lib/collection-answers.js), which looks at `get` alone, as this guard looks at writes: a client with neither is
+  // No client: no key is added. The factory also holds the table list to being a list (engine/transport/collection-answers.js), which looks at `get` alone, as this guard looks at writes: a client with neither is
   // the caller's own.
   assert.deepStrictEqual(Object.keys(create({ instanceUrl: 'https://contoso.crm.dynamics.com' })).sort(), ['instanceUrl', 'typescript']);
   const neither = { post: async () => 1 };
   assert.strictEqual(create({ httpClient: neither }).httpClient, neither);
   // A client the caller guarded itself, both ways, is not guarded again.
-  const { guardTableLists } = require('../lib/collection-answers.js');
+  const { guardTableLists } = require('../../engine/transport/collection-answers.js');
   const mine = guardAppHeaderWrites(guardTableLists(client));
   assert.strictEqual(create({ httpClient: mine }).httpClient, mine);
 });

@@ -1,13 +1,13 @@
 'use strict';
 
-// Unit tests for lib/configuration-artifacts.js: validation, deployment-settings bindings, failure
+// Unit tests for host/configuration-artifacts.js: validation, deployment-settings bindings, failure
 // classification and the plan/apply decisions, against a recording stub of the maker SDK. The wire
 // itself (what the real SDK bundle sends for each decision) is covered by
 // configuration-artifacts-real-bundle.test.js.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const C = require('../lib/configuration-artifacts.js');
+const C = require('../host/configuration-artifacts.js');
 
 const SP = '/providers/Microsoft.PowerApps/apis/shared_sharepointonline';
 const VAULT_REF = '/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg1/providers/Microsoft.KeyVault/vaults/contosovault/secrets/apikey';
@@ -31,6 +31,9 @@ function stubSdk({ remotes = {}, get = {}, solution, fail = {} } = {}) {
   for (const [k, remote] of Object.entries(remotes)) byId.set(remote.id, { k, remote });
   const sdk = {
     calls,
+    // A write leaves through a view of the SDK (configuration-transport.js withConfigurationWriteView); this stand-in has no
+    // transport of its own, so its view is itself and records the same calls.
+    withTransport: () => sdk,
     async findArtifact(kind, identity) {
       calls.push(['findArtifact', kind, identity]);
       if (fail.findArtifact) throw fail.findArtifact;
@@ -418,6 +421,32 @@ test('custom API: immutable fields refuse, a removed parameter is destructive an
 
 });
 
+test('custom API: the one push of an update that creates two children runs in the views of BOTH creates, composed', async () => {
+  const sdk = stubSdk({ remotes: { 'customApi:contoso_calc': apiRemote() } });
+  const spec = base({ customApis: [{ uniqueName: 'contoso_Calc', requestParameters: ['A', 'B', 'C', 'D'].map((uniqueName) => ({ uniqueName, type: 'integer' })) }] });
+  const plan = await C.planConfiguration(spec, { fence: null, sdk });
+  assert.deepEqual([plan.operations[0].action, plan.operations[0].destructive], ['update', false]);
+  // Each create hands its own view (a protected create set's, managed-create-context.js run) as `execute`'s fourth argument.
+  // A view here is a stand-in SDK that records the trail of views it was built through and pushes on the stub.
+  const pushedThrough = [];
+  const viewOf = (target, tag) => {
+    const trail = [...(target.trail || []), tag];
+    const view = { trail, withTransport: () => view, pushArtifact: (kind, id) => { pushedThrough.push(trail); return sdk.pushArtifact(kind, id); } };
+    return view;
+  };
+  const port = passPort();
+  let n = 0;
+  const run = port.run;
+  port.run = function (request, execute) {
+    const tag = `set${n++}`;
+    return run.call(this, request, (ids) => execute(ids, undefined, undefined, (target) => viewOf(target, tag)));
+  };
+  const result = await C.applyConfiguration(plan, { fence: null, sdk, creates: port });
+  assert.equal(result.saved.length, 1, JSON.stringify(result));
+  // Before views composed, the second create's view replaced the first's and the push ran in `set1` alone.
+  assert.deepEqual(pushedThrough, [['set0', 'set1']]);
+});
+
 test('creates go through the create port, with one id per child and a composite failure kept unknown', async () => {
   const spec = base({
     environmentVariables: [{ schemaName: 'contoso_S', type: 'string' }],
@@ -690,7 +719,7 @@ test('the shipped helpers name no document that is not in the repository', () =>
   const fs = require('node:fs');
   const path = require('node:path');
   for (const file of ['configuration-artifacts.js', 'configuration-build.js', 'configuration-transport.js']) {
-    const text = fs.readFileSync(path.join(__dirname, '..', 'lib', file), 'utf8');
+    const text = fs.readFileSync(require('./helpers/lib-or-host.js').libOrHost(file), 'utf8');
     assert.doesNotMatch(text, /DESIGN\.md|§\d|\bR\d-\d\d\b/, file);
   }
 });
@@ -830,4 +859,265 @@ test('configurationHaltMessage: create-value-refused spells its recovery, with t
   assert.ok(!hostile.includes('contosovault') && !hostile.includes('rm') && !hostile.includes('retire:'), hostile);
   assert.ok(hostile.includes('(the service refused the value request before it started;'), hostile);
   assert.equal(C.configurationHaltMessage([{ kind: 'customApi', key: 'contoso_Calc', code: 'create-value-refused' }]), '1 configuration item not completed: customApi contoso_Calc (create-value-refused)');
+});
+// A build that hands its own write scope with an edit terminal (ctx.write + ctx.edits): a plain edit, and an edit that creates
+// children, push through a writer fixed to the edited row, and a create through the writer its port hands; the context's own
+// SDK push is reached only by an exact edit of a protected port, which forwards no grant to an edit writer yet.
+const { createTerminalAuthority } = require('../../engine/gates/build-ports.js');
+const GATE_REFUSAL = Symbol.for('power-platform-skills.gate-refusal');
+const ruleSdk = () => stubSdk({ remotes: { 'duplicateRule:same email': ruleRemote() }, get: { [FLAG]: { IsDuplicateDetectionEnabled: { Value: true } }, [COUNT]: { value: [{ duplicateruleid: 'r-1' }] } } });
+const ruleBinding = { lookup: async (kind, key) => (kind === 'duplicateRule' && key === 'email' ? { id: 'r-1', childIds: { e: 'c-1' } } : null) };
+const twoConditions = () => ruleSpec({ conditions: [{ key: 'e', column: 'emailaddress1', match: 'exact', ignoreBlankValues: true }, { key: 'l', column: 'lastname', match: 'firstCharacters', characters: 3 }] });
+// The context's own push is recorded as such; the lease's push is the stub's, so a write's requests read the same either way.
+function ownPushRecorded(sdk) {
+  const push = sdk.pushArtifact;
+  sdk.pushArtifact = async (kind, id) => { sdk.calls.push(['own push', kind, id]); return push(kind, id); };
+  return push;
+}
+// The real terminal authority over a lease double whose push is the stub's and whose row read is recorded as one GET; a managed
+// lease opens one set per create. ctx.creates adapts the authority's answers to the create port's ({outcome, id, result}), as the
+// build's port assembly will; `hand` decides what the work is handed in place of the grant and the writer.
+function leaseRoute(sdk, { seen = [], status = 200, lost = false, managed = false, hand = (grant, writer) => [grant, writer], ready = () => true, plainGrant, without = [] } = {}) {
+  const push = ownPushRecorded(sdk);
+  let n = 0;
+  let current;
+  const mint = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
+  const lease = {
+    ready, store: () => (managed ? {} : null), managed, context: {}, open: (fn) => fn(), openManagedSet: (_op, _args, inner) => inner(),
+    push: (kind, id) => push(kind, id).then((answer) => { if (lost) throw new Error('the answer was lost'); return answer; }),
+    plainDriver: (_op, fn) => fn({ id: mint(), childIds: {} }, plainGrant),
+    protectedDriver: (_op, openSet, fn) => { const id = mint(); return openSet({ artifact: { kind: current.kind, id } }, (grant) => fn({ id, childIds: {} }, grant)); },
+    rowSeen: (_kind, id) => seen.includes(id),
+    readRow: async (kind, id) => { sdk.calls.push(['readRow', kind, id]); return { status }; },
+  };
+  for (const member of without) delete lease[member];
+  const port = createTerminalAuthority({ postValue: () => Promise.reject(new Error('unused')), deleteCode: 'unused' }).port(lease);
+  const answers = [];
+  const writers = [];
+  const creates = { pending: () => null, async run(d, work) {
+    let id;
+    current = d;
+    const answer = await port.creates.run(d, (ids, grant, writer) => { id = ids.id; writers.push([writer, grant]); return work(ids, ...hand(grant, writer)); });
+    answers.push(answer.settled);
+    return { outcome: answer.settled === 'done' ? 'created' : 'unknown', id, result: answer.result };
+  } };
+  return { write: (fn) => fn(), edits: port.edits, creates, answers, writers };
+}
+const pushesOf = (sdk) => sdk.calls.filter((c) => /push|readRow/i.test(c[0]));
+
+test('a plain edit and an edit with new children push once through the edit writer on its row; only a protected exact edit on today\'s route reaches the context\'s own push', async () => {
+  const runs = [];
+  const edits = { run: async (target, work) => ({ result: await work({ push: (grant) => { runs.push({ ...target, grant }); return { publish: { kind: 'verified' } }; } }, undefined) }) };
+  const plain = ruleSdk();
+  ownPushRecorded(plain);
+  const described = await C.planConfiguration(ruleSpec({ description: 'wanted' }), { fence: null, sdk: plain, managed: ruleBinding });
+  assert.deepEqual(described.operations[0].fields, ['/description']);
+  const a = await C.applyConfiguration(described, { fence: null, sdk: plain, managed: ruleBinding, write: (fn) => fn(), edits });
+  assert.equal(a.saved.length, 1);
+  const withChild = ruleSdk();
+  ownPushRecorded(withChild);
+  const plan = await C.planConfiguration(twoConditions(), { fence: null, sdk: withChild, managed: ruleBinding });
+  const creates = passPort();
+  const b = await C.applyConfiguration(plan, { fence: null, sdk: withChild, creates, managed: ruleBinding, authorizedDestructive: new Set(['duplicateRule:email:condition:e']), write: (fn) => fn(), edits });
+  assert.equal(b.saved.length, 1);
+  assert.equal(creates.calls.length, 1, 'the new condition is created through the port, inside the edit');
+  assert.deepEqual(runs, [{ kind: 'duplicateRule', key: 'email', id: 'r-1', grant: undefined }, { kind: 'duplicateRule', key: 'email', id: 'r-1', grant: undefined }]);
+  assert.deepEqual([...pushesOf(plain), ...pushesOf(withChild)], [], 'neither edit reached the context\'s own push');
+  // An exact edit (the protected port edits the kind itself) on today's route pushes through the context's scope, not an edit writer.
+  const exact = ruleSdk();
+  ownPushRecorded(exact);
+  const exactPort = { exact: true, run: async () => { throw new Error('no create'); }, updates: (kind) => kind === 'duplicateRule', update: async (_t, fn) => ({ result: await fn({ childIds: {} }) }) };
+  const exactPlan = await C.planConfiguration(ruleSpec({ description: 'wanted' }), { fence: null, sdk: exact, managed: ruleBinding });
+  const c = await C.applyConfiguration(exactPlan, { fence: null, sdk: exact, creates: exactPort, managed: ruleBinding });
+  assert.equal(c.saved.length, 1);
+  assert.deepEqual(pushesOf(exact), [['own push', 'duplicateRule', 'r-1'], ['pushArtifact', 'duplicateRule', 'r-1']]);
+  assert.equal(runs.length, 2);
+});
+
+// The edit terminal's exact route: under the build's own scope the terminal runs the exact edit (its operation, set, proof and the port's own update), so
+// the writer enters `edits.run` instead of the port's update, and its one push is the writer's with the grant the terminal handed.
+// configuration-exact-edit-route.test.js drives the same through the real terminal authority and protected port.
+test('a protected exact edit under the build\'s own scope enters the edit terminal, never the port\'s update, and pushes once through its writer; with no terminal, or no plan from it, it is refused unsent; today\'s route never pushes what its port\'s update hands', async () => {
+  const exactPort = (calls) => ({ exact: true, run: async () => { throw new Error('no create'); }, updates: (kind) => kind === 'duplicateRule', update: async (_t, fn) => { calls.push('update'); return { result: await fn({ childIds: {} }, Object.freeze({ grant: 'a set\'s' })) }; } });
+  const grant = Object.freeze(Object.create(null));
+  const engine = async (edits) => {
+    const sdk = ruleSdk();
+    const push = ownPushRecorded(sdk);
+    const calls = [];
+    const plan = await C.planConfiguration(ruleSpec({ description: 'wanted' }), { fence: null, sdk, managed: ruleBinding });
+    const run = edits && ((target, work) => { calls.push(['edits.run', target]); return edits(target, work, { push: (g) => { calls.push(['push', g]); return push('duplicateRule', target.id); } }); });
+    const result = await C.applyConfiguration(plan, { fence: null, sdk, creates: exactPort(calls), managed: ruleBinding, write: (fn) => fn(), edits: run && { run } });
+    return { result, calls, pushes: pushesOf(sdk) };
+  };
+  const exact = await engine(async (target, work, writer) => ({ result: await work(writer, grant, Object.freeze({ childIds: {} })) }));
+  assert.equal(exact.result.saved.length, 1);
+  assert.deepEqual(exact.calls, [['edits.run', { kind: 'duplicateRule', key: 'email', id: 'r-1' }], ['push', grant]], 'the terminal, then the writer\'s one push; never the port\'s update');
+  assert.deepEqual(exact.pushes, [['pushArtifact', 'duplicateRule', 'r-1']], 'never the context\'s own push');
+  for (const [what, edits] of [['no edit terminal', undefined], ['a terminal that hands no plan', async (target, work, writer) => ({ result: await work(writer, undefined) })]]) {
+    const refused = await engine(edits);
+    assert.deepEqual(refused.result.refused, [{ kind: 'duplicateRule', key: 'email', id: 'r-1', code: 'GATE_SCOPE_REFUSED' }], what);
+    assert.deepEqual([refused.result.unknown, refused.pushes, refused.calls.filter((c) => c[0] !== 'edits.run')], [[], [], []], `${what}: nothing pushed, the port's update never called`);
+  }
+  // Today's route: the port's update may hand a second argument (its set's grant); the context's own push is still the one made.
+  const sdk = ruleSdk();
+  ownPushRecorded(sdk);
+  const calls = [];
+  const plan = await C.planConfiguration(ruleSpec({ description: 'wanted' }), { fence: null, sdk, managed: ruleBinding });
+  const ambient = Object.defineProperty({ fence: null, sdk, creates: exactPort(calls), managed: ruleBinding }, 'edits', { get() { throw new Error('today\'s route read ctx.edits'); } });
+  assert.equal((await C.applyConfiguration(plan, ambient)).saved.length, 1);
+  assert.deepEqual([calls, pushesOf(sdk)], [['update'], [['own push', 'duplicateRule', 'r-1'], ['pushArtifact', 'duplicateRule', 'r-1']]]);
+});
+
+test('over the terminal authority: a plain edit sends what today\'s route sends plus one GET of the row before its push when no read of it is on record', async () => {
+  const today = ruleSdk();
+  const planned = await C.planConfiguration(ruleSpec({ description: 'wanted' }), { fence: null, sdk: today, managed: ruleBinding });
+  today.calls.length = 0;
+  // Today's route (no scope of the build's own) never reads an edit terminal from the context.
+  const ambient = Object.defineProperty({ fence: null, sdk: today, managed: ruleBinding }, 'edits', { get() { throw new Error('today\'s route read ctx.edits'); } });
+  assert.equal((await C.applyConfiguration(planned, ambient)).saved.length, 1);
+  for (const seen of [[], ['r-1']]) {
+    const sdk = ruleSdk();
+    const route = leaseRoute(sdk, { seen });
+    const plan = await C.planConfiguration(ruleSpec({ description: 'wanted' }), { fence: null, sdk, managed: ruleBinding });
+    sdk.calls.length = 0;
+    const result = await C.applyConfiguration(plan, { fence: null, sdk, managed: ruleBinding, ...route });
+    assert.equal(result.saved.length, 1);
+    const read = seen.length ? [] : [['readRow', 'duplicateRule', 'r-1']];
+    const at = today.calls.findIndex((call) => call[0] === 'pushArtifact');
+    assert.deepEqual(sdk.calls, [...today.calls.slice(0, at), ...read, ...today.calls.slice(at)]);
+  }
+});
+
+test('over the terminal authority: an edit with a new child is one push covering the child; refused unsent the item is refused, lost it is unknown', async () => {
+  const run = async (options) => {
+    const sdk = ruleSdk();
+    const route = leaseRoute(sdk, options);
+    const plan = await C.planConfiguration(twoConditions(), { fence: null, sdk, managed: ruleBinding });
+    const result = await C.applyConfiguration(plan, { fence: null, sdk, managed: ruleBinding, authorizedDestructive: new Set(['duplicateRule:email:condition:e']), ...route });
+    return { result, pushes: pushesOf(sdk), answers: route.answers };
+  };
+  const done = await run({ seen: ['r-1'] });
+  assert.equal(done.result.saved.length, 1);
+  assert.deepEqual(done.answers, ['done'], 'the child settled as its parent\'s edit push ended');
+  assert.deepEqual(done.pushes, [['pushArtifact', 'duplicateRule', 'r-1']]);
+  const absent = await run({ status: 404 });
+  assert.deepEqual(absent.result.refused, [{ kind: 'duplicateRule', key: 'email', id: 'r-1', code: 'GATE_SCOPE_REFUSED' }]);
+  assert.deepEqual(absent.result.unknown, []);
+  assert.deepEqual(absent.pushes, [['readRow', 'duplicateRule', 'r-1']]);
+  const lost = await run({ seen: ['r-1'], lost: true });
+  assert.deepEqual(lost.result.unknown.map((u) => u.code), ['CONFIGURATION_WRITE_UNKNOWN']);
+  assert.deepEqual(lost.result.refused, []);
+});
+
+test('a create pushes through the writer its port hands; a writer refused before sending leaves the item refused, not unknown', async () => {
+  const variable = base({ environmentVariables: [{ schemaName: 'contoso_S', type: 'string' }] });
+  const sdk = stubSdk();
+  const route = leaseRoute(sdk);
+  const plan = await C.planConfiguration(variable, { fence: null, sdk });
+  const created = await C.applyConfiguration(plan, { fence: null, sdk, ...route });
+  assert.equal(created.saved.length, 1);
+  assert.deepEqual(route.answers, ['done']);
+  assert.deepEqual(pushesOf(sdk).map((c) => c[0]), ['pushArtifact'], 'the create\'s one push is its writer\'s');
+  const spent = stubSdk();
+  const marked = Object.defineProperty(Object.assign(new Error('refused'), { code: 'continuation-refused' }), GATE_REFUSAL, { value: { sentBefore: 0 } });
+  const creates = { run: async (_d, work) => ({ outcome: 'created', id: 'ev-9', result: await work({ id: 'ev-9', childIds: {} }, undefined, { push: () => Promise.reject(marked) }) }) };
+  const refused = await C.applyConfiguration(await C.planConfiguration(variable, { fence: null, sdk: spent }), { fence: null, sdk: spent, creates });
+  assert.deepEqual(refused.refused.map((r) => r.code), ['GATE_SCOPE_REFUSED']);
+  assert.deepEqual(refused.unknown, []);
+});
+
+test('over the terminal authority: a create pushes once through its own writer, protected only with its own set\'s grant; a copied writer, a foreign grant or a second push is refused unsent', async () => {
+  const variable = base({ environmentVariables: [{ schemaName: 'contoso_S', type: 'string' }] });
+  const create = async (options) => {
+    const sdk = stubSdk();
+    const route = leaseRoute(sdk, options);
+    const result = await C.applyConfiguration(await C.planConfiguration(variable, { fence: null, sdk }), { fence: null, sdk, ...route });
+    return { result, pushes: pushesOf(sdk).length, route };
+  };
+  for (const managed of [false, true]) {
+    let second;
+    const twice = (grant, writer) => [grant, { push: async (g) => { const answer = await writer.push(g); second = await writer.push(g).then(() => 'sent', (e) => e.code); return answer; } }];
+    const { result, pushes, route } = await create({ managed, hand: twice });
+    assert.equal(result.saved.length, 1, managed ? 'protected' : 'plain');
+    assert.equal(pushes, 1);
+    assert.equal(second, 'continuation-refused', 'a writer pushes once');
+    const [writer, grant] = route.writers[0];
+    assert.equal(grant === undefined, !managed, 'a protected create is handed its set\'s grant, a plain one none');
+    assert.equal(await writer.push(grant).then(() => null, (e) => e.code), 'continuation-refused', 'a writer ends with its create');
+  }
+  const refusals = [];
+  const watched = (push) => ({ push: (grant) => push(grant).catch((error) => { refusals.push(error.code); throw error; }) });
+  const copied = await create({ managed: true, hand: (grant, writer) => { const copy = { ...writer }; return [grant, watched((g) => copy.push(g))]; } });
+  const foreign = await create({ managed: true, hand: (_grant, writer) => [Object.freeze(Object.create(null)), watched((g) => writer.push(g))] });
+  const none = await create({ managed: true, hand: (_grant, writer) => [undefined, watched((g) => writer.push(g))] });
+  assert.deepEqual(refusals, ['continuation-refused', 'continuation-refused', 'continuation-refused']);
+  assert.deepEqual([copied.pushes, foreign.pushes, none.pushes], [0, 0, 0], 'nothing was sent');
+  for (const { result } of [copied, foreign, none]) assert.equal(result.saved.length, 0);
+});
+
+test('over the terminal authority: a create writer refused before sending reports the item refused with nothing sent; a push that failed after sending stays unknown', async () => {
+  const variables = base({ environmentVariables: [{ schemaName: 'contoso_S', type: 'string' }, { schemaName: 'contoso_T', type: 'string' }] });
+  const create = async (options, spec = variables) => {
+    const sdk = stubSdk();
+    const route = leaseRoute(sdk, options);
+    const result = await C.applyConfiguration(await C.planConfiguration(spec, { fence: null, sdk }), { fence: null, sdk, ...route });
+    return { refused: result.refused.length, unknown: result.unknown.map((u) => u.code), saved: result.saved.length, pushes: pushesOf(sdk).length };
+  };
+  const foreign = Object.freeze(Object.create(null));
+  let open = true;
+  let first = null;
+  const cases = {
+    'a copied writer': { hand: (grant, writer) => [grant, { ...writer }] },
+    'a lease that ended before the push': { ready: () => open, hand: (grant, writer) => [grant, { push: (g) => { open = false; return writer.push(g); } }] },
+    'a writer of a create that has ended': { hand: (grant, writer) => [grant, first || (first = writer)] },
+    'a plain writer handed a grant': { hand: (_grant, writer) => [foreign, writer] },
+    'a protected writer handed a foreign grant': { managed: true, hand: (_grant, writer) => [foreign, writer] },
+    'a plain body that hands a grant': { plainGrant: foreign },
+  };
+  for (const [name, options] of Object.entries(cases)) {
+    const { refused, unknown, saved, pushes } = await create(options);
+    const stale = name === 'a writer of a create that has ended';
+    assert.deepEqual({ refused, unknown, pushes }, { refused: stale ? 1 : 2, unknown: [], pushes: stale ? 1 : 0 }, name);
+    assert.equal(saved, stale ? 1 : 0, name);
+    open = true;
+  }
+  // Through the configuration writer a body refused before its work ran is refused either way; the mark is what a port reads.
+  const lease = { ready: () => true, store: () => null, managed: false, open: (fn) => fn(), push: async () => ({}), plainDriver: (_op, fn) => fn({ id: 'ev-1', childIds: {} }, foreign) };
+  const port = createTerminalAuthority({ postValue: () => Promise.reject(new Error('unused')), deleteCode: 'unused' }).port(lease);
+  const error = await port.creates.run({ kind: 'environmentVariable', key: 'contoso_S' }, async () => 'ran').then(() => null, (e) => e);
+  assert.deepEqual(error[GATE_REFUSAL], { sentBefore: 0 }, 'a plain body that hands a grant');
+  const one = base({ environmentVariables: [{ schemaName: 'contoso_S', type: 'string' }] });
+  assert.deepEqual(await create({ lost: true }, one), { refused: 0, unknown: ['create-outcome-unknown'], saved: 0, pushes: 1 }, 'a push whose answer was lost');
+});
+
+test('an edit under the build\'s own write scope with no edit terminal is refused before anything is sent or created; today\'s route needs none', async () => {
+  for (const edits of [undefined, {}, { run: 'not a function' }]) {
+    const plain = ruleSdk();
+    const plan = await C.planConfiguration(ruleSpec({ description: 'wanted' }), { fence: null, sdk: plain, managed: ruleBinding });
+    plain.calls.length = 0;
+    const a = await C.applyConfiguration(plan, { fence: null, sdk: plain, managed: ruleBinding, write: (fn) => fn(), edits });
+    assert.deepEqual(a.refused, [{ kind: 'duplicateRule', key: 'email', id: 'r-1', code: 'GATE_SCOPE_REFUSED' }]);
+    assert.deepEqual([a.unknown, plain.calls.filter((c) => !/^get/i.test(c[0]))], [[], []], 'nothing written, pushed or read by id');
+    const withChild = ruleSdk();
+    const childPlan = await C.planConfiguration(twoConditions(), { fence: null, sdk: withChild, managed: ruleBinding });
+    const creates = passPort();
+    const b = await C.applyConfiguration(childPlan, { fence: null, sdk: withChild, creates, managed: ruleBinding, authorizedDestructive: new Set(['duplicateRule:email:condition:e']), write: (fn) => fn(), edits });
+    assert.deepEqual(b.refused.map((r) => r.code), ['GATE_SCOPE_REFUSED']);
+    assert.deepEqual([b.unknown, creates.calls.length, pushesOf(withChild)], [[], 0, []], 'no child created, nothing pushed');
+  }
+});
+
+test('over the terminal authority: a lease without its push refuses a create and an edit before anything is sent; the item is refused, not unknown', async () => {
+  const variable = base({ environmentVariables: [{ schemaName: 'contoso_S', type: 'string' }] });
+  for (const managed of [false, true]) {
+    const sdk = stubSdk();
+    const route = leaseRoute(sdk, { managed, without: ['push'] });
+    const created = await C.applyConfiguration(await C.planConfiguration(variable, { fence: null, sdk }), { fence: null, sdk, ...route });
+    assert.deepEqual([created.refused.length, created.unknown, created.saved, pushesOf(sdk)], [1, [], [], []], managed ? 'protected' : 'plain');
+  }
+  const sdk = ruleSdk();
+  const route = leaseRoute(sdk, { without: ['push'] });
+  const plan = await C.planConfiguration(ruleSpec({ description: 'wanted' }), { fence: null, sdk, managed: ruleBinding });
+  const edited = await C.applyConfiguration(plan, { fence: null, sdk, managed: ruleBinding, ...route });
+  assert.deepEqual([edited.refused.map((r) => r.code), edited.unknown, pushesOf(sdk)], [['GATE_SCOPE_REFUSED'], [], []], 'an edit, before its existence GET');
 });

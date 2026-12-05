@@ -323,7 +323,7 @@ function* chain(...parts) {
 
 // ─── `<Name>(…)` that neither `=>` nor `:` follows ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
-// `<T>(x)` is the text of an element in an expression and a call signature with no return type in a type that holds members (callSignatureOrElement in lib/source-literals.js; the shapes are in
+// `<T>(x)` is the text of an element in an expression and a call signature with no return type in a type that holds members (callSignatureOrElement in engine/features/pages/source-literals.js; the shapes are in
 // helpers/angle-frames.js). The lexer tells them apart by the token after the `)` and, where a type may stand, by the text after it read as the children of an element up to its closing tag;
 // where it cannot say, it guesses. The same characters are a type's members and an element's text, so each program draws its text from both grammars — JSX text, containers, nested elements;
 // separators, members, strings, comments — and is put in both places, as a type and as an element, each of which TypeScript parses or does not. Where it parses, TypeScript says what the head is:

@@ -12,7 +12,7 @@ const {
   expectedQuickFindProjection,
   planQuickFind,
   applyQuickFind,
-} = require('../lib/quick-find.js');
+} = require('../../engine/features/views/quick-find.js');
 
 const QF_ID = '11111111-0000-4000-8000-000000000004';
 const ACTIVE_ID = '11111111-0000-4000-8000-000000000000';
@@ -162,8 +162,8 @@ test('search on an untracked table needs changeTrackingEnabled:true stated; trac
 // it — still makes its saved list live: the scope is the Quick Find view itself, which the build's view
 // publisher publishes at once without the publish phase, or owes to that phase with it.
 const { buildPublishPaths } = require('./helpers/feature-ports.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { enrichesDefaultViews } = require('../lib/sdk-build.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { enrichesDefaultViews } = require('../host/sdk-build.js');
 const tablePublishes = (srv, table) => srv.writes.filter((w) => /PublishXml/.test(w.url) && JSON.stringify(w.body).includes(`<entity>${table}</entity>`)).length;
 
 for (const publish of [false, true]) {
@@ -200,4 +200,13 @@ test('a Quick Find write whose outcome is unknown keeps its table unpublished fo
   await paths.publishReconciled('view', ACTIVE_ID, 'account', 'view Active Accounts');
   assert.equal(tablePublishes(srv, 'account'), 0);
   assert.deepEqual(barrier.withheld().map((w) => [w.table, w.skipped]), [['account', ['view Active Accounts']]]);
+});
+test('a Quick Find write whose push facts leave it unknown carries what they proved', async () => {
+  const { unknownPushSdk } = require('./helpers/feature-ports.js');
+  const srv = server([activeRow, quickFindRow()]);
+  const sdk = await srv.newSdk();
+  const plan = await planQuickFind({ entity: 'account', quickFind: { findColumns: ['name', 'emailaddress1'] }, sdk }, {});
+  const result = await applyQuickFind(plan, { sdk: unknownPushSdk(sdk) }, {});
+  assert.deepEqual(result.unknown.map((u) => [u.code, u.message, u.writeReceipt.unknown]), [['quick-find-write-unknown',
+    `the Quick Find write did not report its outcome; check the view (nothing written for certain; not known: view ${QF_ID}; the server's answer: CONNECTION_ERROR)`, { type: 'view', id: QF_ID }]]);
 });

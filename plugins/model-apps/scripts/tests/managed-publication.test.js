@@ -1,6 +1,6 @@
 'use strict';
 // Publication of managed forms and dashboards: the holds, quarantines and publication debt of the managed settlement
-// (lib/managed-feature-contract.js, lib/managed-bindings.js) on the run's publication barrier (lib/publication-barrier.js),
+// (host/managed-feature-contract.js, host/managed-bindings.js) on the run's publication barrier (host/publication-barrier.js),
 // through the plugin's real HTTP client and the barrier's real transport gate, counting the PublishXml requests that
 // reach the wire. A table publish ships everything saved on the table, and a dashboard publish everything saved on the
 // dashboard, so a scope whose managed change is not proved must not be published by anyone in the run — a sibling's
@@ -11,15 +11,15 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createManagedWire, sdkOver } = require('./helpers/managed-wire.js');
-const { openManagedContext, openManagedBindings, CODES, COMPLETION_BASE_BYTES, publicationRiskApproval, publicationRemedy } = require('../lib/managed-bindings.js');
-const { runManagedFeature, publishManagedScope, confirmUncertainPublication, createAttemptSendObserver, notStartedAnswer, existingRowDispatches, rowsCreatedByAttempt, withWorkflowEffect, editSwitchRequired, WORKFLOW_EFFECT_FULFILLED, PUBLICATION_UNCONFIRMED, PUBLICATION_UNVERIFIED, CREATION_RECORD_UNSETTLED, LAYER_READER_MISSING, PUBLICATION_SETTLE_DELAYS_MS } = require('../lib/managed-feature-contract.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { readSystemFormPublication, readSystemFormLayers, readSystemFormRootPresence, systemFormLayerSha256, systemFormRootLayerSha256 } = require('../lib/systemform-published.js');
-const { publishTablesXml } = require('../lib/table-publish.js');
-const { createWorkflowEffectGate, requestBodySha256 } = require('../lib/workflow-effect-context.js');
-const { postPublishXml } = require('../lib/publish-xml.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
-const { canonicalJson } = require('../lib/reconcile-common.js');
+const { openManagedContext, openManagedBindings, CODES, COMPLETION_BASE_BYTES, publicationRiskApproval, publicationRemedy } = require('../host/managed-bindings.js');
+const { runManagedFeature, publishManagedScope, confirmUncertainPublication, createAttemptSendObserver, notStartedAnswer, existingRowDispatches, rowsCreatedByAttempt, withWorkflowEffect, editSwitchRequired, WORKFLOW_EFFECT_FULFILLED, PUBLICATION_UNCONFIRMED, PUBLICATION_UNVERIFIED, CREATION_RECORD_UNSETTLED, LAYER_READER_MISSING, PUBLICATION_SETTLE_DELAYS_MS } = require('../host/managed-feature-contract.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { readSystemFormPublication, readSystemFormLayers, readSystemFormRootPresence, systemFormLayerSha256, systemFormRootLayerSha256 } = require('../../engine/managed/systemform-published.js');
+const { publishTablesXml } = require('../../engine/managed/table-publish.js');
+const { createWorkflowEffectGate, requestBodySha256 } = require('../host/workflow-effect-context.js');
+const { postPublishXml } = require('../../engine/codec/publish-xml.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
+const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const APP = 'contoso_app';
@@ -88,19 +88,19 @@ const readLayersOf = (sdk) => async (group) => {
   const r = await readSystemFormPublication(sdk.dataverse, group.root.id);
   return { savedSha256: layerHash(r.saved), publishedSha256: r.published ? layerHash(r.published) : H('0') };
 };
-const publishForms = (sdk, store, barrier, groups) => publishManagedScope({
-  store, barrier, scope: ACCOUNT, groups, client: sdk.dataverse, path: 'managed forms of account',
-  publish: async () => { const r = await publishTablesXml(sdk.dataverse, ['account']); if (!r.ok) throw Object.assign(new Error(r.reason), { code: 'publish-failed' }); },
+const publishForms = (sdk, store, barrier, groups, extra = {}) => publishManagedScope({
+  store, barrier, scope: ACCOUNT, groups, client: sdk.dataverse, path: 'managed forms of account', ...extra,
+  publish: async (_facet, view = (x) => x) => { const r = await publishTablesXml(view(sdk.dataverse), ['account']); if (!r.ok) throw Object.assign(new Error(r.reason), { code: 'publish-failed' }); },
 });
 const publishDashboard = (sdk, store, barrier, family, key, id) => publishManagedScope({
   store, barrier, scope: dashScope(id), groups: [{ family, key }], client: sdk.dataverse, path: `managed dashboard ${key}`,
-  publish: async () => { await sdk.fetchArtifact('dashboard', id); await sdk.publishArtifact('dashboard', id); },
+  publish: async (_facet, view = (x) => x) => { await view(sdk).fetchArtifact('dashboard', id); await view(sdk).publishArtifact('dashboard', id); },
 });
 
-async function setup(wireOptions) {
+async function setup(wireOptions, sdkOptions = {}) {
   const wire = createManagedWire(wireOptions);
   const barrier = createPublicationBarrier();
-  const { sdk } = await sdkOver(wire, { barrier });
+  const { sdk } = await sdkOver(wire, { barrier, ...sdkOptions });
   const dir = makeTempDir('mp-');
   const { store } = context(dir, barrier);
   return { wire, barrier, sdk, dir, store };
@@ -124,30 +124,53 @@ test('holds and quarantine: a hold ends only with its own token; a quarantine en
   assert.deepEqual(b.withheld().map((w) => [w.dashboard, w.blockedBy]), [[DASH, ['dashboard sales (proof failed)']]]);
 });
 
+test('a publish the barrier trims is sent in the scope of the request it trims (engine/context/request-scope.js)', async () => {
+  const { scopeOf, withRequestScope } = require('../../engine/context/request-scope.js');
+  const b = createPublicationBarrier();
+  const sent = [];
+  const gate = b.gateRequest(async (req) => { sent.push([req.body, scopeOf(req)]); return { statusCode: 204, headers: {}, body: '' }; });
+  b.hold('own', [ACCOUNT], [MAIN], 'form main (its publish is being sent)');
+  const scope = Object.freeze({ tag: 'operation' });
+  const body = JSON.stringify({ ParameterXml: '<importexportxml><entities><entity>account</entity><entity>contact</entity></entities></importexportxml>' });
+  await gate(withRequestScope({ url: `/api/data/v9.0/PublishXml`, method: 'POST', headers: {}, body }, scope));
+  assert.equal(sent.length, 1);
+  assert.match(sent[0][0], /contact/);
+  assert.doesNotMatch(sent[0][0], /account/, 'the held table was trimmed out');
+  assert.equal(sent[0][1], scope);
+});
+
+// A publish under a send permit: while `fn` runs, `stamp(req)` is the request carrying the barrier's permit (sendPermitFacets), as a
+// request of the permit's view carries it; the permit ends when `fn` settles.
+async function underPermit(b, args, fn) {
+  const { withRequestScope } = require('../../engine/context/request-scope.js');
+  const { facets, end } = b.sendPermitFacets(args);
+  try { return await fn((req) => withRequestScope(req, facets)); } finally { end(); }
+}
+
 test('a send permit lets one publish through its own hold only: once, recorded at the send, never past another hold or block', async () => {
   const b = createPublicationBarrier();
   const sent = [];
   const gate = b.gateRequest(async (req) => { sent.push(req.body); return { statusCode: 204, headers: {}, body: '' }; });
-  const pub = (tables) => gate({ url: `${ENV}/api/data/v9.0/PublishXml`, method: 'POST', headers: {}, body: JSON.stringify({ ParameterXml: `<importexportxml><entities>${tables.map((t) => `<entity>${t}</entity>`).join('')}</entities></importexportxml>` }) });
+  const pub = (tables, stamp = (req) => req) => gate(stamp({ url: `${ENV}/api/data/v9.0/PublishXml`, method: 'POST', headers: {}, body: JSON.stringify({ ParameterXml: `<importexportxml><entities>${tables.map((t) => `<entity>${t}</entity>`).join('')}</entities></importexportxml>` }) }));
   b.hold('own', [ACCOUNT], [MAIN], 'form main (its publish is being sent)');
   const events = [];
   const permit = { token: 'own', scope: ACCOUNT, onDispatch: () => events.push('dispatch'), onWithheld: () => events.push('withheld') };
   await pub(['account']);
   assert.equal(sent.length, 0, 'outside the permit the hold withholds the table');
-  await b.withSendPermit(permit, async () => {
-    assert.equal((await pub(['account'])).statusCode, 204);
-    assert.equal((await pub(['account'])).statusCode, 409, 'a second publish under one permit is not sent');
+  await underPermit(b, permit, async (stamp) => {
+    assert.equal((await pub(['account'], stamp)).statusCode, 204);
+    assert.equal((await pub(['account'], stamp)).statusCode, 409, 'a second publish under one permit is not sent');
   });
   assert.deepEqual(events, ['dispatch']);
   assert.equal(sent.length, 1);
 
   const refused = [];
-  await assert.rejects(b.withSendPermit({ ...permit, onDispatch: () => { throw Object.assign(new Error('disk full'), { code: 'store-write' }); } }, () => pub(['account'])), { code: 'store-write' });
+  await assert.rejects(underPermit(b, { ...permit, onDispatch: () => { throw Object.assign(new Error('disk full'), { code: 'store-write' }); } }, (stamp) => pub(['account'], stamp)), { code: 'store-write' });
   assert.equal(sent.length, 1, 'a dispatch that cannot be recorded is not sent');
 
   b.hold('sibling', [ACCOUNT], [QUICK], 'form quick (being saved)');
-  await b.withSendPermit({ ...permit, onDispatch: () => refused.push('dispatch'), onWithheld: () => refused.push('withheld') }, async () => {
-    await pub(['account']);
+  await underPermit(b, { ...permit, onDispatch: () => refused.push('dispatch'), onWithheld: () => refused.push('withheld') }, async (stamp) => {
+    await pub(['account'], stamp);
   });
   assert.deepEqual(refused, ['withheld']);
   assert.equal(sent.length, 1);
@@ -197,6 +220,75 @@ test('publication debt: saved equals the declaration and the published layer is 
   await runManagedFeature({ ...ports(next.wire, next.sdk, { key: 'account/main', id: MAIN, formxml: '<form v="2"/>' }), store: again, barrier: next.barrier });
   assert.deepEqual(await publishForms(next.sdk, again, next.barrier, [{ family: 'form', key: 'account/main' }]), { sent: false, withheld: false, confirmed: [] });
   assert.equal(next.wire.publishes().length, 0, 'the identical next run publishes nothing');
+});
+
+// A host's publication barrier may offer its request permit (sendPermitFacets) only once its hold exists: the member is read
+// where it always was, at the send, after the hold (twice: its kind, then the call), and a call with nothing owed reads none
+// of it. A member truly absent at the send fails closed before the publisher runs: nothing is journaled or sent.
+test('the barrier\'s request permit is read at the send, after the hold: a hold-dependent or throwing-until-hold member publishes once, a debt-free call never reads it', async () => {
+  // A form committed by an earlier run with its publish owed: saved v2, published v1.
+  const owed = async () => {
+    const s = await setup();
+    s.wire.putForm({ formid: MAIN, name: 'Main', objecttypecode: 'account', type: 2, formxml: '<form v="1"/>' }, { publishedToo: true });
+    s.wire.saved.get(MAIN).formxml = '<form v="2"/>';
+    const t = s.store.prepareAttempt({ family: 'form', key: 'account/main', baseGeneration: null, root: { kind: 'form', key: 'account/main', id: MAIN }, knownScopes: [ACCOUNT], declarationSha256: H('e'), publication: { scope: ACCOUNT, state: 'owed' } });
+    s.store.markSending(t, expected(MAIN));
+    s.store.noteSaved(t, { proof: null, acknowledgedRoot: true });
+    s.store.commitGroup({ token: t, baseGeneration: null, records: [rec('form', 'account/main', MAIN)], proof: PROOF, consumerState: consumer('form'), publication: { scope: ACCOUNT, state: 'owed', desiredSha256: layerHash(s.wire.saved.get(MAIN)), dispatchToken: null } });
+    return s;
+  };
+  // The real barrier, wrapped: its hold and release mark whether a hold is active, its request-permit member answers
+  // through `member(held, real)` with each read's moment noted, and its legacy withSendPermit throws if called.
+  const wrap = (real, member) => {
+    const reads = [];
+    let held = 0;
+    const w = Object.create(real);
+    Object.defineProperties(w, {
+      hold: { value: (...a) => { const r = real.hold(...a); held += 1; return r; } },
+      release: { value: (...a) => { held -= 1; return real.release(...a); } },
+      withSendPermit: { value: () => { throw new Error('the legacy withSendPermit was called'); } },
+      sendPermitFacets: { get: () => { reads.push(held > 0 ? 'after hold' : 'before hold'); return member(held > 0, real); } },
+    });
+    return { w, reads };
+  };
+  const whileHeld = (held, real) => (held ? real.sendPermitFacets : undefined);
+  const throwsUntilHeld = (held, real) => { if (!held) throw new Error('no hold yet'); return real.sendPermitFacets; };
+  const always = (_held, real) => real.sendPermitFacets;
+  const sent = (s) => s.wire.log.map((e) => `${e.method} ${e.path}`);
+  const groups = [{ family: 'form', key: 'account/main' }];
+
+  // The stock barrier's trace is the reference: one publish of account, read back, confirmed.
+  const ref = await owed();
+  const refOut = await publishForms(ref.sdk, ref.store, ref.barrier, groups);
+  assert.equal(refOut.sent, true);
+  assert.equal(ref.wire.publishes('account').length, 1);
+  for (const [name, member] of [['hold-dependent', whileHeld], ['throwing until held', throwsUntilHeld], ['always valid', always]]) {
+    const s = await owed();
+    const { w, reads } = wrap(s.barrier, member);
+    assert.deepEqual(await publishForms(s.sdk, s.store, w, groups), refOut, name);
+    assert.deepEqual(reads, ['after hold', 'after hold'], `${name}: read twice at the send, as it always was`);
+    assert.equal(s.wire.publishes('account').length, 1, name);
+    assert.deepEqual(sent(s), sent(ref), `${name}: the stock barrier's requests, in its order`);
+    assert.equal(s.store.readGroup('form', 'account/main').committed.publication.state, 'confirmed', name);
+  }
+
+  // Nothing owed: the normal no-op answer, and the member is never read.
+  const free = await setup();
+  free.wire.putForm({ formid: MAIN, name: 'Main', objecttypecode: 'account', type: 2, formxml: '<form v="1"/>' }, { publishedToo: true });
+  const quiet = wrap(free.barrier, whileHeld);
+  assert.deepEqual(await publishForms(free.sdk, free.store, quiet.w, groups), { sent: false, withheld: false, confirmed: [] });
+  assert.deepEqual(quiet.reads, []);
+  assert.equal(free.wire.publishes().length, 0);
+
+  // Truly absent at the send: the existing refusal, before the publisher runs; nothing journaled or sent, the hold ended.
+  const gone = await owed();
+  const absent = wrap(gone.barrier, () => undefined);
+  await assert.rejects(publishForms(gone.sdk, gone.store, absent.w, groups), (e) => e.code === 'managed-not-settled' && /sendPermitFacets/.test(e.message));
+  assert.deepEqual(absent.reads, ['after hold']);
+  assert.equal(gone.wire.publishes().length, 0);
+  assert.equal(gone.store.readGroup('form', 'account/main').committed.publication.state, 'owed', 'no dispatch was journaled');
+  assert.equal(gone.store.readGroup('form', 'account/main').committed.publication.dispatchToken, null);
+  assert.equal(gone.barrier.allowScope(ACCOUNT, 'after'), true, 'its own hold ended and nothing was blocked');
 });
 
 test('a first publish whose answer is lost is never sent a second time, in this run or the next', async () => {
@@ -253,10 +345,10 @@ test('a scope a sibling holds at the moment of the send is not published and con
   const groups = [{ family: 'form', key: 'account/main' }];
   const out = await publishManagedScope({
     store: s.store, barrier: s.barrier, scope: ACCOUNT, groups, client: s.sdk.dataverse, path: 'managed forms of account',
-    publish: async () => {
+    publish: async (_facet, view = (x) => x) => {
       // A sibling form starts saving on the table between the barrier's check and the send.
       s.barrier.hold('sibling', [ACCOUNT], [QUICK], 'form quick (being saved)');
-      const r = await publishTablesXml(s.sdk.dataverse, ['account']);
+      const r = await publishTablesXml(view(s.sdk.dataverse), ['account']);
       if (!r.ok) throw Object.assign(new Error(r.reason), { code: 'publish-failed' });
     },
   });
@@ -359,11 +451,14 @@ test('a publish that was sent fails closed when its settlement is not recorded: 
   c.store.notePublishOutcome = () => { throw storeWriteFailure(); };
   const refusedConnection = (s) => publishManagedScope({
     store: s.store, barrier: s.barrier, scope: ACCOUNT, groups: [MAIN_G], client: s.sdk.dataverse,
-    publish: async () => { await publishTablesXml(s.sdk.dataverse, ['account']); throw Object.assign(new Error('connection refused before the request was written'), { code: 'ECONNREFUSED', definiteNoStart: true }); },
+    publish: async (_facet, view = (x) => x) => { await publishTablesXml(view(s.sdk.dataverse), ['account']); throw Object.assign(new Error('connection refused before the request was written'), { code: 'ECONNREFUSED', definiteNoStart: true }); },
   });
   c.wire.script((e) => /PublishXml/.test(e.path), { statusCode: 503, body: {}, unapplied: true });
   assert.equal(await codeOf(refusedConnection(c)), 'ENOSPC');
   assert.equal(c.barrier.allowScope(ACCOUNT, 'a sibling view'), false, 'not proved unsent in the store: withheld');
+  const labels = c.barrier.withheld().flatMap((w) => w.blockedBy).join(' | ');
+  assert.match(labels, /its publish did not start and its outcome is not recorded/);
+  assert.doesNotMatch(labels, /was sent/, 'a send that did not start is never called sent');
 
   // The same with a store that records it: proved unsent, so the scope is released and the debt is paid once later.
   const d = await setup();
@@ -377,11 +472,72 @@ test('a publish that was sent fails closed when its settlement is not recorded: 
   assert.equal(d.wire.publishes('account').length, 1);
 });
 
+test('a table publish the customization lock refused names the lock in its stop; it is sent once, and a 503 keeps its words', async () => {
+  // Measured live: a PublishXml answered 429 0x80071151 "Cannot start … [Publish] because there is another [EntityCustomization] running" stopped as
+  // "failed and may still complete" with nothing to say it was the lock. It stays unconfirmed — a publish the lock refused has been measured to take
+  // effect later (engine/transport/http-client.js, publishOnce) — so it is not sent again; the stop only says what refused it.
+  const lock = { error: { code: '0x80071151', message: 'Cannot start the requested operation [Publish] because there is another [EntityCustomization] running at this moment. Use Solution History for more details.' } };
+  for (const [answer, says] of [
+    [{ statusCode: 429, body: lock }, /^the publish of managed form "account\/main" failed \(the customization lock was held: HTTP 429 0x80071151, another \[EntityCustomization\] was running\) and may still complete; /],
+    [{ statusCode: 503, body: { error: { code: '0x80040216', message: 'gateway' } } }, /^the publish of managed form "account\/main" failed and may still complete; /],
+  ]) {
+    const s = await setup();
+    committedForm(s, { id: MAIN, key: 'account/main', publishedXml: '<form v="1"/>', savedXml: '<form v="2"/>' });
+    s.wire.script((e) => /PublishXml/.test(e.path), answer);
+    // The build's own table publisher (host/managed-scope-publisher.js), which is what sent the live publish.
+    const publisher = require('../host/managed-scope-publisher.js').createManagedTablePublisher({ store: s.store, barrier: s.barrier, client: s.sdk.dataverse, halt });
+    s.barrier.route('account', 'test');
+    const halted = await publisher.flush(['account']).then(() => null, (e) => e);
+    const stop = require('../host/retry-policy.js').causeChain(halted).filter((e) => e.code === 'managed-publication-unconfirmed').pop();
+    assert.ok(stop, String(halted && halted.message));
+    assert.match(stop.message, says);
+    assert.equal(s.wire.publishes('account').length, 1, 'sent once');
+  }
+});
+
+// A build that provisions into a solution settles over a SOLUTION-BOUND SDK, which copies each write's options to add the
+// solution header (engine/transport/sdk-facade.js). A managed publish's permit rides on the request (publishManagedScope
+// hands its publish a view scoped with the permit's facets), so every view the publish derives from that SDK must keep it:
+// the client view (a form table publish), the build's table publisher, and the SDK view (`withTransport`, a dashboard).
+// A view that dropped it would send the publish as ordinary traffic, and the publish's own hold would withhold it.
+test('a managed publish over a solution-bound SDK keeps its permit through each view derived from it: the requests of an unbound SDK, the solution header kept, confirmed', async () => {
+  const run = async (kind, solutionUniqueName) => {
+    const s = await setup(undefined, solutionUniqueName ? { solutionUniqueName } : {});
+    let out;
+    if (kind === 'dashboard') {
+      const good = ports(s.wire, s.sdk, { family: 'dashboard', key: 'service', id: DASH2, formxml: '<form d="2"/>' });
+      assert.equal((await runManagedFeature({ ...good, store: s.store, barrier: s.barrier })).result.committed, true);
+    } else {
+      committedForm(s, { id: MAIN, key: 'account/main', publishedXml: '<form v="1"/>', savedXml: '<form v="2"/>' });
+    }
+    const from = s.wire.log.length;
+    if (kind === 'client') out = await publishForms(s.sdk, s.store, s.barrier, [MAIN_G]);
+    if (kind === 'dashboard') out = await publishDashboard(s.sdk, s.store, s.barrier, 'dashboard', 'service', DASH2);
+    if (kind === 'table publisher') {
+      const publisher = require('../host/managed-scope-publisher.js').createManagedTablePublisher({ store: s.store, barrier: s.barrier, client: s.sdk.dataverse, halt });
+      s.barrier.route('account', 'test');
+      await publisher.flush(['account']);
+      out = s.store.readGroup('form', 'account/main').committed.publication.state;
+    }
+    const sent = s.wire.log.slice(from);
+    const publish = sent.filter((e) => e.method === 'POST' && /^PublishXml$/.test(e.path));
+    return { out, wire: sent.map((e) => `${e.method} ${e.path}`), header: publish.map((e) => e.headers['MSCRM.SolutionUniqueName'] || null) };
+  };
+  for (const kind of ['client', 'table publisher', 'dashboard']) {
+    const unbound = await run(kind, null);
+    const bound = await run(kind, 'ContosoForms');
+    assert.deepEqual(bound.out, unbound.out, `${kind}: the same outcome`);
+    assert.deepEqual(bound.out, kind === 'table publisher' ? 'confirmed' : { sent: true, withheld: false, confirmed: [kind === 'dashboard' ? { family: 'dashboard', key: 'service' } : MAIN_G] }, `${kind}: sent and confirmed, not withheld`);
+    assert.deepEqual(bound.wire, unbound.wire, `${kind}: the same requests, in the same order`);
+    assert.deepEqual([unbound.header, bound.header], [[null], ['ContosoForms']], `${kind}: one PublishXml, the solution header kept`);
+  }
+});
+
 test('a pre-send read of the layers that fails or answers no proof withholds the table for the run: nothing is sent and no sibling publishes it', async () => {
   for (const form of [async () => { throw new Error('socket hang up'); }, async () => ({ savedSha256: H('9') })]) {
     const s = await setup();
     committedForm(s, { id: MAIN, key: 'account/main', publishedXml: '<form v="1"/>', savedXml: '<form v="2"/>' });
-    const out = codeOf(publishManagedScope({ store: s.store, barrier: s.barrier, scope: ACCOUNT, groups: [MAIN_G], client: s.sdk.dataverse, readers: { form }, publish: () => publishTablesXml(s.sdk.dataverse, ['account']) }));
+    const out = codeOf(publishManagedScope({ store: s.store, barrier: s.barrier, scope: ACCOUNT, groups: [MAIN_G], client: s.sdk.dataverse, readers: { form }, publish: (_facet, view = (x) => x) => publishTablesXml(view(s.sdk.dataverse), ['account']) }));
     assert.equal(await out, PUBLICATION_UNVERIFIED);
     assert.equal(s.wire.publishes().length, 0);
     assert.equal(s.barrier.allowScope(ACCOUNT, 'a sibling view'), false, 'the unread table is fenced');
@@ -435,7 +591,7 @@ test('a send permit sends only a request whose whole publish target set is the p
   b.hold('dash', [dashScope(DASH)], [DASH], 'dashboard sales (its publish is being sent)');
   const refusedFor = async (scope, token, req) => {
     const events = [];
-    const answer = await b.withSendPermit({ token, scope, onDispatch: () => events.push('dispatch'), onWithheld: () => events.push('withheld'), onRefused: () => events.push('refused') }, () => gate(req));
+    const answer = await underPermit(b, { token, scope, onDispatch: () => events.push('dispatch'), onWithheld: () => events.push('withheld'), onRefused: () => events.push('refused') }, (stamp) => gate(stamp(req)));
     return { status: answer.statusCode, events };
   };
   const refusals = [
@@ -488,7 +644,7 @@ test('a managed publish whose request names more than its own scope is refused u
   s.wire.saved.get(UNRELATED).formxml = '<form c="2"/>';
   const broad = publishManagedScope({
     store: s.store, barrier: s.barrier, scope: ACCOUNT, groups: [MAIN_G], client: s.sdk.dataverse,
-    publish: () => publishTablesXml(s.sdk.dataverse, ['account', 'contact']),
+    publish: (_facet, view = (x) => x) => publishTablesXml(view(s.sdk.dataverse), ['account', 'contact']),
   });
   assert.equal(await codeOf(broad), 'managed-publication-refused');
   assert.equal(s.wire.publishes().length, 0);
@@ -519,7 +675,7 @@ test('a managed publish whose ParameterXml has an empty target leaf or a malform
     committedForm(s, { id: MAIN, key: 'account/main', publishedXml: '<form v="1"/>', savedXml: '<form v="2"/>' });
     const out = publishManagedScope({
       store: s.store, barrier: s.barrier, scope: ACCOUNT, groups: [MAIN_G], client: s.sdk.dataverse,
-      publish: () => postPublishXml(s.sdk.dataverse, body),
+      publish: (_facet, view = (x) => x) => postPublishXml(view(s.sdk.dataverse), body),
     });
     assert.equal(await codeOf(out), 'managed-publication-refused', name);
     assert.equal(s.wire.publishes().length, 0, `${name}: nothing is sent`);
@@ -532,7 +688,7 @@ test('a managed publish whose ParameterXml has an empty target leaf or a malform
   committedForm(t, { id: MAIN, key: 'account/main', publishedXml: '<form v="1"/>', savedXml: '<form v="2"/>' });
   const table = await publishManagedScope({
     store: t.store, barrier: t.barrier, scope: ACCOUNT, groups: [MAIN_G], client: t.sdk.dataverse,
-    publish: () => postPublishXml(t.sdk.dataverse, '<importexportxml><entities><entity>account</entity></entities><nodes/><nodes /><entities></entities></importexportxml>'),
+    publish: (_facet, view = (x) => x) => postPublishXml(view(t.sdk.dataverse), '<importexportxml><entities><entity>account</entity></entities><nodes/><nodes /><entities></entities></importexportxml>'),
   });
   assert.equal(table.sent, true);
   assert.equal(t.wire.publishes().length, 1);
@@ -552,7 +708,7 @@ test('the layers of every covered group are read by its family\'s reader: a cove
   viewGroup(s);
   const read = [];
   const formOnly = { form: async (client, group) => { read.push(group.family); return readSystemFormLayers(client, group); } };
-  const missing = publishManagedScope({ store: s.store, barrier: s.barrier, scope: ACCOUNT, groups: [MAIN_G], client: s.sdk.dataverse, readers: formOnly, publish: () => publishTablesXml(s.sdk.dataverse, ['account']) });
+  const missing = publishManagedScope({ store: s.store, barrier: s.barrier, scope: ACCOUNT, groups: [MAIN_G], client: s.sdk.dataverse, readers: formOnly, publish: (_facet, view = (x) => x) => publishTablesXml(view(s.sdk.dataverse), ['account']) });
   assert.equal(await codeOf(missing), LAYER_READER_MISSING);
   assert.deepEqual(read, [], 'nothing is read for a scope that cannot be read whole');
   assert.equal(s.wire.publishes().length, 0);
@@ -568,7 +724,7 @@ test('the layers of every covered group are read by its family\'s reader: a cove
     form: async (client, group) => { calls.push(`form ${group.root.id}`); return readSystemFormLayers(client, group); },
     view: async (client, group) => { calls.push(`view ${group.root.id}`); return { savedSha256: H('7'), publishedSha256: H('7') }; },
   };
-  const out = await publishManagedScope({ store: v.store, barrier: v.barrier, scope: ACCOUNT, groups: [MAIN_G], client: v.sdk.dataverse, readers, publish: () => publishTablesXml(v.sdk.dataverse, ['account']) });
+  const out = await publishManagedScope({ store: v.store, barrier: v.barrier, scope: ACCOUNT, groups: [MAIN_G], client: v.sdk.dataverse, readers, publish: (_facet, view = (x) => x) => publishTablesXml(view(v.sdk.dataverse), ['account']) });
   assert.equal(out.sent, true);
   assert.deepEqual(calls, [`form ${MAIN}`, `view ${VIEW}`, `form ${MAIN}`], 'before the send every covered group; after it the debt');
   assert.equal(v.wire.publishes('account').length, 1);
@@ -576,7 +732,7 @@ test('the layers of every covered group are read by its family\'s reader: a cove
   // A caller-supplied reader function is not accepted: a family's reader is shared, never reimplemented per caller.
   const r = await setup();
   committedForm(r, { id: MAIN, key: 'account/main', publishedXml: '<form v="1"/>', savedXml: '<form v="2"/>' });
-  assert.equal(await codeOf(publishManagedScope({ store: r.store, barrier: r.barrier, scope: ACCOUNT, groups: [MAIN_G], readLayers: readLayersOf(r.sdk), publish: () => publishTablesXml(r.sdk.dataverse, ['account']) })), CODES.notSettled);
+  assert.equal(await codeOf(publishManagedScope({ store: r.store, barrier: r.barrier, scope: ACCOUNT, groups: [MAIN_G], readLayers: readLayersOf(r.sdk), publish: (_facet, view = (x) => x) => publishTablesXml(view(r.sdk.dataverse), ['account']) })), CODES.notSettled);
   assert.equal(r.wire.publishes().length, 0);
 });
 
@@ -602,7 +758,7 @@ test('a table\'s managed views and charts are read by the shared readers before 
     committedQuery(s, 'chart', 'account/by owner', CHART);
     return s;
   };
-  const publish = (s) => publishManagedScope({ store: s.store, barrier: s.barrier, scope: ACCOUNT, groups: [MAIN_G], client: s.sdk.dataverse, publish: () => publishTablesXml(s.sdk.dataverse, ['account']) });
+  const publish = (s) => publishManagedScope({ store: s.store, barrier: s.barrier, scope: ACCOUNT, groups: [MAIN_G], client: s.sdk.dataverse, publish: (_facet, view = (x) => x) => publishTablesXml(view(s.sdk.dataverse), ['account']) });
   const readPaths = (s) => s.wire.log.filter((e) => e.method === 'GET' && /^savedquer/i.test(e.path)).map((e) => e.path);
 
   // Saved equals published on both: the form publish is sent once, after each was read in both layers by the shared map.
@@ -622,6 +778,90 @@ test('a table\'s managed views and charts are read by the shared readers before 
     assert.equal(u.barrier.allowScope(ACCOUNT, 'a sibling'), false, 'the table is fenced for the run');
     assert.equal(u.store.readGroup('form', 'account/main').committed.publication.state, 'owed');
   }
+});
+
+// A stable chart committed before its layers were compared owes the publish of its table with no dispatch, whatever its
+// layers were. Only a publish of its table pays it: a read that finds it live as owed settles it as not-needed, at the
+// generation that read judged, and nothing else does.
+test('an owed stable chart is paid only by a publish of its table: live as owed is settled unsent, at the generation read, and a view\'s read pays nothing', async () => {
+  const VIEW = '31313131-3131-4313-8313-313131313131';
+  const CHART = '32323232-3232-4323-8323-323232323232';
+  const CHART_G = { family: 'chart', key: 'account/by owner' };
+  const VIEW_G = { family: 'view', key: 'account/active' };
+  const { savedQueryLayerSha256 } = require('../../engine/managed/savedquery-published.js');
+  const chart = { savedqueryvisualizationid: CHART, name: 'By owner', description: null, primaryentitytypecode: 'account', datadescription: '<datadefinition/>', presentationdescription: '<Chart/>' };
+  const view = { savedqueryid: VIEW, name: 'Active', description: null, returnedtypecode: 'account', fetchxml: '<fetch v="1"/>', layoutxml: '<grid/>' };
+  const owe = (store, family, key, id, row, baseGeneration = null) => {
+    const t = store.prepareAttempt({ family, key, baseGeneration, root: { kind: family, key, id }, knownScopes: [ACCOUNT], declarationSha256: H('e') });
+    store.markSending(t, { ...expected(id), proofSchema: `${family}-v1` });
+    store.noteSaved(t, { proof: null, acknowledgedRoot: true });
+    store.commitGroup({ token: t, baseGeneration, records: [rec(family, key, id)], proof: PROOF, consumerState: { baseline: {} }, publication: { scope: ACCOUNT, state: 'owed', desiredSha256: savedQueryLayerSha256(family, row), dispatchToken: null }, proofSchema: `${family}-v1` });
+  };
+  const arrange = async ({ chartLive = true } = {}) => {
+    const s = await setup();
+    if (!chartLive) s.wire.putQuery('savedqueryvisualizations', 'savedqueryvisualizationid', { ...chart, presentationdescription: '<Chart v="0"/>' }, { publishedToo: true });
+    s.wire.putQuery('savedqueryvisualizations', 'savedqueryvisualizationid', chart, { publishedToo: chartLive });
+    s.wire.putQuery('savedqueries', 'savedqueryid', view, { publishedToo: true });
+    owe(s.store, 'chart', CHART_G.key, CHART, chart);
+    owe(s.store, 'view', VIEW_G.key, VIEW, view);
+    return s;
+  };
+  const publishTable = (s, groups, extra = {}) => publishForms(s.sdk, s.store, s.barrier, groups, extra);
+  const pubOf = (store, g) => store.readGroup(g.family, g.key).committed.publication;
+  const stateOf = (store, g) => [pubOf(store, g).state, pubOf(store, g).dispatchToken];
+
+  // Live as owed: settled from its own read, nothing sent.
+  const live = await arrange();
+  assert.deepEqual(await publishTable(live, [CHART_G]), { sent: false, withheld: false, confirmed: [CHART_G] });
+  assert.deepEqual(stateOf(live.store, CHART_G), ['not-needed', null]);
+  assert.equal(live.wire.publishes().length, 0);
+
+  // A view's own debt read beside it pays only the view: the chart was read and stays owed.
+  const viewOnly = await arrange();
+  assert.deepEqual(await publishTable(viewOnly, [VIEW_G]), { sent: false, withheld: false, confirmed: [VIEW_G] });
+  assert.deepEqual(stateOf(viewOnly.store, CHART_G), ['owed', null]);
+  assert.equal(viewOnly.wire.publishes().length, 0);
+
+  // Not live: a read pays nothing while the table is withheld, and the ordinary publish pays it once.
+  const unequal = await arrange({ chartLive: false });
+  unequal.barrier.hold('a sibling', [ACCOUNT], [VIEW], 'view active (being saved)');
+  assert.deepEqual(await publishTable(unequal, [CHART_G]), { sent: false, withheld: true, confirmed: [] });
+  assert.deepEqual(stateOf(unequal.store, CHART_G), ['owed', null]);
+  assert.equal(unequal.wire.publishes().length, 0);
+  unequal.barrier.release('a sibling');
+  assert.equal((await publishTable(unequal, [CHART_G])).sent, true);
+  assert.equal(unequal.wire.publishes('account').length, 1);
+  assert.equal(pubOf(unequal.store, CHART_G).state, 'confirmed');
+  assert.equal(typeof pubOf(unequal.store, CHART_G).dispatchToken, 'string');
+
+  // Committed again while its published layer was read: the read judged the earlier generation, so it pays nothing.
+  const raced = await arrange();
+  const was = raced.store.readGroup('chart', CHART_G.key).committed.generation;
+  const readers = { ...require('../../engine/managed/layer-readers.js').LAYER_READERS };
+  const readChart = readers.chart;
+  readers.chart = async (client, group) => {
+    const read = await readChart(client, group);
+    owe(context(raced.dir, createPublicationBarrier()).store, 'chart', CHART_G.key, CHART, chart, was);
+    return read;
+  };
+  assert.equal(await codeOf(publishTable(raced, [CHART_G], { readers })), CODES.conflict);
+  const now = context(raced.dir, createPublicationBarrier()).store.readGroup('chart', CHART_G.key).committed;
+  assert.notEqual(now.generation, was);
+  assert.deepEqual([now.publication.state, now.publication.dispatchToken], ['owed', null], 'the new generation stays owed');
+  assert.equal(raced.wire.publishes().length, 0);
+
+  // Its publish sent and the answer lost: the next run confirms it read-only, under that dispatch.
+  const lost = await arrange({ chartLive: false });
+  lost.wire.script((e) => /PublishXml/.test(e.path), { statusCode: 503, body: { error: { code: '0x80040216', message: 'gateway' } } });
+  assert.equal(await codeOf(publishTable(lost, [CHART_G])), PUBLICATION_UNCONFIRMED);
+  const token = pubOf(lost.store, CHART_G).dispatchToken;
+  assert.equal(typeof token, 'string');
+  const n = await nextRun(lost);
+  const answer = await publishForms(n.sdk, n.store, n.barrier, [CHART_G]);
+  assert.deepEqual([answer.sent, answer.withheld], [false, false]);
+  assert.deepEqual(answer.confirmed.map((g) => g.family).sort(), ['chart', 'view'], 'the whole dispatch, the view it carried with it');
+  assert.deepEqual(stateOf(n.store, CHART_G), ['confirmed', token]);
+  assert.equal(lost.wire.publishes().length, 1, 'nothing sent again');
 });
 
 test('a dashboard known only by its retained id, with no scope given, is quarantined when its creation record is not settled: no path publishes it', async () => {
@@ -938,9 +1178,11 @@ async function nextRun(s) {
   return { barrier, store: c.store, debt: c.debt, sdk };
 }
 
+// A form whose tab carries a caption: its create publishes it with the caption blank (managed-wire.js), so a publish is still owed.
+const CAPTIONED_V1 = '<form v="1"><tabs><tab name="t"><labels><label description="General" languagecode="1033" /></labels></tab></tabs></form>';
 test('a create the service refused is resumed in the next run under its own token and id: exactly one more create, then one publish', async () => {
   const s = await setup();
-  const first = createPorts(s.wire, s.sdk, { key: 'account/main', id: MAIN, formxml: '<form v="1"/>' });
+  const first = createPorts(s.wire, s.sdk, { key: 'account/main', id: MAIN, formxml: CAPTIONED_V1 });
   refuseNextCreate(s.wire);
   assert.equal(await codeOf(runManagedFeature({ ...first, store: s.store, barrier: s.barrier })), 'create-refused');
   assert.equal(s.wire.log.filter(isCreate).length, 1);
@@ -949,7 +1191,7 @@ test('a create the service refused is resumed in the next run under its own toke
 
   const n = await nextRun(s);
   assert.deepEqual(n.debt.map((d) => d.kind), ['hold']);
-  const again = createPorts(s.wire, n.sdk, { key: 'account/main', id: MAIN, formxml: '<form v="1"/>' });
+  const again = createPorts(s.wire, n.sdk, { key: 'account/main', id: MAIN, formxml: CAPTIONED_V1 });
   const r = await runManagedFeature({ ...again, store: n.store, barrier: n.barrier });
   assert.deepEqual(r.result, { committed: true, recovered: true, resumed: true });
   assert.equal(again.resumeAsked, 1);
@@ -962,7 +1204,7 @@ test('a create the service refused is resumed in the next run under its own toke
   assert.equal(s.wire.publishes('account').length, 1);
 
   const third = await nextRun(s);
-  assert.deepEqual((await runManagedFeature({ ...createPorts(s.wire, third.sdk, { key: 'account/main', id: MAIN, formxml: '<form v="1"/>' }), store: third.store, barrier: third.barrier })).result, { noop: true });
+  assert.deepEqual((await runManagedFeature({ ...createPorts(s.wire, third.sdk, { key: 'account/main', id: MAIN, formxml: CAPTIONED_V1 }), store: third.store, barrier: third.barrier })).result, { noop: true });
   assert.equal(s.wire.log.filter(isCreate).length, 2, 'the identical next run creates nothing');
 });
 
@@ -1100,7 +1342,7 @@ test('an uncertain publication that a fresh read does not prove stays blocked: n
   assert.deepEqual(answer, { confirmed: [], unconfirmed: both.map((g) => ({ ...g, code: PUBLICATION_UNCONFIRMED })) });
   assert.deepEqual(states(n.store), ['unconfirmed', 'unconfirmed'], 'the live one is not confirmed without its sibling');
   assert.equal(await codeOf(publishForms(n.sdk, n.store, n.barrier, both)), PUBLICATION_UNCONFIRMED);
-  const failing = { ...require('../lib/managed-layer-readers.js').LAYER_READERS, form: async () => { throw new Error('reset'); } };
+  const failing = { ...require('../../engine/managed/layer-readers.js').LAYER_READERS, form: async () => { throw new Error('reset'); } };
   assert.deepEqual((await confirmUncertainPublication({ store: n.store, barrier: n.barrier, scope: ACCOUNT, client: n.sdk.dataverse, readers: failing })).unconfirmed.map((u) => u.code), [PUBLICATION_UNVERIFIED, PUBLICATION_UNVERIFIED]);
   assert.deepEqual((await confirmUncertainPublication({ store: n.store, barrier: n.barrier, scope: ACCOUNT, client: n.sdk.dataverse, readers: {} })).unconfirmed.map((u) => u.code), [LAYER_READER_MISSING, LAYER_READER_MISSING]);
   assert.equal(s.wire.publishes().length, 1, 'nothing was sent again');
@@ -1696,7 +1938,7 @@ test('workflow preflight: with the edit switch off, a state write to an adopted 
     },
     resolve: async () => {}, plan: async () => {}, apply: async () => {}, ensureMembership: async () => {},
     prove: async () => {
-      await withWorkflowEffect({ store: s.store, effect }, () => sdk.dataverse.patch(`/workflows(${MAIN})`, { statecode: 1, statuscode: 2 }));
+      await withWorkflowEffect({ store: s.store, effect }, (_r, _c, view) => view(sdk.dataverse).patch(`/workflows(${MAIN})`, { statecode: 1, statuscode: 2 }));
       return null;
     },
   }));
@@ -1778,7 +2020,7 @@ test('workflow handoff: a state effect first recorded inside recovery is refused
       },
       resolve: async () => {}, plan: async () => {}, apply: async () => {}, ensureMembership: async () => {},
       prove: async () => {
-        await proposeWith(() => sdk.dataverse.patch(`/workflows(${MAIN})`, { statecode: 1, statuscode: 2 }));
+        await proposeWith((_r, _c, view) => view(sdk.dataverse).patch(`/workflows(${MAIN})`, { statecode: 1, statuscode: 2 }));
         throw Object.assign(new Error('stopped after the write'), { code: 'probe-complete' });
       },
     }));
@@ -1864,9 +2106,9 @@ test('workflow handoff: an activation a read found already made is never sent; a
     const { sdk } = await sdkOver(s.wire, { barrier: next.barrier, workflowEffectGate: createWorkflowEffectGate({ store: next.store }) });
     for (const switchOn of [false, true]) {
       let ran = false;
-      const err = await withWorkflowEffect({ store: next.store, effect: { ...effect, expectedVersion: 'W/"3"' }, workflowConditionalEdits: switchOn, observedState: 'Draft' }, () => {
+      const err = await withWorkflowEffect({ store: next.store, effect: { ...effect, expectedVersion: 'W/"3"' }, workflowConditionalEdits: switchOn, observedState: 'Draft' }, (_r, _c, view) => {
         ran = true;
-        return sdk.dataverse.patch(`/workflows(${MAIN})`, { statecode: 1, statuscode: 2 });
+        return view(sdk.dataverse).patch(`/workflows(${MAIN})`, { statecode: 1, statuscode: 2 });
       }).then(() => null, (e) => e);
       assert.equal(err && err.code, WORKFLOW_EFFECT_FULFILLED, `${how}, switch ${switchOn}`);
       assert.equal(err.effect.token, fulfilled.token);
@@ -2074,11 +2316,11 @@ test('declaration: a replacement declaration the store refuses keeps the prepare
 });
 
 // A carried publish: the build saved something unmanaged on a table and publishes it through the barrier
-// (lib/managed-scope-publisher.js routes it here with `carry: true`). The table's managed groups owe nothing, yet the
+// (host/managed-scope-publisher.js routes it here with `carry: true`). The table's managed groups owe nothing, yet the
 // one request ships their saved layers too, so it is journaled on them, with the layers read just before it leaves.
 const carryTable = (sdk, store, barrier) => publishManagedScope({
   store, barrier, scope: ACCOUNT, groups: [], client: sdk.dataverse, path: 'table account', carry: true,
-  publish: async () => { const r = await publishTablesXml(sdk.dataverse, ['account']); if (!r.ok) throw Object.assign(new Error(r.reason), { code: 'publish-failed' }); },
+  publish: async (_facet, view = (x) => x) => { const r = await publishTablesXml(view(sdk.dataverse), ['account']); if (!r.ok) throw Object.assign(new Error(r.reason), { code: 'publish-failed' }); },
 });
 
 const caught = async (p) => { try { await p; } catch (e) { return e; } return null; };
@@ -2309,7 +2551,7 @@ test('carry: every covered shape is journaled before the send — a maker\'s pub
   let answer;
   const carryDash = (n) => publishManagedScope({
     store: n.store, barrier: n.barrier, scope: dashScope(DASH), groups: [], client: n.sdk.dataverse, path: 'dashboard ops', carry: true,
-    publish: async () => { await n.sdk.fetchArtifact('dashboard', DASH); answer = await n.sdk.publishArtifact('dashboard', DASH); return answer; },
+    publish: async (_facet, view = (x) => x) => { await view(n.sdk).fetchArtifact('dashboard', DASH); answer = await view(n.sdk).publishArtifact('dashboard', DASH); return answer; },
   });
   c.wire.script((e) => /PublishXml/.test(e.path), { statusCode: 503, body: { error: { code: '0x80040216', message: 'gateway' } }, unapplied: true });
   assert.equal(await codeOf(carryDash(c)), PUBLICATION_UNCONFIRMED);
@@ -2325,7 +2567,7 @@ test('carry: a publish() that returns a failed answer instead of throwing is nev
   // The request reached the service and applied, but the callback reports it as not shipped: the outcome is unknown.
   const out = await caught(publishManagedScope({
     store: s.store, barrier: s.barrier, scope: ACCOUNT, groups: [MAIN_G], client: s.sdk.dataverse, path: 'managed forms of account',
-    publish: async () => { await publishTablesXml(s.sdk.dataverse, ['account']); return { shipped: false, publish: { kind: 'failed', error: { statusCode: 503 } } }; },
+    publish: async (_facet, view = (x) => x) => { await publishTablesXml(view(s.sdk.dataverse), ['account']); return { shipped: false, publish: { kind: 'failed', error: { statusCode: 503 } } }; },
   }));
   assert.equal(out.code, PUBLICATION_UNCONFIRMED);
   assert.deepEqual(shapeOf(out), blockedBy(pubOf(s.store).dispatchToken));
@@ -2347,7 +2589,7 @@ test('carry: a publish() answer is judged by its publish kind, never by `shipped
   let answer;
   const sent = await publishManagedScope({
     store: d.store, barrier: d.barrier, scope: dashScope(DASH), groups: [], client: d.sdk.dataverse, path: 'dashboard ops', carry: true,
-    publish: async () => { await d.sdk.fetchArtifact('dashboard', DASH); answer = await d.sdk.publishArtifact('dashboard', DASH); return answer; },
+    publish: async (_facet, view = (x) => x) => { await view(d.sdk).fetchArtifact('dashboard', DASH); answer = await view(d.sdk).publishArtifact('dashboard', DASH); return answer; },
   });
   assert.deepEqual([answer.shipped, answer.publish.kind], [false, 'submitted'], 'the SDK\'s ordinary success answer');
   assert.deepEqual(sent, { sent: true, withheld: false, confirmed: [] });
@@ -2359,9 +2601,9 @@ test('carry: a publish() answer is judged by its publish kind, never by `shipped
     committedForm(s, { id: MAIN, key: 'account/main', publishedXml: '<form v="1"/>', savedXml: '<form v="2"/>' });
     const out = await caught(publishManagedScope({
       store: s.store, barrier: s.barrier, scope: ACCOUNT, groups: [MAIN_G], client: s.sdk.dataverse, path: 'managed forms of account',
-      publish: async () => { if (send) await publishTablesXml(s.sdk.dataverse, ['account']); return returned; },
+      publish: async (_facet, view = (x) => x) => { if (send) await publishTablesXml(view(s.sdk.dataverse), ['account']); return returned; },
     }));
-    return { code: out ? out.code : null, state: pubOf(s.store).state, message: out ? out.message : '' };
+    return { code: out ? out.code : null, state: pubOf(s.store).state, message: out ? out.message : '', ...(out ? { sent: out.sent } : {}) };
   };
   for (const kind of ['submitted', 'verified', 'unverifiable']) {
     assert.deepEqual(await owe({ shipped: kind === 'verified', publish: { kind } }), { code: null, state: 'confirmed', message: '' }, kind);
@@ -2373,11 +2615,12 @@ test('carry: a publish() answer is judged by its publish kind, never by `shipped
     ['shipped false with no kind', { shipped: false }],
   ]) {
     const r = await owe(returned);
-    assert.deepEqual([r.code, r.state], [PUBLICATION_UNCONFIRMED, 'unconfirmed'], label);
+    assert.deepEqual([r.code, r.state, r.sent], [PUBLICATION_UNCONFIRMED, 'unconfirmed', true], label);
   }
   // No request at all, and the answer says so: the barrier saw nothing pass its permit and fails closed, as before.
+  // Whether anything was sent is unknown, so the stop never says it was.
   const none = await owe({ shipped: false, publish: { kind: 'none' } }, { send: false });
-  assert.deepEqual([none.code, none.state], [PUBLICATION_UNCONFIRMED, 'unconfirmed']);
+  assert.deepEqual([none.code, none.state, none.sent], [PUBLICATION_UNCONFIRMED, 'unconfirmed', false]);
   assert.match(none.message, /did not pass the publication barrier/);
 });
 
@@ -2385,7 +2628,7 @@ test('publication refusals: a send answered but not read back names its own disp
   const waits = [];
   const send = (s, readers) => caught(publishManagedScope({
     store: s.store, barrier: s.barrier, scope: ACCOUNT, groups: [MAIN_G], client: s.sdk.dataverse, path: 'managed forms of account', ...(readers ? { readers } : {}),
-    publish: () => publishTablesXml(s.sdk.dataverse, ['account']), settle: { sleep: async (ms) => { waits.push(ms); } },
+    publish: (_facet, view = (x) => x) => publishTablesXml(view(s.sdk.dataverse), ['account']), settle: { sleep: async (ms) => { waits.push(ms); } },
   }));
   // The publish answers success but the service did not apply it: the read-back does not show the debt, nor does any
   // read after each of the bounded settle delays.
@@ -2416,7 +2659,7 @@ test('publication refusals: a send answered but not read back names its own disp
   m.wire.script((e) => /PublishXml/.test(e.path), { statusCode: 204, unapplied: true });
   const moved = await caught(publishManagedScope({
     store: m.store, barrier: m.barrier, scope: ACCOUNT, groups: [MAIN_G], client: m.sdk.dataverse, path: 'managed forms of account', settle: { sleep: async () => {} },
-    publish: async () => { const r = await publishTablesXml(m.sdk.dataverse, ['account']); m.wire.saved.get(MAIN).formxml = '<form v="3"/>'; return r; },
+    publish: async (_facet, view = (x) => x) => { const r = await publishTablesXml(view(m.sdk.dataverse), ['account']); m.wire.saved.get(MAIN).formxml = '<form v="3"/>'; return r; },
   }));
   assert.equal(moved && moved.code, PUBLICATION_UNCONFIRMED);
   assert.equal(moved.message, 'the publish was sent and the published layer does not show what it shipped');
@@ -2424,7 +2667,7 @@ test('publication refusals: a send answered but not read back names its own disp
   const b = await setup();
   committedForm(b, { id: MAIN, key: 'account/main', publishedXml: '<form v="1"/>', savedXml: '<form v="2"/>' });
   let reads = 0;
-  const { LAYER_READERS } = require('../lib/managed-layer-readers.js');
+  const { LAYER_READERS } = require('../../engine/managed/layer-readers.js');
   const unread = await send(b, { ...LAYER_READERS, form: async (...args) => { reads += 1; if (reads > 1) throw new Error('reset'); return LAYER_READERS.form(...args); } });
   assert.match(unread.message, /could not be read back/);
   assert.deepEqual(shapeOf(unread), blockedBy(pubOf(b.store).dispatchToken));
@@ -2435,7 +2678,7 @@ test('publication refusals: a send answered but not read back names its own disp
   assert.deepEqual(shapeOf(bare), [PUBLICATION_UNCONFIRMED, undefined, undefined, undefined]);
 });
 
-// --- Caption diagnostics of an adopted form (lib/form-caption-diagnostics.js) --------------------------------------
+// --- Caption diagnostics of an adopted form (engine/managed/caption-diagnostics.js) --------------------------------------
 // A form the build adopted can read one way saved and another way published in one cell's base-language caption, with
 // the publish's saved layer unchanged. No read tells a platform read projection from a maker's unpublished edit, so the
 // stop stays exactly as strict as before; it only names the cell and the language. Every helper failure must leave the
@@ -2448,7 +2691,7 @@ const cellXml = (id, caption, { control = 'subgrid_issues', lcid = '1033', more 
 const captionForm = (cells, { section = CAP_SECTION } = {}) => `<form><tabs><tab id="{${CAP_TAB}}" name="general"><labels><label description="General" languagecode="1033" /></labels><columns><column width="100%"><sections><section id="{${section}}" name="main"><labels><label description="Main" languagecode="1033" /></labels><rows><row>${cells}</row></rows></section></sections></column></columns></tab></tabs></form>`;
 const SAVED_SPLIT = captionForm(cellXml(CAP_CELL, 'Inspections'));
 const PUBLISHED_SPLIT = captionForm(cellXml(CAP_CELL, 'Issues'));
-const CAPTION_HELPER = require('node:path').join(__dirname, '..', 'lib', 'form-caption-diagnostics.js');
+const CAPTION_HELPER = require('node:path').join(__dirname, '..', '..', 'engine', 'managed', 'caption-diagnostics.js');
 
 // Run `fn` with the caption helper module replaced, in the module cache, by `impl` over the real one (a loader stub for
 // this test only: production code has no switch for it), and put the cache back after.
@@ -2479,7 +2722,7 @@ async function splitPublish({ origin = 'adopted', savedXml = SAVED_SPLIT, publis
   const at = s.wire.log.length;
   const e = await caught(publishManagedScope({
     store: s.store, barrier: s.barrier, scope: ACCOUNT, groups: [MAIN_G], client: s.sdk.dataverse, path: 'managed forms of account',
-    publish: () => publishTablesXml(s.sdk.dataverse, ['account']), settle: { sleep: async () => {} },
+    publish: (_facet, view = (x) => x) => publishTablesXml(view(s.sdk.dataverse), ['account']), settle: { sleep: async () => {} },
   }));
   const token = pubOf(s.store).dispatchToken;
   return {
@@ -2555,7 +2798,7 @@ test('caption diagnostics are fail-safe: a helper that throws, answers anything 
 });
 
 test('caption diagnostics compare one cell by its id, its tab, section and control, one language at a time — anything ambiguous or unread names nothing', () => {
-  const { cellCaptionDifferences, formatCaptionDifferences } = require('../lib/form-caption-diagnostics.js');
+  const { cellCaptionDifferences, formatCaptionDifferences } = require('../../engine/managed/caption-diagnostics.js');
   const pair = (s, p) => cellCaptionDifferences(captionForm(s), captionForm(p));
   assert.deepEqual(pair(cellXml(CAP_CELL, 'A'), cellXml(CAP_CELL, 'B')), { entries: [{ cellId: CAP_CELL, languageCode: 1033 }], omittedCount: 0 });
   assert.equal(pair(cellXml(CAP_CELL, 'A'), cellXml(CAP_CELL, 'A')), null, 'the same caption');
@@ -2591,7 +2834,7 @@ test('caption diagnostics never reach a dashboard or a created form, and never c
   assert.equal(adopted.e.message.split('. managed form "account/main": Caption difference')[0], run.e.message, 'the same generic stop before the diagnostic');
   assert.deepEqual(adopted.requests, run.requests, 'the same requests');
   // The dashboard reader is not the form reader: an adopted dashboard root gets no diagnostic.
-  const { readSystemFormRootLayers } = require('../lib/systemform-published.js');
+  const { readSystemFormRootLayers } = require('../../engine/managed/systemform-published.js');
   const d = await setup();
   d.wire.putForm({ formid: DASH, name: 'Ops', objecttypecode: 'none', type: 0, formxml: PUBLISHED_SPLIT }, { publishedToo: true });
   d.wire.saved.get(DASH).formxml = SAVED_SPLIT;
@@ -2599,7 +2842,7 @@ test('caption diagnostics never reach a dashboard or a created form, and never c
   assert.deepEqual(Object.keys(dash).sort(), ['publishedSha256', 'savedSha256']);
 });
 
-// Shared form cells (lib/form-caption-sharing.js): once a caption-related publication stop is decided and its table blocked, the
+// Shared form cells (engine/managed/form-caption-sharing.js): once a caption-related publication stop is decided and its table blocked, the
 // other forms of that table that hold the stopped form's cell id are read with GETs and shown on a display-only note beside the
 // stop, with a second barrier label. The stop itself — its code, message, data, the store and the approval it names — is exactly
 // the one a run whose table has no such sharer gives.
@@ -2744,7 +2987,7 @@ test('publication read-back: a published read that lags behind a publish is read
     committedForm(s, { id: MAIN, key: 'account/main', publishedXml: cellForm('Account name'), savedXml: cellForm('Customer name') });
     const out = await caught(publishManagedScope({
       store: s.store, barrier: s.barrier, scope: ACCOUNT, groups: [MAIN_G], client: s.sdk.dataverse, path: 'managed forms of account', settle, ...(readers ? { readers } : {}),
-      publish: () => publishTablesXml(s.sdk.dataverse, ['account']),
+      publish: (_facet, view = (x) => x) => publishTablesXml(view(s.sdk.dataverse), ['account']),
     }));
     return { s, out };
   };
@@ -2761,7 +3004,7 @@ test('publication read-back: a published read that lags behind a publish is read
   assert.match(once.out.message, /does not show what it shipped/);
   assert.equal(pubOf(once.s.store).state, 'unconfirmed');
   // A re-read that fails is not waited out: the scope is unconfirmed at once and blocked for the run.
-  const { LAYER_READERS } = require('../lib/managed-layer-readers.js');
+  const { LAYER_READERS } = require('../../engine/managed/layer-readers.js');
   let reads = 0;
   waits.length = 0;
   const failing = await run(5, { sleep }, { ...LAYER_READERS, form: async (...args) => { reads += 1; if (reads > 2) throw new Error('reset'); return LAYER_READERS.form(...args); } });
@@ -2912,7 +3155,7 @@ test('absent root: a 404 read before another run sent, confirmed and acknowledge
   const { observation } = retiree.observeRetirement({ family: 'bpf', key: FLOW_KEY });
   await rowMissing(s.sdk);
   const { sdk } = await sdkOver(s.wire, { barrier: s.barrier, workflowEffectGate: createWorkflowEffectGate({ store: s.store }) });
-  await withWorkflowEffect({ store: s.store, effect }, () => sdk.dataverse.post('/workflows', body));
+  await withWorkflowEffect({ store: s.store, effect }, (_r, _c, view) => view(sdk.dataverse).post('/workflows', body));
   s.store.confirmEffect(s.store.readGroup('bpf', FLOW_KEY).effects[0].token, { observedSha256: requestBodySha256(body) });
   s.store.noteSaved(token, { proof: null, acknowledgedRoot: true });
   const before = fs.readFileSync(s.store.file, 'utf8');
@@ -2954,7 +3197,7 @@ test('absent root: a workflow create whose answer was lost stays unconfirmed, an
   const body = { workflowid: FLOW_ROW, name: 'Delayed' };
   const queued = [];
   const { sdk } = await sdkOver(losingCreates(s, queued), { barrier: s.barrier, workflowEffectGate: createWorkflowEffectGate({ store: s.store }) });
-  await assert.rejects(withWorkflowEffect({ store: s.store, effect: flowCreate(token, body) }, () => sdk.dataverse.post('/workflows', body)));
+  await assert.rejects(withWorkflowEffect({ store: s.store, effect: flowCreate(token, body) }, (_r, _c, view) => view(sdk.dataverse).post('/workflows', body)));
   assert.equal(s.store.readGroup('bpf', FLOW_KEY).effects[0].state, 'unconfirmed');
   const { observation } = s.store.observeRetirement({ family: 'bpf', key: FLOW_KEY });
   await rowMissing(sdk);
@@ -3013,14 +3256,14 @@ for (const family of ['rule', 'bpf']) {
     const row = { workflowid: FLOW_ROW, name: 'Own created workflow' };
     const body = family === 'rule' ? { Entity: row } : row;
     const address = family === 'rule' ? '/workflows(00000000-0000-0000-0000-000000000000)/Microsoft.Dynamics.CRM.CreateProcessWithWfomJson' : '/workflows';
-    await withWorkflowEffect({ store: s.store, effect: flowCreate(token, body, family) }, () => sdk.dataverse.post(address, body));
+    await withWorkflowEffect({ store: s.store, effect: flowCreate(token, body, family) }, (_r, _c, view) => view(sdk.dataverse).post(address, body));
     assert.equal(answerBody(await sdk.dataverse.get(`/workflows(${FLOW_ROW})`)).name, row.name);
     s.store.confirmEffect(s.store.readGroup(family, FLOW_KEY).effects[0].token, { observedSha256: requestBodySha256(body) });
     s.store.noteSaved(token, { proof: null, acknowledgedRoot: true });
     const activation = { attemptToken: token, family, key: FLOW_KEY, baseGeneration: null, rowId: FLOW_ROW, effect: 'state', desiredState: 'Active', expectedVersion: 'W/"1"', request: { method: 'PATCH', shape: 'workflow-patch' } };
     s.wire.script((e) => e.method === 'PATCH', { statusCode: 412, body: { error: { code: '0x80060882', message: 'Version mismatch' } }, unapplied: true });
     const answered = await withWorkflowEffect({ store: s.store, effect: activation, workflowConditionalEdits: false, observedState: 'Draft' },
-      () => sdk.dataverse.patch(`/workflows(${FLOW_ROW})`, { statecode: 1, statuscode: 2 }, { headers: { 'If-Match': 'W/"1"' } })).catch((e) => e);
+      (_r, _c, view) => view(sdk.dataverse).patch(`/workflows(${FLOW_ROW})`, { statecode: 1, statuscode: 2 }, { headers: { 'If-Match': 'W/"1"' } })).catch((e) => e);
     assert.equal(answered.statusCode ?? answered.status, 412);
     assert.deepEqual(s.store.readGroup(family, FLOW_KEY).effects.map((e) => e.state), ['confirmed', 'definitely-unsent']);
     s.wire.workflows.delete(FLOW_ROW);
@@ -3033,3 +3276,192 @@ for (const family of ['rule', 'bpf']) {
     assert.deepEqual([audit.generation, audit.publication, audit.attempt.effects], [null, null, [{ effect: 'create', state: 'confirmed' }, { effect: 'state', state: 'definitely-unsent' }]], 'created, never activated');
   });
 }
+
+test('the engine route\'s table publisher names a table failed only after the dispatch mark is recorded: a mark that fails sends nothing and names none', async () => {
+  const { createManagedTablePublisher } = require('../host/managed-scope-publisher.js');
+  const s = await setup();
+  await runManagedFeature({ ...ports(s.wire, s.sdk, { key: 'account/main', id: MAIN, formxml: '<form v="1"/>' }), store: s.store, barrier: s.barrier });
+  const provision = Object.freeze({});
+  const wiring = {
+    provision, barrier: s.barrier,
+    workspaces: () => ({ register: () => undefined, close: () => undefined }),
+    publication: () => ({ permit: async (args, work) => work({ post: async (p, body) => { await args.onDispatch(); return s.sdk.dataverse.post(p, body); } }) }),
+  };
+  s.store.markPublishDispatch = () => { throw storeWriteFailure(); };
+  const publisher = createManagedTablePublisher({ store: s.store, barrier: s.barrier, client: s.sdk.dataverse, halt }, wiring);
+  s.barrier.route('account', 'test');
+  const told = [];
+  await assert.rejects(publisher.flush(['account'], { onHalt: (p) => told.push(p) }));
+  assert.deepEqual(told, [{ published: [], withheld: [], failed: [] }]);
+  assert.equal(s.wire.publishes('account').length, 0, 'nothing was sent');
+});
+// The next run's one read-only pass over a view's table publish an earlier run lost (host/view-publication-recovery.js), over the
+// real store, barrier, layer readers and table publisher. Proof needs every group of the dispatch to show what it shipped and one
+// layer the publish changed; whatever stays uncertain is said unproved with that dispatch's own approval and nothing else.
+const { visit: visitLostViewPublish } = require('../host/view-publication-recovery.js');
+const { createManagedTablePublisher } = require('../host/managed-scope-publisher.js');
+const LOST_VIEWS = [['account/active', '41414141-4141-4414-8414-414141414141'], ['account/open', '42424242-4242-4424-8424-424242424242'], ['contact/active', '43434343-4343-4434-8434-434343434343']];
+const lostViewRow = (id, v, table = 'account') => ({ savedqueryid: id, name: id.slice(0, 2), description: null, returnedtypecode: table, fetchxml: `<fetch v="${v}"/>`, layoutxml: '<grid/>' });
+// A view saved changed and committed owing its table's publish, as the views phase leaves it before that publish.
+function owedView(s, [key, id], table = 'account') {
+  const { savedQueryLayerSha256 } = require('../../engine/managed/savedquery-published.js');
+  const scope = { type: 'table', table };
+  s.wire.putQuery('savedqueries', 'savedqueryid', lostViewRow(id, 0, table), { publishedToo: true });
+  s.wire.putQuery('savedqueries', 'savedqueryid', lostViewRow(id, 1, table));
+  const t = s.store.prepareAttempt({ family: 'view', key, baseGeneration: null, root: { kind: 'view', key, id }, knownScopes: [scope], declarationSha256: H('e') });
+  s.store.markSending(t, { ...expected(id), proofSchema: 'view-v1' });
+  s.store.noteSaved(t, { proof: null, acknowledgedRoot: true });
+  s.store.commitGroup({ token: t, baseGeneration: null, records: [rec('view', key, id)], proof: PROOF, consumerState: { baseline: {} }, publication: { scope, state: 'owed', desiredSha256: savedQueryLayerSha256('view', lostViewRow(id, 1, table)), dispatchToken: null }, proofSchema: 'view-v1' });
+  return { family: 'view', key };
+}
+async function lostViewPublish({ applied, views = 1, s: given, table = 'account', at = 0 }) {
+  const s = given || await setup();
+  const scope = { type: 'table', table };
+  const groups = LOST_VIEWS.slice(at, at + views).map((v) => owedView(s, v, table));
+  s.wire.script((e) => /PublishXml/.test(e.path), { statusCode: 503, body: { error: { code: '0x80040216', message: 'gateway' } }, unapplied: !applied });
+  assert.equal(await codeOf(publishManagedScope({ store: s.store, barrier: s.barrier, scope, groups, client: s.sdk.dataverse, path: `managed views of ${table}`, publish: async (_facet, view = (x) => x) => { const r = await publishTablesXml(view(s.sdk.dataverse), [table]); if (!r.ok) throw Object.assign(new Error(r.reason), { code: 'publish-failed' }); } })), PUBLICATION_UNCONFIRMED);
+  return { s, groups, token: s.store.readGroup('view', groups[0].key).committed.publication.dispatchToken };
+}
+// A fresh process: its store, its publisher routing what the store holds, then the visit. `readers` stand in for the layer readers.
+async function freshVisit(s, { during } = {}) {
+  const n = await nextRun(s);
+  const publisher = createManagedTablePublisher({ store: n.store, barrier: n.barrier, client: n.sdk.dataverse, halt });
+  const units = publisher.routeStored();
+  if (during) during(n);
+  const at = s.wire.log.length;
+  const words = await visitLostViewPublish({ store: n.store, barrier: n.barrier, client: n.sdk.dataverse, units, publisher });
+  const flushed = await publisher.flush(['account']).then((r) => r, (e) => e.cause || e);
+  return { n, words, flushed, reads: s.wire.log.slice(at).filter((e) => /^savedqueries/.test(e.path)).map((e) => `${e.method} ${e.path}`) };
+}
+const pubState = (store, g) => [store.readGroup(g.family, g.key).committed.publication.state, store.readGroup(g.family, g.key).committed.publication.dispatchToken];
+
+test('a fresh run proves a view\'s lost table publish the service applied with one read of each layer at the bound id: confirmed under its own dispatch, nothing sent, the table still withheld, no approval', async () => {
+  const { s, groups, token } = await lostViewPublish({ applied: true });
+  const { n, words, flushed, reads } = await freshVisit(s);
+  const id = LOST_VIEWS[0][1];
+  assert.deepEqual(reads, [`GET savedqueries(${id})/Microsoft.Dynamics.CRM.RetrieveUnpublished()`, `GET savedqueries(${id})`]);
+  assert.deepEqual(pubState(n.store, groups[0]), ['confirmed', token]);
+  assert.deepEqual(flushed, { published: [], withheld: ['account'] }, 'the run\'s quarantine stands');
+  assert.equal(s.wire.publishes().length, 1, 'nothing sent again');
+  assert.equal(words.says('account'), `table account: previous publish verified (dispatch ${token}); no publish sent here; rerun for withheld work`);
+  assert.equal(words.cause().dispatchToken, undefined, 'and offers nothing to accept');
+  assert.equal((await freshVisit(s)).words, null, 'the next run has nothing to visit');
+});
+
+for (const [what, arrange] of [
+  ['the service did not apply it', { applied: false }],
+  ['its bound id reads as no row', { applied: true, during: (s) => { for (let i = 0; i < 2; i += 1) s.wire.script((e) => e.method === 'GET' && e.path.startsWith(`savedqueries(${LOST_VIEWS[0][1]})`), { statusCode: 404, body: { error: { code: '0x80040217', message: 'Does Not Exist' } } }); } }],
+  ['a sibling group of its table is not usable', { applied: true, during: (s) => { const sib = s.store.readGroup('view', owedView(s, LOST_VIEWS[1]).key).committed.publication.desiredSha256; fs.writeFileSync(s.store.file, fs.readFileSync(s.store.file, 'utf8').split(sib).join('*'.repeat(64))); } }],
+  ['a group of its dispatch is not live as shipped', { applied: true, views: 2, during: (s) => { s.wire.putQuery('savedqueries', 'savedqueryid', lostViewRow(LOST_VIEWS[1][1], 0), { publishedToo: true }); s.wire.putQuery('savedqueries', 'savedqueryid', lostViewRow(LOST_VIEWS[1][1], 1)); } }],
+]) {
+  test(`a fresh run does not prove a view's lost table publish when ${what}: nothing confirmed or sent, and the stop names that dispatch's own approval, once`, async () => {
+    const { s, groups, token } = await lostViewPublish(arrange);
+    if (arrange.during) arrange.during(s);
+    const { n, words, flushed } = await freshVisit(s);
+    assert.deepEqual(groups.map((g) => pubState(n.store, g)), groups.map(() => ['unconfirmed', token]));
+    assert.equal(flushed.code, PUBLICATION_UNCONFIRMED);
+    assert.deepEqual([flushed.dispatchToken, flushed.approval], [token, publicationRiskApproval(ACCOUNT, token)]);
+    assert.equal(s.wire.publishes().length, 1, 'nothing sent again');
+    assert.equal(words.says('account'), `table account: an earlier publish may still complete (dispatch ${token}); no publish was sent by this attempt; ${publicationRemedy(ACCOUNT, token)}`);
+    assert.deepEqual([words.cause().dispatchToken, words.cause().approval], [token, publicationRiskApproval(ACCOUNT, token)], 'its own approval');
+  });
+}
+
+test('a view\'s lost table publish committed again while the fresh run read its layers proves nothing: the generation it judged is gone', async () => {
+  const { s, groups, token } = await lostViewPublish({ applied: true });
+  const n = await nextRun(s);
+  const publisher = createManagedTablePublisher({ store: n.store, barrier: n.barrier, client: n.sdk.dataverse, halt });
+  const units = publisher.routeStored();
+  const get = n.sdk.dataverse.get.bind(n.sdk.dataverse);
+  let raced = false;
+  n.sdk.dataverse.get = async (...a) => {
+    const r = await get(...a);
+    if (!raced && /RetrieveUnpublished/.test(a[0])) {
+      raced = true;
+      const other = context(s.dir, createPublicationBarrier()).store;
+      const was = other.readGroup('view', groups[0].key).committed;
+      other.commitGroup({ token: other.prepareAttempt({ family: 'view', key: groups[0].key, baseGeneration: was.generation, root: { kind: 'view', key: groups[0].key, id: LOST_VIEWS[0][1] }, knownScopes: [ACCOUNT], declarationSha256: H('e') }), baseGeneration: was.generation, records: [rec('view', groups[0].key, LOST_VIEWS[0][1])], proof: PROOF, consumerState: { baseline: {} }, publication: was.publication, proofSchema: 'view-v1' });
+    }
+    return r;
+  };
+  const words = await visitLostViewPublish({ store: n.store, barrier: n.barrier, client: n.sdk.dataverse, units, publisher });
+  assert.ok(raced, 'the store was committed again during the read');
+  assert.notEqual(context(s.dir, createPublicationBarrier()).store.readGroup('view', groups[0].key).committed.publication.state, 'confirmed', 'no false proof');
+  assert.doesNotMatch(words.says('account'), /verified/);
+  assert.equal(s.wire.publishes().length, 1);
+});
+
+test('a hold with no earlier publish leaves the fresh run nothing to read; lost publishes on two tables each name their own dispatch, once', async () => {
+  const quiet = await setup();
+  quiet.barrier.hold('a sibling', [ACCOUNT], [], 'a sibling attempt that is not yet proved');
+  assert.equal(await visitLostViewPublish({ store: quiet.store, barrier: quiet.barrier, client: quiet.sdk.dataverse, units: [], publisher: { visit: () => assert.fail('nothing is visited') } }), null, 'the hold is said as it always was');
+  assert.deepEqual(quiet.wire.log.filter((e) => e.method === 'GET'), [], 'and nothing is read');
+
+  const { s, token: onAccount } = await lostViewPublish({ applied: false });
+  const { token: onContact } = await lostViewPublish({ applied: false, s: { ...s, ...(await nextRun(s)) }, table: 'contact', at: 2 });
+  assert.notEqual(onAccount, onContact);
+  const { words } = await freshVisit(s);
+  const CONTACT = { type: 'table', table: 'contact' };
+  assert.ok(words.says('account').includes(publicationRemedy(ACCOUNT, onAccount)) && !words.says('account').includes(onContact), 'each table names its own dispatch only');
+  assert.ok(words.says('contact').includes(publicationRemedy(CONTACT, onContact)) && !words.says('contact').includes(onAccount), 'each table names its own dispatch only');
+  const app = words.app({ tables: ['account', 'contact'], blockedBy: [] });
+  for (const token of [onAccount, onContact]) assert.equal(app.split(`(dispatch ${token})`).length, 2, 'each once');
+  assert.equal(s.wire.publishes().length, 2, 'one send each, in the runs that lost them');
+});
+test('a refused publish over an unconfirmed sibling says what was sent: an earlier publish of the scope when one is recorded, else a change and no earlier publish; never this one', async () => {
+  const { s, token } = await lostViewPublish({ applied: false });
+  const told = await publishForms(s.sdk, s.store, s.barrier, [owedView(s, LOST_VIEWS[1])]).then(() => null, (x) => x.cause || x);
+  assert.equal(told.code, PUBLICATION_UNCONFIRMED);
+  assert.match(told.message, /shares the publish of this scope and an earlier publish of it may still complete; this publish was not sent$/);
+  assert.equal(told.dispatchToken, token);
+  assert.equal(s.wire.publishes().length, 1, 'this publish was not sent');
+
+  const e = await setup();
+  const flow = e.store.prepareAttempt({ family: 'bpf', key: FLOW_KEY, baseGeneration: null, root: { kind: 'bpf', key: FLOW_KEY, id: FLOW_ROW }, knownScopes: [ACCOUNT], declarationSha256: H('e') });
+  e.store.markSending(flow, { ...expected(FLOW_ROW), proofSchema: 'bpf-v1' }, { observed: true, claim: 'first' });
+  const body = { workflowid: FLOW_ROW, name: 'Lost create' };
+  const { sdk } = await sdkOver(losingCreates(e, []), { barrier: e.barrier, workflowEffectGate: createWorkflowEffectGate({ store: e.store }) });
+  await assert.rejects(withWorkflowEffect({ store: e.store, effect: flowCreate(flow, body) }, (_r, _c, view) => view(sdk.dataverse).post('/workflows', body)));
+  const change = await publishForms(e.sdk, e.store, e.barrier, [owedView(e, LOST_VIEWS[1])]).then(() => null, (x) => x.cause || x);
+  assert.equal(change.code, PUBLICATION_UNCONFIRMED);
+  assert.match(change.message, /shares the publish of this scope and a change of it may have been sent and is not confirmed; no earlier publish of this scope is recorded; this publish was not sent$/);
+  assert.equal(change.dispatchToken, undefined);
+  assert.equal(e.wire.publishes().length, 0, 'nothing was published');
+});
+
+test('a refusal over an earlier publish of the scope carries whether it was sent: true once recorded unconfirmed, false while it is still dispatching, for the group\'s own publish and a sibling\'s alike', async () => {
+  // A send whose outcome could not be written stays dispatching, as a run killed during the send leaves it.
+  const stillDispatching = async () => {
+    const s = await setup();
+    const g = owedView(s, LOST_VIEWS[0]);
+    const note = s.store.notePublishOutcome;
+    s.store.notePublishOutcome = () => { throw storeWriteFailure(); };
+    s.wire.script((e) => /PublishXml/.test(e.path), { statusCode: 503, body: { error: { code: '0x80040216', message: 'gateway' } }, unapplied: true });
+    assert.equal(await codeOf(publishManagedScope({ store: s.store, barrier: s.barrier, scope: ACCOUNT, groups: [g], client: s.sdk.dataverse, path: 'managed views of account', publish: async (_facet, view = (x) => x) => { const r = await publishTablesXml(view(s.sdk.dataverse), ['account']); if (!r.ok) throw Object.assign(new Error(r.reason), { code: 'publish-failed' }); } })), 'ENOSPC');
+    s.store.notePublishOutcome = note;
+    return { s, groups: [g], token: s.store.readGroup('view', g.key).committed.publication.dispatchToken };
+  };
+  for (const [state, lost, sent] of [['unconfirmed', () => lostViewPublish({ applied: false }), true], ['dispatching', stillDispatching, false]]) {
+    const { s, groups: [g], token } = await lost();
+    assert.deepEqual(pubState(s.store, g), [state, token], state);
+    const sibling = await publishForms(s.sdk, s.store, s.barrier, [owedView(s, LOST_VIEWS[1])]).then(() => null, (x) => x.cause || x);
+    assert.match(sibling.message, /shares the publish of this scope and an earlier publish of it may still complete/, state);
+    assert.deepEqual([sibling.code, sibling.dispatchToken, sibling.sent], [PUBLICATION_UNCONFIRMED, token, sent], state);
+    const own = await caught(publishManagedScope({ store: s.store, barrier: s.barrier, scope: ACCOUNT, groups: [g], client: s.sdk.dataverse, path: 'managed views of account', publish: async () => {} }));
+    assert.match(own.message, /may have been sent and is not confirmed; it is not sent again$/, state);
+    assert.deepEqual([own.code, own.dispatchToken, own.sent], [PUBLICATION_UNCONFIRMED, token, sent], state);
+    assert.equal(s.wire.publishes().length, 1, `${state}: nothing sent again`);
+  }
+});
+
+test('a sibling view live since its own proved publish does not prove a later lost publish of its table that carried it: the later dispatch stays unproved under its own approval', async () => {
+  const { s, groups: [sibling], token: earlier } = await lostViewPublish({ applied: true, at: 1 });
+  await freshVisit(s);
+  const { groups: [lost], token } = await lostViewPublish({ applied: false, s: { ...s, ...(await nextRun(s)) } });
+  assert.notEqual(token, earlier);
+  const { n, words } = await freshVisit(s);
+  assert.deepEqual([pubState(n.store, lost), pubState(n.store, sibling)], [['unconfirmed', token], ['unconfirmed', token]], 'the sibling rode the later dispatch, already live: no witness');
+  assert.deepEqual([words.cause().dispatchToken, words.cause().approval], [token, publicationRiskApproval(ACCOUNT, token)]);
+  assert.doesNotMatch(words.says('account'), /verified/);
+  assert.equal(s.wire.publishes().length, 2, 'one send each, in the runs that lost them');
+});

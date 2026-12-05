@@ -18,19 +18,21 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { validateAppSpec, pageBindingsProblem, statedPageBindings, migrateAppSpec, PAGE_BINDINGS } = require('../lib/app-spec.js');
-const { statableBindings } = require('../lib/page-bindings.js');
-const { hydrateSpec } = require('../lib/hydrate-spec.js');
-const { runDownload, parseDownloadedPages, pageBindingsReport, pageBindingsNote, main } = require('../download-model-app.js');
-const { runSdkBuild, BuildHalt } = require('../lib/sdk-build.js');
-const { classifyPages } = require('../lib/classify-changes.js');
-const { buildManifest } = require('../lib/page-manifest.js');
+const { validateAppSpec, pageBindingsProblem, statedPageBindings, migrateAppSpec, PAGE_BINDINGS } = require('../host/app-spec.js');
+const { statableBindings } = require('../host/page-bindings.js');
+const { hydrateSpec } = require('./helpers/node-read.js');
+const { parseDownloadedPages, pageBindingsReport, pageBindingsNote } = require('../download-model-app.js');
+const { runDownload } = require('./helpers/handed-sdk-download.js');
+const { finishRead } = require('./helpers/app-read-finish.js');
+const { runSdkBuild, BuildHalt } = require('../host/sdk-build.js');
+const { classifyPages } = require('../../engine/build/changed-only/classify.js');
+const { buildManifest } = require('../../engine/features/pages/manifest.js');
 const { makeSimpleMockSdk } = require('./helpers/mock-sdk.js');
 const { withPageType } = require('./helpers/page-component-type.js');
 const { currentReadSdk } = require('./helpers/app-membership-sdk.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { makeThrottleBudget } = require('../lib/throttle-budget.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
+const { makeThrottleBudget } = require('../../engine/transport/throttle-budget.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const APP_ID = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -419,7 +421,7 @@ test('pageBindingsNote says what a rebuild into another environment cannot bring
 });
 
 // ── the two reviewed built-in operations in a download ──────────────────────────────────────────────────────────────────────────
-// WhoAmI and RetrieveVersion are platform messages (lib/dataverse-operations.js), not Custom APIs: a download that lists them under `customApis` tells the operator to deploy something that
+// WhoAmI and RetrieveVersion are platform messages (engine/contract/dataverse-operations.js), not Custom APIs: a download that lists them under `customApis` tells the operator to deploy something that
 // cannot be deployed. An EXACT catalogue name is reported under `neededInTarget.dataverseOperations` instead — a legacy or contradictory entry too, since a parameter map does not make
 // the name a Custom API — and the binding itself is carried as the page holds it: not repaired, not certified. A list that holds an unsafe field is still left out whole.
 const WHO_AM_I = { name: 'WhoAmI', isFunction: true, displayName: 'Current Dataverse identity', parameterKinds: {} };
@@ -511,6 +513,8 @@ function downloadFixture(pages) {
     if (logical === 'webresource') return /_pagemanifest'/.test(opts.filter || '') ? [{ webresourceid: 'manifest', content: manifestContent }] : [];
     if (logical === 'solutioncomponent') return [{ _solutionid_value: SOLUTION_ID }];
     if (logical === 'solution') return [{ solutionid: SOLUTION_ID, uniquename: 'ContosoBindings', ismanaged: false }];
+    // The organization's base language: the build resolves it before any label is written and refuses when none is reported.
+    if (logical === 'organization') return [{ languagecode: 1033 }];
     return [];
   };
   sdk.updateWebResource = async (id, value) => { manifestContent = Buffer.from(value.content, 'utf8').toString('base64'); };
@@ -580,35 +584,26 @@ test('a page whose list the spec cannot state is downloaded without it, and the 
   }
 });
 
-test('main puts pageBindings in the JSON result, and leaves it out when there is none', async () => {
-  const run = async (result) => {
-    const outDir = tmp('page-bindings-main-');
-    const results = [];
-    await main({
-      argv: ['--env', ENV, '--app', APP_UNIQUE, '--out', outDir],
-      stderr: { write: () => {} },
-      emitResult: (ok, payload) => results.push({ ok, payload }),
-      preflightAuth: async () => ({ ok: true }),
-      makeGenpageSdk: () => ({}),
-      makeDownloadSdk: async () => ({ sdk: { queryRecords: async (_set, opts = {}) => (/uniquename eq/.test(opts.filter || '') ? [{ appmoduleid: APP_ID }] : [{ uniquename: APP_UNIQUE }]) }, cleanup() {} }),
-      runDownload: async () => ({ ok: true, spec: { schemaVersion: 2, solution: { uniqueName: 'ContosoBindings', publisherPrefix: 'contoso' }, app: { name: 'Bindings App', uniqueName: APP_UNIQUE }, entities: [], pages: [], appShell: { areas: [] } }, pages: [], entities: [], webResources: [], droppedSubareas: 0, droppedSubareaDetails: [], dashboardWarnings: [], ...result }),
-      validateAppSpec: () => ({ ok: true, warnings: [] }),
-    });
-    assert.strictEqual(results.length, 1);
-    return results[0];
-  };
-  const report = pageBindingsReport([{ pageId: A, key: 'weather', name: 'Weather', connectorBindings: [WEATHER] }], []);
-  const withReport = await run({ pageBindings: report });
-  assert.strictEqual(withReport.ok, true);
-  assert.deepStrictEqual(withReport.payload.pageBindings, report);
-  const without = await run({});
-  assert.strictEqual('pageBindings' in without.payload, false);
+// The command line prints the operation's answer whole (scripts/host/app-read-download.js, readForDownload), so the field is the answer's.
+test('a download\'s answer carries pageBindings as the read reported it, and leaves it out when no page holds any', async () => {
+  const { result } = await downloadPagesHolding();
+  const { answer, staged } = await finishRead(result);
+  assert.strictEqual(answer.failed, undefined, JSON.stringify(answer));
+  assert.deepStrictEqual(JSON.parse(staged.spec).pages.find((p) => p.key === 'weather').connectorBindings, [WEATHER, SHAREPOINT], 'the published spec states the lists');
+  assert.deepStrictEqual(answer.pageBindings, result.pageBindings);
+  assert.deepStrictEqual(answer.pageBindings.pages.map((p) => p.key), ['weather']);
+  const pages = environmentPages().map(({ connectorBindings, actionBindings, ...rest }) => rest);
+  const { readSdk } = downloadFixture(pages);
+  const { value: none } = await withStderr(() => runDownload({ sdk: readSdk(), genpage: fakeGenpage({ pages: livePages(pages) }), outDir: tmp('page-bindings-answer-none-'), appId: APP_ID, appUnique: APP_UNIQUE }));
+  const without = await finishRead(none);
+  assert.strictEqual(without.answer.failed, undefined, JSON.stringify(without.answer));
+  assert.strictEqual('pageBindings' in without.answer, false);
 });
 
 // ── a spec states a list only whole, and only what is known to be safe ───────────────────────────────────────────────────────────
 // The spec is the artifact that is committed, reviewed and shared; the page's own config.json is the environment's. A binding a page holds can carry more than the runtime reads — a connection id of the
 // environment it was made in, a credential someone put in a connectors.json (as a value, a key, or inside a URL), a property a later runtime adds — and none of it is the spec's to carry. So a list is in the
-// spec only when every key of every entry is a documented property and every value has a conservative shape known to be safe (lib/page-bindings.js has the threat model); otherwise the WHOLE list is left out,
+// spec only when every key of every entry is a documented property and every value has a conservative shape known to be safe (host/page-bindings.js has the threat model); otherwise the WHOLE list is left out,
 // and the download says where — the page, the list, the entry's place and the vetted property — never what. A list left out is one a rebuild does not send: the page keeps it as it is.
 
 // Synthetic values, none a real credential. Each is looked for in everything a download writes or prints.
@@ -639,22 +634,13 @@ async function downloadPagesHolding({ connectorBindings, actionBindings, allowLo
   return { result, stderr, outDir, weather: result.spec.pages.find((p) => p.key === 'weather') };
 }
 
-// What `main` writes to disk and prints for a download's result: the persistence path every sink goes through.
+// What the download writes to disk and prints for a read's result: the engine operation publishes the spec (staged.spec is the
+// app-spec.json it writes) and answers what the command line prints whole, beside the warnings it hands to stderr.
 async function persisted(downloaded) {
-  const outDir = tmp('page-bindings-main-out-');
-  const printed = [];
-  await main({
-    argv: ['--env', ENV, '--app', APP_UNIQUE, '--out', outDir],
-    stderr: { write: () => {} },
-    emitResult: (ok, payload) => printed.push({ ok, payload }),
-    preflightAuth: async () => ({ ok: true }),
-    makeGenpageSdk: () => ({}),
-    makeDownloadSdk: async () => ({ sdk: { queryRecords: async (_set, opts = {}) => (/uniquename eq/.test(opts.filter || '') ? [{ appmoduleid: APP_ID }] : [{ uniquename: APP_UNIQUE }]) }, cleanup() {} }),
-    runDownload: async () => downloaded,
-  });
-  assert.strictEqual(printed.length, 1);
-  assert.strictEqual(printed[0].ok, true, JSON.stringify(printed[0].payload));
-  return { spec: fs.readFileSync(path.join(outDir, 'app-spec.json'), 'utf8'), printed: JSON.stringify(printed) };
+  const { answer, warnings, staged } = await finishRead(downloaded);
+  assert.strictEqual(answer.failed, undefined, JSON.stringify(answer));
+  assert.strictEqual(typeof staged.spec, 'string', 'the spec was published');
+  return { spec: staged.spec, printed: JSON.stringify({ ok: true, ...answer }) + warnings.join('') };
 }
 
 test('a list that holds a credential, a connection id or a property no spec states — in any entry — is left out of the spec WHOLE, and the download says where, never what', async () => {
@@ -762,7 +748,7 @@ test('validateAppSpec refuses a binding property an App Spec does not state, and
 });
 
 test('a build refuses a spec whose binding states a credential or a connection id before it does anything else, and never prints them', async () => {
-  const { buildModelApp } = require('../build-model-app.js');
+  const { buildModelApp } = require('./helpers/build-host-for-test.js');
   const spec = specWithPages({ connectorBindings: [{ ...WEATHER, credentials: { accessToken: SECRET.token }, connectionId: SECRET.connection }] });
   const result = await buildModelApp(spec, { apply: true, appDir: tmp('page-bindings-refused-'), profile: 'deploy' }, {});
   assert.strictEqual(result.ok, false);
@@ -803,7 +789,7 @@ async function downloadThenRebuild({ edit } = {}) {
   const before = genpage.of('update').length;
   const rebuilt = await runSdkBuild(spec, { sdk, genpage, appDir, env: ENV, apply: true, phases: PHASES });
   assert.ok(rebuilt.ok);
-  // `created.pages` is a null-prototype map (lib/own-keys.js: a page's key can be `constructor`), so its entries are compared.
+  // `created.pages` is a null-prototype map (engine/support/own-keys.js: a page's key can be `constructor`), so its entries are compared.
   assert.deepStrictEqual({ ...rebuilt.created.pages }, { weather: WEATHER_ID, detail: DETAIL_ID });
   const updates = genpage.of('update').slice(before);
   assert.strictEqual(updates.length, 2, 'one update per page');
@@ -882,6 +868,8 @@ function freshEnvironmentSdk() {
       if (e === 'sitemap') return /sitemapnameunique eq/.test(filter) ? [{ sitemapid: 'sm-1' }] : [{ sitemapxml: empty }];
       if (e === 'solution' || e === 'webresource' || e === 'systemform') return [];
       if (e === 'savedquery') return [{ savedqueryid: 'defview-x', isdefault: true }];
+      // The organization's base language: the build resolves it before any label is written and refuses when none is reported.
+      if (e === 'organization') return [{ languagecode: 1033 }];
       return [{ publisherid: 'pub-1' }];
     },
     findArtifact: async () => null,
@@ -1322,10 +1310,10 @@ test('a dry run whose read of the references fails says so, and halts nothing', 
 // step's requests go to the real maker-SDK bundle over the strict configuration org (tests/helpers/fake-config-org.js).
 const configurationRouted = (() => {
   const { createConfigOrg } = require('./helpers/fake-config-org.js');
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
-  const { configurationSendOnce } = require('../lib/configuration-transport.js');
-  const { createPassthroughCreates } = require('../lib/creates-passthrough.js');
-  const { attachConfigurationCreateBridge } = require('../lib/configuration-create-writer.js');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
+  const { configurationSendOnce } = require('../host/configuration-transport.js');
+  const { createPassthroughCreates } = require('../host/creates-passthrough.js');
+  const { attachConfigurationCreateBridge } = require('../host/configuration-create-writer.js');
   const CONFIG_KIND = /^(environmentVariable|connectionReference|customApi|duplicateRule)/;
   const CONFIG_PATH = /^\/(duplicaterules|EntityDefinitions\(LogicalName='(connectionreference|customapi|duplicaterule)'\))/;
   return async function routed(mock, spec) {
@@ -1353,7 +1341,7 @@ const configurationRouted = (() => {
   };
 })();
 
-const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
+const { readDeploymentBindings } = require('../host/configuration-artifacts.js');
 
 const declareReferences = (spec) => {
   spec.minimumPluginVersion = '2.21.0';

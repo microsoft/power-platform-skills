@@ -12,10 +12,10 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { planFor, runSdkBuild: runSdkBuildInPlace, roleGrantLabel, resolveRoleGrantTarget } = require('../lib/sdk-build.js');
+const { planFor, runSdkBuild: runSdkBuildInPlace, roleGrantLabel, resolveRoleGrantTarget } = require('../host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 
 function base() {
@@ -80,10 +80,10 @@ test('roleGrants: roleId must be a GUID', () => {
   assert.ok(errs.some((e) => /roleId must be a GUID/.test(e)), JSON.stringify(errs));
 });
 
-// Which role an entry names is decided by one function, which the design document asks too (lib/app-access.js roleGrantRefusals): the gate
+// Which role an entry names is decided by one function, which the design document asks too (engine/contract/app-access.js roleGrantRefusals): the gate
 // reports exactly its words for each way an entry can fail to name one role, and nothing else about the entry's identity.
 test('roleGrants: the identity check is one shared function, and the gate reports exactly its words', () => {
-  const { roleGrantIdentityErrors, roleGrantEntryLabel } = require('../lib/app-spec.js');
+  const { roleGrantIdentityErrors, roleGrantEntryLabel } = require('../host/app-spec.js');
   const privileges = [{ entity: 'contoso_order', access: ['read'] }];
   const cases = [
     [{ role: 'Contoso PM - Project Manager', roleId: '11111111-1111-1111-1111-111111111111', privileges }, 1],
@@ -385,7 +385,7 @@ test('roleGrants: an SDK apply failure HALTS and surfaces the SDK message', asyn
 // that already existed and still exists whether or not the privileges landed — so without a privilege
 // read, a grant that silently failed verifies clean.
 
-const { verifySpec } = require('../lib/verify-spec.js');
+const { verifySpec } = require('../host/verify-spec.js');
 
 const ORDER_PRIVS = [
   { Name: 'prvReadcontoso_order', PrivilegeId: 'ord-read', PrivilegeType: 'Read' },
@@ -504,7 +504,7 @@ test('teardown plans NOTHING for a roleGrant — a grant is one-way by design', 
   // does not record WHO added a privilege, so a revoke could not distinguish a privilege this spec
   // granted from one the role already held — and stripping the latter is the outcome being guarded
   // against. This test exists so that adding a revoke step later is a deliberate, visible decision.
-  const { planTeardown } = require('../lib/sdk-teardown.js');
+  const { planTeardown } = require('../host/sdk-teardown.js');
   const s = base();
   s.roleGrants = [grant()];
   const steps = planTeardown(s, { allowDestructive: true });

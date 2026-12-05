@@ -1,6 +1,6 @@
 'use strict';
 // app.theme (Preview) as the build, changed-only, verify and teardown reach it. The theme's own behaviour (plan, set,
-// remove, reads, download capture) is pinned in app-theme*.test.js; here lib/app-theme.js's entry points are replaced by
+// remove, reads, download capture) is pinned in app-theme*.test.js; here engine/features/app/app-theme.js's entry points are replaced by
 // recorders, so what is pinned is WHERE the engine calls them, what it hands them, and what it does with the answer.
 
 const test = require('node:test');
@@ -9,17 +9,18 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
+const { childConfigDir } = require('./helpers/temp-dirs.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { membershipSpec, membershipSdk, APP } = require('./helpers/app-membership-sdk.js');
 const { fakeGenpage } = require('./helpers/fake-genpage.js');
-const theme = require('../lib/app-theme.js');
-const { classifyAppShell } = require('../lib/classify-changes.js');
-const { verifySpec } = require('../lib/verify-spec.js');
+const theme = require('../../engine/features/app/app-theme.js');
+const { classifyAppShell } = require('../../engine/build/changed-only/classify.js');
+const { verifySpec } = require('../host/verify-spec.js');
 const { readerFor } = require('../verify-model-app.js');
-const { planTeardown } = require('../lib/sdk-teardown.js');
-const { appMembershipWarnings, validateAppSpec } = require('../lib/app-spec.js');
-const { setAppThemeFloor } = require('../lib/app-components.js');
+const { planTeardown } = require('../host/sdk-teardown.js');
+const { appMembershipWarnings, validateAppSpec } = require('../host/app-spec.js');
+const { setAppThemeFloor } = require('../../engine/managed/app-components.js');
 
 const THEME = { basePaletteColor: '#0f6cbd' };
 const LOGO = 'contoso_/images/logo.svg';
@@ -173,8 +174,8 @@ test('a dry run lists the theme as one app step and applies nothing', async (t) 
 });
 
 test('the SDK factory guards theme reads only when asked (themeReads), innermost, and does not pass the option on', () => {
-  const { withVendoredCompiler } = require('../lib/maker-sdk.js');
-  const { isThemeReadGuarded } = require('../lib/app-theme-reads.js');
+  const { withVendoredCompiler } = require('../host/maker-sdk.js');
+  const { isThemeReadGuarded } = require('../host/app-theme-reads.js');
   const passed = [];
   const factory = withVendoredCompiler((options) => { passed.push(options); return {}; });
   const httpClient = { get: async () => ({ status: 200, body: { value: [] } }) };
@@ -288,20 +289,28 @@ test('the wiring loads the theme modules only for a spec that declares a theme (
   const { spawnSync } = require('node:child_process');
   const script = `
     const { inOwnFolder } = require('./helpers/own-app-folder.js');
-    const { runSdkBuild } = require('../lib/sdk-build.js');
+    const { runSdkBuild } = require('../host/sdk-build.js');
     const { membershipSpec, membershipSdk } = require('./helpers/app-membership-sdk.js');
-    const { validateAppSpec, appMembershipWarnings } = require('../lib/app-spec.js');
+    const { validateAppSpec, appMembershipWarnings } = require('../host/app-spec.js');
     (async () => {
       const spec = membershipSpec();
       validateAppSpec(spec); appMembershipWarnings(spec);
       await inOwnFolder(runSdkBuild)(spec, { sdk: membershipSdk({ existing: true }).sdk, apply: true, phases: ['app-shell'] });
-      const loaded = Object.keys(require.cache).filter((f) => /[\\\\/]lib[\\\\/]app-theme(-reads)?\\.js$/.test(f));
+      const loaded = Object.keys(require.cache).filter((f) => /[\\\\/](host[\\\\/]app-theme-reads|features[\\\\/]app[\\\\/]app-theme(-identity)?)\\.js$/.test(f));
       process.stdout.write('\\nLOADED=' + JSON.stringify(loaded) + '\\n');
     })().catch((e) => { process.stderr.write(String(e && e.stack)); process.exit(1); });`;
-  const run = spawnSync(process.execPath, ['-e', script], { cwd: __dirname, encoding: 'utf8', env: { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1' } });
+  // Without NODE_TEST_CONTEXT: the child loads node:test (helpers/own-app-folder.js → temp-dirs.js), and under this run's context it
+  // would write node:test's binary v8 reporter frames to the stdout the LOADED line is read from. Its config folder is then named
+  // here (temp-dirs.js childConfigDir), so no telemetry log of the child lands in the real home folder.
+  const env = { ...process.env, POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1', POWER_PLATFORM_SKILLS_CONFIG_DIR: childConfigDir() };
+  delete env.NODE_TEST_CONTEXT;
+  const run = spawnSync(process.execPath, ['-e', script], { cwd: __dirname, encoding: 'utf8', env });
   assert.equal(run.status, 0, run.stderr);
   const line = run.stdout.split(/\r?\n/).find((l) => l.startsWith('LOADED='));
   assert.ok(line, run.stdout);
+  assert.doesNotMatch(run.stdout, /[\u0000-\u0008\u000e-\u001f]/, 'no node:test v8 frame on the child\'s stdout');
   assert.deepEqual(JSON.parse(line.slice('LOADED='.length)), []);
-  assert.ok(fs.existsSync(path.join(__dirname, '..', 'lib', 'app-theme.js')));
+  for (const file of [['scripts', 'host', 'app-theme-reads.js'], ['engine', 'features', 'app', 'app-theme.js'], ['engine', 'features', 'app', 'app-theme-identity.js']]) {
+    assert.ok(fs.existsSync(path.join(__dirname, '..', '..', ...file)), file.join('/'));
+  }
 });

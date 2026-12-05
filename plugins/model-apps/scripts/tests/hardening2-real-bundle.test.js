@@ -1,6 +1,6 @@
 'use strict';
 // REAL-BUNDLE integration tests for the hardening-2 migration. These drive the re-vendored SDK
-// (scripts/vendor/cds-maker-sdk.cjs) through the pure intent compiler + the generic mutation surface
+// (scripts/vendor/cds-maker-sdk.v2.core.cjs, through host/sdk-bundle.js) through the pure intent compiler + the generic mutation surface
 // exactly as the build engine does (createFormShell: minimal createArtifact -> addElement whole tabs
 // -> drop the seed tab; sub-grids/quick-views as control cells; events at /bag/c), capturing the real
 // serialized wire payloads. The mock-based sdk-build.test.js covers the ENGINE orchestration; these
@@ -11,8 +11,8 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
-const ai = require('../lib/artifact-intent.js');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
+const ai = require('../../engine/features/forms/artifact-intent.js');
 const { formFacts } = require('./wire-facts.js');
 
 const SUBGRID_CLASS_ID = 'E7A81278-8635-4D9E-8D4D-59480B391C5B';

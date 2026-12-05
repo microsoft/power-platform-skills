@@ -1,19 +1,19 @@
 'use strict';
-// The composite create port (lib/creates-port.js createCompositeCreatesPort) and its catalog (lib/creates-catalog.js): the shared
+// The composite create port (host/creates-port.js createCompositeCreatesPort) and its catalog (engine/contract/creates-catalog.js): the shared
 // contract the declared-artifact helpers build on. The real port runs over the REAL bundled SDK and the plugin's REAL HTTP client,
 // against an in-memory Dataverse that holds charts (savedqueryvisualizations), so what is asserted is what reached the wire.
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { chartDef } = require('../lib/sdk-build.js');
-const { createCreatesPort, createCompositeCreatesPort, createCompositePortForSpec, interpretCompositePush } = require('../lib/creates-port.js');
-const { createIntentCatalog, identityFor, reserveChildren, compositeCapability, routeIntent } = require('../lib/creates-catalog.js');
-const { intentFor } = require('../lib/creates-capabilities.js');
-const { stableChildIdV1 } = require('../lib/creates-identity.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
+const { chartDef } = require('../host/sdk-build.js');
+const { createCreatesPort, createCompositeCreatesPort, createCompositePortForSpec, interpretCompositePush } = require('../host/creates-port.js');
+const { createIntentCatalog, identityFor, reserveChildren, compositeCapability, routeIntent } = require('../../engine/contract/creates-catalog.js');
+const { intentFor } = require('../../engine/contract/creates-capabilities.js');
+const { stableChildIdV1 } = require('../../engine/contract/creates-identity.js');
 
-const BUNDLE = path.join(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.join(__dirname, '..', 'host', 'sdk-bundle.js');
 const ENV = 'https://contoso.crm.dynamics.com';
 const SCOPE = { kind: 'table', solution: 'contosocore', table: 'account' };
 const DEF = chartDef({}, { entity: 'account', name: 'By owner', chartType: 'column', groupBy: 'ownerid' });

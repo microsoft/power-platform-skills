@@ -9,15 +9,15 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { withAppBuildLease, buildLockName } = require('../lib/app-operation-lease.js');
-const { ownerStamp } = require('../lib/process-owner.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
+const { withAppBuildLease, buildLockName } = require('../host/app-operation-lease.js');
+const { ownerStamp } = require('../host/process-owner.js');
 const { deadPid } = require('./helpers/kill-target-client.js');
-const { appUniqueName } = require('../lib/app-unique-name.js');
-const A = require('../lib/configuration-artifacts.js');
-const P = require('../lib/configuration-create-plan.js');
-const S = require('../lib/configuration-create-state.js');
-const G = require('../lib/configuration-create-guard.js');
+const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
+const A = require('../host/configuration-artifacts.js');
+const P = require('../host/configuration-create-plan.js');
+const S = require('../host/configuration-create-state.js');
+const G = require('../host/configuration-create-guard.js');
 const { runRecoveryCommand, currentIntentOf } = require('../configuration-recovery.js');
 
 const SOL = 'ContosoSol';
@@ -319,9 +319,9 @@ test('the current intent is compiled the way the build compiled the unit: over a
   assert.equal(currentIntentOf({ ...s, customApis: [] }, grown, { bindings, solution: SOL }), null);
 });
 
-// The SDK as a build left it in the app's durable workspace: the bundle itself, fetching the recorded root into the workspace as the
+// The SDK as a build left it in the app's durable workspace: the bundle the scripts load (host/sdk-bundle.js), fetching the recorded root into the workspace as the
 // build's overwriting read does, so the copy and its last-synced snapshot are real SDK files.
-const bundle = require('../vendor/cds-maker-sdk.cjs');
+const bundle = require('../host/sdk-bundle.js');
 async function workspaceCopy(org, workspaceDir, type, id) {
   const sdk = bundle.createMakerSdk({
     workspaceStorage: bundle.createNodeWorkspaceStorage(workspaceDir),
@@ -405,7 +405,7 @@ for (const [label, kind, key, gone, binding, other] of [
   test(`defer is refused while a page still calls the root through ${label}, and a build guard refuses the page after deferral`, async () => {
     const app = appWithUnit(spec(), kind, key);
     const calling = { ...gone, ...pageWith(binding) };
-    assert.equal(require('../lib/app-spec.js').validateAppSpec(calling).ok, true);
+    assert.equal(require('../host/app-spec.js').validateAppSpec(calling).ok, true);
     fs.writeFileSync(path.join(app.appDir, 'app-spec.json'), JSON.stringify(calling));
     const prepareArgv = ['prepare', '--app-dir', app.appDir, '--env', ENV, '--unit', app.unitId, '--resolution', 'defer'];
     const refused = await run(prepareArgv, { httpClient: noClient });

@@ -1,0 +1,7 @@
+{
+  "case": "earlier-symlink-no-language",
+  "difference": "PRIOR_SPEC_UNSAFE_NOT_PRESERVED",
+  "twin": "kitchen",
+  "insertedLine": "WARNING: the app-spec.json in <work>/out was not read (it is not a regular file with one name), so its languageCode and minimumPluginVersion were not preserved.",
+  "recordSha256": "6613c613aed70153997816c13127d864466aa566d7c27ab0aa81deeee51a73af"
+}

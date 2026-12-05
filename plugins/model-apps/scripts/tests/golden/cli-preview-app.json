@@ -1,0 +1,80 @@
+{
+  "contract/bom-spec": {
+    "argv": [
+      "--spec",
+      "@app/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "[uncaught] SyntaxError: <JSON.parse error>\n",
+    "files": {}
+  },
+  "contract/missing-spec": {
+    "argv": [
+      "--spec",
+      "@nowhere.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "[uncaught] Error: ENOENT: no such file or directory, open '<RUN>/nowhere.json'\n",
+    "files": {}
+  },
+  "contract/not-an-object": {
+    "argv": [
+      "--spec",
+      "@app/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": "APP: (unnamed app)\n\n=== Data model ===\n  (no tables)\n\n=== Sitemap (appShell) ===\n  (no sitemap)\n\n=== Views & charts ===\n  (none)\n\n=== Forms ===\n  (no forms)\n\n=== Pages (generative) ===\n  (no pages)\n",
+    "stderr": "",
+    "files": {}
+  },
+  "contract/positional": {
+    "argv": [
+      "--spec",
+      "@app/app-spec.json",
+      "extra"
+    ],
+    "exit": 0,
+    "stdout": {
+      "sha256": "0c0256c9f131f86df79d1a9a4924f66f6164055c2b20bbcbb74231fc0552a5f3",
+      "bytes": 4522,
+      "head": "APP: Support Desk"
+    },
+    "stderr": "",
+    "files": {}
+  },
+  "contract/spec-without-at": {
+    "argv": [
+      "--spec",
+      "app/app-spec.json"
+    ],
+    "exit": 0,
+    "stdout": {
+      "sha256": "0c0256c9f131f86df79d1a9a4924f66f6164055c2b20bbcbb74231fc0552a5f3",
+      "bytes": 4522,
+      "head": "APP: Support Desk"
+    },
+    "stderr": "",
+    "files": {}
+  },
+  "contract/spec-without-value": {
+    "argv": [
+      "--spec"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "✗ --spec requires a value\nUsage: node scripts/preview-app.js --spec @<app-folder>/app-spec.json\n",
+    "files": {}
+  },
+  "contract/unparseable-spec": {
+    "argv": [
+      "--spec",
+      "@app/app-spec.json"
+    ],
+    "exit": 1,
+    "stdout": "",
+    "stderr": "[uncaught] SyntaxError: <JSON.parse error>\n",
+    "files": {}
+  }
+}

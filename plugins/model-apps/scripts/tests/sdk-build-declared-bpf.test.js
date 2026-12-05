@@ -1,42 +1,43 @@
 'use strict';
 // Declared business process flows (businessProcessFlows[].reconcile: "declared") wired into the build: the spec gate, the
-// business-process-flows phase's dispatch to the managed flow helper (lib/bpf-settlement.js settleDeclaredBpf), the halt it is
-// given, the workflow effect gate the build binds to its store (lib/deferred-workflow-gate.js), the backing table it hands to the
+// business-process-flows phase's dispatch to the managed flow helper (host/bpf-settlement.js settleDeclaredBpf), the halt it is
+// given, the workflow effect gate the build binds to its store (host/deferred-workflow-gate.js), the backing table it hands to the
 // role grants, and a stored attempt whose declaration left the spec. Everything runs through the real engine
-// (lib/sdk-build.js runSdkBuild), the real vendored SDK and the plugin's real client over an in-memory workflow table
+// (host/sdk-build.js runSdkBuild), the real vendored SDK and the plugin's real client over an in-memory workflow table
 // (helpers/workflow-wire.js) that enforces If-Match, with the CLI's transport shape: the publication barrier with the send
 // observer inside it, and the gate on the client.
 // The round trip is here too: the typed approval (build-model-app.js authorizationKeys), verify's check of a bound flow
-// (lib/verify-spec.js over verify-model-app.js readerFor) and the explicit managed download's restore (download-model-app.js main), each
+// (host/verify-spec.js over verify-model-app.js readerFor) and the explicit managed download's restore (download-model-app.js main), each
 // over the same wire, and the whole CLI assembly (build-model-app.js buildModelApp) from the printed approval to the download.
-// The build path is behind lib/declared-features.js; each test sets it explicitly and restores it.
+// The build path is behind engine/contract/declared-features.js; each test sets it explicitly and restores it.
 
 const test = require('node:test');
+// First: the managed download's seam must be in place before anything loads the engine's operations (helpers/managed-download.js).
+const { managedDownload } = require('./helpers/managed-download.js');
 const assert = require('node:assert/strict');
-const { runSdkBuild, personaRoleSpecFor } = require('../lib/sdk-build.js');
-const { validateAppSpec, BPF_ROLE_ACCESS } = require('../lib/app-spec.js');
-const { JOB_NAME } = require('../lib/persona-restore.js');
+const { runSdkBuild, personaRoleSpecFor } = require('../host/sdk-build.js');
+const { validateAppSpec, BPF_ROLE_ACCESS } = require('../host/app-spec.js');
+const { JOB_NAME } = require('../../engine/features/app/persona-restore.js');
 const { withRoles, CHILD_BU, ORG_OWNED } = require('./helpers/role-wire.js');
-const { openManagedBindings, attemptProvenUnsent } = require('../lib/managed-bindings.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
-const { createDeferredWorkflowGate } = require('../lib/deferred-workflow-gate.js');
-const { DECLARED_FEATURES } = require('../lib/declared-features.js');
-const { currentWorkflowEffect } = require('../lib/workflow-effect-context.js');
-const { RETRY } = require('../lib/retry-policy.js');
+const { openManagedBindings, attemptProvenUnsent } = require('../host/managed-bindings.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { createAttemptSendObserver } = require('../host/managed-feature-contract.js');
+const { createDeferredWorkflowGate } = require('../host/deferred-workflow-gate.js');
+const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
+const { RETRY } = require('../host/retry-policy.js');
 const { createWorkflowWire, ORIGIN } = require('./helpers/workflow-wire.js');
 const { sdkOver, clientOver } = require('./helpers/managed-wire.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { configureWithViews } = require('./helpers/sdk-views.js');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
-const { buildModelApp, authorizationKeys } = require('../build-model-app.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+const { buildModelApp, authorizationKeys } = require('./helpers/build-host-for-test.js');
 const { readerFor, isolatedReaderFor } = require('../verify-model-app.js');
-const { main: downloadMain } = require('../download-model-app.js');
-const { verifySpec } = require('../lib/verify-spec.js');
-const { readVerifyManifest } = require('../lib/declared-form-io.js');
-const { storeFileName } = require('../lib/managed-bindings.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
+const { verifySpec } = require('../host/verify-spec.js');
+const { readVerifyManifest } = require('../host/declared-form-io.js');
+const { storeFileName } = require('../host/managed-bindings.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
 
 const SOLUTION = 'BP';
 const APP = 'new_bpapp';
@@ -96,7 +97,7 @@ async function build(wire, dir, spec, { gate = true, configureSdk, sdkDir, ...op
     workflowEffectGate.bind = (store) => { binds.push(store); return bind(store); };
   }
   const { sdk } = await sdkOver(wire, { barrier, observer: sendObserver, workflowEffectGate, ...(sdkDir ? { workspaceDir: sdkDir } : {}) });
-  if (configureSdk) await configureSdk(sdk, workflowEffectGate);
+  if (configureSdk) await configureWithViews(sdk, (s) => configureSdk(s, workflowEffectGate));
   const mark = wire.log.length;
   const warnings = [];
   let out;
@@ -209,6 +210,30 @@ test('a declared flow is created Draft under its catalog ids, proved, then activ
   });
 });
 
+// The way out a lost activation's stop names, through the build: the maker activates the exact row by hand and reruns. The
+// rerun proves it by reading and sends no state change; the one write it may still make is the flow's solution membership,
+// which this wire never reports held (its solution read answers no rows), so it is exactly that add.
+test('a declared flow whose activation answer was lost: once the maker activates it by hand, the rebuild binds it, its one write the membership add', async () => {
+  await withBpf(true, async () => {
+    const wire = createWorkflowWire();
+    const dir = makeTempDir('declared-bpf-');
+    wire.script((e) => e.method === 'PATCH' && /^workflows\(/i.test(e.path), { error: 'socket hang up', code: 'ECONNRESET', unapplied: true });
+    assert.ok((await build(wire, dir, specWith([FLOW]))).err);
+    const stuck = await build(wire, dir, specWith([FLOW]));
+    assert.match(chainText(stuck.err), /Activate the process flow yourself if it is as declared, then rerun: the run proves it by reading, and the state change is not sent again/);
+    assert.deepEqual(stuck.writes.filter((c) => /^workflows/i.test(c.path)), [], 'the activation is not sent again');
+    const id = storeOf(dir).readGroup('bpf', GROUP).pending.root.id;
+    Object.assign(wire.row(id), { statecode: 1, statuscode: 2, version: wire.row(id).version + 1 });
+    const out = await build(wire, dir, specWith([FLOW]));
+    assert.equal(out.err, undefined, chainText(out.err));
+    assert.deepEqual(out.writes.map((c) => `${c.method} ${c.path}`), ['POST AddSolutionComponent']);
+    assert.ok(JSON.stringify(out.writes[0].body).includes(id), 'the add names the flow');
+    const { committed, pending } = storeOf(dir).readGroup('bpf', GROUP);
+    assert.equal(pending, null);
+    assert.equal(committed.root.id, id);
+  });
+});
+
 // #796: the flow's identity read on a table this invocation created can meet the table's metadata-cache lag (HTTP 400 0x80041102 "…was not found in the MetadataCache…"). The build's stop is then one its bounded
 // retry may ride out (build-model-app.js isTransientHalt); with the table not created by this invocation the same answer stays final. Nothing is sent either way, and the next build creates the flow once.
 test('a declared flow whose identity read meets the lag of a table this invocation created stops as a retry may ride out, and the next attempt creates it once (#796)', async () => {
@@ -237,7 +262,7 @@ test('a declared flow whose identity read meets the lag of a table this invocati
 // a lag on the flow's identity read is read again in place within the build's one retry allowance, and once that is spent the build stops
 // with the service's own answer in the words the CLI prints (dataverse-auth.js emitResult: redactOutput(err.message)), not only in its cause chain.
 test('a declared flow\'s identity read on a table this invocation created is read again in place; past the build\'s retries the printed stop quotes the service\'s answer (#796)', async () => {
-  const { redactOutput } = require('../lib/output-redaction.js');
+  const { redactOutput } = require('../host/output-redaction.js');
   const MESSAGE = "The entity with a name = 'new_ticket' with namemapping = 'Logical' was not found in the MetadataCache.LazyDynamicMetadataCache with version 1 and timestamp 1";
   const nameRead = (e) => e.method === 'GET' && e.path === 'workflows';
   await withBpf(true, async () => {
@@ -350,7 +375,7 @@ test('a stored flow change still waiting to be proved after its declaration left
 
 test('a settled flow whose stored backing table the settlement does not answer has it read by id, and one that cannot be read stops the run unmapped', async () => {
   await withBpf(true, async () => {
-    const settlement = require('../lib/bpf-settlement.js');
+    const settlement = require('../host/bpf-settlement.js');
     const real = settlement.settleDeclaredBpf;
     settlement.settleDeclaredBpf = async (args) => ({ ...(await real(args)), uniqueName: null });
     try {
@@ -598,34 +623,20 @@ test('verify lists a reader that cannot read a flow as unverified, and a flow th
 
 // --- the explicit managed download -------------------------------------------------------------------------------------------
 
-// download-model-app.js main with its side effects replaced: the download's SDK is a real one over the wire, and runDownload answers
-// the spec a download of this app hydrates, which holds no process flow (a plain download reconstructs none), or `plain` if given.
-async function download(wire, out, argv, { plain, personas, appId, ...extra } = {}) {
-  const { sdk } = await sdkOver(wire);
-  const dl = Object.create(sdk);
-  dl.queryRecords = async (table, o) => (table === 'appmodule' ? [{ uniquename: APP, ...(appId ? { appmoduleid: appId } : {}) }] : sdk.queryRecords(table, o));
+// The command line's download (download-model-app.js main) over the wire (helpers/managed-download.js): the app's read answers the spec
+// a download of this app hydrates, which holds no process flow (a plain download reconstructs none), or `plain` if given; `spec`
+// answers that spec instead, and `read` the whole read (helpers/managed-download.js).
+async function download(wire, out, argv, { plain, personas, appId, spec, read } = {}) {
   const downloaded = specWith([]);
   delete downloaded.businessProcessFlows;
   if (plain) downloaded.businessProcessFlows = plain;
   // A plain download writes no personas[]; `personas` stands in for a spec that has them, the control of a flow that names one.
-  // `appId` is the app's id in the app read, which the persona proof needs to read the roles the app is associated with.
+  // `appId` is the app's id in the app's lookups, which the persona proof needs to read the roles the app is associated with.
   if (personas) downloaded.personas = personas;
-  const emitted = [];
-  const said = [];
   const mark = wire.log.length;
-  await downloadMain({
-    argv: ['--env', ORIGIN, '--app', '00000000-0000-0000-0000-00000000a333', '--out', out, ...argv],
-    stderr: { write: (text) => { said.push(String(text)); return true; } },
-    exit: () => {},
-    emitResult: (ok, payload) => emitted.push({ ok, payload }),
-    preflightAuth: async () => ({ ok: true }),
-    makeDownloadSdk: async () => ({ sdk: dl, cleanup() {} }),
-    makeGenpageSdk: () => ({}),
-    runDownload: async () => ({ ok: true, spec: downloaded, pages: [], entities: [], webResources: [], droppedSubareas: 0, droppedSubareaDetails: [] }),
-    ...extra,
-  });
+  const { emitted, said } = await managedDownload({ request: wire.request, origin: ORIGIN, app: APP, ...(appId ? { appId } : {}), out, argv, read: read || (() => ({ spec: spec || downloaded })) });
   const specFile = path.join(out, 'app-spec.json');
-  return { emitted, said: said.join(''), calls: wire.log.slice(mark), written: fs.existsSync(specFile) ? JSON.parse(fs.readFileSync(specFile, 'utf8')) : null };
+  return { emitted, said, calls: wire.log.slice(mark), written: fs.existsSync(specFile) ? JSON.parse(fs.readFileSync(specFile, 'utf8')) : null };
 }
 const storeFileOf = (dir) => path.join(dir, storeFileName(environmentFingerprint(ORIGIN), APP, SOLUTION));
 
@@ -760,7 +771,9 @@ function answerGets(r, match, answer) {
 const json = (body) => ({ statusCode: 200, headers: {}, body: JSON.stringify(body) });
 const isAssociation = (req) => /appmoduleroles_association/.test(req.url);
 const isTables = (req) => /\/EntityDefinitions\?/.test(req.url);
-const associationPage2 = `${ORIGIN}/api/data/v9.2/appmodules(${APP_ID})/appmoduleroles_association?$select=roleid&page=2`;
+// The association's next page, as the service links it: the first page's own URL with a `$skiptoken` (a run's session follows only a
+// link of the collection it read, on the API root it read it at: engine/transport/continuation-chain.js).
+const associationPage2 = (req) => `${req.url}&$skiptoken=2`;
 
 test('the explicit managed download writes a persona a restored flow names from its role, when a rebuild provably leaves that role as it is', async () => {
   await withBpf(true, async () => {
@@ -820,9 +833,9 @@ test('the persona proof reads every page of the app association: a role the serv
     const pages = [];
     answerGets(r, isAssociation, (req) => {
       pages.push(req.url);
-      return /page=2/.test(req.url)
+      return /\$skiptoken=2/.test(req.url)
         ? json({ value: [{ roleid: r.roleId }] })
-        : json({ value: [{ roleid: '00000000-0000-4000-8000-00000000eeee' }], '@odata.nextLink': associationPage2 });
+        : json({ value: [{ roleid: '00000000-0000-4000-8000-00000000eeee' }], '@odata.nextLink': associationPage2(req) });
     });
     const got = await download(r.wire, makeTempDir('declared-bpf-'), r.flags, { appId: APP_ID });
     assert.equal(got.emitted[0].ok, true, JSON.stringify(got.emitted) + got.said);
@@ -865,9 +878,9 @@ test('the explicit managed download writes no persona it cannot prove from its r
       // Whether the app is associated is written as `appAccess`, so only a complete, well-formed association read decides it.
       ['an app association answered without its list', {}, (r) => answerGets(r, isAssociation, () => json({ unexpected: 'no list' })), /whether the app is associated with its role could not be read \(the association rows: no readable result set\)$/],
       ['an app association row that names no role', {}, (r) => answerGets(r, isAssociation, () => json({ value: [{ roleid: r.roleId }, { name: 'no id' }] })), /whether the app is associated with its role could not be read \(an association row names no role\)$/],
-      ['an app association page after the first refused', {}, (r) => answerGets(r, isAssociation, (req) => (/page=2/.test(req.url)
+      ['an app association page after the first refused', {}, (r) => answerGets(r, isAssociation, (req) => (/\$skiptoken=2/.test(req.url)
         ? { statusCode: 403, headers: {}, body: JSON.stringify({ error: { code: '0x80040220', message: 'no read privilege' } }) }
-        : json({ value: [{ roleid: r.roleId }], '@odata.nextLink': associationPage2 }))), /whether the app is associated with its role could not be read \(the association rows: HTTP 403 /],
+        : json({ value: [{ roleid: r.roleId }], '@odata.nextLink': associationPage2(req) }))), /whether the app is associated with its role could not be read \(the association rows: HTTP 403 /],
       // A second marked role of the name, and a lookup the server cuts to one row with a next link: one row read is not one role.
       ['a role lookup cut short', {}, (r) => {
         r.roles.addRole({ name: 'Dispatcher' });
@@ -875,14 +888,14 @@ test('the explicit managed download writes no persona it cannot prove from its r
           const answer = await prior(req);
           const body = JSON.parse(answer.body);
           body.value = body.value.slice(0, 1);
-          body['@odata.nextLink'] = `${ORIGIN}/api/data/v9.2/roles?page=2`;
+          body['@odata.nextLink'] = `${ORIGIN}/api/data/v9.2/roles?$skiptoken=2`;
           return { ...answer, body: JSON.stringify(body) };
         });
       }, /its role lookup was cut short, so it is not known to be the only role named 'Dispatcher' in the root business unit$/],
       ['table metadata the server says continues', {}, (r) => answerGets(r, isTables, async (req, prior) => {
         const answer = await prior(req);
         const body = JSON.parse(answer.body);
-        body['@odata.nextLink'] = `${ORIGIN}/api/data/v9.2/EntityDefinitions?page=2`;
+        body['@odata.nextLink'] = `${ORIGIN}/api/data/v9.2/EntityDefinitions?$skiptoken=2`;
         return { ...answer, body: JSON.stringify(body) };
       }), /which table each privilege of its role belongs to could not be read \(the answer says more tables exist\)$/],
       ['table metadata refused', {}, (r) => answerGets(r, isTables, () => ({ statusCode: 403, headers: {}, body: JSON.stringify({ error: { code: '0x80040220', message: 'no metadata access' } }) })), /which table each privilege of its role belongs to could not be read \(HTTP 403\)$/],
@@ -1037,16 +1050,13 @@ test('a managed download with nothing to write as fragments writes nothing there
 });
 
 // The managed download of an app with one declared process and one generative page into a folder that holds a maker's edit of that page
-// and an older spec: the real page download runs over a page backend, and the restore input is the flow this wire built. Call inside
-// withBpf. `run()` downloads; `staged()` says whether the download was asked to stage its pages; `stagingLeft()` lists staging folders left.
+// and an older spec: the read stages the page's new text in the run's staging session, as the page download does (stagingPageSink),
+// and the restore input is the flow this wire built. Call inside withBpf. `run()` downloads; `staged()` says whether the page went
+// to the run's staging; `stagingLeft()` lists staging folders left.
 async function managedPagesFixture() {
-  const { runDownload } = require('../download-model-app.js');
-  const { currentReadSdk } = require('./helpers/app-membership-sdk.js');
-  const { fakeGenpage } = require('./helpers/fake-genpage.js');
-  // Its own flow, persona and app id, so the tests that use it stand without the persona-proof tests (and their constants) above.
+  // Its own flow and persona, so the tests that use it stand without the persona-proof tests (and their constants) above.
   const roled = { ...FLOW, securityRoles: { personas: ['Dispatcher'] } };
   const dispatcher = { persona: 'Dispatcher', jobs: [{ name: 'Triage tickets', privileges: [{ entity: 'new_ticket', access: ['read', 'write'] }] }] };
-  const appId = '00000000-0000-0000-0000-00000000a333';
   const wire = createWorkflowWire();
   const dir = makeTempDir('declared-bpf-');
   assert.equal((await build(wire, dir, { ...specWith([roled]), personas: [dispatcher] })).err, undefined);
@@ -1057,28 +1067,13 @@ async function managedPagesFixture() {
   fs.writeFileSync(pageFile, 'MAKER EDIT THAT MUST SURVIVE FAILURE');
   const oldSpec = JSON.stringify({ ...specWith([]), pages: [{ key: 'old', name: 'Page', pageId: pid }] });
   fs.writeFileSync(path.join(out, 'app-spec.json'), oldSpec);
-  const xml = `<SiteMap><Area><Group><SubArea GenPageId="${pid}" Title="Page"/><SubArea Entity="new_ticket"/></Group></Area></SiteMap>`;
-  const layer = '00000000-0000-4000-8000-00000000cccc';
-  const pageSdk = currentReadSdk({
-    fetchArtifact: async () => ({ name: 'BP App', uniqueName: APP, siteMap: { areas: [{ title: 'Main', groups: [{ title: 'Records', subAreas: [{ type: 'GenPage', genPageId: pid, title: 'Page' }, { type: 'Entity', entity: 'new_ticket' }] }] }] } }),
-    queryRecords: async (logical) => {
-      if (logical === 'appmodule') return [{ appmoduleid: appId, appmoduleidunique: layer, uniquename: APP }];
-      if (logical === 'appmodulecomponent') return [{ objectid: '00000000-0000-4000-8000-00000000dddd', componenttype: 62 }];
-      if (logical === 'sitemap') return [{ sitemapxml: xml }];
-      return [];
-    },
-    fetchEntityMetadata: async (logical) => ({ schemaName: logical, displayName: 'Ticket', primaryNameAttribute: 'new_subject' }),
-  }, { appId, layerId: layer, sitemapXml: xml });
   const source = 'export default function Page(){return null;}';
-  const genpage = fakeGenpage({ pages: [{ pageId: pid, name: 'Page', source }] });
-  let staged;
+  let staged = false;
   const run = () => download(wire, out, ['--include-managed', '--managed-manifest', storeFileOf(dir)], {
-    // The real page download, over a page backend; the restore input is the flow this wire built.
-    runDownload: async (args) => {
-      const real = await runDownload({ ...args, sdk: pageSdk, genpage });
-      assert.equal(real.ok, true, JSON.stringify(real));
-      staged = args.stagePages;
-      return { ...real, spec: specWith([]) };
+    read: async (_options, { pageSink }) => {
+      await pageSink.replaceSource(`pages/${pid}/page.tsx`, source);
+      staged = true;
+      return { spec: specWith([]) };
     },
   });
   const stagingLeft = () => fs.readdirSync(out).filter((n) => n.startsWith('.download-pages.'));
@@ -1141,7 +1136,7 @@ for (const [what, plant, refusal] of [
 
 
 test('the fragments file is made by an exclusive create under a new name: a name that is taken, even at the last moment, is left as it is and another is used', () => {
-  const { settleFragments } = require('../lib/managed-fragments.js');
+  const { settleFragments } = require('../host/managed-fragments.js');
   const ITEMS = [{ family: 'bpf', key: GROUP }];
   const at = new Date('2026-11-03T17:14:12.667Z');
   const nameOf = (suffix) => `managed-fragments-20261103T171412Z-${suffix}.json`;
@@ -1273,7 +1268,7 @@ test('the fragments file is made by an exclusive create under a new name: a name
 });
 
 test('the fragments file is written in the folder that was checked: a parent junction retargeted after the check, to a folder whose .maker-workspace is a junction elsewhere, does not move the write there', () => {
-  const { settleFragments } = require('../lib/managed-fragments.js');
+  const { settleFragments } = require('../host/managed-fragments.js');
   const linkType = process.platform === 'win32' ? 'junction' : 'dir';
   const name = 'managed-fragments-20261103T182124Z-aaaaaa.json';
   const checked = makeTempDir('declared-bpf-');
@@ -1666,7 +1661,7 @@ test('a removed flow whose operation was never sent is only noted: no read of it
     const wire = createWorkflowWire();
     const dir = makeTempDir('declared-bpf-');
     const denied = await build(wire, dir, specWith([FLOW]), {
-      configureSdk: (sdk) => { sdk.executePrepared = async () => { throw Object.assign(new Error('flow operation unavailable'), { code: 'BPF_API_UNAVAILABLE' }); }; },
+      configureSdk: (sdk) => { sdk.pushPrepared = async () => { throw Object.assign(new Error('flow operation unavailable'), { code: 'BPF_API_UNAVAILABLE' }); }; },
     });
     assert.ok(denied.err);
     assert.deepEqual(denied.writes, []);
@@ -1796,17 +1791,17 @@ for (const [family, f] of Object.entries(FAMILIES)) {
       const raw = wire.request;
       wire.request = async (req) => {
         if (req.method !== 'GET' && /\/workflows/i.test(req.url)) {
-          const context = currentWorkflowEffect();
-          assert.ok(context, 'a managed workflow write runs inside its effect');
-          const record = storeOf(dir).readGroup(family, f.key).effects.find((e) => e.token === context.token);
-          assert.equal(record && record.state, 'dispatching');
+          // The write runs inside its effect (its view's context): the gate marked exactly one record dispatching before it left.
+          const dispatching = storeOf(dir).readGroup(family, f.key).effects.filter((e) => e.state === 'dispatching');
+          assert.equal(dispatching.length, 1, 'a managed workflow write runs inside its effect');
+          const record = dispatching[0];
           if (req.method === 'PATCH') assert.ok(Object.entries(req.headers || {}).some(([k, v]) => k.toLowerCase() === 'if-match' && v));
           observed.push({ token: record.token, effect: record.effect });
         }
         return raw(req);
       };
       const failFirst = await build(wire, dir, f.spec(f.decl), { ...f.opts, configureSdk: (sdk) => {
-        sdk.executePrepared = async () => { throw Object.assign(new Error('before transport'), { code: 'ECONNREFUSED' }); };
+        sdk.pushPrepared = async () => { throw Object.assign(new Error('before transport'), { code: 'ECONNREFUSED' }); };
       } });
       assert.ok(failFirst.err);
       const firstToken = storeOf(dir).readGroup(family, f.key).effects[0].token;
@@ -1906,9 +1901,7 @@ test('a change of the security roles alone sends no workflow write, grants on th
     assert.deepEqual(same.writes.filter((e) => /^workflows/i.test(e.path)), []);
     assert.equal(fs.readFileSync(file, 'utf8'), before, 'an unchanged declaration is a no-op');
 
-    const dl = await download(wire, makeTempDir('declared-bpf-'), ['--include-managed', '--managed-manifest', file], {
-      runDownload: async () => ({ ok: true, spec: { ...specWith([]), personas: [persona] }, pages: [], entities: [], webResources: [], droppedSubareas: 0, droppedSubareaDetails: [] }),
-    });
+    const dl = await download(wire, makeTempDir('declared-bpf-'), ['--include-managed', '--managed-manifest', file], { spec: { ...specWith([]), personas: [persona] } });
     assert.equal(dl.emitted[0].ok, true, JSON.stringify(dl.emitted) + dl.said);
     assert.deepEqual(dl.written.businessProcessFlows, [updated]);
   });

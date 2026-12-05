@@ -1,19 +1,19 @@
 'use strict';
 // Where a form's sub-grid sections go — forms[].subgrids[].tab / column / after / before.
 //
-// The rules (lib/form-subgrid-placement.js), what the spec gate and the lint say about a placement, what `--verify`
+// The rules (engine/contract/form-subgrid-placement.js), what the spec gate and the lint say about a placement, what `--verify`
 // reads off a deployed form, and how the wireframe and the plan show it. What the BUILD does with a placement —
 // where a new grid goes, how a rebuild moves an older one — is proven against the real SDK bundle in
 // form-subgrid-placement-real-bundle.test.js.
 const test = require('node:test');
 const assert = require('node:assert');
-const placement = require('../lib/form-subgrid-placement.js');
-const { validateAppSpec, formLayoutNames, subgridPlacementProblems, subgridRelationshipName } = require('../lib/app-spec.js');
-const { lintAppSpec } = require('../lib/spec-lint.js');
-const { compileFormIntent } = require('../lib/artifact-intent.js');
-const { verifySpec } = require('../lib/verify-spec.js');
-const { renderFormWireframe } = require('../lib/form-preview.js');
-const { renderAppSpecDoc } = require('../lib/app-spec-doc.js');
+const placement = require('../../engine/contract/form-subgrid-placement.js');
+const { validateAppSpec, formLayoutNames, subgridPlacementProblems, subgridRelationshipName } = require('../host/app-spec.js');
+const { lintAppSpec } = require('../../engine/contract/spec-lint.js');
+const { compileFormIntent } = require('../../engine/features/forms/artifact-intent.js');
+const { verifySpec } = require('../host/verify-spec.js');
+const { renderFormWireframe } = require('../../engine/features/forms/preview.js');
+const { renderAppSpecDoc } = require('../../engine/features/app/spec-doc.js');
 
 const SUBGRID_CLASS = '{E7A81278-8635-4D9E-8D4D-59480B391C5B}';
 

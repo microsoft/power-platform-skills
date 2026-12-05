@@ -1,33 +1,38 @@
 'use strict';
 // Declared dashboards (dashboards[].reconcile: "declared") wired into the build: the spec gate, the dashboards phase's dispatch to
-// the managed dashboard helper (lib/dashboard-reconcile.js settleDeclaredDashboard and publishDeclaredDashboard), the halt it is
+// the managed dashboard helper (host/dashboard-reconcile.js settleDeclaredDashboard and publishDeclaredDashboard), the halt it is
 // given, the publish by the dashboard's own id, and the typed approvals the halts name. Everything runs through the real engine
-// (lib/sdk-build.js runSdkBuild) and the real vendored SDK over a fake Dataverse wire that models a dashboard's saved and published
+// (host/sdk-build.js runSdkBuild) and the real vendored SDK over a fake Dataverse wire that models a dashboard's saved and published
 // layers (helpers/managed-wire.js), with the CLI's transport shape: the publication barrier with the send observer inside it.
 // The round trip is covered too: the CLI's approval parsing (authorizationKeys), verify's managed-dashboard check through
-// lib/declared-dashboard-io.js, and the managed download that restores a certified dashboard's original declaration.
-// The build path is behind lib/declared-features.js (on in this release); each test sets it explicitly and restores it.
+// host/declared-dashboard-io.js, and the managed download that restores a certified dashboard's original declaration.
+// The build path is behind engine/contract/declared-features.js (on in this release); each test sets it explicitly and restores it.
 
 const test = require('node:test');
+// First: the managed download's seam must be in place before anything loads the engine's operations (helpers/managed-download.js).
+const { managedDownload } = require('./helpers/managed-download.js');
 const assert = require('node:assert/strict');
-const { runSdkBuild } = require('../lib/sdk-build.js');
-const { validateAppSpec } = require('../lib/app-spec.js');
-const { openManagedBindings } = require('../lib/managed-bindings.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
-const { DECLARED_FEATURES } = require('../lib/declared-features.js');
+const { runSdkBuild } = require('../host/sdk-build.js');
+const { validateAppSpec } = require('../host/app-spec.js');
+const { openManagedBindings } = require('../host/managed-bindings.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { createAttemptSendObserver } = require('../host/managed-feature-contract.js');
+const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
-const { buildModelApp, authorizationKeys } = require('../build-model-app.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+const { buildModelApp, authorizationKeys } = require('./helpers/build-host-for-test.js');
 const { readerFor, isolatedReaderFor } = require('../verify-model-app.js');
-const { main: downloadMain } = require('../download-model-app.js');
-const { verifySpec } = require('../lib/verify-spec.js');
-const { readSystemFormRootPresence } = require('../lib/systemform-published.js');
-const { readVerifyManifest } = require('../lib/declared-form-io.js');
-const { storeFileName } = require('../lib/managed-bindings.js');
-const { environmentFingerprint } = require('../lib/page-ownership-records.js');
-const { ORIGIN, createManagedWire, clientOver, sdkOver } = require('./helpers/managed-wire.js');
+const { verifySpec } = require('../host/verify-spec.js');
+const { readSystemFormRootPresence } = require('../../engine/managed/systemform-published.js');
+const { readVerifyManifest } = require('../host/declared-form-io.js');
+const { storeFileName } = require('../host/managed-bindings.js');
+const { environmentFingerprint } = require('../host/page-ownership-records.js');
+const { ORIGIN, createManagedWire: createWire, clientOver, sdkOver } = require('./helpers/managed-wire.js');
+// These cases use the wire's default, the worst-case model of the window after a dashboard's create (helpers/managed-wire.js header;
+// blank published captions seen for a period on 9.2.26115.1): its identity and token are published, its captions read blank on the
+// published read until its own publish, so the build's own publish is owed. Pinned here so a change of the default does not move them.
+const createManagedWire = (options = {}) => createWire({ ...options, platform: { createPublishesDashboardCaptions: false, ...(options.platform || {}) } });
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
 const SOLUTION = 'ContosoDash';
@@ -171,6 +176,32 @@ test('a declared dashboard is created once, published once by its own id, and a 
     assert.equal(wire.published.get(id).description, 'Weekly');
   });
 });
+
+// When a dashboard's create publishes it whole there is nothing to publish: with no window after the create (as measured on
+// 9.2.26102.148, which publishes its captions too), and under the window model for a dashboard with no caption text to leave blank.
+for (const [label, platform, dashboard] of [
+  ['with no window after the create', { createPublishesDashboardCaptions: true }, {}],
+  ['with no caption text', {}, { tiles: [{ key: 'map', type: 'iframe', url: 'https://contoso.example/map' }] }],
+]) {
+  test(`a declared dashboard whose create publishes it whole (${label}) owes no publish: none is sent, and a rebuild sends nothing`, async () => {
+    await withDashboards(true, async () => {
+      const wire = createManagedWire({ platform });
+      const dir = makeTempDir('declared-dash-');
+      const first = await build(wire, dir, makeSpec({ dashboard }));
+      assert.equal(first.err, undefined, chainText(first.err));
+      assert.equal(first.formWrites.filter((c) => c.method === 'POST').length, 1);
+      const id = storeOf(dir).readGroup('dashboard', KEY).committed.root.id;
+      if (!platform.createPublishesDashboardCaptions) assert.doesNotMatch(wire.saved.get(id).formxml, /<label\b[^>]*\bdescription="[^"]/, 'no caption has text');
+      assert.equal(wire.published.get(id).formxml, wire.saved.get(id).formxml, 'the create published what was saved');
+      assert.equal(storeOf(dir).readGroup('dashboard', KEY).committed.publication.state, 'not-needed');
+      assert.deepEqual(first.publishes, [], 'no PublishXml');
+      const again = await build(wire, dir, makeSpec({ dashboard }));
+      assert.equal(again.err, undefined, chainText(again.err));
+      assert.deepEqual(again.formWrites, []);
+      assert.deepEqual(again.publishes, []);
+    });
+  });
+}
 
 // What the platform does to a dashboard's captions on its own (helpers/managed-wire.js `platform`): on create it saves an empty
 // caption on each tab and section sent without one; in an organization with a second language the saved read carries a caption in
@@ -465,34 +496,17 @@ test('verify lists a bound dashboard whose publication is not confirmed as unver
   });
 });
 
-// download-model-app.js main with its side effects replaced: the download's SDK is a real one over the wire (it answers the app's
-// unique name itself), and runDownload answers the spec a download of this app hydrates: the site map's dashboard as a plain entry
-// pinned by its id.
-async function download(wire, out, argv, { plainId, ...extra } = {}) {
-  const { sdk } = await sdkOver(wire);
-  const dl = Object.create(sdk);
-  dl.queryRecords = async (table, o) => (table === 'appmodule' ? [{ uniquename: APP }] : sdk.queryRecords(table, o));
+// The command line's download (download-model-app.js main) over the wire (helpers/managed-download.js): the app's read answers the spec
+// a download of this app hydrates: the site map's dashboard as a plain entry pinned by its id.
+async function download(wire, out, argv, { plainId } = {}) {
   const downloaded = makeSpec({ declared: false });
   downloaded.dashboards = plainId ? [{ name: 'Ops', dashboardId: plainId, description: 'Daily', tiles: [{ type: 'iframe', url: 'https://contoso.example/map', name: 'Map' }] }] : [];
   // With no plain entry, the site map has no dashboard either (the download reconstructs the dashboards its site map names).
   if (!plainId) downloaded.appShell.areas[0].groups[0].subAreas = [{ url: 'https://contoso.example/home', title: 'Home' }];
-  const emitted = [];
-  const said = [];
-  let exited = null;
   const mark = wire.log.length;
-  await downloadMain({
-    argv: ['--env', ORIGIN, '--app', '00000000-0000-0000-0000-00000000a222', '--out', out, ...argv],
-    stderr: { write: (text) => { said.push(String(text)); return true; } },
-    exit: (code) => { exited = code; },
-    emitResult: (ok, payload) => emitted.push({ ok, payload }),
-    preflightAuth: async () => ({ ok: true }),
-    makeDownloadSdk: async () => ({ sdk: dl, cleanup() {} }),
-    makeGenpageSdk: () => ({}),
-    runDownload: async () => ({ ok: true, spec: downloaded, pages: [], entities: [], webResources: [], droppedSubareas: 0, droppedSubareaDetails: [] }),
-    ...extra,
-  });
+  const { emitted, said, exited } = await managedDownload({ request: wire.request, origin: ORIGIN, app: APP, out, argv, read: () => ({ spec: downloaded }) });
   const specFile = path.join(out, 'app-spec.json');
-  return { emitted, said: said.join(''), exited, calls: wire.log.slice(mark), written: fs.existsSync(specFile) ? JSON.parse(fs.readFileSync(specFile, 'utf8')) : null };
+  return { emitted, said, exited, calls: wire.log.slice(mark), written: fs.existsSync(specFile) ? JSON.parse(fs.readFileSync(specFile, 'utf8')) : null };
 }
 const storeFileOf = (dir) => path.join(dir, storeFileName(environmentFingerprint(ORIGIN), APP, SOLUTION));
 // What the managed download restores for makeSpec()'s dashboard bound by `group`: the declaration as authored, plus the root and tile ids
@@ -556,7 +570,7 @@ test('the enabled feature through the CLI: the printed typed approval binds the 
     const cli = async (spec, extra = {}) => {
       const barrier = createPublicationBarrier();
       const sendObserver = createAttemptSendObserver();
-      const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl: ORIGIN, httpClient: clientOver(wire, { barrier, observer: sendObserver }) });
+      const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl: ORIGIN, httpClient: clientOver(wire, { barrier, observer: sendObserver }), languageCode: 1033 });
       await sdk.initWorkspace();
       let verified = null;
       let err;
@@ -622,7 +636,7 @@ async function cliBuild(wire, appDir, spec, extra = {}, phases = ['dashboards'])
   fs.mkdirSync(dir, { recursive: true });
   const barrier = createPublicationBarrier();
   const sendObserver = createAttemptSendObserver();
-  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl: ORIGIN, httpClient: clientOver(wire, { barrier, observer: sendObserver }) });
+  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl: ORIGIN, httpClient: clientOver(wire, { barrier, observer: sendObserver }), languageCode: 1033 });
   await sdk.initWorkspace();
   const messages = [];
   const mark = wire.log.length;
@@ -935,7 +949,7 @@ test('publication risk through the CLI: an unchanged all-carried dashboard stays
     const g = committedGroup(first.dir);
     const barrier = createPublicationBarrier();
     const { sdk } = await sdkOver(wire, { barrier });
-    const { publishManagedScope } = require('../lib/managed-feature-contract.js');
+    const { publishManagedScope } = require('../host/managed-feature-contract.js');
     wire.script((e) => e.method === 'POST' && e.path === 'PublishXml', { error: new Error('lost carried reply') });
     let lost;
     try {
@@ -1090,7 +1104,7 @@ test('removed owed: a run without the dashboards phase fences the owed dashboard
   });
 });
 
-// A never-published root an earlier run left unsettled: its publish lost and not applied (uncertain), held at the send boundary
+// A root an earlier run created and left unsettled, its captions never published: its publish lost and not applied (uncertain), held at the send boundary
 // (owed), or its create retained as a pending attempt. A plain entry that names it, by its id or by its declared name, must not
 // make a second dashboard in its place.
 async function retainedRoot(kind) {
@@ -1117,7 +1131,9 @@ async function retainedRoot(kind) {
   if (kind === 'uncertain') assert.equal(committed.publication.state, 'unconfirmed');
   if (kind === 'owed') assert.equal(committed.publication.state, 'owed');
   if (kind === 'pending') assert.equal(committed, null);
-  assert.equal(wire.published.has(id), false);
+  if (kind === 'pending') assert.equal(wire.published.has(id), false);
+  // A create that landed published its identity and token, its captions still blank (the window model): what was saved is not what is published.
+  else assert.notEqual(wire.published.get(id).formxml, wire.saved.get(id).formxml);
   return { wire, dir, id, saved: [...wire.saved.keys()] };
 }
 for (const kind of ['uncertain', 'owed', 'pending']) {
@@ -1249,7 +1265,7 @@ test('removed owed control: a deleted dashboard that is still declared, in a run
     assert.ok(fs.readFileSync(storeFileOf(w.dir)).equals(before));
   });
 });
-test('removed owed control: a never-published root that is still saved keeps its fence', async () => {
+test('removed owed control: a root whose captions were never published keeps its fence', async () => {
   await withDashboards(true, async () => {
     const w = await retainedRoot('owed');
     const before = fs.readFileSync(storeFileOf(w.dir));
@@ -1641,11 +1657,11 @@ test('a declared dashboard declared again after retirement keeps its incarnation
 });
 // A retained SDK workspace (the maker's own, kept between builds): a re-declared dashboard whose create answer keeps being
 // lost leaves the SDK's local copy of the new row unsynced, and the documented dirty-copy fence holds it. Every retry stops
-// with create-completion-required, sends nothing and keeps the attempt on the incarnation. Discarding only the owned local
-// copy (no service request) is the documented recovery: the next build completes under the same id, with the adoption
-// approval when the create landed, and nothing is ever sent under the retired id.
+// with create-completion-required, sends nothing and keeps the attempt on the incarnation. When the create landed, the maker's
+// adoption approval adopts the row with the copy kept as it is; when it did not, discarding only the owned local copy (no service
+// request) is the documented recovery and the next build creates it under the same id. Nothing is ever sent under the retired id.
 for (const applied of [false, true]) {
-  test(`a re-declared dashboard in a retained SDK workspace whose create answer was lost stays behind the dirty-copy fence under its incarnation until only its own local copy is discarded (${applied ? 'the create landed' : 'it did not land'})`, async () => {
+  test(`a re-declared dashboard in a retained SDK workspace whose create answer was lost stays behind the dirty-copy fence under its incarnation until ${applied ? 'the maker adopts the row, the copy kept' : 'only its own local copy is discarded'} (${applied ? 'the create landed' : 'it did not land'})`, async () => {
     await withDashboards(true, async () => {
       const { wire, dir, old, reborn, sdk: kept } = await retiredDashboard({ retainSdk: true });
       assert.ok(sdkHolds(dir, old.root.id), 'the SDK workspace is the retained one');
@@ -1660,16 +1676,21 @@ for (const applied of [false, true]) {
       assert.equal(storeOf(dir).readGroup('dashboard', KEY).pending.root.id, reborn);
       const approval = applied ? { authorizedAdoption: new Set([`dashboard:${KEY}`]) } : {};
       for (let n = 0; n < 2; n += 1) {
-        const blocked = await build(wire, dir, makeSpec(), { ...kept, ...approval });
+        const blocked = await build(wire, dir, makeSpec(), kept);
         assert.equal(blocked.err && blocked.err.code, 'create-completion-required', chainText(blocked.err));
         assert.deepEqual(blocked.writes, [], 'the fence sends nothing');
         assert.equal(storeOf(dir).readGroup('dashboard', KEY).pending.root.id, reborn, 'the attempt keeps the incarnation');
       }
-      const { sdk } = await sdkOver(wire, { workspaceDir: dir });
-      const mark = wire.log.length;
-      await sdk.deleteArtifact('dashboard', reborn);
-      assert.equal(wire.log.length, mark, 'discarding the owned local copy makes no service request');
+      const copy = path.join(dir, 'dashboards', `${reborn}.json`);
+      const draft = applied ? fs.readFileSync(copy) : null;
+      if (!applied) {
+        const { sdk } = await sdkOver(wire, { workspaceDir: dir });
+        const mark = wire.log.length;
+        await sdk.deleteArtifact('dashboard', reborn);
+        assert.equal(wire.log.length, mark, 'discarding the owned local copy makes no service request');
+      }
       const next = await build(wire, dir, makeSpec(), { ...kept, ...approval });
+      if (applied) assert.deepEqual(fs.readFileSync(copy), draft, 'the adopted create\'s workspace copy is kept as it was');
       assert.equal(next.err, undefined, chainText(next.err));
       assert.deepEqual(dashboardPosts(next), applied ? [] : [reborn], 'completed under the same id');
       assert.equal(committedGroup(dir).root.id, reborn);

@@ -16,7 +16,7 @@ const { builtInRuntimeProblems } = require('../lib/action-binding-union.js');
 const { customApiProblems } = require('../lib/custom-api-contract.js');
 const { PHASE_EXPECTATIONS } = require('../lib/assertions-layer-1.js');
 const { PHASE5_EXPECTATIONS } = require('../lib/assertions-layer-2.js');
-const { getDataverseOperationCatalogue } = require('../../../../plugins/model-apps/scripts/lib/dataverse-operations.js');
+const { getDataverseOperationCatalogue } = require('../../../../plugins/model-apps/engine/contract/dataverse-operations.js');
 
 const REFERENCES = path.join(__dirname, '..', '..', '..', '..', 'plugins', 'model-apps', 'references');
 const DOC = path.join(REFERENCES, 'dataverse-operations.md');

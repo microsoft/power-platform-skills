@@ -1,9 +1,9 @@
 'use strict';
 // One OS process of the configuration quarantine's crash and lease tests (configuration-create-state.test.js). The process is the
-// boundary under test: it takes the real build lease (lib/app-operation-lease.js) and, inside the quarantine, the real record lease
-// (lib/record-lease.js), exactly as the build's quarantine command does, and it can end at any file system step of the quarantine with
+// boundary under test: it takes the real build lease (host/app-operation-lease.js) and, inside the quarantine, the real record lease
+// (host/record-lease.js), exactly as the build's quarantine command does, and it can end at any file system step of the quarantine with
 // no unwinding. Its leases then stay in the workspace under its pid, and the next process takes them over through the production lease
-// code once that pid is gone (lib/process-owner.js); nothing removes a lock file by hand.
+// code once that pid is gone (host/process-owner.js); nothing removes a lock file by hand.
 //   node configuration-quarantine-crash-child.js <base64 of the JSON input>
 //   input: { dir, appUniqueName, quarantineId?, stop?, stopMatch?, pause?: { match, ready, release } }
 // Every call of a node:fs function that can change a quarantine file is a CHECKPOINT, numbered from 1 in the order the calls run, once
@@ -15,8 +15,8 @@
 // The last line on stdout is JSON: { halt, quarantineId, trace } or { error, reason, nextStep, trace }, or at a stop { stopped, trace }.
 const fs = require('node:fs');
 const path = require('node:path');
-const S = require('../../lib/configuration-create-state.js');
-const { withAppBuildLease } = require('../../lib/app-operation-lease.js');
+const S = require('../../host/configuration-create-state.js');
+const { withAppBuildLease } = require('../../host/app-operation-lease.js');
 
 const CRASH_EXIT = 80;
 const input = JSON.parse(Buffer.from(process.argv[2], 'base64').toString('utf8'));

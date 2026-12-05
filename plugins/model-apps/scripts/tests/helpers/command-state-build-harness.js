@@ -1,17 +1,18 @@
 'use strict';
 // The build harness of the commandStates tests (command-state-build.test.js, command-state-taint.test.js): the build's own entry point
-// (lib/sdk-build.js runSdkBuild) over the light mock SDK (helpers/mock-sdk.js), whose raw client publishes the tables before the app, and the
+// (host/sdk-build.js runSdkBuild) over the light mock SDK (helpers/mock-sdk.js), whose raw client publishes the tables before the app, and the
 // command rows of the fake org (helpers/command-state-org.js) reached through the real raw client (createAzHttpClient) and the feature's own
 // transport, so the retry and send-once behaviour under test is the shipped one.
 
 const assert = require('node:assert');
 const { inOwnFolder } = require('./own-app-folder.js');
-const runSdkBuild = inOwnFolder(require('../../lib/sdk-build.js').runSdkBuild);
+const runSdkBuild = inOwnFolder(require('../../host/sdk-build.js').runSdkBuild);
 const { makeSimpleMockSdk } = require('./mock-sdk.js');
-const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
-const { createCommandStateTransport, commandStateSendOnce } = require('../../lib/command-state-transport.js');
+const { createAzHttpClient } = require('../../host/sdk-http-client.js');
+const { createCommandStateTransport, commandStateSendOnce } = require('./command-state-node-transport.js');
 const { createCommandStateOrg, commandRow, ORIGIN } = require('./command-state-org.js');
-const { validateAppSpec } = require('../../lib/app-spec.js');
+const { validateAppSpec } = require('../../host/app-spec.js');
+const { transferRequestScope } = require('../../../engine/context/request-scope.js');
 
 const T = 'new_ticket';
 const MD = '44444444-4444-4444-8444-444444444444';
@@ -53,7 +54,7 @@ function harness({ rows = [commandRow(ROW, T, MD)], publishStatus = 204, onPubli
     const answer = publishAnswer ? await publishAnswer(tablesOf(body)) : undefined;
     return answer || { status: publishStatus, body: null };
   };
-  // The gate reads a request in the transport's shape (lib/dataverse-auth.js makeRequest: { method, url, body } with the body as text,
+  // The gate reads a request in the transport's shape (host/dataverse-auth.js makeRequest: { method, url, body } with the body as text,
   // answered { statusCode, headers, body }); the SDK's Dataverse client answers { status, headers, body } with the body parsed.
   const gated = barrier ? barrier.gateRequest(async (req) => {
     const answer = await send(JSON.parse(req.body));
@@ -64,9 +65,10 @@ function harness({ rows = [commandRow(ROW, T, MD)], publishStatus = 204, onPubli
     const { sdk, calls } = makeSimpleMockSdk();
     sdk.dataverse = {
       apiUrl: (p) => `${API}${p}`,
-      post: async (url, body) => {
+      // Like the plugin's HTTP client, a request sent through a scoped view (the managed publisher's permit view) carries its scope to the gate.
+      post: async (url, body, options) => {
         if (!gated) return send(body);
-        const res = await gated({ method: 'POST', url: `${API}${url}`, headers: {}, body: JSON.stringify(body) });
+        const res = await gated(transferRequestScope(options, { method: 'POST', url: `${API}${url}`, headers: {}, body: JSON.stringify(body) }));
         let parsed = res.body;
         try { parsed = res.body ? JSON.parse(res.body) : null; } catch { /* a body that is not JSON is answered as its text */ }
         return { status: res.statusCode, headers: res.headers || {}, body: parsed };
@@ -96,17 +98,17 @@ function harness({ rows = [commandRow(ROW, T, MD)], publishStatus = 204, onPubli
     return { plan, approvals: { rows: new Set(plan.rows.map((r) => r.approval).filter(Boolean)), tables: new Set(plan.tables.map((t) => t.token)) } };
   };
   const patches = () => org.requests.filter((r) => r.method === 'PATCH');
-  return { org, build, approve, published, patches, transport, mockSdk };
+  return { org, build, approve, published, patches, transport, client, mockSdk };
 }
 
 // The build's own entry (build-model-app.js buildModelApp) with its durable journal, for what a halt leaves on disk and says on the console.
 async function buildWithJournal(h, spec, approvals, engineOptions = {}) {
   const fs = require('node:fs');
   const path = require('node:path');
-  const { buildModelApp } = require('../../build-model-app.js');
-  const { openJournal } = require('../../lib/build-journal.js');
+  const { buildModelApp } = require('./build-host-for-test.js');
+  const { openJournal } = require('../../host/build-journal.js');
   const { makeTempDir } = require('./temp-dirs.js');
-  const engine = require('../../lib/sdk-build.js').runSdkBuild;
+  const engine = require('../../host/sdk-build.js').runSdkBuild;
   const workspaceDir = makeTempDir('cs-journal-');
   const journal = openJournal(path.join(workspaceDir, 'logs'));
   const said = [];

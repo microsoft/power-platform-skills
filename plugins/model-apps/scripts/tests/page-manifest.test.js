@@ -10,7 +10,7 @@ const {
   parseManifest,
   parseManifestBase64,
   reconcilePageIds,
-} = require(path.join(__dirname, '..', 'lib', 'page-manifest.js'));
+} = require(path.join(__dirname, '..', '..', 'engine', 'features', 'pages', 'manifest.js'));
 
 // ---------- manifestResourceName ----------
 
@@ -213,6 +213,36 @@ test('parseManifestBase64 decodes then parses (fail-closed on garbage)', () => {
   const b64 = Buffer.from(serializeManifest(m), 'utf8').toString('base64');
   assert.deepStrictEqual(parseManifestBase64(b64), m);
   assert.strictEqual(parseManifestBase64('@@ not base64 json @@'), null);
+});
+
+// parseManifestBase64 decodes with the engine's base64 and UTF-8, not Buffer, so it is held to what the Buffer reading gave on texts
+// where Node's lenient decode matters: whitespace and wrapped lines, the url-safe alphabet, a '=' mid-text, a cut tail, a byte order mark,
+// bytes that are not UTF-8 (each read as U+FFFD), code units above 0xFF, and the empty text.
+test('parseManifestBase64 reads every text as Buffer.from(text, \'base64\').toString(\'utf8\') did', () => {
+  const bufferReading = (b64) => (typeof b64 === 'string' && b64 ? parseManifest(Buffer.from(b64, 'base64').toString('utf8')) : null);
+  const manifests = [
+    buildManifest({ pages: [{ key: 'a', name: 'A' }] }, new Map()),
+    buildManifest({ pages: [{ key: 'orders', name: 'Commandes \u00e9t\u00e9 \u{1f4e6}', purpose: '\u65e5\u672c' }] }, new Map([['orders', '13ecbc57-a3a4-4132-b0a2-a6c6b12691e8']])),
+  ];
+  const texts = [undefined, null, 42, '', '=', '====', 'QQ', 'QQ=x'];
+  for (const m of manifests) {
+    const bytes = Buffer.from(serializeManifest(m), 'utf8');
+    const b64 = bytes.toString('base64');
+    texts.push(b64, b64.replace(/.{8}/g, '$&\r\n'), ` ${b64}\t`, b64.replace(/\+/g, '-').replace(/\//g, '_'), b64.replace(/=+$/, ''));
+    texts.push(b64.slice(0, 12) + '=' + b64.slice(12), b64.slice(0, -3), b64.replace(/A/g, '\u0141'), b64.replace(/A/, '\u013d'));
+    texts.push(Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), bytes]).toString('base64'));
+    const name = bytes.indexOf('"A"') >= 0 ? bytes.indexOf('"A"') + 1 : bytes.indexOf('Commandes');
+    for (const bad of [[0xff], [0xc3], [0xe2, 0x82], [0xed, 0xa0, 0x80], [0xf4, 0x90, 0x80, 0x80], [0xc0, 0xaf]]) {
+      texts.push(Buffer.concat([bytes.subarray(0, name), Buffer.from(bad), bytes.subarray(name)]).toString('base64'));
+    }
+  }
+  const seen = { parsed: 0, refused: 0 };
+  for (const text of texts) {
+    const expected = bufferReading(text);
+    assert.deepStrictEqual(parseManifestBase64(text), expected, JSON.stringify(text));
+    seen[expected ? 'parsed' : 'refused'] += 1;
+  }
+  assert.ok(seen.parsed >= 15 && seen.refused >= 8, `the corpus holds both answers: ${JSON.stringify(seen)}`);
 });
 
 // ---------- reconcilePageIds (4-arg: pages, manifest, existenceIds, sitemapIds) ----------

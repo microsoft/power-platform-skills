@@ -9,16 +9,16 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { createWorkflowWire, ORIGIN } = require('./workflow-wire.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../../vendor/cds-maker-sdk.cjs');
-const { createAzHttpClient } = require('../../lib/sdk-http-client.js');
-const { openManagedBindings } = require('../../lib/managed-bindings.js');
-const { createWorkflowEffectGate } = require('../../lib/workflow-effect-context.js');
-const { createPublicationBarrier } = require('../../lib/publication-barrier.js');
-const { createIntentCatalog } = require('../../lib/creates-catalog.js');
-const { BuildHalt } = require('../../lib/entity-provision.js');
-const { RETRY } = require('../../lib/retry-policy.js');
-const { settleDeclaredRule } = require('../../lib/rule-settlement.js');
-const { settleDeclaredBpf } = require('../../lib/bpf-settlement.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../../host/sdk-bundle.js');
+const { createAzHttpClient } = require('../../host/sdk-http-client.js');
+const { openManagedBindings } = require('../../host/managed-bindings.js');
+const { createWorkflowEffectGate } = require('../../host/workflow-effect-context.js');
+const { createPublicationBarrier } = require('../../host/publication-barrier.js');
+const { createIntentCatalog } = require('../../../engine/contract/creates-catalog.js');
+const { BuildHalt } = require('../../host/entity-provision.js');
+const { RETRY } = require('../../host/retry-policy.js');
+const { settleDeclaredRule } = require('../../host/rule-settlement.js');
+const { settleDeclaredBpf } = require('../../host/bpf-settlement.js');
 
 // The maker's edit of the stored body: the rule's description, or the field of the flow's first step (name → fax).
 function edit(family, row) {

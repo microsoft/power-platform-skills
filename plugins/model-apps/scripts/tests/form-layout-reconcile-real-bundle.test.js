@@ -13,15 +13,15 @@ const assert = require('node:assert/strict');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { guid, createHarness, seedForm, NOTES_CLASS_ID } = require('./helpers/form-store-harness.js');
 const { createManagedWire, sdkOver, clientOver, ORIGIN } = require('./helpers/managed-wire.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
-const { createAttemptSendObserver } = require('../lib/managed-feature-contract.js');
-const { compileFormIntent } = require('../lib/artifact-intent.js');
-const { slotGrid, rowOccupancy } = require('../lib/form-occupancy.js');
-const { openManagedContext, COMPLETION_BASE_BYTES, COMPLETION_MAX_BYTES } = require('../lib/managed-bindings.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { createIntentCatalog } = require('../lib/creates-catalog.js');
-const flr = require('../lib/form-layout-reconcile.js');
-const { systemFormLayerSha256 } = require('../lib/systemform-published.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+const { createAttemptSendObserver } = require('../host/managed-feature-contract.js');
+const { compileFormIntent } = require('../../engine/features/forms/artifact-intent.js');
+const { slotGrid, rowOccupancy } = require('../../engine/contract/form-occupancy.js');
+const { openManagedContext, COMPLETION_BASE_BYTES, COMPLETION_MAX_BYTES } = require('../host/managed-bindings.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { createIntentCatalog } = require('../../engine/contract/creates-catalog.js');
+const flr = require('../host/form-layout-reconcile.js');
+const { systemFormLayerSha256 } = require('../../engine/managed/systemform-published.js');
 
 const harnesses = [];
 test.after(() => { for (const h of harnesses) h.cleanup(); });
@@ -447,6 +447,34 @@ test('a new form that asks for the timeline stores it in the shape that renders'
   assert.equal(cellStored.id, recordOf(ctx, spec.forms[0], 'cell:timeline').id, 'the timeline cell is created under its own child id');
   const timelines = allSections(stored).flatMap((s) => s.rows.flatMap((r) => (r.cells || []).filter((c2) => c2.control && String(c2.control.classId).replace(/[{}]/g, '').toUpperCase() === NOTES_CLASS_ID)));
   assert.equal(timelines.length, 1, 'exactly one timeline is stored');
+});
+
+// The stop a form write the push could not settle raises carries what an SDK with typed outcomes proved of it (push-facts.js
+// writeReceiptOf), listed and in words. The vendored bundle has no facts, so there the stop is as it was.
+test('a form create whose push facts leave it unknown stops with what they proved', async () => {
+  const { unknownPushSdk } = require('./helpers/feature-ports.js');
+  const spec = formSpec([{ name: 'sec_main', columns: 1, fields: ['new_name'] }]);
+  const CHILD = '55555555-0000-4000-8000-0000000000c1';
+  const wrap = (sdk) => { sdk.pushArtifact = unknownPushSdk({ pushArtifact: sdk.pushArtifact.bind(sdk) }, { proved: [CHILD] }).pushArtifact; };
+  const lost = await create(spec, ports(), { wrap });
+  assert.deepEqual(codes(lost.result), ['form-layout-write-unknown']);
+  let stop = lost.result.error;
+  while (stop && !stop.writeReceipt) stop = stop.cause;
+  assert.ok(stop, 'the stop carries the receipt');
+  assert.deepEqual(stop.writeReceipt.proved.map((e) => e.targetId), [CHILD]);
+  assert.match(stop.message, new RegExp(`\\(written for certain: ${CHILD}; not known: form [0-9a-f-]{36}; the server's answer: CONNECTION_ERROR\\)$`));
+});
+test('a form create whose push facts say it wrote nothing records neither the form nor any child as created', async () => {
+  const spec = formSpec([{ name: 'sec_main', columns: 1, fields: ['new_name'] }]);
+  const ctx = ports();
+  const wrap = (sdk) => {
+    const push = sdk.pushArtifact.bind(sdk);
+    sdk.pushArtifact = async (type, id) => Object.defineProperty({ ...(await push(type, id)) }, 'pushFacts', { value: Object.freeze({ type, id, outcome: 'unchanged' }) });
+  };
+  // Not this run's create, so the form is bound only as an adoption, under the maker's approval.
+  const { result } = await create(spec, ctx, { wrap });
+  assert.deepEqual(codes(result), ['managed-adoption-required']);
+  assert.equal(groupOf(ctx, spec.forms[0]).committed, null, 'nothing is bound, and nothing as created');
 });
 
 test('a create whose answer is lost binds nothing and holds its table; the next run proves it from the stored proof, binds it only under the form adoption approval, and never sends it again', async () => {
@@ -990,17 +1018,17 @@ test('fieldOptions is part of what the build settles: true, false, then absent e
   assert.equal((await reconcile(h, absent, ctx)).result.action, 'noop');
 });
 
-// The managed wire with a row version per form: the SDK's optimistic concurrency reads an etag with every form it loads.
-const etagged = (wire) => {
-  let rev = 1;
-  return { ...wire, request: async (req) => {
-    const r = await wire.request(req);
-    const m = String(req.method).toUpperCase();
-    if (m === 'PATCH') rev += 1;
-    if (m === 'GET' && /systemforms\(/i.test(req.url)) r.headers = { ...(r.headers || {}), etag: `W/"${rev}"` };
-    return r;
-  } };
-};
+// The managed wire with a row version per form: the SDK's optimistic concurrency reads an etag with every form it loads. It is
+// the token the wire's own read serves, as the platform's does (the plain read its published token, RetrieveUnpublished the
+// saved one): a counter of the test's own would name a token no read serves, which the wire, like the platform, refuses 412.
+const etagged = (wire) => ({ ...wire, request: async (req) => {
+  const r = await wire.request(req);
+  if (String(req.method).toUpperCase() !== 'GET' || !/systemforms\(/i.test(req.url) || (r.headers || {}).etag || !r.body) return r;
+  let tag;
+  try { tag = JSON.parse(r.body)['@odata.etag']; } catch { tag = undefined; }
+  if (tag) r.headers = { ...(r.headers || {}), etag: tag };
+  return r;
+} });
 // A published form of new_ticket on the wire: one section of one-field rows, its ids offset by `n`.
 async function onWire(wire, id, name, n) {
   const h = createHarness({ formId: id, formName: name });
@@ -1023,8 +1051,22 @@ async function wireRun(w, ctx, spec, id, { afterPush } = {}) {
   }
   return { result, sdk };
 }
-async function publishTable(ctx, sdk) {
-  try { return await flr.publishDeclaredFormTable({ store: ctx.store, barrier: ctx.barrier, sdk, table: 'new_ticket' }); } catch (err) { return { code: err.code, hold: err.hold, error: err }; }
+async function publishTable(ctx, sdk, publishDeclaredFormTable = flr.publishDeclaredFormTable) {
+  try { return await publishDeclaredFormTable({ store: ctx.store, barrier: ctx.barrier, sdk, table: 'new_ticket' }); } catch (err) { return { code: err.code, hold: err.hold, error: err }; }
+}
+
+// publishDeclaredFormTable from form-layout-reconcile.js loaded once more, over a publishManagedScope that pushes to `sink`
+// what each `publish` callback hands back to it. The callback sends under a permit the barrier hands as request facets
+// (sendPermitFacets), not around it, so its answer is seen only where the shared publication receives it. The cached
+// modules are put back after the load (this test only: production code has no switch for it).
+function formTableReturning(sink) {
+  const contract = require('../host/managed-feature-contract.js');
+  const flrPath = require.resolve('../host/form-layout-reconcile.js');
+  const real = contract.publishManagedScope;
+  const cached = require.cache[flrPath];
+  delete require.cache[flrPath];
+  contract.publishManagedScope = (args) => real({ ...args, publish: async (...a) => { const r = await args.publish(...a); sink.push(r); return r; } });
+  try { return require(flrPath).publishDeclaredFormTable; } finally { contract.publishManagedScope = real; require.cache[flrPath] = cached; }
 }
 
 test('the publication a settled form owes is paid once per table by one plain PublishXml, also by a later run that changes nothing', async () => {
@@ -1068,12 +1110,14 @@ test('the publish of a declared form table answers the client\'s answer unchange
     const ctx = ports({ authorizedAdoption: true });
     const first = await wireRun(w, ctx, spec, A);
     assert.deepEqual([codes(first.result), first.result.action], [[], 'update'], JSON.stringify(first.result));
-    // What the callback hands back to the shared publication, as the permit runs it.
+    // What the callback hands back to the shared publication.
     const returned = [];
-    const permit = ctx.barrier.withSendPermit.bind(ctx.barrier);
-    ctx.barrier.withSendPermit = (o, fn) => permit(o, async (...a) => { const r = await fn(...a); returned.push(r); return r; });
+    const publish = formTableReturning(returned);
     const answers = [];
-    const dv = first.sdk.dataverse;
+    // The publish is sent on the SDK's request client (engine/transport/dataverse-requests.js), which is frozen: the answer is
+    // replaced on a copy of it, handed in a holder with no request port, which the engine reads its own `dataverse` from.
+    const { requestClientOf } = require('../../engine/transport/dataverse-requests.js');
+    const dv = { ...requestClientOf(first.sdk) };
     const post = dv.post.bind(dv);
     dv.post = async (url, ...rest) => {
       const real = await post(url, ...rest);
@@ -1081,7 +1125,7 @@ test('the publish of a declared form table answers the client\'s answer unchange
       answers.push(given);
       return given;
     };
-    return { wire, ctx, spec, sdk: first.sdk, returned, answers };
+    return { wire, ctx, spec, sdk: { dataverse: dv }, returned, answers, publish };
   };
 
 
@@ -1089,7 +1133,7 @@ test('the publish of a declared form table answers the client\'s answer unchange
   // own error as the cause and claiming no definite no-start, so the debt is unconfirmed and the scope held.
   const sdkError = { code: 'CONNECTION_ERROR', message: 'the connection was reset' };
   const failed = await owed(() => ({ type: 'table', id: 'new_ticket', shipped: false, publish: { kind: 'failed', error: sdkError } }));
-  const held = await publishTable(failed.ctx, failed.sdk);
+  const held = await publishTable(failed.ctx, failed.sdk, failed.publish);
   assert.deepEqual([held.code, held.hold], ['managed-publication-unconfirmed', true], JSON.stringify(held));
   const thrown = held.error.cause;
   assert.ok(thrown instanceof Error, 'the callback threw');
@@ -1108,7 +1152,7 @@ test('the publish of a declared form table answers the client\'s answer unchange
   // The transport throws after the request went out (an answer that never came): the same, with that error as the cause.
   const lost = new Error('socket hang up');
   const dropped = await owed(() => { throw lost; });
-  const unknown = await publishTable(dropped.ctx, dropped.sdk);
+  const unknown = await publishTable(dropped.ctx, dropped.sdk, dropped.publish);
   assert.deepEqual([unknown.code, unknown.hold], ['managed-publication-unconfirmed', true], JSON.stringify(unknown));
   assert.equal(unknown.error.cause.cause, lost);
   assert.equal(unknown.error.cause.definiteNoStart, undefined);
@@ -1116,7 +1160,7 @@ test('the publish of a declared form table answers the client\'s answer unchange
 
   // A success: the client's answer is returned as it came, the same object, for the shared publication to judge.
   const ok = await owed((real) => real);
-  const paid = await publishTable(ok.ctx, ok.sdk);
+  const paid = await publishTable(ok.ctx, ok.sdk, ok.publish);
   assert.equal(paid.sent, true, JSON.stringify(paid));
   assert.equal(ok.returned.length, 1);
   assert.equal(ok.returned[0], ok.answers.at(-1), 'the answer is returned unchanged');

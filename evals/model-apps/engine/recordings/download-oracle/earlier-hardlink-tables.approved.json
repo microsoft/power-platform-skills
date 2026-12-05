@@ -1,0 +1,7 @@
+{
+  "case": "earlier-hardlink-tables",
+  "difference": "PRIOR_SPEC_UNSAFE_NOT_PRESERVED",
+  "twin": "kitchen",
+  "insertedLine": "WARNING: the app-spec.json in <work>/out was not read (it is not a regular file with one name), so its languageCode and minimumPluginVersion were not preserved.",
+  "recordSha256": "1d6c63546065f54499e98052a41414459ba3d2528afe3d2120c4f2f010c16cfe"
+}

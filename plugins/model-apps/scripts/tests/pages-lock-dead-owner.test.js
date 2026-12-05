@@ -1,5 +1,5 @@
 'use strict';
-// The pages lock (lib/sdk-build.js acquireAppPagesLease): a build killed while it writes pages leaves its lock in the workspace, and the next build
+// The pages lock (host/sdk-build.js acquireAppPagesLease): a build killed while it writes pages leaves its lock in the workspace, and the next build
 // used to stop on it and say to delete it if it was stale. It is released by itself when — and only when — the process that took it is provably gone;
 // everything else is refused with the words it always had. The tests kill REAL processes: what a kill leaves is a fact about the operating system,
 // not about a stand-in.
@@ -8,9 +8,9 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { acquireAppPagesLease } = require('../lib/sdk-build.js');
-const { ownerStamp, probeProcess } = require('../lib/process-owner.js');
-const { sha256 } = require('../lib/hash.js');
+const { acquireAppPagesLease } = require('../host/sdk-build.js');
+const { ownerStamp, probeProcess } = require('../host/process-owner.js');
+const { sha256 } = require('../../engine/support/hash.js');
 const { startTarget, tempEnv, privateTempRoot, deadPid, removeWhenTestEnds } = require('./helpers/kill-target-client.js');
 const { deletedWhileOpen, deletedNamesLinger } = require('./helpers/delete-pending.js');
 
@@ -22,7 +22,7 @@ const workspace = (t) => {
   return dir;
 };
 const lockFile = (dir, app = APP) => path.join(dir, `pages-${app}.lock`);
-// The pages lock is two files (lib/app-operation-lease.js): the hashed one, keyed without regard to case, is taken first, so it is the one that refuses a
+// The pages lock is two files (host/app-operation-lease.js): the hashed one, keyed without regard to case, is taken first, so it is the one that refuses a
 // second build of this release; the legacy one above is the one every earlier release takes, and refuses a build of this release while one of those holds it.
 const canonicalFile = (dir, app = APP) => path.join(dir, `app-pages.${sha256(app.toLowerCase())}.lock`);
 // The refusal's words, as they have always been: a person and the skills read them, so they are pinned.
@@ -213,7 +213,7 @@ test('a lock whose owner is gone but that cannot be released — another build i
 
 test('a workspace that cannot be written is that error, as it always was — not a refusal that says another build is deploying pages', (t) => {
   const dir = workspace(t);
-  // The workspace's own path is a file: nothing can be created in it. The folder is checked as every folder the plugin writes into is (lib/safe-fs.js),
+  // The workspace's own path is a file: nothing can be created in it. The folder is checked as every folder the plugin writes into is (host/safe-fs.js),
   // so the error is that check's refusal of a path that is not a folder.
   const blocked = path.join(dir, 'not-a-folder');
   fs.writeFileSync(blocked, '');
@@ -353,7 +353,7 @@ test('a link or a junction at the lock\'s name or at its claim\'s is still refus
 // real ACL on a file this test made, and is lifted again before the folder is removed.
 test('on Windows, a claim this user may not read is refused as pages-locked and build-locked naming that claim and its access, where it cannot be inspected', { skip: process.platform !== 'win32' && 'needs Windows ACLs' }, async (t) => {
   const { execFileSync } = require('node:child_process');
-  const { withAppBuildLease } = require('../lib/app-operation-lease.js');
+  const { withAppBuildLease } = require('../host/app-operation-lease.js');
   // Both tools by absolute path (helpers/windows-system-tools.js): by name alone, a machine with Git's tools on PATH — the GitHub-hosted
   // Windows runners are one — runs Git's GNU `whoami`, which rejects `/user`.
   const { systemTool } = require('./helpers/windows-system-tools.js');

@@ -4,7 +4,7 @@
 // any field of a row. Each case below plants ONE marker that looks like a row version into ONE string position of ONE answer the feature reads,
 // in one phase, and proves the marker reaches none of: the halt, the console lines (warnings and log, the result lines among them), a
 // verify detail, the listing's output, build-log.jsonl, build-status.json. Every message about an answer is worded by one formatter
-// (lib/command-state-contract.js serviceAnswerText) from checked values only, so the gate holds for any position; a path that copies service
+// (host/command-state-contract.js serviceAnswerText) from checked values only, so the gate holds for any position; a path that copies service
 // text again fails the case that reaches it.
 //
 // The phases:
@@ -14,7 +14,7 @@
 //   listing    list-command-states.js, its output as the command line emits it
 //   verify     verifyCommandStates, each declared row's detail
 //   publish    the table publication's answer: the before-app envelope's plain PublishXml and the managed publisher's publish of a table a
-//              managed group routes (lib/managed-scope-publisher.js), both answered to the build's own Dataverse client and not the org; the
+//              managed group routes (host/managed-scope-publisher.js), both answered to the build's own Dataverse client and not the org; the
 //              SDK's refusal of the reconciled table's publication that follows a refused envelope, and of its settle after the final halt
 //              (`fallback`); the publish phase's SDK publication of a table (`phase8`); and the managed publisher's client failing before the
 //              request is dispatched (`managed-predispatch`)
@@ -26,14 +26,14 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const { loadCli } = require('./helpers/cli-harness.js');
-const realAuth = require('../lib/dataverse-auth.js');
-const realHttp = require('../lib/sdk-http-client.js');
+const realAuth = require('../host/dataverse-auth.js');
+const realHttp = require('../host/sdk-http-client.js');
 const { createCommandStateOrg, commandRow, json, ORIGIN, SELECT_ALL } = require('./helpers/command-state-org.js');
 const { T, MD, ROW, specFor, harness, buildWithJournal } = require('./helpers/command-state-build-harness.js');
-const { createCommandStateTransport } = require('../lib/command-state-transport.js');
-const { verifyCommandStates } = require('../lib/command-state-read.js');
-const { createPublicationBarrier } = require('../lib/publication-barrier.js');
-const { openManagedContext } = require('../lib/managed-bindings.js');
+const { createCommandStateTransport } = require('./helpers/command-state-node-transport.js');
+const { verifyCommandStates } = require('../../engine/features/commands/command-state-read.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const { openManagedContext } = require('../host/managed-bindings.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
 const MARKER = 'planted-service-message W/"498763"';
@@ -298,7 +298,7 @@ async function inListing(name, plant, position) {
   const emitted = [];
   const requires = {
     // emitResult ends the process; here it ends main() instead, as list-command-states.test.js does.
-    './lib/dataverse-auth.js': {
+    './host/dataverse-auth.js': {
       ...realAuth,
       emitResult: (ok, payload) => {
         emitted.push({ ok, payload });
@@ -307,7 +307,7 @@ async function inListing(name, plant, position) {
         throw exit;
       },
     },
-    './lib/sdk-http-client.js': { ...realHttp, createAzHttpClient: (env) => realHttp.createAzHttpClient(env, { getToken: () => 'test-token', request: org.request, sleep: async () => {} }) },
+    './host/sdk-http-client.js': { ...realHttp, createAzHttpClient: (env) => realHttp.createAzHttpClient(env, { getToken: () => 'test-token', request: org.request, sleep: async () => {} }) },
   };
   // Without --entity the listing resolves the app's tables by metadata id; with it, by logical name.
   const cli = loadCli(LISTING, { requires, argv: ['--env', ORIGIN, '--app', 'contoso_Support', ...(name === 'tableById' ? [] : ['--entity', T])] });

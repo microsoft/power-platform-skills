@@ -21,12 +21,12 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder, ownAppFolder } = require('./helpers/own-app-folder.js');
 const { recordBuildFailure, installBuildFailureDiagnostics } = require('./helpers/build-failure-diagnostics.js');
 installBuildFailureDiagnostics(test);
-const { runSdkBuild: runSdkBuildInPlace, settleOwedPublishes } = require('../lib/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace, settleOwedPublishes } = require('../host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { createFakeDataverse } = require('./helpers/fake-dataverse.js');
 
@@ -251,11 +251,16 @@ test('rebuild writes: without --publish a view the earlier run pushed but never 
   assert.deepEqual(s.fake.unpublished().filter((r) => r.name === 'Open Tickets'), [], 'the rebuild still publishes it');
 });
 
+// A form save the service refuses (a 400): a definite answer, so the build halts with every other table's deferred publish
+// still owed. A 5xx on a write is a push of unknown outcome, and the table it may have reached is published by no one until
+// the next build reconciles it, so a halt on one owes nothing for that table.
+const FORM_SAVE_REFUSED = (req) => (req.method === 'PATCH' && /^\/systemforms\(/.test(req.path) && req.body && req.body.formxml ? 400 : undefined);
+
 test('rebuild writes: a build that halts after a reconcile hands its caller the publish it owes, and settling it makes the change live', async () => {
   const s = scenario();
   await s.build(specFor());
   // The view is pushed (its publish deferred), then a form push fails and halts the forms phase before phase 8.
-  s.fake.failWritesWhen((req) => (req.method === 'PATCH' && /^\/systemforms\(/.test(req.path) && req.body && req.body.formxml ? 500 : undefined));
+  s.fake.failWritesWhen(FORM_SAVE_REFUSED);
   const spec = specFor({ viewColumns: ['new_name', 'new_code', 'new_area'] });
   spec.entities[0].columns.push({ schemaName: 'new_extra', displayName: 'Extra', type: 'Text' });
   const sdk = await s.sdkOver();
@@ -344,7 +349,7 @@ test('rebuild writes: a phase-8 publish that cannot be confirmed names the views
 test('rebuild writes: when settling the publish a halted build owes fails, the warning names the saved views', async () => {
   const s = scenario();
   await s.build(specFor());
-  s.fake.failWritesWhen((req) => (req.method === 'PATCH' && /^\/systemforms\(/.test(req.path) && req.body && req.body.formxml ? 500 : undefined));
+  s.fake.failWritesWhen(FORM_SAVE_REFUSED);
   const sdk = await s.sdkOver();
   const halted = await runSdkBuild(changedTicketSpec(), { sdk, apply: true, publish: true, phases: PHASES }).then(() => null, (e) => e);
   assert.ok(halted, 'the build halts in the forms phase');
@@ -395,7 +400,7 @@ test('rebuild writes: a failed phase-8 publish also names the default views the 
 test('rebuild writes: when settling the publish a halted build owes fails, the warning also names the default views the enrichment saved', async () => {
   const s = enrichedScenario();
   await s.build(enriched(specFor()));
-  s.fake.failWritesWhen((req) => (req.method === 'PATCH' && /^\/systemforms\(/.test(req.path) && req.body && req.body.formxml ? 500 : undefined));
+  s.fake.failWritesWhen(FORM_SAVE_REFUSED);
   const sdk = await s.sdkOver();
   const halted = await runSdkBuild(enriched(changedTicketSpec()), { sdk, apply: true, publish: true, phases: PHASES }).then(() => null, (e) => e);
   assert.ok(halted, 'the build halts in the forms phase');
@@ -611,8 +616,10 @@ test('rebuild writes: an unchanged rebuild reads no form version token and write
   const again = await s.build(specFor());
   assert.deepEqual(s.fake.saves(again.mark), []);
   // A form push reads the row's version token first (`GET /systemforms(<id>)`), then the content token and the record
-  // back — three reads a form on top of the fetch. None of them happen when there is nothing to send.
-  assert.equal(s.fake.reads(/^\/systemforms\([^)]*\)$/, again.mark).length, 0, 'no row-token read: nothing was pushed');
+  // back — three reads a form on top of the fetch. None of them happen when there is nothing to send. The fetch itself
+  // proves the row is there before and after it reads the form (`GET /systemforms(<id>)?$select=formid`), which is no token.
+  const rowReads = s.fake.reads(/^\/systemforms\([^)]*\)$/, again.mark);
+  assert.ok(rowReads.every((e) => JSON.stringify(e.query) === JSON.stringify({ $select: 'formid' })), `no row-token read: nothing was pushed: ${JSON.stringify(rowReads.map((e) => e.query))}`);
 });
 
 test('rebuild writes: a form edit an interrupted run left in the workspace is still pushed', async () => {

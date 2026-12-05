@@ -1,17 +1,18 @@
 'use strict';
-// Guards the vendored, self-contained SDK bundle (scripts/vendor/cds-maker-sdk.cjs):
+// Guards the vendored SDK (scripts/vendor/cds-maker-sdk.v2.core.cjs with its Node adapters, loaded through host/sdk-bundle.js):
 // it must load in plain Node (no browser), construct, serialize every artifact type
 // headlessly via the xmldom DOM shim, and build a real Dataverse push payload.
-// Rebuild the bundle with: node scripts/_vendor-build/build.js  (see _vendor-build/).
+// Rebuild the bundle with: node scripts/_vendor-build/build.js --v2  (see _vendor-build/).
 const test = require('node:test');
 const assert = require('node:assert');
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
+const BUNDLE_TEXT = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs');
 // The migration's pure intent helpers, used to drive the generic surface in the CONTRACT tests below.
-const { formEventsRegionIntent, findFieldCellPointer } = require('../lib/artifact-intent.js');
+const { formEventsRegionIntent, findFieldCellPointer } = require('../../engine/features/forms/artifact-intent.js');
 const { appSitemapLinkRows } = require('./helpers/app-sitemap-link-rows.js');
 
 // Every app the PLUGIN creates carries an icon: `ensureAppIcon` (sdk-build.js) resolves the author's
@@ -49,7 +50,10 @@ async function freshSdk(capture) {
     get: async () => ({ status: 200, headers: {}, body: {} }),
     post: async (url, body) => {
       if (capture) capture.push({ url, body });
-      return { status: 204, headers: { 'odata-entityid': 'https://x/y(11111111-1111-1111-1111-111111111111)' }, body: {} };
+      // The SDK mints an app's appmoduleid and sends it in the create; an answer naming another id is not a completed create, so
+      // the app create is answered with the id it sent (as the platform does), every other write with a fixed one.
+      const id = (body && body.appmoduleid) || '11111111-1111-1111-1111-111111111111';
+      return { status: 204, headers: { 'odata-entityid': `https://x/y(${id})` }, body: {} };
     },
     patch: async () => ({ status: 204, headers: {}, body: {} }),
     delete: async () => ({ status: 204, headers: {}, body: {} }),
@@ -69,18 +73,19 @@ test('vendored bundle exports createMakerSdk', () => {
 
 // The SDK's genPage compiler takes TypeScript from its host, and its `loadNodeTypeScript` helper loads
 // it with a dynamic import that esbuild would otherwise follow: the compiler then made up 3.5 MB of a
-// 4.4 MB bundle. The plugin passes its own compiler (lib/maker-sdk.js), so `_vendor-build/build.js` marks
+// 4.4 MB bundle. The plugin passes its own compiler (host/maker-sdk.js), so `_vendor-build/build-v2.js` marks
 // `typescript` external. A rebuild that drops that flag inlines it again, and this fails on the size of the text.
 test('the vendored bundle does not carry the TypeScript compiler, and loading one fails closed', async () => {
-  const text = fs.readFileSync(BUNDLE, 'utf8');
+  const text = fs.readFileSync(BUNDLE_TEXT, 'utf8');
   assert.ok(text.length < 2 * 1024 * 1024, `bundle is ${Math.round(text.length / 1024)} KB — was the TypeScript compiler inlined?`);
   const mod = require(BUNDLE);
   assert.strictEqual(typeof mod.loadNodeTypeScript, 'function', 'the SDK still offers the loader');
   // Only while `typescript` cannot be resolved from the bundle's folder: then the loader must reject
-  // with the resolution error, never resolve to something the bundle carried itself.
+  // with the resolution error, never resolve to something the bundle carried itself. The v2 bundle's loader imports it as an
+  // ES module, whose resolution error says "package" where CommonJS said "module".
   let resolvable = true;
-  try { require.resolve('typescript', { paths: [path.dirname(BUNDLE)] }); } catch { resolvable = false; }
-  if (!resolvable) await assert.rejects(mod.loadNodeTypeScript(), /Cannot find module 'typescript'/);
+  try { require.resolve('typescript', { paths: [path.dirname(BUNDLE_TEXT)] }); } catch { resolvable = false; }
+  if (!resolvable) await assert.rejects(mod.loadNodeTypeScript(), /Cannot find (module|package) 'typescript'/);
 });
 
 test('createArtifact serializes every artifact type headlessly (no browser)', async () => {
@@ -132,7 +137,7 @@ test('vendored SDK exposes the AI methods', () => {
 });
 
 test('vendored SDK exposes the consolidation methods', () => {
-  const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
+  const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
   const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(require('os').tmpdir()), instanceUrl: 'https://x/', httpClient: { get: async () => ({}), post: async () => ({}), patch: async () => ({}), delete: async () => ({}), put: async () => ({}) } });
   for (const m of ['resolveArtifact', 'findArtifact', 'deleteAppCascade', 'seedRecordGraph', 'enrichDefaultViews']) {
     assert.strictEqual(typeof sdk[m], 'function', `sdk.${m} should be a function`);
@@ -220,7 +225,9 @@ function captureClient() {
       if (/EntityDefinitions\(LogicalName=/i.test(url)) return { status: 200, headers: {}, body: metaBody(url) };
       return { status: 200, headers: {}, body: { value: [] } };
     },
-    post: async (url, body) => { reqs.push({ method: 'POST', url, body }); return { status: 204, headers: { 'odata-entityid': 'https://x/y(44444444-4444-4444-4444-444444444444)' }, body: {} }; },
+    // Dataverse names the created row in the collection it was posted to (`…/RelationshipDefinitions(<id>)`); the SDK
+    // proves a schema create only by an id in that collection, so the fake answers the same way.
+    post: async (url, body) => { reqs.push({ method: 'POST', url, body }); return { status: 204, headers: { 'odata-entityid': `${url.split('?')[0]}(44444444-4444-4444-4444-444444444444)` }, body: {} }; },
     patch: async (url, body) => { reqs.push({ method: 'PATCH', url, body }); return { status: 204, headers: {}, body: {} }; },
     delete: async (url) => { reqs.push({ method: 'DELETE', url }); return { status: 204, headers: {}, body: {} }; },
     put: async (url, body) => { reqs.push({ method: 'PUT', url, body }); return { status: 204, headers: {}, body: {} }; },
@@ -230,7 +237,8 @@ function captureClient() {
 async function sdkWith(client) {
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
   const ws = mkTempWorkspace('sdk-contract-');
-  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(ws), instanceUrl: 'https://example.crm.dynamics.com', httpClient: client });
+  // The SDK writes no label in a language nobody named; the build hands it the language it resolved (makeSdk), so this stands in for that SDK.
+  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(ws), instanceUrl: 'https://example.crm.dynamics.com', httpClient: client, languageCode: 1033 });
   await sdk.initWorkspace();
   return sdk;
 }
@@ -283,7 +291,7 @@ test('CONTRACT: name-based SDK methods accept logical/unique names verbatim (nev
 
 test('CONTRACT: free-text sitemap titles/URLs are XML-escaped, not rejected (a safe DOM factory must escape VALUES, only validate NAMES)', async () => {
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
-  const { appDef } = require('../lib/sdk-build.js');
+  const { appDef } = require('../host/sdk-build.js');
   const spec = {
     solution: { uniqueName: 'EscA', publisherPrefix: 'new' },
     app: { name: 'R&D <Ops> "Hub"', description: 'a & b < c > d' },
@@ -313,7 +321,8 @@ test('CONTRACT: free-text sitemap titles/URLs are XML-escaped, not rejected (a s
       }
       return { status: 200, headers: {}, body: {} };
     },
-    post: async (url, body) => { if (/\/sitemaps\b/.test(url) && body && body.sitemapxml) sitemapXml = String(body.sitemapxml); return { status: 204, headers: { 'odata-entityid': 'https://x/y(11111111-1111-1111-1111-111111111111)' }, body: {} }; },
+    // The app create is answered with the appmoduleid it sent (the SDK refuses an answer naming another id), every other write with a fixed one.
+    post: async (url, body) => { if (/\/sitemaps\b/.test(url) && body && body.sitemapxml) sitemapXml = String(body.sitemapxml); return { status: 204, headers: { 'odata-entityid': `https://x/y(${(body && body.appmoduleid) || '11111111-1111-1111-1111-111111111111'})` }, body: {} }; },
     patch: async () => ({ status: 204, headers: {}, body: {} }),
     delete: async () => ({ status: 204, headers: {}, body: {} }),
     put: async () => ({ status: 204, headers: {}, body: {} }),
@@ -332,7 +341,7 @@ test('CONTRACT: vendored deleteAppCascade returns a structured { success, delete
   // The app (and its sitemap) delete atomically. A generative page referenced by the sitemap is
   // deliberately NOT deleted: a `uxagentproject` is REFERENCED by an app, not owned by one — another
   // app's sitemap, or a form's UxAgentControl `RefId`, can point at the same row — so the SDK reports
-  // it in `retained[]` and leaves the decision to the caller. `scripts/lib/sdk-teardown.js` is that
+  // it in `retained[]` and leaves the decision to the caller. `scripts/host/sdk-teardown.js` is that
   // caller: it deletes only the pages the build's own page manifest records as authored here, and
   // lets Dataverse's dependency graph reject anything still referenced.
   //
@@ -419,9 +428,10 @@ test('CONTRACT: vendored seedRecordGraph returns { createdIds: { <entity>: [ids]
   // set name so no EntityDefinitions lookup is needed.
   const client = {
     get: async (url) => {
-      // The SDK resolves the collection URL from EntityDefinitions when no set name is cached.
+      // The SDK resolves the collection URL from EntityDefinitions when no set name is cached. The v2 SDK also reads the table's
+      // PrimaryIdAttribute there ($select=EntitySetName,PrimaryIdAttribute) rather than assuming `<logical name>id`, as the service answers.
       const meta = /EntityDefinitions\(LogicalName='([^']+)'\)/.exec(url);
-      if (meta) return { status: 200, headers: {}, body: { EntitySetName: `${meta[1]}s`, LogicalName: meta[1] } };
+      if (meta) return { status: 200, headers: {}, body: { EntitySetName: `${meta[1]}s`, LogicalName: meta[1], PrimaryIdAttribute: `${meta[1]}id` } };
       return { status: 200, headers: {}, body: { value: [] } };
     },
     post: async (url, body) => {
@@ -609,7 +619,7 @@ test('CONTRACT: createGlobalOptionSet is idempotent by Name — reuses an existi
   const created = [];
   const absentClient = {
     get: async (url) => { if (/GlobalOptionSetDefinitions\(Name=/i.test(url)) return { status: 404, headers: {}, body: {} }; return { status: 200, headers: {}, body: { value: [] } }; },
-    post: async (url, body) => { created.push({ url, body }); return { status: 204, headers: { 'odata-entityid': 'https://x/y(cccccccc-cccc-cccc-cccc-cccccccccccc)' }, body: {} }; },
+    post: async (url, body) => { created.push({ url, body }); return { status: 204, headers: { 'odata-entityid': `${url.split('?')[0]}(cccccccc-cccc-cccc-cccc-cccccccccccc)` }, body: {} }; },
     patch: async () => ({ status: 204, headers: {}, body: {} }),
     delete: async () => ({ status: 204, headers: {}, body: {} }),
     put: async () => ({ status: 204, headers: {}, body: {} }),
@@ -633,8 +643,8 @@ test('CONTRACT: the vendored bundle still carries the exact SDK role-ownership m
   // teardown + verify re-implement the SEC-1 ownership guard by string-matching this marker (the SDK
   // does not export it). If a re-vendored bundle changes the marker text, teardown would stop
   // recognizing its own roles (leak) and verify would false-fail — so pin the exact string here.
-  const { SDK_ROLE_MARKER } = require('../lib/app-spec.js');
-  const bundle = fs.readFileSync(BUNDLE, 'utf8');
+  const { SDK_ROLE_MARKER } = require('../host/app-spec.js');
+  const bundle = fs.readFileSync(BUNDLE_TEXT, 'utf8');
   assert.ok(bundle.includes(SDK_ROLE_MARKER), `the vendored bundle must contain the role marker '${SDK_ROLE_MARKER}'`);
 });
 
@@ -645,7 +655,7 @@ test('CONTRACT: the vendored bundle still carries the exact SDK role-ownership m
 // the serialized payload can, so assert the bytes the SDK would POST.
 test('CONTRACT: a platform-ref VectorIcon on an Entity subarea reaches the serialized sitemap XML', async () => {
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
-  const { appDef } = require('../lib/sdk-build.js');
+  const { appDef } = require('../host/sdk-build.js');
   const { buildSmokeSpec } = require('../smoke-eval.js');
   const spec = buildSmokeSpec('t');
   const def = appDef(spec, { forms: {}, views: {}, charts: {}, dashboards: {}, pages: {} });
@@ -668,7 +678,10 @@ test('CONTRACT: a platform-ref VectorIcon on an Entity subarea reaches the seria
     },
     post: async (url, body) => {
       if (/\/sitemaps\b/.test(url) && body && body.sitemapxml) sitemapXml = String(body.sitemapxml);
-      return { status: 204, headers: { 'odata-entityid': 'https://x/y(11111111-1111-1111-1111-111111111111)' }, body: {} };
+      // The SDK mints an app's appmoduleid and sends it in the create; an answer naming another id is not a completed create, so
+      // the app create is answered with the id it sent (as the platform does), every other write with a fixed one.
+      const id = (body && body.appmoduleid) || '11111111-1111-1111-1111-111111111111';
+      return { status: 204, headers: { 'odata-entityid': `https://x/y(${id})` }, body: {} };
     },
     patch: async () => ({ status: 204, headers: {}, body: {} }),
     delete: async () => ({ status: 204, headers: {}, body: {} }),
@@ -688,7 +701,7 @@ test('CONTRACT: a platform-ref VectorIcon on an Entity subarea reaches the seria
 
 // Establishes WHERE the bare-Fluent-token guard lives, by pushing a hand-built siteMap that bypasses
 // appDef entirely. The vendored SDK happily serializes `VectorIcon="Grid"` onto an Entity subarea —
-// it has no such guard — which is exactly why `appDef` must drop it (lib/sdk-build.js) and why the
+// it has no such guard — which is exactly why `appDef` must drop it (host/sdk-build.js) and why the
 // drop cannot be delegated to the bundle. If a future re-vendor ADDS a guard, this test fails and
 // tells us the defense moved, rather than silently leaving two layers that both assume the other.
 test('CONTRACT: the vendored SDK does NOT filter a bare Fluent VectorIcon — appDef is the only guard', async () => {
@@ -706,7 +719,8 @@ test('CONTRACT: the vendored SDK does NOT filter a bare Fluent VectorIcon — ap
       }
       return { status: 200, headers: {}, body: {} };
     },
-    post: async (url, body) => { if (/\/sitemaps\b/.test(url) && body && body.sitemapxml) sitemapXml = String(body.sitemapxml); return { status: 204, headers: { 'odata-entityid': 'https://x/y(11111111-1111-1111-1111-111111111111)' }, body: {} }; },
+    // The app create is answered with the appmoduleid it sent (the SDK refuses an answer naming another id), every other write with a fixed one.
+    post: async (url, body) => { if (/\/sitemaps\b/.test(url) && body && body.sitemapxml) sitemapXml = String(body.sitemapxml); return { status: 204, headers: { 'odata-entityid': `https://x/y(${(body && body.appmoduleid) || '11111111-1111-1111-1111-111111111111'})` }, body: {} }; },
     patch: async () => ({ status: 204, headers: {}, body: {} }),
     delete: async () => ({ status: 204, headers: {}, body: {} }),
     put: async () => ({ status: 204, headers: {}, body: {} }),

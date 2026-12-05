@@ -1,5 +1,5 @@
 'use strict';
-// Logic tests of lib/genpage-sdk.js — the plugin's one page backend — against an in-memory stand-in for the SDK
+// Logic tests of host/genpage-sdk.js — the plugin's one page backend — against an in-memory stand-in for the SDK
 // (helpers/fake-genpage-sdk.js) that answers exactly as scripted, so every answer the SDK can give is exercised: the pure helpers, CREATE
 // (the minted id, one push, the three ways an unknown outcome is settled) and UPDATE (only what differs, and the #722 guarantee that an update
 // which MAY have landed is never sent again blindly). The reads and the app placement are in genpage-sdk-app.test.js, and the same module
@@ -9,7 +9,7 @@ const assert = require('node:assert');
 const {
   makeGenpageSdk, sourceText, dataSourcesOf, unescapePacName, suppliedButBlank, promptTranscript, configJson, pageFolderFiles,
   genPagesOfSiteMap, writeOutcome, PRE_WRITE_REFUSALS, contentFingerprint,
-} = require('../lib/genpage-sdk.js');
+} = require('../host/genpage-sdk.js');
 const { FakeSdk, sdkError, connectionError } = require('./helpers/fake-genpage-sdk.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
@@ -453,8 +453,8 @@ test('create: a first send refused with a throttle (429) wrote nothing — it wa
 
 test('create: a throttle that outlasts the waits is not final — nothing was written, the error says so and reads as the service\'s to say: six sends in all, the schedule\'s five waits, no read', async () => {
   const { isTransientHalt } = require('../build-model-app.js');
-  const { BuildHalt } = require('../lib/entity-provision.js');
-  const { retryPolicyFor } = require('../lib/retry-policy.js');
+  const { BuildHalt } = require('../host/entity-provision.js');
+  const { retryPolicyFor } = require('../host/retry-policy.js');
   const sdk = new FakeSdk().script('push', ...Array.from({ length: 6 }, () => throttled('Too many requests, try again later')), 'commit');
   const { slept, deps } = pausing();
   await assert.rejects(backend(sdk, deps).create({ name: 'SQL Timeouts', source: 'src' }), (e) => {
@@ -578,7 +578,7 @@ test('update: after a throttle the next send is judged as any first send is — 
 // The SDK reports a refused request as a typed error that carries the status and the body of the answer, and not its headers — so the `Retry-After` of a throttle is lost on the way up. The backend listens to the answers of
 // the one request that writes a page (`postRaw`, the `$batch`) as they pass, and keeps the longest wait a refused one asked for; the client is otherwise left as it is.
 test('watchThrottles: the wait a refused $batch asks for is heard — in the answer\'s headers or in a refused part\'s own — and the answer is passed on as it came', async () => {
-  const { watchThrottles } = require('../lib/genpage-sdk.js');
+  const { watchThrottles } = require('../host/genpage-sdk.js');
   const NOW = Date.parse('2026-09-30T10:00:00Z');
   const multipart = (...operations) => ['--batchresponse_1', 'Content-Type: multipart/mixed; boundary=changesetresponse_1', '', ...operations.flatMap((operation) => ['--changesetresponse_1', 'Content-Type: application/http', '', operation, '']), '--changesetresponse_1--', '--batchresponse_1--', ''].join('\r\n');
   const cases = [
@@ -629,7 +629,7 @@ test('watchThrottles: the wait a refused $batch asks for is heard — in the ans
 // the parts with the parser the HTTP client reads the same envelopes with, and says what a COMPLETE answer proves: every part one refusal — a 400, 403 or 404, which no send can change, or a 429, which a later send can. An answer
 // that is cut off, mixes statuses, or reports a collision (409, 412) or an internal error (500) proves nothing about the change set, and is not heard: those stay unknown outcomes, read for before anything is sent again.
 test('watchThrottles: a COMPLETE refusal inside an HTTP 200 — every part a 400, 403, 404 or 429 — is heard with its status and its own Retry-After; a mixed, a cut-off or any other answer is not', async () => {
-  const { watchThrottles } = require('../lib/genpage-sdk.js');
+  const { watchThrottles } = require('../host/genpage-sdk.js');
   const URL = 'https://contoso.crm.dynamics.com/api/data/v9.0/$batch';
   const NOW = Date.parse('2026-09-30T10:00:00Z');
   const multipart = (...operations) => ['--batchresponse_1', 'Content-Type: multipart/mixed; boundary=changesetresponse_1', '', ...operations.flatMap((operation) => ['--changesetresponse_1', 'Content-Type: application/http', '', operation, '']), '--changesetresponse_1--', '--batchresponse_1--', ''].join('\r\n');
@@ -680,8 +680,8 @@ test('watchThrottles: a COMPLETE refusal inside an HTTP 200 — every part a 400
   assert.strictEqual((await watched.postRaw(URL, 'body', {})).status, 200);
 });
 
-// The transport the page backend gives the SDK is the app-component scope's limit over this watch (lib/genpage-sdk.js), and the SDK factory puts the table-list and app header guards over that
-// (lib/maker-sdk.js). Every layer but the watch delegates to the client it is given — reads each member from it and runs a method ON it — so a client whose methods keep private state (`#fields`)
+// The transport the page backend gives the SDK is the app-component scope's limit over this watch (host/genpage-sdk.js), and the SDK factory puts the table-list and app header guards over that
+// (host/maker-sdk.js). Every layer but the watch delegates to the client it is given — reads each member from it and runs a method ON it — so a client whose methods keep private state (`#fields`)
 // and a frozen client work through them. The watch must do the same: it listens to `postRaw` and to nothing else, and it neither runs another member with itself as the receiver ("Cannot read
 // private member") nor writes `postRaw` over the client's own ("Cannot assign to read only property"). Called detached from their receiver, as the SDK may hold them.
 const SEVEN = ['get', 'post', 'patch', 'put', 'delete', 'postRaw', 'patchRaw'];
@@ -698,9 +698,9 @@ class PrivateStateClient {
   patchRaw(...args) { return this.#http.patchRaw(...args); }
 }
 function composedTransport(client, record = () => {}, refused) {
-  const { watchThrottles } = require('../lib/genpage-sdk.js');
-  const { makeAppComponentScope } = require('../lib/app-component-scope.js');
-  const { withVendoredCompiler } = require('../lib/maker-sdk.js');
+  const { watchThrottles } = require('../host/genpage-sdk.js');
+  const { makeAppComponentScope } = require('../host/app-component-scope.js');
+  const { withVendoredCompiler } = require('../host/maker-sdk.js');
   const guarded = withVendoredCompiler((options) => options)({ httpClient: makeAppComponentScope().wrap(watchThrottles(client, record, () => Date.parse('2026-09-30T10:00:00Z'), refused)) });
   return guarded.httpClient;
 }
@@ -795,7 +795,7 @@ test('create: an id that is not a GUID, and a beforeSend that throws, both stop 
 // ── CREATE: a resumed create, and a page found under its id ───────────────────────────────────────────────────────────────────────────────
 // A create given an id is a RESUMED one: an earlier build sent a create under that id and never learned what became of it, so that request is open from the start — it can reach the service
 // after anything this call reads or is told — and nothing this call's own send answers settles it. And a page found under the id is recognised by what was sent under it, never assumed.
-const { sha256 } = require('../lib/hash.js');
+const { sha256 } = require('../../engine/support/hash.js');
 const SENT = (name, source) => ({ name, sourceSha256: sha256(source) });
 
 test('create: beforeSend hears what is about to be sent under the id — the name, and the SHA-256 of the source — before anything is sent', async () => {
@@ -1359,7 +1359,7 @@ test('every page write the backend can fail is marked transient:false, on the er
 // on the halt that wraps it; the words alone DO read as transient (the control), so it is the marker that is tested.
 test('no error a page write raises is one the build retries — whatever the page is called, whatever the service said', async () => {
   const { isTransientHalt } = require('../build-model-app.js');
-  const { BuildHalt } = require('../lib/entity-provision.js');
+  const { BuildHalt } = require('../host/entity-provision.js');
   const TRY_AGAIN = connectionError(503, 'The service is unavailable. Please try again later.');
   let controls = 0;
   for (const pageName of ['SQL Timeouts', 'Concurrent Deletes', 'Overview']) {
@@ -1384,4 +1384,87 @@ test('no error a page write raises is one the build retries — whatever the pag
     }
   }
   assert.ok(controls >= 10, `the marker is what stops the retry: without it ${controls} of these would read as transient`);
+});
+
+// ── typed push outcomes (a newer SDK; INJECTED through the real push-result adapter) ─────────────────────────────────
+// The newer SDK reports a genPage version conflict only by value, and its preparation conflict does not cover genPage, so these
+// rows cannot be produced by either real bundle (push-consumers-differential.test.js drives the real ones): each is the adapter's
+// own answer (engine/compat/push-result.js) for a typed result, handed to the backend by the stand-in SDK.
+const V2 = require('../vendor/cds-maker-sdk.v2.core.cjs');
+const { createPushResultAdapter } = require('../../engine/compat/push-result.js');
+const { retryPolicyFor, RETRY } = require('../host/retry-policy.js');
+const typedAdapter = createPushResultAdapter(V2, { typed: true });
+const typedRow = (result) => ({ report: typedAdapter.single({ type: 'genPage', id: ID, ...result }) });
+const versionConflict = () => new V2.SdkError('VERSION_CONFLICT', 'Version conflict (412)');
+
+test('create: the counter-example — a version conflict answered by value with nothing read back: without facts (today) it is sent again and published; with the newer SDK\'s zero-write refusal it stops, nothing written, one send', async () => {
+  const today = new FakeSdk().script('push', { report: { saved: false, error: sdkError('VERSION_CONFLICT', 'Version conflict (412)') } }, 'commit');
+  await backend(today).create({ name: 'P', source: 'src' });
+  assert.deepStrictEqual([today.count('pushArtifact'), today.count('fetchArtifact'), today.count('publishArtifact')], [2, 1, 1], 'today: read, absent, sent again, published');
+
+  const newer = new FakeSdk().script('push', typedRow({ outcome: 'refused', error: versionConflict() }), 'commit');
+  await assert.rejects(backend(newer).create({ name: 'P', source: 'src' }), (e) => {
+    assert.deepStrictEqual([e.code, e.outcome, e.transient], ['VERSION_CONFLICT', 'nothing', false]);
+    assert.match(e.message, /was not created \(nothing was written\)/);
+    return true;
+  });
+  assert.deepStrictEqual([newer.count('pushArtifact'), newer.count('fetchArtifact'), newer.count('publishArtifact')], [1, 0, 0]);
+});
+
+test('create and update: a version conflict whose facts say part of the push committed is never sent again, read for or published — the error says what committed', async () => {
+  const partial = () => typedRow({ outcome: 'partial', error: versionConflict(), effects: [{ phase: 'content', operation: 'update', targetId: ID }], primary: 'committed', local: { kind: 'recorded' }, publish: { kind: 'notRequested' } });
+  for (const [what, sdk, run] of [
+    ['create', new FakeSdk().script('push', partial(), 'commit'), (s) => backend(s).create({ name: 'P', source: 'src' })],
+    ['update', seeded().script('push', partial(), 'commit'), (s) => backend(s).update(ID, { source: 'new' })],
+  ]) {
+    const reads = what === 'update' ? 1 : 0;
+    await assert.rejects(run(sdk), (e) => {
+      assert.deepStrictEqual([e.code, e.outcome, e.transient, e.pageId], ['VERSION_CONFLICT', 'unknown', false, ID], what);
+      assert.match(e.message, new RegExp(`applied only in part .*committed and NOT undone: content update ${ID}.*NOT sent again and NOT published.*Read page ${ID} back`, 's'), what);
+      assert.strictEqual(retryPolicyFor(e), RETRY.NEVER, what);
+      return true;
+    });
+    assert.deepStrictEqual([sdk.count('pushArtifact'), sdk.count('fetchArtifact'), sdk.count('publishArtifact')], [1, reads, 0], `${what}: only the baseline read of an update`);
+  }
+});
+
+test('create: an unknown outcome the adapter THROWS with a stale read behind it (an absent page) is not sent again — the halt carries the adapter\'s error as its cause', async () => {
+  let thrown;
+  const sdk = new FakeSdk().script('push', () => {
+    try { typedAdapter.single({ type: 'genPage', id: ID, outcome: 'unknown', error: connectionError(503, 'unavailable'), knownEffects: [], primary: 'unknown', local: { kind: 'recorded' }, publish: { kind: 'notRequested' } }); } catch (e) { thrown = e; }
+    throw thrown;
+  }, 'commit');
+  await assert.rejects(backend(sdk).create({ name: 'P', source: 'src' }), (e) => {
+    assert.strictEqual(e.cause, thrown);
+    assert.strictEqual(e.code, 'PUSH_OUTCOME_UNKNOWN');
+    return true;
+  });
+  assert.deepStrictEqual([sdk.count('pushArtifact'), sdk.count('fetchArtifact'), sdk.count('publishArtifact')], [1, 0, 0]);
+});
+
+// The scheduling of today's paths (no push facts): the promise turns from the call to its settling, counted by a marker that yields
+// once per turn. The reading of the facts added no await to create or update, so each count is the one the backend had before it
+// (measured at the integration base and at this change: identical); a change here moves when a caller's code runs.
+test('scheduling: the typed-outcome checks add no promise turn to any of today\'s create or update paths', async () => {
+  const turns = async (start) => {
+    let n = 0;
+    let done = false;
+    start().then(() => { done = true; }, () => { done = true; });
+    while (!done) { await null; n += 1; }
+    return n;
+  };
+  const conflict = () => ({ report: { saved: false, error: sdkError('VERSION_CONFLICT', 'c') } });
+  const fresh = (...push) => backend(new FakeSdk().script('push', ...push)).create({ name: 'P', source: 's' });
+  const again = (...push) => backend(seeded().script('push', ...push)).update(ID, { source: 'new' });
+  const got = {
+    commit: await turns(() => fresh('commit')),
+    dropThenCommit: await turns(() => fresh({ drop: reset() }, 'commit')),
+    lost: await turns(() => fresh({ lose: reset() })),
+    refused: await turns(() => fresh({ drop: sdkError('VALIDATION_ERROR', 'x') })),
+    conflictThenCommit: await turns(() => fresh(conflict(), 'commit')),
+    update: await turns(() => again('commit')),
+    updateDropThenCommit: await turns(() => again({ drop: reset() }, 'commit')),
+    updateConflict: await turns(() => again(conflict())),
+  };
+  assert.deepStrictEqual(got, { commit: 11, dropThenCommit: 16, lost: 15, refused: 7, conflictThenCommit: 16, update: 13, updateDropThenCommit: 21, updateConflict: 10 });
 });

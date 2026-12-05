@@ -9,10 +9,11 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { createPowerAppsServiceClient } = require('../lib/power-apps-service-client.js');
-const { sdkFirst, connectivity, connectivityRefusal, connectivityCloudOf, connectivityRouteRefusal, powerAppsPreflight } = require('../lib/sdk-first.js');
-const { createMakerSdk, createNodeWorkspaceStorage, SdkError } = require('../lib/maker-sdk.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
+const { createPowerAppsServiceClient } = require('../host/power-apps-service-client.js');
+const { sdkFirst, connectivity, connectivityRefusal, connectivityCloudOf, connectivityRouteRefusal, powerAppsPreflight } = require('../host/sdk-first.js');
+const { createMakerSdk, createNodeWorkspaceStorage, SdkError } = require('../host/maker-sdk.js');
+const { dataverseOrigin } = require('../host/dataverse-auth.js');
 const { connectionRowFromSdk } = require('../list-connections.js');
 const { createCloud, connectionRow, swagger, ORG, ENVIRONMENT_ID, DATAVERSE_TOKEN, POWER_APPS_TOKEN } = require('./helpers/fake-power-platform.js');
 const { runScript } = require('./helpers/run-with-fakes.js');
@@ -172,7 +173,7 @@ test('REAL BUNDLE: through the plugin\'s rule an org in the Test cloud is answer
 // --- the host rule: what the plugin decides from an org's host is what the bundle does with it ------------------------------------------
 
 // What the real bundle does with an org at `instanceUrl`, given the clients the plugin gives it, when every client fails the moment it is used: whether it reached for a
-// client at all (`sent`) and the code it ended with. It refuses before any request, or it sends one — nothing in between — and the plugin's rule (lib/sdk-first.js
+// client at all (`sent`) and the code it ended with. It refuses before any request, or it sends one — nothing in between — and the plugin's rule (host/sdk-first.js
 // connectivityCloudOf) is a copy of the bundle's own, which the bundle does not export, so this is what keeps the copy honest.
 async function bundleOutcome(instanceUrl) {
   const attempts = [];
@@ -181,8 +182,12 @@ async function bundleOutcome(instanceUrl) {
   const client = { get: refuse, post: refuse, patch: refuse, delete: refuse, put: refuse, postRaw: refuse, patchRaw: refuse };
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'connectivity-host-rule-'));
   try {
-    const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl, httpClient: client, powerAppsServiceClient: client });
-    const error = await sdk.listConnections().then(() => null, (e) => e);
+    // The v2 SDK checks the instance URL when it is made (runtime/connectionBinding.ts strictOrigin): one that is not an absolute
+    // http(s) origin — credentials, a trailing dot, not a URL, nothing — is refused there, before any request.
+    const error = await Promise.resolve()
+      .then(() => createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl, httpClient: client, powerAppsServiceClient: client }))
+      .then((sdk) => sdk.listConnections())
+      .then(() => null, (e) => e);
     return { sent: attempts.length, code: error instanceof SdkError ? error.code : undefined, reachedForAClient: Boolean(error) && error.cause === unanswered };
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -190,7 +195,8 @@ async function bundleOutcome(instanceUrl) {
 }
 
 // [the org's host as the SDK is given it, its cloud, why it is in the table]. The plugin only ever passes an https origin that dataverseOrigin accepted, so some of these (a custom
-// domain, a port, a name that is not a URL) never reach the rule from a script; they are here because the rule is the bundle's, whatever it is given.
+// domain, a port, a name that is not a URL) never reach the rule from a script; they are here because the rule is the bundle's, whatever it is given. `Invalid` is an instance
+// URL the bundle refuses when it is made (INVALID_ARGUMENT, nothing sent), before the cloud rule is reached: the plugin never hands it one, because dataverseOrigin rejects it.
 const HOSTS = [
   ['https://contoso.crm.dynamics.com', 'Public', 'a Public org'],
   ['https://contoso.crm4.dynamics.com', 'Public', 'a Public org in a numbered region'],
@@ -198,11 +204,11 @@ const HOSTS = [
   ['https://contoso.crm0.dynamics.com', 'Public', 'any number but 9'],
   ['https://contoso.crm09.dynamics.com', 'Public', 'the digits are compared as text: 09 is not 9'],
   ['https://CONTOSO.CRM.DYNAMICS.COM', 'Public', 'upper case: the host is folded'],
-  ['https://user@contoso.crm.dynamics.com', 'Public', 'user information is not part of the host'],
+  ['https://user@contoso.crm.dynamics.com', 'Invalid', 'user information: the bundle takes no credentials in an instance URL'],
   ['https://contoso.crm9.dynamics.com', 'Unsupported', 'GCC'],
   ['https://contoso.crmtest.dynamics.com', 'Test', 'the Test cloud'],
   ['https://CONTOSO.CRMTEST.DYNAMICS.COM', 'Test', 'the Test cloud, in upper case'],
-  ['https://user@contoso.crmtest.dynamics.com', 'Test', 'user information is not part of a Test host either'],
+  ['https://user@contoso.crmtest.dynamics.com', 'Invalid', 'user information in a Test host is refused the same way'],
   ['https://a.b.crmtest.dynamics.com', 'Unsupported', 'a Test name of two labels is not an org of the Test cloud'],
   ['https://contoso-crmtest.dynamics.com', 'Unsupported', 'a name that merely ends in crmtest.dynamics.com'],
   ['https://crmtest.dynamics.com', 'Unsupported', 'the Test region with no org name'],
@@ -215,16 +221,21 @@ const HOSTS = [
   ['https://contoso.example.com', 'Unsupported', 'a custom domain'],
   ['https://contoso.crm.dynamics.com.example.org', 'Unsupported', 'a name that only begins like an org\'s'],
   ['https://contoso.crm.dynamics.com:8443', 'Unsupported', 'a port belongs to the host'],
-  ['https://contoso.crm.dynamics.com.', 'Unsupported', 'a trailing dot makes it another host'],
-  ['contoso.crm.dynamics.com', 'Unsupported', 'not a URL'],
-  ['', 'Unsupported', 'nothing'],
+  ['https://contoso.crm.dynamics.com.', 'Invalid', 'a host name does not end in a dot'],
+  ['contoso.crm.dynamics.com', 'Invalid', 'not a URL'],
+  ['', 'Invalid', 'nothing'],
 ];
 
 test('REAL BUNDLE: the host rule — what the plugin decides from an org\'s host is what the bundle does with it: it refuses before any request, with the code the plugin names, or it sends one', async () => {
-  assert.deepStrictEqual([...new Set(HOSTS.map(([, cloud]) => cloud))].sort(), ['Public', 'Test', 'Unsupported'], 'every cloud is in the table');
+  assert.deepStrictEqual([...new Set(HOSTS.map(([, cloud]) => cloud))].sort(), ['Invalid', 'Public', 'Test', 'Unsupported'], 'every cloud is in the table');
   for (const [host, cloud, why] of HOSTS) {
     const label = `${JSON.stringify(host)} (${why})`;
     const bundle = await bundleOutcome(host);
+    if (cloud === 'Invalid') {
+      assert.strictEqual(dataverseOrigin(host), null, `${label}: the plugin never hands it to the SDK`);
+      assert.deepStrictEqual([bundle.sent, bundle.code], [0, 'INVALID_ARGUMENT'], `${label}: and the bundle refuses it when it is made, before any request`);
+      continue;
+    }
     const refusal = connectivityRouteRefusal(host);
     assert.strictEqual(connectivityCloudOf(host), cloud, label);
     if (cloud === 'Public') {
@@ -678,7 +689,7 @@ test('PROCESS: a pac that fails after the SDK refused says why pac was asked —
   assert.strictEqual(refused.pacCalls.length, 1);
 });
 
-// The connection references are read with `dataverseRequest` (lib/dataverse-auth.js), whose failure this script prints. Here the REAL `dataverseRequest` runs over the fake transport (`realDataverseRequest` in the
+// The connection references are read with `dataverseRequest` (host/dataverse-auth.js), whose failure this script prints. Here the REAL `dataverseRequest` runs over the fake transport (`realDataverseRequest` in the
 // preload) — its token handling and its handling of an answer are the real ones — and the service repeats the Dataverse token in the refusal of that read.
 const DATAVERSE_ECHO = ['syntheticDataverseHeaderPartNotARealCredential', 'syntheticDataversePayloadPartNotARealCredential', 'syntheticDataverseSignaturePartNotARealCredential'].join('.');
 const referencesRead = (status, body) => ({ host: new URL(ORG).hostname, pathIncludes: 'connectionreferences', method: 'GET', status, body });
@@ -715,7 +726,7 @@ test('PROCESS control: a read of the connection references that SUCCEEDS is read
   });
   assert.strictEqual(run.status, 0, run.stderr);
   const out = JSON.parse(run.lines[0]);
-  // The client hands the answer over as it came (tests/sdk-http-client-scrub.test.js); what the process WRITES holds no token it obtained (lib/output-redaction.js), the data of a success included.
+  // The client hands the answer over as it came (tests/sdk-http-client-scrub.test.js); what the process WRITES holds no token it obtained (host/output-redaction.js), the data of a success included.
   assert.deepStrictEqual(out.connectionReferences, [{ logicalName: 'new_weather', connectorId: WEATHER, connectionId: '<token>' }]);
   for (const text of [run.stdout, run.stderr]) {
     for (const secret of [DATAVERSE_ECHO, ...DATAVERSE_ECHO.split('.')]) assert.ok(!text.includes(secret), `the Dataverse token (or a part of it) was printed: ${text}`);

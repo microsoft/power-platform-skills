@@ -45,6 +45,8 @@ const SET_NAMES = {
   systemform: 'systemforms',
   solution: 'solutions',
   solutioncomponent: 'solutioncomponents',
+  // Irregular on the platform: `EntityDefinitions(LogicalName='webresource')?$select=EntitySetName` -> { "EntitySetName": "webresourceset" }.
+  webresource: 'webresourceset',
 };
 
 // How each row type names its table and its id, so the generic handlers below serve all three.
@@ -153,7 +155,7 @@ function createFakeDataverse({ entities = {}, solution = { uniqueName: 'ContosoS
       const body = { ...clone(row.data), '@odata.etag': etagOf(row) };
       if (m[3]) return reply(200, body, { etag: etagOf(row) });
       // A plain read that selects more than the id answers the PUBLISHED layer, as the platform does: the row as its
-      // table was last published, and 404 for a row no publish has named (lib/savedquery-published.js reads both layers).
+      // table was last published, and 404 for a row no publish has named (engine/managed/savedquery-published.js reads both layers).
       const selected = String(query.get('$select') || '').split(',').filter(Boolean);
       if (selected.some((f) => f !== KINDS[m[1]].id)) {
         if (!row.publishedData) return notFound();
@@ -265,6 +267,16 @@ function createFakeDataverse({ entities = {}, solution = { uniqueName: 'ContosoS
     else if (method === 'PATCH') {
       const m = new RegExp(`^/(savedqueries|systemforms|savedqueryvisualizations)\\((${GUID})\\)$`, 'i').exec(path.pathname);
       if (m) response = patch(m[1], m[2], body, headers);
+    } else if (method === 'DELETE') {
+      // A row delete, conditioned as a guarded SDK sends it: an If-Match that is not the row's current token is a 412, as a PATCH's is.
+      const m = new RegExp(`^/(savedqueries|systemforms|savedqueryvisualizations)\\((${GUID})\\)$`, 'i').exec(path.pathname);
+      if (m) {
+        const row = tables[m[1]].get(normId(m[2]));
+        const ifMatch = headers['If-Match'] || headers['if-match'];
+        if (!row) response = notFound();
+        else if (ifMatch && ifMatch !== '*' && ifMatch !== etagOf(row)) response = reply(412, { error: { code: '0x80060882', message: 'The version of the existing record doesn\'t match the RowVersion property provided.' } });
+        else { tables[m[1]].delete(normId(m[2])); response = reply(204, {}); }
+      }
     }
     if (!response) throw new Error(`fake-dataverse: unhandled ${method} ${path.pathname}${u.search}`);
     return response;
@@ -275,7 +287,7 @@ function createFakeDataverse({ entities = {}, solution = { uniqueName: 'ContosoS
     post: async (url, body, options) => dispatch('POST', url, body, options),
     patch: async (url, body, options) => dispatch('PATCH', url, body, options),
     put: async (url) => { throw new Error(`fake-dataverse: unexpected PUT ${url}`); },
-    delete: async (url) => { throw new Error(`fake-dataverse: unexpected DELETE ${url}`); },
+    delete: async (url, options) => dispatch('DELETE', url, undefined, options),
   };
 
   // `METHOD resource` per write ("PATCH savedqueries", "POST PublishXml"), so a test reads like the measurement

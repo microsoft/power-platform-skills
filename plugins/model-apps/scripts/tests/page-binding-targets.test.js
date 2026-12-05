@@ -1,12 +1,12 @@
 'use strict';
-// What a rebuild checks of the environment it writes a page's bindings into (lib/page-binding-targets.js).
+// What a rebuild checks of the environment it writes a page's bindings into (engine/features/pages/page-binding-targets.js).
 //
 // A binding names what it goes through — a connection reference by its logical name, a Custom API by its unique name — and the page calls it by that name at run time. The spec can state the name and the connector
 // it was made for (`connectorId`), and cannot make the reference: so before a rebuild writes a binding it reads the environment's references and Custom APIs for the names the spec states. A reference that
 // exists for ANOTHER connector is refused — the page would call that connector under this name, and the name cannot tell them apart — and a name that is not there, or a Custom API of another kind, is said by name.
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { connectorKey, pagesStatingBindings, pagesMadeUnchecked, pagesLeftOutAsDeployed, bindingReads, readBindingTargets, judgeBindingTargets, definedOperations } = require('../lib/page-binding-targets.js');
+const { connectorKey, pagesStatingBindings, pagesMadeUnchecked, pagesLeftOutAsDeployed, bindingReads, readBindingTargets, judgeBindingTargets, definedOperations } = require('../../engine/features/pages/page-binding-targets.js');
 
 const WEATHER = { logicalName: 'contoso_msnweather', connectorId: '/providers/Microsoft.PowerApps/apis/shared_msnweather', dataset: '', operations: ['CurrentWeather'] };
 const SHAREPOINT = { logicalName: 'contoso_sharepoint', connectorId: '/providers/Microsoft.PowerApps/apis/shared_sharepointonline', dataset: 'https://contoso.sharepoint.com/sites/x', tables: ['11111111-2222-3333-4444-555555555555'] };
@@ -541,7 +541,7 @@ test('a malformed connectorid or connectionid in a successful answer is NOT CHEC
 });
 
 // ── the two reviewed built-in operations: WhoAmI and RetrieveVersion ────────────────────────────────────────────────────────────
-// They are platform messages, not rows of `customapi` (lib/dataverse-operations.js), so a `customapi` read cannot find them and an `api-missing` warning would tell the author to deploy
+// They are platform messages, not rows of `customapi` (engine/contract/dataverse-operations.js), so a `customapi` read cannot find them and an `api-missing` warning would tell the author to deploy
 // something that is not deployable. An EXACT catalogue name leaves the Custom API read before the names are folded in case and cut into chunks; it is reported as not checked — its
 // availability in the environment or player and the user's permissions are not known — and never as "compatible". A preserved one whose declarations do not explicitly say "unbound
 // Function, no inputs" is warned of and left as it is. A name in another case (`whoami`), and every other name, stays a Custom API name.
@@ -648,4 +648,30 @@ test('built-in operations: a preserved binding that does not explicitly say "unb
   assert.deepStrictEqual(verdict.unchecked.map((u) => u.names), [['WhoAmI', 'RetrieveVersion'], ['WhoAmI', 'RetrieveVersion']], 'each page still says its built-ins were not checked');
   // A different display label is not a shape problem: only kind, binding and inputs are.
   assert.deepStrictEqual(judgeBindingTargets([{ key: 'l', name: 'L', actionBindings: [{ ...WHO_AM_I, displayName: 'Me' }] }], { references: null, apis: null, problems: {} }).findings, []);
+});
+
+// The module reads through the provision it is handed and nothing else, so it answers alike in a V8 realm with nothing of Node: the
+// pages that state bindings, the rows read for them over an in-memory reader, and the judgement of what was read.
+// Self-contained (it is also evaluated inside the realm, whose Map and Set are its own).
+async function bindingAnswers(m, spec, ROWS) {
+  const asked = [];
+  const provision = { queryRecords: async (entity, query) => { asked.push([entity, query.filter]); return ROWS[entity] || []; } };
+  const pages = m.pagesStatingBindings(spec);
+  const targets = await m.readBindingTargets(provision, pages);
+  const plain = (v) => JSON.parse(JSON.stringify(v, (k, x) => (x instanceof Map ? [...x] : x instanceof Set ? [...x] : x)));
+  return JSON.stringify({ pages: plain(pages), targets: plain(targets), judged: plain(m.judgeBindingTargets(pages, targets)), asked });
+}
+
+test('page binding targets: the same answers in a bare V8 realm as on Node', async () => {
+  const { createBareRealm, moduleTexts } = require('./helpers/bare-commonjs.js');
+  const MODULE = 'engine/features/pages/page-binding-targets.js';
+  const ROWS = { connectionreference: [reference('contoso_msnweather', 'shared_msnweather')], customapi: [customApi('contoso_ApproveOrder', { bindingtype: 1, boundentitylogicalname: 'contoso_item' })] };
+  const spec = { pages: [pageOf('weather', { connectorBindings: [WEATHER, SHAREPOINT], actionBindings: [APPROVE, SUMMARY] })] };
+  const onNode = await bindingAnswers(require('../../engine/features/pages/page-binding-targets.js'), spec, ROWS);
+  assert.match(onNode, /contoso_msnweather/);
+  const realm = createBareRealm({ texts: moduleTexts([MODULE]) });
+  const data = realm.run(`(${JSON.stringify({ spec, ROWS })})`);
+  assert.equal(await realm.run(`(${bindingAnswers})`)(realm.require(MODULE), data.spec, data.ROWS), onNode);
+  assert.deepStrictEqual([...realm.refused], []);
+  assert.deepStrictEqual(realm.injected, []);
 });

@@ -1,0 +1,3976 @@
+{
+ "hash": [
+  [
+   "empty string",
+   {
+    "ok": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  ],
+  [
+   "ascii",
+   {
+    "ok": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+   }
+  ],
+  [
+   "latin and accents",
+   {
+    "ok": "a1003f7d04a4115711d0b48a2eaf1359ce565d2d2a6fd65098dfcffadeeef59f"
+   }
+  ],
+  [
+   "astral pair",
+   {
+    "ok": "85a2fa63218ae47b86c7239bb037d4a92b423a49775441d4e31e315ff53a9ca2"
+   }
+  ],
+  [
+   "lone high surrogate",
+   {
+    "ok": "05087813392efc16fe8ff448920c6328e53af865df39419436659d9ffda90f7b"
+   }
+  ],
+  [
+   "lone low surrogate at end",
+   {
+    "ok": "a47f1a8072c97b082e82710cd9e65f93ba12d99c9cd26737cc812fc699500381"
+   }
+  ],
+  [
+   "long text",
+   {
+    "ok": "8b6546dc38e569f33753a491d82cee57a84b461edaf0b2733d3206e108cdc8ae"
+   }
+  ],
+  [
+   "number",
+   {
+    "ok": "73475cb40a568e8da8a045ced110137e159f890ac4da883b6b17dc651b3a8049"
+   }
+  ],
+  [
+   "negative zero",
+   {
+    "ok": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+   }
+  ],
+  [
+   "null",
+   {
+    "ok": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+   }
+  ],
+  [
+   "undefined",
+   {
+    "ok": "eb045d78d273107348b0300c01d29b7552d622abbc6faf81b3ec55359aa9950c"
+   }
+  ],
+  [
+   "true",
+   {
+    "ok": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+   }
+  ],
+  [
+   "plain object",
+   {
+    "ok": "b28c94b2195c8ed259f0b415aaee3f39b0b2920a4537611499fa044956917a21"
+   }
+  ],
+  [
+   "array",
+   {
+    "ok": "8a6ae15122001229edb8866f56e342af12ae8187203c3e3b33931743e7c0c48d"
+   }
+  ],
+  [
+   "symbol",
+   {
+    "ok": "94070f45a5f648bb09495b622e7d0f1b9115fe0d45631564e7069ff955cdf6fc"
+   }
+  ],
+  [
+   "Uint8Array",
+   {
+    "ok": "039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81"
+   }
+  ],
+  [
+   "empty Uint8Array",
+   {
+    "ok": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  ],
+  [
+   "Uint8Array view",
+   {
+    "ok": "839aeb4316d7dfaca3d5d0c35009402f3d6b72e851ce3e03bc3446ddf819b0b8"
+   }
+  ],
+  [
+   "Uint16Array",
+   {
+    "ok": "17f8af97ad4a7f7639a4c9171d5185cbafb85462877a4746c21bdb0a4f940ca0"
+   }
+  ],
+  [
+   "ArrayBuffer",
+   {
+    "ok": "17bf4b46701313ea8fbaf838c24b8647d39bff0a9d2b45f403cb72ba420bd4bd"
+   }
+  ],
+  [
+   "DataView",
+   {
+    "ok": "f14f09a531c02709f0cafd29fa17726945be1408b72176719d62d0bf82c4b5e5"
+   }
+  ],
+  [
+   "view a resizable buffer shrank past",
+   {
+    "ok": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  ],
+  [
+   "no primitive",
+   {
+    "error": {
+     "name": "TypeError",
+     "message": "Cannot convert object to primitive value"
+    }
+   }
+  ],
+  [
+   "throwing toString",
+   {
+    "error": {
+     "name": "RangeError",
+     "message": "no text"
+    }
+   }
+  ]
+ ],
+ "contentHash": {
+  "annotated": {
+   "app": {
+    "uniqueName": "new_app"
+   },
+   "pages": [
+    {
+     "key": "home",
+     "source": {
+      "kind": "tsx",
+      "codeFile": "pages/home.tsx"
+     },
+     "__contentSha": "96909e1dce85ca534fd8881f6c8369a8a87e06df5a4bf81ef44a72db195b0704"
+    },
+    {
+     "key": "a",
+     "codeFile": " pages/a.tsx ",
+     "__contentSha": "8f434346648f6b96df89dda901c5176b10a6d83961dd3c1ac88b59b2dc327aa4"
+    },
+    {
+     "key": "intent",
+     "name": "Intent page"
+    },
+    {
+     "key": "gone",
+     "source": {
+      "kind": "tsx",
+      "codeFile": "pages/gone.tsx"
+     },
+     "__contentSha": null
+    },
+    {
+     "key": "broken",
+     "source": {
+      "kind": "tsx",
+      "codeFile": "pages/broken.tsx"
+     },
+     "__contentSha": null
+    },
+    {
+     "key": "missing",
+     "source": {
+      "kind": "tsx",
+      "codeFile": "pages/missing.tsx"
+     },
+     "__contentSha": null
+    },
+    null,
+    "text"
+   ],
+   "webResources": [
+    {
+     "name": "new_/app.js",
+     "contentPath": "web/app.js",
+     "__contentSha": "0fa2064bc54cbc2a32691fe5d21f6d111ac14c04d8d350a83d2ee5eb10efd242"
+    },
+    {
+     "name": "new_/inline.js",
+     "content": "y()"
+    },
+    {
+     "name": "new_/none.js",
+     "contentPath": ""
+    },
+    null
+   ]
+  },
+  "same": {
+   "pages": [
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    true,
+    true
+   ],
+   "webResources": [
+    false,
+    true,
+    true,
+    true
+   ],
+   "spec": false
+  },
+  "passThrough": [
+   null,
+   "x",
+   5
+  ],
+  "noReader": true,
+  "recorded": [
+   "96909e1dce85ca534fd8881f6c8369a8a87e06df5a4bf81ef44a72db195b0704",
+   null,
+   null,
+   "abc",
+   null
+  ],
+  "paths": [
+   "pages/x.tsx",
+   "pages/legacy.tsx",
+   null,
+   null,
+   null
+  ]
+ },
+ "appSpecVersions": [
+  {
+   "version": null,
+   "pluginVersion": null,
+   "again": null,
+   "usable": null,
+   "comparable": null,
+   "engine": "0",
+   "factsVersion": null,
+   "floors": [
+    {
+     "own": [
+      "this spec requires model-apps 2.13.0 or newer, but this plugin's own manifest version could not be read, so the requirement cannot be checked. Reinstall or repair the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "this spec requires model-apps 2.13.0 or newer, but this plugin's own manifest version could not be read, so the requirement cannot be checked. Reinstall or repair the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    },
+    {
+     "own": [
+      "this spec requires model-apps 9.0.0 or newer, but this plugin's own manifest version could not be read, so the requirement cannot be checked. Reinstall or repair the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "this spec requires model-apps 9.0.0 or newer, but this plugin's own manifest version could not be read, so the requirement cannot be checked. Reinstall or repair the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    },
+    {
+     "own": [
+      "this spec requires model-apps 10.0.0 or newer, but this plugin's own manifest version could not be read, so the requirement cannot be checked. Reinstall or repair the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "this spec requires model-apps 10.0.0 or newer, but this plugin's own manifest version could not be read, so the requirement cannot be checked. Reinstall or repair the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    }
+   ],
+   "notAList": "x"
+  },
+  {
+   "version": "",
+   "pluginVersion": "",
+   "again": "",
+   "usable": null,
+   "comparable": null,
+   "engine": "0",
+   "factsVersion": "",
+   "floors": [
+    {
+     "own": [
+      "this spec requires model-apps 2.13.0 or newer, but this plugin's own manifest version could not be read, so the requirement cannot be checked. Reinstall or repair the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "this spec requires model-apps 2.13.0 or newer, but this plugin's own manifest version could not be read, so the requirement cannot be checked. Reinstall or repair the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    },
+    {
+     "own": [
+      "this spec requires model-apps 9.0.0 or newer, but this plugin's own manifest version could not be read, so the requirement cannot be checked. Reinstall or repair the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "this spec requires model-apps 9.0.0 or newer, but this plugin's own manifest version could not be read, so the requirement cannot be checked. Reinstall or repair the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    },
+    {
+     "own": [
+      "this spec requires model-apps 10.0.0 or newer, but this plugin's own manifest version could not be read, so the requirement cannot be checked. Reinstall or repair the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "this spec requires model-apps 10.0.0 or newer, but this plugin's own manifest version could not be read, so the requirement cannot be checked. Reinstall or repair the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    }
+   ],
+   "notAList": "x"
+  },
+  {
+   "version": "not-a-version",
+   "pluginVersion": "not-a-version",
+   "again": "not-a-version",
+   "usable": null,
+   "comparable": "0",
+   "engine": "0",
+   "factsVersion": "not-a-version",
+   "floors": [
+    {
+     "own": [
+      "this spec requires model-apps 2.13.0 or newer, but the running plugin is not-a-version. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "this spec requires model-apps 2.13.0 or newer, but the running plugin is not-a-version. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    },
+    {
+     "own": [
+      "this spec requires model-apps 9.0.0 or newer, but the running plugin is not-a-version. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "this spec requires model-apps 9.0.0 or newer, but the running plugin is not-a-version. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    },
+    {
+     "own": [
+      "this spec requires model-apps 10.0.0 or newer, but the running plugin is not-a-version. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "this spec requires model-apps 10.0.0 or newer, but the running plugin is not-a-version. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    }
+   ],
+   "notAList": "x"
+  },
+  {
+   "version": "9oops",
+   "pluginVersion": "9oops",
+   "again": "9oops",
+   "usable": null,
+   "comparable": "9",
+   "engine": "9",
+   "factsVersion": "9oops",
+   "floors": [
+    {
+     "own": [
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    },
+    {
+     "own": [
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    },
+    {
+     "own": [
+      "this spec requires model-apps 10.0.0 or newer, but the running plugin is 9oops. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "this spec requires model-apps 10.0.0 or newer, but the running plugin is 9oops. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    }
+   ],
+   "notAList": "x"
+  },
+  {
+   "version": "9",
+   "pluginVersion": "9",
+   "again": "9",
+   "usable": "9",
+   "comparable": "9",
+   "engine": "9",
+   "factsVersion": "9",
+   "floors": [
+    {
+     "own": [
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    },
+    {
+     "own": [
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    },
+    {
+     "own": [
+      "this spec requires model-apps 10.0.0 or newer, but the running plugin is 9. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "this spec requires model-apps 10.0.0 or newer, but the running plugin is 9. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    }
+   ],
+   "notAList": "x"
+  },
+  {
+   "version": "2.27.0",
+   "pluginVersion": "2.27.0",
+   "again": "2.27.0",
+   "usable": "2.27.0",
+   "comparable": "2.27.0",
+   "engine": "2.27.0",
+   "factsVersion": "2.27.0",
+   "floors": [
+    {
+     "own": [
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    },
+    {
+     "own": [
+      "this spec requires model-apps 9.0.0 or newer, but the running plugin is 2.27.0. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "this spec requires model-apps 9.0.0 or newer, but the running plugin is 2.27.0. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    },
+    {
+     "own": [
+      "this spec requires model-apps 10.0.0 or newer, but the running plugin is 2.27.0. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "this spec requires model-apps 10.0.0 or newer, but the running plugin is 2.27.0. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    }
+   ],
+   "notAList": "x"
+  },
+  {
+   "version": "2.27.0-beta.1",
+   "pluginVersion": "2.27.0-beta.1",
+   "again": "2.27.0-beta.1",
+   "usable": "2.27.0-beta.1",
+   "comparable": "2.27.0-beta.1",
+   "engine": "2.27.0-beta.1",
+   "factsVersion": "2.27.0-beta.1",
+   "floors": [
+    {
+     "own": [
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    },
+    {
+     "own": [
+      "this spec requires model-apps 9.0.0 or newer, but the running plugin is 2.27.0-beta.1. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "this spec requires model-apps 9.0.0 or newer, but the running plugin is 2.27.0-beta.1. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    },
+    {
+     "own": [
+      "this spec requires model-apps 10.0.0 or newer, but the running plugin is 2.27.0-beta.1. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "this spec requires model-apps 10.0.0 or newer, but the running plugin is 2.27.0-beta.1. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    }
+   ],
+   "notAList": "x"
+  },
+  {
+   "version": "3.x",
+   "pluginVersion": "3.x",
+   "again": "3.x",
+   "usable": null,
+   "comparable": "3.0",
+   "engine": "3.0",
+   "factsVersion": "3.x",
+   "floors": [
+    {
+     "own": [
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    },
+    {
+     "own": [
+      "this spec requires model-apps 9.0.0 or newer, but the running plugin is 3.x. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "this spec requires model-apps 9.0.0 or newer, but the running plugin is 3.x. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    },
+    {
+     "own": [
+      "this spec requires model-apps 10.0.0 or newer, but the running plugin is 3.x. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "this spec requires model-apps 10.0.0 or newer, but the running plugin is 3.x. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    }
+   ],
+   "notAList": "x"
+  },
+  {
+   "version": "-1",
+   "pluginVersion": "-1",
+   "again": "-1",
+   "usable": null,
+   "comparable": "0",
+   "engine": "0",
+   "factsVersion": "-1",
+   "floors": [
+    {
+     "own": [
+      "this spec requires model-apps 2.13.0 or newer, but the running plugin is -1. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "this spec requires model-apps 2.13.0 or newer, but the running plugin is -1. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    },
+    {
+     "own": [
+      "this spec requires model-apps 9.0.0 or newer, but the running plugin is -1. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "this spec requires model-apps 9.0.0 or newer, but the running plugin is -1. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    },
+    {
+     "own": [
+      "this spec requires model-apps 10.0.0 or newer, but the running plugin is -1. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "this spec requires model-apps 10.0.0 or newer, but the running plugin is -1. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    }
+   ],
+   "notAList": "x"
+  },
+  {
+   "version": "9.1.0+build",
+   "pluginVersion": "9.1.0+build",
+   "again": "9.1.0+build",
+   "usable": "9.1.0+build",
+   "comparable": "9.1.0+build",
+   "engine": "9.1.0+build",
+   "factsVersion": "9.1.0+build",
+   "floors": [
+    {
+     "own": [
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    },
+    {
+     "own": [
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    },
+    {
+     "own": [
+      "this spec requires model-apps 10.0.0 or newer, but the running plugin is 9.1.0+build. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "this spec requires model-apps 10.0.0 or newer, but the running plugin is 9.1.0+build. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    }
+   ],
+   "notAList": "x"
+  },
+  {
+   "version": " 7 .x",
+   "pluginVersion": " 7 .x",
+   "again": " 7 .x",
+   "usable": null,
+   "comparable": "7.0",
+   "engine": "7.0",
+   "factsVersion": " 7 .x",
+   "floors": [
+    {
+     "own": [
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    },
+    {
+     "own": [
+      "this spec requires model-apps 9.0.0 or newer, but the running plugin is  7 .x. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "this spec requires model-apps 9.0.0 or newer, but the running plugin is  7 .x. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    },
+    {
+     "own": [
+      "this spec requires model-apps 10.0.0 or newer, but the running plugin is  7 .x. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "this spec requires model-apps 10.0.0 or newer, but the running plugin is  7 .x. It declares capabilities this version would not build correctly — upgrade the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    }
+   ],
+   "notAList": "x"
+  },
+  {
+   "version": "1000000000000000000000oops",
+   "pluginVersion": "1000000000000000000000oops",
+   "again": "1000000000000000000000oops",
+   "usable": null,
+   "comparable": "1000000000000000000000",
+   "engine": "1000000000000000000000",
+   "factsVersion": "1000000000000000000000oops",
+   "floors": [
+    {
+     "own": [
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    },
+    {
+     "own": [
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    },
+    {
+     "own": [
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    }
+   ],
+   "notAList": "x"
+  },
+  {
+   "version": 5,
+   "pluginVersion": null,
+   "again": null,
+   "usable": null,
+   "comparable": null,
+   "engine": "0",
+   "factsVersion": null,
+   "floors": [
+    {
+     "own": [
+      "this spec requires model-apps 2.13.0 or newer, but this plugin's own manifest version could not be read, so the requirement cannot be checked. Reinstall or repair the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "this spec requires model-apps 2.13.0 or newer, but this plugin's own manifest version could not be read, so the requirement cannot be checked. Reinstall or repair the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    },
+    {
+     "own": [
+      "this spec requires model-apps 9.0.0 or newer, but this plugin's own manifest version could not be read, so the requirement cannot be checked. Reinstall or repair the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "this spec requires model-apps 9.0.0 or newer, but this plugin's own manifest version could not be read, so the requirement cannot be checked. Reinstall or repair the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    },
+    {
+     "own": [
+      "this spec requires model-apps 10.0.0 or newer, but this plugin's own manifest version could not be read, so the requirement cannot be checked. Reinstall or repair the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ],
+     "rewritten": [
+      "this spec requires model-apps 10.0.0 or newer, but this plugin's own manifest version could not be read, so the requirement cannot be checked. Reinstall or repair the plugin rather than removing this line.",
+      "solution.uniqueName is required",
+      "solution.publisherPrefix is required",
+      "app.name is required",
+      "at least one entity is required — or, for an app with no tables, an entry in appShell (a page, a dashboard or a URL)"
+     ]
+    }
+   ],
+   "notAList": "x"
+  }
+ ],
+ "commandState": {
+  "origins": [
+   {
+    "ok": "https://contoso.crm.dynamics.com"
+   },
+   {
+    "ok": "https://contoso.crm.dynamics.com"
+   },
+   {
+    "ok": null
+   },
+   {
+    "ok": "https://contoso.crm.dynamics.com"
+   },
+   {
+    "ok": "https://contoso.crm.dynamics.com:8443"
+   },
+   {
+    "ok": null
+   },
+   {
+    "ok": null
+   },
+   {
+    "ok": null
+   },
+   {
+    "ok": "https://contoso.example"
+   },
+   {
+    "ok": "https://xn--bcher-kva.example"
+   },
+   {
+    "ok": "https://xn--bcher-kva.example"
+   },
+   {
+    "ok": "https://[::1]"
+   },
+   {
+    "ok": "https://192.168.0.1"
+   },
+   {
+    "ok": "https://padded.example"
+   },
+   {
+    "ok": null
+   },
+   {
+    "ok": null
+   },
+   {
+    "ok": null
+   }
+  ],
+  "keys": [
+   {
+    "row": {
+     "ok": "overwrite:command-state:new_ticket/MainTab/11111111-1111-4111-8111-111111111111/617df98a3eb840c3fbc4dabb69f82e5ca764f8359873181ac55d2214113462e2"
+    },
+    "table": {
+     "ok": "publish:command-state-table:new_ticket/b32ca93ad55425088c1929ec42fad67ae2c840ef07b6dce8bc6b02b8309145b6"
+    }
+   },
+   {
+    "row": {
+     "ok": "overwrite:command-state:new_ticket/MainTab/11111111-1111-4111-8111-111111111111/617df98a3eb840c3fbc4dabb69f82e5ca764f8359873181ac55d2214113462e2"
+    },
+    "table": {
+     "ok": "publish:command-state-table:new_ticket/b32ca93ad55425088c1929ec42fad67ae2c840ef07b6dce8bc6b02b8309145b6"
+    }
+   },
+   {
+    "row": {
+     "ok": "overwrite:command-state:new_ticket/MainTab/11111111-1111-4111-8111-111111111111/1452bd7f4e372d03287d6a5249cfed8192ce41b7eb4237b04cc6e511f915d0a4"
+    },
+    "table": {
+     "ok": "publish:command-state-table:new_ticket/224685c925a2dfeef510a4bf8ee6d0b780f0e1ce7604476235120e2a928ab077"
+    }
+   },
+   {
+    "row": {
+     "ok": "overwrite:command-state:new_ticket/HomeTab/22222222-2222-4222-8222-222222222222/efeae4fa8f46cde52278d5cd759e90ff91cbab6e6155104d66c9451493a2d7cf"
+    },
+    "table": {
+     "ok": "publish:command-state-table:new_ticket/b32ca93ad55425088c1929ec42fad67ae2c840ef07b6dce8bc6b02b8309145b6"
+    }
+   },
+   {
+    "row": {
+     "ok": "overwrite:command-state:new_ticket/ContextualTab/11111111-1111-4111-8111-111111111111/3235793b1b27534fceed63492e015581390caab624a1a3713cdd15b32b00ae37"
+    },
+    "table": {
+     "ok": "publish:command-state-table:new_ticket/b32ca93ad55425088c1929ec42fad67ae2c840ef07b6dce8bc6b02b8309145b6"
+    }
+   },
+   {
+    "row": {
+     "ok": "overwrite:command-state:new_ticket/MainTab/11111111-1111-4111-8111-111111111111/1452bd7f4e372d03287d6a5249cfed8192ce41b7eb4237b04cc6e511f915d0a4"
+    },
+    "table": {
+     "ok": "publish:command-state-table:new_ticket/224685c925a2dfeef510a4bf8ee6d0b780f0e1ce7604476235120e2a928ab077"
+    }
+   }
+  ],
+  "claimed": {
+   "rows": [
+    "overwrite:command-state:new_ticket/MainTab/11111111-1111-4111-8111-111111111111/617df98a3eb840c3fbc4dabb69f82e5ca764f8359873181ac55d2214113462e2"
+   ],
+   "tables": [
+    "publish:command-state-table:new_ticket/b32ca93ad55425088c1929ec42fad67ae2c840ef07b6dce8bc6b02b8309145b6"
+   ],
+   "rest": [
+    "overwrite:view:new_ticket/x"
+   ],
+   "problems": [
+    "'overwrite:command-state:new_ticket/MainTab/22222222-2222-4222-8222-222222222222/617df98a3eb840c3fbc4dabb69f82e5ca764f8359873181ac55d2214113462e2' names a command row that no commandStates entry declares",
+    "'publish:command-state-table:new_other/b32ca93ad55425088c1929ec42fad67ae2c840ef07b6dce8bc6b02b8309145b6' names a table that no commandStates entry declares",
+    "'OVERWRITE:command-state:new_ticket/MainTab/*' is not overwrite:command-state:<table>/<bar>/<row id>/<64 hex> or publish:command-state-table:<table>/<64 hex>, exactly as the build prints it",
+    "'publish:command-state-table:new_ticket/b32ca93ad55425088c1929ec42fad67ae2c840ef07b6dce8bc6b02b8309145b60' is not overwrite:command-state:<table>/<bar>/<row id>/<64 hex> or publish:command-state-table:<table>/<64 hex>, exactly as the build prints it"
+   ]
+  },
+  "none": {
+   "rows": [],
+   "tables": [],
+   "rest": [
+    "x"
+   ],
+   "problems": [
+    "'overwrite:command-state:new_ticket/MainTab/11111111-1111-4111-8111-111111111111/617df98a3eb840c3fbc4dabb69f82e5ca764f8359873181ac55d2214113462e2' names a command row that no commandStates entry declares",
+    "'publish:command-state-table:new_ticket/b32ca93ad55425088c1929ec42fad67ae2c840ef07b6dce8bc6b02b8309145b6' names a table that no commandStates entry declares"
+   ]
+  },
+  "services": [
+   {
+    "ok": "no usable answer; check the connection and run it again"
+   },
+   {
+    "ok": "HTTP 503; check that the signed-in account can read it, and look the error code up"
+   },
+   {
+    "ok": "the answer could not be read; run it again, and if it persists check the environment's answer for this read"
+   },
+   {
+    "ok": "no usable answer (SYSTEM_BUSY); check the connection and run it again"
+   },
+   {
+    "ok": "the answer could not be read (appactionid); run it again, and if it persists check the environment's answer for this read"
+   },
+   {
+    "ok": "no usable answer; check the connection and run it again"
+   },
+   {
+    "ok": "no usable answer; check the connection and run it again"
+   }
+  ],
+  "guids": [
+   {
+    "ok": "11111111-1111-4111-8111-111111111111"
+   },
+   {
+    "ok": "11111111-1111-4111-8111-111111111111"
+   },
+   {
+    "ok": "11111111-1111-4111-8111-111111111111"
+   },
+   {
+    "ok": null
+   },
+   {
+    "ok": null
+   },
+   {
+    "ok": null
+   },
+   {
+    "ok": null
+   }
+  ],
+  "codes": [
+   {
+    "ok": null
+   },
+   {
+    "ok": null
+   },
+   {
+    "ok": "command-state-row-unreadable"
+   },
+   {
+    "ok": "command-state-app-scope-unverified"
+   },
+   {
+    "ok": "command-state-row-unreadable"
+   },
+   {
+    "ok": null
+   }
+  ],
+  "errors": [
+   {
+    "ok": {
+     "name": "CommandStateError",
+     "message": "the row could not be read",
+     "code": "command-state-row-unreadable",
+     "detail": {
+      "row": "11111111-1111-4111-8111-111111111111"
+     },
+     "keys": [
+      "name",
+      "code",
+      "detail"
+     ],
+     "isError": true,
+     "display": {
+      "text": "shown",
+      "code": "sdk-error"
+     }
+    }
+   },
+   {
+    "ok": {
+     "name": "CommandStateError",
+     "message": "no detail",
+     "code": "x",
+     "keys": [
+      "name",
+      "code"
+     ],
+     "isError": true,
+     "display": {
+      "text": "shown",
+      "code": "sdk-error"
+     }
+    }
+   },
+   {
+    "ok": {
+     "name": "CommandStateError",
+     "message": "undefined detail",
+     "code": "y",
+     "keys": [
+      "name",
+      "code"
+     ],
+     "isError": true,
+     "display": {
+      "text": "shown",
+      "code": "sdk-error"
+     }
+    }
+   }
+  ],
+  "display": [
+   {
+    "ok": {
+     "text": "checked words",
+     "code": "sdk-error"
+    }
+   },
+   {
+    "ok": {
+     "text": "text",
+     "code": "sdk-error"
+    }
+   },
+   {
+    "ok": {
+     "text": "null",
+     "code": "sdk-error"
+    }
+   },
+   {
+    "ok": {
+     "text": "checked words",
+     "code": "sdk-error"
+    }
+   },
+   {
+    "ok": {
+     "text": "frozen",
+     "code": "ECONNRESET"
+    }
+   },
+   {
+    "ok": {
+     "text": "checked words",
+     "code": "sdk-error"
+    }
+   }
+  ],
+  "plainDisplay": [
+   {
+    "ok": {
+     "text": "plain",
+     "code": "sdk-error"
+    }
+   },
+   {
+    "ok": {
+     "text": "text",
+     "code": "sdk-error"
+    }
+   },
+   {
+    "ok": {
+     "text": "null",
+     "code": "sdk-error"
+    }
+   },
+   {
+    "ok": {
+     "text": "m",
+     "code": "c"
+    }
+   }
+  ],
+  "tokens": [
+   true,
+   true,
+   true,
+   false,
+   false,
+   false
+  ],
+  "versions": [
+   true,
+   false,
+   false,
+   true
+  ],
+  "constants": {
+   "BAR_BY_LOCATION": {
+    "0": "MainTab",
+    "1": "HomeTab",
+    "2": "ContextualTab"
+   },
+   "UNSUPPORTED_BAR": "unsupported",
+   "ROW_SELECT": [
+    "appactionid",
+    "name",
+    "uniquename",
+    "buttonlabeltext",
+    "context",
+    "contextvalue",
+    "_contextentity_value",
+    "_appmoduleid_value",
+    "location",
+    "type",
+    "origin",
+    "statecode",
+    "statuscode",
+    "ismanaged",
+    "iscustomizable",
+    "_parentappactionid_value",
+    "hidden",
+    "isdisabled",
+    "visibilitytype",
+    "visibilityformulacomponentlibrary",
+    "_visibilityformulacomponentlibraryid_value",
+    "visibilityformulacomponentname",
+    "visibilityformulafunctionname",
+    "onclickeventtype"
+   ],
+   "REASONS": [
+    "shape-unreadable",
+    "id-mismatch",
+    "context-not-table",
+    "context-mismatch",
+    "table-not-in-app",
+    "location-unsupported",
+    "location-mismatch",
+    "app-scoped",
+    "not-standard-button",
+    "nested",
+    "not-default-origin",
+    "inactive",
+    "managed",
+    "not-customizable",
+    "flags-unreadable",
+    "visibility-formula",
+    "formula-action",
+    "version-unavailable"
+   ],
+   "CODE_BY_REASON": {
+    "shape-unreadable": "command-state-row-unreadable",
+    "flags-unreadable": "command-state-row-unreadable",
+    "id-mismatch": "command-state-target-mismatch",
+    "context-not-table": "command-state-target-mismatch",
+    "context-mismatch": "command-state-target-mismatch",
+    "location-mismatch": "command-state-target-mismatch",
+    "location-unsupported": "command-state-target-mismatch",
+    "app-scoped": "command-state-app-scope-unverified",
+    "table-not-in-app": "command-state-context-unverified",
+    "not-standard-button": "command-state-target-unsupported",
+    "nested": "command-state-target-unsupported",
+    "not-default-origin": "command-state-target-unsupported",
+    "inactive": "command-state-target-unsupported",
+    "managed": "command-state-target-unsupported",
+    "not-customizable": "command-state-target-unsupported",
+    "visibility-formula": "command-state-target-unsupported",
+    "formula-action": "command-state-target-unsupported",
+    "version-unavailable": "command-state-version-unavailable"
+   },
+   "SERVICE_PROBLEMS": {
+    "failed": null,
+    "write-refused": null,
+    "publish-refused": null,
+    "not-a-list": "the answer is not a list of rows; run it again, and if it persists check the environment's answer for this read",
+    "not-a-record": "the answer holds something that is not a record; run it again, and if it persists check the environment's answer for this read",
+    "repeated-link": "the answer repeated a next-page link; run it again, and if it persists check the environment's answer for this read",
+    "malformed-link": "the answer's next-page link is not a link; run it again, and if it persists check the environment's answer for this read",
+    "link-outside": "the next-page link pointed outside the expected API and was not followed",
+    "malformed-field": "the answer holds an unreadable value; run it again, and if it persists check the environment's answer for this read",
+    "unplaceable": "the answer holds a row that cannot be placed; run it again, and if it persists check the environment's answer for this read",
+    "layer-ambiguous": "the answer does not name exactly one current layer of the app; run it again, and if it persists check the environment's answer for this read",
+    "unexpected": "the answer could not be read; run it again, and if it persists check the environment's answer for this read"
+   },
+   "SERVICE_FIELDS": [
+    "appactionid",
+    "name",
+    "uniquename",
+    "buttonlabeltext",
+    "context",
+    "contextvalue",
+    "_contextentity_value",
+    "_appmoduleid_value",
+    "location",
+    "type",
+    "origin",
+    "statecode",
+    "statuscode",
+    "ismanaged",
+    "iscustomizable",
+    "_parentappactionid_value",
+    "hidden",
+    "isdisabled",
+    "visibilitytype",
+    "visibilityformulacomponentlibrary",
+    "_visibilityformulacomponentlibraryid_value",
+    "visibilityformulacomponentname",
+    "visibilityformulafunctionname",
+    "onclickeventtype",
+    "@odata.etag",
+    "@odata.nextLink",
+    "value",
+    "appmoduleid",
+    "appmoduleidunique",
+    "componentstate",
+    "objectid",
+    "componenttype",
+    "MetadataId",
+    "EntitySetName",
+    "LogicalName",
+    "IsOptimisticConcurrencyEnabled"
+   ]
+  }
+ },
+ "aiProof": [
+  [
+   "present at once",
+   {
+    "answer": {
+     "exists": true,
+     "value": "2"
+    },
+    "reads": [
+     [
+      "settingdefinition",
+      {
+       "select": [
+        "settingdefinitionid"
+       ],
+       "filter": "uniquename eq 'NLGrid''Search'",
+       "top": 1
+      }
+     ],
+     [
+      "appsetting",
+      {
+       "select": [
+        "value"
+       ],
+       "filter": "_parentappmoduleid_value eq 55555555-5555-4555-8555-555555555555 and _settingdefinitionid_value eq 66666666-6666-4666-8666-666666666666",
+       "top": 1
+      }
+     ]
+    ],
+    "waits": []
+   }
+  ],
+  [
+   "absent, one attempt",
+   {
+    "answer": {
+     "exists": false
+    },
+    "reads": [
+     [
+      "settingdefinition",
+      {
+       "select": [
+        "settingdefinitionid"
+       ],
+       "filter": "uniquename eq 'NLGrid''Search'",
+       "top": 1
+      }
+     ],
+     [
+      "appsetting",
+      {
+       "select": [
+        "value"
+       ],
+       "filter": "_parentappmoduleid_value eq 55555555-5555-4555-8555-555555555555 and _settingdefinitionid_value eq 66666666-6666-4666-8666-666666666666",
+       "top": 1
+      }
+     ]
+    ],
+    "waits": []
+   }
+  ],
+  [
+   "absent then present, default delay",
+   {
+    "answer": {
+     "exists": true,
+     "value": "1"
+    },
+    "reads": [
+     [
+      "settingdefinition",
+      {
+       "select": [
+        "settingdefinitionid"
+       ],
+       "filter": "uniquename eq 'NLGrid''Search'",
+       "top": 1
+      }
+     ],
+     [
+      "appsetting",
+      {
+       "select": [
+        "value"
+       ],
+       "filter": "_parentappmoduleid_value eq 55555555-5555-4555-8555-555555555555 and _settingdefinitionid_value eq 66666666-6666-4666-8666-666666666666",
+       "top": 1
+      }
+     ],
+     [
+      "appsetting",
+      {
+       "select": [
+        "value"
+       ],
+       "filter": "_parentappmoduleid_value eq 55555555-5555-4555-8555-555555555555 and _settingdefinitionid_value eq 66666666-6666-4666-8666-666666666666",
+       "top": 1
+      }
+     ]
+    ],
+    "waits": [
+     500
+    ]
+   }
+  ],
+  [
+   "absent then present, no delay",
+   {
+    "answer": {
+     "exists": true,
+     "value": "1"
+    },
+    "reads": [
+     [
+      "settingdefinition",
+      {
+       "select": [
+        "settingdefinitionid"
+       ],
+       "filter": "uniquename eq 'NLGrid''Search'",
+       "top": 1
+      }
+     ],
+     [
+      "appsetting",
+      {
+       "select": [
+        "value"
+       ],
+       "filter": "_parentappmoduleid_value eq 55555555-5555-4555-8555-555555555555 and _settingdefinitionid_value eq 66666666-6666-4666-8666-666666666666",
+       "top": 1
+      }
+     ],
+     [
+      "appsetting",
+      {
+       "select": [
+        "value"
+       ],
+       "filter": "_parentappmoduleid_value eq 55555555-5555-4555-8555-555555555555 and _settingdefinitionid_value eq 66666666-6666-4666-8666-666666666666",
+       "top": 1
+      }
+     ]
+    ],
+    "waits": []
+   }
+  ],
+  [
+   "absent three times with a delay",
+   {
+    "answer": {
+     "exists": false
+    },
+    "reads": [
+     [
+      "settingdefinition",
+      {
+       "select": [
+        "settingdefinitionid"
+       ],
+       "filter": "uniquename eq 'NLGrid''Search'",
+       "top": 1
+      }
+     ],
+     [
+      "appsetting",
+      {
+       "select": [
+        "value"
+       ],
+       "filter": "_parentappmoduleid_value eq 55555555-5555-4555-8555-555555555555 and _settingdefinitionid_value eq 66666666-6666-4666-8666-666666666666",
+       "top": 1
+      }
+     ],
+     [
+      "appsetting",
+      {
+       "select": [
+        "value"
+       ],
+       "filter": "_parentappmoduleid_value eq 55555555-5555-4555-8555-555555555555 and _settingdefinitionid_value eq 66666666-6666-4666-8666-666666666666",
+       "top": 1
+      }
+     ],
+     [
+      "appsetting",
+      {
+       "select": [
+        "value"
+       ],
+       "filter": "_parentappmoduleid_value eq 55555555-5555-4555-8555-555555555555 and _settingdefinitionid_value eq 66666666-6666-4666-8666-666666666666",
+       "top": 1
+      }
+     ]
+    ],
+    "waits": [
+     2,
+     2
+    ]
+   }
+  ],
+  [
+   "attempts and delay clamped",
+   {
+    "answer": {
+     "exists": false
+    },
+    "reads": [
+     [
+      "settingdefinition",
+      {
+       "select": [
+        "settingdefinitionid"
+       ],
+       "filter": "uniquename eq 'NLGrid''Search'",
+       "top": 1
+      }
+     ],
+     [
+      "appsetting",
+      {
+       "select": [
+        "value"
+       ],
+       "filter": "_parentappmoduleid_value eq 55555555-5555-4555-8555-555555555555 and _settingdefinitionid_value eq 66666666-6666-4666-8666-666666666666",
+       "top": 1
+      }
+     ],
+     [
+      "appsetting",
+      {
+       "select": [
+        "value"
+       ],
+       "filter": "_parentappmoduleid_value eq 55555555-5555-4555-8555-555555555555 and _settingdefinitionid_value eq 66666666-6666-4666-8666-666666666666",
+       "top": 1
+      }
+     ],
+     [
+      "appsetting",
+      {
+       "select": [
+        "value"
+       ],
+       "filter": "_parentappmoduleid_value eq 55555555-5555-4555-8555-555555555555 and _settingdefinitionid_value eq 66666666-6666-4666-8666-666666666666",
+       "top": 1
+      }
+     ],
+     [
+      "appsetting",
+      {
+       "select": [
+        "value"
+       ],
+       "filter": "_parentappmoduleid_value eq 55555555-5555-4555-8555-555555555555 and _settingdefinitionid_value eq 66666666-6666-4666-8666-666666666666",
+       "top": 1
+      }
+     ],
+     [
+      "appsetting",
+      {
+       "select": [
+        "value"
+       ],
+       "filter": "_parentappmoduleid_value eq 55555555-5555-4555-8555-555555555555 and _settingdefinitionid_value eq 66666666-6666-4666-8666-666666666666",
+       "top": 1
+      }
+     ],
+     [
+      "appsetting",
+      {
+       "select": [
+        "value"
+       ],
+       "filter": "_parentappmoduleid_value eq 55555555-5555-4555-8555-555555555555 and _settingdefinitionid_value eq 66666666-6666-4666-8666-666666666666",
+       "top": 1
+      }
+     ],
+     [
+      "appsetting",
+      {
+       "select": [
+        "value"
+       ],
+       "filter": "_parentappmoduleid_value eq 55555555-5555-4555-8555-555555555555 and _settingdefinitionid_value eq 66666666-6666-4666-8666-666666666666",
+       "top": 1
+      }
+     ],
+     [
+      "appsetting",
+      {
+       "select": [
+        "value"
+       ],
+       "filter": "_parentappmoduleid_value eq 55555555-5555-4555-8555-555555555555 and _settingdefinitionid_value eq 66666666-6666-4666-8666-666666666666",
+       "top": 1
+      }
+     ],
+     [
+      "appsetting",
+      {
+       "select": [
+        "value"
+       ],
+       "filter": "_parentappmoduleid_value eq 55555555-5555-4555-8555-555555555555 and _settingdefinitionid_value eq 66666666-6666-4666-8666-666666666666",
+       "top": 1
+      }
+     ],
+     [
+      "appsetting",
+      {
+       "select": [
+        "value"
+       ],
+       "filter": "_parentappmoduleid_value eq 55555555-5555-4555-8555-555555555555 and _settingdefinitionid_value eq 66666666-6666-4666-8666-666666666666",
+       "top": 1
+      }
+     ]
+    ],
+    "waits": [
+     5000,
+     5000,
+     5000,
+     5000,
+     5000,
+     5000,
+     5000,
+     5000,
+     5000
+    ]
+   }
+  ],
+  [
+   "negative delay",
+   {
+    "answer": {
+     "exists": false
+    },
+    "reads": [
+     [
+      "settingdefinition",
+      {
+       "select": [
+        "settingdefinitionid"
+       ],
+       "filter": "uniquename eq 'NLGrid''Search'",
+       "top": 1
+      }
+     ],
+     [
+      "appsetting",
+      {
+       "select": [
+        "value"
+       ],
+       "filter": "_parentappmoduleid_value eq 55555555-5555-4555-8555-555555555555 and _settingdefinitionid_value eq 66666666-6666-4666-8666-666666666666",
+       "top": 1
+      }
+     ],
+     [
+      "appsetting",
+      {
+       "select": [
+        "value"
+       ],
+       "filter": "_parentappmoduleid_value eq 55555555-5555-4555-8555-555555555555 and _settingdefinitionid_value eq 66666666-6666-4666-8666-666666666666",
+       "top": 1
+      }
+     ]
+    ],
+    "waits": []
+   }
+  ],
+  [
+   "definition unknown",
+   {
+    "answer": {
+     "error": "no setting definition named 'NLGrid'Search' exists in this environment",
+     "unsupported": true
+    },
+    "reads": [
+     [
+      "settingdefinition",
+      {
+       "select": [
+        "settingdefinitionid"
+       ],
+       "filter": "uniquename eq 'NLGrid''Search'",
+       "top": 1
+      }
+     ]
+    ],
+    "waits": []
+   }
+  ],
+  [
+   "definition read fails",
+   {
+    "answer": {
+     "error": "the setting definition could not be read: boom"
+    },
+    "reads": [
+     [
+      "settingdefinition",
+      {
+       "select": [
+        "settingdefinitionid"
+       ],
+       "filter": "uniquename eq 'NLGrid''Search'",
+       "top": 1
+      }
+     ]
+    ],
+    "waits": []
+   }
+  ],
+  [
+   "row read fails",
+   {
+    "answer": {
+     "error": "the app-scope override row could not be read: denied"
+    },
+    "reads": [
+     [
+      "settingdefinition",
+      {
+       "select": [
+        "settingdefinitionid"
+       ],
+       "filter": "uniquename eq 'NLGrid''Search'",
+       "top": 1
+      }
+     ],
+     [
+      "appsetting",
+      {
+       "select": [
+        "value"
+       ],
+       "filter": "_parentappmoduleid_value eq 55555555-5555-4555-8555-555555555555 and _settingdefinitionid_value eq 66666666-6666-4666-8666-666666666666",
+       "top": 1
+      }
+     ]
+    ],
+    "waits": []
+   }
+  ],
+  [
+   "row read fails after a wait",
+   {
+    "answer": {
+     "error": "the app-scope override row could not be read: late"
+    },
+    "reads": [
+     [
+      "settingdefinition",
+      {
+       "select": [
+        "settingdefinitionid"
+       ],
+       "filter": "uniquename eq 'NLGrid''Search'",
+       "top": 1
+      }
+     ],
+     [
+      "appsetting",
+      {
+       "select": [
+        "value"
+       ],
+       "filter": "_parentappmoduleid_value eq 55555555-5555-4555-8555-555555555555 and _settingdefinitionid_value eq 66666666-6666-4666-8666-666666666666",
+       "top": 1
+      }
+     ],
+     [
+      "appsetting",
+      {
+       "select": [
+        "value"
+       ],
+       "filter": "_parentappmoduleid_value eq 55555555-5555-4555-8555-555555555555 and _settingdefinitionid_value eq 66666666-6666-4666-8666-666666666666",
+       "top": 1
+      }
+     ]
+    ],
+    "waits": [
+     1
+    ]
+   }
+  ],
+  [
+   "null rows",
+   {
+    "answer": {
+     "exists": false
+    },
+    "reads": [
+     [
+      "settingdefinition",
+      {
+       "select": [
+        "settingdefinitionid"
+       ],
+       "filter": "uniquename eq 'NLGrid''Search'",
+       "top": 1
+      }
+     ],
+     [
+      "appsetting",
+      {
+       "select": [
+        "value"
+       ],
+       "filter": "_parentappmoduleid_value eq 55555555-5555-4555-8555-555555555555 and _settingdefinitionid_value eq 66666666-6666-4666-8666-666666666666",
+       "top": 1
+      }
+     ]
+    ],
+    "waits": []
+   }
+  ]
+ ],
+ "cultures": {
+  "cultures": [
+   {
+    "lcid": 1033,
+    "code": "en-US",
+    "rtl": false
+   },
+   {
+    "lcid": 1025,
+    "code": "ar-SA",
+    "rtl": true
+   },
+   {
+    "lcid": 1037,
+    "code": "he-IL",
+    "rtl": true
+   },
+   {
+    "lcid": 1041,
+    "code": "ja-JP",
+    "rtl": false
+   },
+   {
+    "lcid": 2052,
+    "code": "zh-CN",
+    "rtl": false
+   },
+   {
+    "lcid": 3082,
+    "code": "es-ES",
+    "rtl": false
+   },
+   {
+    "lcid": 1065,
+    "code": "fa-IR",
+    "rtl": true
+   },
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "described": [
+   {
+    "lcid": 1033,
+    "code": "en-US",
+    "name": "name of en-US",
+    "rtl": false
+   },
+   {
+    "lcid": 1025,
+    "code": "ar-SA",
+    "name": "name of ar-SA",
+    "rtl": true
+   },
+   {
+    "lcid": 1037,
+    "code": "he-IL",
+    "name": "name of he-IL",
+    "rtl": true
+   },
+   {
+    "lcid": 1041,
+    "code": "ja-JP",
+    "name": "name of ja-JP",
+    "rtl": false
+   },
+   {
+    "lcid": 2052,
+    "code": "zh-CN",
+    "name": "name of zh-CN",
+    "rtl": false
+   },
+   {
+    "lcid": 3082,
+    "code": "es-ES",
+    "name": "name of es-ES",
+    "rtl": false
+   },
+   {
+    "lcid": 1065,
+    "code": "fa-IR",
+    "name": "name of fa-IR",
+    "rtl": true
+   },
+   {
+    "lcid": 9999,
+    "code": null,
+    "name": null,
+    "rtl": null
+   },
+   {
+    "lcid": 0,
+    "code": null,
+    "name": null,
+    "rtl": null
+   },
+   {
+    "lcid": -1,
+    "code": null,
+    "name": null,
+    "rtl": null
+   }
+  ],
+  "noNames": {
+   "lcid": 1025,
+   "code": "ar-SA",
+   "name": null,
+   "rtl": true
+  },
+  "names": [
+   "name of en-US",
+   "name of ar-SA",
+   null,
+   null,
+   "name of ",
+   null
+  ],
+  "lines": [
+   "1025 ar-SA — RTL: Yes",
+   "9999 unknown — RTL: unknown"
+  ],
+  "environment": {
+   "baseLanguage": {
+    "lcid": 1033,
+    "code": "en-US",
+    "name": "name of en-US",
+    "rtl": false
+   },
+   "languages": [
+    {
+     "lcid": 1025,
+     "code": "ar-SA",
+     "name": "name of ar-SA",
+     "rtl": true
+    },
+    {
+     "lcid": 1033,
+     "code": "en-US",
+     "name": "name of en-US",
+     "rtl": false
+    },
+    {
+     "lcid": 9999,
+     "code": null,
+     "name": null,
+     "rtl": null
+    }
+   ],
+   "unmapped": [
+    9999
+   ],
+   "summary": [
+    "1025 ar-SA — RTL: Yes",
+    "1033 en-US — RTL: No",
+    "9999 unknown — RTL: unknown"
+   ]
+  },
+  "refused": [
+   "TypeError",
+   "describeEnvironmentLanguages expects { baseLanguage: number, provisioned: number[] }"
+  ],
+  "codes": [
+   [
+    1025,
+    "ar-SA"
+   ],
+   [
+    1026,
+    "bg-BG"
+   ],
+   [
+    1027,
+    "ca-ES"
+   ],
+   [
+    1028,
+    "zh-TW"
+   ],
+   [
+    1029,
+    "cs-CZ"
+   ],
+   [
+    1030,
+    "da-DK"
+   ],
+   [
+    1031,
+    "de-DE"
+   ],
+   [
+    1032,
+    "el-GR"
+   ],
+   [
+    1033,
+    "en-US"
+   ],
+   [
+    1034,
+    "es-ES"
+   ],
+   [
+    1035,
+    "fi-FI"
+   ],
+   [
+    1036,
+    "fr-FR"
+   ],
+   [
+    1037,
+    "he-IL"
+   ],
+   [
+    1038,
+    "hu-HU"
+   ],
+   [
+    1039,
+    "is-IS"
+   ],
+   [
+    1040,
+    "it-IT"
+   ],
+   [
+    1041,
+    "ja-JP"
+   ],
+   [
+    1042,
+    "ko-KR"
+   ],
+   [
+    1043,
+    "nl-NL"
+   ],
+   [
+    1044,
+    "nb-NO"
+   ],
+   [
+    1045,
+    "pl-PL"
+   ],
+   [
+    1046,
+    "pt-BR"
+   ],
+   [
+    1047,
+    "rm-CH"
+   ],
+   [
+    1048,
+    "ro-RO"
+   ],
+   [
+    1049,
+    "ru-RU"
+   ],
+   [
+    1050,
+    "hr-HR"
+   ],
+   [
+    1051,
+    "sk-SK"
+   ],
+   [
+    1052,
+    "sq-AL"
+   ],
+   [
+    1053,
+    "sv-SE"
+   ],
+   [
+    1054,
+    "th-TH"
+   ],
+   [
+    1055,
+    "tr-TR"
+   ],
+   [
+    1056,
+    "ur-PK"
+   ],
+   [
+    1057,
+    "id-ID"
+   ],
+   [
+    1058,
+    "uk-UA"
+   ],
+   [
+    1059,
+    "be-BY"
+   ],
+   [
+    1060,
+    "sl-SI"
+   ],
+   [
+    1061,
+    "et-EE"
+   ],
+   [
+    1062,
+    "lv-LV"
+   ],
+   [
+    1063,
+    "lt-LT"
+   ],
+   [
+    1064,
+    "tg-Cyrl-TJ"
+   ],
+   [
+    1065,
+    "fa-IR"
+   ],
+   [
+    1066,
+    "vi-VN"
+   ],
+   [
+    1067,
+    "hy-AM"
+   ],
+   [
+    1068,
+    "az-Latn-AZ"
+   ],
+   [
+    1069,
+    "eu-ES"
+   ],
+   [
+    1070,
+    "hsb-DE"
+   ],
+   [
+    1071,
+    "mk-MK"
+   ],
+   [
+    1072,
+    "st-ZA"
+   ],
+   [
+    1073,
+    "ts-ZA"
+   ],
+   [
+    1074,
+    "tn-ZA"
+   ],
+   [
+    1075,
+    "ve-ZA"
+   ],
+   [
+    1076,
+    "xh-ZA"
+   ],
+   [
+    1077,
+    "zu-ZA"
+   ],
+   [
+    1078,
+    "af-ZA"
+   ],
+   [
+    1079,
+    "ka-GE"
+   ],
+   [
+    1080,
+    "fo-FO"
+   ],
+   [
+    1081,
+    "hi-IN"
+   ],
+   [
+    1082,
+    "mt-MT"
+   ],
+   [
+    1083,
+    "se-NO"
+   ],
+   [
+    1085,
+    "yi-001"
+   ],
+   [
+    1086,
+    "ms-MY"
+   ],
+   [
+    1087,
+    "kk-KZ"
+   ],
+   [
+    1088,
+    "ky-KG"
+   ],
+   [
+    1089,
+    "sw-KE"
+   ],
+   [
+    1090,
+    "tk-TM"
+   ],
+   [
+    1091,
+    "uz-Latn-UZ"
+   ],
+   [
+    1092,
+    "tt-RU"
+   ],
+   [
+    1093,
+    "bn-IN"
+   ],
+   [
+    1094,
+    "pa-IN"
+   ],
+   [
+    1095,
+    "gu-IN"
+   ],
+   [
+    1096,
+    "or-IN"
+   ],
+   [
+    1097,
+    "ta-IN"
+   ],
+   [
+    1098,
+    "te-IN"
+   ],
+   [
+    1099,
+    "kn-IN"
+   ],
+   [
+    1100,
+    "ml-IN"
+   ],
+   [
+    1101,
+    "as-IN"
+   ],
+   [
+    1102,
+    "mr-IN"
+   ],
+   [
+    1103,
+    "sa-IN"
+   ],
+   [
+    1104,
+    "mn-MN"
+   ],
+   [
+    1105,
+    "bo-CN"
+   ],
+   [
+    1106,
+    "cy-GB"
+   ],
+   [
+    1107,
+    "km-KH"
+   ],
+   [
+    1108,
+    "lo-LA"
+   ],
+   [
+    1109,
+    "my-MM"
+   ],
+   [
+    1110,
+    "gl-ES"
+   ],
+   [
+    1111,
+    "kok-IN"
+   ],
+   [
+    1112,
+    "mni-IN"
+   ],
+   [
+    1113,
+    "sd-Deva-IN"
+   ],
+   [
+    1114,
+    "syr-SY"
+   ],
+   [
+    1115,
+    "si-LK"
+   ],
+   [
+    1116,
+    "chr-Cher-US"
+   ],
+   [
+    1117,
+    "iu-Cans-CA"
+   ],
+   [
+    1118,
+    "am-ET"
+   ],
+   [
+    1119,
+    "tzm-Arab-MA"
+   ],
+   [
+    1121,
+    "ne-NP"
+   ],
+   [
+    1122,
+    "fy-NL"
+   ],
+   [
+    1123,
+    "ps-AF"
+   ],
+   [
+    1124,
+    "fil-PH"
+   ],
+   [
+    1125,
+    "dv-MV"
+   ],
+   [
+    1126,
+    "bin-NG"
+   ],
+   [
+    1127,
+    "ff-Latn-NG"
+   ],
+   [
+    1128,
+    "ha-Latn-NG"
+   ],
+   [
+    1129,
+    "ibb-NG"
+   ],
+   [
+    1130,
+    "yo-NG"
+   ],
+   [
+    1131,
+    "quz-BO"
+   ],
+   [
+    1132,
+    "nso-ZA"
+   ],
+   [
+    1133,
+    "ba-RU"
+   ],
+   [
+    1134,
+    "lb-LU"
+   ],
+   [
+    1135,
+    "kl-GL"
+   ],
+   [
+    1136,
+    "ig-NG"
+   ],
+   [
+    1137,
+    "kr-Latn-NG"
+   ],
+   [
+    1138,
+    "om-ET"
+   ],
+   [
+    1139,
+    "ti-ET"
+   ],
+   [
+    1140,
+    "gn-PY"
+   ],
+   [
+    1141,
+    "haw-US"
+   ],
+   [
+    1142,
+    "la-VA"
+   ],
+   [
+    1143,
+    "so-SO"
+   ],
+   [
+    1144,
+    "ii-CN"
+   ],
+   [
+    1145,
+    "pap-029"
+   ],
+   [
+    1146,
+    "arn-CL"
+   ],
+   [
+    1148,
+    "moh-CA"
+   ],
+   [
+    1150,
+    "br-FR"
+   ],
+   [
+    1152,
+    "ug-CN"
+   ],
+   [
+    1153,
+    "mi-NZ"
+   ],
+   [
+    1154,
+    "oc-FR"
+   ],
+   [
+    1155,
+    "co-FR"
+   ],
+   [
+    1156,
+    "gsw-FR"
+   ],
+   [
+    1157,
+    "sah-RU"
+   ],
+   [
+    1158,
+    "quc-Latn-GT"
+   ],
+   [
+    1159,
+    "rw-RW"
+   ],
+   [
+    1160,
+    "wo-SN"
+   ],
+   [
+    1164,
+    "fa-AF"
+   ],
+   [
+    1169,
+    "gd-GB"
+   ],
+   [
+    1170,
+    "ku-Arab-IQ"
+   ],
+   [
+    2049,
+    "ar-IQ"
+   ],
+   [
+    2051,
+    "ca-ES-valencia"
+   ],
+   [
+    2052,
+    "zh-CN"
+   ],
+   [
+    2055,
+    "de-CH"
+   ],
+   [
+    2057,
+    "en-GB"
+   ],
+   [
+    2058,
+    "es-MX"
+   ],
+   [
+    2060,
+    "fr-BE"
+   ],
+   [
+    2064,
+    "it-CH"
+   ],
+   [
+    2067,
+    "nl-BE"
+   ],
+   [
+    2068,
+    "nn-NO"
+   ],
+   [
+    2070,
+    "pt-PT"
+   ],
+   [
+    2072,
+    "ro-MD"
+   ],
+   [
+    2073,
+    "ru-MD"
+   ],
+   [
+    2074,
+    "sr-Latn-CS"
+   ],
+   [
+    2077,
+    "sv-FI"
+   ],
+   [
+    2080,
+    "ur-IN"
+   ],
+   [
+    2092,
+    "az-Cyrl-AZ"
+   ],
+   [
+    2094,
+    "dsb-DE"
+   ],
+   [
+    2098,
+    "tn-BW"
+   ],
+   [
+    2107,
+    "se-SE"
+   ],
+   [
+    2108,
+    "ga-IE"
+   ],
+   [
+    2110,
+    "ms-BN"
+   ],
+   [
+    2115,
+    "uz-Cyrl-UZ"
+   ],
+   [
+    2117,
+    "bn-BD"
+   ],
+   [
+    2118,
+    "pa-Arab-PK"
+   ],
+   [
+    2121,
+    "ta-LK"
+   ],
+   [
+    2128,
+    "mn-Mong-CN"
+   ],
+   [
+    2137,
+    "sd-Arab-PK"
+   ],
+   [
+    2141,
+    "iu-Latn-CA"
+   ],
+   [
+    2143,
+    "tzm-Latn-DZ"
+   ],
+   [
+    2144,
+    "ks-Deva-IN"
+   ],
+   [
+    2145,
+    "ne-IN"
+   ],
+   [
+    2151,
+    "ff-Latn-SN"
+   ],
+   [
+    2155,
+    "quz-EC"
+   ],
+   [
+    2163,
+    "ti-ER"
+   ],
+   [
+    3073,
+    "ar-EG"
+   ],
+   [
+    3076,
+    "zh-HK"
+   ],
+   [
+    3079,
+    "de-AT"
+   ],
+   [
+    3081,
+    "en-AU"
+   ],
+   [
+    3082,
+    "es-ES"
+   ],
+   [
+    3084,
+    "fr-CA"
+   ],
+   [
+    3098,
+    "sr-Cyrl-CS"
+   ],
+   [
+    3131,
+    "se-FI"
+   ],
+   [
+    3152,
+    "mn-Mong-MN"
+   ],
+   [
+    3153,
+    "dz-BT"
+   ],
+   [
+    3179,
+    "quz-PE"
+   ],
+   [
+    4097,
+    "ar-LY"
+   ],
+   [
+    4100,
+    "zh-SG"
+   ],
+   [
+    4103,
+    "de-LU"
+   ],
+   [
+    4105,
+    "en-CA"
+   ],
+   [
+    4106,
+    "es-GT"
+   ],
+   [
+    4108,
+    "fr-CH"
+   ],
+   [
+    4122,
+    "hr-BA"
+   ],
+   [
+    4155,
+    "smj-NO"
+   ],
+   [
+    4191,
+    "tzm-Tfng-MA"
+   ],
+   [
+    5121,
+    "ar-DZ"
+   ],
+   [
+    5124,
+    "zh-MO"
+   ],
+   [
+    5127,
+    "de-LI"
+   ],
+   [
+    5129,
+    "en-NZ"
+   ],
+   [
+    5130,
+    "es-CR"
+   ],
+   [
+    5132,
+    "fr-LU"
+   ],
+   [
+    5146,
+    "bs-Latn-BA"
+   ],
+   [
+    5179,
+    "smj-SE"
+   ],
+   [
+    6145,
+    "ar-MA"
+   ],
+   [
+    6153,
+    "en-IE"
+   ],
+   [
+    6154,
+    "es-PA"
+   ],
+   [
+    6156,
+    "fr-MC"
+   ],
+   [
+    6170,
+    "sr-Latn-BA"
+   ],
+   [
+    6203,
+    "sma-NO"
+   ],
+   [
+    7169,
+    "ar-TN"
+   ],
+   [
+    7177,
+    "en-ZA"
+   ],
+   [
+    7178,
+    "es-DO"
+   ],
+   [
+    7180,
+    "fr-029"
+   ],
+   [
+    7194,
+    "sr-Cyrl-BA"
+   ],
+   [
+    7227,
+    "sma-SE"
+   ],
+   [
+    8193,
+    "ar-OM"
+   ],
+   [
+    8201,
+    "en-JM"
+   ],
+   [
+    8202,
+    "es-VE"
+   ],
+   [
+    8204,
+    "fr-RE"
+   ],
+   [
+    8218,
+    "bs-Cyrl-BA"
+   ],
+   [
+    8251,
+    "sms-FI"
+   ],
+   [
+    9217,
+    "ar-YE"
+   ],
+   [
+    9225,
+    "en-029"
+   ],
+   [
+    9226,
+    "es-CO"
+   ],
+   [
+    9228,
+    "fr-CD"
+   ],
+   [
+    9242,
+    "sr-Latn-RS"
+   ],
+   [
+    9275,
+    "smn-FI"
+   ],
+   [
+    10241,
+    "ar-SY"
+   ],
+   [
+    10249,
+    "en-BZ"
+   ],
+   [
+    10250,
+    "es-PE"
+   ],
+   [
+    10252,
+    "fr-SN"
+   ],
+   [
+    10266,
+    "sr-Cyrl-RS"
+   ],
+   [
+    11265,
+    "ar-JO"
+   ],
+   [
+    11273,
+    "en-TT"
+   ],
+   [
+    11274,
+    "es-AR"
+   ],
+   [
+    11276,
+    "fr-CM"
+   ],
+   [
+    11290,
+    "sr-Latn-ME"
+   ],
+   [
+    12289,
+    "ar-LB"
+   ],
+   [
+    12297,
+    "en-ZW"
+   ],
+   [
+    12298,
+    "es-EC"
+   ],
+   [
+    12300,
+    "fr-CI"
+   ],
+   [
+    12314,
+    "sr-Cyrl-ME"
+   ],
+   [
+    13313,
+    "ar-KW"
+   ],
+   [
+    13321,
+    "en-PH"
+   ],
+   [
+    13322,
+    "es-CL"
+   ],
+   [
+    13324,
+    "fr-ML"
+   ],
+   [
+    14337,
+    "ar-AE"
+   ],
+   [
+    14345,
+    "en-ID"
+   ],
+   [
+    14346,
+    "es-UY"
+   ],
+   [
+    14348,
+    "fr-MA"
+   ],
+   [
+    15361,
+    "ar-BH"
+   ],
+   [
+    15369,
+    "en-HK"
+   ],
+   [
+    15370,
+    "es-PY"
+   ],
+   [
+    15372,
+    "fr-HT"
+   ],
+   [
+    16385,
+    "ar-QA"
+   ],
+   [
+    16393,
+    "en-IN"
+   ],
+   [
+    16394,
+    "es-BO"
+   ],
+   [
+    17417,
+    "en-MY"
+   ],
+   [
+    17418,
+    "es-SV"
+   ],
+   [
+    18441,
+    "en-SG"
+   ],
+   [
+    18442,
+    "es-HN"
+   ],
+   [
+    19465,
+    "en-AE"
+   ],
+   [
+    19466,
+    "es-NI"
+   ],
+   [
+    20490,
+    "es-PR"
+   ],
+   [
+    21514,
+    "es-US"
+   ],
+   [
+    22538,
+    "es-419"
+   ],
+   [
+    23562,
+    "es-CU"
+   ]
+  ],
+  "rtl": [
+   1025,
+   1037,
+   1056,
+   1065,
+   1085,
+   1114,
+   1119,
+   1123,
+   1125,
+   1152,
+   1164,
+   1170,
+   2049,
+   2080,
+   2118,
+   2137,
+   3073,
+   4097,
+   5121,
+   6145,
+   7169,
+   8193,
+   9217,
+   10241,
+   11265,
+   12289,
+   13313,
+   14337,
+   15361,
+   16385
+  ]
+ },
+ "featureFlags": {
+  "enabled": [
+   [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   [
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   [
+    false,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   [
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   [
+    false,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   [
+    false,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   [
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  ],
+  "dataverse": [
+   false,
+   true,
+   false,
+   false
+  ],
+  "described": [
+   [
+    {
+     "flag": "custom-telemetry",
+     "enabled": false,
+     "source": "default",
+     "status": "in-progress"
+    },
+    {
+     "flag": "dataverse-operations",
+     "enabled": false,
+     "source": "default",
+     "status": "experimental"
+    }
+   ],
+   [
+    {
+     "flag": "custom-telemetry",
+     "enabled": true,
+     "source": "file",
+     "status": "in-progress"
+    },
+    {
+     "flag": "dataverse-operations",
+     "enabled": true,
+     "source": "file",
+     "status": "experimental"
+    }
+   ],
+   [
+    {
+     "flag": "custom-telemetry",
+     "enabled": false,
+     "source": "file",
+     "status": "in-progress"
+    },
+    {
+     "flag": "dataverse-operations",
+     "enabled": false,
+     "source": "file",
+     "status": "experimental"
+    }
+   ],
+   [
+    {
+     "flag": "custom-telemetry",
+     "enabled": false,
+     "source": "default",
+     "status": "in-progress"
+    },
+    {
+     "flag": "dataverse-operations",
+     "enabled": false,
+     "source": "file",
+     "status": "experimental"
+    }
+   ],
+   [
+    {
+     "flag": "custom-telemetry",
+     "enabled": false,
+     "source": "default",
+     "status": "in-progress"
+    },
+    {
+     "flag": "dataverse-operations",
+     "enabled": true,
+     "source": "env",
+     "status": "experimental"
+    }
+   ],
+   [
+    {
+     "flag": "custom-telemetry",
+     "enabled": true,
+     "source": "file",
+     "status": "in-progress"
+    },
+    {
+     "flag": "dataverse-operations",
+     "enabled": true,
+     "source": "env",
+     "status": "experimental"
+    }
+   ],
+   [
+    {
+     "flag": "custom-telemetry",
+     "enabled": false,
+     "source": "file",
+     "status": "in-progress"
+    },
+    {
+     "flag": "dataverse-operations",
+     "enabled": true,
+     "source": "env",
+     "status": "experimental"
+    }
+   ],
+   [
+    {
+     "flag": "custom-telemetry",
+     "enabled": false,
+     "source": "default",
+     "status": "in-progress"
+    },
+    {
+     "flag": "dataverse-operations",
+     "enabled": true,
+     "source": "env",
+     "status": "experimental"
+    }
+   ],
+   [
+    {
+     "flag": "custom-telemetry",
+     "enabled": true,
+     "source": "env",
+     "status": "in-progress"
+    },
+    {
+     "flag": "dataverse-operations",
+     "enabled": false,
+     "source": "env",
+     "status": "experimental"
+    }
+   ],
+   [
+    {
+     "flag": "custom-telemetry",
+     "enabled": true,
+     "source": "env",
+     "status": "in-progress"
+    },
+    {
+     "flag": "dataverse-operations",
+     "enabled": false,
+     "source": "env",
+     "status": "experimental"
+    }
+   ],
+   [
+    {
+     "flag": "custom-telemetry",
+     "enabled": true,
+     "source": "env",
+     "status": "in-progress"
+    },
+    {
+     "flag": "dataverse-operations",
+     "enabled": false,
+     "source": "env",
+     "status": "experimental"
+    }
+   ],
+   [
+    {
+     "flag": "custom-telemetry",
+     "enabled": true,
+     "source": "env",
+     "status": "in-progress"
+    },
+    {
+     "flag": "dataverse-operations",
+     "enabled": false,
+     "source": "env",
+     "status": "experimental"
+    }
+   ],
+   [
+    {
+     "flag": "custom-telemetry",
+     "enabled": false,
+     "source": "default",
+     "status": "in-progress"
+    },
+    {
+     "flag": "dataverse-operations",
+     "enabled": false,
+     "source": "default",
+     "status": "experimental"
+    }
+   ],
+   [
+    {
+     "flag": "custom-telemetry",
+     "enabled": true,
+     "source": "file",
+     "status": "in-progress"
+    },
+    {
+     "flag": "dataverse-operations",
+     "enabled": true,
+     "source": "file",
+     "status": "experimental"
+    }
+   ],
+   [
+    {
+     "flag": "custom-telemetry",
+     "enabled": false,
+     "source": "file",
+     "status": "in-progress"
+    },
+    {
+     "flag": "dataverse-operations",
+     "enabled": false,
+     "source": "file",
+     "status": "experimental"
+    }
+   ],
+   [
+    {
+     "flag": "custom-telemetry",
+     "enabled": false,
+     "source": "default",
+     "status": "in-progress"
+    },
+    {
+     "flag": "dataverse-operations",
+     "enabled": false,
+     "source": "file",
+     "status": "experimental"
+    }
+   ]
+  ],
+  "validated": [
+   [],
+   [],
+   [
+    "flag \"custom-telemetry\" should be a boolean, got string (\"on\")",
+    "unknown flag \"typo\" (known flags: custom-telemetry, dataverse-operations)"
+   ]
+  ],
+  "envNames": [
+   "GENPAGE_ENABLE_DATAVERSE_OPERATIONS",
+   "GENPAGE_ENABLE_A_B_C",
+   "GENPAGE_ENABLE_",
+   "GENPAGE_ENABLE_5"
+  ],
+  "bools": [
+   null,
+   null,
+   null,
+   null,
+   true,
+   true,
+   true,
+   true,
+   false,
+   false,
+   false,
+   false,
+   null,
+   false,
+   true,
+   true
+  ],
+  "message": "Dataverse built-in operation authoring is disabled (feature flag \"dataverse-operations\" is OFF). Set GENPAGE_ENABLE_DATAVERSE_OPERATIONS=1 to offer WhoAmI and RetrieveVersion. Existing bindings are preserved; runtime governance and user privileges still apply.",
+  "known": [
+   "custom-telemetry",
+   "dataverse-operations"
+  ],
+  "catalog": {
+   "custom-telemetry": {
+    "status": "in-progress",
+    "summary": "Custom page telemetry — a generated page reporting its own events, metrics, traces and exceptions to the customer's Application Insights resource via an optional props.appInsights surface, emitted only when the maker explicitly asks to measure or track something.",
+    "dependencies": "the page telemetry facade in the UCI host runtime, the GenUX authoring control, the AIBuilder CoderAgent telemetry prompt, and the GenUxEnableCustomTelemetry ECS setting — all live in PROD.",
+    "enableEnv": "GENPAGE_ENABLE_CUSTOM_TELEMETRY=1"
+   },
+   "dataverse-operations": {
+    "status": "experimental",
+    "summary": "Built-in Dataverse operation authoring — offers exactly WhoAmI and RetrieveVersion, two reviewed unbound Functions with no inputs, as explicitly selected, user-triggered page bindings called with dataApi.executeFunction. The offer comes from a fixed catalogue: it does not check the environment, the player runtime or the signed-in user privileges.",
+    "dependencies": "the shared pai-gen-ux-action-runtime and a host runtime that implements executeFunction, the page `actionBindings` the plugin writes into config.json (genpage-upload.js --actions), and the GenUxPluginActionAllowList ECS setting.",
+    "enableEnv": "GENPAGE_ENABLE_DATAVERSE_OPERATIONS=1"
+   }
+  }
+ },
+ "node": {
+  "buffers": [
+   "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+   "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "f742b965f156c10374bc23aea96e3a8aff8facd6fc079defeaa30219ad86f211",
+   "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+  ],
+  "sourceErrors": {
+   "pagesFn": [
+    "page 'missing': codeFile 'pages/missing.tsx' does not exist or is not a file",
+    "page 'Escape': codeFile '../escape.tsx' must be an app-folder-confined relative path (no parent escape, rooted or drive path, or alternate stream)"
+   ],
+   "webFn": [
+    "webResource 'new_/gone.js': contentPath 'web/gone.js' does not exist or is not a file"
+   ],
+   "allPair": [
+    "page 'missing': codeFile 'pages/missing.tsx' does not exist or is not a file",
+    "page 'Escape': codeFile '../escape.tsx' must be an app-folder-confined relative path (no parent escape, rooted or drive path, or alternate stream)",
+    "webResource 'new_/gone.js': contentPath 'web/gone.js' does not exist or is not a file"
+   ],
+   "noDir": [],
+   "noSpec": []
+  },
+  "safe": [
+   true,
+   true,
+   false,
+   false,
+   false,
+   false,
+   true,
+   true
+  ],
+  "parsed": [
+   {
+    "href": "https://contoso.example/a?b#c",
+    "origin": "https://contoso.example",
+    "isUrl": true
+   },
+   {
+    "error": "TypeError",
+    "code": "ERR_INVALID_URL"
+   }
+  ],
+  "gate": {
+   "off": "exited 3",
+   "on": "undefined",
+   "calls": [
+    [
+     "write",
+     "Dataverse built-in operation authoring is disabled (feature flag \"dataverse-operations\" is OFF). Set GENPAGE_ENABLE_DATAVERSE_OPERATIONS=1 to offer WhoAmI and RetrieveVersion. Existing bindings are preserved; runtime governance and user privileges still apply.\n"
+    ],
+    [
+     "exit",
+     3
+    ]
+   ]
+  },
+  "exports": {
+   "hash": [
+    "sha256:function"
+   ],
+   "contentHash": [
+    "annotateContentHashes:function",
+    "recordedContentSha:function",
+    "pageContentPath:function",
+    "pageSourceFileErrors:function",
+    "webResourceSourceFileErrors:function",
+    "appSourceFileErrors:function"
+   ],
+   "appSpec": [
+    "roleGrantEntryLabel:function",
+    "roleGrantIdentityErrors:function",
+    "rejectLocalizedGlobalChoice:function",
+    "sampleKeyIdentity:function",
+    "dashboardNameKey:function",
+    "compareVersions:function",
+    "APP_MEMBERSHIP_MIN_VERSION:string",
+    "APP_MEMBERSHIP_UPDATE_MIN_VERSION:string",
+    "APP_THEME_MIN_VERSION:string",
+    "CREATE_IDENTITY_MIN_VERSION:string",
+    "CREATE_IDENTITY_STABLE:string",
+    "CONFIGURATION_IDENTITY_MIN_VERSION:string",
+    "isPluginVersion:function",
+    "sitemapEntityTables:function",
+    "appMembershipWarnings:function",
+    "generatedTabName:function",
+    "generatedSectionName:function",
+    "formColumnsOf:function",
+    "authoredSectionNames:function",
+    "authoredTabNames:function",
+    "formLayoutNames:function",
+    "subgridPlacementProblems:function",
+    "subgridDuplicateProblems:function",
+    "subgridUnknownKeys:function",
+    "validateAppSpec:function",
+    "PRIMARY_NAME_MAX_LENGTH:number",
+    "primaryNameLengthProblem:function",
+    "autoNumberFormatProblem:function",
+    "requiredValueProblem:function",
+    "askedPrimaryNameLength:function",
+    "keyNeedsNameLength:function",
+    "keyWaitsForNameLength:function",
+    "KEY_BYTES_LIMIT:number",
+    "maxLengthSent:function",
+    "keyBytesAtLeast:function",
+    "keyCannotFitAt:function",
+    "keyHasRoomOnlyAfterLength:function",
+    "validateSampleDataRows:function",
+    "normalizePageSource:function",
+    "normalizeLanguageCode:function",
+    "validateChoiceOptionLabels:function",
+    "ambiguousChoiceAliases:function",
+    "labelText:function",
+    "derivedPluralName:function",
+    "labelAliases:function",
+    "isLocalizedLabelMap:function",
+    "labelIsMissing:function",
+    "localizedLabelLcids:function",
+    "validateLabel:function",
+    "quickCreateEnabledFor:function",
+    "isPlatformIconRef:function",
+    "webResourceNameFromRef:function",
+    "FIELD_OPTION_KEYS:object",
+    "FORM_TYPE_CODE:object",
+    "formIdentityKey:function",
+    "FORM_GUID_RE:object",
+    "PAGE_MODEL_RE:object",
+    "PAGE_BINDINGS:object",
+    "pageBindingsProblem:function",
+    "statedPageBindings:function",
+    "ACCESS_LEVELS:object",
+    "PRIVILEGE_SCOPES:object",
+    "ROLE_GRANT_KEYS:object",
+    "SDK_ROLE_MARKER:string",
+    "canonicalPersonaName:function",
+    "VALIDATION_PROFILES:object",
+    "ENTITY_KEYS:object",
+    "invalidLanguageCodeMessage:function",
+    "ENTITY_KEY_HINTS:object",
+    "PRIMARY_ATTRIBUTE_KEYS:object",
+    "primaryAttributeKeyProblems:function",
+    "DIRECT_ENTRY_BEHAVIORS:object",
+    "COLUMN_VISUALIZATIONS:object",
+    "INTEGER_FORMATS:object",
+    "BUSINESS_RULE_OPERATORS:object",
+    "BUSINESS_RULE_VALUELESS_OPERATORS:object",
+    "BUSINESS_RULE_ACTIONS:object",
+    "BUSINESS_RULE_ACTION_TYPES:object",
+    "BUSINESS_RULE_DATA_TYPES:object",
+    "BPF_STATUSES:object",
+    "BPF_ROLE_ACCESS:object",
+    "BPF_SECURITY_ROLE_KEYS:object",
+    "bpfUniqueName:function",
+    "declaredColumnLogicals:function",
+    "BUSINESS_RULE_SCOPES:object",
+    "migrateAppSpec:function",
+    "columnTypeMap:function",
+    "TYPE_MAP:object",
+    "choiceValueMap:function",
+    "invalidChoiceSampleTokens:function",
+    "sampleRecordsFor:function",
+    "resolveSampleRecords:function",
+    "relationshipFor:function",
+    "resolveParentRelationship:function",
+    "lookupColumnsFor:function",
+    "lookupLabelFor:function",
+    "lookupParentNeedsEnvironment:function",
+    "humanizeTableName:function",
+    "isOldLookupColumnLabel:function",
+    "isOldLookupFieldLabel:function",
+    "formSectionsOf:function",
+    "childRelationshipsFor:function",
+    "relationshipSchemaName:function",
+    "prefixedRelationshipName:function",
+    "manyToManyFor:function",
+    "manyToManySchemaName:function",
+    "subgridRelationshipName:function",
+    "relationshipNameCollisions:function",
+    "relationshipCollisionMessage:function",
+    "specDeclaresAttribute:function",
+    "isSafeHttpUrl:function",
+    "CHART_TYPES:object",
+    "pluginVersion:function",
+    "usablePluginVersion:function",
+    "comparablePluginVersion:function",
+    "enginePluginVersion:function",
+    "ownVersionWords:function",
+    "facts:object"
+   ],
+   "appSpecFacts": [
+    "pluginVersion",
+    "parseUrl"
+   ],
+   "commandState": [
+    "LOCATION_BY_BAR:object",
+    "BAR_BY_LOCATION:object",
+    "UNSUPPORTED_BAR:string",
+    "ROW_VERSION:object",
+    "ROW_SELECT:object",
+    "REASONS:object",
+    "CODE_BY_REASON:object",
+    "codeForReasons:function",
+    "canonicalRowId:function",
+    "guidOf:function",
+    "CommandStateError:function",
+    "serviceAnswerText:function",
+    "SERVICE_PROBLEMS:object",
+    "SERVICE_FIELDS:object",
+    "withCheckedDisplay:function",
+    "checkedDisplay:function",
+    "COMMAND_STATES_MIN_VERSION:string",
+    "WIRE_FLAG:object",
+    "SPEC_FLAG:object",
+    "usesCommandStates:function",
+    "validateCommandStates:function",
+    "normalizeCommandState:function",
+    "normalizeCommandStates:function",
+    "wireDesired:function",
+    "diffCommandFlags:function",
+    "canonicalOrigin:function",
+    "commandStateApprovalKey:function",
+    "commandTablePublishApprovalKey:function",
+    "commandStateAuthorizationKeys:function",
+    "isCommandStateToken:function"
+   ],
+   "featureFlags": [
+    "isEnabled:function",
+    "isDataverseOperationsEnabled:function",
+    "dataverseOperationsDisabledMessage:function",
+    "exitIfDataverseOperationsDisabled:function",
+    "describe:function",
+    "validateFlags:function",
+    "envVarName:function",
+    "parseBool:function",
+    "FLAGS:object",
+    "KNOWN_FLAGS:object",
+    "FLAGS_PATH:string"
+   ],
+   "appComponents": [
+    "currentAppLayer:function",
+    "currentLayerRows:function",
+    "currentLayerRow:function",
+    "savedPageRows:function",
+    "publishedAppLayer:function",
+    "appComponentRows:function",
+    "collectionRows:function",
+    "tableRefs:function",
+    "tableComponentIds:function",
+    "pinAppTables:function",
+    "publishAppComponents:function",
+    "appComponentsFor:function",
+    "applyAppMainForms:function",
+    "explainAppPushWarnings:function",
+    "declaredAppPins:function",
+    "pinDeclaredArtifacts:function",
+    "createdViewIds:function",
+    "exactMembershipOutcome:function",
+    "resolveMainForms:function",
+    "readMainFormMembership:function",
+    "publishedMainFormsProof:function",
+    "appMainFormsFor:function",
+    "appEntityComponentsFor:function",
+    "APP_COMPONENT_ENTITY_SOURCES:object",
+    "TABLE_NAME:object",
+    "readAppComponentInventory:function",
+    "appComponentEntities:function",
+    "downloadAppMainForms:function",
+    "setAppMembershipFloor:function",
+    "setAppThemeFloor:function"
+   ],
+   "aiAppSettings": [
+    "AI_APP_SETTING:object",
+    "AI_SETTING_CODEC:object",
+    "AI_FEATURE_KEYS:object",
+    "AI_FEATURE_MAX_VALUE:number",
+    "DEFAULT_APP_FEATURES:object",
+    "specOptsIntoAi:function",
+    "resolveAiFlags:function",
+    "featureWantValue:function",
+    "encodeAiFlags:function",
+    "rebucketNonEnablingSkips:function",
+    "rebucketPendingPublish:function",
+    "sameSettingValue:function",
+    "resolveAppModuleId:function",
+    "proveAppOverride:function",
+    "AI_PROOF_BUDGET:object",
+    "proofBudget:function",
+    "effectiveSettingValue:function",
+    "settingIsOn:function",
+    "odataGuid:function"
+   ],
+   "lcidCultures": [
+    "cultureForLcid:function",
+    "languageName:function",
+    "describeLanguage:function",
+    "languageLine:function",
+    "describeEnvironmentLanguages:function",
+    "CODES:object",
+    "RTL_LCIDS:object"
+   ]
+  }
+ }
+}

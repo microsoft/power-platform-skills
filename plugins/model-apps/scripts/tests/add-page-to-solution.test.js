@@ -7,23 +7,27 @@ const { spawnSync } = require('node:child_process');
 
 const scriptPath = path.join(__dirname, '..', 'add-page-to-solution.js');
 const scriptSrc = fs.readFileSync(scriptPath, 'utf8');
-// How a page joins a solution — the read of its component type and its add — is lib/page-solution.js, shared by every path that adds a page.
-const pageSolutionSrc = fs.readFileSync(path.join(__dirname, '..', 'lib', 'page-solution.js'), 'utf8');
+// The rules are the solution.addPage operation's; the script is its command line.
+const operationSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'operations', 'solution-add-page.js'), 'utf8');
+// How a page joins a solution — the read of its component type and its add — is engine/features/pages/solution.js, shared by every path that adds a page.
+const pageSolutionSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'features', 'pages', 'solution.js'), 'utf8');
+// The table a page is a row of is data the operation's descriptor reads too, so it is defined in the data-only contract module.
+const operationInputsSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'contract', 'operation-inputs.js'), 'utf8');
 
 test('adds appmodule (80) with required components', () => {
-  assert.match(scriptSrc, /APPMODULE_COMPONENT_TYPE\s*=\s*80/);
-  assert.match(scriptSrc, /addComponent\([^)]*APPMODULE_COMPONENT_TYPE,\s*true\)/);
+  assert.match(operationSrc, /APPMODULE_COMPONENT_TYPE\s*=\s*80/);
+  assert.match(operationSrc, /addComponent\([^)]*APPMODULE_COMPONENT_TYPE,\s*true\)/);
 });
 
 test('discovers connection-reference component type from environment metadata', () => {
-  assert.match(scriptSrc, /connectionreferences\?\$filter=connectionreferencelogicalname/);
-  assert.match(scriptSrc, /componentTypePath\(logicalName\)/);
+  assert.match(operationSrc, /connectionreferences\?\$filter=connectionreferencelogicalname/);
+  assert.match(operationSrc, /componentTypePath\(logicalName\)/);
   assert.match(pageSolutionSrc, /EntityDefinitions\(LogicalName=/);
-  assert.match(scriptSrc, /CONNECTION_REFERENCE_LOGICAL_NAME\s*=\s*'connectionreference'/);
+  assert.match(operationSrc, /CONNECTION_REFERENCE_LOGICAL_NAME\s*=\s*'connectionreference'/);
 });
 
 test('discovers the GenPage component type from environment metadata', () => {
-  assert.match(pageSolutionSrc, /UXAGENTPROJECT_LOGICAL_NAME\s*=\s*'uxagentproject'/);
+  assert.match(operationInputsSrc, /UXAGENTPROJECT_LOGICAL_NAME\s*=\s*'uxagentproject'/);
   assert.match(scriptSrc, /flags\['page-ids'\]/);
 });
 
@@ -60,8 +64,8 @@ function harness({ argv, refLookup = defaultLookup }) {
   const calls = [];
   const emitted = [];
   const authStub = {
-    parseArgs: require('../lib/dataverse-auth.js').parseArgs,
-    validateFlags: require('../lib/dataverse-auth.js').validateFlags,
+    parseArgs: require('../host/dataverse-auth.js').parseArgs,
+    validateFlags: require('../host/dataverse-auth.js').validateFlags,
     ensureOk: (res, what) => {
       if (!res || res.status < 200 || res.status >= 300) throw new Error(`${what} failed: ${res && res.status}`);
     },
@@ -72,7 +76,7 @@ function harness({ argv, refLookup = defaultLookup }) {
       return { status: 204, data: {} };
     },
   };
-  const cli = loadCli(scriptPath, { requires: { './lib/dataverse-auth': authStub }, argv });
+  const cli = loadCli(scriptPath, { requires: { './host/dataverse-auth': authStub }, argv });
   return { cli, calls, emitted };
 }
 
@@ -260,8 +264,8 @@ test('a failing AddSolutionComponent surfaces as a failure, not a silent partial
   const emitted = [];
   let addCalls = 0;
   const authStub = {
-    parseArgs: require('../lib/dataverse-auth.js').parseArgs,
-    validateFlags: require('../lib/dataverse-auth.js').validateFlags,
+    parseArgs: require('../host/dataverse-auth.js').parseArgs,
+    validateFlags: require('../host/dataverse-auth.js').validateFlags,
     ensureOk: (res, what) => {
       if (!res || res.status < 200 || res.status >= 300) throw new Error(`${what} failed: ${res && res.status}`);
     },
@@ -275,7 +279,7 @@ test('a failing AddSolutionComponent surfaces as a failure, not a silent partial
     },
   };
   const cli = loadCli(scriptPath, {
-    requires: { './lib/dataverse-auth': authStub },
+    requires: { './host/dataverse-auth': authStub },
     argv: [ENV, 'sol', APP, '--page-ids', P1],
   });
   await cli.main();

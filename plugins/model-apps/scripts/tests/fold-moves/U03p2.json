@@ -1,0 +1,36 @@
+{
+  "moves": [
+    [
+      "scripts/lib/build-writer/view-defs.js",
+      "engine/build/writer/view-defs.js"
+    ],
+    [
+      "scripts/lib/build-writer/charts.js",
+      "engine/build/writer/charts.js"
+    ],
+    [
+      "scripts/lib/build-writer/sample-data.js",
+      "engine/build/writer/sample-data.js"
+    ],
+    [
+      "scripts/lib/build-writer/field-security-steps.js",
+      "engine/build/writer/field-security-steps.js"
+    ],
+    [
+      "scripts/lib/build-writer/security.js",
+      "engine/build/writer/security.js"
+    ],
+    [
+      "scripts/lib/build-writer/publish.js",
+      "engine/build/writer/publish.js"
+    ],
+    [
+      "scripts/lib/build-writer/data-model.js",
+      "engine/build/writer/data-model.js"
+    ],
+    [
+      "scripts/lib/build-writer/run-form-reconcile.js",
+      "engine/build/writer/run-form-reconcile.js"
+    ]
+  ]
+}

@@ -1,12 +1,12 @@
 'use strict';
-// Generative pages embedded in a Main form (forms[].genPages, pages[].placement) — lib/form-page-embeds.js: the spec gate, the plan over a
+// Generative pages embedded in a Main form (forms[].genPages, pages[].placement) — engine/features/app/form-page-embeds.js: the spec gate, the plan over a
 // form as read, and the apply through the build's create port. The last test runs the REAL vendored SDK against a stub that stores one
 // systemform row, so the typed genPage binding, the ids the SDK allocates and its own missing-page refusal are the bundle's, not a fake's.
 const test = require('node:test');
 const assert = require('node:assert');
-const { validateFormPageEmbeds, planFormPageEmbeds, applyFormPageEmbeds, requireEmbedsApplied, runFormPageEmbeds, pagesPhaseMissingForEmbeds, requirePagesPhaseForEmbeds, verifyFormPageEmbed, formEmbedsOfPage, PAGE_ROWSPAN } = require('../lib/form-page-embeds.js');
+const { validateFormPageEmbeds, planFormPageEmbeds, applyFormPageEmbeds, requireEmbedsApplied, runFormPageEmbeds, pagesPhaseMissingForEmbeds, requirePagesPhaseForEmbeds, verifyFormPageEmbed, formEmbedsOfPage, PAGE_ROWSPAN } = require('../../engine/features/app/form-page-embeds.js');
 const { createCreatesPortDouble } = require('./helpers/creates-port-double.js');
-const { createMakerSdk } = require('../vendor/cds-maker-sdk.cjs');
+const { createMakerSdk } = require('../host/sdk-bundle.js');
 const { createHarness, seedForm, guid, clone } = require('./helpers/form-store-harness.js');
 
 const PAGE = guid(42);
@@ -162,7 +162,7 @@ test('the plan adds, keeps, updates in place, and refuses what it does not own',
 });
 
 test('an embed is added as its page row and five empty rows, so the section keeps fitting its grid; a place inside a row span is refused', async () => {
-  const { fitsGrid } = require('../lib/form-occupancy.js');
+  const { fitsGrid } = require('../../engine/contract/form-occupancy.js');
   // One column, `after` the first of two fields: the page's six-row span must not sit on the second field.
   let provision = fakeProvision(formArtifact([general(FIELD_ROWS())]));
   let ctx = ctxFor(provision);
@@ -531,7 +531,7 @@ test('REAL BUNDLE: the embed round-trips through the SDK — the port\'s ids per
       return { result, writes: h.writes.slice(writes).map((w) => w.method) };
     };
     const readRows = async () => (await (await h.freshSdk()).sdk.fetchArtifact('form', FORM)).tabs[0].columns[0].sections[0].rows;
-    const { fitsGrid } = require('../lib/form-occupancy.js');
+    const { fitsGrid } = require('../../engine/contract/form-occupancy.js');
 
     const first = await run([{ ...EMBED, after: 'new_name', inputData: { mode: 'compact' } }]);
     assert.deepStrictEqual(first.writes, ['patch'], 'one form write');
@@ -568,11 +568,15 @@ test('REAL BUNDLE: the embed round-trips through the SDK — the port\'s ids per
     assert.strictEqual(h.writes.length, writesBefore, 'the refused push wrote nothing');
     assert.ok(pageChecks.some((url) => url.includes(guid(44))), 'the refusal came from the SDK checking the page');
 
-    // A PATCH whose answer is lost: the failure propagates, and nothing is reported saved.
+    // A PATCH whose answer is lost: the failure propagates, and nothing is reported saved. The SDK cannot tell whether the write stood,
+    // so it is the outcome-unknown refusal (never sent again), and the transport's own failure is the cause beneath it.
     pagesInEnv.add(guid(44));
     losePatchAnswer = true;
+    const patchesBefore = h.writes.filter((w) => w.method === 'patch').length;
+    const causes = (e) => (e ? [e, ...causes(e.cause)] : []);
     await assert.rejects(run([{ ...EMBED, page: 'case-notes', after: 'new_name', inputData: { mode: 'full' } }, { key: 'third', page: 'case-third', tab: 'tab_general', section: 'section_general' }], { 'case-notes': OTHER_PAGE, 'case-third': guid(44) }),
-      (e) => /socket hang up/.test(e.message));
+      (e) => e.code === 'PUSH_OUTCOME_UNKNOWN' && e.transient === false && causes(e).some((c) => /socket hang up/.test(c.message)));
+    assert.strictEqual(h.writes.filter((w) => w.method === 'patch').length, patchesBefore + 1, 'the write whose answer was lost is sent once');
   } finally {
     h.cleanup();
   }

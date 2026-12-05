@@ -11,7 +11,7 @@ const path = require('node:path');
 const Module = require('node:module');
 
 const SCRIPTS = path.resolve(__dirname, '..', '..');
-const { createAzHttpClient } = require(path.join(SCRIPTS, 'lib', 'sdk-http-client.js'));
+const { createAzHttpClient } = require(path.join(SCRIPTS, 'host', 'sdk-http-client.js'));
 const data = require(path.join(SCRIPTS, 'lib', 'pcf-dataverse.js'));
 const { TOKEN, PARTS, base64Of } = require('./push-token.js');
 

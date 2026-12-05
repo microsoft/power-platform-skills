@@ -5,8 +5,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { buildSmokeSpec, runSmokeAssertions, subAreaTag, hasSitemapAttr } = require('../smoke-eval.js');
 const { loadCli } = require('./helpers/cli-harness.js');
-const { validateAppSpec } = require('../lib/app-spec.js');
-const { appDef } = require('../lib/sdk-build.js');
+const { validateAppSpec } = require('../host/app-spec.js');
+const { appDef } = require('../host/sdk-build.js');
 
 // Render the sitemap XML the platform returns for a built spec, FROM the definition the builder
 // actually emits (including the parent <Area> icon and the nested <Titles> the real SDK writes).

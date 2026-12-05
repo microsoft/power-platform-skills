@@ -1,15 +1,15 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { verifySpec, hasElement, parseFetchXml, liveNavEntries, subareaDashboardHasLauncher } = require('../lib/verify-spec.js');
+const { verifySpec, hasElement, parseFetchXml, liveNavEntries, subareaDashboardHasLauncher } = require('../host/verify-spec.js');
 const { sitemapXmlFor } = require('../verify-model-app.js');
-const { SDK_ROLE_MARKER } = require('../lib/app-spec.js');
-const { parseTranslationWorkbook, readTranslationLabels } = require('../lib/translation-labels.js');
+const { SDK_ROLE_MARKER } = require('../host/app-spec.js');
+const { parseTranslationWorkbook, readTranslationLabels } = require('../host/translation-labels.js');
 const { workbookXml, exportZip, exportAnswer } = require('./helpers/translation-export.js');
 const { OBJECT_DIVISION_PAGE, MISREAD_PAGES, TEMPLATE_LINE_PAGE, JSX_TEXT_PAGE, ELEMENT_AFTER_OPERATOR_PAGES, ELEMENT_LOOKALIKE_PAGES, ELEMENT_PAGE_TOKEN_LINE, FUNCTION_TYPE_PAGES } = require('./helpers/misread-page.js');
-// What a guess costs a page where the TypeScript parser does not settle it (lib/typescript-views.js): these tests read the page with the lexer alone.
+// What a guess costs a page where the TypeScript parser does not settle it (host/typescript-views.js): these tests read the page with the lexer alone.
 // parser-check.test.js holds what the parser settles.
-const { setParserCheck } = require('../lib/typescript-views.js');
+const { setParserCheck } = require('../host/typescript-views.js');
 const lexerAlone = (t) => { setParserCheck(false); t.after(() => setParserCheck(true)); };
 
 const idFor = (set) => ({ savedquery: 'savedqueryid', savedqueryvisualization: 'savedqueryvisualizationid', systemform: 'formid' }[set] || 'id');
@@ -520,7 +520,7 @@ test('verifySpec pages: a PAGEREF_ token the lexer hid in deployed code FAILS th
   assert.strictEqual(clean.ok, true, JSON.stringify(clean.missing));
 });
 
-// The same page, read as the TypeScript parser reads it where the lexer guessed (lib/typescript-views.js): the second call is seen, so its token is the token of a call
+// The same page, read as the TypeScript parser reads it where the lexer guessed (host/typescript-views.js): the second call is seen, so its token is the token of a call
 // that the resolve step left — with no guess to name — and the check still fails.
 test('verifySpec pages: a PAGEREF_ token left in a call the lexer misreads FAILS the no-pageref check, read as TypeScript parses the page', async () => {
   const deployed = OBJECT_DIVISION_PAGE.replace('"PAGEREF_detail"', `"${GP_DETAIL}"`);
@@ -3616,7 +3616,7 @@ test('REAL BUNDLE: verify fails a column deployed with another type, says so by 
   const os = require('node:os');
   const path = require('node:path');
   const { readerFor } = require('../verify-model-app.js');
-  const B = require(path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs'));
+  const B = require(path.resolve(__dirname, '..', 'host', 'sdk-bundle.js'));
   const label = (l) => ({ UserLocalizedLabel: { Label: l, LanguageCode: 1033 }, LocalizedLabels: [{ Label: l, LanguageCode: 1033 }] });
   const run = async (spec) => {
     const dir = fsx.mkdtempSync(path.join(os.tmpdir(), 'verify-types-'));
@@ -3667,7 +3667,7 @@ test('REAL BUNDLE: verify holds declared date behaviours, table flags and field 
   const os = require('node:os');
   const path = require('node:path');
   const { readerFor } = require('../verify-model-app.js');
-  const B = require(path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs'));
+  const B = require(path.resolve(__dirname, '..', 'host', 'sdk-bundle.js'));
   const PROFILE = '11111111-1111-4111-8111-111111111111';
   const USER = '33333333-3333-4333-8333-333333333333';
   const label = (l) => ({ UserLocalizedLabel: { Label: l, LanguageCode: 1033 }, LocalizedLabels: [{ Label: l, LanguageCode: 1033 }] });
@@ -3804,7 +3804,7 @@ test('verifySpec: a spec without configuration fields adds no configuration sect
   assert.ok(!(r.unverified || []).some((u) => /configuration/.test(u)), 'nothing configuration-related is unverified');
 });
 
-// --- managed bindings (lib/managed-bindings.js readManagedManifest): a bound view or chart is held to its bound id ---------------------
+// --- managed bindings (host/managed-bindings.js readManagedManifest): a bound view or chart is held to its bound id ---------------------
 
 test('verifySpec: a bound view or chart is read by its bound id; a pending or unusable group is unverified, never a pass', async () => {
   const VIEW_ID = '11111111-2222-4333-8444-555555555555';
@@ -3860,7 +3860,7 @@ test('readManagedManifest: read-only; no store and a non-https target are empty,
   const fs = require('node:fs');
   const path = require('node:path');
   const { makeTempDir } = require('./helpers/temp-dirs.js');
-  const { openManagedBindings, readManagedManifest, PREFIX } = require('../lib/managed-bindings.js');
+  const { openManagedBindings, readManagedManifest, PREFIX } = require('../host/managed-bindings.js');
   const dir = makeTempDir('verify-managed-');
   const args = { workspaceDir: dir, environment: 'https://contoso.crm.dynamics.com', appUniqueName: 'contoso_app', solutionUniqueName: 'Contoso' };
   assert.deepStrictEqual(readManagedManifest(args), { revision: 0, groups: [], pending: [], invalid: [] });
@@ -3880,8 +3880,8 @@ test('readManagedManifest: read-only; no store and a non-https target are empty,
   assert.strictEqual(fs.readFileSync(file, 'utf8'), '{ "not": "a store"');
   assert.notStrictEqual(bytes, '');
 });
-// CHART CONTENT (lib/chart-verify.js). The deployed row a chart's checks read: the SDK's own scratch datadescription and presentation
-// (ChartAdapter in scripts/vendor/cds-maker-sdk.cjs), with the parts each test varies.
+// CHART CONTENT (engine/features/charts/verify.js). The deployed row a chart's checks read: the SDK's own scratch datadescription and presentation
+// (the chart adapter in scripts/vendor/cds-maker-sdk.v2.core.cjs), with the parts each test varies.
 const chartData = ({ entity = 'new_o', group = 'new_status', agg = 'count', measureOn, inner = '', extraAttrs = '', categories } = {}) => '<datadefinition><fetchcollection>'
   + `<fetch mapping="logical" aggregate="true"><entity name="${entity}"><attribute alias="agg_0" name="${measureOn || `${entity}id`}" aggregate="${agg}" />`
   + `<attribute alias="grp_0" name="${group}" groupby="true"${extraAttrs} />${inner}</entity></fetch></fetchcollection>`
@@ -4153,7 +4153,7 @@ test('verifySpec: a declared form\'s layout read is its own: a second identity r
 });
 
 test('verifySpec: an undeclared form, a declared one with nothing in the store, and any with the declared build off are still found by their names', async () => {
-  const { DECLARED_FEATURES } = require('../lib/declared-features.js');
+  const { DECLARED_FEATURES } = require('../../engine/contract/declared-features.js');
   const named = (o) => /name eq 'F'/.test(o.filter) ? [dfRow({ name: 'F' })] : [];
   for (const [what, form, manifest, off] of [
     ['undeclared, beside a binding of its key', { reconcile: undefined }, boundFormManifest(DF_OTHER)],

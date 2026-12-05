@@ -10,7 +10,7 @@ const {
   findRelationshipHolder,
   sameRelationship,
   describeRelationship,
-} = require(path.join(__dirname, '..', 'lib', 'relationship-metadata.js'));
+} = require(path.join(__dirname, '..', '..', 'engine', 'features', 'tables', 'relationship-metadata.js'));
 
 function client(routes) {
   const paths = [];
@@ -146,7 +146,7 @@ test('a 429 on the exact-name read is found:null with status 429', async () => {
   assert.ok(!c.paths.some((p) => p.includes('/EntityDefinitions(')));
 });
 
-// A read that failed is reported by value, and the halt raised around it (lib/entity-provision.js) hands the service's code to the build's retry (lib/retry-policy.js, serviceFailure's
+// A read that failed is reported by value, and the halt raised around it (host/entity-provision.js) hands the service's code to the build's retry (host/retry-policy.js, serviceFailure's
 // `answered`): so the OData `error` of the answer rides along on the result — not enumerable, so a result prints and compares as it did — and only an object is one.
 test('a failed read carries the OData error of its answer, unseen: the exact-name read, its cast, and a candidate collection', async () => {
   const LOCKED = { code: '0x8004F064', message: 'Cannot start the requested operation [Update] because there is another [EntityCustomization] running at this moment.' };
@@ -174,7 +174,7 @@ test('a failed read carries the OData error of its answer, unseen: the exact-nam
 });
 
 test('projectionHolder turns the SDK row into ends before compare or describe', () => {
-  const { projectionHolder } = require(path.join(__dirname, '..', 'lib', 'relationship-metadata.js'));
+  const { projectionHolder } = require(path.join(__dirname, '..', '..', 'engine', 'features', 'tables', 'relationship-metadata.js'));
   const one = projectionHolder(
     { type: 'OneToMany', schemaName: 'contoso_project_contoso_task', relatedEntity: 'contoso_task', relatedAttribute: 'contoso_projectid' },
     'contoso_project',
@@ -218,7 +218,7 @@ test('sameRelationship matches endpoints case-insensitively and rejects a differ
   ), true);
 });
 
-// --- Lookup-details mode (lookup discovery: lib/lookup-metadata.js) ---------------------------------------------------------------
+// --- Lookup-details mode (lookup discovery: engine/read/lookup-metadata.js) ---------------------------------------------------------------
 // The default read above is unchanged; this mode adds two scalars, reads every page, and fails rather than shrinks.
 const DETAILS = 'SchemaName,ReferencedEntity,ReferencingAttribute,ReferencedAttribute,ReferencingEntityNavigationPropertyName';
 const DETAILS_PATH = `/EntityDefinitions(LogicalName='opportunity')/ManyToOneRelationships?$select=${DETAILS}`;

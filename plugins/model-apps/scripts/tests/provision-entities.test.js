@@ -25,7 +25,7 @@ function mockDeps() {
     createRecordsBulk: async (e, rows) => rows.map((_, i) => `${e}-${i}`),
     createRelationship: async (o) => ({ schemaName: o.schemaName, metadataId: `rel-${o.schemaName}` }),
   };
-  const provision = { findTables: async () => [], findColumns: async () => [], fetchEntityMetadata: async (l) => ({ logicalName: l, entitySetName: `${l}s`, relationships: [] }), queryRecords: async () => [{ solutionid: 's' }] };
+  const provision = { findTables: async () => [], findColumns: async () => [], fetchEntityMetadata: async (l) => ({ logicalName: l, entitySetName: `${l}s`, relationships: [] }), queryRecords: async (set) => (set === 'organization' ? [{ languagecode: 1033 }] : [{ solutionid: 's' }]) };
   return { sdk, provision, calls };
 }
 
@@ -127,7 +127,7 @@ test('dry-run plan includes non-trivial provision steps and skips non-actions', 
 
 test('dry-run plan lists the relationships in the order the apply creates them — a lookup labelled in several languages first', async () => {
   // The plan used to follow the declared order while the apply creates a lookup with a language-map label before
-  // the others (lib/entity-provision.js relationshipsInCreateOrder), so the two disagreed whenever a spec — which
+  // the others (host/entity-provision.js relationshipsInCreateOrder), so the two disagreed whenever a spec — which
   // this entry point accepts as well — gave one of them an LCID map.
   const bilingual = {
     solution: { uniqueName: 'Default', publisherPrefix: 'cr' },
@@ -268,21 +268,21 @@ test('provision-entities honors an explicit language override and an input langu
   assert.strictEqual(seen2[0].languageCode, 1036, 'input.languageCode is carried into the spec, not dropped');
 });
 
-test('provision-entities surfaces a language fallback through deps.warn', async () => {
-  // Without this the genpage path would fall back to 1033 in silence and the user would see only an
-  // opaque Dataverse 400 later -- the build path would explain itself and this one would not.
+test('provision-entities refuses, before any write, when the base language cannot be read', async () => {
+  // It used to warn and write every label in 1033, which on a non-English organization stamps a language nobody chose or fails
+  // later with an opaque Dataverse 400. Now it stops, names the read that failed and what to check, and nothing is created.
   const d = mockDeps();
   d.provision.queryRecords = async (set) => {
     if (set === 'organization') throw new Error('org read blocked');
     return [{ solutionid: 's' }];
   };
-  const warnings = [];
-  const r = await provisionEntities(input, { apply: true }, { sdk: d.sdk, provision: d.provision, warn: (m) => warnings.push(m) });
-  assert.strictEqual(r.ok, true, 'a failed language read must not fail provisioning');
-  assert.ok(
-    warnings.some((w) => /base language/i.test(w) && /--language-code/.test(w)),
-    'the fallback must reach deps.warn; got: ' + JSON.stringify(warnings)
-  );
+  let outcome;
+  try { outcome = await provisionEntities(input, { apply: true }, { sdk: d.sdk, provision: d.provision, warn: () => {} }); } catch (err) { outcome = err; }
+  const words = outcome instanceof Error ? `${outcome.code} ${outcome.message}` : JSON.stringify(outcome);
+  assert.ok(!(outcome && outcome.ok === true), 'a build whose language is unknown must not report success');
+  assert.match(words, /base language/i);
+  assert.match(words, /\(org read blocked\).*Check --env, the sign-in and the network/);
+  assert.deepStrictEqual(d.calls, [], 'nothing is written');
 });
 
 // makeSdk/main are otherwise never called: the tests above inject mockDeps into provisionEntities().
@@ -331,17 +331,20 @@ function provisionHarness({ initThrows = null, constructThrows = null, provision
         seen.removed.push({ dir, opts });
       },
     },
-    // The throwaway workspaces are made by the plugin's one maker of them (lib/temp-workspace.js), which works on the real file system: the harness stands
+    // The throwaway workspaces are made by the plugin's one maker of them (host/temp-workspace.js), which works on the real file system: the harness stands
     // in for it with the very call the script made before it existed, so what this test pins — both are made, and both removed before the result is
-    // printed — is as it was.
-    './lib/temp-workspace.js': { makeTempWorkspace: (prefix) => requires['node:fs'].mkdtempSync(path.join(os.tmpdir(), prefix)) },
-    './lib/sdk-http-client.js': {
+    // printed — is as it was. Their removal (sdkWorkspace) is the real one, removing through the stand-in above.
+    './host/temp-workspace.js': {
+      makeTempWorkspace: (prefix) => requires['node:fs'].mkdtempSync(path.join(os.tmpdir(), prefix)),
+      sdkWorkspace: (dirs) => require('../host/temp-workspace.js').sdkWorkspace(dirs, { rmSync: requires['node:fs'].rmSync }),
+    },
+    './host/sdk-http-client.js': {
       createAzHttpClient: (env) => {
         seen.http.push(env);
         return { env };
       },
     },
-    './lib/maker-sdk.js': {
+    './host/maker-sdk.js': {
       createNodeWorkspaceStorage: (root) => ({ root }),
       createMakerSdk: (opts) => {
         seen.envs.push(opts.instanceUrl);
@@ -353,7 +356,7 @@ function provisionHarness({ initThrows = null, constructThrows = null, provision
         });
       },
     },
-    './lib/dataverse-auth.js': {
+    './host/dataverse-auth.js': {
       parseArgs: realAuth.parseArgs,
       validateFlags: (passed, contract) => {
         const direct = realAuth.validateFlags(passed, contract);

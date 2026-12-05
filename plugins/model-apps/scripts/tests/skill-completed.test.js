@@ -14,9 +14,9 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const sc = require('../lib/telemetry/skill-completed.js');
-const { PHASES } = require('../lib/stages.js');
-const { buildModelApp, completionFor, reportCompletion } = require('../build-model-app.js');
-const { ConnectionError } = require('../lib/maker-sdk.js');
+const { PHASES } = require('../../engine/support/stages.js');
+const { buildModelApp, completionFor, reportCompletion } = require('./helpers/build-host-for-test.js');
+const { ConnectionError } = require('../host/maker-sdk.js');
 // Removes every folder these tests make once the file is done; the suite fails on anything left in its temp folder.
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 
@@ -99,7 +99,7 @@ test('sanitizeEventInfo drops values outside each enum, non-booleans, unknown ph
   assert.deepEqual(sc.sanitizeEventInfo({ steps: ['views'] }), { schemaVersion: 1 });
 });
 
-test('every engine phase the build can report is an allowed step key (pinned to lib/stages.js)', () => {
+test('every engine phase the build can report is an allowed step key (pinned to engine/support/stages.js)', () => {
   for (const phase of [...PHASES, 'preflight']) assert.ok(sc.PHASES.has(phase), `${phase} is missing from the telemetry schema`);
 });
 
@@ -183,7 +183,7 @@ test('completionFor maps each kind of build result to its outcome, error class a
   const halt = completionFor(run(), { ok: false, error: Object.assign(new Error('forms stopped'), { phase: 'forms', code: 'whatever' }) });
   assert.deepEqual([halt.outcome, halt.errorClass, halt.eventInfo.haltPhase, halt.eventInfo.verify], ['failure', 'halted', 'forms', undefined]);
 
-  for (const code of ['build-locked', 'pages-locked', 'build-lease-invalid']) {
+  for (const code of ['build-locked', 'pages-locked', 'build-lease-invalid', 'workspace-busy']) {
     assert.equal(completionFor(run(), { ok: false, error: Object.assign(new Error('x'), { code, phase: 'preflight' }) }).errorClass, 'locked', code);
   }
   assert.equal(completionFor(run(), { ok: false, error: new Error('unexpected') }).errorClass, 'unexpected');

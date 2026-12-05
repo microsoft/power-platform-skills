@@ -1,11 +1,11 @@
 'use strict';
-// The offline contract of commandStates (lib/command-state-contract.js): what a spec may say, the one form the build uses, and the exact
+// The offline contract of commandStates (host/command-state-contract.js): what a spec may say, the one form the build uses, and the exact
 // approvals that let a build change a row or publish its table.
 
 const test = require('node:test');
 const assert = require('node:assert');
-const C = require('../lib/command-state-contract.js');
-const { validateAppSpec } = require('../lib/app-spec.js');
+const C = require('../host/command-state-contract.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 
 const ROW = '11111111-1111-4111-8111-111111111111';
 const ROW2 = '22222222-2222-4222-8222-222222222222';

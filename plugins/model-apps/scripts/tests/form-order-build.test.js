@@ -1,5 +1,5 @@
 'use strict';
-// AB#6736948 — the build sets each table's Main Form Set order (lib/form-order.js).
+// AB#6736948 — the build sets each table's Main Form Set order (engine/contract/form-order.js).
 //
 // What a table opens with is decided by the ORDER of its Main forms (each form's formxml
 // `<DisplayConditions Order="n">`), not by `systemform.isdefault`: measured live, moving `isdefault` did
@@ -14,7 +14,7 @@ const assert = require('node:assert');
 
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace, planFor } = require('../lib/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace, planFor } = require('../host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const { makeSimpleMockSdk, rolesOfDisplayConditions, applyRolesWrite } = require('./helpers/mock-sdk.js');
 

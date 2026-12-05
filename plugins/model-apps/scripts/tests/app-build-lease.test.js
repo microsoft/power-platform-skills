@@ -1,5 +1,5 @@
 'use strict';
-// The build lease (lib/app-operation-lease.js): one apply of an app holds it, in its workspace, for the whole of its work, and a second apply of the
+// The build lease (host/app-operation-lease.js): one apply of an app holds it, in its workspace, for the whole of its work, and a second apply of the
 // same app in the same workspace is refused before it reads or writes anything.
 //
 // What this holds, through the entries a maker's command and a program reach — runSdkBuild, buildModelApp, runChangedOnlyApply — and never through a
@@ -17,13 +17,13 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { runSdkBuild, appUniqueName } = require('../lib/sdk-build.js');
-const { buildModelApp, isTransientHalt } = require('../build-model-app.js');
-const flow = require('../lib/changed-only-flow.js');
-const store = require('../lib/apply-snapshot-store.js');
-const { sha256 } = require('../lib/hash.js');
-const { ownerStamp } = require('../lib/process-owner.js');
-const { ConnectionError } = require('../lib/maker-sdk.js');
+const { runSdkBuild, appUniqueName } = require('../host/sdk-build.js');
+const { buildModelApp, isTransientHalt } = require('./helpers/build-host-for-test.js');
+const flow = require('../host/changed-only-flow.js');
+const store = require('../host/apply-snapshot-store.js');
+const { sha256 } = require('../../engine/support/hash.js');
+const { ownerStamp } = require('../host/process-owner.js');
+const { ConnectionError } = require('../host/maker-sdk.js');
 const { deadPid } = require('./helpers/kill-target-client.js');
 const { deletedWhileOpen, deletedNamesLinger } = require('./helpers/delete-pending.js');
 
@@ -425,4 +425,214 @@ test('a lock or a claim another build is deleting while a third has it open is a
     lock.close();
   }
   assert.deepStrictEqual(fs.readdirSync(dir).filter((n) => /\.lock|\.reclaim/.test(n)), [], 'nothing is left once the last handle is closed');
+});
+
+// ── The workspace lease at a build's start ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+// A build takes the workspace's lease (apply-snapshot.lock), then its own lock, and lets the workspace lease go before it runs: a teardown's
+// --clear-workspace holds that lease from its checks through the move of the folder, so no build can start in a folder about to move, and the clear's
+// look at the build locks, made under it, sees every build already running. The doubles here are the lease's own seams: `sleep` is the wait between
+// two tries, counted, and nothing waits for real.
+const leases = require('../host/app-operation-lease.js');
+const workspaceLease = (dir) => path.join(dir, store.LEASE_FILE);
+const CLEARING = (dir, app = APP) => `a --clear-workspace of this workspace is in progress — refusing to start an apply of '${app}' in a folder that is being removed. Re-run the same command once that teardown has finished; if no teardown of this workspace is running, inspect ${workspaceLease(dir)} and ${workspaceLease(dir)}.reclaim and remove them only if they are abandoned.`;
+const BUSY_HEAD = (dir) => `the workspace lease ${workspaceLease(dir)} is still held by another writer of this workspace after ${leases.WORKSPACE_TAKE_ATTEMPTS} tries (`;
+const BUSY_TAIL = (dir, app = APP) => `) — refusing to start an apply of '${app}'. Re-run the same command; if no build or teardown using this workspace is running, inspect ${workspaceLease(dir)} and remove it only if it is abandoned.`;
+const isWorkspaceBusy = (says) => (e) => {
+  assert.strictEqual(e && e.code, 'workspace-busy', String(e && e.stack));
+  assert.strictEqual(e.name, 'BuildHalt');
+  assert.strictEqual(e.phase, 'preflight');
+  assert.strictEqual(e.recoverable, true);
+  assert.strictEqual(e.retry, 'never');
+  assert.strictEqual(e.transient, false);
+  assert.ok(says(e.message), e.message);
+  return true;
+};
+const saysBusy = (dir, app = APP) => (m) => m.startsWith(BUSY_HEAD(dir)) && m.endsWith(BUSY_TAIL(dir, app));
+// The wait between two tries, counted; one call more than the bound is a wait that never ends, and fails here instead of hanging the test.
+const countedWait = (onWait = () => {}) => {
+  const waits = [];
+  return { waits, sleep: async (ms) => { waits.push(ms); if (waits.length >= leases.WORKSPACE_TAKE_ATTEMPTS) throw new Error('the wait for the workspace lease is not bounded'); onWait(waits.length); } };
+};
+const leased = (dir, app, extra, operation) => leases.withAppBuildLease({ workspaceDir: dir, appUniqueName: app, warn: () => {}, ...extra }, operation);
+// Every write and removal of a lock or a claim file in `dir`, from the moment this is called.
+const lockOperations = (t) => {
+  const seen = [];
+  const lockish = (p) => typeof p === 'string' && /\.lock(\.reclaim)?$/.test(p);
+  for (const name of ['writeFileSync', 'rmSync', 'openSync', 'renameSync']) {
+    const real = fs[name];
+    t.mock.method(fs, name, function counted(p, ...rest) { if (lockish(p)) seen.push(`${name} ${path.basename(p)}`); return real.call(fs, p, ...rest); });
+  }
+  return seen;
+};
+
+test('the workspace lease is let go before the operation runs: two builds of two apps in one workspace run side by side, and neither waits', async () => {
+  const dir = makeTempDir('build-lease-ws-');
+  const held = gate();
+  const inside = gate();
+  const one = countedWait();
+  const two = countedWait();
+  const seen = [];
+  const first = leased(dir, 'contoso_one', { sleep: one.sleep }, async () => {
+    seen.push(['one', fs.existsSync(workspaceLease(dir)), fs.existsSync(buildLock(dir, 'contoso_one'))]);
+    inside.open();
+    await held.opened;
+    return 'one ran';
+  });
+  await inside.opened;
+  const second = await leased(dir, 'contoso_two', { sleep: two.sleep }, async () => {
+    seen.push(['two', fs.existsSync(workspaceLease(dir)), fs.existsSync(buildLock(dir, 'contoso_two'))]);
+    return 'two ran';
+  });
+  held.open();
+  assert.strictEqual(second, 'two ran');
+  assert.strictEqual(await first, 'one ran');
+  assert.deepStrictEqual(seen, [['one', false, true], ['two', false, true]], 'each ran holding its own lock and not the workspace lease');
+  assert.deepStrictEqual([one.waits.length, two.waits.length], [0, 0]);
+  assert.deepStrictEqual(fs.readdirSync(dir).filter((n) => /\.lock|\.reclaim/.test(n)), [], 'nothing is left');
+});
+
+test('a build waits a bounded while for a brief holder of the workspace lease — a snapshot writer — and proceeds once it lets go', async () => {
+  const dir = makeTempDir('build-lease-ws-brief-');
+  const writer = store.acquireLease(dir);
+  assert.ok(writer.ok);
+  const wait = countedWait((n) => { if (n === 2) store.releaseLease(writer); });
+  let ran = 0;
+  assert.strictEqual(await leased(dir, APP, { sleep: wait.sleep }, async () => { ran += 1; return 'ran'; }), 'ran');
+  assert.strictEqual(ran, 1);
+  assert.strictEqual(wait.waits.length, 2, 'it tried three times: twice refused, then taken');
+  assert.ok(!fs.existsSync(workspaceLease(dir)) && !fs.existsSync(buildLock(dir)));
+});
+
+test('a holder of the workspace lease that never lets go: the build refuses after exactly ten tries, 200 ms apart, and takes nothing', async () => {
+  const dir = makeTempDir('build-lease-ws-held-');
+  const writer = store.acquireLease(dir);
+  assert.ok(writer.ok);
+  const bytes = fs.readFileSync(workspaceLease(dir), 'utf8');
+  const wait = countedWait();
+  let ran = 0;
+  await assert.rejects(leased(dir, APP, { sleep: wait.sleep }, async () => { ran += 1; }), isWorkspaceBusy((m) => saysBusy(dir)(m) && m.includes(`lease held by pid ${process.pid}`)));
+  // The bound itself, written out: it is the approval's bound for the same lease (build-model-app.js withApprovalLease), and what the docs promise.
+  assert.strictEqual(leases.WORKSPACE_TAKE_ATTEMPTS, 10);
+  assert.deepStrictEqual(wait.waits, Array(9).fill(200), 'one wait of 200 ms between each two tries, and none after the last');
+  assert.strictEqual(ran, 0);
+  assert.ok(!fs.existsSync(buildLock(dir)), 'the build never reached its own lock');
+  assert.strictEqual(fs.readFileSync(workspaceLease(dir), 'utf8'), bytes, 'the holder\'s lease is untouched');
+  store.releaseLease(writer);
+});
+
+test('the workspace lease is taken before the app\'s lock: with both held, the build waits on the workspace lease and is refused by it, never by the lock', async () => {
+  const dir = makeTempDir('build-lease-ws-order-');
+  const writer = store.acquireLease(dir);
+  const theirs = JSON.stringify({ ...ownerStamp(), rnd: 'theirs' });
+  fs.writeFileSync(buildLock(dir), theirs);
+  const wait = countedWait();
+  await assert.rejects(leased(dir, APP, { sleep: wait.sleep }, async () => {}), isWorkspaceBusy(saysBusy(dir)));
+  assert.strictEqual(wait.waits.length, leases.WORKSPACE_TAKE_ATTEMPTS - 1);
+  assert.strictEqual(fs.readFileSync(buildLock(dir), 'utf8'), theirs);
+  store.releaseLease(writer);
+});
+
+test('a build that meets a --clear-workspace holding the workspace lease is refused at once, in words that say so, and writes nothing', async () => {
+  const dir = makeTempDir('build-lease-ws-clearing-');
+  // What the clear holds while it checks and moves the folder (apply-snapshot-store.js clearWorkspace): the lease, and its reclaim claim reserved
+  // with the lease's own token.
+  const clearing = store.acquireLease(dir);
+  fs.writeFileSync(`${clearing.path}.reclaim`, clearing.token);
+  const wait = countedWait();
+  let ran = 0;
+  await assert.rejects(leased(dir, APP, { sleep: wait.sleep }, async () => { ran += 1; }), isWorkspaceBusy((m) => m === CLEARING(dir)));
+  assert.deepStrictEqual([wait.waits.length, ran], [0, 0]);
+  assert.ok(!fs.existsSync(buildLock(dir)));
+  assert.strictEqual(fs.readFileSync(clearing.path, 'utf8'), clearing.token);
+  assert.strictEqual(fs.readFileSync(`${clearing.path}.reclaim`, 'utf8'), clearing.token);
+});
+
+test('a workspace lease whose owner is proven gone is taken over; one whose owner cannot be proven gone is never taken, however old', async () => {
+  const gone = deadPid();
+  const hourAgo = Date.now() - 60 * 60 * 1000;
+  for (const [what, content] of [
+    ['a record from another machine', JSON.stringify({ ...ownerStamp({ pid: gone }), host: 'some-other-machine', rnd: 'held' })],
+    ['this process, which is running', JSON.stringify({ ...ownerStamp(), rnd: 'held' })],
+    ['a snapshot writer\'s { pid, at } whose pid runs, an hour old', JSON.stringify({ pid: process.pid, at: hourAgo, rnd: 'held' })],
+    ['a { pid, at } that also names a machine, its pid not running here', JSON.stringify({ pid: gone, at: hourAgo, host: 'some-other-machine', rnd: 'held' })],
+    ['a stamp that cannot be read, an hour old', 'not a stamp'],
+  ]) {
+    const dir = makeTempDir('build-lease-ws-owner-');
+    fs.writeFileSync(workspaceLease(dir), content);
+    fs.utimesSync(workspaceLease(dir), new Date(hourAgo), new Date(hourAgo));
+    const wait = countedWait();
+    let ran = 0;
+    await assert.rejects(leased(dir, APP, { sleep: wait.sleep }, async () => { ran += 1; }), isWorkspaceBusy(saysBusy(dir)), what);
+    assert.strictEqual(fs.readFileSync(workspaceLease(dir), 'utf8'), content, `${what}: untouched`);
+    assert.deepStrictEqual([wait.waits.length, ran], [leases.WORKSPACE_TAKE_ATTEMPTS - 1, 0], what);
+  }
+  for (const [what, content] of [
+    ['a record whose process is gone', JSON.stringify({ ...ownerStamp({ pid: gone }), rnd: 'held' })],
+    // What a snapshot writer, the approval or a heartbeat leaves when it stops abnormally inside its hold (acquireLease's own stamp): the writers
+    // take it over by their rule (its pid is not running), and a build's start must too, or the workspace never recovers without a manual step.
+    ['a snapshot writer\'s { pid, at } whose pid is not running', JSON.stringify({ pid: gone, at: hourAgo, rnd: 'held' })],
+  ]) {
+    const dir = makeTempDir('build-lease-ws-owner-');
+    fs.writeFileSync(workspaceLease(dir), content);
+    const wait = countedWait();
+    assert.strictEqual(await leased(dir, APP, { sleep: wait.sleep }, async () => {
+      assert.ok(fs.existsSync(buildLock(dir)), `${what}: the build runs under its own lock`);
+      return 'ran';
+    }), 'ran', what);
+    assert.strictEqual(wait.waits.length, 0, what);
+    assert.deepStrictEqual(fs.readdirSync(dir).filter((n) => /\.lock|\.reclaim/.test(n)), [], `${what}: taken over, then let go`);
+  }
+});
+
+test('a --clear-workspace that stopped abnormally is never taken over by a build\'s start: refused at once in the clear\'s words, its files untouched', async () => {
+  // Its lease and claim are { pid, at } stamps of a process that is not running — the very stamp a build's start takes over from a writer — but
+  // the claim is what makes it a clear, and the folder it was moving is the maker's to inspect.
+  const dir = makeTempDir('build-lease-ws-clear-gone-');
+  const token = JSON.stringify({ pid: deadPid(), at: Date.now() - 60 * 60 * 1000, rnd: 'clear' });
+  fs.writeFileSync(workspaceLease(dir), token);
+  fs.writeFileSync(`${workspaceLease(dir)}.reclaim`, token);
+  const wait = countedWait();
+  let ran = 0;
+  await assert.rejects(leased(dir, APP, { sleep: wait.sleep }, async () => { ran += 1; }), isWorkspaceBusy((m) => m === CLEARING(dir)));
+  assert.deepStrictEqual([wait.waits.length, ran], [0, 0]);
+  assert.strictEqual(fs.readFileSync(workspaceLease(dir), 'utf8'), token);
+  assert.strictEqual(fs.readFileSync(`${workspaceLease(dir)}.reclaim`, 'utf8'), token);
+  assert.ok(!fs.existsSync(buildLock(dir)));
+});
+
+test('a build that borrows its caller\'s lease takes nothing again: no workspace lease, no lock — not one lock file is written or removed', async (t) => {
+  const dir = makeTempDir('build-lease-ws-lent-');
+  const unlent = countedWait();
+  await leased(dir, APP, { sleep: unlent.sleep }, async (lease) => {
+    const writer = store.acquireLease(dir);
+    const seen = lockOperations(t);
+    const wait = countedWait();
+    assert.strictEqual(await leased(dir, APP, { buildLease: lease, sleep: wait.sleep }, async () => 'borrowed'), 'borrowed');
+    assert.deepStrictEqual(seen, [], 'a borrowed lease touches no lock file');
+    assert.strictEqual(wait.waits.length, 0);
+    // The same count for a build that takes its own lease, so the zero above is a count that can see one.
+    await leased(dir, 'contoso_counted', { sleep: async () => { store.releaseLease(writer); } }, async () => {});
+    assert.ok(seen.length > 0, 'a build of its own takes and lets go of lock files');
+    t.mock.restoreAll();
+  });
+});
+
+test('the workspace lease is let go on every way out of the build\'s start: its lock refused, its lock failing, its operation throwing', async () => {
+  const dir = makeTempDir('build-lease-ws-exits-');
+  const free = async (why) => {
+    assert.ok(!fs.existsSync(workspaceLease(dir)), `${why}: the workspace lease is let go`);
+    const wait = countedWait();
+    assert.strictEqual(await leased(dir, 'contoso_next', { sleep: wait.sleep }, async () => 'next'), 'next', why);
+    assert.strictEqual(wait.waits.length, 0, `${why}: the next build took it at once`);
+  };
+  fs.writeFileSync(buildLock(dir), JSON.stringify({ ...ownerStamp(), rnd: 'theirs' }));
+  await assert.rejects(leased(dir, APP, { sleep: countedWait().sleep }, async () => {}), isBuildLocked(dir));
+  await free('the lock refused');
+  fs.rmSync(buildLock(dir));
+  fs.mkdirSync(buildLock(dir));
+  await assert.rejects(leased(dir, APP, { sleep: countedWait().sleep }, async () => {}), (e) => e && e.code === 'UNSAFE_OUTPUT');
+  await free('the lock failing');
+  fs.rmSync(buildLock(dir), { recursive: true });
+  await assert.rejects(leased(dir, APP, { sleep: countedWait().sleep }, async () => { throw new Error('the operation failed'); }), /the operation failed/);
+  await free('the operation throwing');
 });

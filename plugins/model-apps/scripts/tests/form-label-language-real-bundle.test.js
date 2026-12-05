@@ -19,15 +19,16 @@
 // `store.readLanguages` (the harness) limits the languages a read shows.
 const test = require('node:test');
 const assert = require('node:assert');
-const ai = require('../lib/artifact-intent.js');
+const ai = require('../../engine/features/forms/artifact-intent.js');
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
-const { buildModelApp: buildModelAppInPlace } = require('../build-model-app.js');
+const { withDefaultRunner } = require('./helpers/build-host-for-test.js');
+const { buildModelApp: buildModelAppInPlace } = withDefaultRunner(require('../build-model-app.js'));
 const buildModelApp = inOwnFolder(buildModelAppInPlace);
 const { createHarness, seedForm, verifyForms } = require('./helpers/form-store-harness.js');
-const { readLanguageCodeFlag } = require('../lib/dataverse-auth.js');
+const { readLanguageCodeFlag } = require('../host/dataverse-auth.js');
 const { workbookXml, zipOf, exportZip, exportAnswer } = require('./helpers/translation-export.js');
 
 const harnesses = [];

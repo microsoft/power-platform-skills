@@ -4,11 +4,17 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const flow = require('../lib/changed-only-flow.js');
-const snap = require('../lib/apply-snapshot.js');
-const store = require('../lib/apply-snapshot-store.js');
-const { annotateContentHashes } = require('../lib/content-hash.js');
-const { sha256 } = require('../lib/hash.js');
+const flow = require('../host/changed-only-flow.js');
+const snap = require('../host/apply-snapshot.js');
+const store = require('../host/apply-snapshot-store.js');
+const { annotateContentHashes } = require('../host/content-hash.js');
+const { sha256 } = require('../../engine/support/hash.js');
+const { withAppBuildLease } = require('../host/app-operation-lease.js');
+const { appUniqueName } = require('../../engine/contract/app-unique-name.js');
+
+// A build that takes its own lease takes the workspace's lease first, at its start (host/app-operation-lease.js), so a test that holds the
+// workspace lease to refuse a write INSIDE the run takes the build lease first and lends it to the run.
+const underBuildLease = (dir, fn) => withAppBuildLease({ workspaceDir: dir, appUniqueName: appUniqueName(baseSpec()) }, fn);
 
 const LIVE = { orgId: 'org-1', envUrl: 'https://e', appUniqueName: 'new_app', appId: 'app-1' };
 
@@ -422,14 +428,16 @@ test('run: invalidate failure (lease held) ABORTS a fast apply without building'
   try {
     seedEligible(dir, annotate(baseSpec(), 'v1'));
     // Hold the lease with THIS (live, young) pid so invalidateSnapshot cannot acquire it.
-    const held = store.acquireLease(dir, { now: () => Date.now(), pid: process.pid, processAlive: () => true, staleMs: store.LEASE_STALE_MS });
-    assert.ok(held.ok);
-    const record = [];
-    const r = await flow.runChangedOnlyApply({ spec: baseSpec(), opts: { workspaceDir: dir, apply: true }, deps: baseDeps(dir, { buildModelApp: stubBuild(record), readContent: readFor('v2') }) });
-    assert.strictEqual(r.ok, false);
-    assert.strictEqual(record.length, 0, 'must not build while another holds the lease');
-    assert.match(r.errors[0], /invalidate/);
-    store.releaseLease(held);
+    await underBuildLease(dir, async (buildLease) => {
+      const held = store.acquireLease(dir, { now: () => Date.now(), pid: process.pid, processAlive: () => true, staleMs: store.LEASE_STALE_MS });
+      assert.ok(held.ok);
+      const record = [];
+      const r = await flow.runChangedOnlyApply({ spec: baseSpec(), opts: { workspaceDir: dir, apply: true, buildLease }, deps: baseDeps(dir, { buildModelApp: stubBuild(record), readContent: readFor('v2') }) });
+      assert.strictEqual(r.ok, false);
+      assert.strictEqual(record.length, 0, 'must not build while another holds the lease');
+      assert.match(r.errors[0], /invalidate/);
+      store.releaseLease(held);
+    });
   } finally { rm(dir); }
 });
 
@@ -660,19 +668,21 @@ test('run: the no-identity fallback on a workspace with no snapshot sees a teard
   // A claim that cannot be made (another writer holds the lease) stops the run before it builds anything.
   const busy = ws();
   try {
-    fs.writeFileSync(store.leasePath(busy), JSON.stringify({ pid: process.pid, at: Date.now(), rnd: 'held' }));
-    const record = [];
-    const r = await flow.runChangedOnlyApply({ spec: baseSpec(), opts: { workspaceDir: busy, apply: true }, deps: baseDeps(busy, { buildModelApp: stubBuild(record), readContent: readFor('v1'), resolveLiveIdentity: async () => null }) });
-    assert.strictEqual(r.ok, false);
-    assert.match(r.errors[0], /could not claim the workspace before the build/);
-    assert.strictEqual(record.length, 0, 'nothing is built');
+    await underBuildLease(busy, async (buildLease) => {
+      fs.writeFileSync(store.leasePath(busy), JSON.stringify({ pid: process.pid, at: Date.now(), rnd: 'held' }));
+      const record = [];
+      const r = await flow.runChangedOnlyApply({ spec: baseSpec(), opts: { workspaceDir: busy, apply: true, buildLease }, deps: baseDeps(busy, { buildModelApp: stubBuild(record), readContent: readFor('v1'), resolveLiveIdentity: async () => null }) });
+      assert.strictEqual(r.ok, false);
+      assert.match(r.errors[0], /could not claim the workspace before the build/);
+      assert.strictEqual(record.length, 0, 'nothing is built');
+    });
   } finally { rm(busy); }
 });
 
 // Two no-identity builds that read the same generation, one inside the other, each saw it unchanged at the end and
 // both reported success. Each now takes a generation of its own before it builds, so the first sees the second's.
 //
-// The build lease (lib/app-operation-lease.js) now refuses a second apply of the same app in the same workspace before it
+// The build lease (host/app-operation-lease.js) now refuses a second apply of the same app in the same workspace before it
 // reads anything, so a build of this release can no longer start inside another. The snapshot's generation fence is still
 // what guards against a writer the lease does not hold back — a build of an earlier release, which takes no build lease, a
 // teardown — so the tests of that fence start their second writer with the first one's lease (`buildLease: o.buildLease`,
@@ -717,12 +727,14 @@ test('run: the no-identity fallback invalidates an existing baseline before it b
   const busy = ws();
   try {
     seedEligible(busy, annotate(baseSpec(), 'v1'));
-    fs.writeFileSync(store.leasePath(busy), JSON.stringify({ pid: process.pid, at: Date.now(), rnd: 'held' }));
-    const record = [];
-    const r = await flow.runChangedOnlyApply({ spec: baseSpec(), opts: { workspaceDir: busy, apply: true }, deps: baseDeps(busy, { buildModelApp: stubBuild(record), readContent: readFor('v1'), resolveLiveIdentity: async () => null }) });
-    assert.strictEqual(r.ok, false);
-    assert.match(r.errors[0], /could not invalidate the snapshot before the build/);
-    assert.strictEqual(record.length, 0);
+    await underBuildLease(busy, async (buildLease) => {
+      fs.writeFileSync(store.leasePath(busy), JSON.stringify({ pid: process.pid, at: Date.now(), rnd: 'held' }));
+      const record = [];
+      const r = await flow.runChangedOnlyApply({ spec: baseSpec(), opts: { workspaceDir: busy, apply: true, buildLease }, deps: baseDeps(busy, { buildModelApp: stubBuild(record), readContent: readFor('v1'), resolveLiveIdentity: async () => null }) });
+      assert.strictEqual(r.ok, false);
+      assert.match(r.errors[0], /could not invalidate the snapshot before the build/);
+      assert.strictEqual(record.length, 0);
+    });
   } finally { rm(busy); }
 });
 
@@ -765,9 +777,10 @@ test('run: a build paused before its baseline write cannot bless it after anothe
     const gate = new Promise((res) => { release = res; });
     let calls = 0;
     const innerDeps = baseDeps(dir, {
-      buildModelApp: stubBuild([]),
+      // The build calls the Before it is handed at its end (the engine does, in its last lease), as stubBuild does not.
+      buildModelApp: async (s, o, d) => { await d.before(o.buildLease); return stubBuild([])(s, o, d); },
       readContent: readFor('v1'),
-      // The second lookup is the one a fresh build makes after its build, just before its baseline CAS.
+      // The second lookup is the one a fresh build makes at its build's end, just before its baseline CAS.
       resolveLiveIdentity: async () => { calls += 1; if (calls === 2) { signalPaused(); await gate; } return FRESH; },
     });
     let inner = null;
@@ -811,8 +824,8 @@ test('run: a build that fails or throws still distrusts a baseline another build
   }
 });
 
-// A writer can also land after the build returns but before the baseline write: a fresh-app build looks its identity up
-// again in between. Its refused CAS distrusts what that writer left, too.
+// A writer can also land late in the build, while a fresh-app build looks its identity up again at the build's end (the
+// Before the build calls in its last lease). The run's refused CAS distrusts what that writer left, too.
 test('run: a baseline blessed between a build and its own baseline write is distrusted', async () => {
   const FRESH = { ...LIVE, appId: null, appIdKnown: true };
   const dir = ws();
@@ -820,7 +833,7 @@ test('run: a baseline blessed between a build and its own baseline write is dist
     let calls = 0;
     // The other writer runs with this build's lease (see 'run: overlapping no-identity builds do not both pass'), which the build hands its builds.
     let held;
-    const build = async (s, o, d) => { held = o.buildLease; return stubBuild([])(s, o, d); };
+    const build = async (s, o, d) => { held = o.buildLease; await d.before(held); return stubBuild([])(s, o, d); };
     const resolve = async () => {
       calls += 1;
       if (calls === 2) {
@@ -1111,4 +1124,25 @@ test('run: an edit of the earlier of two same-named views beside a page edit run
       assert.deepStrictEqual(record[0].phases, decision === 'full' ? undefined : ['pages'], `${label}: a full build has no phase range`);
     } finally { rm(dir); }
   }
+});
+
+test('the flow made over a host that leaves out a port it uses is refused PORT_MISSING before the lease, the spec or the snapshot is read', async () => {
+  const { createChangedOnlyFlow } = require('../../engine/build/changed-only/flow.js');
+  const called = [];
+  const port = (name) => (...args) => { called.push(name); return args[0]; };
+  const members = (names) => Object.fromEntries(names.map((n) => [n, port(n)]));
+  const host = {
+    snapshotStore: members(['readSnapshot', 'readDistrust', 'teardownsInFlight', 'teardownStaleMs', 'claimBaselineSnapshot', 'invalidateSnapshot',
+      'dropBaselineClaim', 'casWriteSnapshot', 'clearDistrust', 'snapshotAbsent', 'markDistrusted']),
+    lease: members(['withAppBuildLease', 'applyWorkspaceOf']),
+    generations: members(['newGeneration', 'makeEnvelope', 'bumpGeneration']),
+    annotateContentHashes: port('annotateContentHashes'),
+    assertConfigurationCreatesClear: port('assertConfigurationCreatesClear'),
+    clock: port('clock'),
+  };
+  let read = false;
+  const input = new Proxy({ spec: baseSpec(), opts: {}, deps: {} }, { get(target, key) { read = true; return target[key]; } });
+  await assert.rejects(createChangedOnlyFlow(host).runChangedOnlyApply(input), (e) => e.code === 'PORT_MISSING' && e.ports.join() === 'sleep');
+  assert.equal(read, false);
+  assert.deepEqual(called, []);
 });

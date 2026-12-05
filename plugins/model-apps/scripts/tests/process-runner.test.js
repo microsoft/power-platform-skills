@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const runner = require('../lib/process-runner.js');
+const runner = require('../host/process-runner.js');
 const { clockStartedWith } = require('./helpers/started-clock.js');
 
 const scratchDirs = [];
@@ -832,7 +832,7 @@ test('a process whose call settled while something it started still holds the pi
   // The program that makes the call, and then does nothing: it ends when nothing it holds is left open — which is the point.
   const driver = path.join(dir, 'driver.js');
   fs.writeFileSync(driver, [
-    `const runner = require(${JSON.stringify(require.resolve('../lib/process-runner.js'))});`,
+    `const runner = require(${JSON.stringify(require.resolve('../host/process-runner.js'))});`,
     `const gated = require(${JSON.stringify(require.resolve('./helpers/started-clock.js'))}).clockStartedWith(${JSON.stringify(reported)});`,
     'let timers = 0;',
     'const clock = { setTimeout: (fn, ms) => gated.setTimeout(fn, (timers += 1) === 1 ? ms : 300), clearTimeout: gated.clearTimeout };',
@@ -850,5 +850,159 @@ test('a process whose call settled while something it started still holds the pi
     assert.deepStrictEqual([run.status, run.signal], [0, null], 'the process ended by itself, not by the 30 s the test allows');
   } finally {
     try { process.kill(grandchild, 'SIGKILL'); } catch { /* already gone */ }
+  }
+});
+
+// A call that must end with its caller — a cancelled read, the process ending — is ended through `deps.signal`: the same tree kill and the same bounded wait
+// for the pipes as a timeout, never Node's own abort, which reaches only the launcher.
+test('spawnResultTree ends a call whose signal aborts: its tree is asked to end once, the pipes are waited for no longer than the grace, the error is ABORT_ERR, and the signal is let go', async () => {
+  const { getEventListeners } = require('node:events');
+  const timers = [];
+  const clock = {
+    setTimeout: (fn, ms) => { const timer = { fn, ms, cleared: false, unref() {} }; timers.push(timer); return timer; },
+    clearTimeout: (timer) => { timer.cleared = true; },
+  };
+  const asked = [];
+  const controller = new AbortController();
+  const run = runner.spawnResultTree(NODE_NAME, ['-e', 'setTimeout(() => {}, 120000)'], {}, { env: nodeEnv(), clock, killTree: (child) => asked.push(child), signal: controller.signal });
+  try {
+    assert.strictEqual(getEventListeners(controller.signal, 'abort').length, 1, 'the call listens while it runs');
+    controller.abort();
+    assert.strictEqual(asked.length, 1, 'the abort asks for the whole tree to end');
+    assert.deepStrictEqual(timers.map((t) => t.ms), [5000], 'and waits for its pipes for the grace period, no longer');
+    timers[0].fn();
+    const result = await run;
+    assert.deepStrictEqual([result.status, result.error.code, result.error.name, result.error.containment], [null, 'ABORT_ERR', 'AbortError', 'unconfirmed']);
+    assert.strictEqual(getEventListeners(controller.signal, 'abort').length, 0, 'a settled call no longer listens');
+  } finally {
+    for (const child of asked) { try { process.kill(child.pid, 'SIGKILL'); } catch { /* already gone */ } }
+  }
+  const aborted = new AbortController();
+  aborted.abort();
+  // A program that does not exist: a call that tried to start it would answer ENOENT.
+  const never = await runner.spawnResultTree('no-such-program-anywhere', [], {}, { env: nodeEnv(), signal: aborted.signal });
+  assert.deepStrictEqual([never.status, never.error.code], [null, 'ABORT_ERR'], 'a call whose signal has already aborted starts nothing');
+});
+
+test('execFileAsync with `tree` answers in execFile\'s shape — the output, an exit status as error.code, a timeout as ETIMEDOUT — and ends its whole call on a timeout and on endCall', async () => {
+  const env = nodeEnv();
+  const call = (args, options) => new Promise((resolve) => {
+    const handle = runner.execFileAsync(NODE_NAME, args, options, (error, stdout, stderr) => resolve({ error, stdout, stderr, handle }), { env, tree: true });
+    if (options.end) setTimeout(() => runner.endCall(handle), options.end);
+  });
+  const ok = await call(['-e', "process.stdout.write('TOKEN\\n')"], { encoding: 'utf8', timeout: 30000, windowsHide: true });
+  assert.deepStrictEqual([ok.error, ok.stdout], [null, 'TOKEN\n']);
+  const failed = await call(['-e', "process.stderr.write('nope'); process.exitCode = 3"], { encoding: 'utf8', timeout: 30000 });
+  assert.deepStrictEqual([failed.error.code, failed.error.signal, failed.error.killed, failed.stderr], [3, null, false, 'nope']);
+  assert.match(failed.error.message, /^Command failed: /);
+  // Where tree mode differs from execFile (its comment says so): an answer past maxBuffer is ENOBUFS with what was written so far, not
+  // ERR_CHILD_PROCESS_STDIO_MAXBUFFER — but it is an error, never a success.
+  const over = await call(['-e', "process.stdout.write('x'.repeat(4096))"], { encoding: 'utf8', timeout: 30000, maxBuffer: 1024 });
+  assert.deepStrictEqual([over.error && over.error.code, over.stdout.length >= 1024], ['ENOBUFS', true]);
+  const missing = await new Promise((resolve) => runner.execFileAsync('no-such-program-anywhere', [], { encoding: 'utf8', timeout: 30000 }, (error) => resolve(error), { env, tree: true }));
+  assert.strictEqual(missing && missing.code, 'ENOENT', 'a program that is not on PATH reads as missing (host/cli-failure.js)');
+  const idle = "process.stdout.write(String(process.pid)); setTimeout(() => {}, 120000)";
+  const timedOut = await call(['-e', idle], { encoding: 'utf8', timeout: 1000 });
+  const ended = await call(['-e', idle], { encoding: 'utf8', timeout: 60000, end: 1000 });
+  try {
+    assert.strictEqual(timedOut.error.code, 'ETIMEDOUT', 'a timeout reads as one (host/cli-failure.js cliFailureKind)');
+    assert.strictEqual(ended.error.code, 'ABORT_ERR', 'endCall ended the call, long before its timeout');
+    for (const { stdout } of [timedOut, ended]) assert.strictEqual(await goneWithin(Number(stdout), 10000), true, 'the process is gone');
+  } finally {
+    for (const { stdout } of [timedOut, ended]) { try { process.kill(Number(stdout), 'SIGKILL'); } catch { /* already gone */ } }
+  }
+  // Anything else — a ChildProcess, a test's stand-in — is ended through killProcessTree, as before: one that never started is only asked to die.
+  const plain = fakeChild(undefined);
+  runner.endCall(plain);
+  assert.deepStrictEqual(plain.killed, ['SIGKILL']);
+});
+
+// The route recorder (tests/helpers/route-oracle-recorder.js) sees a tree kill only by wrapping the exported killProcessTree, so a tree call's
+// timeout and its endCall must reach the kill through the export, not a local reference the wrapper cannot replace.
+test('a tree call ends its process through the exported killProcessTree, on a timeout and on endCall, so a wrapper of the export sees it', async () => {
+  const env = nodeEnv();
+  const real = runner.killProcessTree;
+  const seen = [];
+  runner.killProcessTree = function spy(child, ...rest) { seen.push(child && child.pid); return real.call(this, child, ...rest); };
+  const idle = "process.stdout.write(String(process.pid)); setTimeout(() => {}, 120000)";
+  const call = (options) => new Promise((resolve) => {
+    const handle = runner.execFileAsync(NODE_NAME, ['-e', idle], { encoding: 'utf8', ...options }, (error, stdout) => resolve({ error, stdout }), { env, tree: true });
+    if (options.end) setTimeout(() => runner.endCall(handle), options.end);
+  });
+  let timedOut;
+  let ended;
+  try {
+    timedOut = await call({ timeout: 1000 });
+    ended = await call({ timeout: 60000, end: 1000 });
+  } finally {
+    runner.killProcessTree = real;
+    for (const r of [timedOut, ended]) { if (r) { try { process.kill(Number(r.stdout), 'SIGKILL'); } catch { /* already gone */ } } }
+  }
+  assert.deepStrictEqual([timedOut.error.code, ended.error.code], ['ETIMEDOUT', 'ABORT_ERR']);
+  assert.deepStrictEqual(seen, [Number(timedOut.stdout), Number(ended.stdout)], 'one kill per call, each of that call\'s own process');
+  const plain = fakeChild(undefined);
+  runner.killProcessTree = function spy(child, ...rest) { seen.push('plain'); return real.call(this, child, ...rest); };
+  try { runner.endCall(plain); } finally { runner.killProcessTree = real; }
+  assert.strictEqual(seen.at(-1), 'plain', 'endCall\'s fallback goes through the export too');
+});
+
+test('the route recorder records a tree call\'s kill, asynchronous or synchronous, and none for a call that answers', () => {
+  // In a child of its own: the recorder's wrappers replace the runner's exports and child_process for good.
+  const script = `
+const path = require('node:path');
+const recorder = require(${JSON.stringify(path.join(__dirname, 'helpers', 'route-oracle-recorder.js'))});
+const lines = [];
+recorder.installSpawns((e) => { if (e.ev === 'spawn' || e.ev === 'kill-tree') lines.push(e.ev === 'spawn' ? e.via : e.ev); }, (rel) => path.join(recorder.PLUGIN_DIR, rel), (f) => f, () => false);
+const runner = require(path.join(recorder.PLUGIN_DIR, 'scripts', 'host', 'process-runner.js'));
+const [name, env] = [${JSON.stringify(NODE_NAME)}, { ...process.env, Path: path.dirname(process.execPath), PATH: path.dirname(process.execPath) }];
+const idle = ['-e', 'setTimeout(() => {}, 120000)'];
+runner.execFileAsync(name, idle, { encoding: 'utf8', timeout: 1000 }, () => {
+  try { runner.runSync(name, idle, { encoding: 'utf8', timeout: 1000 }, { env, tree: true }); } catch { /* the timeout */ }
+  runner.runSync(name, ['-e', '1'], { encoding: 'utf8', timeout: 30000 }, { env, tree: true });
+  process.stdout.write(JSON.stringify(lines));
+}, { env, tree: true });
+`;
+  const r = require('node:child_process').spawnSync(process.execPath, ['-e', script], { encoding: 'utf8', timeout: 90000, windowsHide: true });
+  assert.strictEqual(r.status, 0, r.stderr);
+  assert.deepStrictEqual(JSON.parse(r.stdout), ['execFileAsync', 'kill-tree', 'runSync', 'kill-tree', 'runSync']);
+});
+
+
+// The synchronous twin, for a read that blocks the loop (host/dataverse-auth.js readAzToken): once it returns there is no later moment to end what
+// it left, so the tree must already be gone. The call is a node program that starts a child of its own holding the output pipe, as a launcher does.
+test('runSync with `tree` answers in execFileSync\'s shape and, on a timeout, has ended the whole call — descendants included — before it returns', async () => {
+  const env = nodeEnv();
+  const call = (args, options = {}) => { try { return { out: runner.runSync(NODE_NAME, args, { encoding: 'utf8', timeout: 30000, ...options }, { env, tree: true }) }; } catch (error) { return { error }; } };
+  assert.deepStrictEqual(call(['-e', "process.stdout.write('TOKEN\\n')"]), { out: 'TOKEN\n' });
+  const failed = call(['-e', "process.stderr.write('nope'); process.exitCode = 3"]);
+  assert.deepStrictEqual([failed.error.status, failed.error.stderr], [3, 'nope']);
+  assert.match(failed.error.message, /^Command failed: /);
+  let notFound;
+  try { runner.runSync('no-such-program-anywhere', [], { encoding: 'utf8', timeout: 30000 }, { env, tree: true }); } catch (error) { notFound = error; }
+  assert.strictEqual(notFound.code, 'ENOENT', 'a program that is not on PATH reads as missing (host/cli-failure.js)');
+  const over = call(['-e', "process.stdout.write('x'.repeat(4096))"], { maxBuffer: 1024 });
+  assert.strictEqual(over.error.code, 'ENOBUFS', 'an answer past maxBuffer is an error, never a success');
+  // The call is a launcher's: on Windows a batch shim, whose program cmd.exe runs as its child (as az.cmd runs Python) — a node program started by
+  // node itself would not do, because libuv puts what node starts in a job that ends with it; on POSIX the program, which starts a child of its own.
+  const dir = scratch('process-runner-tree-sync-');
+  const holderScript = path.join(dir, 'holder.js');
+  fs.writeFileSync(holderScript, "const c = require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)'], { stdio: 'inherit' }); process.stdout.write(process.pid + ' ' + c.pid); setTimeout(() => {}, 120000);\n", 'utf8');
+  fs.writeFileSync(path.join(dir, 'holder.cmd'), `@echo off\r\n"${process.execPath}" "${holderScript}" %*\r\n`, 'utf8');
+  const startedAt = Date.now();
+  let timedOut;
+  if (process.platform === 'win32') {
+    try { runner.runSync('holder', [], { encoding: 'utf8', timeout: 1500 }, { env: { ...process.env, Path: dir, PATH: dir }, tree: true }); } catch (error) { timedOut = { error }; }
+  } else {
+    timedOut = call([holderScript], { timeout: 1500 });
+  }
+  const took = Date.now() - startedAt;
+  const pids = String(timedOut.error.stdout || '').split(' ').map(Number);
+  try {
+    assert.strictEqual(timedOut.error.code, 'ETIMEDOUT', 'a timeout reads as one (host/cli-failure.js cliFailureKind)');
+    assert.strictEqual(pids.length, 2, `the call and its child reported their pids: ${timedOut.error.stdout}`);
+    for (const pid of pids) assert.strictEqual(await goneWithin(pid, 1000), true, `${pid} is gone when runSync returns, not left running`);
+    assert.ok(took < 1500 + 10000, `returned ${took} ms after the start`);
+  } finally {
+    for (const pid of pids) { try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ } }
   }
 });

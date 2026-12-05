@@ -1,6 +1,6 @@
 'use strict';
 // A SYNTACTIC TRIPWIRE on the exits of the plugin's own code. A script that writes and then ends the process at once must make its writes blocking
-// first (lib/output-redaction.js makeWritesBlocking), or a pipe on Linux and macOS takes only what fits at once. This scan of the source fails when
+// first (host/output-redaction.js makeWritesBlocking), or a pipe on Linux and macOS takes only what fits at once. This scan of the source fails when
 //   - an exit — `process.exit(…)`, the injectable `io.exit(…)` / `proc.exit(…)`, an `exit(<status>)`, or a call of a name bound to process.exit
 //     (`const exit = … process.exit`, `const { exit } = process`) — has no makeWritesBlocking call before it in a block that also holds it, and is
 //     not listed in ALLOWED with the bound that makes it safe without one: it writes nothing, or only a constant text, or a value from a closed set;
@@ -10,9 +10,10 @@
 // matters. What a process does is shown by printers-whole-before-exit.test.js and result-whole-before-exit.test.js: the order in which a printer
 // makes its streams blocking and writes to them, recorded by the process itself, and the text a reader receives.
 //
-// Read: every .js/.cjs/.mjs file under scripts/ and hooks/ — the scripts the skills run and their libraries, the hooks the host runs, and the
+// Read: every .js/.cjs/.mjs file under scripts/, engine/ and hooks/ — the scripts the skills run and their libraries (engine/ too: a module the
+// fold moves there keeps its row here, so its exit is still counted), the hooks the host runs, and the
 // maintainers' tools in scripts/_vendor-build/ — but not tests/, the generated vendor/ bundle or node_modules/. Comments and the contents of strings,
-// templates and regular expressions are blanked first by the plugin's own lexer (lib/source-literals.js), so an exit named in a comment is not one.
+// templates and regular expressions are blanked first by the plugin's own lexer (engine/features/pages/source-literals.js), so an exit named in a comment is not one.
 // A call protects only as a statement of its own (`makeWritesBlocking(…);` or `x.makeWritesBlocking(…);`) — not as the body of an unbraced `if`,
 // `else` or loop, an arrow function or an operand — and the innermost `{ … }` around it must also hold the exit; when it is the first statement of a
 // `try` block, the block that holds that `try` (the write it protects is in the try, so that a stream that cannot be read fails with the write).
@@ -26,10 +27,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { blankLiterals } = require('../lib/source-literals.js');
+const { blankLiterals } = require('../../engine/features/pages/source-literals.js');
 
 const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
-const ROOTS = ['scripts', 'hooks', 'scripts/_vendor-build'].map((dir) => path.join(PLUGIN_ROOT, ...dir.split('/')));
+const ROOTS = ['scripts', 'hooks', 'scripts/_vendor-build', 'engine'].map((dir) => path.join(PLUGIN_ROOT, ...dir.split('/')));
 const SKIPPED = new Set(['tests', 'vendor', 'node_modules', '_vendor-build']);
 const EXIT = /\b(?:process|io|proc)\.exit\s*\(|(?<![.\w$])exit\(\s*\d/g;
 const GUARD = /\bmakeWritesBlocking\s*\(/g;
@@ -144,7 +145,7 @@ function productionFiles() {
 
 const label = (file) => path.relative(PLUGIN_ROOT, file).split(path.sep).join('/');
 
-// Each exit left unprotected, per file: how many, and the bound that makes it safe. The USAGE constants are at most 425 bytes (teardown-model-app.js's,
+// Each exit left unprotected, per file: how many, and the bound that makes it safe. The USAGE constants are at most 425 bytes (teardown's, in host/teardown-arguments.js,
 // the longest of either plugin, measured) and are the first thing the process writes, so an empty pipe takes them at once: a pipe takes at least 4 KiB
 // at once on either system, one page when Linux has shrunk it for a user over their pipe quota, and normally 64 KiB (Linux) or 16 KiB (macOS).
 const NOTHING = 'writes nothing before it ends';
@@ -156,7 +157,7 @@ const ALLOWED = {
   'hooks/validate-icon-imports.js': [10, `every fail-open path ${NOTHING}; the two that block are protected`],
   'hooks/validate-write-safety.js': [4, `the kill switch and the not-a-write-tool path write nothing; the two debug lines (DEBUG=1 only) are constants`],
   'scripts/_vendor-build/build-typescript.js': [1, 'a maintainer tool\'s two constant usage lines'],
-  'scripts/_vendor-build/build.js': [4, 'a maintainer tool\'s constant lines; one names a count of changes and a commit hash (about 300 bytes)'],
+  'scripts/_vendor-build/build.js': [3, 'a maintainer tool\'s constant lines; one names a count of changes and a commit hash (about 300 bytes)'],
   'scripts/add-page-to-solution.js': [1, USAGE],
   'scripts/ai-preflight.js': [1, USAGE],
   'scripts/build-model-app.js': [2, `${USAGE}, or one constant line`],
@@ -167,8 +168,10 @@ const ALLOWED = {
   'scripts/download-model-app.js': [1, USAGE],
   'scripts/generate-page-manifest.js': [1, '--help prints a constant help text (329 bytes)'],
   'scripts/launch-playwright-mcp.js': [2, 'the server\'s own end: a signal\'s name, or nothing (the server wrote its output itself)'],
-  'scripts/lib/exit-cleanup.js': [2, `ends the process on a signal and ${NOTHING}`],
-  'scripts/lib/feature-flags.js': [2, 'the CLI\'s constant usage line, and "enabled" or "disabled"'],
+  'scripts/host/node/exit-cleanup.js': [2, `ends the process on a signal and ${NOTHING}`],
+  'scripts/host/feature-flags.js': [2, 'the CLI\'s constant usage line, and "enabled" or "disabled"'],
+  'scripts/host/process-runner.js': [1, 'the synchronous tree call\'s helper writes its one JSON answer and exits only in that write\'s callback, once the answer is taken whole'],
+  'scripts/host/teardown-arguments.js': [1, USAGE],
   'scripts/lib/telemetry/lib/emit-dispatcher.js': [1, `the detached dispatcher ${NOTHING}`],
   'scripts/lib/telemetry/lib/telemetry-config.js': [4, 'the shared telemetry library (shared/telemetry, copied into five plugins), which the telemetry skill runs without --plugin: constant sentences and the plugin\'s own name (about 1.2 KB measured), and the config folder\'s path once or twice; under the 4 KiB any pipe takes at once unless that path is over 1,400 characters'],
   'scripts/list-connections.js': [1, USAGE],
@@ -182,7 +185,6 @@ const ALLOWED = {
   'scripts/resolve-interaction-mode.js': [1, 'main prints {"ok":true,"interactive",…,"reason"} with a reason from a closed set of three (under 120 bytes)'],
   'scripts/run-tests.js': [1, 'main makes both streams blocking before its reports; its usage line is a constant'],
   'scripts/smoke-eval.js': [2, 'a constant usage line; main makes both streams blocking when it starts, before everything it forwards'],
-  'scripts/teardown-model-app.js': [1, USAGE],
   'scripts/verify-model-app.js': [1, USAGE],
   'scripts/write-app-spec-doc.js': [1, USAGE],
   'scripts/write-page-plan.js': [1, USAGE],
@@ -209,7 +211,7 @@ test('the inventory reader: what protects an exit, what does not, and a call tha
     'const { exit: quit } = process; quit(9);',
     'function fatal(text) { try { makeWritesBlocking(process.stderr); process.stderr.write(text); } catch {} process.exit(1); }',
     'function notFirst(text) { try { prepare(); makeWritesBlocking(process.stderr); process.stderr.write(text); } catch {} process.exit(1); }',
-    'function member(text) { require("./lib/output-redaction.js").makeWritesBlocking(process.stdout, process.stderr); console.log(text); process.exit(0); }',
+    'function member(text) { require("./host/output-redaction.js").makeWritesBlocking(process.stdout, process.stderr); console.log(text); process.exit(0); }',
     'function wrongStream(text) { makeWritesBlocking(process.stderr); process.stdout.write(text); process.exit(0); }',
     'function lateGuard(text) { process.stdout.write(text); makeWritesBlocking(process.stdout); process.exit(0); }',
     'function viaConsole(text) { makeWritesBlocking(process.stdout); console.error(text); process.exit(1); }',

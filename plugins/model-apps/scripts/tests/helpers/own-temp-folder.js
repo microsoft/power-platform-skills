@@ -1,11 +1,11 @@
 'use strict';
 // A temp folder of the test file's own. Requiring this module points TEMP, TMP and TMPDIR at a new, empty folder inside the temp folder the
 // process was given (the suite's own, from scripts/run-tests.js) for the rest of the process, so that os.tmpdir() — and with it the folder
-// lib/temp-workspace.js keeps the plugin's throwaway workspaces in, `<temp>/power-platform-skills-model-apps` — belongs to this test file alone.
+// host/temp-workspace.js keeps the plugin's throwaway workspaces in, `<temp>/power-platform-skills-model-apps` — belongs to this test file alone.
 //
 // WHY. node --test runs every test file in a process of its own, many at once, and run-tests.js gives them all ONE temp folder, so every process
 // that makes a throwaway workspace makes it in the same plugin folder, and every such process removes that folder when it ends with nothing left
-// in it (lib/temp-workspace.js, THE END OF A RUN). Windows keeps a folder that is being removed until the last handle on it closes, and refuses a
+// in it (host/temp-workspace.js, THE END OF A RUN). Windows keeps a folder that is being removed until the last handle on it closes, and refuses a
 // new entry in it meanwhile; makeTempWorkspace waits for that (WAITS_MS, about 0.8 s in all) and then makes the workspace in the plain temp folder
 // instead, as designed (a busy plugin folder is never a reason for a run to fail), and does not ask that folder again for the rest of the process.
 // Under load the wait ran out, and a test that checks WHERE a workspace is made — in the plugin's folder, recorded, under the run's pid — failed
@@ -14,12 +14,12 @@
 // plugin folder. Every test file that checks where a workspace is made in its own process requires this module. (Measured since, the commoner way
 // a workspace went to the plain temp folder there was another: on Windows judging the plugin's folder takes about a second, and the ends of other
 // processes kept removing it under the judgement until the maker ran out of attempts. A run now holds the folder while it judges it
-// (lib/temp-workspace.js, A RUN HOLDS THE FOLDER), and this module still keeps what such a test checks free of every other process.)
+// (host/temp-workspace.js, A RUN HOLDS THE FOLDER), and this module still keeps what such a test checks free of every other process.)
 //
 // Require it at the TOP of the test file, before anything reads os.tmpdir(), so that a path the file works out when it loads is inside the folder
 // too. A child process that a test starts with this process's environment shares the folder, as it shared the suite's before.
 //
-// THE END. The folder is removed when the process ends — after lib/temp-workspace.js has removed the workspaces this process made, and then the
+// THE END. The folder is removed when the process ends — after host/temp-workspace.js has removed the workspaces this process made, and then the
 // plugin's folder: the removal is registered from the file's `after` hook, so it runs after every `exit` listener the tests' workspaces registered —
 // and only if nothing is left in it: `rmdir` takes an empty folder and nothing else. A test that leaves anything behind leaves this folder in the
 // suite's temp folder, where the runner's check names it (`own-<letters>-<hash>-<random>`, below) and fails the run.
@@ -41,7 +41,7 @@ const path = require('node:path');
 // os.tmpdir() reads TEMP, then TMP, on Windows and TMPDIR on macOS and Linux (https://nodejs.org/api/os.html#ostmpdir); run-tests.js sets all three.
 const NAMES = ['TEMP', 'TMP', 'TMPDIR'];
 // On Windows a folder whose last entry was just removed can refuse its own removal for a moment (a scanner still holds the entry): the same
-// short waits lib/temp-workspace.js gives a folder that is being removed. Elsewhere a removal is not refused for a moment, and nothing waits.
+// short waits host/temp-workspace.js gives a folder that is being removed. Elsewhere a removal is not refused for a moment, and nothing waits.
 const WAITS_MS = [25, 50, 100, 200, 400];
 const pauseSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
@@ -67,7 +67,7 @@ function removeOwnTemp() {
   }
 }
 
-// Registered when the file's tests are done, so that this `exit` listener runs after lib/temp-workspace.js's, which the first workspace a test
+// Registered when the file's tests are done, so that this `exit` listener runs after host/temp-workspace.js's, which the first workspace a test
 // made registered (a listener added later runs later: https://nodejs.org/api/events.html#emitteremiteventname-args).
 test.after(() => { process.once('exit', removeOwnTemp); });
 

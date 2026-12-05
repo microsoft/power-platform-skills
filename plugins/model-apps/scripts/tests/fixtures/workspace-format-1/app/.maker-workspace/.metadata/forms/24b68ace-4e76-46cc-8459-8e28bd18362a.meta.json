@@ -1,0 +1,119 @@
+{
+  "etag": "W/\"5335\"",
+  "languageCode": 1033,
+  "projectionVersion": 9,
+  "fetchedAt": "2026-11-30T17:28:05.631Z",
+  "snapshot": {
+    "id": "24b68ace-4e76-46cc-8459-8e28bd18362a",
+    "name": "Task Quick Create",
+    "entityLogicalName": "contoso_task",
+    "formType": "QuickCreate",
+    "status": "Active",
+    "tabs": [
+      {
+        "name": "tab_general",
+        "label": "General",
+        "expanded": true,
+        "visible": true,
+        "columns": [
+          {
+            "width": "100%",
+            "sections": [
+              {
+                "name": "section_general",
+                "label": "General",
+                "visible": true,
+                "showLabel": false,
+                "columns": 1,
+                "rows": [
+                  {
+                    "cells": [
+                      {
+                        "control": {
+                          "fieldName": "contoso_title",
+                          "isRequired": true,
+                          "id": "da3fde55-9803-4527-82a1-93d9d42fbbeb"
+                        },
+                        "id": "57b69b18-1110-4ee5-8ebd-ad29809cf5ec"
+                      }
+                    ],
+                    "id": "dc8ac620-b5dc-4488-a592-132f91e6b7fa"
+                  },
+                  {
+                    "cells": [
+                      {
+                        "control": {
+                          "fieldName": "contoso_hours",
+                          "id": "9fbb2937-e61b-43f9-92ad-85fa8436d7ce"
+                        },
+                        "id": "82f347cc-1ab2-4f58-bd11-6b14f5a69aea"
+                      }
+                    ],
+                    "id": "6a832622-4515-4095-ac4c-d4f5e0ffe1e0"
+                  },
+                  {
+                    "cells": [
+                      {
+                        "control": {
+                          "fieldName": "contoso_done",
+                          "id": "583b5572-c83c-4e12-b036-37e3a01193f5"
+                        },
+                        "id": "412f7140-0e80-471f-9eac-e1563c0d3481"
+                      }
+                    ],
+                    "id": "961374f1-4168-4faf-aa2c-34e71c096b94"
+                  },
+                  {
+                    "cells": [
+                      {
+                        "control": {
+                          "fieldName": "contoso_projectid",
+                          "id": "ac75ed31-8f65-4f75-8ab3-de6526ebf3cc"
+                        },
+                        "id": "c56b3131-ecff-4914-aed9-4273a1fb7475"
+                      }
+                    ],
+                    "id": "a4e967b1-7486-4053-a09d-757512876f9c"
+                  }
+                ],
+                "id": "960a26b0-8440-4e65-b493-bc9f6840e600"
+              }
+            ],
+            "id": "2da8b46c-3a9d-4c02-9127-c9b81f901fad"
+          }
+        ],
+        "id": "be15d54f-88a5-4cf6-bac5-c5fd2caba1d2"
+      }
+    ],
+    "bag": {
+      "a": [],
+      "c": [
+        {
+          "i": 1,
+          "node": {
+            "n": "DisplayConditions",
+            "a": [
+              [
+                "FallbackForm",
+                "true"
+              ]
+            ],
+            "c": [
+              {
+                "n": "Everyone",
+                "a": [],
+                "c": []
+              }
+            ]
+          }
+        }
+      ],
+      "w": {
+        "n": "tabs",
+        "a": [],
+        "c": []
+      }
+    }
+  },
+  "everActivated": true
+}

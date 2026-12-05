@@ -1,7 +1,7 @@
 'use strict';
 // `ai.summaries.default: "off"` silently discarded an explicit per-table `enabled: true`.
 //
-// `selectSummaryTables` (lib/ai-candidates.js) already implements the documented semantics — its own
+// `selectSummaryTables` (engine/contract/ai-candidates.js) already implements the documented semantics — its own
 // comment reads "When default is 'off', only explicit opt-ins (handled above) are included", and the
 // `override.enabled === true` branch runs BEFORE the `defaultOff` bail. But both call sites in
 // sdk-build.js short-circuited ahead of it:
@@ -17,8 +17,8 @@
 const test = require('node:test');
 const assert = require('node:assert');
 
-const { selectSummaryTables } = require('../lib/ai-candidates.js');
-const { planFor } = require('../lib/sdk-build.js');
+const { selectSummaryTables } = require('../../engine/contract/ai-candidates.js');
+const { planFor } = require('../host/sdk-build.js');
 
 const specWith = (summaries) => ({
   solution: { uniqueName: 'ZZAi', publisherPrefix: 'zza' },

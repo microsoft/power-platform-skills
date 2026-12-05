@@ -11,8 +11,8 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { pageFolderFiles } = require('../lib/genpage-sdk.js');
-const { pageHash } = require('../lib/genpage-base.js');
+const { pageFolderFiles } = require('../host/genpage-sdk.js');
+const { pageHash } = require('../host/genpage-base.js');
 
 const PLUGIN = path.join(__dirname, '..', '..');
 const SCRIPTS_DIR = path.join(PLUGIN, 'scripts');
@@ -178,7 +178,7 @@ test('of the `pac org` family only `pac org who` stays: `pac org list`, `select`
 //
 // What AGENTS.md may name besides what stays:
 //   replaced    the commands the scripts replaced, named in the sentence that says what replaced them or what the old command did
-//   fallbacks   run by a script only where the SDK refuses (lib/sdk-first.js), or by its pac-only path: described, never given to the agent
+//   fallbacks   run by a script only where the SDK refuses (host/sdk-first.js), or by its pac-only path: described, never given to the agent
 const AGENTS_MD = path.join(PLUGIN, 'AGENTS.md');
 const AGENTS_MAY_NAME = new Set([
   // replaced
@@ -521,9 +521,12 @@ test('every command a document gives for a script that replaced a pac command us
   assert.deepEqual(Object.keys(CONTRACT).filter((name) => !seen.has(name)), [], 'every script that replaced a pac command is named in a document');
 });
 
+// A script whose flag checks are an engine rule declares its flags there: its source is the entry and that rule together.
+const DECLARED_WITH = { 'genpage-upload.js': [path.join(PLUGIN, 'engine', 'features', 'pages', 'page-upload-checks.js')] };
+
 test('the table of flags is the scripts\' own: every flag in it is one the script\'s source declares', () => {
   for (const [name, contract] of Object.entries(CONTRACT)) {
-    const source = fs.readFileSync(path.join(SCRIPTS_DIR, name), 'utf8');
+    const source = [path.join(SCRIPTS_DIR, name), ...(DECLARED_WITH[name] || [])].map((file) => fs.readFileSync(file, 'utf8')).join('\n');
     const flags = contract.flags || [...new Set(Object.values(contract.commands).flat())];
     for (const flag of flags) {
       assert.ok(source.includes(`--${flag}`) || source.includes(`'${flag}'`), `${name} no longer declares --${flag}`);
@@ -714,7 +717,7 @@ test('the genpage skill generates the types with genpage.js, and a failure of it
 });
 
 // What the edit flow says the download writes is what genpage.js writes — the folder's files come from pageFolderFiles (genpage.test.js reads the bytes it puts on disk) — and what it says the
-// base marker does with those bytes is what lib/genpage-base.js does.
+// base marker does with those bytes is what host/genpage-base.js does.
 test('the edit flow lists, downloads and types with genpage.js, and what it says the download writes and the marker reads is what the script and the marker do', () => {
   const edit = squash(doc('skills', 'genpage', 'edit-flow.md'));
   assert.match(edit, /`node "\$\{PLUGIN_ROOT\}\/scripts\/genpage\.js" list --env '<envUrl>' --app-id '<id>'`/);

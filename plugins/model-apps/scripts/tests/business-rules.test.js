@@ -15,10 +15,11 @@ const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const { validateAppSpec } = require('../lib/app-spec.js');
-const { businessRuleDef } = require('../lib/sdk-build.js');
+const { validateAppSpec } = require('../host/app-spec.js');
+const { businessRuleDef } = require('../host/sdk-build.js');
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
+const BUNDLE_TEXT = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs');
 const dirs = [];
 test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });
 
@@ -345,7 +346,7 @@ test('REAL BUNDLE: dataType maps to a WorkflowAttributeType on CONDITIONS and is
   const UNTYPED_TOKEN = '0';
   // What the SetFieldValue action path emits for every token: WorkflowAttributeType.String.
   const ACTION_STRING_TOKEN = '14';
-  const { BUSINESS_RULE_DATA_TYPES } = require('../lib/app-spec.js');
+  const { BUSINESS_RULE_DATA_TYPES } = require('../host/app-spec.js');
   // The enum the SDK serializes into, restated here INDEPENDENTLY of the engine's own table so this
   // is an oracle rather than a restatement of `workflowAttributeType`.
   const EXPECTED_ENUM = {
@@ -454,7 +455,7 @@ test('a DateTime dataType is rejected at the spec gate, not mid-build', () => {
 
 // --- verify reconciles business rules (previously: no checks at all) ----------------------------
 
-const { verifySpec } = require('../lib/verify-spec.js');
+const { verifySpec } = require('../host/verify-spec.js');
 
 function ruleSpec(status) {
   const s = specWith([{
@@ -528,7 +529,7 @@ test('verify fails CLOSED when the workflow read itself errors', async () => {
 // does not prove another definition was created by this run, so rebuild must not delete it.
 // An apply that names no app folder and no workspace gets an app folder of its own: it holds its build lease in its workspace (helpers/own-app-folder.js).
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const { runSdkBuild: runBuildInPlace } = require('../lib/sdk-build.js');
+const { runSdkBuild: runBuildInPlace } = require('../host/sdk-build.js');
 const runBuild = inOwnFolder(runBuildInPlace);
 
 function ruleOnlySpec() {
@@ -615,7 +616,7 @@ test('REAL BUNDLE: the validator accepts EVERY shape this spec surface can autho
   // App Spec already allows. So the assertion is over the spec surface's OWN declared sets rather
   // than a hand-picked sample — a future operator or action type added to app-spec.js is covered the
   // day it is added, without anyone remembering to extend this test.
-  const { BUSINESS_RULE_OPERATORS, BUSINESS_RULE_VALUELESS_OPERATORS, BUSINESS_RULE_ACTION_TYPES, BUSINESS_RULE_SCOPES, BUSINESS_RULE_DATA_TYPES } = require('../lib/app-spec.js');
+  const { BUSINESS_RULE_OPERATORS, BUSINESS_RULE_VALUELESS_OPERATORS, BUSINESS_RULE_ACTION_TYPES, BUSINESS_RULE_SCOPES, BUSINESS_RULE_DATA_TYPES } = require('../host/app-spec.js');
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'brval-'));
   dirs.push(dir);
@@ -734,7 +735,7 @@ test('a single existing rule is left completely alone', async () => {
 // Every business-rule query must therefore filter `type eq 1`. Without it the build tried to delete
 // the activated copy (405), warned about a "duplicate" that did not exist, and verify would have
 // failed EVERY active rule. The vendored SDK's own orphan probe filters the same way.
-const { businessRuleFilter } = require('../lib/sdk-build.js');
+const { businessRuleFilter } = require('../host/sdk-build.js');
 
 test('businessRuleFilter selects the definition only', () => {
   const f = businessRuleFilter("O'Brien rule", 'CFO_WorkOrder');
@@ -751,14 +752,19 @@ test('every business-rule query constrains workflow type intentionally', () => {
   const fs = require('node:fs');
   const path = require('node:path');
   for (const file of ['sdk-build.js', 'verify-spec.js']) {
-    const src = fs.readFileSync(path.resolve(__dirname, '..', 'lib', file), 'utf8');
+    // sdk-build.js is the writer's facade; its code is in the parts it was cut into (lib/build-writer/), so it is read whole. The
+    // verify's queries are in its pass under engine/verify/ (host/verify-spec.js only binds it), read whole too.
+    const src = file === 'sdk-build.js' ? require('./helpers/fresh-writer.js').writerSource().text : require('./helpers/verify-pass-source.js').verifyPassSource().text;
     const raw = src.match(/category eq 2(?! and type eq 1)/g) || [];
     // The only permitted mention of `category eq 2` without `type eq 1` is inside businessRuleFilter
     // itself, which immediately follows it with the type clause — hence the negative lookahead above
     // matching nothing.
     assert.deepStrictEqual(raw, [], `${file} has a business-rule query that does not constrain type: ${raw.join(' | ')}`);
+    // ...and the source read is the one that queries rules: a scan of a file with no rule query would pass whatever the queries did.
+    assert.match(src, /\bbusinessRuleFilter\(/, `${file} queries business rules through businessRuleFilter`);
   }
-  const teardown = fs.readFileSync(path.resolve(__dirname, '..', 'lib', 'sdk-teardown.js'), 'utf8');
+  // The teardown's handlers are its pure half (engine/teardown/apply.js), which host/sdk-teardown.js binds to the Node ports.
+  const teardown = fs.readFileSync(path.resolve(__dirname, '..', '..', 'engine', 'teardown', 'apply.js'), 'utf8');
   assert.match(teardown, /type eq 1 or type eq 2/, 'teardown must include the activated-copy row it is responsible for deleting');
 });
 
@@ -813,7 +819,7 @@ test('an object-valued businessRules is a validation error, not a TypeError', ()
   // spec-shape normalises collections so a malformed spec fails at the gate with a message naming
   // the field. `businessRules`/`conditions`/`actions` were missing from that map, so an object where
   // an array belongs reached a raw `for...of` and threw.
-  const { validateAppSpec: validate } = require('../lib/app-spec.js');
+  const { validateAppSpec: validate } = require('../host/app-spec.js');
   const spec = specWith([]);
   spec.businessRules = { name: 'not an array' };
   const res = validate(spec); // must not throw
@@ -822,7 +828,7 @@ test('an object-valued businessRules is a validation error, not a TypeError', ()
 });
 
 test('object-valued conditions/actions are reported, not thrown', () => {
-  const { validateAppSpec: validate } = require('../lib/app-spec.js');
+  const { validateAppSpec: validate } = require('../host/app-spec.js');
   for (const field of ['conditions', 'actions']) {
     const spec = specWith([{ ...RULE, [field]: { bad: true } }]);
     const res = validate(spec); // must not throw
@@ -1037,6 +1043,44 @@ test('a LEFT_DEACTIVATED that WRAPS the preview failure still halts — broad ma
     `this must not be recorded as a skip; got ${JSON.stringify(skip && skip.label)}`);
 });
 
+// The newer SDK types a write whose outcome it cannot read as final (its push facts say `resend: 'never'`): the rule may stand, even
+// when the error also names the unavailable member. That is no "this environment cannot host rules": the build stops on the final
+// error. Inert on today's bundle, whose errors carry no facts.
+// The same holds for a partial push whose first write committed and was recorded: its facts carry no `resend` mark, but the rule may
+// stand all the same.
+const MAY_STAND = [{ outcome: 'unknown', resend: 'never' }, { outcome: 'partial', primary: 'committed', local: { kind: 'recorded' } }];
+test('a typed error whose rule may stand (final, or partial and recorded) that also names the unavailable member halts: never reported as unsupported', async () => {
+  for (const facts of MAY_STAND) {
+    const { sdk } = require('./helpers/mock-sdk.js').makeSimpleMockSdk();
+    const { provision } = provisionThatCannotAuthorRules();
+    const mayStand = Object.assign(new Error("does not expose 'Microsoft.Dynamics.CRM.CreateProcessWithWfomJson'"), { code: 'BUSINESS_RULE_API_UNAVAILABLE' });
+    Object.defineProperty(mayStand, 'pushFacts', { value: Object.freeze({ type: 'businessRule', id: 'br-new', ...facts }) });
+    provision.pushArtifact = async () => { throw mayStand; };
+    const events = [];
+    const err = await runBuild(ruleOnlySpec(), {
+      sdk, provisionSdk: provision, apply: true, phases: ['business-rules'], warn: () => {}, emit: (e) => events.push(e),
+    }).then(() => null, (e) => e);
+    assert.ok(err, `${facts.outcome}: the build stops on the error`);
+    assert.strictEqual(events.find((e) => e.phase === 'business-rules' && e.status === 'skip'), undefined, `${facts.outcome}: no skip`);
+  }
+});
+
+// The confirmed switched-off answer (sdk-build.js isConfirmedBusinessRuleRefusal) is no gate either when the error's facts say the
+// rule may stand: the build halts rather than call rules unavailable here. Without the facts the same answer skips (the control).
+test('the confirmed switched-off answer on a typed error whose rule may stand halts; without facts it skips', async () => {
+  const run = async (refusal) => {
+    const { sdk } = require('./helpers/mock-sdk.js').makeSimpleMockSdk();
+    const { provision } = provisionPushing([refusal]);
+    return runBuild(ruleOnlySpec(), { sdk, provisionSdk: provision, apply: true, phases: ['business-rules'], warn: () => {} }).then((res) => res, (e) => ({ halted: e }));
+  };
+  const control = await run(memberRefusal());
+  assert.deepStrictEqual([control.ok, control.skipped && control.skipped.businessRules.length], [true, 1], 'control: the confirmed answer skips');
+  for (const facts of MAY_STAND) {
+    const out = await run(Object.defineProperty(memberRefusal(), 'pushFacts', { value: Object.freeze({ type: 'businessRule', id: 'br-new', ...facts }) }));
+    assert.ok(out.halted, `${facts.outcome}: the build halts`);
+  }
+});
+
 // --- the operator table, and why it must mirror the SDK exactly ---------------------------------
 
 test('REAL BUNDLE: every spec operator EXISTS in the SDK table, and none silently becomes Equals', () => {
@@ -1054,13 +1098,15 @@ test('REAL BUNDLE: every spec operator EXISTS in the SDK table, and none silentl
   // this test fail with "got 0" for a table that was fully intact. Match the alias as a wildcard, not
   // a literal: hardcoding a minified identifier is the same rebuild-unstable-string trap the build
   // engine documents for `err.name`, and here it costs a false failure rather than a silent pass.
-  const bundle = fs.readFileSync(BUNDLE, 'utf8');
+  // The v2 bundle inlines the enum, so an entry reads `IsGreaterThan:Pe.GreaterThan` with no `.WorkflowConditionOperator`
+  // segment; both spellings are matched, and the count and set checks below are unchanged.
+  const bundle = fs.readFileSync(BUNDLE_TEXT, 'utf8');
   const m = bundle.match(/\b[A-Za-z_$][\w$]*=\{Equals:[^}]*\}/);
   assert.ok(m, 'the operator table must be present in the vendored bundle');
-  const sdkOperators = [...m[0].matchAll(/(\w+):\s*[A-Za-z_$][\w$]*\.WorkflowConditionOperator\./g)].map((x) => x[1]);
+  const sdkOperators = [...m[0].matchAll(/(\w+):\s*[A-Za-z_$][\w$]*(?:\.WorkflowConditionOperator)?\.\w+/g)].map((x) => x[1]);
   assert.ok(sdkOperators.length >= 16, `expected the full table, got ${sdkOperators.length}: ${sdkOperators}`);
 
-  const { BUSINESS_RULE_OPERATORS } = require('../lib/app-spec.js');
+  const { BUSINESS_RULE_OPERATORS } = require('../host/app-spec.js');
   const notInSdk = BUSINESS_RULE_OPERATORS.filter((o) => !sdkOperators.includes(o));
   assert.deepStrictEqual(notInSdk, [],
     `these spec operators are NOT in the SDK table, so they would silently deploy as Equals: ${notInSdk}`);
@@ -1237,7 +1283,7 @@ test('the two skip REASONS are reported separately — they warrant opposite mes
 test('a FULL-phase verify still demands the rule', async () => {
   // The over-correction to avoid: treating every phase list as permission to stop checking. A full
   // build lists every phase, so nothing is relaxed there.
-  const { PHASES } = require('../lib/stages.js');
+  const { PHASES } = require('../../engine/support/stages.js');
   const r = await verifySpec(ruleSpec(), baseReader([]), { phases: PHASES });
   assert.strictEqual(ruleCheck(r).present, false);
   assert.ok(r.missing.some((m) => m.kind === 'business-rule'));
@@ -1304,8 +1350,8 @@ test('a failed solution add on the reuse path WARNS — it never fails an otherw
 // and nothing in it names the gate. The FIRST create of a build answering exactly this is read as "not available here"; the same answer
 // after a rule of this build was created, or any other failure, is not.
 const MEMBER_URL = 'https://contoso.crm.dynamics.com/api/data/v9.0/workflows(00000000-0000-0000-0000-000000000000)/Microsoft.Dynamics.CRM.CreateProcessWithWfomJson';
-const { HTTP_SEND_HISTORY } = require('../lib/sdk-http-client.js');
-// `history` is what the plugin's HTTP client says of the sends that led to the answer (lib/sdk-http-client.js): the one send of a first attempt by default;
+const { HTTP_SEND_HISTORY } = require('../host/sdk-http-client.js');
+// `history` is what the plugin's HTTP client says of the sends that led to the answer (host/sdk-http-client.js): the one send of a first attempt by default;
 // null is an answer from a transport that says nothing.
 function memberRefusal({ status = 400, code = '0x80040216', url = MEMBER_URL, message = 'An unexpected error occurred.', history = { sends: 1, earlierAmbiguous: false } } = {}) {
   const body = { error: { code, message } };
@@ -1385,7 +1431,7 @@ test('REAL BUNDLE: the refusal the bundle throws for HTTP 400 0x80040216 skips t
   dirs.push(dir);
   const memberPosts = [];
   // The plugin's own HTTP client over a fake transport: it is the one that tells the SDK's error what the sends before the answer were.
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
   const httpClient = createAzHttpClient('https://contoso.crm.dynamics.com', {
     getToken: () => 'TOK',
     sleep: async () => {},
@@ -1551,18 +1597,18 @@ test('only the answer the gate could accept is followed by a read: another refus
 //
 // The first member create answers 503 from a gateway that may sit in front of a create that ran; the plugin's HTTP client sends it again; the second answer
 // is the 400. That 400 says nothing of the first send, so "rules are switched off here" would hide a rule that may exist and say none was created.
-// The history of the sends comes from the plugin's own HTTP client (lib/sdk-http-client.js), and is checked WITHOUT relying on anything else sending the create once.
+// The history of the sends comes from the plugin's own HTTP client (host/sdk-http-client.js), and is checked WITHOUT relying on anything else sending the create once.
 const LATER_PHASES = ['business-rules', 'dashboards', 'app-shell'];
 async function buildThroughAdapter(answerMember, spec = threeRules(), workflowRows = () => []) {
   const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
-  const { createAzHttpClient } = require('../lib/sdk-http-client.js');
+  const { createAzHttpClient } = require('../host/sdk-http-client.js');
+  const { createGatedDashboards } = require('./helpers/gated-dashboards.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'br-hist-'));
   dirs.push(dir);
   const memberPosts = [];
-  const httpClient = createAzHttpClient('https://contoso.crm.dynamics.com', {
-    getToken: () => 'TOK',
-    sleep: async () => {},
-    request: async ({ method, url }) => {
+  // The build's requests pass the publication barrier, as every build the CLI runs does, and its dashboard is created through it.
+  const seam = createGatedDashboards({
+    fallback: async ({ method, url }) => {
       if (method === 'POST' && /\/Microsoft\.Dynamics\.CRM\.CreateProcessWithWfomJson$/.test(String(url))) {
         memberPosts.push(String(url));
         return answerMember(memberPosts.length);
@@ -1570,9 +1616,10 @@ async function buildThroughAdapter(answerMember, spec = threeRules(), workflowRo
       return { statusCode: method === 'GET' ? 200 : 204, headers: {}, body: JSON.stringify({ value: [] }) };
     },
   });
+  const httpClient = createAzHttpClient('https://contoso.crm.dynamics.com', { getToken: () => 'TOK', sleep: async () => {}, request: seam.request });
   const real = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient });
   await real.initWorkspace();
-  const { sdk } = require('./helpers/mock-sdk.js').makeSimpleMockSdk();
+  const { sdk } = require('./helpers/mock-sdk.js').makeSimpleMockSdk({ dashboardGuids: true });
   // The mock SDK serves every other phase; the rows already there and the create, update and push of a rule are the ones under test.
   const initialQuery = sdk.queryRecords;
   const provision = { ...sdk, queryRecords: async (entity, opts) => (entity === 'workflow' ? workflowRows(memberPosts.length) : initialQuery(entity, opts)) };
@@ -1580,10 +1627,11 @@ async function buildThroughAdapter(answerMember, spec = threeRules(), workflowRo
     const original = provision[method];
     provision[method] = (...args) => (args[0] === 'businessRule' ? real[method](...args) : original(...args));
   }
+  seam.install(provision);
   const warnings = [];
   const events = [];
   const outcome = await runBuild({ ...spec, dashboards: [{ name: 'Later dashboard', tiles: [] }] }, {
-    sdk, provisionSdk: provision, apply: true, phases: LATER_PHASES, warn: (m) => warnings.push(m), emit: (e) => events.push(e),
+    sdk, provisionSdk: provision, apply: true, phases: LATER_PHASES, ...seam.runOpts, warn: (m) => warnings.push(m), emit: (e) => events.push(e),
   }).then((res) => ({ res }), (err) => ({ err }));
   const phasesRun = [...new Set(events.filter((e) => e.status === 'ok').map((e) => e.phase))];
   return { ...outcome, memberPosts, warnings, events, phasesRun };
@@ -1609,19 +1657,23 @@ test('REAL BUNDLE + plugin HTTP client: the switched-off answer to a create the 
   assert.deepStrictEqual(r.phasesRun.filter((p) => p !== 'business-rules'), [], 'no later phase runs');
 });
 
-test('REAL BUNDLE + plugin HTTP client: a 503 sent again and then refused is NOT the gate — the build halts and nothing is called a limit', async () => {
+// The SDK that answers typed push outcomes reads a 503 to its write as an outcome it cannot know and never sends that write again
+// (engine/transport/answer-evidence.js writesOnce), so the refusal a second send would have met is never asked for. The 503 alone
+// must still not read as the gate's refusal: the first send may have run.
+test('REAL BUNDLE + plugin HTTP client: a 503 is NOT the gate — it is sent once, the build halts and nothing is called a limit', async () => {
   const r = await buildThroughAdapter((n) => (n === 1 ? GATEWAY_ANSWER : REFUSED_ANSWER));
   assert.ok(r.err, 'the build halts, as it did before the gate existed');
   assert.match(r.err.message, /business-rules failed/);
-  assert.strictEqual(r.memberPosts.length, 2, 'the client sent it twice: the first send may have run');
+  assert.strictEqual(r.memberPosts.length, 1, 'a write whose outcome is unknown is not sent again');
   assert.strictEqual(r.warnings.some((w) => /NOT created|platform limit/.test(w)), false, 'no claim that nothing was created');
   assert.strictEqual(r.events.some((e) => e.phase === 'business-rules' && e.status === 'skip'), false);
   assert.deepStrictEqual(r.phasesRun.filter((p) => p !== 'business-rules'), [], 'no later phase runs');
 });
 
-test('REAL BUNDLE + plugin HTTP client: a send that got no answer, sent again and then refused, is NOT the gate either', async () => {
+test('REAL BUNDLE + plugin HTTP client: a send that got no answer is NOT the gate either, and is not sent again', async () => {
   const r = await buildThroughAdapter((n) => (n === 1 ? { error: 'socket hang up', code: 'ECONNRESET' } : REFUSED_ANSWER));
   assert.ok(r.err);
+  assert.strictEqual(r.memberPosts.length, 1);
   assert.strictEqual(r.warnings.some((w) => /NOT created/.test(w)), false);
 });
 

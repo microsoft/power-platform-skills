@@ -6,12 +6,12 @@ const vm = require('node:vm');
 const v8 = require('node:v8');
 const path = require('node:path');
 const { performance } = require('node:perf_hooks');
-const { blankNonCodePreservingTemplateExpressions, hasDefaultExport } = require(path.join(__dirname, '..', 'lib', 'source-literals.js'));
-const { pageStructureProblems } = require(path.join(__dirname, '..', 'lib', 'page-structure.js'));
-const { extractNavTargets, navReferencedKeys, navMalformedRefs, navigationFrontier, resolvePageRefs, strayPageRefs } = require(path.join(__dirname, '..', 'lib', 'pageref-resolver.js'));
+const { blankNonCodePreservingTemplateExpressions, hasDefaultExport } = require(path.join(__dirname, '..', '..', 'engine', 'features', 'pages', 'source-literals.js'));
+const { pageStructureProblems } = require(path.join(__dirname, '..', 'host', 'page-structure.js'));
+const { extractNavTargets, navReferencedKeys, navMalformedRefs, navigationFrontier, resolvePageRefs, strayPageRefs } = require(path.join(__dirname, '..', 'host', 'pageref-resolver.js'));
 // These tests hold the lexer to its own rules — what it reads for certain, what it reports as a guess, and what a guess costs a page — so they read pages with
 // the lexer alone. Where the lexer guesses, the gates ask the TypeScript parser (typescript-views.js), which parser-check.test.js tests.
-require(path.join(__dirname, '..', 'lib', 'typescript-views.js')).setParserCheck(false);
+require(path.join(__dirname, '..', 'host', 'typescript-views.js')).setParserCheck(false);
 const { OBJECT_DIVISION_PAGE_RUNNABLE, MISREAD_PAGES, runnable } = require('./helpers/misread-page.js');
 
 function runNavigationSnippet(code) {
@@ -310,6 +310,24 @@ function measure(fn) {
   return performance.now() - start;
 }
 
+// The fastest of several timings of a small and a large input, for a check on how time grows with size. On a shared host (a CI
+// runner, or this suite's own files in parallel) another process can hold the core through a whole measurement: three runs of the
+// large input in a row once all landed in one such burst and read 9x for a linear 4x step. So the two are timed in turns, a burst
+// lands on both, and the fastest of each is kept — a pause only ever adds time. A ratio still at or over `bound` gets two more rounds;
+// a real regression (quadratic is about 16x for 4x) is slow on every run, so it still fails.
+function bestScaling(small, large, bound) {
+  let tSmall = Infinity;
+  let tLarge = Infinity;
+  for (let round = 0; round < 3; round += 1) {
+    for (let i = 0; i < 3; i += 1) {
+      tSmall = Math.min(tSmall, measure(small));
+      tLarge = Math.min(tLarge, measure(large));
+    }
+    if (tLarge / Math.max(tSmall, 1) < bound) break;
+  }
+  return { tSmall, tLarge };
+}
+
 // The token before a `<` is read from the run of sign characters that ends there, and in `<></>=<></>=…` every character is one, so a scan that went back over the whole
 // run before each `<` was quadratic (15 seconds for 5,000 groups). It reads the last RUN_LIMIT characters.
 test('performance: the token before a "<" is read in constant time, however long the run of sign characters before it', () => {
@@ -341,9 +359,9 @@ test('performance: malformed and dense navigation scans remain linear', () => {
 // blank run from every character of it: 2,000 / 4,000 / 8,000 / 16,000 characters took about 0.4 / 1.3 / 4.4 / 19 s.
 test('performance: a long comment inside a navigation call stays linear', () => {
   const call = (n) => `navigateTo({pageType:"generative",/* ${'c'.repeat(n)} */pageId:"PAGEREF_detail"});`;
-  const best = (code) => Math.min(measure(() => extractNavTargets(code)), measure(() => extractNavTargets(code)), measure(() => extractNavTargets(code)));
   extractNavTargets(call(1000)); // warm up
-  const [tSmall, tLarge] = [best(call(16000)), best(call(64000))];
+  const [small, large] = [call(16000), call(64000)];
+  const { tSmall, tLarge } = bestScaling(() => extractNavTargets(small), () => extractNavTargets(large), 9);
   assert.deepStrictEqual(extractNavTargets(call(64000)).map((t) => [t.kind, t.key]), [['pageref', 'detail']]);
   assert.ok(tLarge < 500, `a 64,000-character comment took ${tLarge.toFixed(1)} ms`);
   assert.ok(tLarge / Math.max(tSmall, 1) < 9, `4x the comment took ${(tLarge / Math.max(tSmall, 1)).toFixed(1)}x the time (${tSmall.toFixed(1)} -> ${tLarge.toFixed(1)} ms)`);
@@ -391,11 +409,10 @@ test('performance: many shallow templates stay linear', () => {
     extractNavTargets(code);
     pageStructureProblems(code);
   };
-  const best = (code) => Math.min(measure(() => all(code)), measure(() => all(code)), measure(() => all(code)));
   const small = shallowPage(1000);
   const large = shallowPage(4000);
   all(small); // warm up
-  const [tSmall, tLarge] = [best(small), best(large)];
+  const { tSmall, tLarge } = bestScaling(() => all(small), () => all(large), 9);
   assert.ok(tLarge < 1500, `${(large.length / 1024).toFixed(0)} KB of shallow templates took ${tLarge.toFixed(1)} ms`);
   assert.ok(tLarge / Math.max(tSmall, 1) < 9, `4x the source took ${(tLarge / Math.max(tSmall, 1)).toFixed(1)}x the time (${tSmall.toFixed(1)} -> ${tLarge.toFixed(1)} ms)`);
 });

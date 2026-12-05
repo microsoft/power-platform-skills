@@ -1,5 +1,5 @@
 'use strict';
-// commandStates[] through the build's own entry point (lib/sdk-build.js runSdkBuild): the plan a dry run prints, the refusals that come before the
+// commandStates[] through the build's own entry point (host/sdk-build.js runSdkBuild): the plan a dry run prints, the refusals that come before the
 // build writes anything, the one conditional flag-only PATCH an approved apply sends, the outcomes of that PATCH, and the table publication the
 // apply must see before it reports success. The SDK is the light mock (helpers/mock-sdk.js) with a raw client for the before-app table publish;
 // the command rows are the fake org of helpers/command-state-org.js, reached through the real raw client (createAzHttpClient) and the feature's
@@ -7,8 +7,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
+const { leaseCreates } = require('./helpers/plain-configuration-lease.js');
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
-const runSdkBuild = inOwnFolder(require('../lib/sdk-build.js').runSdkBuild);
+const runSdkBuild = inOwnFolder(require('../host/sdk-build.js').runSdkBuild);
 const { commandRow, json, ORIGIN, APP_ID } = require('./helpers/command-state-org.js');
 const { T, MD, ROW, HIDE, APPLY, specFor, harness, buildWithJournal } = require('./helpers/command-state-build-harness.js');
 
@@ -124,7 +125,7 @@ test('a write whose answer is lost or throttled is sent exactly once and reporte
     const { error } = await h.build(spec, { ...APPLY, commandStateApprovals: approvals });
     assert.strictEqual(h.patches().length, 1, `${what}: sent once`);
     assert.strictEqual(error && error.code, 'command-state-write-unknown', what);
-    assert.strictEqual(error.retry && error.retry.kind !== undefined ? error.retry.kind : error.retry, require('../lib/retry-policy.js').RETRY.NEVER, `${what}: never retried`);
+    assert.strictEqual(error.retry && error.retry.kind !== undefined ? error.retry.kind : error.retry, require('../host/retry-policy.js').RETRY.NEVER, `${what}: never retried`);
     // A write with no answer says why by its system code alone, never by the error's own text.
     if (what === 'cut') {
       assert.match(error.message, /\[no usable answer \(ECONNRESET\); check the connection and run it again\]/, error.message);
@@ -174,7 +175,7 @@ test('commands[] that would create a new bar on a table whose row commandStates 
 });
 
 test('only a full build with --publish applies command states: anything else is refused before it writes, and exactly --stage data leaves them alone', async () => {
-  const { STAGES } = require('../lib/stages.js');
+  const { STAGES } = require('../../engine/support/stages.js');
   for (const [what, opts, code] of [
     ['no --publish', { apply: true, publish: false }, 'command-state-publish-required'],
     ['a partial apply', { apply: true, publish: true, phases: ['commands'] }, 'command-state-phase-unsupported'],
@@ -313,7 +314,7 @@ test('the final proof reads every declared row: two rows changed after the publi
     const { approvals } = await h.approve(spec);
     const { error } = await h.build(spec, { ...APPLY, commandStateApprovals: approvals });
     assert.strictEqual(error && error.code, code, `${what}: ${error && error.message}`);
-    assert.strictEqual(error.retry, require('../lib/retry-policy.js').RETRY.NEVER, what);
+    assert.strictEqual(error.retry, require('../host/retry-policy.js').RETRY.NEVER, what);
     assert.deepStrictEqual(finalReads(error), [[ROW, [reads[0]]], [ROW2, [reads[1]]]], `${what}: every row was read once at the end`);
     assert.strictEqual(h.patches().length, 2, `${what}: nothing more was written`);
     assert.deepStrictEqual(error.commandStates.rows.map((r) => r.outcome), ['acknowledged', 'acknowledged'], what);
@@ -461,7 +462,7 @@ test('with the feature off the journal and the console carry nothing of command 
 // read 1 is the preflight, 2 the commands-phase recheck, 3 the read right before its own write, then 4 the read after that write, and the
 // read after every row's step is 4 for a row with nothing to write and 5 for one written.
 test('the halt, the recorded outcome and the printed line agree on what happened to a row that ends unconfirmed', async () => {
-  const { buildModelApp } = require('../build-model-app.js');
+  const { buildModelApp } = require('./helpers/build-host-for-test.js');
   const { makeTempDir } = require('./helpers/temp-dirs.js');
   const UNCHANGED = 'not written by this build (it already held the declared flags)';
   const ACKNOWLEDGED = 'written by this build: the write was accepted and read back holding the declared flags';
@@ -532,7 +533,7 @@ test('the halt, the recorded outcome and the printed line agree on what happened
 // One apply through the build's own entry (buildModelApp), counting its attempts. `retry` fails the app's create once with a 503 after the
 // row step, so the build runs a second attempt; `atRetry` runs at that moment (before the second attempt reads anything).
 async function throughBuild({ hidden = false, overrides, retry = false, atRetry, onPublish } = {}) {
-  const { buildModelApp } = require('../build-model-app.js');
+  const { buildModelApp } = require('./helpers/build-host-for-test.js');
   const { makeTempDir } = require('./helpers/temp-dirs.js');
   const rows = [commandRow(ROW, T, MD, { hidden })];
   let armed = false;
@@ -625,4 +626,27 @@ test('a retry of the build keeps the write its earlier attempt sent: never "not 
     assert.ok(out.row.facts.length > 0, c.what);
     assert.doesNotMatch(facts, /W\/"|etag|version|token|approval|message/i, c.what);
   }
+});
+test('the command rows\' reader comes only from the lease\'s client on the engine route: a reader passed in the options is refused before anything is read, and today\'s route still takes it', async () => {
+  const { createEngineEntry } = require('../host/sdk-build.js');
+  const { BUILD_ENTRY_CODES } = require('../../engine/build/entry-pair.js');
+  const { inOwnFolder: own } = require('./helpers/own-app-folder.js');
+  const dry = { apply: false, phases: ['commands'], env: ORIGIN, emit: () => {}, warn: () => {} };
+  const engine = async (h, opts) => {
+    const pair = createEngineEntry();
+    const { sdk } = h.mockSdk();
+    return own(pair.run)(specFor(), { ...dry, ...opts }, pair.seal(Object.freeze({}), { state: () => 'ready', sdk, provisionSdk: sdk, creates: leaseCreates, bound: {} }));
+  };
+  const refusedHere = harness();
+  await assert.rejects(engine(refusedHere, { commandStateTransport: refusedHere.transport, commandStateClient: refusedHere.client }),
+    (e) => e.code === BUILD_ENTRY_CODES.REFUSED && /commandStateTransport/.test(e.message));
+  assert.deepStrictEqual(refusedHere.org.requests, [], 'a refused run reads no command row');
+  const leased = harness();
+  const res = await engine(leased, { commandStateClient: leased.client });
+  assert.strictEqual(res.commandStatePlan.status, 'planned');
+  assert.ok(leased.org.requests.length > 0, 'the lease\'s client read the rows');
+  const today = harness();
+  const { res: ambient, error } = await today.build(specFor(), { ...dry, commandStateTransport: today.transport });
+  assert.ifError(error);
+  assert.strictEqual(ambient.commandStatePlan.status, 'planned', 'today\'s route still reads through a reader its caller passed');
 });

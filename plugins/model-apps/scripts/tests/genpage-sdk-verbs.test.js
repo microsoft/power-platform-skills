@@ -6,10 +6,10 @@
 // against. genpage-verbs-real-bundle.test.js runs the same operations through the real vendored bundle.
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { makeGenpageSdk, genPagesOfSiteMap } = require('../lib/genpage-sdk.js');
-const { genPageSubArea, genPageSubAreaId } = require('../lib/genpage-subarea.js');
+const { makeGenpageSdk, genPagesOfSiteMap } = require('../host/genpage-sdk.js');
+const { genPageSubArea, genPageSubAreaId } = require('../../engine/features/app/genpage-subarea.js');
 const { FakeSdk, sdkError, connectionError } = require('./helpers/fake-genpage-sdk.js');
-const { ConnectionError } = require('../lib/maker-sdk.js');
+const { ConnectionError } = require('../host/maker-sdk.js');
 
 const ENV = 'https://contoso.crm.dynamics.com';
 const APP = '22222222-0000-4000-8000-0000000000bb';
@@ -449,7 +449,7 @@ function appsWorld(apps, { lookup = true, listFails = false } = {}) {
         });
         return { status: 200, body: { value } };
       }
-      // Every form, in both layers: a delete reads them for a form that embeds the page (lib/page-reference-guard.js, tests/page-reference-guard.test.js); none here does.
+      // Every form, in both layers: a delete reads them for a form that embeds the page (engine/features/forms/page-reference-guard.js, tests/page-reference-guard.test.js); none here does.
       if (url.startsWith('/systemforms')) return { status: 200, body: { value: [] } };
       return { status: 404, body: null };
     },
@@ -839,7 +839,7 @@ test('discardWorkspaces: each of the new operations is waited for while it runs 
 });
 
 // ── solutionTarget / addToSolution: the solution a page joins (genpage-upload.js --solution) ─────────────────────────────────────────────
-// A page joins no solution on its own and the add of an app never brings it, so a page is added explicitly (lib/page-solution.js): the solution is read before the
+// A page joins no solution on its own and the add of an app never brings it, so a page is added explicitly (engine/features/pages/solution.js): the solution is read before the
 // page is written, as is the page table's component type, which the environment allocates; the add brings the page's file rows with it.
 
 const solutionSdk = ({ solutions = [{ solutionid: '55555555-0000-4000-8000-000000000055', uniquename: 'ContosoCore', ismanaged: false }], typeAnswer = { status: 200, body: { ObjectTypeCode: 10372 } } } = {}) => {

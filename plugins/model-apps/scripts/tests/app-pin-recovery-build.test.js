@@ -4,7 +4,7 @@
 // answers can be lost (helpers/app-pin-server.js). The SDK's guarded pin of an existing app's components is one `$batch`
 // change set; when its answer is lost the SDK says APP_PIN_OUTCOME_UNKNOWN and re-sends nothing. The build then reads
 // the app's components and either finds every intended one (no second push), makes exactly one repair push, or stops
-// incomplete — never a third change set and never a warning only (lib/app-pin-recovery.js, sdk-build.js appWriters.push).
+// incomplete — never a third change set and never a warning only (engine/features/app/app-pin-recovery.js, sdk-build.js appWriters.push).
 // The same harness drives "mainFormsOnUpdate": "exact" on the existing app: refused without the removal's authority,
 // and with it the other Main form leaves the app and the publish is proven from the published layer — including the
 // publish the pages phase's default-view placement makes with the page backend's own SDK.
@@ -15,13 +15,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { inOwnFolder } = require('./helpers/own-app-folder.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
-const { withPageType } = require('./helpers/page-component-type.js');
-const { runSdkBuild: runSdkBuildInPlace } = require('../lib/sdk-build.js');
-const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
+const { PAGE_TYPE_PATH, withPageType } = require('./helpers/page-component-type.js');
+const { runSdkBuild: runSdkBuildInPlace } = require('../host/sdk-build.js');
+const { makeGenpageSdk } = require('../host/genpage-sdk.js');
 const { membershipSpec, FORM_A, FORM_B, META } = require('./helpers/app-membership-sdk.js');
 const { appPinServer, VIEW, CHART } = require('./helpers/app-pin-server.js');
-const { pinIntentOf } = require('../lib/app-pin-recovery.js');
-const { buildModelApp, isTransientHalt } = require('../build-model-app.js');
+const { pinIntentOf } = require('../../engine/features/app/app-pin-recovery.js');
+const { buildModelApp, isTransientHalt } = require('./helpers/build-host-for-test.js');
 
 const runSdkBuild = inOwnFolder(runSdkBuildInPlace);
 const ICON = '88888888-0000-4000-8000-000000000001';
@@ -119,7 +119,8 @@ test('build: a pin answer that arrives reads and writes nothing more than the bu
   assert.equal(changeSets.length, 1);
   assert.deepEqual(warnings, []);
   for (const key of ALL) assert.ok(state.members.has(key), key);
-  // The trail the build made before the recovery existed: 49 requests, these writes, in this order.
+  // The trail the build made before the recovery existed: these writes, in this order, and 49 requests, as on the v1 SDK. (The v2 SDK
+  // keeps a table's EntitySetName for one public call; the engine keeps it for the run, so each table's set name is read once.)
   const writes = state.requests.filter((line) => !line.startsWith('GET ')).map((line) => line.replace(/^(\S+ \S+?)(?:\?\S*)? .*$/, '$1').replace(/https:\/\/[^/]+\/api\/data\/v9\.\d/, ''));
   assert.deepEqual(writes, ['POST /AddSolutionComponent', 'PATCH /sitemaps(55555555-0000-4000-8000-000000000001)', 'BATCH PATCH', 'POST /PublishXml', 'POST /AddSolutionComponent']);
   assert.equal(state.requests.length, 49, state.requests.join('\n'));
@@ -213,7 +214,9 @@ async function placementBuild(t, { exact = false, drift = false, held = false } 
   server.sdk.queryRecords = async (type, options = {}) => (type === 'webresource' && /_pagemanifest/.test(options.filter || '') ? [] : query(type, options));
   server.sdk.createWebResource = async () => ({ id: '88888888-0000-4000-8000-000000000022' });
   server.sdk.updateWebResource = async () => ({});
-  server.sdk.dataverse.get = withPageType(server.sdk.dataverse.get.bind(server.sdk.dataverse));
+  // The page table's component type, answered on the fake's transport: the build reads it through the SDK's request call, which sends there.
+  const transportGet = server.httpClient.get, typed = withPageType(transportGet);
+  server.httpClient.get = async (url, ...rest) => (decodeURIComponent(url).endsWith(PAGE_TYPE_PATH) ? typed(PAGE_TYPE_PATH) : transportGet(url, ...rest));
   const ownerPublishes = [];
   if (held) {
     const publishArtifact = server.sdk.publishArtifact.bind(server.sdk);

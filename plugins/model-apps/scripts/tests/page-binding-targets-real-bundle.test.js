@@ -1,6 +1,6 @@
 'use strict';
-// A changed-only apply checks the bindings of the pages it writes, and of no page it leaves alone. These run it through the changed-only flow itself (lib/changed-only-flow.js → build-model-app.js →
-// lib/sdk-build.js) over the REAL vendored SDK, whose reads go to a stateful fake of Dataverse (helpers/fake-app-build-org.js), and the REAL page backend over a fake of the page service
+// A changed-only apply checks the bindings of the pages it writes, and of no page it leaves alone. These run it through the changed-only flow itself (host/changed-only-flow.js → build-model-app.js →
+// host/sdk-build.js) over the REAL vendored SDK, whose reads go to a stateful fake of Dataverse (helpers/fake-app-build-org.js), and the REAL page backend over a fake of the page service
 // (helpers/fake-genpage-server.js), so what is asserted is what reached the wire.
 //
 // The app holds three pages: Alpha; Bravo, which navigates to Charlie; and Charlie, whose connector binding goes through the connection reference `contoso_msnweather`. Since the app was built, the
@@ -17,14 +17,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../vendor/cds-maker-sdk.cjs');
-const { runSdkBuild, appUniqueName } = require('../lib/sdk-build.js');
-const { buildModelApp } = require('../build-model-app.js');
-const { validateAppSpec } = require('../lib/app-spec.js');
-const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
-const { annotateContentHashes } = require('../lib/content-hash.js');
-const flow = require('../lib/changed-only-flow.js');
-const store = require('../lib/apply-snapshot-store.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/sdk-bundle.js');
+const { runSdkBuild, appUniqueName } = require('../host/sdk-build.js');
+const { buildModelApp } = require('./helpers/build-host-for-test.js');
+const { validateAppSpec } = require('../host/app-spec.js');
+const { makeGenpageSdk } = require('../host/genpage-sdk.js');
+const { annotateContentHashes } = require('../host/content-hash.js');
+const flow = require('../host/changed-only-flow.js');
+const store = require('../host/apply-snapshot-store.js');
 const { createFakeBuildOrg } = require('./helpers/fake-app-build-org.js');
 const { FakeGenPageServer } = require('./helpers/fake-genpage-server.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');

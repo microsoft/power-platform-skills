@@ -1,0 +1,13 @@
+{
+  "moves": [],
+  "splits": {
+    "scripts/data-fix.js": [
+      "scripts/data-fix.js",
+      "scripts/host/data-fix-run.js"
+    ],
+    "engine/data/fix-runner.js": [
+      "engine/data/fix-runner.js",
+      "engine/data/fix-outcomes.js"
+    ]
+  }
+}

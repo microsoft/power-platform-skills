@@ -7,7 +7,7 @@ const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
 
-const fls = require('../lib/field-security.js');
+const fls = require('../../engine/features/tables/field-security.js');
 
 const PROFILE_ID = '11111111-1111-1111-1111-111111111111';
 const USER_ID = '33333333-3333-3333-3333-333333333333';
@@ -332,7 +332,7 @@ test('before a seed-only run, every declared secured column must be read as secu
 
 // ---------------------------------------------------------------- real bundle (measured wire evidence)
 
-const BUNDLE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.cjs');
+const BUNDLE = path.resolve(__dirname, '..', 'host', 'sdk-bundle.js');
 
 // The real SDK over a recording HTTP client. `route(verb, url, body)` answers a request, or returns undefined for the default
 // (204, empty). Reads of the profile go through the SDK's own client (`sdk.dataverse`), so they arrive here as absolute URLs.
@@ -344,9 +344,11 @@ function realSdk(route = () => undefined) {
     return (await route(verb, url, body)) || { status: 204, headers: {}, body: verb === 'post' ? { MetadataId: '55555555-5555-5555-5555-555555555555' } : {} };
   };
   const B = require(BUNDLE);
+  // The SDK writes no label in a language nobody named; the build hands it the language it resolved (makeSdk), so this stands in for that SDK.
   const sdk = B.createMakerSdk({
     workspaceStorage: B.createNodeWorkspaceStorage(dir),
     instanceUrl: 'https://contoso.crm.dynamics.com',
+    languageCode: 1033,
     httpClient: { get: rec('get'), post: rec('post'), patch: rec('patch'), put: rec('put'), delete: rec('delete') },
   });
   return { sdk, requests, cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };

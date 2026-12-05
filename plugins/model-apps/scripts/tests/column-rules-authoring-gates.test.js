@@ -1,17 +1,17 @@
 'use strict';
 
-// The two column rules (lib/app-spec.js: an AutoNumber column needs a format, and `required` is true, false or "recommended") are errors on every path
-// that builds, plans or provisions. Read-only verification alone turns them into warnings — verify-model-app.js passes `columnValues: 'warn'`, as it passes
+// The two column rules (host/app-spec.js: an AutoNumber column needs a format, and `required` is true, false or "recommended") are errors on every path
+// that builds, plans or provisions. Read-only verification alone turns them into warnings — app.verify (engine/operations/app-verify.js) passes `columnValues: 'warn'`, as it passes
 // `relationshipCollisions: 'warn'` — because it creates and updates nothing and the spec of an app an earlier release built must still reach the deployment
 // (verify-model-app.test.js runs the CLI over such specs). These tests pin that the downgrade is that narrow: an option only that one caller passes, which moves
 // nothing but these two rules, and which no authoring gate takes.
 
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { validateAppSpec } = require('../lib/app-spec.js');
-const { validateProvisionInput } = require('../lib/provision-input.js');
+const { validateAppSpec } = require('../host/app-spec.js');
+const { validateProvisionInput } = require('../../engine/features/tables/provision-input.js');
 const { lintSpec } = require('../lint-app-spec.js');
-const { buildModelApp } = require('../build-model-app.js');
+const { buildModelApp } = require('./helpers/build-host-for-test.js');
 const { provisionEntities } = require('../provision-entities.js');
 const { scriptsMatching } = require('./helpers/production-scripts.js');
 const { BUILDING_PROFILES, column, nameColumn, appSpec, provisionInput, watchedDeps } = require('./helpers/column-gate-specs.js');
@@ -125,5 +125,5 @@ test('the provision-entities gate has no downgrade: it refuses both rules, howev
 });
 
 test('no script but the verify CLI passes the downgrade', () => {
-  assert.deepStrictEqual(scriptsMatching(/columnValues\s*:\s*['"]warn['"]/), ['verify-model-app.js']);
+  assert.deepStrictEqual(scriptsMatching(/columnValues\s*:\s*['"]warn['"]/), ['engine/operations/app-verify.js']);
 });

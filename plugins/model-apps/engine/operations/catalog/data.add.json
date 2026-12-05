@@ -1,0 +1,19 @@
+{
+  "id": "data.add",
+  "order": 110,
+  "module": "data-add.js",
+  "policyOnly": false,
+  "variants": [],
+  "local": {
+    "data.add": "on"
+  },
+  "hosting": {
+    "data.add": "off"
+  },
+  "reasons": {
+    "local": {},
+    "hosting": {
+      "data.add": "the sample-data insert writes rows in the environment through the host's own connection, data model and rows (environment.withSampleRun, environment.sampleRows), which no hosted host supplies yet, and the inserts have not been verified against a live environment through a hosted transport. A host enables it only once it supplies what docs/architecture/hosted-operations.md lists"
+    }
+  }
+}

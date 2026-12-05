@@ -7,9 +7,9 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
+const { makeGenpageSdk } = require('../host/genpage-sdk.js');
 const { main: upload } = require('../genpage-upload.js');
-const genpageBase = require('../lib/genpage-base.js');
+const genpageBase = require('../host/genpage-base.js');
 const { readMarker, markerPath } = genpageBase;
 const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE, appTransport, APP_ID, APP_EXISTING_PAGE_ID } = require('./helpers/fake-genpage-server.js');
 
@@ -504,4 +504,94 @@ test('REAL BUNDLE: what a run is, read again under the pages lease, refuses it w
   assert.strictEqual(second.outcome, 'nothing');
   assert.strictEqual(second.turnId, TURN);
   assert.deepStrictEqual({ writes: server.writes().length, appWrites: app.state.writes.length, publishes: app.state.publishAttempts, messages: server.messagesOf(first.pageId).length }, before, 'nothing sent');
+});
+// ── A turn bound while the retired v1 SDK compiled pages ──
+
+// The sha256 of the retired v1 SDK bundle (SDK commit 0eef55f8c2d0, 1,503,256 bytes), as the provenance committed beside it recorded it while the
+// plugin still vendored it. History: it can never change, and it is recorded again in fixtures/sdk-v1-slice-trail.json, which is checked below.
+const RETIRED_V1_SHA256 = '3c1a945c4fab39f794a14ca4a6331c045ceda8dcf2eb733ff1de9fe9e5b6da22';
+const VENDOR = path.join(__dirname, '..', 'vendor');
+const readVendorJson = (file) => JSON.parse(fs.readFileSync(path.join(VENDOR, file), 'utf8'));
+
+test('the retired v1 bundle\'s digest the engine recognises is the one recorded when that bundle was vendored', () => {
+  const recorded = require('./fixtures/sdk-v1-slice-trail.json').description.match(/bundle sha256 ([0-9a-f]{64})/);
+  assert.ok(recorded, 'the slice trail records the retired bundle\'s digest');
+  assert.strictEqual(RETIRED_V1_SHA256, recorded[1]);
+  const engine = fs.readFileSync(path.join(__dirname, '..', '..', 'engine', 'features', 'pages', 'compiler-identity.js'), 'utf8');
+  assert.deepStrictEqual(engine.match(/const RETIRED_V1_BUNDLE_SHA256 = '([0-9a-f]{64})';/).slice(1), [RETIRED_V1_SHA256]);
+});
+
+// The plugin that vendored the v1 bundle answered a retry of such a turn GENPAGE_TURN_STATE_INCOMPLETE only while it could read the bundle's provenance
+// (scripts/vendor/PROVENANCE.json) and found this digest in it; with that file locked by another process, deleted, malformed or naming another digest it
+// answered GENPAGE_TURN_ID_REUSED ("give the same request again to retry it"). Neither wrote the page. Now the digest is a literal and that file is
+// never read, so every one of those cases gets the one answer: the record is incomplete, look before a new turn id. Each case makes the file
+// "exist" for this process only (fs is answered for that one path), so nothing is written to the plugin.
+test('REAL BUNDLE: a retried create bound under the retired v1 SDK gets the same diagnosis — nothing written, the record kept — whether or not any v1 provenance file exists, reads or holds that digest', async () => {
+  const { normalizeTurnRequest, makeTurnRecord } = require('../host/page-turn-intent.js');
+  const { vendoredCompiler } = require('../host/genpage-compiler-identity.js');
+  const created = [];
+  const makeBackend = (makeOf) => (env, deps) => {
+    const genpage = makeOf(env, deps);
+    const create = genpage.create;
+    genpage.create = (args) => { created.push(structuredClone(args)); return create.call(genpage, args); };
+    return genpage;
+  };
+  const { server, app, run, record } = world();
+  const appBackend = (env, deps) => makeGenpageSdk(INSTANCE, { ...deps, httpClient: app.http });
+  server.failOn = (method, p) => (method === 'POST' && /PublishXml/.test(p) ? 400 : undefined);
+  const first = await run([], undefined, undefined, { makeGenpageSdk: makeBackend(appBackend) });
+  assert.ok(first.ok === false && first.pageId && first.turn && first.turn.id === TURN, `an unfinished create under the turn: ${JSON.stringify(first)}`);
+  server.failOn = undefined;
+
+  // Bind the same request as the plugin did while the v1 SDK compiled pages. The request is the one this create sent: hashed under the compiler it
+  // ran on, it is exactly what the record holds, so hashed under the retired bundle it is the record that plugin would have left.
+  assert.strictEqual(created.length, 1);
+  const bound = JSON.parse(fs.readFileSync(record(), 'utf8'));
+  const requestUnder = (compilerIdentity) => normalizeTurnRequest({ operation: 'create', environment: INSTANCE, args: created[0], compilerIdentity }).requestSha256;
+  assert.strictEqual(requestUnder(vendoredCompiler(readVendorJson).bundledCompilerIdentity()), bound.requestSha256, 'the request is reproduced exactly');
+  const ts = readVendorJson(path.join('typescript', 'PROVENANCE.json'));
+  const underV1 = requestUnder({ kind: 'bundled', sdkBundleSha256: RETIRED_V1_SHA256, typescriptVersion: ts.version, typescriptSha256: ts.minified.sha256 });
+  const text = `${JSON.stringify(makeTurnRecord({ turnId: TURN, operation: bound.operation, environmentFingerprint: bound.environmentFingerprint, pageId: bound.pageId, requestSha256: underV1, effectiveInputsSha256: bound.effectiveInputsSha256 }))}\n`;
+  fs.writeFileSync(record(), text);
+
+  const v1Provenance = path.join(VENDOR, 'PROVENANCE.json');
+  assert.ok(!fs.existsSync(v1Provenance), 'the v1 provenance is not vendored');
+  const stock = (digest) => JSON.stringify({ commit: '0eef55f8c2d0fb3c696734511e9eecaf695effac', bundleSha256: digest });
+  const locked = () => { throw Object.assign(new Error(`EBUSY: resource busy or locked, open '${v1Provenance}'`), { code: 'EBUSY', errno: -4082, syscall: 'open', path: v1Provenance }); };
+  const cases = [
+    ['absent', null],
+    ['readable, this digest', () => stock(RETIRED_V1_SHA256)],
+    ['readable, another digest', () => stock('a'.repeat(64))],
+    ['malformed', () => '{"bundleSha256":'],
+    ['locked by another process', locked],
+  ];
+  const touched = [];
+  const answers = [];
+  const names = ['readFileSync', 'openSync', 'existsSync', 'statSync', 'accessSync'];
+  const real = Object.fromEntries(names.map((name) => [name, fs[name]]));
+  for (const [label, contents] of cases) {
+    const isIt = (file) => typeof file === 'string' && path.resolve(file).toLowerCase() === v1Provenance.toLowerCase();
+    if (contents) {
+      fs.readFileSync = (file, ...rest) => (isIt(file) ? (touched.push(label), contents()) : real.readFileSync(file, ...rest));
+      fs.openSync = (file, ...rest) => (isIt(file) ? (touched.push(label), contents(), real.openSync(file, ...rest)) : real.openSync(file, ...rest));
+      fs.existsSync = (file) => (isIt(file) ? (touched.push(label), true) : real.existsSync(file));
+      fs.statSync = (file, ...rest) => (isIt(file) ? (touched.push(label), real.statSync(__filename, ...rest)) : real.statSync(file, ...rest));
+      fs.accessSync = (file, ...rest) => (isIt(file) ? touched.push(label) && undefined : real.accessSync(file, ...rest));
+    }
+    const before = { writes: server.writes().length, pages: server.state.projects.size, published: server.published.length, appWrites: app.state.writes.length };
+    try {
+      answers.push([label, await run(['--page-id', first.pageId])]);
+    } finally {
+      Object.assign(fs, real);
+    }
+    assert.deepStrictEqual({ writes: server.writes().length, pages: server.state.projects.size, published: server.published.length, appWrites: app.state.writes.length }, before, `${label}: nothing written`);
+    assert.strictEqual(fs.readFileSync(record(), 'utf8'), text, `${label}: the record is left exactly as it was`);
+  }
+  assert.deepStrictEqual(touched, [], 'the v1 provenance is never looked for');
+  const [, answer] = answers[0];
+  assert.ok(answer.ok === false && answer.code === 'GENPAGE_TURN_STATE_INCOMPLETE' && answer.outcome === 'nothing' && answer.turnId === TURN, JSON.stringify(answer));
+  assert.match(answer.error, /retired v1 SDK/);
+  assert.match(answer.error, /inspect the page and any unfinished create/);
+  assert.match(answer.error, /Do not use a new ID merely to retry an unresolved create/);
+  for (const [label, other] of answers.slice(1)) assert.deepStrictEqual(other, answer, label);
 });

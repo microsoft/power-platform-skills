@@ -1,5 +1,6 @@
 'use strict';
-// The default build's configuration creates end to end (#807): the build COMMAND (build-model-app.js main) with the SDKs it makes
+// The ambient build route's configuration creates end to end (#807), the route helpers/configuration-command.js runs the command on:
+// the build COMMAND (build-model-app.js main) with the SDKs it makes
 // itself over the real maker-SDK bundle (makeSdk attaches the create bridge), the real configuration runtime and the new writer,
 // against the strict in-memory org (helpers/fake-config-org.js). Nothing is an injected create port: every request the org sees is
 // one the build itself decided to send.
@@ -10,13 +11,14 @@ const path = require('path');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
 const { createConfigOrg } = require('./helpers/fake-config-org.js');
 const { runCommand: runCommandIn } = require('./helpers/configuration-command.js');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
-const { configurationSendOnce } = require('../lib/configuration-transport.js');
-const { buildModelApp } = require('../build-model-app.js');
-const { STAGES } = require('../lib/stages.js');
-const { STATE_FILE } = require('../lib/configuration-create-state.js');
-const { CONFIGURATION_CREATE_KIND_TABLE } = require('../lib/configuration-create-plan.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
+const { configurationSendOnce } = require('../host/configuration-transport.js');
+const { scopeOf } = require('../../engine/context/request-scope.js');
+const { buildModelApp } = require('./helpers/build-host-for-test.js');
+const { STAGES } = require('../../engine/support/stages.js');
+const { STATE_FILE } = require('../host/configuration-create-state.js');
+const { CONFIGURATION_CREATE_KIND_TABLE } = require('../host/configuration-create-plan.js');
 
 const SOL = 'ContosoSol';
 const CONFIG_SET = /^\/(environmentvariabledefinitions|environmentvariablevalues|connectionreferences|customapis|customapirequestparameters|customapiresponseproperties|duplicaterules|duplicateruleconditions)\b/;
@@ -46,6 +48,90 @@ const solutionHeaderOf = (headers) => {
 };
 const configWrites = (org, since = 0) => org.requests.slice(since).filter((q) => q.method !== 'GET' && (CONFIG_SET.test(q.path) || PUBLISH.test(q.path)));
 const failed = (out) => `${out.thrown ? out.thrown.stack : ''} ${out.stderr.slice(-1500)}`;
+
+// The entity sets the writer owns, from the writer's own plan: configuration-create-plan.js CONFIGURATION_CREATE_KIND_TABLE says where
+// each configuration row is POSTed (compiledRowRequest), and the one action it sends, PublishDuplicateRule, is bound to one of them
+// (compiledPublicationRequest: POST /duplicaterules(<id>)/Microsoft.Dynamics.CRM.PublishDuplicateRule). A write to any of them, a row
+// or an action bound to a row, is the writer's alone.
+const WRITER_SETS = [...new Set(Object.values(CONFIGURATION_CREATE_KIND_TABLE).map((k) => k.entitySet))];
+const WRITER_TARGET = new RegExp(`^/(?:${WRITER_SETS.join('|')})(?=[(/?]|$)`);
+// A request's target as a path under the Web API root: `/customapis(<id>)`, from an absolute URL or one relative to the root (what a
+// `$batch` part may name).
+const targetOf = (origin, url) => decodeURIComponent(new URL(String(url), `${origin}/api/data/v9.2/`).pathname).replace(/^\/api\/data\/v9\.\d+/, '');
+// The operations of an OData `$batch` body (multipart/mixed, change sets nested), each opened by its request line, e.g.:
+//   --changeset_1
+//   Content-Type: application/http
+//   Content-Transfer-Encoding: binary
+//   Content-ID: 1
+//
+//   POST https://contoso.crm.dynamics.com/api/data/v9.2/customapis HTTP/1.1
+// A part may name its target relative to the Web API root (`POST customapis HTTP/1.1`) or by a Content-ID (`$1/...`), which names a
+// row an earlier part of the same change set made, so it is that part that is checked.
+// See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/execute-batch-operations-using-web-api
+const batchOperations = (body) => {
+  const text = String(Buffer.isBuffer(body) ? body.toString('utf8') : body);
+  return [...text.matchAll(/^([A-Z]+) (\S+) HTTP\/1\.1\r?$/gm)].map((m) => {
+    // The part's JSON body, after its headers and before the next boundary (`--changeset_…` or `--batch_…`), when it has one.
+    const rest = text.slice(m.index + m[0].length).split(/\r?\n--/)[0];
+    const json = rest.slice(Math.max(0, rest.indexOf('{')));
+    let parsed;
+    try { parsed = rest.includes('{') ? JSON.parse(json) : undefined; } catch { parsed = undefined; }
+    return { method: m[1], url: m[2], body: parsed };
+  });
+};
+const bodyObject = (body) => {
+  if (body && typeof body === 'object' && !Buffer.isBuffer(body)) return body;
+  try { return JSON.parse(String(Buffer.isBuffer(body) ? body.toString('utf8') : body)); } catch { return undefined; }
+};
+// Solution membership of a row is a configuration write too: AddSolutionComponent / RemoveSolutionComponent are unbound actions whose
+// body names the row by `ComponentId`, e.g. { "ComponentId": "<id>", "ComponentType": 380, "SolutionUniqueName": "ContosoSol" }.
+// See: https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/addsolutioncomponent
+const MEMBERSHIP = /^\/(?:AddSolutionComponent|RemoveSolutionComponent)$/;
+const componentIdOf = (body) => {
+  const o = bodyObject(body);
+  const key = o && Object.keys(o).find((k) => k.toLowerCase() === 'componentid');
+  return key === undefined ? undefined : String(o[key]).toLowerCase();
+};
+
+// The SDK's own HTTP client: the given one, except that a mutating request (POST, PATCH, PUT, DELETE, or any mutating part of a `$batch`)
+// whose target is one of the writer's entity sets is refused — it rejects, and is never sent — and recorded in `attempted`; so is an
+// addition or removal of solution membership of a row in one of them (`isConfigurationRow(id)`), unless the configuration runtime sends
+// it. That one exception is the build's design, not a gap: the writer proves and repairs a row's membership through the SDK object it
+// was handed (configuration-create-writer.js executeCreateUnit -> configuration-artifacts.js membershipOf -> solution-membership.js
+// ensureSolutionComponent(ctx.sdk)), always inside configuration-transport.js withConfigurationWrite. A membership send outside that
+// scope is the SDK's own, and is refused; one inside it is recorded in `writerMembership`. The SDK cannot enter the scope itself.
+// A method spy sees only the calls made on the SDK object; this sees every write the SDK makes, whatever path inside it took.
+function refusingConfigurationWrites(client, origin, isConfigurationRow) {
+  const attempted = [];
+  const writerMembership = [];
+  const wrapped = { ...client };
+  const VERBS = { post: 'POST', patch: 'PATCH', put: 'PUT', delete: 'DELETE', postRaw: 'POST', patchRaw: 'PATCH' };
+  const describe = (o) => `${o.method} ${targetOf(origin, o.url)}${MEMBERSHIP.test(targetOf(origin, o.url)) ? ` ${componentIdOf(o.body)}` : ''}`;
+  for (const [verb, method] of Object.entries(VERBS)) {
+    if (typeof client[verb] !== 'function') continue;
+    wrapped[verb] = async (url, ...rest) => {
+      const operations = /^\/\$batch(?:\?|$)/.test(targetOf(origin, url)) ? batchOperations(rest[0]) : [{ method, url, body: verb === 'delete' ? undefined : rest[0] }];
+      const mutating = operations.filter((o) => o.method !== 'GET');
+      const rows = mutating.filter((o) => WRITER_TARGET.test(targetOf(origin, o.url)));
+      const membership = mutating.filter((o) => {
+        const id = MEMBERSHIP.test(targetOf(origin, o.url)) ? componentIdOf(o.body) : undefined;
+        return id !== undefined && isConfigurationRow(id);
+      });
+      // A membership addition the writer owns is sent under the configuration-write scope its request carries.
+      const inWrite = rest.some((a) => a !== null && typeof a === 'object' && (scopeOf(a) || {}).configurationWrite === true);
+      const refused = [...rows, ...(inWrite ? [] : membership)].map(describe);
+      if (refused.length > 0) {
+        attempted.push(...refused);
+        throw new Error(`the SDK sent a configuration write the writer owns: ${refused.join(', ')}`);
+      }
+      writerMembership.push(...membership.map(describe));
+      return client[verb](url, ...rest);
+    };
+  }
+  return { httpClient: wrapped, attempted, writerMembership };
+}
+// Whether `id` is a row in one of the writer's entity sets of `org`, as it stands when the request is made.
+const configurationRowIn = (org) => (id) => WRITER_SETS.some((set) => org.rows(set).some((row) => String(row[ID_COLUMN[set]]).toLowerCase() === id));
 function receiptsIn(dir) {
   const out = [];
   const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (e.name === STATE_FILE) out.push(p); } };
@@ -172,10 +258,20 @@ test('a dry run sends no write and leaves no receipt', async () => {
 test('the SDK never pushes, creates, edits or publishes a configuration artifact: create, addition and publication all go through the writer', async () => {
   const org = orgOf();
   const httpClient = createAzHttpClient(org.origin, { getToken: () => 'test-token-0123456789abcdef', request: org.request, sleep: async () => {}, sendOnce: configurationSendOnce });
-  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(makeTempDir('cfg-create-int-sdk-')), instanceUrl: org.origin, httpClient, solutionUniqueName: SOL });
+  // The SDK gets its own client, which refuses and records every configuration write; the writer (below) keeps the plain one.
+  const sdkTransport = refusingConfigurationWrites(httpClient, org.origin, configurationRowIn(org));
+  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(makeTempDir('cfg-create-int-sdk-')), instanceUrl: org.origin, httpClient: sdkTransport.httpClient, solutionUniqueName: SOL });
   await sdk.initWorkspace();
   const calls = [];
-  for (const name of ['createArtifact', 'pushArtifact', 'pushArtifactUnlocked', 'pushAll', 'addElement', 'updateElement', 'removeElement', 'publishArtifact', 'publishArtifacts', 'deleteArtifact', 'createRecord', 'updateRecord']) {
+  // Every SDK entry point that can make a configuration write: the artifact edits, pushes (pushArtifact, pushAll, and the prepared push
+  // preparePush/pushPrepared that replaced the old internal funnel) and publications, the remote delete, and the record writes.
+  const ENTRY_POINTS = [
+    'createArtifact', 'pushArtifact', 'preparePush', 'pushPrepared', 'pushAll', 'addElement', 'updateElement', 'moveElement', 'removeElement',
+    'publishArtifact', 'publishArtifacts', 'deleteArtifact', 'deleteRemoteArtifact',
+    'createRecord', 'createRecordsBulk', 'updateRecord', 'upsertRecord', 'deleteRecord', 'associateRecords', 'disassociateRecords', 'applyDataFix', 'seedRecordGraph',
+  ];
+  for (const name of ENTRY_POINTS) {
+    assert.equal(typeof sdk[name], 'function', `the SDK has ${name}`);
     const real = sdk[name].bind(sdk);
     // The spy refuses as well as records: a configuration write the SDK was asked to make fails the build, whatever catches it.
     sdk[name] = (...args) => {
@@ -187,19 +283,55 @@ test('the SDK never pushes, creates, edits or publishes a configuration artifact
   }
   const workspaceDir = makeTempDir('cfg-create-int-ws-');
   // Required here, not at the top, so the rest of this file depends on the build's requests alone, not on this module.
-  const { attachConfigurationCreateBridge } = require('../lib/configuration-create-writer.js');
+  const { attachConfigurationCreateBridge } = require('../host/configuration-create-writer.js');
   attachConfigurationCreateBridge(sdk, { httpClient, apiUrl: (p) => sdk.dataverse.apiUrl(p), sleep: async () => {} });
   const build = (spec) => buildModelApp(spec, { apply: true, env: org.origin, phases: STAGES.data, workspaceDir, retryDelayMs: 0 }, { sdk, log: () => {}, warn: () => {} });
   const first = await build(makeSpec());
-  assert.equal(first.ok, true, JSON.stringify(first.errors));
+  assert.equal(first.ok, true, JSON.stringify({ errors: first.errors, sdkConfigurationWrites: sdkTransport.attempted }));
   const second = await build(makeSpec({ customApis: [{ ...makeSpec().customApis[0], requestParameters: [{ uniqueName: 'A', type: 'integer' }, { uniqueName: 'B', type: 'string' }] }] }));
-  assert.equal(second.ok, true, JSON.stringify(second.errors));
+  assert.equal(second.ok, true, JSON.stringify({ errors: second.errors, sdkConfigurationWrites: sdkTransport.attempted }));
   assert.equal(org.rows('customapirequestparameters').length, 2);
   assert.deepEqual(calls.filter((c) => /environment|connection|customapi|duplicate/i.test(c)), []);
+  assert.deepEqual(sdkTransport.attempted, [], 'no configuration write left through the SDK, by any path inside it');
+  // The writer's own membership repairs, sent over the SDK object inside the configuration-write scope: additions only.
+  assert.deepEqual(sdkTransport.writerMembership.filter((w) => !/^POST \/AddSolutionComponent /.test(w)), []);
   assert.equal(org.requests.filter((q) => PUBLISH.test(q.path)).length, 1);
 });
 
-// Every applied-state snapshot the build left under the app folder (lib/apply-snapshot-store.js SNAPSHOT_FILE), parsed.
+test('the SDK\'s refusing client is not vacuous: a configuration push the SDK makes inside pushAll is refused there, recorded, and never sent', async () => {
+  const org = orgOf();
+  const httpClient = createAzHttpClient(org.origin, { getToken: () => 'test-token-0123456789abcdef', request: org.request, sleep: async () => {}, sendOnce: configurationSendOnce });
+  const sdkTransport = refusingConfigurationWrites(httpClient, org.origin, configurationRowIn(org));
+  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(makeTempDir('cfg-create-int-probe-')), instanceUrl: org.origin, httpClient: sdkTransport.httpClient, solutionUniqueName: SOL });
+  await sdk.initWorkspace();
+  // A configuration artifact in the workspace, pushed by pushAll: the push happens inside the SDK, where no spy on its methods reaches.
+  await sdk.createArtifact('environmentVariable', { schemaName: 'contoso_Probe', name: 'Probe', type: 'string', defaultValue: 'x', isRequired: false });
+  const since = org.requests.length;
+  const pushed = await sdk.pushAll().then((results) => ({ results }), (error) => ({ error }));
+  assert.ok(sdkTransport.attempted.some((w) => /^POST \/environmentvariabledefinitions\b/.test(w)), `the push was refused at the SDK's client: ${JSON.stringify({ attempted: sdkTransport.attempted, pushed: pushed.error ? String(pushed.error) : pushed.results })}`);
+  assert.deepEqual(configWrites(org, since), [], 'and nothing of it reached the org');
+});
+
+test('the SDK\'s refusing client refuses solution membership of a configuration row as well: an SDK addSolutionComponent for one is never sent', async () => {
+  // The writer (the build command, over the plain client) creates the rows; then the SDK, over the refusing client, tries to add one.
+  const out = await runCommand(makeSpec());
+  assert.equal(out.exitCode, 0, failed(out));
+  const org = out.org;
+  const definition = org.rows('environmentvariabledefinitions').find((r) => r.schemaname === 'contoso_ApiBase');
+  assert.ok(definition, 'the writer created the definition');
+  const httpClient = createAzHttpClient(org.origin, { getToken: () => 'test-token-0123456789abcdef', request: org.request, sleep: async () => {}, sendOnce: configurationSendOnce });
+  const sdkTransport = refusingConfigurationWrites(httpClient, org.origin, configurationRowIn(org));
+  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(makeTempDir('cfg-create-int-member-')), instanceUrl: org.origin, httpClient: sdkTransport.httpClient, solutionUniqueName: SOL });
+  await sdk.initWorkspace();
+  const since = org.requests.length;
+  const id = String(definition.environmentvariabledefinitionid).toLowerCase();
+  const added = await Promise.resolve(sdk.addSolutionComponent({ componentId: id, componentType: 380, solutionUniqueName: SOL })).then((value) => ({ value }), (error) => ({ error }));
+  assert.ok(added.error, `the addition was refused: ${JSON.stringify(added.value)}`);
+  assert.deepEqual(sdkTransport.attempted, [`POST /AddSolutionComponent ${id}`]);
+  assert.deepEqual(org.requests.slice(since).filter((q) => q.method !== 'GET'), [], 'and nothing of it reached the org');
+});
+
+// Every applied-state snapshot the build left under the app folder (host/apply-snapshot-store.js SNAPSHOT_FILE), parsed.
 function snapshotsIn(dir) {
   const out = [];
   const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (e.name === 'apply-snapshot.json') out.push(p); } };
@@ -315,7 +447,7 @@ test('a build with no configuration, and a protected build, keep no create recei
 });
 
 test('a declaration the compiler refuses stops the build before any request is sent or any receipt is saved', async () => {
-  const A = require('../lib/configuration-artifacts.js');
+  const A = require('../host/configuration-artifacts.js');
   const original = A.buildArtifact;
   A.buildArtifact = (...args) => { const a = original(...args); return args[0] && args[0].kind === 'customApi' ? { ...a, hint: 'h' } : a; };
   let out;

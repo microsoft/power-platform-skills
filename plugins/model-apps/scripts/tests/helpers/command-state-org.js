@@ -1,6 +1,6 @@
 'use strict';
 // A fake Dataverse that answers the reads of the command-state feature in the platform's shapes, for the real raw client
-// (`createAzHttpClient`, lib/sdk-http-client.js) and the real vendored SDK's API root:
+// (`createAzHttpClient`, host/sdk-http-client.js) and the real vendored SDK's API root:
 //   GET /appmodules?$select=appmoduleid,uniquename&$filter=uniquename eq '<name>'
 //   GET /appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,appmoduleidunique,componentstate&$filter=appmoduleid eq <id>
 //   GET /appmodulecomponents?$select=objectid,componenttype&$filter=_appmoduleidunique_value eq <layer> and componenttype eq 1
@@ -105,7 +105,10 @@ function createCommandStateOrg({
       const row = rows.find((r) => r.appactionid === m[1]);
       if (!row) return notFound();
       const ifMatch = Object.entries(req.headers).find(([k]) => k.toLowerCase() === 'if-match');
-      if (!ifMatch || ifMatch[1] !== row['@odata.etag']) return json(412, { error: { code: '0x80060882', message: 'The version of the existing record does not match the RowVersion property provided.' } });
+      // Dataverse's optimistic concurrency: a concrete If-Match that names another version is refused 412; none (an unconditional
+      // update) or `*` (any existing row) is not a version check and is applied.
+      // https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/perform-conditional-operations-using-web-api
+      if (ifMatch && ifMatch[1] !== '*' && ifMatch[1] !== row['@odata.etag']) return json(412, { error: { code: '0x80060882', message: 'The version of the existing record does not match the RowVersion property provided.' } });
       const keys = req.body && typeof req.body === 'object' ? Object.keys(req.body) : [];
       if (!keys.length || keys.some((k) => k !== 'hidden' && k !== 'isdisabled')) { unexpected.push(req); return json(400, { error: { code: '0x0', message: 'unexpected body' } }); }
       for (const k of keys) row[k] = req.body[k];

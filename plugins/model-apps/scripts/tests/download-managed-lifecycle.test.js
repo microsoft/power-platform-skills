@@ -11,16 +11,16 @@ const path = require('node:path');
 // The `pac` process boundary, for the test of the download's own connections reader (below): list-connections.js takes
 // spawnResultTree from process-runner.js as it loads, so the stand-in must be in place before anything loads it. It passes every
 // call through unless that test has set `pacStandIn`, and then answers only `pac` with it.
-const processRunner = require('../lib/process-runner.js');
+const processRunner = require('../host/process-runner.js');
 const realSpawnResultTree = processRunner.spawnResultTree;
 let pacStandIn = null;
 processRunner.spawnResultTree = (command, args, options) => (pacStandIn && command === 'pac' ? pacStandIn(args, options) : realSpawnResultTree(command, args, options));
 const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createLifecycleHarness, appUniqueName, publishesOf } = require('./helpers/lifecycle-harness.js');
 const { main } = require('../download-model-app.js');
-const { PREFIX } = require('../lib/managed-bindings.js');
-const { readDeploymentBindings } = require('../lib/configuration-artifacts.js');
-const { validateAppSpec } = require('../lib/app-spec.js');
+const { PREFIX } = require('../host/managed-bindings.js');
+const { readDeploymentBindings } = require('../host/configuration-artifacts.js');
+const { validateAppSpec } = require('../host/app-spec.js');
 
 const roots = [];
 test.after(() => { for (const d of roots) fs.rmSync(d, { recursive: true, force: true }); });
@@ -52,6 +52,7 @@ async function builtLifecycle(spec, orgOptions = {}, buildOptions = {}) {
   assert.equal(built.value.result.ok, true, JSON.stringify(built.value.result.steps || built.value.result));
   const store = path.join(harness.workspaceDir, fs.readdirSync(harness.workspaceDir).find((f) => f.startsWith(PREFIX)));
   let n = 0;
+  let connectionsAsked = 0;
   // `connections`: the environment's connections the download may prove a page's reference bound against (main's `connections` seam,
   // rows as list-connections.js answers them). Read at call time, so a test can change them between downloads.
   async function download({ managed, connections }) {
@@ -66,8 +67,10 @@ async function builtLifecycle(spec, orgOptions = {}, buildOptions = {}) {
       await main({
         argv: ['--env', org.origin, '--app', appUniqueName(spec), '--out', out, ...(managed ? ['--include-managed', '--managed-manifest', store] : [])],
         stderr: { write: (t) => { said.push(String(t)); return true; } }, exit: () => {}, emitResult: (ok, payload) => { emitted = { ok, payload }; },
-        preflightAuth: async () => ({ ok: true }), httpClient: harness.client,
-        ...(connections ? { connections: async () => connections.map((c) => ({ ...c })) } : {}),
+        // Both downloads read through the engine, over the fake's socket as the command line's run does: the managed restore reads
+        // through the run's own read session.
+        preflightAuth: async () => ({ ok: true }), transport: harness.commandLineTransport(),
+        ...(connections ? { connections: async () => { connectionsAsked += 1; return connections.map((c) => ({ ...c })); } } : {}),
       });
     } finally {
       for (const x of streams) x.s.write = x.write;
@@ -82,7 +85,7 @@ async function builtLifecycle(spec, orgOptions = {}, buildOptions = {}) {
     assert.equal(step.value.result.ok, true, JSON.stringify(step.value.result.steps || step.value.result));
     return step;
   }
-  return { org, harness, store, built, download, rebuild };
+  return { org, harness, store, built, download, rebuild, connectionsAsked: () => connectionsAsked };
 }
 
 const familyWrites = (org, step) => org.requests.slice(step.mark, step.end)
@@ -316,8 +319,8 @@ test('protected configuration restored by a managed download rebuilds completely
 // read is no proof, so the reference is left out as `page-unready` and the download still succeeds. Two references one page names share
 // one read, and the connection id is in nothing the download writes or prints, even in a failed read's message.
 async function withDefaultReader(origin, run) {
-  const auth = require('../lib/dataverse-auth.js');
-  const makerSdk = require('../lib/maker-sdk.js');
+  const auth = require('../host/dataverse-auth.js');
+  const makerSdk = require('../host/maker-sdk.js');
   const saved = { getAuthTokenAsync: auth.getAuthTokenAsync, getPowerAppsTokenAsync: auth.getPowerAppsTokenAsync, createMakerSdk: makerSdk.createMakerSdk };
   const reader = { mode: 'sdk', listed: [], sdk: 0, pac: [] };
   auth.getAuthTokenAsync = async () => 'synthetic-dataverse-token';
@@ -430,11 +433,13 @@ test('a reference a page names is restored only when the connections prove it bo
   const referenceRows = () => JSON.stringify([...org.rowsOf('connectionreferences').values()].map((r) => r.data));
   const rowsBefore = referenceRows();
   const fromDownload = org.mark();
-  const reason = require('../lib/managed-restore-report.js').REASONS['page-unready'];
+  const reason = require('../host/managed-restore-report.js').REASONS['page-unready'];
   const left = (dl) => dl.payload.managedConnectionReferences.omitted.map((o) => [o.key, o.code, o.reason]);
 
   // The connection is there and is one of the reference's connector: restored, and its rebuild writes the page through the gate.
   const bound = await app.download({ managed: true, connections: usable });
+  // The given connections are the ones the restore asks for, once, on the engine's route.
+  assert.equal(app.connectionsAsked(), 1);
   assert.deepEqual(bound.payload.managedConnectionReferences.restored, ['contoso_sp']);
   assert.deepEqual(left(bound), []);
   assert.deepEqual(bound.spec.connectionReferences, [{ logicalName: 'contoso_sp', connectorId: SP, name: 'SharePoint', description: 'Lists' }]);
@@ -468,4 +473,54 @@ test('a reference a page names is restored only when the connections prove it bo
   ];
   for (const [where, text] of written) for (const canary of Object.values(CONFIG_CANARY)) assert.ok(!text.includes(canary), `${canary} in ${where}`);
   assert.deepEqual(org.unexpected, []);
+});
+// The download's connections read starts two Azure CLI token reads (host/sdk-first.js powerAppsPreflight) before an SDK is made. The
+// download hands them the end of the process, as connector.js does: Ctrl+C while they run stops both Azure CLI trees — the program
+// doing the work, not only the shim Node started (helpers/secure-build-root.js fakeCli records each pid) — and pac is never asked.
+// The process is ended from JavaScript (process.emit), with nothing of the program's listening; the cleanup then ends it as cancelled
+// (host/node/exit-cleanup.js), and that call is recorded here instead of carried out, so the test runner lives on to look.
+test('Ctrl+C while the download reads the connections\' tokens stops both Azure CLI trees, never asks pac, and ends the process as cancelled before it answers', async (t) => {
+  const { fakeCli, alive, until } = require('./helpers/secure-build-root.js');
+  const spec = configuredSpec();
+  spec.pages = [{ key: 'preview', name: 'Preview', purpose: 'Preview items', dataSources: ['contoso_item'], source: { kind: 'tsx', codeFile: 'KitchenPage.tsx' }, connectorBindings: [{ logicalName: 'contoso_sp', connectorId: SP }] }];
+  spec.appShell.areas[0].groups[0].subAreas.push({ page: 'preview', title: 'Preview' });
+  const usable = [{ connectionId: CONFIG_CANARY.connection, connectorId: SP, displayName: 'SharePoint' }];
+  const bindings = readDeploymentBindings({ ConnectionReferences: [{ LogicalName: 'contoso_sp', ConnectionId: CONFIG_CANARY.connection, ConnectorId: SP }] }, spec);
+  const app = await builtLifecycle(spec, { configuration: true }, { configurationBindings: bindings, connections: usable });
+  const fake = fakeCli(t);
+  // 'fail' after the hold: a read that is not stopped ends as a refusal, which is what would send the read to pac.
+  fake.set({ hold: 8000, mode: 'fail' });
+  const pac = [];
+  pacStandIn = async (args) => { pac.push(args); return { status: 0, stdout: JSON.stringify(usable), stderr: '' }; };
+  const saved = { exit: process.exit, kill: process.kill };
+  let answered = false;
+  const ends = [];
+  let pending = null;
+  try {
+    pending = app.download({ managed: true }).finally(() => { answered = true; });
+    const launches = await fake.started(2);
+    const natural = Math.min(...launches.map((l) => l.start + l.hold));
+    process.exit = (code) => { ends.push({ code, answered }); };
+    // Only the process's own end is recorded instead of carried out. On Linux and macOS the cleanup stops each Azure CLI tree with
+    // process.kill (host/process-runner.js killProcessTree; Windows runs taskkill), and those must reach the trees.
+    process.kill = (pid, signal) => { if (pid !== process.pid) return saved.kill.call(process, pid, signal); ends.push({ pid, signal, answered }); return true; };
+    try {
+      process.emit('SIGINT');
+    } finally {
+      Object.assign(process, saved);
+    }
+    const goneBy = await until(() => launches.every((l) => !alive(l.pid) && !alive(l.child)), 1000);
+    const cancelled = process.platform === 'win32' ? { code: 0xC000013A, answered: false } : { pid: process.pid, signal: 'SIGINT', answered: false };
+    assert.deepEqual(ends, [cancelled], 'the process is ended as cancelled, before the download answered');
+    assert.ok(goneBy && Date.now() < natural, `both Azure CLI trees were stopped with the process: ${JSON.stringify(launches.map((l) => [alive(l.pid), alive(l.child)]))}`);
+    // What the program would do after the end it was not allowed to carry out: no fallback for a cancelled read.
+    const after = await pending;
+    assert.deepEqual(pac, [], 'pac was never asked');
+    assert.deepEqual(after.payload.managedConnectionReferences.restored, []);
+  } finally {
+    Object.assign(process, saved);
+    // A failed check must not leave the download running past the test.
+    if (pending) await pending.catch(() => {});
+    pacStandIn = null;
+  }
 });

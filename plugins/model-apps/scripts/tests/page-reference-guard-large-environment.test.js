@@ -1,5 +1,5 @@
 'use strict';
-// The page-reference guard (lib/page-reference-guard.js) on an environment with thousands of forms, through the real bundle and the plugin's own HttpClient.
+// The page-reference guard (engine/features/forms/page-reference-guard.js) on an environment with thousands of forms, through the real bundle and the plugin's own HttpClient.
 //
 // The guard reads every system form of every table, with its formxml, in both layers. Measured on an environment of 3700 forms, ONE answer of the saved layer
 // took 80 s — longer than the client's 60 s read timeout — so the read was cut off with ECONNRESET on every attempt and every page delete, and every teardown
@@ -10,11 +10,11 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createAzHttpClient } = require('../lib/sdk-http-client.js');
-const { createMakerSdk, createNodeWorkspaceStorage } = require('../lib/maker-sdk.js');
-const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
-const { runTeardown } = require('../lib/sdk-teardown.js');
-const { manifestResourceName } = require('../lib/page-manifest.js');
+const { createAzHttpClient } = require('../host/sdk-http-client.js');
+const { createMakerSdk, createNodeWorkspaceStorage } = require('../host/maker-sdk.js');
+const { makeGenpageSdk } = require('../host/genpage-sdk.js');
+const { runTeardown } = require('../host/sdk-teardown.js');
+const { manifestResourceName } = require('../../engine/features/pages/manifest.js');
 const { createFakeAppsOrg, json } = require('./helpers/fake-apps-org.js');
 const { appSitemapLinkRows } = require('./helpers/app-sitemap-link-rows.js');
 const { largeFormEnvironment, plainForms } = require('./helpers/large-form-environment.js');
@@ -63,7 +63,7 @@ test(`the modelled environment ends an UNPAGED saved-layer read of ${FORMS} form
   const env = largeFormEnvironment({ forms: environmentForms(), origin: ORIGIN });
   const client = createAzHttpClient(ORIGIN, { getToken: () => 'test-token', request: env.wrap(async () => { throw new Error('only forms are read here'); }), sleep: async () => {} });
   await assert.rejects(client.get(`${ORIGIN}/api/data/v9.0/systemforms/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=formid,objecttypecode,name,type,formxml`), /read ECONNRESET/);
-  // The client's six attempts (lib/sdk-http-client.js): the first and five more, each cut off at the timeout.
+  // The client's six attempts (host/sdk-http-client.js): the first and five more, each cut off at the timeout.
   assert.deepStrictEqual(env.log.map((e) => [e.layer, e.rows, e.ms, e.outcome]), Array.from({ length: 6 }, () => ['saved', FORMS, READ_TIMEOUT_MS, 'ECONNRESET']));
 });
 

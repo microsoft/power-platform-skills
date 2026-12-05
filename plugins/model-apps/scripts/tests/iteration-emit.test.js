@@ -4,7 +4,7 @@
 //
 // The bundled SDK compiles a page with TypeScript's `transpileModule` and `{ target: ES5, module: ES2020, jsx: React,
 // downlevelIteration: true }` — its default iteration profile, 'iterator', which is what the maker portal's page compiler source
-// sets too (scripts/lib/typescript-compiler.js keeps the compiler the portal uses). Under it the inlined helpers follow
+// sets too (scripts/host/typescript-compiler.js keeps the compiler the portal uses). Under it the inlined helpers follow
 // `Symbol.iterator`: a spread becomes `__spreadArray([], __read(value), false)`, a `for...of` loop walks `__values(value)`, and an
 // array destructure reads `__read(value, n)`, so a Map, a Set, their iterators, a generator, a native `matchAll` result,
 // URLSearchParams, FormData, Headers and a string iterate as modern JavaScript does.
@@ -24,7 +24,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { loadVendoredTypeScript } = require('../lib/typescript-compiler.js');
+const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
 
 const RULES = fs.readFileSync(path.join(__dirname, '..', '..', 'references', 'rules.md'), 'utf8').replace(/\r\n?/g, '\n');
 const HEADING = '### 5. Iteration that another page compiler can lose';
@@ -352,8 +352,8 @@ test('Critical Rule 24 names the forms, the conversion and the section, after Ru
 // "changed" for its new emit, nor report its published copy as different from the record a build kept of it: the page keeps the bytes it was
 // published with until its source or its data sources change — and then it is compiled again, with iterator support.
 test('a page stored with the legacy emit keeps it on an unchanged update, a rename and a published-copy check, and takes the iterator emit when its source changes', async () => {
-  const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
-  const { sha256 } = require('../lib/hash.js');
+  const { makeGenpageSdk } = require('../host/genpage-sdk.js');
+  const { sha256 } = require('../../engine/support/hash.js');
   const { FakeGenPageServer, INSTANCE } = require('./helpers/fake-genpage-server.js');
   const source = "import * as React from 'react';\nconst m = new Map<string, number>([['a', 1]]);\nexport default function Page() { return <div>{[...m.keys()].length}</div>; }\n";
   const legacy = compile(source, 'legacy').outputText;
@@ -393,8 +393,8 @@ test('a page stored with the legacy emit keeps it on an unchanged update, a rena
 });
 
 test('a page stored with the legacy emit is compiled again when only its data sources change — the same source then reads the values the legacy emit lost', async () => {
-  const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
-  const { sha256 } = require('../lib/hash.js');
+  const { makeGenpageSdk } = require('../host/genpage-sdk.js');
+  const { sha256 } = require('../../engine/support/hash.js');
   const { FakeGenPageServer, INSTANCE, ACCOUNT_TABLE } = require('./helpers/fake-genpage-server.js');
   const source = "import * as React from 'react';\nconst m = new Map<string, number>([['a', 1]]);\nexport default function Page() { return <div>{[...m.keys()].length}</div>; }\n";
   const legacy = compile(source, 'legacy').outputText;
@@ -425,7 +425,7 @@ test('a page stored with the legacy emit is compiled again when only its data so
 // (spreads and loops kept as written) — this fails first: then Critical Rule 24 and Common Errors §5 in references/rules.md, the
 // skills that repeat the rule, and the expectations in this file are revised together.
 test('the real SDK stores a page compiled exactly as these proofs compile it under iterator support: ES5 with downlevelIteration, never the legacy emit', async () => {
-  const { makeGenpageSdk } = require('../lib/genpage-sdk.js');
+  const { makeGenpageSdk } = require('../host/genpage-sdk.js');
   const { FakeGenPageServer, INSTANCE } = require('./helpers/fake-genpage-server.js');
   const source = [
     "import * as React from 'react';",
