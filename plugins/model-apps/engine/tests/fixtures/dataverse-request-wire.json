@@ -2501,5 +2501,386 @@
    },
    "synchronous": false
   }
+ },
+ "producers": {
+  "protected verify: a Custom API with a request parameter and a response property": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='connectionreference')?$select=ObjectTypeCode",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": [
+      [
+       "Consistency",
+       "Strong"
+      ]
+     ],
+     "body": null,
+     "facet": null
+    },
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='customapi')?$select=ObjectTypeCode",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": [
+      [
+       "Consistency",
+       "Strong"
+      ]
+     ],
+     "body": null,
+     "facet": null
+    },
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='duplicaterule')?$select=ObjectTypeCode",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": [
+      [
+       "Consistency",
+       "Strong"
+      ]
+     ],
+     "body": null,
+     "facet": null
+    },
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='customapirequestparameter')?$select=ObjectTypeCode",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": [
+      [
+       "Consistency",
+       "Strong"
+      ]
+     ],
+     "body": null,
+     "facet": null
+    },
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='customapiresponseproperty')?$select=ObjectTypeCode",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": [
+      [
+       "Consistency",
+       "Strong"
+      ]
+     ],
+     "body": null,
+     "facet": null
+    },
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='duplicaterulecondition')?$select=ObjectTypeCode",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": [
+      [
+       "Consistency",
+       "Strong"
+      ]
+     ],
+     "body": null,
+     "facet": null
+    },
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/customapis(7a5aa7ef-4693-5b3f-b296-a2519dd9ee1d)?$select=customapiid,uniquename,name,displayname,description,bindingtype,boundentitylogicalname,isfunction,isprivate,allowedcustomprocessingsteptype,workflowsdkstepenabled,executeprivilegename,_plugintypeid_value",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    },
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/customapirequestparameters(10c9e798-5791-512b-8829-8050875b36cd)?$select=customapirequestparameterid,uniquename,name,displayname,description,type,logicalentityname,isoptional,_customapiid_value",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    },
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/customapiresponseproperties(a5d7e0d8-3fab-529a-a6df-d50baef1a517)?$select=customapiresponsepropertyid,uniquename,name,displayname,description,type,logicalentityname,_customapiid_value",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "answer": {
+    "found": {
+     "state": "present",
+     "id": "7a5aa7ef-4693-5b3f-b296-a2519dd9ee1d",
+     "childIds": {
+      "request:a": "10c9e798-5791-512b-8829-8050875b36cd",
+      "response:r": "a5d7e0d8-3fab-529a-a6df-d50baef1a517"
+     }
+    }
+   }
+  },
+  "protected verify: a duplicate rule with one condition": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='connectionreference')?$select=ObjectTypeCode",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": [
+      [
+       "Consistency",
+       "Strong"
+      ]
+     ],
+     "body": null,
+     "facet": null
+    },
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='customapi')?$select=ObjectTypeCode",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": [
+      [
+       "Consistency",
+       "Strong"
+      ]
+     ],
+     "body": null,
+     "facet": null
+    },
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='duplicaterule')?$select=ObjectTypeCode",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": [
+      [
+       "Consistency",
+       "Strong"
+      ]
+     ],
+     "body": null,
+     "facet": null
+    },
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='customapirequestparameter')?$select=ObjectTypeCode",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": [
+      [
+       "Consistency",
+       "Strong"
+      ]
+     ],
+     "body": null,
+     "facet": null
+    },
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='customapiresponseproperty')?$select=ObjectTypeCode",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": [
+      [
+       "Consistency",
+       "Strong"
+      ]
+     ],
+     "body": null,
+     "facet": null
+    },
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='duplicaterulecondition')?$select=ObjectTypeCode",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": [
+      [
+       "Consistency",
+       "Strong"
+      ]
+     ],
+     "body": null,
+     "facet": null
+    },
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/duplicaterules(e18f2a99-fe78-5a19-b0af-6b15e781304d)?$select=duplicateruleid,name,description,baseentityname,matchingentityname,iscasesensitive,excludeinactiverecords,statecode,statuscode",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    },
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/duplicateruleconditions(c604f0b8-24c5-5e0e-b833-c6b3fea33d1c)?$select=duplicateruleconditionid,baseattributename,matchingattributename,operatorcode,operatorparam,ignoreblankvalues,_regardingobjectid_value",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    },
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/duplicaterules(e18f2a99-fe78-5a19-b0af-6b15e781304d)?$select=duplicateruleid,name,description,baseentityname,matchingentityname,iscasesensitive,excludeinactiverecords,statecode,statuscode",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    },
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/duplicateruleconditions(c604f0b8-24c5-5e0e-b833-c6b3fea33d1c)?$select=duplicateruleconditionid,baseattributename,matchingattributename,operatorcode,operatorparam,ignoreblankvalues,_regardingobjectid_value",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    },
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/duplicateruleconditions?$select=duplicateruleconditionid,_regardingobjectid_value&$filter=_regardingobjectid_value eq e18f2a99-fe78-5a19-b0af-6b15e781304d",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "answer": {
+    "found": {
+     "state": "present",
+     "id": "e18f2a99-fe78-5a19-b0af-6b15e781304d",
+     "childIds": {
+      "e": "c604f0b8-24c5-5e0e-b833-c6b3fea33d1c"
+     }
+    }
+   }
+  },
+  "protected verify: a Custom API, its row read fails": {
+   "trail": [
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='connectionreference')?$select=ObjectTypeCode",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": [
+      [
+       "Consistency",
+       "Strong"
+      ]
+     ],
+     "body": null,
+     "facet": null
+    },
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='customapi')?$select=ObjectTypeCode",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": [
+      [
+       "Consistency",
+       "Strong"
+      ]
+     ],
+     "body": null,
+     "facet": null
+    },
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='duplicaterule')?$select=ObjectTypeCode",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": [
+      [
+       "Consistency",
+       "Strong"
+      ]
+     ],
+     "body": null,
+     "facet": null
+    },
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='customapirequestparameter')?$select=ObjectTypeCode",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": [
+      [
+       "Consistency",
+       "Strong"
+      ]
+     ],
+     "body": null,
+     "facet": null
+    },
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='customapiresponseproperty')?$select=ObjectTypeCode",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": [
+      [
+       "Consistency",
+       "Strong"
+      ]
+     ],
+     "body": null,
+     "facet": null
+    },
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/EntityDefinitions(LogicalName='duplicaterulecondition')?$select=ObjectTypeCode",
+     "optionKeys": [
+      "headers"
+     ],
+     "headers": [
+      [
+       "Consistency",
+       "Strong"
+      ]
+     ],
+     "body": null,
+     "facet": null
+    },
+    {
+     "verb": "get",
+     "url": "https://contoso.crm.dynamics.com/api/data/v9.0/customapis(7a5aa7ef-4693-5b3f-b296-a2519dd9ee1d)?$select=customapiid,uniquename,name,displayname,description,bindingtype,boundentitylogicalname,isfunction,isprivate,allowedcustomprocessingsteptype,workflowsdkstepenabled,executeprivilegename,_plugintypeid_value",
+     "optionKeys": null,
+     "headers": null,
+     "body": null,
+     "facet": null
+    }
+   ],
+   "answer": {
+    "error": {
+     "code": "create-identity-unverified",
+     "message": "the bound customApi of customApi \"contoso_calc\" could not be read"
+    }
+   }
+  }
  }
 }

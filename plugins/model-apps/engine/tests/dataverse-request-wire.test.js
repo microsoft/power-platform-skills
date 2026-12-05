@@ -23,14 +23,15 @@ const skip = V2 ? false : 'the v2 bundle is not vendored';
 const ORG = 'https://contoso.crm.dynamics.com';
 const FACET = 'wirePin';
 
-// A transport that records each call as it is made and answers 200, or fails a URL the case names.
-function recordingTransport(trail, { failing = () => false } = {}) {
+// A transport that records each call as it is made and answers 200 (with `answers(url)`'s body when it has one), or fails a URL
+// the case names.
+function recordingTransport(trail, { failing = () => false, answers = () => undefined } = {}) {
   const record = (verb, url, body, options) => {
     const headers = options && options.headers ? Object.entries(options.headers) : null;
     const bodyText = body === undefined ? null : body instanceof Uint8Array ? `bytes:${Buffer.from(body).toString('hex')}` : JSON.stringify(body);
     trail.push({ verb, url, optionKeys: options ? Object.keys(options) : null, headers, body: bodyText === null ? null : crypto.createHash('sha256').update(bodyText).digest('hex').slice(0, 16), facet: facetOf(options, FACET) ?? null });
   };
-  const answer = (url) => (failing(url) ? Promise.reject(new Error(`socket closed at ${url}`)) : Promise.resolve({ status: 200, headers: {}, body: { value: [] } }));
+  const answer = (url) => (failing(url) ? Promise.reject(new Error(`socket closed at ${url}`)) : Promise.resolve({ status: 200, headers: {}, body: answers(url) ?? { value: [] } }));
   return {
     get: (url, options) => { record('get', url, undefined, options); return answer(url); },
     post: (url, body, options) => { record('post', url, body, options); return answer(url); },
@@ -256,10 +257,12 @@ const EXTRAS = [
 const APPS_PATH = '/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name,uniquename,description,componentstate';
 const API_URLS = ['accounts', '/accounts', '', '//accounts', '/accounts#x', 'accounts\n', '/', APPS_PATH];
 
-// The command-line callers that read through the SDK's client, each call as it makes it (one argument, no options): the app list
-// (scripts/apps.js: the saved layer through a bound function, the published layer, a continuation of either, one app by name)
-// over a solution-less SDK, and the protected configuration verify (scripts/host/verify-node.js: an exact-id row, a namesake
-// query with its literal percent-encoded, a member table's component type). A failing transport pins the error each sees.
+// RAW SHAPES: the command-line callers that read through the SDK's client, each call written out here as a literal input of the
+// shape the caller makes (one argument, no options) — not driven through the caller itself: the app list (scripts/apps.js: the
+// saved layer through a bound function, the published layer, a continuation of either, one app by name) over a solution-less
+// SDK, and the configuration verify's read shapes (an exact-id row, a namesake query with its literal percent-encoded, a member
+// table's component type). Eight answer 200; three meet a failing transport (the saved layer, a continuation, the exact row).
+// What the protected verify's producer actually sends is pinned by PRODUCERS below.
 const failingTransport = (trail) => recordingTransport(trail, { failing: () => true });
 const APPS_NEXT = `${ORG}/api/data/v9.0/appmodules/Microsoft.Dynamics.CRM.RetrieveUnpublishedMultiple()?$select=appmoduleid,name&$skiptoken=%3Ccookie%20page%3D%222%22%2F%3E`;
 const ROW_READ = '/customapis(00000000-0000-0000-0000-000000000003)?$select=customapiid,uniquename,name,displayname';
@@ -277,6 +280,73 @@ const CALLERS = [
   ['configuration verify: an exact-id row, the transport fails', (c) => c.get(ROW_READ), { transport: failingTransport }],
 ];
 
+// PRODUCER CALLS: the protected verify's own producer, driven as scripts/host/verify-node.js drives it — protectedVerifyPort
+// (host/configuration-protected.js) over `client(sdk)` for a spec under configurationIdentity "stable-v1" and a binding store
+// that holds each item at the ids its declaration derives — so every URL is the one the producer builds: the member tables'
+// component types, readConfigurationRow's full projection of the root, each bound child's exact read (a Custom API's request
+// parameter and response property), and for a duplicate rule its judged child graph (the filtered collection of its
+// conditions). A small answering transport hands back the bound rows, so the producer reads to its end; a changed projection or
+// a read added, dropped or reordered is red here, and so is a changed answer.
+const PRODUCER_SPEC = Object.freeze({
+  configurationIdentity: 'stable-v1',
+  customApis: [{ uniqueName: 'contoso_Calc', isFunction: true, requestParameters: [{ uniqueName: 'A', type: 'integer' }], responseProperties: [{ uniqueName: 'R', type: 'string' }] }],
+  duplicateDetectionRules: [{ key: 'email', name: 'Same email', entity: 'contact', conditions: [{ key: 'e', column: 'emailaddress1', match: 'exact' }] }],
+});
+// The ids planOf derives from that declaration (the binding store holds them; the answering rows carry them).
+const CALC = '7a5aa7ef-4693-5b3f-b296-a2519dd9ee1d';
+const CALC_A = '10c9e798-5791-512b-8829-8050875b36cd';
+const CALC_R = 'a5d7e0d8-3fab-529a-a6df-d50baef1a517';
+const EMAIL = 'e18f2a99-fe78-5a19-b0af-6b15e781304d';
+const EMAIL_E = 'c604f0b8-24c5-5e0e-b833-c6b3fea33d1c';
+// The bound rows as Dataverse answers them, each equal to what the declaration expects.
+const BOUND_ROWS = Object.freeze({
+  [CALC]: { customapiid: CALC, uniquename: 'contoso_Calc', name: 'contoso_Calc', displayname: 'contoso_Calc', description: 'contoso_Calc', bindingtype: 0, boundentitylogicalname: null, isfunction: true, isprivate: false, allowedcustomprocessingsteptype: 0, workflowsdkstepenabled: false, executeprivilegename: null, _plugintypeid_value: null },
+  [CALC_A]: { customapirequestparameterid: CALC_A, uniquename: 'A', name: 'contoso_Calc.A', displayname: 'A', description: 'A', type: 7, logicalentityname: null, isoptional: false, _customapiid_value: CALC },
+  [CALC_R]: { customapiresponsepropertyid: CALC_R, uniquename: 'R', name: 'contoso_Calc.R', displayname: 'R', description: 'R', type: 10, logicalentityname: null, _customapiid_value: CALC },
+  [EMAIL]: { duplicateruleid: EMAIL, name: 'Same email', description: null, baseentityname: 'contact', matchingentityname: 'contact', iscasesensitive: false, excludeinactiverecords: false, statecode: 1, statuscode: 2 },
+  [EMAIL_E]: { duplicateruleconditionid: EMAIL_E, baseattributename: 'emailaddress1', matchingattributename: 'emailaddress1', operatorcode: 0, operatorparam: null, ignoreblankvalues: false, _regardingobjectid_value: EMAIL },
+});
+const PRODUCER_STORE = Object.freeze({
+  groups: [
+    { family: 'customApi', key: 'contoso_calc', generation: 1, records: [{ kind: 'customApi', key: 'contoso_calc', id: CALC }, { kind: 'customApiRequestParameter', key: '["contoso_calc","request:a"]', id: CALC_A }, { kind: 'customApiResponseProperty', key: '["contoso_calc","response:r"]', id: CALC_R }] },
+    { family: 'duplicateRule', key: 'email', generation: 1, records: [{ kind: 'duplicateRule', key: 'email', id: EMAIL }, { kind: 'duplicateRuleCondition', key: '["email","e"]', id: EMAIL_E }] },
+  ],
+  pending: [],
+  invalid: [],
+});
+// Answers, by the URL the producer sent:
+//   .../customapis(<id>)?$select=...                          -> that bound row, with a row version
+//   .../EntityDefinitions(LogicalName='customapi')?$select=... -> { ObjectTypeCode }
+//   ...?$select=...&$filter=_regardingobjectid_value eq <id>  -> { value: [the bound rows under that parent] }
+function boundAnswers(url) {
+  const u = new URL(url);
+  const exact = /\/[a-z]+\(([0-9a-f-]{36})\)$/.exec(u.pathname);
+  if (exact && BOUND_ROWS[exact[1]]) return { '@odata.etag': 'W/"1"', ...BOUND_ROWS[exact[1]] };
+  const table = /EntityDefinitions\(LogicalName='([a-z]+)'\)/.exec(decodeURIComponent(u.pathname));
+  if (table) return { ObjectTypeCode: 10000 + table[1].length };
+  const under = /^(_[a-z]+_value) eq ([0-9a-f-]{36})$/.exec(u.searchParams.get('$filter') || '');
+  if (under) return { value: Object.values(BOUND_ROWS).filter((row) => row[under[1]] === under[2]) };
+  return undefined;
+}
+const PRODUCERS = [
+  ['protected verify: a Custom API with a request parameter and a response property', 'customApi', 'contoso_Calc', {}],
+  ['protected verify: a duplicate rule with one condition', 'duplicateRule', 'email', {}],
+  ['protected verify: a Custom API, its row read fails', 'customApi', 'contoso_Calc', { failing: (url) => url.includes('/customapis(') }],
+];
+async function producersOf(client) {
+  const { protectedVerifyPort } = require('../../scripts/host/configuration-protected.js');
+  const out = {};
+  for (const [name, kind, key, options] of PRODUCERS) {
+    const trail = [];
+    const sdk = makeSdk(recordingTransport(trail, { answers: boundAnswers, ...options }), { solutionUniqueName: 'ContosoCore' });
+    const port = protectedVerifyPort({ spec: PRODUCER_SPEC, manifest: PRODUCER_STORE, dataverse: client(sdk), solution: 'ContosoCore' });
+    const answer = await port.resolve({ kind, key }).then((found) => ({ found }), (e) => ({ error: { code: e.code ?? null, message: e.message } }));
+    await sdk.dispose();
+    out[name] = { trail, answer };
+  }
+  return out;
+}
+
 async function moreOf(client) {
   const sdk = makeSdk(recordingTransport([]), { solutionUniqueName: 'ContosoCore' });
   const apiUrl = API_URLS.map((text) => client(sdk).apiUrl(text));
@@ -284,7 +354,7 @@ async function moreOf(client) {
   const plain = makeSdk(recordingTransport([]));
   const apiUrlSolutionless = ['/', APPS_PATH].map((text) => client(plain).apiUrl(text));
   await plain.dispose();
-  return { continuations: await rowsOf(client, CONTINUATIONS), refused: await rowsOf(client, REFUSED), extras: await rowsOf(client, EXTRAS), apiUrl, apiUrlSolutionless, callers: await rowsOf(client, CALLERS) };
+  return { continuations: await rowsOf(client, CONTINUATIONS), refused: await rowsOf(client, REFUSED), extras: await rowsOf(client, EXTRAS), apiUrl, apiUrlSolutionless, callers: await rowsOf(client, CALLERS), producers: await producersOf(client) };
 }
 
 const raw = (sdk) => sdk.dataverse;
@@ -302,7 +372,7 @@ async function trailsOf(client) {
     failures: await failuresOf(client),
     gated: await gatedOf(client),
     // Added later, recorded from the raw client of the code before the move as the rows above were: continuations, the requests
-    // the SDK's request call refuses before sending, and the members the first rows left out.
+    // the SDK's request call refuses before sending, the members the first rows left out, and the protected verify's producer.
     ...await moreOf(client),
   };
 }
