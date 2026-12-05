@@ -28,7 +28,7 @@ for (const name of ['runWithManagedCreateSet', 'withManagedCreateSetView']) {
   };
 }
 const { createManagedCreateContext } = require('../host/managed-create-context.js');
-const { checkedRunOf } = require('../lib/managed-checked-run.js');
+const { checkedRunOf } = require('../host/managed-checked-run.js');
 
 const dirs = [];
 test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }); });

@@ -65,7 +65,7 @@ const RELEASED = {
     'interpretCompositePush', 'interpretPushResult', 'markPreSend', 'primaryDispatchEvidence'],
   'scripts/host/stable-view-refusal.js': ['acceptRefusal', 'fileOf', 'heldPlan', 'heldRefusal', 'heldStop', 'keptDraft', 'keptRefusedDraft', 'pendingAdvice', 'placeOf', 'readAt',
     'refusedStop', 'resumeReader', 'retireRefusal', 'underLease', 'unproved'],
-  'scripts/lib/managed-checked-run.js': ['answeredBy', 'checkedRunOf', 'sealCheckedRun'],
+  'scripts/host/managed-checked-run.js': ['answeredBy', 'checkedRunOf', 'sealCheckedRun'],
   'scripts/host/connection-inventory-refusals.js': ['inventoryRefusal', 'isInventoryRefusal'],
   'scripts/host/publication-pin-screen.js': ['answerTo', 'bodyText', 'headerValue', 'isBatchPath', 'isReadMethod', 'pathnameOf', 'pinPathOf', 'screenPinnedBatch', 'screenPinnedWrite'],
   'scripts/host/withhold-all-batch.js': ['MAX_BATCH_PARTS', 'MAX_BATCH_TEXT', 'MAX_XML_ELEMENTS', 'screenWithheldAll'],

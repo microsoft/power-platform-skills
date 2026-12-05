@@ -9,7 +9,7 @@
 // so a wrapper installed later would never see their calls.
 
 require('./helpers/own-temp-folder.js');
-const checkedRuns = require('../lib/managed-checked-run.js');
+const checkedRuns = require('../host/managed-checked-run.js');
 const protectedSets = require('../host/configuration-protected-sets.js');
 
 const contexts = [];

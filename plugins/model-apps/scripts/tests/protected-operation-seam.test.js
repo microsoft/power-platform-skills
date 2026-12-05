@@ -15,7 +15,7 @@ const { withManagedCreateSetView } = require('../host/managed-create-transport.j
 const { sendingIn } = require('./helpers/sdk-views.js');
 const { protectedOperationSeam, protectedLeasePort } = require('../host/configuration-protected-sets.js');
 const { createEngineConfigurationRuntime } = require('../host/configuration-build.js');
-const { checkedRunOf } = require('../lib/managed-checked-run.js');
+const { checkedRunOf } = require('../host/managed-checked-run.js');
 
 const ADDS_A_CHILD = { ...API, description: 'Adds two numbers', requestParameters: [...API.requestParameters, { uniqueName: 'B', type: 'string' }] };
 const failureText = (err) => `${err && err.code} ${err && err.message} ${JSON.stringify(err)}`;
@@ -703,7 +703,7 @@ test('only the protected configuration step requires the seam\'s and the checked
   const seam = 'scripts/host/configuration-protected-sets.js';
   // The seam's rules name the checked run in their prose only: they require nothing of it, and are handed the answer check.
   const rules = 'engine/features/configuration/configuration-protected-sets.js';
-  const home = 'scripts/lib/managed-checked-run.js';
+  const home = 'scripts/host/managed-checked-run.js';
   assert.doesNotMatch(fs.readFileSync(path.join(root, rules), 'utf8'), /require\([^)]*managed-checked-run/);
   allowed.add(rules);
   for (const file of ruleFiles) assert.doesNotMatch(fs.readFileSync(path.join(root, file), 'utf8'), /require\([^)]*(?:managed-checked-run|configuration-protected-sets)/, file);

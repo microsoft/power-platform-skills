@@ -957,7 +957,7 @@ function installChild(configFile) {
     emit(line);
   } : emit;
   if (checkedRuns) {
-    const sealed = require(pluginFile('scripts/lib/managed-checked-run.js'));
+    const sealed = require(pluginFile('scripts/host/managed-checked-run.js'));
     const checkedRunOf = sealed.checkedRunOf;
     let runs = 0;
     try {

@@ -28,7 +28,7 @@ const { createTerminalAuthority, TERMINAL_CODES } = require('../../engine/gates/
 const { createConfigurationOpener, createSetDrivers, familyAnswer } = require('../host/build-create-drivers.js');
 const { sealOperationSeam } = require('../host/configuration-protected-sets.js');
 const { mintOperation, enterOperation, leaseParent, isLeaseParent } = require('../../engine/gates/build-operations.js');
-const { checkedRunOf } = require('../lib/managed-checked-run.js');
+const { checkedRunOf } = require('../host/managed-checked-run.js');
 
 const KV = '/subscriptions/00000000-0000-4000-8000-000000000001/resourceGroups/rg/providers/Microsoft.KeyVault/vaults/vault-sample/secrets/key-sample';
 const SPEC = configSpec({ customApis: [], environmentVariables: [{ schemaName: 'contoso_Key', type: 'secret' }] });
