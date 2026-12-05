@@ -188,18 +188,24 @@ test('sdk-codes --check rebuilds the code table at the commit and exits 1 naming
   assert.equal(git(root, 'status', '--porcelain'), status, 'the checkout is unchanged');
 });
 
-test('build.js refuses a check or an out folder without --v2, a commit without --from-src, and a code-table path outside the checkout', () => {
+test('build.js refuses the retired v1 build with the arguments — before the checkout, a dependency or any provenance is read — and a commit without --from-src, and a code-table path outside the checkout', () => {
   const sdk = makeTempDir('vendor-check-flags-');
   const run = (...args) => node([path.join(BUILD_DIR, 'build.js'), '--sdk', sdk, ...args]);
+  // `sdk` is an empty folder, so any read of it would answer "SDK entry not found" instead: the refusal is the first answer.
+  const v1 = /^REFUSING: the v1 SDK bundle is no longer vendored; build the v2 files with --v2 \(see build-v2\.js\)\.\r?\n$/;
   for (const [args, message] of [
-    [['--check'], /--check and --out build the v2 files/],
-    [['--out', sdk], /--check and --out build the v2 files/],
+    [[], v1],
+    [['--check'], v1],
+    [['--out', sdk], v1],
+    [['--from-src', '--commit', 'HEAD', '--deps', sdk], v1],
     [['--v2', '--commit', 'HEAD'], /--commit builds from the commit's sources/],
   ]) {
     const r = run(...args);
     assert.equal(r.status, 2, `${args.join(' ')}: ${r.stderr}`);
     assert.match(r.stderr, message);
+    assert.equal(r.stdout, '', args.join(' '));
   }
+  assert.deepEqual(fs.readdirSync(sdk), [], 'nothing is written');
   // With --commit the code-table paths are paths in the checkout, read from the commit: one outside it is refused.
   const { root, first } = monorepo();
   const outside = node([path.join(BUILD_DIR, 'build.js'), '--sdk', root, '--v2', '--from-src', '--commit', first, '--codes-table', path.join(sdk, 'table.ts')]);

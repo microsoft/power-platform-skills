@@ -15,7 +15,7 @@
 typescript/** -text
 
 # The v2 SDK is vendored as a hosted core plus Node adapters (_vendor-build/build-v2.js); PROVENANCE.v2.json records
-# the hash of each, so they are kept byte-exact too.
+# the hash of each, so they are kept byte-exact.
 cds-maker-sdk.v2.core.cjs -text
 cds-maker-sdk.v2.node.cjs -text
 

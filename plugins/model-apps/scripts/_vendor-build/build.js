@@ -1,8 +1,8 @@
 /* Dev-only bundler: the Maker SDK (the package an SDK checkout holds) -> self-contained CJS the plugin vendors.
- * Run: node plugins/model-apps/scripts/_vendor-build/build.js --sdk <path-to-sdk-repo>
- *      or set MAKER_SDK_ROOT=<path-to-sdk-repo>
- *      with --v2 --codes-table <file> --codes-catalog <dir> (and, from source, --from-src --deps <dir>); see build-v2.js
- *      a given commit, or a check that the committed v2 files come from one: add --commit <sha>, --out <dir>, --check (below)
+ * Run: node plugins/model-apps/scripts/_vendor-build/build.js --sdk <path-to-sdk-repo> --v2 --codes-table <file> --codes-catalog <dir>
+ *      (or set MAKER_SDK_ROOT=<path-to-sdk-repo> instead of --sdk; from source, add --from-src --deps <dir>); see build-v2.js.
+ *      --v2 is required: the single-file v1 bundle this tool once built without it is no longer vendored.
+ *      For a given commit, or a check that the committed v2 files come from one: add --commit <sha>, --out <dir>, --check (below)
  * Not shipped. Re-run only when the SDK source changes.
  *
  * After rebuilding, run the vendored-SDK contract tests against the new bundle:
@@ -30,13 +30,19 @@ const argSdk = (() => {
   return process.env.MAKER_SDK_ROOT;
 })();
 if (!argSdk) {
-  console.error('Usage: node plugins/model-apps/scripts/_vendor-build/build.js --sdk <path-to-sdk-repo>');
-  console.error('   or: set MAKER_SDK_ROOT=<path-to-sdk-repo>');
+  console.error('Usage: node plugins/model-apps/scripts/_vendor-build/build.js --sdk <path-to-sdk-repo> --v2 --codes-table <file> --codes-catalog <dir>');
+  console.error('   or: set MAKER_SDK_ROOT=<path-to-sdk-repo> instead of --sdk (see build-v2.js for the other flags)');
   process.exit(2);
 }
 // `--v2` builds the SDK's v2 entries (a hosted core, Node adapters and one declaration file: build-v2.js). The single-file v1
-// bundle this script built without the flag is no longer vendored, so without it the build refuses before it writes anything.
+// bundle this script built without the flag is no longer vendored, so without it the build refuses here, with the arguments: before
+// any dependency is loaded or any provenance is read, so the answer does not depend on how far a checkout would get.
 const V2 = process.argv.includes('--v2');
+if (!V2) {
+  makeWritesBlocking(process.stdout, process.stderr);
+  console.error('REFUSING: the v1 SDK bundle is no longer vendored; build the v2 files with --v2 (see build-v2.js).');
+  process.exit(2);
+}
 // `--from-src` bundles the SDK's TypeScript sources (and its workspace dependencies' sources) directly, for a checkout
 // whose `lib/` folders were never built. The monorepo's own build needs its private package feed; esbuild strips types
 // file by file (every package compiles with `isolatedModules`), so the emitted JavaScript matches what the package's own
@@ -67,11 +73,6 @@ const argAdapterPrivateCopies = argValues('--adapter-private-copy');
 const CHECK = process.argv.includes('--check');
 const argOut = argValues('--out')[0] || null;
 const argCommit = argValues('--commit')[0] || null;
-if ((CHECK || argOut) && !V2) {
-  makeWritesBlocking(process.stdout, process.stderr);
-  console.error('REFUSING: --check and --out build the v2 files; add --v2.');
-  process.exit(2);
-}
 // An --out that holds committed artifacts (the plugin's vendor folder, the evals tree's code table, the PCF copies), under any alias,
 // or a link to one of their files, is refused here, before the SDK is read: a check that wrote over its references would compare a
 // drifted bundle with itself, and a plain --out would overwrite a tracked file. The copy rechecks (out-folder.js publishOut).
@@ -379,9 +380,4 @@ if (V2) {
       // exitCode rather than exit(): the message (which may list many hygiene problems) is flushed before Node ends.
       process.exitCode = 1;
     });
-} else {
-  // The single-file v1 bundle this build once wrote without --v2 is no longer vendored: refuse rather than write a file nothing loads.
-  makeWritesBlocking(process.stdout, process.stderr);
-  console.error('REFUSING: the v1 SDK bundle is no longer vendored; build the v2 files with --v2 (see build-v2.js).');
-  process.exit(2);
 }

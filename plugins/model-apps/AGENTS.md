@@ -2603,7 +2603,10 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   `warnings` as "not checked", never as "no roles"; it never fails the command.
 - **`scripts/vendor/cds-maker-sdk.v2.core.cjs`** — the SDK's v2 core, vendored as a self-contained headless bundle
   and loaded through `scripts/host/sdk-bundle.js`, with its Node adapters (`cds-maker-sdk.v2.node.cjs`; rebuild via
-  `scripts/_vendor-build/build.js --v2`); **`scripts/lib/sdk-http-client.js`** injects an
+  `scripts/_vendor-build/build.js --sdk <checkout> --v2 --codes-table <file> --codes-catalog <dir>`, see `build-v2.js`; add
+  `--from-src --commit <sha> --check` to check the committed files against a commit). `--v2` is required: the single-file
+  v1 bundle is no longer vendored, and without the flag the tool refuses with its arguments, before it reads the checkout,
+  loads a dependency or touches any provenance; **`scripts/lib/sdk-http-client.js`** injects an
   `az`-token HttpClient. No browser, no relay — the SDK reuses the designer's own serializers.
 - The build log is **phase-grouped with per-step status** (`▶ phase` / `[n/total] ✓ created` /
   `⊘ skipped` / `✗ failed`) + a closing summary. A **dry run resolves each item against the live
