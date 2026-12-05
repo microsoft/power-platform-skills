@@ -718,7 +718,7 @@ function createGenpageBackend(host) {
               // A page's file downloads overlap (four at a time): a read of a page is its rows' bytes, one request each.
               readConcurrency: 4,
               ...(options.languageCode ? { languageCode: options.languageCode } : {}),
-              // A caller's compiler (`deps.typescript`, in the SDK's shape: engine/features/pages/typescript-provider.js), the one it prepared the page with (lib/prepare-genpage.js), behind the
+              // A caller's compiler (`deps.typescript`, in the SDK's shape: engine/features/pages/typescript-provider.js), the one it prepared the page with (engine/features/pages/prepare-genpage.js), behind the
               // same nesting guard the vendored one is given (host/maker-sdk.js): the SDK would otherwise be handed it bare, and a page nested too deeply would surface as a
               // RangeError. Given none, host/maker-sdk.js gives the vendored compiler, as before.
               ...(deps.typescript ? { typescript: () => guardPageNesting(resolveTypescriptProvider(deps.typescript), (code, message) => new SdkError(code, message)) } : {}),
