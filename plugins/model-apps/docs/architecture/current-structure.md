@@ -82,6 +82,22 @@ its source, so a change here is copied there in the same change.
 - `scripts/vendor/cds-maker-sdk.provenance.json`
 - `scripts/vendor/cds-maker-sdk.v2.core.cjs`
 
+## Every file under scripts/
+
+Every file under `scripts/` sits in one of these places; `scripts/tests/architecture-docs.test.js` fails on a file anywhere
+else, tracked or new, whatever this doc says.
+
+| Place | What it holds |
+|---|---|
+| `scripts/*.js` | entry scripts |
+| `scripts/playwright-mcp-fullscreen.config.json` | the browser settings `scripts/launch-playwright-mcp.js` reads |
+| `scripts/lib/telemetry/` | telemetry (copied from the repository's shared/telemetry) |
+| `scripts/lib/` | only the files kept at released paths (helpers/released-paths.js) |
+| `scripts/host/` | the Node host: the engine's Node adapters and bindings |
+| `scripts/vendor/` | vendored bundles and their provenance |
+| `scripts/_vendor-build/` | the maintainer tool that builds the vendored bundles |
+| `scripts/tests/` | tests, their helpers, fixtures and baselines |
+
 ## Engine by folder
 
 | Folder | Tier | Modules | Lines |

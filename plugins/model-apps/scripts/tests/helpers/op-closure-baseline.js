@@ -14,6 +14,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { writeGenerated } = require('./write-generated.js');
 
 const PLUGIN = path.resolve(__dirname, '..', '..', '..');
 const BASELINES = path.join(PLUGIN, 'scripts', 'tests', 'architecture-baselines');
@@ -229,9 +230,7 @@ function lower({ seen = runDriver(), write = true } = {}) {
     if (!gone.length) continue;
     removed.push(...gone.map((m) => `${op}: ${m}`));
     if (!write) continue;
-    // Keep the file's own line endings: the working copy may be CRLF while the repository holds LF.
-    const eol = fs.readFileSync(file, 'utf8').includes('\r\n') ? '\r\n' : '\n';
-    fs.writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`.replace(/\n/g, eol));
+    writeGenerated(file, `${JSON.stringify(next, null, 2)}\n`);
   }
   return removed;
 }

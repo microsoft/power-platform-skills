@@ -22,6 +22,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { isBuiltin } = require('node:module');
+const { writeGenerated } = require('./write-generated.js');
 
 const PLUGIN_ROOT = path.resolve(__dirname, '..', '..', '..');
 const BASELINE_DIR = path.join(PLUGIN_ROOT, 'scripts', 'tests', 'architecture-baselines');
@@ -1881,7 +1882,7 @@ function lowerBaselines({ root = PLUGIN_ROOT, baselineDir = BASELINE_DIR } = {})
       if (field === 'groups' || !baseline[field] || typeof baseline[field] !== 'object') continue;
       for (const key of Object.keys(baseline[field])) if (!(key in (kept[field] || {}))) report.push(`${name}: ${field} › ${key} removed (no longer needed)`);
     }
-    fs.writeFileSync(baselinePath(name, baselineDir), `${JSON.stringify({ ...kept, groups }, null, 2)}\n`);
+    writeGenerated(baselinePath(name, baselineDir), `${JSON.stringify({ ...kept, groups }, null, 2)}\n`);
   }
   return report;
 }

@@ -17,6 +17,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pluginTestFiles } = require('../../run-tests.js');
 const { LABELS, TEMPLATE, readStamp } = require('./test-stamp.js');
+const { writeGenerated } = require('./write-generated.js');
 
 const PLUGIN_ROOT = path.resolve(__dirname, '..', '..', '..');
 const DOC = path.join(PLUGIN_ROOT, 'docs', 'architecture', 'test-map.md');
@@ -153,8 +154,8 @@ if (require.main === module) {
   const text = renderMap();
   const arg = process.argv[2];
   if (arg === '--write') {
-    fs.writeFileSync(DOC, text);
-    process.stdout.write(`wrote ${path.relative(process.cwd(), DOC)}\n`);
+    const wrote = writeGenerated(DOC, text);
+    process.stdout.write(`${wrote ? 'wrote' : 'unchanged'} ${path.relative(process.cwd(), DOC)}\n`);
   } else if (arg === '--check') {
     const committed = fs.existsSync(DOC) ? fs.readFileSync(DOC, 'utf8').replace(/\r\n/g, '\n') : '';
     if (committed !== text) {

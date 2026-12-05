@@ -29,6 +29,88 @@ test('every state location in the structure doc is still owned by the module it 
   assert.deepEqual(missing, [], `fix the STATE table in helpers/architecture-map.js: ${missing.join('; ')}`);
 });
 
+// --- Every file under scripts/ sits in a place the structure doc classifies ---
+// The doc's rows are measured from the places it knows (the entry scripts, scripts/lib, scripts/host, ...), so a file in a new
+// folder is in no row, and regenerating the doc (or lowering the ratchets, which record it as a new key) does not notice it.
+// This compares every file under scripts/ itself, tracked or new, with the classified places; it reads no generated file, so no
+// regeneration can make it pass.
+const { scriptFiles, unclassifiedScripts, SCRIPT_PLACES } = require('./helpers/architecture-map');
+
+test('every file under scripts/ sits in a place the structure doc classifies', () => {
+  const files = scriptFiles();
+  assert.ok(files.includes('scripts/build-model-app.js') && files.includes('scripts/host/sdk-bundle.js'), 'the listing reads the plugin\'s scripts/');
+  const stray = unclassifiedScripts(files);
+  assert.deepEqual(stray.map((s) => s.file), [], stray.map((s) => s.message).join('\n'));
+});
+
+test('a file outside the classified places is named with what to do, whatever the generated files say', () => {
+  const planted = ['scripts/rv2-misc/rv2-stray.js', 'scripts/lib/stray.js', 'scripts/lib/telemetry-notes.js', 'scripts/notes.txt', 'scripts/host-extra/x.js'];
+  const kept = ['scripts/build-model-app.js', 'scripts/playwright-mcp-fullscreen.config.json', 'scripts/lib/telemetry/lib/index.js',
+    'scripts/lib/feature-flags.js', 'scripts/host/sdk-bundle.js', 'scripts/vendor/cds-maker-sdk.v2.core.cjs',
+    'scripts/_vendor-build/build.js', 'scripts/tests/architecture-docs.test.js'];
+  const found = unclassifiedScripts([...kept, ...planted]);
+  assert.deepEqual(found.map((s) => s.file), [...planted].sort());
+  for (const { file, message } of found) {
+    assert.match(message, new RegExp(`^${file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} is outside every classified place under scripts/`));
+    assert.match(message, /scripts\/host\//);
+    assert.match(message, /SCRIPT_PLACES in scripts\/tests\/helpers\/architecture-map\.js/);
+  }
+  // The rendered doc lists every place, so a reader sees the same classification the check holds.
+  const doc = renderStructure(measureStructure());
+  for (const place of SCRIPT_PLACES) assert.ok(doc.includes(`\`${place.where}\``), `the doc names ${place.where}`);
+});
+
+test('the scripts/ listing holds a new file before it is committed, and leaves ignored build output out', () => {
+  const tmp = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'scripts-places-'));
+  try {
+    const put = (rel, text) => { fs.mkdirSync(path.dirname(path.join(tmp, rel)), { recursive: true }); fs.writeFileSync(path.join(tmp, rel), text); };
+    const git = (...args) => require('node:child_process').execFileSync('git', ['-c', 'core.autocrlf=false', ...args], { cwd: tmp, stdio: 'pipe' });
+    git('init', '-q');
+    put('scripts/apps.js', 'module.exports = 1;\n');
+    put('scripts/.gitignore', 'out/\n');
+    put('scripts/out/built.js', 'module.exports = 1;\n');
+    git('add', 'scripts/apps.js', 'scripts/.gitignore');
+    put('scripts/rv2-misc/rv2-stray.js', 'module.exports=1;');
+    const files = scriptFiles(tmp);
+    assert.deepEqual(files, ['scripts/.gitignore', 'scripts/apps.js', 'scripts/rv2-misc/rv2-stray.js']);
+    assert.deepEqual(unclassifiedScripts(files).map((s) => s.file), ['scripts/.gitignore', 'scripts/rv2-misc/rv2-stray.js']);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+// --- The generators keep a file's own line endings ---
+// A Windows checkout with core.autocrlf=true holds the generated files as CRLF while the repository holds LF; a generator that
+// wrote LF over an unchanged file would leave a clean checkout showing it modified. helpers/write-generated.js writes in the file's
+// own convention and skips a write that changes no byte.
+const { writeGenerated } = require('./helpers/write-generated');
+
+test('a generated file is written in its own line endings, and not at all when nothing but line endings would change', () => {
+  const tmp = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'write-generated-'));
+  try {
+    const file = path.join(tmp, 'sub', 'doc.md');
+    assert.equal(writeGenerated(file, 'a\nb\n'), true, 'a new file is written');
+    assert.equal(fs.readFileSync(file, 'utf8'), 'a\nb\n', 'a new file is LF');
+    assert.equal(writeGenerated(file, 'a\nb\n'), false, 'the same LF text is not written again');
+
+    fs.writeFileSync(file, 'a\r\nb\r\n');
+    fs.utimesSync(file, new Date(0), new Date(0));
+    assert.equal(writeGenerated(file, 'a\nb\n'), false, 'LF text equal to a CRLF file but for line endings is not written');
+    assert.equal(fs.readFileSync(file, 'utf8'), 'a\r\nb\r\n');
+    assert.equal(fs.statSync(file).mtimeMs, 0, 'the file was not touched');
+
+    assert.equal(writeGenerated(file, 'a\nc\n'), true, 'a real change is written');
+    assert.equal(fs.readFileSync(file, 'utf8'), 'a\r\nc\r\n', 'in the CRLF file\'s own line endings');
+    assert.equal(writeGenerated(file, 'a\r\nc\r\n'), false, 'CRLF text equal to the CRLF file is not written');
+
+    fs.writeFileSync(file, 'a\nc\n');
+    assert.equal(writeGenerated(file, 'a\r\nd\r\n'), true);
+    assert.equal(fs.readFileSync(file, 'utf8'), 'a\nd\n', 'an LF file stays LF');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test('every relative link in docs/architecture/ resolves', () => {
   const dir = path.join(PLUGIN_ROOT, 'docs', 'architecture');
   const broken = [];

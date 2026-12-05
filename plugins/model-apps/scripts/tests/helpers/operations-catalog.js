@@ -28,6 +28,7 @@
 //   node scripts/tests/helpers/operations-catalog.js --check
 const fs = require('node:fs');
 const path = require('node:path');
+const { writeGenerated } = require('./write-generated.js');
 
 const PLUGIN_ROOT = path.resolve(__dirname, '..', '..', '..');
 const PROFILES = ['local', 'hosting'];
@@ -231,8 +232,7 @@ function write(root = PLUGIN_ROOT) {
   const changed = [];
   for (const g of generated(root)) {
     if (read(g.file) === g.text) continue;
-    fs.mkdirSync(path.dirname(g.file), { recursive: true });
-    fs.writeFileSync(g.file, g.text);
+    writeGenerated(g.file, g.text);
     changed.push(path.relative(root, g.file).split(path.sep).join('/'));
   }
   return changed;

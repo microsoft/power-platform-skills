@@ -12,6 +12,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { writeGenerated } = require('./write-generated.js');
 
 const PLUGIN = path.resolve(__dirname, '..', '..', '..');
 const BASELINE = path.join(PLUGIN, 'scripts', 'tests', 'architecture-baselines', 'read-closure.json');
@@ -83,9 +84,7 @@ function lower() {
   const constants = measureConstants();
   const next = { ...baseline, executed: baseline.executed.filter((m) => executed.includes(m)), constants: baseline.constants.filter((m) => constants.includes(m)) };
   const removed = [...baseline.executed.filter((m) => !next.executed.includes(m)), ...baseline.constants.filter((m) => !next.constants.includes(m))];
-  // Keep the file's own line endings: the working copy may be CRLF while the repository holds LF.
-  const eol = fs.readFileSync(BASELINE, 'utf8').includes('\r\n') ? '\r\n' : '\n';
-  fs.writeFileSync(BASELINE, `${JSON.stringify(next, null, 2)}\n`.replace(/\n/g, eol));
+  writeGenerated(BASELINE, `${JSON.stringify(next, null, 2)}\n`);
   return removed;
 }
 

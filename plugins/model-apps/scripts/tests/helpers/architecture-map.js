@@ -13,10 +13,12 @@
 // no module is ever left unclassified. Two lists cut across folders: the files kept at paths a released version told makers to
 // run or read (released-paths.js), and the sources the pcf plugin copies (the repository's scripts/validate-plugin-copies.js).
 
+const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const arch = require('./architecture');
 const { KEPT_PATHS } = require('./released-paths.js');
+const { writeGenerated } = require('./write-generated.js');
 
 const DOC = path.join(arch.PLUGIN_ROOT, 'docs', 'architecture', 'current-structure.md');
 const SDK = 'scripts/vendor/cds-maker-sdk.v2.core.cjs';
@@ -26,6 +28,40 @@ const TELEMETRY = 'scripts/lib/telemetry/';
 // counted on its own row rather than in its folder's.
 const KEPT = 'Kept for released commands and references (re-exports, no logic; helpers/released-paths.js)';
 const COPIES = path.join(arch.PLUGIN_ROOT, '..', '..', 'scripts', 'validate-plugin-copies.js');
+
+// Every file under scripts/ sits in one of these places, the first that holds it. architecture-docs.test.js fails on any other
+// file, tracked or new: the rows below are measured from these places, so a file elsewhere would be in no row, and regenerating
+// this doc or lowering the ratchets would not notice it. A new kind of place is a row here, added in review.
+const SCRIPT_PLACES = Object.freeze([
+  { where: 'scripts/*.js', what: 'entry scripts', holds: (rel) => /^scripts\/[^/]+\.js$/.test(rel) },
+  { where: 'scripts/playwright-mcp-fullscreen.config.json', what: 'the browser settings `scripts/launch-playwright-mcp.js` reads', holds: (rel) => rel === 'scripts/playwright-mcp-fullscreen.config.json' },
+  { where: 'scripts/lib/telemetry/', what: 'telemetry (copied from the repository\'s shared/telemetry)', holds: (rel) => rel.startsWith(TELEMETRY) },
+  { where: 'scripts/lib/', what: 'only the files kept at released paths (helpers/released-paths.js)', holds: (rel) => KEPT_PATHS.has(rel) },
+  { where: 'scripts/host/', what: 'the Node host: the engine\'s Node adapters and bindings', holds: (rel) => rel.startsWith('scripts/host/') },
+  { where: 'scripts/vendor/', what: 'vendored bundles and their provenance', holds: (rel) => rel.startsWith('scripts/vendor/') },
+  { where: 'scripts/_vendor-build/', what: 'the maintainer tool that builds the vendored bundles', holds: (rel) => rel.startsWith('scripts/_vendor-build/') },
+  { where: 'scripts/tests/', what: 'tests, their helpers, fixtures and baselines', holds: (rel) => rel.startsWith('scripts/tests/') },
+]);
+
+// Every file under scripts/ that is tracked, or new and not ignored, plugin-relative with '/'. Git lists them, so a build's
+// ignored output (the vendor build's node_modules) is left out while a file not yet committed is not. Example of the raw
+// `git ls-files -z` output this splits: 'scripts/apps.js\0scripts/host/sdk-bundle.js\0'. A tracked file deleted in the working
+// tree is still listed by git, so only files that exist are kept.
+function scriptFiles(root = arch.PLUGIN_ROOT) {
+  const out = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', 'scripts'], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  return [...new Set(out.split('\0').filter(Boolean))].filter((rel) => fs.existsSync(path.join(root, rel))).sort();
+}
+
+// The files in `files` (plugin-relative, '/') that no place holds, sorted, each with a message naming it and what to do.
+function unclassifiedScripts(files) {
+  return files.filter((rel) => !SCRIPT_PLACES.some((place) => place.holds(rel))).sort().map((file) => ({
+    file,
+    message: `${file} is outside every classified place under scripts/ (${SCRIPT_PLACES.map((p) => p.where).join(', ')}). `
+      + 'Move it into one: an entry script at scripts/<name>.js, a Node adapter or binding in scripts/host/, logic in engine/. '
+      + 'If it is a new kind of place, add a row to SCRIPT_PLACES in scripts/tests/helpers/architecture-map.js, say why in the change, '
+      + 'and run `node scripts/tests/helpers/architecture-map.js --write` from plugins/model-apps.',
+  }));
+}
 
 // Where state lives on disk. Each row names the module that owns it and a literal that module must still
 // contain, so the row fails the drift test when the code moves on. A scripts/host module that only binds an
@@ -176,6 +212,15 @@ function renderStructure(m) {
     for (const s of m.shared) p(`- \`${s}\``);
     p();
   }
+  p('## Every file under scripts/');
+  p();
+  p('Every file under `scripts/` sits in one of these places; `scripts/tests/architecture-docs.test.js` fails on a file anywhere');
+  p('else, tracked or new, whatever this doc says.');
+  p();
+  p('| Place | What it holds |');
+  p('|---|---|');
+  for (const place of SCRIPT_PLACES) p(`| \`${place.where}\` | ${place.what} |`);
+  p();
   if (m.engine.count) {
     p('## Engine by folder');
     p();
@@ -216,13 +261,13 @@ function renderStructure(m) {
   return `${out.join('\n')}`;
 }
 
-module.exports = { DOC, measureStructure, renderStructure };
+module.exports = { DOC, SCRIPT_PLACES, measureStructure, renderStructure, scriptFiles, unclassifiedScripts };
 
 if (require.main === module) {
   const text = renderStructure(measureStructure());
   if (process.argv[2] === '--write') {
-    fs.writeFileSync(DOC, text);
-    process.stdout.write(`wrote ${path.relative(process.cwd(), DOC)}\n`);
+    const wrote = writeGenerated(DOC, text);
+    process.stdout.write(`${wrote ? 'wrote' : 'unchanged'} ${path.relative(process.cwd(), DOC)}\n`);
   } else {
     process.stdout.write(text);
   }
