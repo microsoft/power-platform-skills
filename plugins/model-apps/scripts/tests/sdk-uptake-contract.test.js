@@ -1,7 +1,7 @@
 'use strict';
 // REAL BUNDLE contract tests for the capabilities this SDK uptake introduced.
 //
-// These drive the shipped `vendor/cds-maker-sdk.cjs`, not a mock, because the whole failure mode of a
+// These drive the shipped `vendor/cds-maker-sdk.v2.core.cjs` (through host/sdk-bundle.js), not a mock, because the whole failure mode of a
 // re-vendor is "the bundle stopped doing what we believe it does" — a mock cannot detect that. They
 // exist so the next uptake fails loudly here instead of silently on a customer's org.
 //

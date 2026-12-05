@@ -61,7 +61,7 @@ const { withConfigurationWrite, configurationSendOnce } = require('../../host/co
 const { runWithWorkflowEffect, createWorkflowEffectGate } = require('../../host/workflow-effect-context.js');
 const { guardAppThemeReads, markThemeReadGuarded, withThemeReadScope } = require('../../host/app-theme-reads.js');
 const { canonicalJson } = require('../../../engine/contract/canonical.js');
-const { createCompatMakerSdkFactory } = require('../../../engine/compat/sdk-v1-over-v2.js');
+const { createCompatMakerSdkFactory } = require('../../../engine/transport/sdk-facade.js');
 const { METHODS, OPTIONS_AT } = require('../../../engine/context/scope-lineage.js');
 const MCT = require('../../host/managed-create-transport.js');
 const MCB = require('../../host/managed-create-batch.js');
@@ -106,7 +106,7 @@ const ENTRIES = Object.freeze({
   gates: 'gates/gate-run.js',
   effect: 'context/workflow-effect-gate.js',
   transport: 'transport/http-client.js',
-  compat: 'compat/sdk-v1-over-v2.js',
+  compat: 'transport/sdk-facade.js',
 });
 const ENTRY = 'gate-pairs-entry.js';
 const BUNDLE_FILE = 'gate-pairs-explicit.bundle.js';

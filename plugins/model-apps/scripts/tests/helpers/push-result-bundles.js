@@ -10,7 +10,7 @@
 // matches it; a rule may answer a sequence (one entry per send) and may run a side effect (`onSend`), such as arming a store fault.
 const path = require('node:path');
 const { createAzHttpClient } = require('../../host/sdk-http-client.js');
-const { createCompatMakerSdkFactory } = require('../../../engine/compat/sdk-v1-over-v2.js');
+const { createCompatMakerSdkFactory } = require('../../../engine/transport/sdk-facade.js');
 const { makeTempDir } = require('./temp-dirs.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';

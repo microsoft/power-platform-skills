@@ -2603,7 +2603,10 @@ the pipeline and delegates each script's **behavioral spec** to the entries belo
   `warnings` as "not checked", never as "no roles"; it never fails the command.
 - **`scripts/vendor/cds-maker-sdk.v2.core.cjs`** — the SDK's v2 core, vendored as a self-contained headless bundle
   and loaded through `scripts/host/sdk-bundle.js`, with its Node adapters (`cds-maker-sdk.v2.node.cjs`; rebuild via
-  `scripts/_vendor-build/build.js --v2`); **`scripts/host/sdk-http-client.js`** injects an
+  `scripts/_vendor-build/build.js --sdk <checkout> --v2 --codes-table <file> --codes-catalog <dir>`, see `build-v2.js`; add
+  `--from-src --commit <sha> --check` to check the committed files against a commit). `--v2` is required: the single-file
+  v1 bundle is no longer vendored, and without the flag the tool refuses with its arguments, before it reads the checkout,
+  loads a dependency or touches any provenance; **`scripts/host/sdk-http-client.js`** injects an
   `az`-token HttpClient. No browser, no relay — the SDK reuses the designer's own serializers.
 - The build log is **phase-grouped with per-step status** (`▶ phase` / `[n/total] ✓ created` /
   `⊘ skipped` / `✗ failed`) + a closing summary. A **dry run resolves each item against the live
@@ -4425,7 +4428,7 @@ scripts/
     detect-browser.js          ← System Chromium/Edge/Chrome detection (used by the launcher)
     modelapps-hook-utils.js    ← Tracked-skill discovery + validator lookup for the hooks
     telemetry/                 ← Bundled 1DS telemetry: ikey.json (this plugin's per-region keys) + resolver.js + region/ (copy of power-pages' router) + lib/ (copy of shared/telemetry/lib) + skill-completed.js (skill_completed for the build and page upload; pcf copies it)
-  vendor/cds-maker-sdk.cjs     ← headless vendored SDK bundle (rebuilt via _vendor-build/)
+  vendor/cds-maker-sdk.v2.*    ← headless vendored SDK: the hosted core, its Node adapters and declarations, PROVENANCE.v2.json (rebuilt via _vendor-build/ --v2)
   vendor/typescript/           ← the TypeScript 5.8.3 compiler the SDK compiles generative pages with (brotli; PROVENANCE.json; licenses)
   _vendor-build/               ← esbuild vendoring tooling (build.js + build-typescript.js + pinned deps)
   tests/                       ← node --test coverage for the scripts + hooks
@@ -6013,7 +6016,7 @@ that repo's `packages/cds-maker-sdk` package. This plugin
 ships **self-contained bundles** in `scripts/vendor/` (NOT the SDK source). The runtime the plugin loads is the v2
 core (`cds-maker-sdk.v2.core.cjs`, through `scripts/host/sdk-bundle.js`), with its Node adapters
 (`cds-maker-sdk.v2.node.cjs`), declarations (`cds-maker-sdk.v2.d.ts`) and `PROVENANCE.v2.json`. The older
-`cds-maker-sdk.cjs` (with `PROVENANCE.json`) is a test/reference artifact that no production module loads. The SDK
+single-file v1 bundle is no longer vendored (the build refuses to write it; a test fixture keeps the request trail it sent). The SDK
 owns deterministic wire formats (create/query/delete, AI settings/row-summaries, `seedRecordGraph`,
 `enrichDefaultViews`, artifact resolve/cascade); the plugin owns judgment (spec validation, candidate
 selection, prompt authoring). To change SDK behavior:
@@ -6096,9 +6099,9 @@ that list and enforces it in both suites plus the every-PR metadata workflow. If
 those sources, copy the corresponding file into `plugins/pcf` in the same PR; re-vendor in model-apps
 first, then copy the resulting SDK bundle.
 
-**Re-vendor from a COMMIT, and check the recorded provenance.** `scripts/_vendor-build/build.js`
-writes `scripts/vendor/PROVENANCE.json` next to the bundle: the upstream SHA, whether
-that package had uncommitted changes, and the bundle's own sha256. Two things make this
+**Re-vendor from a COMMIT, and check the recorded provenance.** `scripts/_vendor-build/build.js --v2`
+writes `scripts/vendor/PROVENANCE.v2.json` next to the bundle: the upstream SHA, whether
+that package had uncommitted changes, and each vendored file's own sha256. Two things make this
 load-bearing rather than bookkeeping. First, the bundler consumes the SDK's **gitignored `lib/`**,
 a build output that can be arbitrarily older than `src/` — a bundle shipped in this repo was once
 built from a stale `lib/` several commits behind its nominal source, and nothing could reveal it.
@@ -7201,7 +7204,7 @@ real bundle, because a stub stays green through a change in the SDK's own rule.
     SDK precedes — the settings template made offline from a zip, `template --package` with no `--env` — is a named route in
     that file (`NAMED_ROUTES`), pinned to its one call and its `if (!request.env)` guard.
 - **One layer re-sends a deadlock: the HTTP client** (`scripts/tests/sdk-resend-layers.test.js` pins every
-  count). The SDK connection is made with `deadlockResend: false` (`engine/compat/sdk-v1-over-v2.js`, and PCF's
+  count). The SDK connection is made with `deadlockResend: false` (`engine/transport/sdk-facade.js`, and PCF's
   `pcf-dataverse.js`), so the SDK sends each read, create, publish and row-summary delete once and hands a
   deadlock back as it came; the compatibility entry's `dataverse` reads are not re-sent either. The HTTP client
   re-sends a 429 or 5xx — except a record delete and a `$batch`, which it re-sends only for a deadlock or a 429,

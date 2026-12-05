@@ -74,7 +74,7 @@ test('(a) SUPPORTED BY DESIGN: that SDK re-transported through the view\'s bind 
 });
 
 // engine/context/scope-lineage.js freezes each view member; the SDK's v1 shim wraps the client it is given in a Proxy over that very
-// object (engine/compat/sdk-v1-over-v2.js `guarded`) whose `get` answers a wrapped function, which a Proxy may not do for a frozen
+// object (engine/transport/sdk-facade.js `guarded`) whose `get` answers a wrapped function, which a Proxy may not do for a frozen
 // target's own data property (ECMAScript [[Get]] invariant).
 test('(b) the SDK over a FROZEN view member does not construct: the shim\'s Proxy breaks the frozen target\'s get invariant (TypeError), and nothing is sent', async () => {
   const server = await pagedServer();

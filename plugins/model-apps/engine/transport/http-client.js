@@ -63,7 +63,7 @@ const MAX_AMBIGUOUS_SENDS = 1000;
 // as the next number, so a message that repeats the marker tens of thousands of times is read in linear time, not quadratic.
 // This client is the ONE layer that re-sends a deadlock victim. The vendored SDK re-sends one too — reads, an app, form, view and
 // publisher create, PublishXml, an opted-in workflow delete and each delete of a row-summary removal — unless its connection is made
-// with `deadlockResend: false`, which the plugin always sets (engine/compat/sdk-v1-over-v2.js): the SDK then sends each of those
+// with `deadlockResend: false`, which the plugin always sets (engine/transport/sdk-facade.js): the SDK then sends each of those
 // once and hands the answer back as it came, so two layers never multiply on one deadlock. Both layers judge a deadlock the same
 // way: by the LAST `Sql Number:` the answer gives (above). What this client re-sends of it:
 //   - a read or a create (any request that is not a record delete, a $batch or a publish): every 5xx, six attempts in all (TRANSIENT, below);

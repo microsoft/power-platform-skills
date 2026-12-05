@@ -22,7 +22,6 @@ function identityVectors(vendoredCompiler, retiredCompilerRecord, ENV) {
   const files = (over) => ({
     'typescript/PROVENANCE.json': { version: '5.8.3', minified: { sha256: H('b') } },
     'PROVENANCE.v2.json': { files: { 'cds-maker-sdk.v2.core.cjs': { sha256: H('c') }, 'cds-maker-sdk.v2.node.cjs': { sha256: H('d') } } },
-    'PROVENANCE.json': { bundleSha256: H('a') },
     ...over,
   });
   const out = [];
@@ -43,15 +42,28 @@ function identityVectors(vendoredCompiler, retiredCompilerRecord, ENV) {
   run('bundled, no adapter hash', { 'PROVENANCE.v2.json': { files: { 'cds-maker-sdk.v2.core.cjs': { sha256: H('c') } } } }, (c) => c.bundledCompilerIdentity());
   run('bundled, no compiler hash', { 'typescript/PROVENANCE.json': { version: '5.8.3' } }, (c) => c.bundledCompilerIdentity());
   run('retired, other request', {}, (c) => [c.boundByRetiredSdk({ requestSha256: H('0') }, request), c.boundByRetiredSdk({ requestSha256: H('0') }, request)]);
-  run('retired, no v1 provenance', { 'PROVENANCE.json': undefined }, (c) => c.boundByRetiredSdk({ requestSha256: H('0') }, request));
   run('retired, bad request', {}, (c) => c.boundByRetiredSdk({ requestSha256: H('0') }, { operation: 'nonsense' }));
   const record = retiredCompilerRecord('6f1c2a4e-9b3d-47a1-b85c-0e2f7d914a63');
   out.push({ label: 'retired record', answer: { name: record && record.name, message: record && record.message, code: record && record.code, keys: Object.keys(record || {}).sort() } });
   return JSON.stringify(out);
 }
 
-// Taken from scripts/host/genpage-compiler-identity.js before the split (`node -e` over identityVectors).
-const GOLDEN = require('./fixtures/compiler-identity-goldens.json');
+// Taken from scripts/host/genpage-compiler-identity.js before the split (`node -e` over identityVectors), and kept as it was taken. Since
+// then the retired v1 bundle's provenance is no longer committed: its hash is a literal of the engine, so nothing reads
+// 'PROVENANCE.json' any more, and the case of that file missing cannot arise. GOLDEN is the recording with exactly that taken out:
+// the read dropped from every case, and the one case retired. Every other answer and read is compared as recorded.
+const RECORDED = require('./fixtures/compiler-identity-goldens.json');
+const RETIRED_CASES = ['retired, no v1 provenance'];
+const GOLDEN = RECORDED.filter((entry) => !RETIRED_CASES.includes(entry.label))
+  .map((entry) => (entry.reads ? { ...entry, reads: entry.reads.filter((file) => file !== 'PROVENANCE.json') } : entry));
+// The retired v1 bundle's sha256 as its provenance recorded it (SDK commit 0eef55f8c2d0) — what a turn bound under it names.
+const RETIRED_V1_SHA256 = '3c1a945c4fab39f794a14ca4a6331c045ceda8dcf2eb733ff1de9fe9e5b6da22';
+
+test('compiler identity: the recording the goldens are taken from holds the retired case and the reads taken out', () => {
+  assert.deepEqual(RECORDED.filter((entry) => RETIRED_CASES.includes(entry.label)).map((entry) => [entry.answer, entry.reads]), [[false, ['PROVENANCE.json']]]);
+  assert.equal(RECORDED.length, GOLDEN.length + RETIRED_CASES.length);
+  assert.ok(GOLDEN.some((entry) => entry.label === 'retired, other request' && entry.reads.length === 1), 'a retired case still reads the compiler provenance');
+});
 
 test('compiler identity: the library answers as it did before the split', () => {
   assert.deepStrictEqual(JSON.parse(identityVectors(lib.vendoredCompiler, lib.retiredCompilerRecord, ENV)), GOLDEN);
@@ -61,14 +73,15 @@ test('compiler identity: a request bound under the retired SDK is told from one 
   const { normalizeTurnRequest } = require('../host/page-turn-intent.js');
   const files = {
     'typescript/PROVENANCE.json': { version: '5.8.3', minified: { sha256: 'b'.repeat(64) } },
-    'PROVENANCE.json': { bundleSha256: 'a'.repeat(64) },
   };
   const request = { operation: 'update', environment: ENV, args: { source: 'x\n' } };
-  const identity = { kind: 'bundled', sdkBundleSha256: 'a'.repeat(64), typescriptVersion: '5.8.3', typescriptSha256: 'b'.repeat(64) };
-  const held = { requestSha256: normalizeTurnRequest({ ...request, compilerIdentity: identity }).requestSha256 };
+  const boundUnder = (sdkBundleSha256) => ({ requestSha256: normalizeTurnRequest({ ...request, compilerIdentity: { kind: 'bundled', sdkBundleSha256, typescriptVersion: '5.8.3', typescriptSha256: 'b'.repeat(64) } }).requestSha256 });
+  const held = boundUnder(RETIRED_V1_SHA256);
   for (const compiler of [lib.vendoredCompiler((f) => files[f]), engine.vendoredCompiler({ readVendorJson: (f) => files[f], sdkProvenanceKeys: lib.SDK_PROVENANCE_KEYS, url: nodePorts().url })]) {
     assert.equal(compiler.boundByRetiredSdk(held, request), true);
     assert.equal(compiler.boundByRetiredSdk({ requestSha256: 'f'.repeat(64) }, request), false);
+    // Control: a turn bound under another bundle hash is not taken for one bound under the retired bundle.
+    assert.equal(compiler.boundByRetiredSdk(boundUnder('a'.repeat(64)), request), false);
   }
 });
 

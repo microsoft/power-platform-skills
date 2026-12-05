@@ -463,12 +463,13 @@ test('a turn id is checked before anything is read — only a GUID (braces and c
 
 // ── The compiler a turn binds is the SDK that compiles the page ──
 
-// The identity a turn was bound to when the v1 SDK compiled pages, read from the committed provenance of the retired bundle and the compiler.
+// The identity a turn was bound to when the v1 SDK compiled pages: the retired bundle's sha256 as its provenance recorded it while the plugin
+// still vendored it (SDK commit 0eef55f8c2d0), and the compiler read from its committed provenance.
 function retiredV1Identity() {
   const vendor = path.join(__dirname, '..', 'vendor');
   const read = (file) => JSON.parse(fs.readFileSync(path.join(vendor, file), 'utf8'));
   const ts = read(path.join('typescript', 'PROVENANCE.json'));
-  return { kind: 'bundled', sdkBundleSha256: read('PROVENANCE.json').bundleSha256, typescriptVersion: ts.version, typescriptSha256: ts.minified.sha256 };
+  return { kind: 'bundled', sdkBundleSha256: '3c1a945c4fab39f794a14ca4a6331c045ceda8dcf2eb733ff1de9fe9e5b6da22', typescriptVersion: ts.version, typescriptSha256: ts.minified.sha256 };
 }
 
 test('REAL BUNDLE: a turn binds the v2 SDK that compiles its page — and a record bound under the retired v1 SDK is refused with nothing written and advice to look first, never retried as the same request', async () => {

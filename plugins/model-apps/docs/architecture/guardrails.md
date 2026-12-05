@@ -199,6 +199,24 @@ sample-data phase as `data.add`, not `app.build`; the driver output's `nests` co
 is handed (deps, the SDK a factory made, a reader its caller made) is counted apart, as `injected`; a reader
 `readerFor` made is the operation's own code. The ports a driver hands a native run (`hook.hand`: the records reader, the
 http port, a copy of the vendored SDK core) are handed too, so the work behind them is the host's, not the operation's.
+Making a Node port is the host's work as well, and only that is excused: the recorder's `portMakers` name its makers by
+export (`nodePorts`, each `scripts/host/node/ports/<key>.js` `<key>Port`, `createNodeClock` and `createNodeUrl`) and, for
+each, the adapter constructors it wraps (`filesPort` → `createNodeStateFiles`, `locksPort` → `createNodeStateLocks` and
+`createRefusedStateLocks`, `languagesPort` → `createNodeLanguages`, `scratchPort` → `createNodeScratch`, `clockPort` →
+`createNodeClock`, `urlPort` → `createNodeUrl`; the rest wrap none). A maker's call, and a call to one of those
+constructors made by the maker's own module before the maker returns, are recorded apart, as `made` (as `madeInjected`
+when the maker itself runs inside a host factory's call, so its modules stay out of the operation's constants scan).
+Everything else still counts: another export (`leaseHelpersNow`, `loadLeaseHelpers`), a module it loads (the store
+`managedBindingsPort` answers, the helpers `receiptsPort` keeps), an accessor or callback its caller handed it (even one
+that calls a listed constructor), and anything the maker queued that runs after it returned. What it returns is not
+treated as handed, so a call the operation makes on a made port that crosses an export counts however the port's
+members are defined. A composition that builds the ports inside an operation is still counted.
+`architecture-engine-layers.test.js` makes each listed maker in a fresh process, on every branch of its options, and
+fails unless it is pure: no file, environment, clock, timer, random, os or child-process work (spied on the objects that
+own those APIs, prototypes included), a module load only where the case names the module, no such work at the top level
+of a module it loads, and every listed constructor run by one of its cases. It also fails unless each maker answers a
+frozen port of its own functions, and unless the list matches the files of `scripts/host/node/ports/`. The recorder
+fixture (`scripts/tests/fixtures/op-closure-recorder/`) pins each case that must still count.
 `data.add` is measured through `--stage data` (an apply refuses the
 sample-data phase alone), so it includes the solution and data-model phases.
 
@@ -687,7 +705,7 @@ tolerates but JavaScript does not (a type annotation) is refused with its file a
   - `engine/support/teardown.js` awaits a value only when its prototype is this realm's `Promise.prototype`. A
     foreign promise is not awaited; it is copied, and so refused.
   - Result prototypes are compared with this realm's (`ownRealm` above).
-  - `engine/compat/sdk-v1-over-v2.js` tests `instanceof Error` on errors of the engine's own transport (engine
+  - `engine/transport/sdk-facade.js` tests `instanceof Error` on errors of the engine's own transport (engine
     realm), and `instanceof` the core's own `SdkError` (in case (b) the adapter supplies twins). A mismatch changes
     only the wording: the facade copies an error's primitive fields and nothing else.
   - The other `instanceof` and prototype checks in the read (`app-inventory.js`, `session-root.js`,

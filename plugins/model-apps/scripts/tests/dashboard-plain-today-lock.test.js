@@ -133,7 +133,7 @@ async function todays() {
 // Turns 822 (from 755) on the bundle from SDK commit 4e3a1001250e, whose own create and push make more promises; reads, wire and
 // modules are unchanged.
 // Turns 851 (from 822) and modules 107a461a22331097 since the engine sends its Dataverse requests through the SDK's own request call:
-// each request answers its caller a few promise turns later, and engine/transport/dataverse-requests.js and engine/compat/request-port.js
+// each request answers its caller a few promise turns later, and engine/transport/dataverse-requests.js and engine/transport/request-port.js
 // joined the loaded set; reads, wire and the order of the writes are unchanged.
 const TODAY = Object.freeze({ reads: 'a9076b0a34852fcf', turns: 851, wire: 'b78bea3ecc0d30bc', modules: '107a461a22331097' });
 

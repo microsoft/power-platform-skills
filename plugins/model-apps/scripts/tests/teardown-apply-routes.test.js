@@ -1042,7 +1042,7 @@ describe('DECLARED: the engine gate refuses what the command line\'s barrier sen
 // The engine route's SDK (teardown-model-app.js `sdkOver` -> host/maker-sdk.js createMakerSdk) is made over the root's FROZEN client
 // and works by composition, not by accident: the session decorator (engine/transport/sdk-session.js decorate) wraps that client in
 // guards whose Proxies have their own empty targets (collection-answers.js, app-header-writes.js), and the compat layer
-// (engine/compat/sdk-v1-over-v2.js `guarded`) wraps THAT delegating client — a Proxy over a frozen object could not answer a wrapped
+// (engine/transport/sdk-facade.js `guarded`) wraps THAT delegating client — a Proxy over a frozen object could not answer a wrapped
 // function for its members (the get invariant), and an assignment to one throws in strict code. Seen by a spy on the Proxy
 // constructor for the run and the client's own members before and after it.
 describe('the engine route\'s SDK over the root\'s frozen client', () => {

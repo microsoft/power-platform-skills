@@ -1154,7 +1154,7 @@ each('stable create: two admitted pushes that share one pending completion are e
 // A view made over a SOLUTION-BOUND SDK's client (as the plain dashboard publish makes over `provision.dataverse`, which is the
 // solution-bound SDK when no provision SDK is handed in: build-writer/call-inputs.js) is ABOVE the SDK's entry, which copies a
 // request's options to add a header: the solution header on a write, `Consistency: Strong` on a metadata read, the batch's
-// boundary (engine/compat/sdk-v1-over-v2.js). Each copy keeps the request's scope, so the transport sees the run's facets and
+// boundary (engine/transport/sdk-facade.js). Each copy keeps the request's scope, so the transport sees the run's facets and
 // the header; a copy that dropped it would send the request as ordinary traffic, and its gate would withhold or misjudge it.
 // Every SDK derived from one is the same: a child view, a view of `withoutSolution()`, and a `withTransport` view below it.
 const SDK_REALMS = {

@@ -319,9 +319,9 @@ test('the current intent is compiled the way the build compiled the unit: over a
   assert.equal(currentIntentOf({ ...s, customApis: [] }, grown, { bindings, solution: SOL }), null);
 });
 
-// The SDK as a build left it in the app's durable workspace: the bundle itself, fetching the recorded root into the workspace as the
+// The SDK as a build left it in the app's durable workspace: the bundle the scripts load (host/sdk-bundle.js), fetching the recorded root into the workspace as the
 // build's overwriting read does, so the copy and its last-synced snapshot are real SDK files.
-const bundle = require('../vendor/cds-maker-sdk.cjs');
+const bundle = require('../host/sdk-bundle.js');
 async function workspaceCopy(org, workspaceDir, type, id) {
   const sdk = bundle.createMakerSdk({
     workspaceStorage: bundle.createNodeWorkspaceStorage(workspaceDir),

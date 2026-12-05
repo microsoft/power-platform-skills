@@ -68,7 +68,7 @@ async function listCommandStates(env, { app, entity, location } = {}, httpClient
     const engine = createNodeEngine({
       env: process.env,
       capabilities: ['environment'],
-      environment: { commandStateGet: (url) => client.get(url), apiUrl: (path) => sdk.dataverse.apiUrl(path) },
+      environment: { commandStateGet: (url) => client.get(url), apiUrl: (path) => require('../engine/transport/dataverse-requests.js').requestClientOf(sdk).apiUrl(path) },
     });
     // listCommandStates is exported, and before it was an operation it handed app and entity to the reader as given: the reader reads
     // the app first and only then refuses — as a CommandStateError (command-state-context-unverified) in its own words — an app that is
@@ -78,7 +78,7 @@ async function listCommandStates(env, { app, entity, location } = {}, httpClient
     // all of it. An entity that is not a string but reads as a name (an object or a one-element list) was read, and echoed as given.
     const name = entity ? String(entity).toLowerCase() : undefined;
     if (typeof app !== 'string' || (name !== undefined && !TABLE_NAME.test(name))) {
-      const reader = createCommandStateTransport({ client, apiUrl: (path) => sdk.dataverse.apiUrl(path) }, { url: { parse: require('./host/contract-host.js').parseUrlFacts } });
+      const reader = createCommandStateTransport({ client, apiUrl: (path) => require('../engine/transport/dataverse-requests.js').requestClientOf(sdk).apiUrl(path) }, { url: { parse: require('./host/contract-host.js').parseUrlFacts } });
       await resolveCommandStateContext(reader, { appUniqueName: app, entities: entity ? [entity] : undefined });
     }
     const input = { app, ...(entity ? { entity: typeof entity === 'string' ? entity : String(entity) } : {}), ...(location !== undefined ? { location } : {}) };

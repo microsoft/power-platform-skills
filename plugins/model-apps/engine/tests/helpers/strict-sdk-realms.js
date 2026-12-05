@@ -76,7 +76,7 @@ function engineRealm({ bundles = true, more = {}, root, marshalsPlainData = true
     realm,
     bridge,
     engineApi: evaluate(null, 'engine.bundle.js'),
-    compat: evaluate('compat/sdk-v1-over-v2.js', 'compat.bundle.js'),
+    compat: evaluate('transport/sdk-facade.js', 'compat.bundle.js'),
     parseUrl: realm.evaluate(REALM_PARSE_URL, { filename: 'realm-parse-url.js', owner: 'driver' })(bridge.toInner(hostUrlFields)),
     ...Object.fromEntries(Object.keys(more).map((name) => [name, named[name]])),
   };

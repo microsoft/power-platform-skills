@@ -5,7 +5,7 @@
 // (get, getAbsolute, post, patch, put, delete, withoutSolution, apiUrl, instanceUrl, solutionUniqueName, readConcurrency, httpClient),
 // each request made with the SDK's request call — `sendRequest(view, { method, path, body, headers })` on the SDK's request
 // connection, the solution view of it for a client with a solution, the plain one after `withoutSolution()`. The request connection is
-// the facade's own (engine/compat/sdk-v1-over-v2.js createRequestPort): over the same transport the raw client sent through, so what
+// the facade's own (engine/transport/sdk-facade.js createRequestPort): over the same transport the raw client sent through, so what
 // leaves is the same request — the same URL (`<instance>/api/data/v9.0<path>`), the caller's headers in their order, `Consistency:
 // Strong` on a metadata read that names none, the solution header last on every write of a solution view, the same body handed to
 // the same transport in the same turn, and the same errors. engine/tests/dataverse-request-wire.test.js holds the two to one trail.

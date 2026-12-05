@@ -6,7 +6,7 @@
 // same SDK answers typed push outcomes, which a caller that must inspect every write it answers reads — `typedOutcomesOf` (the build's
 // default-view enrichment, engine/features/views/default-view-enrich-step.js, and its final-outcome veto, engine/managed/final-outcome-veto.js).
 //
-// The compat facade (engine/compat/sdk-v1-over-v2.js) marks each SDK it makes, and so each `withTransport` view of it, under a
+// The compat facade (engine/transport/sdk-facade.js) marks each SDK it makes, and so each `withTransport` view of it, under a
 // non-enumerable symbol, set ONLY when its push adapter is typed: on today's bundle the SDK carries nothing new, so a caller's read
 // answers undefined and today's route is unchanged. Anything that cannot answer — not an SDK, or an object whose read throws — is not
 // guarded.

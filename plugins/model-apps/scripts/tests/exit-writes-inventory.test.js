@@ -157,7 +157,7 @@ const ALLOWED = {
   'hooks/validate-icon-imports.js': [10, `every fail-open path ${NOTHING}; the two that block are protected`],
   'hooks/validate-write-safety.js': [4, `the kill switch and the not-a-write-tool path write nothing; the two debug lines (DEBUG=1 only) are constants`],
   'scripts/_vendor-build/build-typescript.js': [1, 'a maintainer tool\'s two constant usage lines'],
-  'scripts/_vendor-build/build.js': [4, 'a maintainer tool\'s constant lines; one names a count of changes and a commit hash (about 300 bytes)'],
+  'scripts/_vendor-build/build.js': [3, 'a maintainer tool\'s constant lines; one names a count of changes and a commit hash (about 300 bytes)'],
   'scripts/add-page-to-solution.js': [1, USAGE],
   'scripts/ai-preflight.js': [1, USAGE],
   'scripts/build-model-app.js': [2, `${USAGE}, or one constant line`],

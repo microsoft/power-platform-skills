@@ -44,7 +44,7 @@
 // a hard link to a file outside the folder reads as an ordinary file inside it).
 //
 // The vendored SDK is NOT bundled: the host evaluates it (after checking its hash) and hands it to the engine's composition
-// root (engine/compat/sdk-v1-over-v2.js `createCompatMakerSdkFactory(v2, …)`). A require of it is refused with that fix.
+// root (engine/transport/sdk-facade.js `createCompatMakerSdkFactory(v2, …)`). A require of it is refused with that fix.
 //
 // Deterministic: modules are numbered in path order, text is normalized (BOM dropped, CRLF and CR to LF, a hashbang turned
 // into a comment), and nothing time- or machine-dependent is written. Same input, same bytes.
@@ -239,7 +239,7 @@ function resolveSpec(root, realRoot, fromAbs, spec, where) {
   const refuse = (message) => { throw new BundleError(where, message); };
   if (VENDORED_BUNDLE_PATH.test(spec.replace(/\\/g, '/'))) {
     refuse(`requires '${spec}': the vendored SDK is not bundled. The host evaluates it (after checking its hash) and hands it to the composition root, `
-      + 'which passes it on (engine/compat/sdk-v1-over-v2.js createCompatMakerSdkFactory(v2, …)); take it as a parameter there instead');
+      + 'which passes it on (engine/transport/sdk-facade.js createCompatMakerSdkFactory(v2, …)); take it as a parameter there instead');
   }
   if (spec.startsWith('node:')) refuse(`requires the Node built-in '${spec}'; the engine runs where Node is absent`);
   if (path.isAbsolute(spec) || /^[A-Za-z]:/.test(spec) || spec.startsWith('/')) refuse(`'${spec}' is an absolute path; only a path relative to the module can be bundled`);

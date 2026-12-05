@@ -280,7 +280,7 @@ function appThemeServer(t, { environmentTheme, row, pin = {}, solutionHeader = f
     };
     // A write the client refuses BEFORE it is handed to the server (`refuseBeforeHandoff`): it is rejected here, ahead of
     // `handle`, so it never reaches `theme.requests` — the shape of a pre-transport refusal such as a call entry that
-    // opens no call (engine/compat/sdk-v1-over-v2.js `gate-scope-refused`). The theme read policy's write count (the
+    // opens no call (engine/transport/sdk-facade.js `gate-scope-refused`). The theme read policy's write count (the
     // guard sits above this client) has already counted it.
     const refusedBeforeHandoff = (method, url) => {
       const index = theme.refuse.findIndex((entry) => `${method} ${relative(url)}`.startsWith(entry.match));

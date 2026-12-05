@@ -17,7 +17,7 @@
 // The steps:
 //   1. the core's SHA-256 is checked against scripts/vendor/PROVENANCE.v2.json BEFORE it is evaluated, and exactly the bytes
 //      that were checked are evaluated (a tampered copy is refused and never runs);
-//   2. the hand-over: the engine's compat layer (engine/compat/sdk-v1-over-v2.js, today the one engine code that takes the SDK
+//   2. the hand-over: the engine's compat layer (engine/transport/sdk-facade.js, today the one engine code that takes the SDK
 //      object) is given the SDK and builds the connection, the session, every family and a transport view from it — with no
 //      request sent — and its no-network refusals (a cross-origin link, a call after dispose) answer as they should;
 //   3. everything check (a) drives runs again in the engine realm, after the hand-over, and answers as the engine under Node.

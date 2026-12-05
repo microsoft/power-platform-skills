@@ -1,8 +1,8 @@
 'use strict'; // @test area=hosts layer=unit kind=guard
 // The plugins run on the v2 SDK (vendor/cds-maker-sdk.v2.core.cjs; model-apps also its Node adapters, cds-maker-sdk.v2.node.cjs): model-apps through the compatibility entry
-// (host/sdk-bundle.js → engine/compat/sdk-v1-over-v2.js), pcf on the bundle's native families (pcf lib/pcf-dataverse.js).
-// The v1 bundle (vendor/cds-maker-sdk.cjs) is still committed — tests compare the two, and the workspace-upgrade tests read
-// what it wrote — but nothing that ships may load it: two bundles in one process have two sets of error classes, so an
+// (host/sdk-bundle.js → engine/transport/sdk-facade.js), pcf on the bundle's native families (pcf lib/pcf-dataverse.js).
+// The v1 bundle is no longer vendored (its trail and the workspace it left are recorded as test fixtures), and nothing that ships
+// may name it — a copy put back beside the v2 files would load: two bundles in one process have two sets of error classes, so an
 // `instanceof` in the plugin would stop matching what the SDK throws, and a v1 path would bypass every v2 guard.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -15,7 +15,7 @@ const PLUGINS = path.resolve(__dirname, '..', '..', '..');
 const MODEL_APPS = path.join(PLUGINS, 'model-apps');
 const PCF = path.join(PLUGINS, 'pcf');
 // What ships and runs: the plugins' scripts, hooks and engine. Tests, the vendored bundles themselves and the bundle's build
-// tool (which writes the v1 file by name) are not loaded by a user's run.
+// tool are not loaded by a user's run.
 const SHIPPED_ROOTS = [
   path.join(MODEL_APPS, 'scripts'), path.join(MODEL_APPS, 'engine'), path.join(MODEL_APPS, 'hooks'),
   path.join(PCF, 'scripts'), path.join(PCF, 'hooks'),

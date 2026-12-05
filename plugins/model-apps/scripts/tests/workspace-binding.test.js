@@ -47,7 +47,6 @@ const { workspaceParent } = require('../host/temp-workspace.js');
 
 const scriptsDir = path.join(__dirname, '..');
 const BUNDLE = path.join(scriptsDir, 'host', 'sdk-bundle.js');
-const V1_BUNDLE = path.join(scriptsDir, 'vendor', 'cds-maker-sdk.cjs');
 // What the scripts make their SDK with: the bundle, given the vendored compiler (host/maker-sdk.js).
 const FACTORY = path.join(scriptsDir, 'host', 'maker-sdk.js');
 const WORKSPACE_ENV = 'https://contoso.crm.dynamics.com';
@@ -72,19 +71,32 @@ function inertClient(requests = []) {
   return { get: refuse('GET'), post: refuse('POST'), patch: refuse('PATCH'), delete: refuse('DELETE'), put: refuse('PUT'), postRaw: refuse('POST') };
 }
 
+// What the earlier SDK (the retired v1 bundle, SDK commit 0eef55f8c2d0) left when it OPENED a workspace, recorded from that bundle
+// while it was vendored: an empty folder per artifact kind (each also under .metadata, where entities have one more) and its manifest,
+// which records the URL as it was given. It wrote the manifest as below: two-space JSON with a final newline, in this key order.
+const V1_ARTIFACT_FOLDERS = ['apps', 'business-process-flows', 'business-rules', 'charts', 'commands', 'connection-references', 'custom-apis', 'dashboards', 'duplicate-rules', 'environment-variables', 'field-security-profiles', 'forms', 'gen-pages', 'views'];
+function v1Workspace(dir, instanceUrl) {
+  for (const kind of [...V1_ARTIFACT_FOLDERS, 'entities']) fs.mkdirSync(path.join(dir, '.metadata', kind), { recursive: true });
+  for (const kind of V1_ARTIFACT_FOLDERS) fs.mkdirSync(path.join(dir, kind), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'manifest.json'), `${JSON.stringify({ instanceUrl, createdAt: new Date().toISOString(), artifacts: [], schemaVersion: 1 }, null, 2)}\n`);
+}
+
 // A workspace the real bundle created for `instanceUrl`. Alone it is exactly what OPENING a workspace leaves: the SDK's
 // manifest and its empty folders, nothing saved. `built` adds the baseline a build that finished writes beside them, so
 // the folder holds something, as one a build was run in does.
 async function workspaceFor(instanceUrl, dir = tempDir('binding-ws-'), { built = false } = {}) {
   // The SDK refuses to be made for a URL with a path, or for plain http to any host but this machine, so a workspace that records
-  // one is an OLD workspace: the earlier SDK (v1, kept in vendor/ as the tests' oracle) recorded the URL it was given as it was.
-  // That bundle makes it, as it did.
+  // one is an OLD workspace: the earlier SDK (v1) recorded the URL it was given as it was. It is laid out as that SDK left it.
   const url = new URL(instanceUrl);
   const isOld = url.pathname.replace(/\/+$/, '') !== '' || (url.protocol === 'http:' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname));
-  const { createMakerSdk, createNodeWorkspaceStorage } = require(isOld ? V1_BUNDLE : BUNDLE);
-  const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl, httpClient: inertClient() });
-  await sdk.initWorkspace();
-  if (typeof sdk.dispose === 'function') sdk.dispose();
+  if (isOld) {
+    v1Workspace(dir, instanceUrl);
+  } else {
+    const { createMakerSdk, createNodeWorkspaceStorage } = require(BUNDLE);
+    const sdk = createMakerSdk({ workspaceStorage: createNodeWorkspaceStorage(dir), instanceUrl, httpClient: inertClient() });
+    await sdk.initWorkspace();
+    if (typeof sdk.dispose === 'function') sdk.dispose();
+  }
   if (built) fs.writeFileSync(path.join(dir, 'last-applied.json'), '{}\n');
   return dir;
 }

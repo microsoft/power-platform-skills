@@ -1,7 +1,7 @@
 'use strict'; // @test area=build layer=unit kind=behaviour
 // The typed-outcome mark has one home, the contract (engine/contract/typed-outcomes.js), and the compat facade
 // (engine/compat/push-result.js) re-exports it. A mark set under one path must be the mark read under the other: the facade stamps
-// each SDK it makes (sdk-v1-over-v2.js), while the build writer and the final-outcome veto read the stamp through the contract. Two
+// each SDK it makes (transport/sdk-facade.js), while the build writer and the final-outcome veto read the stamp through the contract. Two
 // symbols would leave a typed SDK looking untyped to its readers, which would silently disable the veto and the guarded teardown.
 // So the symbol and each function are the same object through both paths, under Node and in the hosted realm, where the engine is
 // one bundle.
