@@ -5,7 +5,7 @@
 // item notAttempted) instead of the `saved` flag the plugin reads. Each outcome, with each local recording state its declaration
 // allows, is answered here per entry point — single (pushArtifact, pushPrepared: may throw) and item (pushAll, enrichDefaultViews
 // results: never throws) — against the rule the adapter's head comment states. These are TABLE tests: the result objects are
-// written here. Which rows a real bundle also produces is compat-push-result-differential.test.js.
+// written here. Which rows a real bundle also produces is push-result-differential.test.js.
 //
 // The adapter is made in the typed mode for these rows, as it is for a bundle that answers typed outcomes. Made over the vendored
 // bundle it is inert: everything it is given is returned as the same object (and the facade never calls it).

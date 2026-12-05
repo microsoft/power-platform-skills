@@ -17,7 +17,7 @@
 // partial·– with a publish that failed (403),
 // unknown·– (lost, 408, 429, 5xx, a publish answering 408), unknown·R and unknown·N (a command bar's second button answering 408),
 // adopted·R and adopted·N, unchanged·R and unchanged·N, notAttempted, and a whole-batch manifest rejection.
-// Table-only (compat-push-result.test.js; no fake here makes either bundle produce them): a publish `verified`, `notApplicable` or
+// Table-only (push-result.test.js; no fake here makes either bundle produce them): a publish `verified`, `notApplicable` or
 // `unverifiable` reached through a push, a compensated primary, a malformed or hostile answer, and by-value codes other than the
 // ones above.
 const test = require('node:test');

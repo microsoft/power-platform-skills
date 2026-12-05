@@ -1,7 +1,7 @@
 'use strict'; // @test area=build layer=root kind=transition
 // A PUSH'S CONSUMERS, OVER THE REAL BUNDLE.
 //
-// compat-push-result-differential.test.js proves what the push-result adapter (engine/transport/push-result.js) answers for each
+// push-result-differential.test.js proves what the push-result adapter (engine/transport/push-result.js) answers for each
 // scripted service answer and local fault on the vendored bundle. This file runs the code that READS those answers over the same scenarios
 // (helpers/push-result-scenarios.js): the build's halt for a failed push (host/push-outcome.js), the create port's reading of a
 // push (host/creates-port.js), the declared reconcile's checked push (engine/contract/declared-reconcile.js pushChecked), the page

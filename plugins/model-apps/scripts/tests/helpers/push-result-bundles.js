@@ -1,8 +1,9 @@
 'use strict';
-// The real SDK bundle behind the compat entry, over a scripted Dataverse and a workspace store with injectable faults — the
-// harness of compat-push-result-differential.test.js.
+// The real SDK bundle behind the facade (engine/transport/sdk-facade.js), over a scripted Dataverse and a workspace store with
+// injectable faults — the harness of push-result-differential.test.js.
 //
-// `today`  the vendored bundle (scripts/vendor/cds-maker-sdk.v2.*.cjs), as host/sdk-bundle.js runs it, loaded once per process.
+// `today`  the vendored bundle (scripts/vendor/cds-maker-sdk.v2.core.cjs and cds-maker-sdk.node.cjs), as host/sdk-bundle.js
+// runs it, loaded once per process.
 // Until 2.30.0 a newer SDK's bundle ran beside it from a folder outside the repository; that bundle is the vendored one now.
 //
 // Requests go through the plugin's own HTTP client (host/sdk-http-client.js createAzHttpClient), so a send count is what the
