@@ -63,7 +63,7 @@ const { missingAtAdmission, missingLaterAt } = require('./ports/requirements.js'
 const { composeTokenSource } = require('./ports/credentials.js');
 const { createTokenCache, tokensForCall } = require('./tokens.js');
 const { createSessionDecorator } = require('./transport/sdk-session.js');
-const { createCompatMakerSdkFactory } = require('./transport/sdk-facade.js');
+const { createMakerSdkFactory } = require('./transport/sdk-facade.js');
 const { answersTypedOutcomes } = require('./transport/push-result.js');
 const { createRunTransport } = require('./transport/run-transport.js');
 const { createSessionRoot } = require('./gates/session-root.js');
@@ -246,7 +246,7 @@ function openNative({ op, native, input, scope, parseUrl, warn }) {
     listLegacyCopies: () => [],
     warn,
   });
-  const factory = decorator.decorate(createCompatMakerSdkFactory(core, { parseUrl }));
+  const factory = decorator.decorate(createMakerSdkFactory(core, { parseUrl }));
   // What a session's user is told of the SDK it reads with, beside the sessions: whether its remote deletes are guarded — the very
   // reading the compat SDK marks itself with (transport/push-result.js guardedDeletesOf, set when the bundle answers typed outcomes),
   // which a read-only facade does not carry. app.teardown.plan judges its plan by it, as the command line's dry run does.

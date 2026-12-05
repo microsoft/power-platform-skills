@@ -97,7 +97,7 @@ test('hand-over: the engine\'s compat layer builds a whole SDK from the core, ac
   const { realm, bridge, compat, parseUrl } = sharedEngine();
   const outerMark = outer.events.length;
   const api = createStrictWebApi({ origin: ORG });
-  const createMakerSdk = compat.createCompatMakerSdkFactory(bridge.toInner(sdk), { parseUrl });
+  const createMakerSdk = compat.createMakerSdkFactory(bridge.toInner(sdk), { parseUrl });
   const storageTrail = [];
   const maker = createMakerSdk(bridge.toInner({ instanceUrl: ORG, httpClient: api.httpClient, solutionUniqueName: 'ContosoCore', workspaceStorage: memoryStorage(storageTrail) }));
   // Every v1 member the compat layer places is there: each family the core made has the member it is mapped to.

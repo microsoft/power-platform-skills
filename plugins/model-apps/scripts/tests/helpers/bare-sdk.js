@@ -44,7 +44,7 @@ const SHAPED_SDK = `
 var core = require('../vendor/cds-maker-sdk.v2.core.cjs');
 var compat = require('../../engine/transport/sdk-facade.js');
 var parseUrl = function (text) { return new URL(text); };
-module.exports = Object.assign({}, core, { createMakerSdk: compat.createCompatMakerSdkFactory(core, { parseUrl: parseUrl }) });
+module.exports = Object.assign({}, core, { createMakerSdk: compat.createMakerSdkFactory(core, { parseUrl: parseUrl }) });
 `;
 
 const BOOTSTRAP = `

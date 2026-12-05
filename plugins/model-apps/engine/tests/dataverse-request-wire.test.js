@@ -10,15 +10,15 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { createCompatMakerSdkFactory } = require('../transport/sdk-facade.js');
+const { createMakerSdkFactory } = require('../transport/sdk-facade.js');
 const { withRequestScope, facetOf } = require('../context/request-scope.js');
 const { memoryStorage } = require('./helpers/strict-sdk-realms.js');
 
 const VENDOR = path.join(__dirname, '..', '..', 'scripts', 'vendor');
-const V2_NODE_PATH = path.join(VENDOR, 'cds-maker-sdk.node.cjs');
+const SDK_NODE_PATH = path.join(VENDOR, 'cds-maker-sdk.node.cjs');
 // Node adapters first: they install what the hosted core needs at load, then the core.
-const V2 = fs.existsSync(V2_NODE_PATH) ? (require(V2_NODE_PATH), require(path.join(VENDOR, 'cds-maker-sdk.v2.core.cjs'))) : null;
-const skip = V2 ? false : 'the v2 bundle is not vendored';
+const SDK_CORE = fs.existsSync(SDK_NODE_PATH) ? (require(SDK_NODE_PATH), require(path.join(VENDOR, 'cds-maker-sdk.v2.core.cjs'))) : null;
+const skip = SDK_CORE ? false : 'the SDK bundle is not vendored';
 
 const ORG = 'https://contoso.crm.dynamics.com';
 const FACET = 'wirePin';
@@ -44,7 +44,7 @@ function recordingTransport(trail, { failing = () => false, answers = () => unde
 }
 
 function makeSdk(httpClient, extra = {}) {
-  const createMakerSdk = createCompatMakerSdkFactory(V2, { parseUrl: (text) => new URL(text) });
+  const createMakerSdk = createMakerSdkFactory(SDK_CORE, { parseUrl: (text) => new URL(text) });
   return createMakerSdk({ instanceUrl: ORG, httpClient, workspaceStorage: memoryStorage([]), languageCode: 1033, ...extra });
 }
 

@@ -19,13 +19,13 @@ const { createLifecycleOrg } = require('./helpers/fake-lifecycle-org.js');
 const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { withVendoredCompiler } = require('../host/maker-sdk.js');
 const { compileViewIntent, viewCreateArtifact } = require('../../engine/managed/view-reconcile.js');
-const { createCompatMakerSdkFactory } = require('../../engine/transport/sdk-facade.js');
+const { createMakerSdkFactory } = require('../../engine/transport/sdk-facade.js');
 
-const V2_NODE_PATH = path.join(__dirname, '..', 'vendor', 'cds-maker-sdk.node.cjs');
+const SDK_NODE_PATH = path.join(__dirname, '..', 'vendor', 'cds-maker-sdk.node.cjs');
 // Node adapters first: they install the headless `window` the hosted core needs at load, then require the core.
-const V2_NODE = fs.existsSync(V2_NODE_PATH) ? require(V2_NODE_PATH) : null;
-const V2 = V2_NODE ? require(path.join(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs')) : null;
-const skip = V2 ? false : 'the v2 bundle is not vendored (build it with _vendor-build/build.js --v2)';
+const SDK_NODE = fs.existsSync(SDK_NODE_PATH) ? require(SDK_NODE_PATH) : null;
+const SDK_CORE = SDK_NODE ? require(path.join(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs')) : null;
+const skip = SDK_CORE ? false : 'the SDK bundle is not vendored (build it with _vendor-build/build.js)';
 
 // The headers that change what Dataverse does with a request. Transport bookkeeping (authorization, user agent, request ids, accept,
 // content-length) is the host's and identical by construction.
@@ -36,11 +36,11 @@ const MEANINGFUL_HEADERS = ['mscrm.solutionuniquename', 'if-match', 'if-none-mat
 async function runSlice(createMakerSdk, org, { log = () => {}, names = {}, httpClient: liveClient, workspaceDir } = {}) {
   const { prefix: PREFIX = 'mapoc', solution: SOLUTION = 'MapocSlice', viewId: VIEW_ID = '33333333-0000-4000-8000-000000000001' } = names;
   const TABLE = `${PREFIX}_item`;
-  const dir = workspaceDir || makeTempDir('sdkv2-slice-');
+  const dir = workspaceDir || makeTempDir('sdk-facade-slice-');
   const httpClient = liveClient || createAzHttpClient(org.origin, { getToken: async () => 'token', request: org.request, sleep: async () => {} });
   const made = [];
   const make = (extra = {}) => {
-    const sdk = createMakerSdk({ workspaceStorage: V2_NODE.createNodeWorkspaceStorage(path.join(dir, extra.solutionUniqueName || 'none')), instanceUrl: org.origin, httpClient, ...extra });
+    const sdk = createMakerSdk({ workspaceStorage: SDK_NODE.createNodeWorkspaceStorage(path.join(dir, extra.solutionUniqueName || 'none')), instanceUrl: org.origin, httpClient, ...extra });
     made.push(sdk);
     return sdk;
   };
@@ -128,7 +128,7 @@ function diffTrails(a, b) {
   return out;
 }
 
-const v2Factory = () => withVendoredCompiler(createCompatMakerSdkFactory(V2, { sleep: async () => {}, parseUrl: (text) => new URL(text) }));
+const facadeFactory = () => withVendoredCompiler(createMakerSdkFactory(SDK_CORE, { sleep: async () => {}, parseUrl: (text) => new URL(text) }));
 
 // Differences between the v1 oracle and the compat entry over v2 that are explained by an SDK change and do not change what
 // Dataverse stores. Each entry is a diff line pattern (`-` a request only v1 sends, `+` one only v2 sends) and the number of
@@ -188,14 +188,14 @@ test('the recorded v1 oracle trail is the whole slice: its writes run from the p
 
 test('the compat entry over the v2 bundle sends the v1 request trail for the slice', { skip }, async () => {
   const compatOrg = createLifecycleOrg();
-  const result = await runSlice(v2Factory(), compatOrg);
+  const result = await runSlice(facadeFactory(), compatOrg);
   assert.deepEqual(compatOrg.unexpected, []);
   assert.ok(result.solutionId);
   const oracle = V1_ORACLE_TRAIL;
   const compat = trailOf(compatOrg.requests);
-  if (process.env.SDKV2_TRAIL_DIR) {
-    fs.writeFileSync(path.join(process.env.SDKV2_TRAIL_DIR, 'trail.v1.txt'), oracle.join('\n') + '\n');
-    fs.writeFileSync(path.join(process.env.SDKV2_TRAIL_DIR, 'trail.v2.txt'), compat.join('\n') + '\n');
+  if (process.env.SDK_SLICE_TRAIL_DIR) {
+    fs.writeFileSync(path.join(process.env.SDK_SLICE_TRAIL_DIR, 'trail.oracle.txt'), oracle.join('\n') + '\n');
+    fs.writeFileSync(path.join(process.env.SDK_SLICE_TRAIL_DIR, 'trail.facade.txt'), compat.join('\n') + '\n');
   }
   const diff = diffTrails(oracle, compat);
   const unexplained = diff.filter((line) => !KNOWN_DIFFERENCES.some((known) => known.pattern.test(line)));
@@ -211,16 +211,16 @@ test('the compat entry over the v2 bundle sends the v1 request trail for the sli
 test('v2 refuses a label with no language before sending anything; the compat entry fills only the language the SDK was given', { skip }, async () => {
   const org = createLifecycleOrg();
   const httpClient = createAzHttpClient(org.origin, { getToken: async () => 'token', request: org.request, sleep: async () => {} });
-  const schema = V2.createSchemaApi(V2.createDataverseConnection({ instanceUrl: org.origin, httpClient }));
+  const schema = SDK_CORE.createSchemaApi(SDK_CORE.createDataverseConnection({ instanceUrl: org.origin, httpClient }));
   // v2 refuses it as a rejected promise (since SDK commit 4e3a1001250e a schema write decides its outcome asynchronously, a
   // refusal before any send included), never a synchronous throw — and sends nothing (asserted below for the compat entry).
   await assert.rejects(schema.createColumn('account', { schemaName: 'new_X', displayName: 'X', type: 'string' }), /needs a languageCode/);
   // No hard-coded 1033: an SDK made with no language passes the call on as it is, and v2 refuses it — as a REJECTION, because
   // every v1 facade method was async and a caller may chain `.catch` on it.
-  const dir = makeTempDir('sdkv2-language-');
+  const dir = makeTempDir('sdk-facade-language-');
   try {
-    const make = createCompatMakerSdkFactory(V2, { sleep: async () => {}, parseUrl: (text) => new URL(text) });
-    const sdk = make({ workspaceStorage: V2_NODE.createNodeWorkspaceStorage(dir), instanceUrl: org.origin, httpClient });
+    const make = createMakerSdkFactory(SDK_CORE, { sleep: async () => {}, parseUrl: (text) => new URL(text) });
+    const sdk = make({ workspaceStorage: SDK_NODE.createNodeWorkspaceStorage(dir), instanceUrl: org.origin, httpClient });
     const pending = sdk.createColumn('account', { schemaName: 'new_X', displayName: 'X', type: 'string' });
     assert.equal(typeof pending.then, 'function', 'a refused argument arrives as a rejected promise, as on v1');
     await assert.rejects(pending, /needs a languageCode/);
@@ -229,7 +229,7 @@ test('v2 refuses a label with no language before sending anything; the compat en
     // With the language the caller resolved (the organization's base language), the label is written in that language.
     const sent = [];
     const spy = { ...httpClient, post: async (url, body, headers) => { sent.push(body); return httpClient.post(url, body, headers); } };
-    const french = make({ workspaceStorage: V2_NODE.createNodeWorkspaceStorage(makeTempDir('sdkv2-language-fr-')), instanceUrl: org.origin, httpClient: spy, languageCode: 1036 });
+    const french = make({ workspaceStorage: SDK_NODE.createNodeWorkspaceStorage(makeTempDir('sdk-facade-language-fr-')), instanceUrl: org.origin, httpClient: spy, languageCode: 1036 });
     await french.createColumn('account', { schemaName: 'new_X', displayName: 'X', type: 'string' }).catch(() => {});
     french.dispose();
     const labels = JSON.stringify(sent).match(/"LanguageCode":\d+/g) || [];
@@ -240,9 +240,9 @@ test('v2 refuses a label with no language before sending anything; the compat en
 });
 
 test('the v1 private members the plugin reached into are not on the compat entry; the public prepared push is', { skip }, async () => {
-  const dir = makeTempDir('sdkv2-unsupported-');
+  const dir = makeTempDir('sdk-facade-unsupported-');
   try {
-    const sdk = createCompatMakerSdkFactory(V2, { sleep: async () => {}, parseUrl: (text) => new URL(text) })({ workspaceStorage: V2_NODE.createNodeWorkspaceStorage(dir), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient: { get() {}, post() {}, patch() {}, delete() {} } });
+    const sdk = createMakerSdkFactory(SDK_CORE, { sleep: async () => {}, parseUrl: (text) => new URL(text) })({ workspaceStorage: SDK_NODE.createNodeWorkspaceStorage(dir), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient: { get() {}, post() {}, patch() {}, delete() {} } });
     for (const member of ['executePrepared', 'prepareArtifactUnlocked', 'withArtifactLock', 'schemaWrite']) assert.equal(sdk[member], undefined, member);
     for (const member of ['preparePush', 'pushPrepared']) assert.equal(typeof sdk[member], 'function', member);
     sdk.dispose();
@@ -265,10 +265,10 @@ class ForeignSdkError extends Error {
 test('a guard refusal built from another bundle\'s SdkError is masked as a transport failure by the v2 SDK', { skip }, async () => {
   const refuse = async () => { throw new ForeignSdkError('GUARD_REFUSED', 'refused by a plugin guard'); };
   const httpClient = { get: refuse, post: refuse, patch: refuse, delete: refuse, put: refuse };
-  const records = V2.createRecordsApi(V2.createDataverseConnection({ instanceUrl: 'https://contoso.crm.dynamics.com', httpClient }));
+  const records = SDK_CORE.createRecordsApi(SDK_CORE.createDataverseConnection({ instanceUrl: 'https://contoso.crm.dynamics.com', httpClient }));
   await assert.rejects(records.getRecord('account', '00000000-0000-4000-8000-000000000001'), (err) => err.code === 'CONNECTION_ERROR');
-  const own = async () => { throw new V2.SdkError('GUARD_REFUSED', 'refused by a plugin guard'); };
-  const records2 = V2.createRecordsApi(V2.createDataverseConnection({ instanceUrl: 'https://contoso.crm.dynamics.com', httpClient: { get: own, post: own, patch: own, delete: own, put: own } }));
+  const own = async () => { throw new SDK_CORE.SdkError('GUARD_REFUSED', 'refused by a plugin guard'); };
+  const records2 = SDK_CORE.createRecordsApi(SDK_CORE.createDataverseConnection({ instanceUrl: 'https://contoso.crm.dynamics.com', httpClient: { get: own, post: own, patch: own, delete: own, put: own } }));
   await assert.rejects(records2.getRecord('account', '00000000-0000-4000-8000-000000000001'), (err) => err.code === 'GUARD_REFUSED');
 });
 
@@ -281,7 +281,7 @@ module.exports = { runSlice, trailOf, diffTrails };
 // module before any gate entry existed), and the log is cleared after the SDK is made, so it says nothing of construction. The
 // differential below compares the old module itself, construction included.
 test('the compat dataverse client reads an ungated client in the order it always did: the method, then the options (all eight members)', { skip }, async () => {
-  const dir = makeTempDir('sdkv2-order-');
+  const dir = makeTempDir('sdk-facade-order-');
   try {
     const log = [];
     const client = {};
@@ -289,8 +289,8 @@ test('the compat dataverse client reads an ungated client in the order it always
       Object.defineProperty(client, verb, { enumerable: true, get() { log.push(`method ${verb}`); return async () => { log.push(`call ${verb}`); return { status: 204, headers: {}, body: undefined }; }; } });
     }
     const options = () => ({ get headers() { log.push('headers'); return { Prefer: 'x' }; } });
-    const sdk = createCompatMakerSdkFactory(V2, { parseUrl: (t) => { log.push('parse'); return new URL(t); } })({
-      workspaceStorage: V2_NODE.createNodeWorkspaceStorage(path.join(dir, 'ws')), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient: client, solutionUniqueName: 'contoso',
+    const sdk = createMakerSdkFactory(SDK_CORE, { parseUrl: (t) => { log.push('parse'); return new URL(t); } })({
+      workspaceStorage: SDK_NODE.createNodeWorkspaceStorage(path.join(dir, 'ws')), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient: client, solutionUniqueName: 'contoso',
     });
     const d = sdk.dataverse;
     const calls = {
@@ -333,13 +333,13 @@ test('the compat dataverse client reads an ungated client in the order it always
 // from that same old module by record-ungated-sdk-trace.js, which reads it from git — on every run, a shallow clone's included.
 test('an ungated transport is touched exactly as before the gate entry existed: construction, the eight members and a view (old module vs new; fixture recorded from the old module)', { skip }, async () => {
   const { ungatedTraces, loadBaseCompat } = require('./helpers/ungated-sdk-trace.js');
-  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'sdkv2-ungated-'));
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'sdk-facade-ungated-'));
   try {
-    const now = await ungatedTraces(createCompatMakerSdkFactory, { V2, V2_NODE, dir: path.join(dir, 'now') });
+    const now = await ungatedTraces(createMakerSdkFactory, { SDK_CORE, SDK_NODE, dir: path.join(dir, 'now') });
     const recorded = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'ungated-sdk-trace.json'), 'utf8'));
     assert.deepEqual(now, recorded.traces);
     const base = loadBaseCompat(dir);
-    if (base) assert.deepEqual(now, await ungatedTraces(base.createCompatMakerSdkFactory, { V2, V2_NODE, dir: path.join(dir, 'base') }));
+    if (base) assert.deepEqual(now, await ungatedTraces(base.createCompatMakerSdkFactory, { SDK_CORE, SDK_NODE, dir: path.join(dir, 'base') }));
     // Not vacuous: the named-only transport is made and used by every step.
     assert.deepEqual(Object.values(now.namedOnly).map((s) => s.out), Array(11).fill('ok'));
   } finally {
@@ -352,7 +352,7 @@ test('an ungated transport is touched exactly as before the gate entry existed: 
 // call, so a refused call runs no getter of the client's at all. Both refusals an entry can answer: a door that refuses, and no
 // door. The control: an entry that opens the call reads the optional verb and sends.
 test('a gated call its entry refuses looks up no optional verb: postBatch, patchRaw and put run no getter of the client (control: an opened call does)', { skip }, async () => {
-  const dir = makeTempDir('sdkv2-refused-');
+  const dir = makeTempDir('sdk-facade-refused-');
   try {
     const log = [];
     const client = {};
@@ -367,8 +367,8 @@ test('a gated call its entry refuses looks up no optional verb: postBatch, patch
     };
     const seen = {};
     for (const [name, entry] of Object.entries(entries)) {
-      const sdk = createCompatMakerSdkFactory(V2, { parseUrl: (t) => new URL(t) })({
-        workspaceStorage: V2_NODE.createNodeWorkspaceStorage(path.join(dir, name)), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient: client, callEntryOf: () => entry,
+      const sdk = createMakerSdkFactory(SDK_CORE, { parseUrl: (t) => new URL(t) })({
+        workspaceStorage: SDK_NODE.createNodeWorkspaceStorage(path.join(dir, name)), instanceUrl: 'https://contoso.crm.dynamics.com', httpClient: client, callEntryOf: () => entry,
       });
       const d = sdk.dataverse;
       for (const [member, call] of [
@@ -426,13 +426,13 @@ function appsOrg({ lookup = (entity) => ({ status: 200, headers: {}, body: { Ent
   const refuse = async () => { throw new Error('this org answers reads only'); };
   return { lookups, httpClient: { get: async (url) => answer(url), post: refuse, patch: refuse, delete: refuse } };
 }
-const compatSdk = (org, dir, instanceUrl = 'https://contoso.crm.dynamics.com', make = createCompatMakerSdkFactory(V2, { parseUrl: (t) => new URL(t) })) => make({
-  workspaceStorage: V2_NODE.createNodeWorkspaceStorage(dir), instanceUrl, httpClient: org.httpClient,
+const compatSdk = (org, dir, instanceUrl = 'https://contoso.crm.dynamics.com', make = createMakerSdkFactory(SDK_CORE, { parseUrl: (t) => new URL(t) })) => make({
+  workspaceStorage: SDK_NODE.createNodeWorkspaceStorage(dir), instanceUrl, httpClient: org.httpClient,
 });
 
 test('a scan of three other apps asks for each collection name once, through the SDK and its views alike; a view\'s wrap never sees a remembered lookup', { skip }, async () => {
   const { fetchAppsForPages } = require('../../engine/features/app/sitemap-pages.js');
-  const dir = makeTempDir('sdkv2-set-names-');
+  const dir = makeTempDir('sdk-facade-set-names-');
   try {
     const org = appsOrg();
     const sdk = compatSdk(org, path.join(dir, 'ws'));
@@ -453,7 +453,7 @@ test('a scan of three other apps asks for each collection name once, through the
 });
 
 test('a lookup that failed, was lost or answered no usable name is not remembered: the next caller asks again (control: a good answer is)', { skip }, async () => {
-  const dir = makeTempDir('sdkv2-set-names-failed-');
+  const dir = makeTempDir('sdk-facade-set-names-failed-');
   try {
     const answers = [
       // A failure whose body still names the table: only the status tells it from an answer.
@@ -490,7 +490,7 @@ test('a lookup still in flight is shared on one connection: two callers that ask
   // The compat memo below keeps only a settled answer, but since SDK commit 4e3a1001250e the SDK beneath it keeps each table's
   // collection name per connection and shares a lookup in flight, so two callers of one SDK send one. A scoped view is its own
   // connection and reads for itself (gate-pairs.test.js, "two live scopes reading one table's metadata").
-  const dir = makeTempDir('sdkv2-set-names-inflight-');
+  const dir = makeTempDir('sdk-facade-set-names-inflight-');
   try {
     const held = [];
     const org = appsOrg({ lookup: (entity) => new Promise((resolve) => held.push(() => resolve({ status: 200, headers: {}, body: { EntitySetName: SET_NAMES[entity] } }))) });
@@ -514,7 +514,7 @@ test('a lookup still in flight is shared on one connection: two callers that ask
 });
 
 test('only the bare EntitySetName lookup is remembered: the SDK\'s EntitySetName,PrimaryIdAttribute read is sent each time and never answered from the memo', { skip }, async () => {
-  const dir = makeTempDir('sdkv2-set-names-wider-');
+  const dir = makeTempDir('sdk-facade-set-names-wider-');
   try {
     const sent = [];
     const httpClient = {
@@ -542,10 +542,10 @@ test('only the bare EntitySetName lookup is remembered: the SDK\'s EntitySetName
 });
 
 test('two SDKs share no collection name, not even from one factory over the same client: each environment, and each run, is asked on its own', { skip }, async () => {
-  const dir = makeTempDir('sdkv2-set-names-two-');
+  const dir = makeTempDir('sdk-facade-set-names-two-');
   try {
     const org = appsOrg();
-    const make = createCompatMakerSdkFactory(V2, { parseUrl: (t) => new URL(t) });
+    const make = createMakerSdkFactory(SDK_CORE, { parseUrl: (t) => new URL(t) });
     const one = compatSdk(org, path.join(dir, 'one'), undefined, make);
     const two = compatSdk(org, path.join(dir, 'two'), 'https://fabrikam.crm.dynamics.com', make);
     await one.queryRecords('appmodule', { select: ['appmoduleid'], top: 1 });

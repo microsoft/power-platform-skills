@@ -61,7 +61,7 @@ const { withConfigurationWrite, configurationSendOnce } = require('../../host/co
 const { runWithWorkflowEffect, createWorkflowEffectGate } = require('../../host/workflow-effect-context.js');
 const { guardAppThemeReads, markThemeReadGuarded, withThemeReadScope } = require('../../host/app-theme-reads.js');
 const { canonicalJson } = require('../../../engine/contract/canonical.js');
-const { createCompatMakerSdkFactory } = require('../../../engine/transport/sdk-facade.js');
+const { createMakerSdkFactory } = require('../../../engine/transport/sdk-facade.js');
 const { METHODS, OPTIONS_AT } = require('../../../engine/context/scope-lineage.js');
 const MCT = require('../../host/managed-create-transport.js');
 const MCB = require('../../host/managed-create-batch.js');
@@ -168,7 +168,7 @@ function buildExplicit({ changes = [], scan = true } = {}) {
     createGateRun: X.gates.createGateRun,
     createHttpClient: X.transport.createHttpClient,
     kit: X.effect.createWorkflowEffectKit(KIT_HOST),
-    createCompatMakerSdkFactory: X.compat.createCompatMakerSdkFactory,
+    createMakerSdkFactory: X.compat.createMakerSdkFactory,
   };
 }
 
@@ -310,7 +310,7 @@ function ambientMode({ marks = 'plain', sdk = 'fake', themeReads = false, manage
   const rawOf = (client) => offered(tap(guardOf(client), lifted), trace);
   const sdkOf = (client) => {
     if (sdk === 'fake') return S.fakeSdk(rawOf(client));
-    if (!sdks.has(client)) sdks.set(client, compatSdk(createCompatMakerSdkFactory, rawOf(client)));
+    if (!sdks.has(client)) sdks.set(client, compatSdk(createMakerSdkFactory, rawOf(client)));
     return sdks.get(client);
   };
   const within = (client, steps, fn) => {
@@ -399,7 +399,7 @@ function explicitMode({ marks = 'plain', sdk = 'fake', plant = null, changes = [
         // transport view, bound to the view's lineage. A send of the SDK's that bypassed its transport would carry no
         // ticket and be refused at admission. (Made over a view instead, the view would stamp its own ticket over the
         // one the transport view stamped.)
-        const one = compatSdk(X.createCompatMakerSdkFactory, offered(tapped, trace), solution);
+        const one = compatSdk(X.createMakerSdkFactory, offered(tapped, trace), solution);
         derive = (c, bind) => ({ sdk: one.withTransport((t) => bind(t, 'dataverse')), raw: offered(c.dataverse, trace) });
       }
       runs.set(client, { run, root: run.views({ clients: { dataverse: tapped }, derive }) });

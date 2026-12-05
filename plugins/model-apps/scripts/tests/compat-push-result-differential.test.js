@@ -500,7 +500,7 @@ both('deliberate change — a deferred enrichment whose second write was lost: t
   const outcome = await enrich(sdk);
   assert.deepEqual(thrown(outcome), { code: 'PUSH_OUTCOME_UNKNOWN', retry: RETRY.NEVER });
   assert.equal(patchesOf(org, B), 1);
-  const receipt = bundle.v2.readPartialEnrichment(outcome.error);
+  const receipt = bundle.core.readPartialEnrichment(outcome.error);
   assert.deepEqual(receipt.updated, [A]);
   assert.deepEqual(receipt.pendingPublish.flatMap((p) => p.artifacts.map((a) => a.id)), [A]);
   // The newer SDK also lists the write it lost; the adapter maps it, and never as saved.
@@ -513,7 +513,7 @@ both('a deferred enrichment whose second view is refused with a 400 throws CONNE
   const { sdk } = await H.sdkOver(bundle, org);
   const outcome = await enrich(sdk);
   assert.deepEqual(thrown(outcome), { code: 'CONNECTION_ERROR', retry: RETRY.NEVER });
-  const receipt = bundle.v2.readPartialEnrichment(outcome.error);
+  const receipt = bundle.core.readPartialEnrichment(outcome.error);
   assert.deepEqual(receipt.updated, [A]);
   assert.deepEqual(receipt.results.map((r) => r.saved), [true, false]);
 });
@@ -528,7 +528,7 @@ both('deliberate change — a deferred enrichment whose second save the workspac
   fault.only = new RegExp(`^\\.metadata/views/${B}\\.`);
   const outcome = await enrich(made.sdk);
   assert.deepEqual([patchesOf(org, A), patchesOf(org, B)], [1, 1]);
-  const receipt = bundle.v2.readPartialEnrichment(outcome.error);
+  const receipt = bundle.core.readPartialEnrichment(outcome.error);
   assert.deepEqual(receipt.updated, [A, B]);
   assert.deepEqual(thrown(outcome), { code: 'PUSH_SAVED_NOT_RECORDED', retry: RETRY.NEVER });
   assert.equal(outcome.error.transient, false);

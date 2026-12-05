@@ -64,7 +64,7 @@ function namedOnly(log) {
 // The steps, each logged on its own: the SDK made, each of the eight `dataverse` members, a view made with `withTransport`
 // (a wrap that hands the transport back as it is) and one GET through it. The options' `headers` getter and the URL port log too,
 // so the place of each transport lookup among the caller's own reads is part of the trace.
-async function traceWith(createCompatMakerSdkFactory, { V2, V2_NODE, dir, transport }) {
+async function traceWith(createMakerSdkFactory, { SDK_CORE, SDK_NODE, dir, transport }) {
   const log = [];
   const steps = {};
   const client = transport(log);
@@ -78,8 +78,8 @@ async function traceWith(createCompatMakerSdkFactory, { V2, V2_NODE, dir, transp
   let sdk = null;
   let view = null;
   await step('construct', () => {
-    sdk = createCompatMakerSdkFactory(V2, { parseUrl: (t) => { log.push('parse'); return new URL(t); } })({
-      workspaceStorage: V2_NODE.createNodeWorkspaceStorage(path.join(dir, 'ws')), instanceUrl: ORIGIN, httpClient: client, solutionUniqueName: 'contoso',
+    sdk = createMakerSdkFactory(SDK_CORE, { parseUrl: (t) => { log.push('parse'); return new URL(t); } })({
+      workspaceStorage: SDK_NODE.createNodeWorkspaceStorage(path.join(dir, 'ws')), instanceUrl: ORIGIN, httpClient: client, solutionUniqueName: 'contoso',
     });
   });
   if (!sdk) return steps;
@@ -101,11 +101,11 @@ async function traceWith(createCompatMakerSdkFactory, { V2, V2_NODE, dir, transp
   return steps;
 }
 
-/** Both traces of `createCompatMakerSdkFactory`: the logging transport's and the named-only transport's. */
-async function ungatedTraces(createCompatMakerSdkFactory, { V2, V2_NODE, dir }) {
+/** Both traces of `createMakerSdkFactory` (or the base commit's `createCompatMakerSdkFactory`): the logging transport's and the named-only transport's. */
+async function ungatedTraces(createMakerSdkFactory, { SDK_CORE, SDK_NODE, dir }) {
   return {
-    logging: await traceWith(createCompatMakerSdkFactory, { V2, V2_NODE, dir: path.join(dir, 'logging'), transport: logging }),
-    namedOnly: await traceWith(createCompatMakerSdkFactory, { V2, V2_NODE, dir: path.join(dir, 'named'), transport: namedOnly }),
+    logging: await traceWith(createMakerSdkFactory, { SDK_CORE, SDK_NODE, dir: path.join(dir, 'logging'), transport: logging }),
+    namedOnly: await traceWith(createMakerSdkFactory, { SDK_CORE, SDK_NODE, dir: path.join(dir, 'named'), transport: namedOnly }),
   };
 }
 

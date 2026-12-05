@@ -16,8 +16,8 @@
 // deadlock victim (host/sdk-http-client.js), so the entry and the SDK below it send each request once.
 const nodeAdapters = require('../vendor/cds-maker-sdk.node.cjs');
 const core = require('../vendor/cds-maker-sdk.v2.core.cjs');
-const { createCompatMakerSdkFactory } = require('../../engine/transport/sdk-facade.js');
+const { createMakerSdkFactory } = require('../../engine/transport/sdk-facade.js');
 
-const createMakerSdk = createCompatMakerSdkFactory(core, { parseUrl: (text) => new URL(text) });
+const createMakerSdk = createMakerSdkFactory(core, { parseUrl: (text) => new URL(text) });
 
 module.exports = { ...core, ...nodeAdapters, createMakerSdk };

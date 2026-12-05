@@ -15,19 +15,19 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 require('../vendor/cds-maker-sdk.node.cjs');
-const V2 = require('../vendor/cds-maker-sdk.v2.core.cjs');
-const { WorkspaceManifestNotRecordedError: _typedOnly, ...LEGACY } = V2;
+const SDK_CORE = require('../vendor/cds-maker-sdk.v2.core.cjs');
+const { WorkspaceManifestNotRecordedError: _typedOnly, ...LEGACY } = SDK_CORE;
 const { createPushResultAdapter, answersTypedOutcomes, BY_VALUE_CODES } = require('../../engine/transport/push-result.js');
 const { retryPolicyFor, RETRY } = require('../host/retry-policy.js');
 const { pushFailed, requireSuccessfulPush } = require('../host/push-outcome.js');
 const { partialEnrichment } = require('../../engine/features/views/default-view-enrichment.js');
 const { writeOutcome } = require('../host/genpage-sdk.js');
 
-const A = createPushResultAdapter(V2, { typed: true });
+const A = createPushResultAdapter(SDK_CORE, { typed: true });
 const ID = '00000000-0000-0000-0000-0000000000aa';
 const base = { type: 'view', id: ID };
-const coded = (code, message = code, extra = {}) => Object.assign(new V2.SdkError(code, message), extra);
-const serviceError = (status) => Object.assign(new V2.SdkError('CONNECTION_ERROR', `HTTP ${status}`), { statusCode: status });
+const coded = (code, message = code, extra = {}) => Object.assign(new SDK_CORE.SdkError(code, message), extra);
+const serviceError = (status) => Object.assign(new SDK_CORE.SdkError('CONNECTION_ERROR', `HTTP ${status}`), { statusCode: status });
 const timedOut = () => Object.assign(new Error('connect ETIMEDOUT'), { code: 'ETIMEDOUT' });
 // The newer SDK's own local error for a save it could not record: PUSH_SAVED_NOT_RECORDED, the disk's failure as its cause.
 const savedNotRecorded = (cause = timedOut()) => Object.assign(coded('PUSH_SAVED_NOT_RECORDED', 'saved but not recorded'), { cause });
@@ -183,9 +183,9 @@ test('every outcome × recording pair the vendored SDK declares has a row here, 
 });
 
 test('the typed mode is the vendored SDK\u2019s: detected from the bundle\u2019s exports, and agreeing with its declarations', () => {
-  assert.equal(answersTypedOutcomes(V2), true);
+  assert.equal(answersTypedOutcomes(SDK_CORE), true);
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'vendor', 'cds-maker-sdk.d.ts'), 'utf8'), /readonly outcome: 'saved'/);
-  assert.equal(createPushResultAdapter(V2).typed, true);
+  assert.equal(createPushResultAdapter(SDK_CORE).typed, true);
   assert.equal(answersTypedOutcomes(LEGACY), false, 'a bundle without the typed exports (2.28.0\u2019s) answers the legacy shape');
 });
 
@@ -198,7 +198,7 @@ test('made over a bundle that answers no typed outcome the adapter is inert: eve
   const row = { type: 'view', id: ID, saved: true, shipped: false, publish: NOT_REQUESTED };
   const typed = CASES[0].result;
   const record = { updated: [ID], results: [row], pendingPublish: [] };
-  const error = V2.withPartialEnrichment(new Error('stop'), record);
+  const error = SDK_CORE.withPartialEnrichment(new Error('stop'), record);
   for (const value of [row, typed, [row, typed], record, { mystery: true }]) {
     assert.equal(inert.single(value), value);
     assert.equal(inert.item(value), value);
@@ -206,7 +206,7 @@ test('made over a bundle that answers no typed outcome the adapter is inert: eve
     assert.equal(inert.enrichment(value, DEFERRED), value);
   }
   assert.equal(inert.enrichmentError(error), error);
-  assert.equal(V2.readPartialEnrichment(error), record, 'the receipt is not replaced');
+  assert.equal(SDK_CORE.readPartialEnrichment(error), record, 'the receipt is not replaced');
   assert.equal(inert.batchError(error), error);
 });
 
@@ -296,7 +296,7 @@ test('a save the workspace did not record: no legacy field, and no error a calle
 });
 
 // The newer SDK's WorkspaceManifestNotRecordedError, in its fields (the vendored bundle has no such class).
-const manifestRejection = (partialResults) => Object.assign(new V2.SdkError('WORKSPACE_MANIFEST_NOT_RECORDED', 'pushAll changed workspace files, but their manifest update could not be confirmed.'),
+const manifestRejection = (partialResults) => Object.assign(new SDK_CORE.SdkError('WORKSPACE_MANIFEST_NOT_RECORDED', 'pushAll changed workspace files, but their manifest update could not be confirmed.'),
   { operation: 'pushAll', partialResults, manifestError: new Error('manifest') });
 
 test('WORKSPACE_MANIFEST_NOT_RECORDED from a batch: a new error carries the SDK\'s, its partial results and their legacy rows, a malformed one included', () => {
@@ -318,13 +318,13 @@ test('WORKSPACE_MANIFEST_NOT_RECORDED from a batch: a new error carries the SDK\
 });
 
 test('the newer SDK\'s own WorkspaceManifestNotRecordedError class is used for the carrier where the bundle exports it', () => {
-  class WorkspaceManifestNotRecordedError extends V2.SdkError {
+  class WorkspaceManifestNotRecordedError extends SDK_CORE.SdkError {
     constructor(operation, partialResults, manifestError, primaryError) {
       super('WORKSPACE_MANIFEST_NOT_RECORDED', `${operation} changed workspace files, but their manifest update could not be confirmed.`);
       Object.assign(this, { operation, partialResults, manifestError, primaryError });
     }
   }
-  const adapter = createPushResultAdapter({ ...V2, WorkspaceManifestNotRecordedError });
+  const adapter = createPushResultAdapter({ ...SDK_CORE, WorkspaceManifestNotRecordedError });
   const save = { ...base, outcome: 'saved', local: RECORDED, followUp: COMPLETE, publish: NOT_REQUESTED };
   const error = Object.freeze(new WorkspaceManifestNotRecordedError('enrichDefaultViews', [save], new Error('manifest'), undefined));
   const thrown = adapter.batchError(error, 'enrichDefaultViews');
@@ -456,12 +456,12 @@ test('an enrichment stopped with a frozen SDK error: the receipt is carried by a
   const saved = { ...base, outcome: 'saved', local: RECORDED, followUp: COMPLETE, publish: NOT_REQUESTED };
   const failed = { ...base, id: 'B', outcome: 'failed', error: serviceError(503) };
   const receipt = { updated: [ID], results: [saved, failed], pendingPublish: [] };
-  V2.withPartialEnrichment(failed.error, receipt);
+  SDK_CORE.withPartialEnrichment(failed.error, receipt);
   Object.freeze(failed.error);
   const thrown = A.enrichmentError(failed.error);
   assert.notEqual(thrown, failed.error);
   assert.deepEqual([thrown.code, thrown.cause], ['CONNECTION_ERROR', failed.error]);
-  assert.equal(V2.readPartialEnrichment(failed.error), receipt, 'the SDK\'s receipt is where it was');
+  assert.equal(SDK_CORE.readPartialEnrichment(failed.error), receipt, 'the SDK\'s receipt is where it was');
   assert.deepEqual(partialEnrichment(thrown).results.map((r) => [r.id, r.saved]), [[ID, true], ['B', false]], 'A\'s save is not lost with B');
   assert.equal(retryPolicyFor(thrown), RETRY.SERVICE, 'a 503 before any write is run again as it was: the cause chain still says so');
   const unread = new Error('no receipt');
@@ -471,7 +471,7 @@ test('an enrichment stopped with a frozen SDK error: the receipt is carried by a
 test('an enrichment receipt with a throwing getter on B: A\'s receipt survives, B refused alone', () => {
   const failed = { ...base, id: 'C', outcome: 'failed', error: serviceError(503) };
   const receipt = { updated: [ID], results: [SAVE_A, throwingWarnings('B'), failed], pendingPublish: [] };
-  const thrown = A.enrichmentError(V2.withPartialEnrichment(failed.error, receipt));
+  const thrown = A.enrichmentError(SDK_CORE.withPartialEnrichment(failed.error, receipt));
   assert.deepEqual(partialEnrichment(thrown).results.map((r) => [r.id, r.saved, r.error && r.error.code]),
     [['A', true, undefined], ['B', false, 'COMPAT_UNKNOWN_PUSH_RESULT'], ['C', false, 'CONNECTION_ERROR']]);
 });
@@ -479,7 +479,7 @@ test('an enrichment receipt with a throwing getter on B: A\'s receipt survives, 
 test('an enrichment stopped by a lost answer throws PUSH_OUTCOME_UNKNOWN (never run again) with the mapped receipt', () => {
   const lost = { ...base, outcome: 'unknown', error: serviceError(503), knownEffects: [], primary: 'unknown', local: RECORDED, publish: NOT_REQUESTED };
   const receipt = { updated: [], results: [lost], pendingPublish: [] };
-  const thrown = A.enrichmentError(V2.withPartialEnrichment(lost.error, receipt));
+  const thrown = A.enrichmentError(SDK_CORE.withPartialEnrichment(lost.error, receipt));
   assert.equal(thrown.code, 'PUSH_OUTCOME_UNKNOWN');
   assert.equal(thrown.cause, lost.error);
   assert.equal(retryPolicyFor(thrown), RETRY.NEVER, 'the 503 beneath it would be run again on its own');
@@ -495,7 +495,7 @@ test('an enrichment stopped by a save the workspace did not record throws it fin
   const notRecorded = savedNotRecorded();
   const second = { ...base, id: 'second', outcome: 'saved', local: local(notRecorded), followUp: COMPLETE, publish: NOT_REQUESTED };
   assert.equal(retryPolicyFor(notRecorded), RETRY.NEVER, 'the SDK\'s error alone is final, by its code');
-  const stop = V2.withPartialEnrichment(notRecorded, { updated: [ID, 'second'], results: [first, second], pendingPublish: [] });
+  const stop = SDK_CORE.withPartialEnrichment(notRecorded, { updated: [ID, 'second'], results: [first, second], pendingPublish: [] });
   const thrown = A.enrichmentError(stop);
   assert.equal(thrown.code, 'PUSH_SAVED_NOT_RECORDED');
   assert.equal(retryPolicyFor(thrown), RETRY.NEVER);

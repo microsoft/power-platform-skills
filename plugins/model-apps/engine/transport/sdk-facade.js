@@ -92,8 +92,8 @@ function labelledFor(lcid) {
   };
 }
 const LABELLED = labelledFor(undefined);
-// The placed member v1 ran synchronously (it validated and threw before any await); every other placed member was async in v1.
-const V1_SYNC_MEMBERS = new Set(['setHeaderAndNavigationRefresh']);
+// The placed member v1 ran synchronously, and still runs so (it validated and threw before any await); every other placed member was async in v1.
+const SYNC_MEMBERS = new Set(['setHeaderAndNavigationRefresh']);
 // The members whose answer is a push result, and how each is read back into the shape the plugin's callers know
 // (engine/transport/push-result.js): a single or prepared push may throw, a batch item never does, and an enrichment's deferred record
 // and the receipt on its error are mapped item by item. Wired only for a bundle that answers typed outcomes (`adapter.typed`):
@@ -183,13 +183,13 @@ function withMetadataConsistency(path, options) {
 // The cause is attached AFTER construction, as the same non-enumerable, read-only property v2's constructor gives it: handed to the
 // constructor, v2 reads the cause's `message` a second time to decide whether to hide it, and the transport's text is read here once,
 // as v1 read it (a host error whose `message` is an accessor — one that can compute a token-bearing text — runs it once).
-function transportFailure(v2, url, err) {
+function transportFailure(core, url, err) {
   const text = err instanceof Error ? err.message : String(err);
-  const error = new v2.ConnectionError(url, 0, text);
+  const error = new core.ConnectionError(url, 0, text);
   Object.defineProperty(error, 'cause', { value: err, enumerable: false, writable: false, configurable: true });
   // The SDK attaches its typed outcome of the write to this very error after it is thrown; the engine reads it through the
   // bundle's readers, bound here, where the bundle is in hand (write-outcome.js).
-  return bindWriteOutcome(error, bundleOutcomeReader(v2));
+  return bindWriteOutcome(error, bundleOutcomeReader(core));
 }
 
 // A gate run's refusal of a call before the socket (engine/gates/refusal-count.js): a plain Error the run marked, under this
@@ -201,15 +201,15 @@ function transportFailure(v2, url, err) {
 const GATE_REFUSAL = Symbol.for('power-platform-skills.gate-refusal');
 // The mark on every answer a gate run's view gives (engine/context/gate-view.js), read as an own data property of it only.
 const GATE_VIEW = Symbol.for('power-platform-skills.model-apps.gate-view');
-function gateRefusal(v2, err) {
-  if (err === null || typeof err !== 'object' || err instanceof v2.SdkError) return null;
+function gateRefusal(core, err) {
+  if (err === null || typeof err !== 'object' || err instanceof core.SdkError) return null;
   let marker;
   try { marker = err[GATE_REFUSAL]; } catch { return null; }
   if (marker === null || typeof marker !== 'object') return null;
   // An unknown count (null: the run could not name the refusing scope) is still a typed refusal, classed as unknown, never as
   // one that sent nothing.
   if (marker.sentBefore !== null && (!Number.isSafeInteger(marker.sentBefore) || marker.sentBefore < 0)) return null;
-  const typed = new v2.SdkError('GATE_SCOPE_REFUSED', err instanceof Error ? err.message : String(err));
+  const typed = new core.SdkError('GATE_SCOPE_REFUSED', err instanceof Error ? err.message : String(err));
   Object.defineProperty(typed, GATE_REFUSAL, { value: marker });
   Object.defineProperty(typed, 'cause', { value: err, enumerable: false, writable: false, configurable: true });
   return typed;
@@ -224,7 +224,7 @@ function gateRefusal(v2, err) {
 // connectivity family's service clients (Power Apps, Power Platform API, connector runtime) are worded the same way, with only the
 // verbs they have: v2 asks nothing more of them, and v1 quoted their transport's text as it did the Dataverse client's.
 const REQUIRED_HTTP_VERBS = new Set(['get', 'post', 'patch', 'delete']);
-function v1WordedClient(v2, httpClient, { fillRequired = true } = {}) {
+function wordedClient(core, httpClient, { fillRequired = true } = {}) {
   if (!httpClient || typeof httpClient !== 'object') return httpClient;
   const client = {};
   for (const verb of HTTP_VERBS) {
@@ -234,8 +234,8 @@ function v1WordedClient(v2, httpClient, { fillRequired = true } = {}) {
         if (typeof httpClient[verb] !== 'function') throw new TypeError(`httpClient.${verb} is not a function`);
         return await httpClient[verb](url, ...rest);
       } catch (err) {
-        if (err instanceof v2.SdkError) throw err;
-        throw gateRefusal(v2, err) || transportFailure(v2, url, err);
+        if (err instanceof core.SdkError) throw err;
+        throw gateRefusal(core, err) || transportFailure(core, url, err);
       }
     };
     // v1 looked each verb up on the host's client when a call needed it, so an optional verb the host gains or drops later (a test
@@ -250,7 +250,7 @@ function v1WordedClient(v2, httpClient, { fillRequired = true } = {}) {
   return client;
 }
 
-function createDataverseShim(v2, { instanceUrl, httpClient, solutionUniqueName, readConcurrency, parseUrl, callEntryOf }) {
+function createDataverseShim(core, { instanceUrl, httpClient, solutionUniqueName, readConcurrency, parseUrl, callEntryOf }) {
   const apiUrl = rawApiUrl(instanceUrl);
   const withSolutionHeader = (options) => (solutionUniqueName
     ? transferRequestScope(options, { ...options, headers: { ...(options && options.headers), 'MSCRM.SolutionUniqueName': solutionUniqueName } })
@@ -259,12 +259,12 @@ function createDataverseShim(v2, { instanceUrl, httpClient, solutionUniqueName, 
     try {
       return await dispatch();
     } catch (err) {
-      if (err instanceof v2.SdkError) throw err;
-      throw gateRefusal(v2, err) || transportFailure(v2, url, err);
+      if (err instanceof core.SdkError) throw err;
+      throw gateRefusal(core, err) || transportFailure(core, url, err);
     }
   };
-  const assertSameOrigin = sameOriginCheck(v2, parseUrl, instanceUrl);
-  const missing = missingVerb(v2);
+  const assertSameOrigin = sameOriginCheck(core, parseUrl, instanceUrl);
+  const missing = missingVerb(core);
   const shim = {
     // v1's DataverseClient kept both as public fields; the plugin reads them to rebuild a dry-run SDK on the same connection.
     instanceUrl,
@@ -276,7 +276,7 @@ function createDataverseShim(v2, { instanceUrl, httpClient, solutionUniqueName, 
     get supportsAtomicBatch() { return typeof httpClient.postRaw === 'function'; },
     get supportsPut() { return typeof httpClient.put === 'function'; },
     get supportsBinaryPatch() { return typeof httpClient.patchRaw === 'function'; },
-    withoutSolution: () => (solutionUniqueName === undefined ? shim : createDataverseShim(v2, { instanceUrl, httpClient, solutionUniqueName: undefined, readConcurrency, parseUrl, callEntryOf })),
+    withoutSolution: () => (solutionUniqueName === undefined ? shim : createDataverseShim(core, { instanceUrl, httpClient, solutionUniqueName: undefined, readConcurrency, parseUrl, callEntryOf })),
     get(relativePath, options) {
       const url = apiUrl(relativePath);
       const sent = withMetadataConsistency(relativePath, options);
@@ -404,18 +404,18 @@ function gatedMembers(entry, { httpClient, apiUrl, send, missing, assertSameOrig
 /**
  * `createMakerSdk` with the v1 call shape, over a v2 bundle.
  *
- * @param {object} v2     the v2 bundle's exports (createDataverseConnection, withSolution, create*Api, createAuthoringSession, errors)
+ * @param {object} core   the SDK bundle's exports (createDataverseConnection, withSolution, create*Api, createAuthoringSession, errors)
  * @param {object} deps   `{ parseUrl(text) }` — the host's WHATWG URL parser (`(text) => new URL(text)` in Node), which decides whether a next-page link is same-origin
  * @returns {(options: object) => object} the v1 factory
  */
-function createCompatMakerSdkFactory(v2, { parseUrl } = {}) {
-  if (!v2 || typeof v2.createDataverseConnection !== 'function' || typeof v2.createAuthoringSession !== 'function') {
-    throw new TypeError('createCompatMakerSdkFactory needs the v2 SDK bundle (createDataverseConnection, createAuthoringSession)');
+function createMakerSdkFactory(core, { parseUrl } = {}) {
+  if (!core || typeof core.createDataverseConnection !== 'function' || typeof core.createAuthoringSession !== 'function') {
+    throw new TypeError('createMakerSdkFactory needs the SDK bundle (createDataverseConnection, createAuthoringSession)');
   }
   // Required, not optional: without a parser the same-origin check on a server-supplied link could not be made, and skipping it
   // would send the caller's token wherever the link points.
-  if (typeof parseUrl !== 'function') throw new TypeError('createCompatMakerSdkFactory needs the host parseUrl(text)');
-  const pushResults = createPushResultAdapter(v2);
+  if (typeof parseUrl !== 'function') throw new TypeError('createMakerSdkFactory needs the host parseUrl(text)');
+  const pushResults = createPushResultAdapter(core);
   return function createMakerSdk(options) {
     const {
       instanceUrl, httpClient, solutionUniqueName, readConcurrency, workspaceStorage, languageCode, cacheStalenessMs, createRecovery,
@@ -423,13 +423,13 @@ function createCompatMakerSdkFactory(v2, { parseUrl } = {}) {
     } = options || {};
     // `callEntryOf(client)`: given only by a gate run's composition (engine/gates/session-root.js, theme-read-session.js), the
     // reader of the call entry of a client of that run (createDataverseShim) — for this SDK's own client and each view's.
-    if (callEntryOf !== undefined && typeof callEntryOf !== 'function') throw new v2.InvalidArgumentError('callEntryOf must be a function from a client to its call entry.');
+    if (callEntryOf !== undefined && typeof callEntryOf !== 'function') throw new core.InvalidArgumentError('callEntryOf must be a function from a client to its call entry.');
     // ONE lifetime for everything this SDK hands out: the session, every family, the raw `dataverse` client and every view of
     // them. v2 refuses a disposed session's own calls, but a family or a raw client holds only the transport, so without this a
     // view kept past `dispose` would still send. Families are refused on entry, and every transport (the Dataverse one and each
     // connectivity client) is guarded at the send, so a send the SDK defers or re-sends from a timer is refused too.
     let disposed = false;
-    const disposedError = () => new v2.SdkError('SESSION_DISPOSED', 'The authoring session was disposed; create a new session.');
+    const disposedError = () => new core.SdkError('SESSION_DISPOSED', 'The authoring session was disposed; create a new session.');
     const assertLive = () => {
       if (disposed) throw disposedError();
     };
@@ -441,7 +441,7 @@ function createCompatMakerSdkFactory(v2, { parseUrl } = {}) {
     // such an answer is chained: the chain costs a turn of the event loop, and the mark is read on the answer, never on the
     // wrapper, so an ordinary wrapper is touched as it always was and its answer is the very promise it returned, in its turn.
     const gateAnswer = (sent) => { try { return sent instanceof Promise && Object.getOwnPropertyDescriptor(sent, GATE_VIEW)?.value === true; } catch { return false; } };
-    const typedExit = (sent) => (gateAnswer(sent) ? sent.then(undefined, (err) => { throw gateRefusal(v2, err) || err; }) : sent);
+    const typedExit = (sent) => (gateAnswer(sent) ? sent.then(undefined, (err) => { throw gateRefusal(core, err) || err; }) : sent);
     const guarded = (client, exit = false) => ((client === null || typeof client !== 'object') ? client : new Proxy(client, {
       get(target, key) {
         const value = Reflect.get(target, key, target);
@@ -477,13 +477,13 @@ function createCompatMakerSdkFactory(v2, { parseUrl } = {}) {
       .map(([name, client]) => [name, guarded(client)]));
     // v1 took every option on one object; v2 refuses a connection binding with any key it does not know, so each option goes to the
     // one piece that owns it.
-    // The connection's transport is the guarded client worded as v1 worded a transport failure (`v1WordedClient`); the lifetime
+    // The connection's transport is the guarded client worded as v1 worded a transport failure (`wordedClient`); the lifetime
     // guard's own refusal is an SdkError, which the wording passes through unchanged.
     // `deadlockResend: false`: the host's transport is the one layer that re-sends a SQL deadlock victim (engine/transport/http-client.js), so
     // the SDK sends each request once and hands the answer back; with both on, a deadlock that never clears cost their product.
-    const base = v2.createDataverseConnection({ instanceUrl, httpClient: remembered(v1WordedClient(v2, sendsWritesOnce(liveClient, pushResults.typed))), deadlockResend: false, ...(readConcurrency !== undefined ? { readConcurrency } : {}) });
-    const connection = solutionUniqueName ? v2.withSolution(base, solutionUniqueName) : base;
-    const session = v2.createAuthoringSession(connection, defined({
+    const base = core.createDataverseConnection({ instanceUrl, httpClient: remembered(wordedClient(core, sendsWritesOnce(liveClient, pushResults.typed))), deadlockResend: false, ...(readConcurrency !== undefined ? { readConcurrency } : {}) });
+    const connection = solutionUniqueName ? core.withSolution(base, solutionUniqueName) : base;
+    const session = core.createAuthoringSession(connection, defined({
       workspaceStorage, languageCode, cacheStalenessMs, createRecovery, genPageIteration, typescript, collectionLimits,
     }));
     const settings = {
@@ -494,36 +494,36 @@ function createCompatMakerSdkFactory(v2, { parseUrl } = {}) {
     const labelled = labelledFor(languageCode);
     // Each connectivity client as v2 is given it: worded as v1 worded its transport failures, with only the verbs it has.
     const worded = (clients) => Object.fromEntries(Object.entries(clients)
-      .map(([name, client]) => [name, v1WordedClient(v2, client, { fillRequired: false })]));
+      .map(([name, client]) => [name, wordedClient(core, client, { fillRequired: false })]));
     const familiesOver = (over, clients) => ({
-      schema: v2.createSchemaApi(over),
-      records: v2.createRecordsApi(over),
-      security: v2.createSecurityApi(over),
-      webResources: v2.createWebResourcesApi(over),
-      appSettings: v2.createAppSettingsApi(over),
-      solutions: v2.createSolutionsApi(over),
-      discovery: v2.createDiscoveryApi(over),
+      schema: core.createSchemaApi(over),
+      records: core.createRecordsApi(over),
+      security: core.createSecurityApi(over),
+      webResources: core.createWebResourcesApi(over),
+      appSettings: core.createAppSettingsApi(over),
+      solutions: core.createSolutionsApi(over),
+      discovery: core.createDiscoveryApi(over),
       // v1 built its connectivity router from the same options; v2 takes the clients when the family is made. An absent client
       // fails the call that needs it, as in v1. A view passes its own wrapped clients here (see `transportView`).
-      connectivity: v2.createConnectivityApi(over, worded(clients)),
+      connectivity: core.createConnectivityApi(over, worded(clients)),
       // v1 inspected in the SDK's languageCode; v2 takes it from the family's options.
-      inspection: v2.createInspectionApi(over, defined({ languageCode })),
+      inspection: core.createInspectionApi(over, defined({ languageCode })),
       // v1 planned a promotion with this SDK's own service clients as the target's connectivity and its collection limits as the
       // read budget; one promotion family per facade keeps the plans it issued on that facade, as v1 kept them on its facade.
-      promotion: v2.createPromotionApi(over, defined({
+      promotion: core.createPromotionApi(over, defined({
         targetConnectivity: worded(defined({ powerAppsServiceClient: clients.powerAppsServiceClient, powerPlatformApiClient: clients.powerPlatformApiClient })),
         collectionLimits,
       })),
     });
     const facade = (sessionLike, over, client, clients) => {
       const families = { session: sessionLike, ...familiesOver(over, clients) };
-      const dataverse = createDataverseShim(v2, { instanceUrl, httpClient: client, solutionUniqueName, readConcurrency: settings.readConcurrency, parseUrl, callEntryOf });
+      const dataverse = createDataverseShim(core, { instanceUrl, httpClient: client, solutionUniqueName, readConcurrency: settings.readConcurrency, parseUrl, callEntryOf });
       const sdk = {
         ...settings,
         dataverse,
         withTransport: (wrap) => transportView(sessionLike, over, client, clients, wrap),
       };
-      Object.defineProperty(sdk, REQUEST_PORT, { value: createRequestPort(v2, { instanceUrl, httpClient: client, solutionUniqueName, readConcurrency: settings.readConcurrency, callEntryOf, kept: dataverse, worded: (transport) => v1WordedClient(v2, transport) }) });
+      Object.defineProperty(sdk, REQUEST_PORT, { value: createRequestPort(core, { instanceUrl, httpClient: client, solutionUniqueName, readConcurrency: settings.readConcurrency, callEntryOf, kept: dataverse, worded: (transport) => wordedClient(core, transport) }) });
       for (const [family, members] of Object.entries(PLACEMENT)) {
         const api = families[family];
         for (const member of members) {
@@ -537,7 +537,7 @@ function createCompatMakerSdkFactory(v2, { parseUrl } = {}) {
           // would fail at the send: as a rejected promise.
           const live = (...args) => (family !== 'session' && disposed ? Promise.reject(disposedError()) : call(...args));
           const settle = pushResults.typed ? PUSH_RESULTS[member] : undefined;
-          sdk[member] = V1_SYNC_MEMBERS.has(member) ? live
+          sdk[member] = SYNC_MEMBERS.has(member) ? live
             : settle ? (...args) => settledPush(settle, pushResults, live, args)
               : async (...args) => live(...args);
         }
@@ -554,10 +554,10 @@ function createCompatMakerSdkFactory(v2, { parseUrl } = {}) {
     // it.
     const transportView = (sessionLike, over, client, clients, wrap) => {
       assertLive();
-      if (typeof v2.withTransport !== 'function' || typeof v2.withSessionTransport !== 'function') {
-        throw new v2.SdkError('COMPAT_NO_V2_EQUIVALENT', 'withTransport needs a v2 SDK bundle that exports withTransport and withSessionTransport.');
+      if (typeof core.withTransport !== 'function' || typeof core.withSessionTransport !== 'function') {
+        throw new core.SdkError('SDK_NO_TRANSPORT_VIEW', 'withTransport needs an SDK bundle that exports withTransport and withSessionTransport.');
       }
-      if (typeof wrap !== 'function') throw new v2.InvalidArgumentError('withTransport needs a function from a transport to a transport.');
+      if (typeof wrap !== 'function') throw new core.InvalidArgumentError('withTransport needs a function from a transport to a transport.');
       // The lifetime guard goes OUTSIDE every wrapper too: a wrapper may unwrap what it is handed (`scopedClient` re-bases on the
       // client under a scope it finds), so a guard left only underneath it could be skipped.
       const live = (transport) => guarded(wrap(bare.get(transport) || transport), true);
@@ -565,17 +565,17 @@ function createCompatMakerSdkFactory(v2, { parseUrl } = {}) {
       // The SDK checks what `wrap` returns for its own two pieces; the `dataverse` client's is checked here, before anything is sent.
       const wrapped = live(client);
       if (!wrapped || typeof wrapped.get !== 'function' || typeof wrapped.post !== 'function') {
-        throw new v2.InvalidArgumentError('withTransport: wrap must return a transport (get, post, patch, delete).');
+        throw new core.InvalidArgumentError('withTransport: wrap must return a transport (get, post, patch, delete).');
       }
       // Each connectivity client is wrapped on its own, never merged into one: each serves its own audience (and token), so a request
       // must still reach the client of the audience it was made for.
       const wrappedClients = {};
       for (const [name, auxClient] of Object.entries(clients)) {
         const own = live(auxClient);
-        if (!own || typeof own.get !== 'function') throw new v2.InvalidArgumentError(`withTransport: wrap must return a transport for ${name}.`);
+        if (!own || typeof own.get !== 'function') throw new core.InvalidArgumentError(`withTransport: wrap must return a transport for ${name}.`);
         wrappedClients[name] = own;
       }
-      return facade(v2.withSessionTransport(sessionLike, liveRemembered), v2.withTransport(over, liveRemembered), wrapped, wrappedClients);
+      return facade(core.withSessionTransport(sessionLike, liveRemembered), core.withTransport(over, liveRemembered), wrapped, wrappedClients);
     };
     // The root facade itself, not a spread copy of it: the source connection rides on it under a non-enumerable symbol.
     const root = facade(session, connection, liveClient, auxiliary);
@@ -589,4 +589,4 @@ function createCompatMakerSdkFactory(v2, { parseUrl } = {}) {
   };
 }
 
-module.exports = { createCompatMakerSdkFactory, PLACEMENT, LABELLED_OPERATIONS: Object.keys(LABELLED), isMetadataPath };
+module.exports = { createMakerSdkFactory, PLACEMENT, LABELLED_OPERATIONS: Object.keys(LABELLED), isMetadataPath };

@@ -80,7 +80,7 @@ function composeInEngineRealm(parts) {
     listLegacyCopies: () => [],
     warn: () => {},
   });
-  const factory = decorator.decorate(compat.createCompatMakerSdkFactory(sdk, { parseUrl }));
+  const factory = decorator.decorate(compat.createMakerSdkFactory(sdk, { parseUrl }));
   // The SDK the root makes is kept HERE (never by the operation) so the proof can ask it, after close, whether it was disposed.
   const createSession = async (options) => { const one = await factory(options); made.push(one); return one; };
   const cancel = cancelPorts.createCancelController();

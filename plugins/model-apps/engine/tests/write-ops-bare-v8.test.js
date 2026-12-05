@@ -48,7 +48,7 @@ function compose(engineApi, compat, http, parseUrl, outer) {
     dataverseOrigin: (text) => (String(text).replace(/\/+$/, '').toLowerCase() === org ? org : null),
     url,
   });
-  const maker = compat.createCompatMakerSdkFactory(sdk, { parseUrl })({ instanceUrl: org, httpClient: client, workspaceStorage: storage });
+  const maker = compat.createMakerSdkFactory(sdk, { parseUrl })({ instanceUrl: org, httpClient: client, workspaceStorage: storage });
   const environment = {
     queryRecords: (table, options) => maker.queryRecords(table, options),
     createSolution: (request) => maker.createSolution(request),

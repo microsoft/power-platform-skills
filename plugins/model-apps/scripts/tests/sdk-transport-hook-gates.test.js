@@ -27,15 +27,15 @@ const { createAzHttpClient } = require('../host/sdk-http-client.js');
 const { withConfigurationWriteView, configurationSendOnce } = require('../host/configuration-transport.js');
 const { withWorkflowEffectView, createWorkflowEffectGate } = require('../host/workflow-effect-context.js');
 const { canonicalJson } = require('../../engine/contract/declared-reconcile.js');
-const { createCompatMakerSdkFactory } = require('../../engine/transport/sdk-facade.js');
+const { createMakerSdkFactory } = require('../../engine/transport/sdk-facade.js');
 const { scopedClient, scopeOf } = require('../../engine/context/request-scope.js');
 const { CONFIGURATION_WRITE } = require('../../engine/context/configuration-scope.js');
 const { openWorkflowEffect } = require('../../engine/context/workflow-effect-gate.js');
 
 // The vendored v2 SDK is a hosted core plus Node adapters; under Node the adapters file is loaded first (it installs the
 // headless `window` the core needs at load) and the compat entry is handed the core.
-const V2_NODE = require('../vendor/cds-maker-sdk.node.cjs');
-const V2 = require('../vendor/cds-maker-sdk.v2.core.cjs');
+const SDK_NODE = require('../vendor/cds-maker-sdk.node.cjs');
+const SDK_CORE = require('../vendor/cds-maker-sdk.v2.core.cjs');
 const { ROW_A, ROW_B, deferred } = S;
 const sha256Of = (body) => crypto.createHash('sha256').update(canonicalJson(body), 'utf8').digest('hex');
 const json = (value) => ({ statusCode: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify(value) });
@@ -94,8 +94,8 @@ test.after(() => { for (const dir of dirs) fs.rmSync(dir, { recursive: true, for
 function compatSdk(client, options = {}) {
   const dir = makeTempDir('sdk-transport-hook-');
   dirs.push(dir);
-  return createCompatMakerSdkFactory(V2, { sleep: async () => {}, parseUrl: (text) => new URL(text) })({
-    workspaceStorage: V2_NODE.createNodeWorkspaceStorage(path.join(dir, 'ws')), instanceUrl: S.ORG, httpClient: client, ...options,
+  return createMakerSdkFactory(SDK_CORE, { sleep: async () => {}, parseUrl: (text) => new URL(text) })({
+    workspaceStorage: SDK_NODE.createNodeWorkspaceStorage(path.join(dir, 'ws')), instanceUrl: S.ORG, httpClient: client, ...options,
   });
 }
 
@@ -429,8 +429,8 @@ test('explicit: views nest, the later wrap outermost, and the SDK they came from
 test('explicit: a wrap that is not a function, or does not return a transport, is refused before anything is sent', () => {
   const h = harness();
   const sdk = compatSdk(h.client);
-  assert.throws(() => sdk.withTransport(null), (e) => e instanceof V2.InvalidArgumentError);
-  assert.throws(() => sdk.withTransport(() => ({})), (e) => e instanceof V2.InvalidArgumentError);
+  assert.throws(() => sdk.withTransport(null), (e) => e instanceof SDK_CORE.InvalidArgumentError);
+  assert.throws(() => sdk.withTransport(() => ({})), (e) => e instanceof SDK_CORE.InvalidArgumentError);
   assert.deepEqual(h.trail, []);
 });
 
@@ -447,7 +447,7 @@ test('explicit: a view of a disposed SDK sends nothing, through the session, a f
       await target.dataverse.get('/accounts').then(() => null, (e) => e),
     ];
     assert.deepEqual(refusals.map((e) => e && e.code), ['SESSION_DISPOSED', 'SESSION_DISPOSED', 'SESSION_DISPOSED']);
-    assert.ok(refusals.every((e) => e instanceof V2.SdkError));
+    assert.ok(refusals.every((e) => e instanceof SDK_CORE.SdkError));
   }
   assert.throws(() => sdk.withTransport((transport) => transport), (e) => e.code === 'SESSION_DISPOSED');
   assert.deepEqual(h.trail, []);
