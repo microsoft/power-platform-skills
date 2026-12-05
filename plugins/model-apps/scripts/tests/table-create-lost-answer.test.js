@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The answer to a table's create can be lost: the connection resets after the request may have been written and before any answer
 // byte, e.g. the Node port's
 //   { error: 'socket hang up', code: 'ECONNRESET' }
