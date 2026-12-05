@@ -201,7 +201,7 @@ test('gate pairs: a planted fault on the explicit side is seen — a scope hande
   const rooted = await G.pair((m) => S.CONFIGURATION_SCENARIOS.interleaved(m), { plant: 'root wired' });
   assert.notDeepEqual(rooted.explicit.trace, rooted.ambient.trace);
   // The fence alone does not carry these scenarios (nothing in them sends after its scope closed): without it they still
-  // pair, so the scenarios that need it are the retry, cancel and replay pairs below and engine/tests/gate-run.test.js.
+  // pair, so the scenarios that need it are the retry, cancel and replay pairs below and scripts/tests/gate-run.test.js.
   assertParity(await G.pair((m) => S.CONFIGURATION_SCENARIOS.interleaved(m), { plant: 'no fence' }), S.CONFIGURATION_EXPECTED.interleaved);
 });
 

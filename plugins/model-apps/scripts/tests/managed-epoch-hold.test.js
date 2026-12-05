@@ -85,7 +85,7 @@ test('another run\'s claim since the mark, an attempt no longer sending or gone,
   assert.equal(codeOf(() => l.store.holdEpoch(l.token, 0, () => {})), 'TypeError', 'an epoch that is not one is not held');
 });
 
-// The file store's half of the window's epoch hold (the gate's half, on a memory store, is engine/tests/gate-dispatch.test.js
+// The file store's half of the window's epoch hold (the gate's half, on a memory store, is scripts/tests/gate-dispatch.test.js
 // "the exact epoch of a window is held through the port call"): an attempt set's window, its dispatch counted, then another
 // run's claim written to the store file after that note. The lease rereads the file and refuses: the hand-off never runs, and
 // the count the note made stays — the write may have left as far as the store knows. Control: no claim, it runs once.

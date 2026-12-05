@@ -21,7 +21,7 @@ const ACCOUNTS = '/api/data/v9.2/accounts';
 const codeOf = (fn) => { try { fn(); return 'no refusal'; } catch (e) { return e.code || `${e.name}: ${e.message}`; } };
 const settled = (p) => Promise.resolve(p).then((r) => (r && r.status) || r, (e) => e.code || `${e.name}: ${e.message}`);
 
-// A root over the memory host, as engine/tests/write-root.test.js composes one: each port call is recorded as an attempt.
+// A root over the memory host, as scripts/tests/write-root.test.js composes one: each port call is recorded as an attempt.
 function world({ barrier = null, roles = ['dataverse'] } = {}) {
   const host = createMemoryHost({ credentials: 'engine' });
   const attempts = [];

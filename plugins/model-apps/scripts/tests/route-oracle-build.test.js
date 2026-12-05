@@ -192,7 +192,7 @@ test('the build recordings reach a themed build, workflow rules, managed creates
   // the managed create gate (handle, dispatching, answered) or of the workflow effect screen: that a managed create leaves once,
   // sealed and acknowledged, is scripts/tests/gate-managed-create.test.js ("a send handle seals once", and its witness "the real
   // value producer … sends its row sealed and acknowledged"); that every write is screened against the operation's own workflow
-  // effect store is engine/tests/write-root.test.js ("a write connection is screened against …", "… is never made without …").
+  // effect store is scripts/tests/write-root.test.js ("a write connection is screened against …", "… is never made without …").
   const onRequest = (name, re) => linesOf('build', name).filter((l) => ['gate', 'send', 'answer'].includes(l.ev) && re.test(l.op || ''))
     .map((l) => (l.ev === 'gate' ? `${l.gate}:${l.verdict || l.handle}` : l.ev === 'answer' ? `answer:${l.status}` : 'send'));
   const solutionHeader = (x) => x.send.headers.filter(([k]) => k === 'MSCRM.SolutionUniqueName').map(([, , v]) => v);
@@ -693,7 +693,7 @@ test('a transient halt runs every phase again in the same process, re-reading wh
 //     (workflow.undeclared.pending-stop). The product route records no verdict of the workflow effect screen; that a build whose
 //     store holds such an effect binds the latched store and sends nothing for it is workflow-engine-build.test.js ("an engine
 //     build whose store holds an unproved workflow effect …"), and that every write is screened against that store is
-//     engine/tests/write-root.test.js ("a write connection is screened against the operation's own workflow effect store …");
+//     scripts/tests/write-root.test.js ("a write connection is screened against the operation's own workflow effect store …");
 //   - workflow-rule-legacy-fenced: the business-rules phase fence (~:8342, `runner.skip` "not read, created or changed")
 //     skips the legacy rule before any request (workflow.legacy.fenced-skip), and the same stop ends the build.
 // They do NOT pin the gate's own legacy refusal of a send over an unproved effect (workflow-effect-gate.js ~:281–284, a screen
@@ -861,8 +861,8 @@ test('an interrupt after the dashboard create\'s durable acknowledge leaves the 
   const before = linesOf('build', 'dashboard-declared-acknowledged-interrupted');
   const answer = before.findIndex((l) => l.ev === 'answer' && /\/systemforms\?\$select=formid$/.test(l.op));
   // The acknowledge is the binding store's note of the create's answer. The product route records no receipt act: that the answer
-  // is noted after the reply and before the reply is delivered to the SDK is engine/tests/decided-dispatch.test.js ("a dashboard
-  // create receipt … its answer after the reply") and engine/tests/combined-seven.test.js ("the wait at the receipt's answer
+  // is noted after the reply and before the reply is delivered to the SDK is scripts/tests/decided-dispatch.test.js ("a dashboard
+  // create receipt … its answer after the reply") and scripts/tests/combined-seven.test.js ("the wait at the receipt's answer
   // note: the answer is noted before the reply is delivered …").
   const acknowledge = before.findIndex((l) => l.ev === 'store-note' && l.note === 'noteDashboardCreateAnswer');
   assert.ok(answer > 0 && acknowledge > answer && before[answer].status === 201, 'the create was answered, then acknowledged');
@@ -898,12 +898,12 @@ test('an interrupt after the dashboard create\'s durable acknowledge leaves the 
 // The workflow effect gate's bind, its attempt windows and verdicts, the managed create gate's verdicts and the dashboard
 // receipt's delivery are not events of this route. Each is covered in process: the bind and the window's order by
 // workflow-engine-build.test.js ("… mark, window, apply, close, durable commit, end, in order", "… binds the latched store
-// through the port and sends nothing for it"); the screen of every write by engine/tests/write-root.test.js ("a write connection
+// through the port and sends nothing for it"); the screen of every write by scripts/tests/write-root.test.js ("a write connection
 // is screened against the operation's own workflow effect store …"); the attempt window's notes by
-// engine/tests/decided-dispatch.test.js ("an attempt window … the window is noted, the write leaves once …") and
-// engine/tests/gate-dispatch.test.js ("a not-started answer's notes are joined before the reply is delivered", "a window is
+// scripts/tests/decided-dispatch.test.js ("an attempt window … the window is noted, the write leaves once …") and
+// scripts/tests/gate-dispatch.test.js ("a not-started answer's notes are joined before the reply is delivered", "a window is
 // asked when its mark's turn comes"); the managed create gate by scripts/tests/gate-managed-create.test.js ("a send handle seals
-// once"); the receipt's delivery by engine/tests/combined-seven.test.js ("the wait at the receipt's answer note …").
+// once"); the receipt's delivery by scripts/tests/combined-seven.test.js ("the wait at the receipt's answer note …").
 test('the build recordings carry the gate boundary: screens before sends, pins, holds, permits and attempt notes', { skip }, () => {
   const acts = (name) => linesOf('build', name).filter((l) => l.ev === 'barrier').map((l) => l.act);
   const lastBefore = (lines, at, pred) => { for (let i = at - 1; i >= 0; i -= 1) if (pred(lines[i])) return i; return -1; };

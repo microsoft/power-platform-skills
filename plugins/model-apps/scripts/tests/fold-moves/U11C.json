@@ -407,6 +407,46 @@
     [
       "scripts/lib/withhold-all-batch-ports.js",
       "scripts/host/withhold-all-batch-ports.js"
+    ],
+    [
+      "engine/tests/combined-seven.test.js",
+      "scripts/tests/combined-seven.test.js"
+    ],
+    [
+      "engine/tests/decided-dispatch.test.js",
+      "scripts/tests/decided-dispatch.test.js"
+    ],
+    [
+      "engine/tests/gate-claim-ownership.test.js",
+      "scripts/tests/gate-claim-ownership.test.js"
+    ],
+    [
+      "engine/tests/gate-create-run.test.js",
+      "scripts/tests/gate-create-run.test.js"
+    ],
+    [
+      "engine/tests/gate-dispatch.test.js",
+      "scripts/tests/gate-dispatch.test.js"
+    ],
+    [
+      "engine/tests/gate-run.test.js",
+      "scripts/tests/gate-run.test.js"
+    ],
+    [
+      "engine/tests/hand-off-order.test.js",
+      "scripts/tests/hand-off-order.test.js"
+    ],
+    [
+      "engine/tests/ownership-records.test.js",
+      "scripts/tests/ownership-records.test.js"
+    ],
+    [
+      "engine/tests/teardown-root.test.js",
+      "scripts/tests/teardown-root.test.js"
+    ],
+    [
+      "engine/tests/write-root.test.js",
+      "scripts/tests/write-root.test.js"
     ]
   ]
 }

@@ -1,5 +1,5 @@
 'use strict'; // @test area=gates layer=unit kind=pin
-// The hand-off order of a managed create set's create (the adapter half of engine/tests/hand-off-order.test.js, which pins the
+// The hand-off order of a managed create set's create (the adapter half of scripts/tests/hand-off-order.test.js, which pins the
 // order of every other gated send on the memory host alone): the set's row sealed by the real managed binding store
 // (host/managed-bindings.js through helpers/managed-rows.js) and the set's content kit as the command line builds it
 // (host/managed-create-transport.js, host/managed-create-batch.js), so this half stays with the host's own modules until the

@@ -21,7 +21,7 @@ const { tokenize } = require('../../../scripts/tests/helpers/architecture.js');
 
 const GATES = path.join(__dirname, '..', '..', 'gates');
 const MODULES = ['managed-create-set.js', 'create-run.js', 'create-facets.js'];
-// The dispatch facets (the receipt, the permit, the windows; engine/tests/gate-dispatch.test.js maps them): a group of its
+// The dispatch facets (the receipt, the permit, the windows; scripts/tests/gate-dispatch.test.js maps them): a group of its
 // own, scanned and placed on the stack apart from the create facets', so neither table's reading changes with the other.
 const DISPATCH_MODULES = ['dispatch-facets.js'];
 // The theme read facet and the rules it judges with (engine/tests/gate-theme-read.test.js maps them): a group of its own

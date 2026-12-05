@@ -8,11 +8,11 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createMemoryHost } = require('./helpers/memory-host.js');
-const { createRunTransport } = require('../transport/run-transport.js');
-const { createGateRun } = require('../gates/gate-run.js');
-const { createPublicationBarrier } = require('../../scripts/host/publication-barrier.js');
-const D = require('./helpers/dispatch-fixtures.js');
+const { createMemoryHost } = require('../../engine/tests/helpers/memory-host.js');
+const { createRunTransport } = require('../../engine/transport/run-transport.js');
+const { createGateRun } = require('../../engine/gates/gate-run.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const D = require('../../engine/tests/helpers/dispatch-fixtures.js');
 
 const ORIGIN = 'https://contoso.crm.dynamics.com';
 const TOKEN = 'decided-dispatch-token-0123456789';

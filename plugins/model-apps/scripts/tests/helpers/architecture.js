@@ -1197,8 +1197,8 @@ function nodePortsFactoryShape(pluginRoot) {
 // The engine tests allowed by name, while the fold is relaxed, to reach the Node ports through a shared test helper and a
 // split binding (a helper recording page ownership through scripts/host/page-ownership-records.js, which takes its ports from
 // scripts/host/node/ports.js). It is EMPTY: no engine test reaches the Node ports through a test helper any more, and the cases
-// that drive the managed binding store moved beside it under scripts/tests. (This list measures that route only: an engine test
-// that requires a scripts/lib module directly, such as engine/tests/ownership-records.test.js, is outside what it counts.) Shrink-only: a file or helper not listed is reported, an entry whose
+// that drive the managed binding store moved beside it under scripts/tests, as did the tests that compose the publication barrier,
+// the page ownership records or the withhold-all ports through their scripts/host composition. Shrink-only: a file or helper not listed is reported, an entry whose
 // route is gone is reported as stale, and the strict run (MODEL_APPS_FOLD_STRICT=1) ignores the list. An entry is never
 // added back: an engine test that needs the store's ports is written under scripts/tests.
 const HOST_NODE_FOLD_ALLOWED = Object.freeze([

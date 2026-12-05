@@ -2,7 +2,7 @@
 // One gate run over fenced clients, for the explicit gate facets' own tests: the per-run object (engine/gates/gate-run.js)
 // with the managed create set facet (engine/gates/managed-create-set.js) and the create run handle (engine/gates/create-run.js),
 // each module loaded normally and inside a bare V8 context (no AsyncLocalStorage, no URL; helpers/bare-vm.js). Shared by
-// engine/tests/gate-create-run.test.js (the create run, on these fakes alone) and scripts/tests/gate-managed-create.test.js
+// scripts/tests/gate-create-run.test.js (the create run, on these fakes alone) and scripts/tests/gate-managed-create.test.js
 // (the managed create set, over the managed binding store and the library's content kit).
 
 const crypto = require('node:crypto');

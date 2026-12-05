@@ -37,18 +37,18 @@
 //   - a workflow effect's dispatching mark (the effect store's): gate-run.test.js, below the root;
 //   - a managed completion effect's seal (markRowEffectDispatch) and a held seal rechecked at the hand-off:
 //     scripts/tests/gate-managed-create.test.js, below the root;
-//   - a create run's draft prepare: engine/tests/gate-create-run.test.js (its hand-off rows:
+//   - a create run's draft prepare: scripts/tests/gate-create-run.test.js (its hand-off rows:
 //     scripts/tests/gate-managed-create.test.js), below the root;
 //   - the permit's dispatch journal (onDispatch) is answered synchronously at the send by contract (scripts/host/publication-barrier.js).
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createPublicationBarrier } = require('../../scripts/host/publication-barrier.js');
-const S = require('./helpers/scope-fixtures.js');
-const D = require('./helpers/dispatch-fixtures.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const S = require('../../engine/tests/helpers/scope-fixtures.js');
+const D = require('../../engine/tests/helpers/dispatch-fixtures.js');
 const {
   ORIGIN, API, APP, ENV_VALUE, PUBLISHERS, ACCOUNT, sha256Of, codeOf, settle, deferred, strict, operation, realmClean, msg, PUBLISH, twice,
-} = require('./helpers/combined-root.js');
+} = require('../../engine/tests/helpers/combined-root.js');
 
 test('the strict bundle: the root and the request scope module in one bundle — one copy of each module, nothing the engine may not run', async () => {
   const { modules } = strict();

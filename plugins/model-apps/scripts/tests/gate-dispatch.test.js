@@ -11,15 +11,15 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { loadBare } = require('./helpers/bare-vm.js');
-const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
-const { dataverseOrigin } = require('../contract/dataverse-origin.js');
-const S = require('./helpers/scope-fixtures.js');
-const D = require('./helpers/dispatch-fixtures.js');
-const { createPublicationBarrier } = require('../../scripts/host/publication-barrier.js');
+const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
+const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
+const { dataverseOrigin } = require('../../engine/contract/dataverse-origin.js');
+const S = require('../../engine/tests/helpers/scope-fixtures.js');
+const D = require('../../engine/tests/helpers/dispatch-fixtures.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 const crypto = require('node:crypto');
-const HP = require('./helpers/hand-off-points.js');
-const PT = require('../gates/publish-trim.js');
+const HP = require('../../engine/tests/helpers/hand-off-points.js');
+const PT = require('../../engine/gates/publish-trim.js');
 
 const ENTRIES = {
   run: 'gates/gate-run.js',
@@ -30,7 +30,7 @@ const ENTRIES = {
   hooks: 'transport/send-hooks.js',
   ros: 'transport/read-only-session.js',
 };
-const loaded = Object.fromEntries(Object.entries(ENTRIES).map(([k, rel]) => [k, require(`../${rel}`)]));
+const loaded = Object.fromEntries(Object.entries(ENTRIES).map(([k, rel]) => [k, require(`../../engine/${rel}`)]));
 const bare = loadBare(ENTRIES);
 
 const nodeHost = {
@@ -1816,7 +1816,7 @@ test('dispatch hand-off points: every point the dispatch facets\' source has is 
 });
 
 test('dispatch hand-off points: negative control — an outside call or an await added to the dispatch facets is a point no row covers yet', () => {
-  const GATES = path.join(__dirname, '..', 'gates');
+  const GATES = path.join(__dirname, '..', '..', 'engine', 'gates');
   const edit = ['    still(admission);\n    const counts =', '    still(admission);\n    port.flush();\n    const counts ='];
   const read = (file) => {
     const text = fs.readFileSync(path.join(GATES, file), 'utf8').replace(/\r\n/g, '\n');
@@ -1832,7 +1832,7 @@ test('dispatch hand-off points: negative control — an outside call or an await
 // An await is a point whatever it awaits: awaiting the exempt `still`, or a plain value, after the last check still
 // gives control away before the socket, and neither the exemption of `still` nor the row of a synchronous call stands in.
 test('dispatch hand-off points: negative control — `await still(admission)` or `await 0` in a send is a point no row covers, not the exempt synchronous call', () => {
-  const GATES = path.join(__dirname, '..', 'gates');
+  const GATES = path.join(__dirname, '..', '..', 'engine', 'gates');
   const anchor = '    still(admission);\n    const counts =';
   for (const [inserted, point] of [['await still(admission);', 'await still'], ['still(admission);\n    await 0;', 'await 0']]) {
     const read = (file) => {

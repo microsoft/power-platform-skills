@@ -8,9 +8,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createPublicationBarrier } = require('../../scripts/host/publication-barrier.js');
-const S = require('./helpers/scope-fixtures.js');
-const { REALMS, refusal, refusalNow, deferred, WATCHED, API_ID, worldWith, err, ticks, pinKit } = require('./helpers/gate-run-world.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
+const S = require('../../engine/tests/helpers/scope-fixtures.js');
+const { REALMS, refusal, refusalNow, deferred, WATCHED, API_ID, worldWith, err, ticks, pinKit } = require('../../engine/tests/helpers/gate-run-world.js');
 
 // No content kit: no create run case opens a managed create set.
 const world = worldWith(null);

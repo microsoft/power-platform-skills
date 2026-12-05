@@ -16,15 +16,15 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { loadBare } = require('./helpers/bare-vm.js');
-const { nodeUrlFacts } = require('./helpers/node-url-facts.js');
-const { dataverseOrigin } = require('../contract/dataverse-origin.js');
-const { makeTempDir } = require('../../scripts/tests/helpers/temp-dirs.js');
-const S = require('./helpers/scope-fixtures.js');
-const D = require('./helpers/dispatch-fixtures.js');
-const { createPublicationBarrier } = require('../../scripts/host/publication-barrier.js');
+const { loadBare } = require('../../engine/tests/helpers/bare-vm.js');
+const { nodeUrlFacts } = require('../../engine/tests/helpers/node-url-facts.js');
+const { dataverseOrigin } = require('../../engine/contract/dataverse-origin.js');
+const { makeTempDir } = require('./helpers/temp-dirs.js');
+const S = require('../../engine/tests/helpers/scope-fixtures.js');
+const D = require('../../engine/tests/helpers/dispatch-fixtures.js');
+const { createPublicationBarrier } = require('../host/publication-barrier.js');
 // What a gate run's composition hands the compat SDK to tell it the clients are the run's (engine/gates/session-root.js).
-const { callEntryOf } = require('../context/scope-lineage.js');
+const { callEntryOf } = require('../../engine/context/scope-lineage.js');
 
 const ENTRIES = {
   run: 'gates/gate-run.js',
@@ -35,7 +35,7 @@ const ENTRIES = {
   ros: 'transport/read-only-session.js',
   workflow: 'context/workflow-effect-gate.js',
 };
-const loaded = Object.fromEntries(Object.entries(ENTRIES).map(([k, rel]) => [k, require(`../${rel}`)]));
+const loaded = Object.fromEntries(Object.entries(ENTRIES).map(([k, rel]) => [k, require(`../../engine/${rel}`)]));
 const bare = loadBare(ENTRIES);
 
 const nodeHost = {
@@ -765,7 +765,7 @@ for (const [where, E] of [['node', loaded], ['bare vm', bare.exports]]) {
 // it separately let the two disagree — a hole skipped by the check and stored as undefined, an item that reads as text for
 // the check and as a number for the copy, a list (a Proxy, a subclass) that answers its own `every`.
 test('claim ownership (node): a header list is checked as the copy that is kept — a hole, an item that changes between reads, a Proxy list, a subclass with its own every', () => {
-  const { canonicalHeaders } = require('../gates/request-snapshot.js');
+  const { canonicalHeaders } = require('../../engine/gates/request-snapshot.js');
   const fail = (why) => Object.assign(new Error(why), { code: 'gate-scope-refused' });
   const own = (value) => {
     try {
@@ -797,9 +797,9 @@ test('claim ownership (node): a header list is checked as the copy that is kept 
 // instance) — before they reach the view: each opens
 // its call at the view's entry first, so the call is claimed (pending) while that code runs. The vendored SDK, real.
 test('claim ownership (node): the SDK\'s own entries hold the call\'s claim while they assemble it — the solution header\'s getter and the URL port of a followed link run with the call pending; each request leaves once', async () => {
-  const V2_NODE = require('../../scripts/vendor/cds-maker-sdk.v2.node.cjs');
-  const V2 = require('../../scripts/vendor/cds-maker-sdk.v2.core.cjs');
-  const { createCompatMakerSdkFactory } = require('../compat/sdk-v1-over-v2.js');
+  const V2_NODE = require('../vendor/cds-maker-sdk.v2.node.cjs');
+  const V2 = require('../vendor/cds-maker-sdk.v2.core.cjs');
+  const { createCompatMakerSdkFactory } = require('../../engine/compat/sdk-v1-over-v2.js');
   const dir = makeTempDir('claim-ownership-');
   try {
     const pending = [];
@@ -830,9 +830,9 @@ test('claim ownership (node): the SDK\'s own entries hold the call\'s claim whil
 // GET, a front), or over a view whose scope has closed — is refused at its own entry, before it reads anything of the call's:
 // no URL port for a followed link, no solution header, no socket; nothing is left pending.
 test('claim ownership (node): an SDK over an entry-checked client, or over a closed view, refuses each call at its entry — no URL port, no header getter, nothing sent (control: an open view sends)', async () => {
-  const V2_NODE = require('../../scripts/vendor/cds-maker-sdk.v2.node.cjs');
-  const V2 = require('../../scripts/vendor/cds-maker-sdk.v2.core.cjs');
-  const { createCompatMakerSdkFactory } = require('../compat/sdk-v1-over-v2.js');
+  const V2_NODE = require('../vendor/cds-maker-sdk.v2.node.cjs');
+  const V2 = require('../vendor/cds-maker-sdk.v2.core.cjs');
+  const { createCompatMakerSdkFactory } = require('../../engine/compat/sdk-v1-over-v2.js');
   const dir = makeTempDir('claim-entry-');
   try {
     const asked = [];

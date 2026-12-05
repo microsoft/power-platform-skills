@@ -547,14 +547,14 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
 
 - unit
   - behaviour
-    - `engine/tests/gate-claim-ownership.test.js`
-    - `engine/tests/gate-create-run.test.js`
-    - `engine/tests/gate-dispatch.test.js`
-    - `engine/tests/gate-run.test.js`
     - `engine/tests/publication-barrier.test.js`
     - `engine/tests/publication-pin-screen.test.js`
     - `engine/tests/scope-lineage.test.js`
+    - `scripts/tests/gate-claim-ownership.test.js`
+    - `scripts/tests/gate-create-run.test.js`
+    - `scripts/tests/gate-dispatch.test.js`
     - `scripts/tests/gate-managed-create.test.js`
+    - `scripts/tests/gate-run.test.js`
     - `scripts/tests/managed-standalone-fence-engine.test.js`
     - `scripts/tests/run-scope-ambient-gates.test.js`
     - `scripts/tests/workflow-effect-batch-reading.test.js`
@@ -565,19 +565,19 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/publication-barrier-matrix.test.js`
     - `scripts/tests/withhold-all-batch-golden.test.js`
   - pin
-    - `engine/tests/hand-off-order.test.js`
     - `scripts/tests/ambient-scope-pins.test.js`
     - `scripts/tests/hand-off-order-managed-create.test.js`
+    - `scripts/tests/hand-off-order.test.js`
     - `scripts/tests/managed-standalone-fence-pin.test.js`
     - `scripts/tests/publication-barrier-capture.test.js`
 - root
   - behaviour
-    - `engine/tests/combined-seven.test.js`
-    - `engine/tests/decided-dispatch.test.js`
-    - `engine/tests/teardown-root.test.js`
-    - `engine/tests/write-root.test.js`
     - `scripts/tests/combined-seven-managed.test.js`
+    - `scripts/tests/combined-seven.test.js`
+    - `scripts/tests/decided-dispatch.test.js`
     - `scripts/tests/gate-replay.test.js`
+    - `scripts/tests/teardown-root.test.js`
+    - `scripts/tests/write-root.test.js`
   - guard
     - `scripts/tests/read-only-surface.test.js`
 - recorded
@@ -839,10 +839,10 @@ test seam is ported; a behaviour they still hold moves into a root or unit test 
 ### engine-core
 
 - unit
-  - `engine/tests/ownership-records.test.js`
   - `scripts/tests/canonical-equal-parity.test.js`
   - `scripts/tests/codec-inflate.test.js`
   - `scripts/tests/hash-engine-parity.test.js`
+  - `scripts/tests/ownership-records.test.js`
   - `scripts/tests/request-scope-characterization.test.js`
   - `scripts/tests/url-service-parity.test.js`
 - root

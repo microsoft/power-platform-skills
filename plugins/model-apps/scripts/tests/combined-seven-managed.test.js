@@ -1,5 +1,5 @@
 'use strict'; // @test area=gates layer=root kind=behaviour
-// The write facets TOGETHER through the write root in the strict bundle (engine/tests/combined-seven.test.js, whose root this
+// The write facets TOGETHER through the write root in the strict bundle (scripts/tests/combined-seven.test.js, whose root this
 // file runs: engine/tests/helpers/combined-root.js), where a managed create set is one of them. The set's rows are sealed by
 // the managed binding store over a workspace folder (host/managed-bindings.js through helpers/managed-rows.js) and its content
 // kit is the library's (host/managed-create-transport.js, host/managed-create-batch.js), so these cases stay beside the host's
