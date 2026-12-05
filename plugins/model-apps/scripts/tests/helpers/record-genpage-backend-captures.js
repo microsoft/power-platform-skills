@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 'use strict';
+// The two files are named as they were at BASE, where this records them (the move tool keeps the marked lines as they are).
+// move-module: keep as recorded
 // Records, from the page backend (scripts/lib/genpage-sdk.js) and the app component limit (scripts/lib/app-component-scope.js) as they
 // stood before they moved into the engine (BASE below), every library function, Node built-in and ambient global they reached, WHEN it was
+// move-module: end keep
 // taken and HOW it was called. genpage-backend-captures.test.js reads the table and probes the moments a later change could move:
 //   moment   load   taken when the file loaded (a statement at column 0)
 //            make   a default taken when a backend is made (`deps.now || Date.now` in makeGenpageSdk)
