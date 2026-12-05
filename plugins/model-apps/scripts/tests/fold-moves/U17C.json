@@ -15,6 +15,14 @@
     [
       "scripts/tests/sdk-v1-not-loaded.test.js",
       "scripts/tests/sdk-retired-bundle-not-loaded.test.js"
+    ],
+    [
+      "scripts/tests/compat-push-result.test.js",
+      "scripts/tests/push-result.test.js"
+    ],
+    [
+      "scripts/tests/compat-push-result-differential.test.js",
+      "scripts/tests/push-result-differential.test.js"
     ]
   ]
 }
