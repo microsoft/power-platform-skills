@@ -25,7 +25,6 @@ const RELEASED = {
   'scripts/host/push-preview.js': ['DISCLAIMER', 'PREVIEW_TYPES', 'preparePushPreview', 'previewItemsFromPlan', 'previewPreparedArtifacts', 'runPushPreview', 'summarizePreview', 'validatePreviewItems'],
   'scripts/host/ordinary-view-continuation.js': ['PREFIX', 'amendRecord', 'assertClear', 'forBuild', 'holdsDraftFile', 'readRecord'],
   'scripts/host/build-writer/binding-groups.js': ['openBuildBindingGroups', 'protectedConfigurationInPlay'],
-  'scripts/host/build-writer/run.js': ['runSdkBuildPhases'],
   'scripts/host/build-writer/steps.js': ['BUILD_STEPS', 'driveBuildSteps'],
   'scripts/host/managed-feature-contract.js': ['CREATION_RECORD_UNSETTLED', 'LAYER_READER_MISSING', 'PUBLICATION_REFUSED', 'PUBLICATION_SETTLE_DELAYS_MS', 'PUBLICATION_UNCONFIRMED', 'PUBLICATION_UNVERIFIED',
     'WORKFLOW_EDIT_REFUSED', 'WORKFLOW_EFFECT_FULFILLED', 'attemptProvenUnsent', 'confirmUncertainPublication', 'createAnswered', 'createAttemptSendObserver', 'dataverseErrorCode',
@@ -146,10 +145,6 @@ const RELEASED = {
   'scripts/host/declared-configuration-io.js': [
     'CONFIGURATION_RESTORE_MIN_VERSION', 'restoreManagedConfiguration',
   ],
-  'scripts/host/build-lease-ports.js': [
-    'READER_CODES', 'createIsolatedReader', 'createLeasePublication', 'createLeaseThemes', 'createLeaseWorkflow', 'createPageAcquirer', 'createPlainFacet',
-    'createTerminalOpener', 'readerClient',
-  ],
 };
 
 // Where the released module's export literal stops Node's CommonJS export detection part-way (a `name: (args) => ...` entry ends
@@ -228,10 +223,6 @@ const ORDER = {
   'scripts/host/declared-configuration-io.js': [
     'restoreManagedConfiguration', 'CONFIGURATION_RESTORE_MIN_VERSION',
   ],
-  'scripts/host/build-lease-ports.js': [
-    'createPlainFacet', 'createTerminalOpener', 'createLeasePublication', 'createLeaseThemes', 'createLeaseWorkflow', 'readerClient', 'createPageAcquirer',
-    'createIsolatedReader', 'READER_CODES',
-  ],
 };
 for (const [file, names] of Object.entries(ORDER)) {
   test(`the exports of ${file} are in the order they were before the move`, () => {
@@ -277,7 +268,6 @@ const SHAPES = {
   'scripts/host/withhold-all-batch.js': {
     MAX_BATCH_PARTS: 'number', MAX_BATCH_TEXT: 'number', MAX_XML_ELEMENTS: 'number', screenWithheldAll: '4/new/screenWithheldAll',
   },
-  'scripts/host/build-writer/run.js': { runSdkBuildPhases: '8/call/runSdkBuildPhases' },
   'scripts/host/build-writer/steps.js': { BUILD_STEPS: 'object', driveBuildSteps: '3/call/driveBuildSteps' },
   'scripts/host/genpage-sdk.js': {
     GUID_RE: 'object', PRE_WRITE_REFUSALS: 'object', configJson: '1/new/configJson', contentFingerprint: '1/new/contentFingerprint', dataSourcesOf: '1/new/dataSourcesOf',
@@ -379,7 +369,6 @@ const SHAPES = {
 // The functions of an old path that were native async functions before the move: a caller that tells one by its constructor (or that
 // relies on a synchronous throw becoming a rejection) finds what it found.
 const ASYNC = {
-  'scripts/host/build-writer/run.js': ['runSdkBuildPhases'],
   'scripts/host/build-writer/steps.js': ['driveBuildSteps'],
   'scripts/host/genpage-sdk.js': ['readTurnRecord'],
   'scripts/host/app-component-scope.js': [],

@@ -1,7 +1,6 @@
 'use strict'; // @test area=build layer=root kind=transition
-// The writer's retained library paths (scripts/lib/build-writer/{steps,run}.js) take, when each loads, the library functions it took
-// while the writer lived there: the solution step its provisioner, the run the configuration runtime and its sweep (and, through the
-// steps it loads, the provisioner). The entry's old path is gone (nothing but tests required it). A library export replaced after one
+// The writer's retained steps path (scripts/host/build-writer/steps.js) takes, when it loads, the library function it took while the
+// writer lived there: the solution step its provisioner. The entry's and the run's old paths are gone (nothing but tests required them). A library export replaced after one
 // of them loaded does not reach a build, whichever loaded first, the command line's facade or the path; one replaced before every one of
 // them loaded does. Each probe runs in a process of its own: what a process captured is fixed for the rest of it.
 //
@@ -62,7 +61,6 @@ test('each retained writer path takes, when it loads, the library functions it t
     '': all,
     './scripts/host/sdk-build.js': [],
     './scripts/host/build-writer/steps.js': all.filter((name) => name !== 'provisionSolution'),
-    './scripts/host/build-writer/run.js': ['assertConfigurationCreatesClear'],
   };
   for (const [preload, called] of Object.entries(expected)) {
     const out = probe(preload, makeTempDir('writer-old-path-captures'));
