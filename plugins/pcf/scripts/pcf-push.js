@@ -432,7 +432,7 @@ function writeReceipt(projectDir, data) {
   try {
     fd = fs.openSync(tempPath, 'wx');
     // The receipt carries the service's own words (`registered.reason` is the text of a refused read), and a service may repeat the access token it was sent in them — folded onto several lines or with a JSON escape,
-    // which `scrubSecrets` does not read. So the whole text goes through the one function that keeps every token this process obtained out of what it writes (lib/output-redaction.js), as model-apps' file writers do.
+    // which `scrubSecrets` does not read. So the whole text goes through the one function that keeps every token this process obtained out of what it writes (host/output-redaction.js), as model-apps' file writers do.
     fs.writeFileSync(fd, redactOutput(`${JSON.stringify(receipt, null, 2)}\n`), 'utf8');
     fs.closeSync(fd);
     fd = null;

@@ -1,7 +1,7 @@
 'use strict';
 // The `request(opts)` the HTTP client policy (http-client.js) sends through, made over the engine's `http` port: one port send per
 // request, its outcome given back in the answer shape the policy has always read — that of the plugin's older socket helper
-// (lib/dataverse-auth.js makeRequest):
+// (host/dataverse-auth.js makeRequest):
 //   { statusCode, headers, body }                              an answer, complete;
 //   { error, code?, incompleteResponse?: true, statusCode? }   no complete answer: `incompleteResponse` and `statusCode` once the
 //                                                              status had arrived (the port's 'during-body'), so a POST is not

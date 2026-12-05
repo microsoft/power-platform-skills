@@ -96,7 +96,7 @@ function usage(message) {
 
 function emitJson(ok, payload) {
   // The findings of every manifest under a folder can be a long text, and the process exits right after printing them: blocking writes
-  // put the whole text in the pipe first (on Linux and macOS a pipe's writes are queued, and process.exit does not wait for them — lib/output-redaction.js).
+  // put the whole text in the pipe first (on Linux and macOS a pipe's writes are queued, and process.exit does not wait for them — host/output-redaction.js).
   makeWritesBlocking(process.stdout, process.stderr);
   process.stdout.write(JSON.stringify(payload) + '\n');
   if (!ok) process.stderr.write(`${payload.error || 'PCF manifest lint failed; see stdout JSON'}\n`);

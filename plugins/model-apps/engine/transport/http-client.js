@@ -564,7 +564,7 @@ function completeBatchStatus(res) {
 }
 
 // ---- Which failures of the transport are worth sending a request again for ----------------------------------------------------------------
-// `res` is what makeRequest (lib/dataverse-auth.js) reports when the request itself failed: Node's own message for the error and — when Node gave one — its CODE, which the message spells only by chance:
+// `res` is what makeRequest (host/dataverse-auth.js) reports when the request itself failed: Node's own message for the error and — when Node gave one — its CODE, which the message spells only by chance:
 //   { error: 'read ECONNRESET', code: 'ECONNRESET' }       { error: 'write EPIPE', code: 'EPIPE' }       { error: 'connect ETIMEDOUT 10.0.0.1:443', code: 'ETIMEDOUT' }       { error: 'getaddrinfo EAI_AGAIN contoso.crm.dynamics.com', code: 'EAI_AGAIN' }
 //   { error: 'socket hang up', code: 'ECONNRESET' }       { error: 'Client network socket disconnected before secure TLS connection was established', code: 'ECONNRESET' }        (a reset in the middle of the TLS handshake)
 //   { error: 'Request timed out' }       { error: 'Response aborted before it completed' }       { error: 'Response failed before it completed: aborted' }       { error: 'Connection closed before the response completed' }       (this module's own words: no code)
@@ -612,16 +612,16 @@ const REQUIRED_HOST = Object.freeze(['request', 'getToken', 'now', 'random', 'sl
  * Build an HttpClient bound to one Dataverse org.
  * @param {string} orgUrl - e.g. https://contoso.crm.dynamics.com
  * @param {object} deps - what the host supplies (all required unless said otherwise):
- *   `request(opts)` -> Promise of the answer, the shape of lib/dataverse-auth.js makeRequest: `{ statusCode, headers, body }`, or `{ error, code?,
+ *   `request(opts)` -> Promise of the answer, the shape of host/dataverse-auth.js makeRequest: `{ statusCode, headers, body }`, or `{ error, code?,
  *   incompleteResponse?, statusCode? }` for a request that failed. `opts` is `{ url, method, headers, body, includeHeaders: true, timeout, binary?,
  *   and the request's scope, if any (read it with request-scope.js scopeOf) }`: `timeout` is the socket's idle limit in milliseconds and `binary`
  *   asks for the body as bytes.
  *   `getToken(origin, { fresh? })` -> the bearer token for the origin, or null; called synchronously.
  *   `now()` -> epoch milliseconds; `random()` -> a number in [0, 1); `sleep(ms)` -> a promise that resolves after `ms`.
  *   `url` -> the URL port, `{ parse(text) }` (engine/ports/url.js); `parseDate(text)` -> epoch milliseconds or NaN (see retryAfterMs).
- *   `dataverseOrigin(text)` -> the canonical origin of a Dataverse environment URL, or null (lib/dataverse-origin.js).
+ *   `dataverseOrigin(text)` -> the canonical origin of a Dataverse environment URL, or null (host/dataverse-origin.js).
  *   Optional: `tokenFailureMessage(origin, fallback)` -> the words of a failed token request (the fallback when absent); `noteToken(token)`, told
- *   every token the client sends, for a host that keeps them out of everything it writes (lib/output-redaction.js); `toHostBytes(bytes)`, the host's
+ *   every token the client sends, for a host that keeps them out of everything it writes (host/output-redaction.js); `toHostBytes(bytes)`, the host's
  *   own form of bytes the client hands out — a request body of bytes and an answer whose bytes it rewrote (identity when absent).
  *   And what a caller may set: the hooks of engine/transport/send-hooks.js (`sendOnce`, `workflowEffectGate`, `admitScope` and, beside it, `noteIssued`), each
  *   asked as that module says — a client given none sends exactly as it always did — and
@@ -916,7 +916,7 @@ function createHttpClient(orgUrl, deps, options) {
       const last = attempt === maxAttempts - 1;
       const bearer = ensureToken();
       if (bearer.length >= MIN_SCRUBBED_TOKEN_LENGTH) tokensSent.add(bearer);
-      // Told to the host (`noteToken`), which on the command line notes it for everything the process writes, not only for this client's answers: a service may repeat a token it was sent by any client, in an answer that is a success (lib/output-redaction.js).
+      // Told to the host (`noteToken`), which on the command line notes it for everything the process writes, not only for this client's answers: a service may repeat a token it was sent by any client, in an answer that is a success (host/output-redaction.js).
       noteToken(bearer);
       // An explicit admission's gate is told it too, with the scope of the request it signs (send-hooks.js `issued`): it holds
       // this attempt's Authorization to the credential issued for ITS request. Nothing for a client given no admission.

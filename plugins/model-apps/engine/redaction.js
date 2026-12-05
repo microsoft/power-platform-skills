@@ -1,7 +1,7 @@
 'use strict';
 // The secrets ONE operation obtained, and the scrubbing of what that operation hands back. A scope lives for one engine.run call: a
 // secret one caller's operation registered is not in another caller's scope, so it neither scrubs nor is remembered for the next
-// call — unlike the process-wide registry of lib/output-redaction.js, which the one-process CLIs keep (a process there IS one call).
+// call — unlike the process-wide registry of host/output-redaction.js, which the one-process CLIs keep (a process there IS one call).
 //
 // `redact(text, secrets)` is the host's (the Node host passes output-redaction.js redactTokens, which also takes out a token's parts
 // and the ways a service may spell it); the fallback below only replaces whole occurrences, for a host that supplies none.

@@ -7,7 +7,7 @@
 // whatever the rule, and the row it changes is `body.Entity.workflowid`. So the write is identified by the effect it
 // carries out, not by a URL: host/managed-feature-contract.js `withWorkflowEffect` persists one effect record
 // (host/managed-bindings.js `workflowEffects`) as definitely-unsent and runs the write through a view whose requests carry a
-// context that holds that record (`workflowEffectFacets`). The client (lib/sdk-http-client.js, `deps.workflowEffectGate`) asks the gate this
+// context that holds that record (`workflowEffectFacets`). The client (host/sdk-http-client.js, `deps.workflowEffectGate`) asks the gate this
 // module builds before every request:
 //   - a read (GET, HEAD) always passes with its ordinary retry and spends nothing, even for a row whose earlier
 //     write is uncertain: the fresh proof that settles an uncertain write needs those reads;

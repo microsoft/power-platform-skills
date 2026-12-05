@@ -10,7 +10,7 @@ const USAGE = 'Usage: node scripts/configuration-recovery.js inspect|prepare|res
   + '[--spec @<app-folder>/app-spec.json] [--workspace <dir>] [--language-code <lcid>]';
 const COMMANDS = Object.freeze(['inspect', 'prepare', 'resolve']);
 const UNIT_RESOLUTIONS = Object.freeze(['accept-current', 'defer', 'cancel-unsent']);
-// The command line's flags: every one it knows, and those that must carry a value (lib/dataverse-auth.js validateFlags).
+// The command line's flags: every one it knows, and those that must carry a value (host/dataverse-auth.js validateFlags).
 const FLAG_RULES = Object.freeze({
   known: CONFIGURATION_RECOVER_FLAGS,
   needValue: CONFIGURATION_RECOVER_VALUE_FLAGS,

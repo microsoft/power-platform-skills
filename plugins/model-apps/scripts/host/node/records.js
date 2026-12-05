@@ -485,7 +485,7 @@ function createNodeRecords(options) {
     if (!leaseCovers(held.family, held.name, name, action)) return `a ${held.family} lease on ${held.name} does not cover ${action} of ${name}`;
     return null;
   }
-  // The bytes as the file gets them: tokens this process obtained are masked (lib/output-redaction.js), and the version is of those.
+  // The bytes as the file gets them: tokens this process obtained are masked (host/output-redaction.js), and the version is of those.
   // Today's writers hand writeFileAtomic a TEXT, redacted as text (a token folded over lines or spelled with JSON escapes too); bytes
   // are masked only where they spell it as it is. So UTF-8 bytes are redacted as their text: one with no token is the same bytes.
   const UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });

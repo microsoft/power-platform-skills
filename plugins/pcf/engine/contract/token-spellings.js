@@ -1,6 +1,6 @@
 'use strict';
 // The spellings of an access token a text may hold besides the token itself — base64 of it at each alignment, percent-encoded, HTML
-// escaped — for the redaction rule of lib/output-redaction.js (contract/output-redaction.js reads a text for each of them). Split from
+// escaped — for the redaction rule of host/output-redaction.js (contract/output-redaction.js reads a text for each of them). Split from
 // that rule as its own responsibility; like it, nothing of Node: UTF-8 and base64 come from engine/support, which give Buffer's exact bytes.
 const { MIN_TOKEN_PART_LENGTH, needlesOf } = require('../support/token-scrub.js');
 const { encodeUtf8 } = require('../support/utf8.js');
@@ -45,7 +45,7 @@ const HTML_ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "
  *     neither changes, so a JWT has base64 spellings only.
  * Each is kept only when it is MIN_TOKEN_PART_LENGTH characters or more — the length of the SPELLING, so that a token of 18 characters keeps the 24 characters of its first alignment; a part shorter than 24 characters
  * is no needle and so has no spelling — and a spelling that is already a needle of the token, or another needle's spelling, is not repeated. The longest first. needlesOf is not changed by any of it: the Dataverse
- * client scrubs the answers it fails with by that list alone (lib/sdk-http-client.js).
+ * client scrubs the answers it fails with by that list alone (host/sdk-http-client.js).
  * @param {string} token
  * @returns {string[]}
  */

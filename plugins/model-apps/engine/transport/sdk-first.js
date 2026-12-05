@@ -18,7 +18,7 @@
 //   createAzHttpClient  the az-token client for an origin
 //   scratch             { make(prefix) → a fresh folder, remove(dir) it and all it holds, a folder already gone included }
 //   loadMakerSdk()      the module that makes the SDK and knows its errors — loaded only when it is needed: the bundle is large
-// scripts/host/sdk-first.js binds them to Node (lib/dataverse-auth.js, lib/sdk-http-client.js, lib/temp-workspace.js, fs.rmSync,
+// scripts/host/sdk-first.js binds them to Node (host/dataverse-auth.js, host/sdk-http-client.js, lib/temp-workspace.js, fs.rmSync,
 // lib/maker-sdk.js), so its callers keep the functions they had.
 const { disposeSdk } = require('./sdk-lifetime.js');
 const { TOKEN_UNAVAILABLE, PowerAppsClientError } = require('./power-apps-service-client.js');
@@ -102,7 +102,7 @@ function connectivityRefusal(error, ports) {
 //   <name>.crm<N>.dynamics.com             Public — N is a number or nothing (crm, crm4, crm11) — except N = 9, which is GCC
 //   anything else                          Unsupported: GCC High, DoD, China, a custom domain, a port
 // What is read is the HOST, lower-cased, as the URL Standard's `host` gives it: a port is part of it, so it never matches. `crm9` is a comparison of
-// the digits as TEXT, so `crm09` is Public to the SDK and to this. The families are Dataverse's own, which dataverseOrigin (lib/dataverse-auth.js) lists with their source.
+// the digits as TEXT, so `crm09` is Public to the SDK and to this. The families are Dataverse's own, which dataverseOrigin (host/dataverse-auth.js) lists with their source.
 // Before this rule the v2 SDK refuses, when it is made (INVALID_ARGUMENT), an instance URL that is not an absolute http(s) origin — credentials, a trailing dot, text that is
 // not a URL. dataverseOrigin rejects every one of those first, so the plugin never hands the SDK one, and this rule is not asked about them.
 const PUBLIC_ORG_HOST = /^[a-z0-9-]+\.crm(\d*)\.dynamics\.com$/;
@@ -149,7 +149,7 @@ function connectivityRouteRefusal(env, ports) {
 // Whether a Power Apps token can be had at all, before an SDK is made — read beside the Dataverse token the SDK's first request needs
 // (both start an Azure CLI process, seconds each on a cold Windows machine, and are kept for the rest of the run). Without one the
 // route cannot be used on this machine, and a machine with no Azure CLI is told so here, not after a throwaway workspace and an org read.
-// Either read that outlasts its timeout ends its Azure CLI's whole tree (lib/dataverse-auth.js). With `deps.onProcessEnd` (host/node/exit-cleanup.js's,
+// Either read that outlasts its timeout ends its Azure CLI's whole tree (host/dataverse-auth.js). With `deps.onProcessEnd` (host/node/exit-cleanup.js's,
 // handed in by an entry script that loads it: connector.js, download-model-app.js), the process ending while the two are read ends both trees too and is a
 // CANCELLATION, thrown: an absent token here starts pac (sdkFirst), and a run that is being stopped must not start another CLI. It is not
 // required here: this module is on the build command's own reach, which must not grow, so a caller that hands nothing in reads as before.

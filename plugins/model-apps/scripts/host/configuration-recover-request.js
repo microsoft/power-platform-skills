@@ -1,6 +1,6 @@
 'use strict';
 // The dispatcher's (scripts/modelapps.js) command line for configuration.recover: read exactly as scripts/configuration-recovery.js
-// reads it, so the same flags do the same thing on either line — its flags checked first (lib/dataverse-auth.js validateFlags, with the
+// reads it, so the same flags do the same thing on either line — its flags checked first (host/dataverse-auth.js validateFlags, with the
 // command's own rules), then parsed (parseArgs), then held to the command's own rules for its arguments in their order
 // (engine/features/configuration/configuration-recovery-arguments.js argumentsOf, with the Dataverse origin check it is always given),
 // and only then handed to the engine as the operation's input, each flag under its input name (engine/contract/configuration-recover-ports.js).

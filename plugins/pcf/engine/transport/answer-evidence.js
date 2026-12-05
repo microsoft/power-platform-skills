@@ -1,10 +1,10 @@
 'use strict';
 // What a failed send proves about its dispatch, kept on the answer the HTTP client policy reads, so the policy's retry loops
-// (http-client.js, and the command line's raw loop, lib/dataverse-auth.js dataverseRequest) decide on the evidence and not on
+// (http-client.js, and the command line's raw loop, host/dataverse-auth.js dataverseRequest) decide on the evidence and not on
 // words alone.
 //
 // The answer shape (legacy-request.js) carries a failure as words: `{ error, code?, incompleteResponse?, statusCode? }`. Those
-// words are what the older socket (lib/dataverse-auth.js makeRequest) said, and the loops re-send by them: the raw loop re-sends
+// words are what the older socket (host/dataverse-auth.js makeRequest) said, and the loops re-send by them: the raw loop re-sends
 // every failure but a POST cut off after its status, the policy every failure its words call transient. That was right for the
 // older socket, whose every failure was one Node reported. The port can also end a send on a verdict of its own — an answer it
 // cannot read under its limits, an outcome that broke the port's contract, a deadline — and words alone cannot tell such a
@@ -203,7 +203,7 @@ function markRowCreateFailure(error, answer) {
 // A failed bulk create whose answer had BEGUN: its status line arrived, so the request was dispatched and may have been applied, whatever words or
 // code the failure then carries — a connection can break, and be described as a reset or even as a name that did not resolve, after the headers.
 // Read from the structure the client was handed, never from words: the older socket's `{ error, code?, incompleteResponse: true, statusCode: 200 }`
-// (lib/dataverse-auth.js makeRequest, a body cut off), or the port's evidence of a no-answer during the body, or one that names a status:
+// (host/dataverse-auth.js makeRequest, a body cut off), or the port's evidence of a no-answer during the body, or one that names a status:
 //   { kind: 'no-answer', cause: 'dns-temporary', phase: 'during-body', status: 200, diagnosed: true }
 // The mark holds that phase and status, frozen, so the build (transport/unanswered-create.js createProvedUnsent) lets evidence of dispatch dominate:
 // no code or words then prove the insert never left. Held in a private field, like the other marks: nothing can forge it.

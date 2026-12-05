@@ -8,16 +8,16 @@
 const { nearestName } = require('../../engine/contract/nearest-name.js');
 const { execFileAsync, runSync, endCall } = require('./process-runner.js');
 const { azTimeoutMs, azTimeoutAdvice, cliFailureKind } = require('./cli-failure.js');
-// Every access token read from the Azure CLI below is noted, so that nothing the process writes can carry it (lib/output-redaction.js). That module requires nothing of the plugin but the token list (engine/support/token-scrub.js, which requires nothing), so it can be required here at the top, which
-// lib/sdk-http-client.js — it requires this file — cannot be.
+// Every access token read from the Azure CLI below is noted, so that nothing the process writes can carry it (host/output-redaction.js). That module requires nothing of the plugin but the token list (engine/support/token-scrub.js, which requires nothing), so it can be required here at the top, which
+// host/sdk-http-client.js — it requires this file — cannot be.
 const outputRedaction = require('./output-redaction.js');
 // What `dataverseRequest` hands back when it fails is scrubbed of the tokens it sent by the same scrubber the plugin's Dataverse HttpClient uses. It is a module of
-// its own (it requires only the list of what is taken out of a token), so this file can require it at the top without requiring lib/sdk-http-client.js, which
+// its own (it requires only the list of what is taken out of a token), so this file can require it at the top without requiring host/sdk-http-client.js, which
 // requires this one.
 const { scrub, scrubAnswer, MIN_SCRUBBED_TOKEN_LENGTH } = require('../../engine/support/token-scrub.js');
 const { mayResend } = require('../../engine/transport/answer-evidence.js');
 
-// The environment origin and the Web API URL checks (lib/dataverse-origin.js): every token below is requested only for such an origin, and every request URL is built with them.
+// The environment origin and the Web API URL checks (host/dataverse-origin.js): every token below is requested only for such an origin, and every request URL is built with them.
 const { dataverseOrigin, requireDataverseOrigin, webApiUrl } = require('./dataverse-origin.js');
 
 /**
@@ -343,7 +343,7 @@ function makeRequest({ url, method = 'GET', headers = {}, body = null, includeHe
     let answeredStatus = null;
     // `code` is Node's own code for a failure of the request itself — `ECONNRESET`, `ETIMEDOUT`, `EAI_AGAIN`, `UNABLE_TO_VERIFY_LEAF_SIGNATURE`, `ERR_TLS_CERT_ALTNAME_INVALID` — and is reported beside the message
     // only when Node gave one (`req.on('error')` below). The message cannot say what the failure was: a certificate that does not verify quotes the host and the certificate's names, and a name can spell anything
-    // (`DNS:ECONNRESET.example.com` is a valid one), so a caller that decides whether the request is worth sending again (lib/sdk-http-client.js, isTransientTransportFailure) reads the code. The failures this function words
+    // (`DNS:ECONNRESET.example.com` is a valid one), so a caller that decides whether the request is worth sending again (host/sdk-http-client.js, isTransientTransportFailure) reads the code. The failures this function words
     // itself — a timeout, a response cut off — have none, and are read by their words.
     // See https://nodejs.org/api/errors.html#common-system-errors and https://nodejs.org/api/tls.html#x509-certificate-error-codes
     const fail = (error, code) => resolve({
@@ -670,7 +670,7 @@ function readJsonArg(raw) {
  *   ok=false + object → JSON payload to stdout (caller can parse partial-failure
  *                       details like `errors: [...]`), short note to stderr, exit 1
  *   ok=false + string → string to stderr, exit 1
- * Both streams are made blocking before the first write (makeWritesBlocking, lib/output-redaction.js): the process exits right after the writes, and on Linux and macOS a pipe's
+ * Both streams are made blocking before the first write (makeWritesBlocking, host/output-redaction.js): the process exits right after the writes, and on Linux and macOS a pipe's
  * writes are otherwise queued, so `process.exit` cut a large result short. It still never returns: the exit follows the writes at once.
  */
 function emitResult(ok, payload) {

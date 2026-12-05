@@ -49,7 +49,7 @@ function main() {
   const args = parseArgv(process.argv.slice(2));
   const result = args.stamp ? stampPageTarget(args) : validatePageOutput(args);
   // The result quotes the path it was given and the page's problems, and the process exits right after it:
-  // the write is made blocking first, or a pipe on Linux and macOS takes only what fits at once (lib/output-redaction.js).
+  // the write is made blocking first, or a pipe on Linux and macOS takes only what fits at once (host/output-redaction.js).
   makeWritesBlocking(process.stdout, process.stderr);
   process.stdout.write(JSON.stringify(result) + '\n');
   process.exit(result.ok ? 0 : 3);

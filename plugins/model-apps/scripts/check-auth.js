@@ -117,7 +117,7 @@ function runQuietAsync(cmd, args, timeoutMs) {
 
 // The result is a fixed shape whose strings are not bounded: a refused WhoAmI's whole diagnostic is its `message`, and a
 // mistyped flag is quoted in a usage blocker. The process exits right after this one write, so the write is made blocking
-// first (lib/output-redaction.js makeWritesBlocking): on Linux and macOS a pipe would otherwise take only what fits at once.
+// first (host/output-redaction.js makeWritesBlocking): on Linux and macOS a pipe would otherwise take only what fits at once.
 function emit(payload) {
   makeWritesBlocking(process.stdout, process.stderr);
   process.stdout.write(JSON.stringify(payload) + '\n');

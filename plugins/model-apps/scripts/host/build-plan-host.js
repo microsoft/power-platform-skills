@@ -3,7 +3,7 @@
 // an unnamed run without --apply). A plan sends reads only, so it needs no write root, no lease of the build lock and no gate. What it
 // does need is what an apply's root gives every request: the engine's run transport (engine/transport/run-transport.js) over the
 // command line's evidenced port (host/node-transport.js `evidencedEngineHttp`), with the token read the same way as an apply's
-// (lib/dataverse-auth.js getAuthToken), so a dry run and an apply share one socket, one kind of client and one token source. A plan the
+// (host/dataverse-auth.js getAuthToken), so a dry run and an apply share one socket, one kind of client and one token source. A plan the
 // dispatcher runs in a batch signs with that operation's own tokens instead (`getToken`, host/engine-node-host.js defaultFiles).
 //
 // One ungated session of that transport is opened, and its client is the only HTTP client of the run: both SDK instances

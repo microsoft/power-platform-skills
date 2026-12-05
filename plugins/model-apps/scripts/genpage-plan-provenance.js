@@ -108,7 +108,7 @@ function main() {
   }
 
   // A mismatch carries both change lists whole, and the process exits right after the write: it is made blocking
-  // first, or a pipe on Linux and macOS takes only what fits at once (lib/output-redaction.js).
+  // first, or a pipe on Linux and macOS takes only what fits at once (host/output-redaction.js).
   makeWritesBlocking(process.stdout, process.stderr);
   process.stdout.write(JSON.stringify(result) + '\n');
   process.exit(result.ok ? 0 : (!usage && (args.command === 'prepare' || args.command === 'verify') ? 3 : 1));

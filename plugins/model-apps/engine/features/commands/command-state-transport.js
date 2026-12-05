@@ -3,7 +3,7 @@
 // write it makes — a conditional PATCH of one command row's `hidden` / `isdisabled` (`patchRow`). It exposes no other write: no POST, no
 // PublishXml, no DELETE, no `$batch`; publication stays on the build's own clients.
 //
-// It is built over the plugin's raw az-token client (`createAzHttpClient`, lib/sdk-http-client.js), which takes ABSOLUTE urls on the
+// It is built over the plugin's raw az-token client (`createAzHttpClient`, host/sdk-http-client.js), which takes ABSOLUTE urls on the
 // environment's origin and refuses any other, and over the SDK's own `dataverse.apiUrl(path)`, which says what the API root is — so the root
 // is never guessed or pinned to a version here. The shared readers in engine/managed/app-components.js call it the way they call the SDK's client:
 //   reader.get('/appmodules?$select=...')              -> GET https://contoso.crm.dynamics.com/api/data/v9.0/appmodules?$select=...

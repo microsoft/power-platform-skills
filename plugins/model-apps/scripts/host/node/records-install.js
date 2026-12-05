@@ -14,7 +14,7 @@
 // The marker is staged by writeFileAtomic, exactly as today's writeMarker stages it (the same steps). The archive is staged by
 // an exclusive create of the bytes it is given (open 'wx', write, fsync, close): today copies the state file by the volume
 // (copyFile with COPYFILE_EXCL, then an fsync) — the same names and the same durability, by other calls. Its bytes are written
-// as given, never masked: today's archive is a verbatim copy of a file nobody could read, and lib/output-redaction.js is not
+// as given, never masked: today's archive is a verbatim copy of a file nobody could read, and host/output-redaction.js is not
 // applied to it.
 const fs = require('node:fs');
 const path = require('node:path');

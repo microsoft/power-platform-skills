@@ -3,7 +3,7 @@
 // shipped in this release).
 //
 // The plugin's HTTP client is made once per invocation (build-model-app.js makeSdk) and asks ONE gate before every
-// request (lib/sdk-http-client.js createAzHttpClient `workflowEffectGate.screen`):
+// request (host/sdk-http-client.js createAzHttpClient `workflowEffectGate.screen`):
 //   screen({ method, url, body, headers }) -> throw to refuse the request unsent, null to let it pass as any other, or a
 //   send handle { dispatching(), answered(res) } that makes the request send-once: `dispatching()` runs synchronously
 //   right before the send (a throw leaves it unsent) and `answered(res)` gets { statusCode, headers, body } or { error }.

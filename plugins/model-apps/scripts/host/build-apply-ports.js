@@ -23,7 +23,7 @@ const once = (capture) => {
   return () => bound || (bound = capture());
 };
 
-// The parse of a URL's facts the plan and the apply are handed (lib/contract-host.js), loaded at its first parse.
+// The parse of a URL's facts the plan and the apply are handed (host/contract-host.js), loaded at its first parse.
 const NODE_URL = Object.freeze({ parse: (text) => require('./contract-host.js').parseUrlFacts(text) });
 
 /**

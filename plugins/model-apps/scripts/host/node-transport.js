@@ -2,7 +2,7 @@
 // The socket the command line's Dataverse requests go out on: the Node http adapter (node/http.js) under the plugin's HTTP
 // policy, in the answer shape that policy reads (engine/transport/legacy-request.js). An entry script hands it to the policy in
 // one line —
-//   const client = createAzHttpClient(env, nodeTransport(env));            // lib/sdk-http-client.js
+//   const client = createAzHttpClient(env, nodeTransport(env));            // host/sdk-http-client.js
 //   await dataverseRequest(env, 'GET', 'WhoAmI', null, { ...nodeTransport(env) });
 // — so scripts/lib never reaches the Node adapters itself (docs/architecture/guardrails.md, "Who may use the Node host adapters").
 //
@@ -12,7 +12,7 @@
 //     placeholder no code reads;
 //   - Node's own defaults for everything the adapter does not choose: the global agents (keep-alive, the proxy routing the
 //     runtime's NODE_USE_ENV_PROXY sets up, the CA store with NODE_EXTRA_CA_CERTS), shared with every other request the process
-//     makes, so a run that also sends through the older helper (lib/dataverse-auth.js makeRequest) shares its connections;
+//     makes, so a run that also sends through the older helper (host/dataverse-auth.js makeRequest) shares its connections;
 //   - the adapter as Node's request client (node/http.js `asNodeRequestClient`), so what makeRequest's use of that client decided
 //     is decided the same: a body in one write (an upload that outlasts the idle limit times out; an early final answer leaves
 //     Node to finish the body and pool the connection), the idle limit handed to Node as given;
@@ -69,7 +69,7 @@ const POLICY_SIGNS = Object.freeze({ identity: () => null, read: () => ({ token:
 const asBuffer = (bytes) => (Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
 
 // How the command line's older socket was read, beyond the port: the answer as makeRequest shaped it (legacy-request.js options)
-// and the client over it as createAzHttpClient made it (lib/sdk-http-client.js: Date.parse for a Retry-After, Buffers).
+// and the client over it as createAzHttpClient made it (host/sdk-http-client.js: Date.parse for a Retry-After, Buffers).
 // nodeTransport reads its answers with it, and the download's engine run (host/app-read-download.js) hands it to
 // the run's transport as its `reading` (engine/transport/run-transport.js takeReading), so the run reads, waits and resends as the
 // older route did: a reset or a timeout sent again because the socket's words diagnose it (answer-evidence.js mayResend), a
@@ -95,7 +95,7 @@ const NODE_SOCKET_READING = Object.freeze({ ...NODE_SOCKET_ANSWER, parseDate: Da
 // download (nodeEngineHttp, whose run signs with `tokens`) send through: the same allow-list, limits and Node request client, so
 // a request the older socket sent goes out, and an answer it read is read, the same on either.
 function commandLinePort(envUrl, tokens, overrides, evidence) {
-  // The origin every request URL is built on (lib/dataverse-origin.js reads the environment URL with the white space around it
+  // The origin every request URL is built on (host/dataverse-origin.js reads the environment URL with the white space around it
   // trimmed, NBSP and U+FEFF included), and the URL as given for one that is not a Dataverse host (a loopback test server).
   const facts = createNodeUrl().parse(String(envUrl));
   const origins = [...new Set([dataverseOrigin(String(envUrl)), facts && facts.origin].filter(Boolean))];

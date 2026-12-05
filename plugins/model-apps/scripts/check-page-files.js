@@ -59,7 +59,7 @@ function parseArgv(argv) {
 if (require.main === module) {
   const { exit, result } = checkPageFiles(parseArgv(process.argv.slice(2)));
   // The result lists every file and problem of the plan, and the process exits right after it: the write is
-  // made blocking first, or a pipe on Linux and macOS takes only what fits at once (lib/output-redaction.js).
+  // made blocking first, or a pipe on Linux and macOS takes only what fits at once (host/output-redaction.js).
   makeWritesBlocking(process.stdout, process.stderr);
   process.stdout.write(JSON.stringify(result) + '\n');
   process.exit(exit);

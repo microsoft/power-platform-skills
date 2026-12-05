@@ -1,13 +1,13 @@
 'use strict';
 // The teardown command line's arguments (scripts/teardown-model-app.js), read: its usage text, its flag list, and what a parsed command
-// line asks for, or why it is refused. Pure — the parse is the host's (lib/dataverse-auth.js parseArgs, validateFlags), and printing a
+// line asks for, or why it is refused. Pure — the parse is the host's (host/dataverse-auth.js parseArgs, validateFlags), and printing a
 // refusal and ending the process is the host's tail (scripts/host/teardown-arguments.js).
 
 const USAGE =
   'Usage: node scripts/teardown-model-app.js --env <url> --spec @<app-folder>/app-spec.json [--apply] [--allow-destructive] [--clear-workspace] [--workspace <dir>]\n' +
   '  Note: --workspace names the build\'s workspace (default: .maker-workspace next to the spec). Teardown fences its --changed-only snapshot there before deleting anything, and --clear-workspace removes it after a clean run; the SDK itself uses a throwaway workspace.';
 
-// The flags this tool accepts, for validateFlags (lib/dataverse-auth.js).
+// The flags this tool accepts, for validateFlags (host/dataverse-auth.js).
 // Strictness matters more here than anywhere else: this tool deletes. A mistyped
 // `--allow-destructiv` was previously dropped in silence, and the safety flag the operator
 // believed they had passed simply did not exist.

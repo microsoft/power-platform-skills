@@ -20,7 +20,7 @@ const WHERE_USED_CAVEAT = "registered solution dependencies only — not proof o
 // EntitySetName each time), and a connection needs no disposal: only an authoring session is disposed of, and PCF opens none.
 async function makePcfSdk(env, workspaceDir, httpClient = createAzHttpClient(env)) {
   const { createDataverseConnection, createRecordsApi, createDiscoveryApi } = require('./sdk-core.js');
-  // `deadlockResend: false`: the HTTP client (lib/sdk-http-client.js) already re-sends a read answered 5xx, a deadlock victim
+  // `deadlockResend: false`: the HTTP client (host/sdk-http-client.js) already re-sends a read answered 5xx, a deadlock victim
   // included, so the SDK sends each read once and the two layers never multiply.
   const connection = createDataverseConnection({ instanceUrl: env, httpClient, deadlockResend: false });
   const records = createRecordsApi(connection);

@@ -287,7 +287,7 @@ function createNodeStaging({ outDir, environment, appUniqueName, warn, priorSpec
         if (over !== null) throw refusal('STAGING_LIMIT', `write: past the bound ${over}`);
         total = counts.bytes;
         // A page is written as UTF-8 text (as the download writes it), so what is held for its last read is the bytes of that text — as
-        // today's writer puts it on disk: writeFileSafe masks every token the process noted (lib/output-redaction.js, the Node host's
+        // today's writer puts it on disk: writeFileSafe masks every token the process noted (host/output-redaction.js, the Node host's
         // tokens port notes the one it obtains), so a token a successful reply echoed into a page's source is masked here as the
         // download masks it, and the page's last read is held to the masked bytes, not refused for them.
         const text = named.kind === 'spec' ? null : redactFileData(textOf(copy), { encoding: 'utf8' });

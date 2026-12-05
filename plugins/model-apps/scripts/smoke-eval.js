@@ -169,7 +169,7 @@ function dvGet(env, apiPath) {
 async function main(env, prefix) {
   // This run forwards each step's output (spawnSync, which leaves this process's event loop idle meanwhile) and ends in the
   // caller's `process.exit`: a write a pipe could not take at once would wait for a loop turn that never comes. So every write
-  // is blocking from the start (lib/output-redaction.js makeWritesBlocking) — a maintainer's run, read to its end.
+  // is blocking from the start (host/output-redaction.js makeWritesBlocking) — a maintainer's run, read to its end.
   makeWritesBlocking(process.stdout, process.stderr);
   const spec = buildSmokeSpec(prefix);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'smoke-eval-'));

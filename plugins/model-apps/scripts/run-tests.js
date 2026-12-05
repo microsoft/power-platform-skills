@@ -172,7 +172,7 @@ function main(argv, { pluginRoot = path.join(__dirname, '..') } = {}) {
   const plugin = runPluginSuite(files, { cwd: pluginRoot });
   results.push({ name: 'plugin node:test', ok: plugin.status === 0 });
   // What follows is this process's own report, and `process.exit(main())` follows it at once: blocking writes put it in the
-  // pipe whole (lib/output-redaction.js makeWritesBlocking). Made again before the summary, because the SDK suite's children
+  // pipe whole (host/output-redaction.js makeWritesBlocking). Made again before the summary, because the SDK suite's children
   // share these streams, and a child that dies before Node restores the pipe's flags can leave it non-blocking.
   makeWritesBlocking(process.stdout, process.stderr);
   if (plugin.left.length) {

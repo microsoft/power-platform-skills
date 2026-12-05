@@ -62,7 +62,7 @@ async function main() {
     const answer = await engine.run({ op: 'ai.preflight', input: app ? { app } : {} });
     if (!answer.ok) throw 'cause' in answer.error ? answer.error.cause : Object.assign(new Error(answer.error.message), { code: answer.error.code });
     const { appError, ...preflight } = answer.result;
-    // The run's last writes: these lines, then the result and the exit, with no turn of the event loop between them — made blocking (lib/output-redaction.js).
+    // The run's last writes: these lines, then the result and the exit, with no turn of the event loop between them — made blocking (host/output-redaction.js).
     makeWritesBlocking(process.stdout, process.stderr);
     if (appError !== undefined) {
       process.stderr.write(`\nWarning: could not resolve app '${app}' (${appError}); reporting readiness gates only.\n`);

@@ -2,8 +2,8 @@
 // Moved to engine/transport/http-client.js, the engine's HTTP client policy (what is sent again and when, the token on each request,
 // what is taken out of an answer). This path keeps working for its callers: it makes that client with what Node supplies, so every
 // request goes out and every answer comes back exactly as before —
-//   the socket and the Azure CLI token of lib/dataverse-auth.js (`makeRequest`, `getAuthToken`), the redaction note of
-//   lib/output-redaction.js, Node's URL parser (contract-host.js parseUrlFacts), Date.now, Math.random, setTimeout and Date.parse;
+//   the socket and the Azure CLI token of host/dataverse-auth.js (`makeRequest`, `getAuthToken`), the redaction note of
+//   host/output-redaction.js, Node's URL parser (contract-host.js parseUrlFacts), Date.now, Math.random, setTimeout and Date.parse;
 //   and a Buffer wherever the engine hands out bytes, so a caller that reads one with Buffer methods reads it as it did.
 // A caller's own `deps` (a test's `request`, a run's `throttle`, a gate) win over these defaults, as they always did. The pure
 // helpers that take the clock, randomness or the URL parser get Node's here when a caller leaves them out.

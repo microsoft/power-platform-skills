@@ -35,7 +35,7 @@
 //   - the receipt store: none to keep (engine/context/run-scope-gates.js NO_AMBIENT_SLOT). A request is judged by the receipt
 //     its own scope carries (withDashboardReceiptView); one that carries none by no receipt, what the local route, which never
 //     opened one, always got. withDashboardCreateReceipt keeps its export and refuses RUN_SCOPE_MISSING before its push runs;
-//   - the transport a send observer wraps by default: lib/dataverse-auth.js makeRequest, asked only when none is given;
+//   - the transport a send observer wraps by default: host/dataverse-auth.js makeRequest, asked only when none is given;
 //   - a timer for the wait between a publish's read-backs, and node:crypto randomUUID for a dispatch token none was handed;
 //   - the declaration check bound to this host's output redaction (host/managed-bindings.js checkDeclaration);
 //   - the answer rules over Node's hashing, Buffer and URL (host/dashboard-create-answers.js).

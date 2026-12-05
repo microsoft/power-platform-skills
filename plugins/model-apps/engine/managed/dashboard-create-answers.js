@@ -23,7 +23,7 @@ const isBytes = (value) => value !== null && typeof value === 'object' && typedA
 // possibly applied (createAttemptSendObserver). Narrow on purpose: everything else — a success, a 5xx or 429 (a gateway
 // or a lock may answer in front of a write that ran; the client's publish rule measured exactly that), a 408, a lost or
 // cut-off answer, any answer to a `$batch` — leaves the mutation possibly applied. So does an answer the client itself
-// answers by sending again (lib/sdk-http-client.js: a 401 is re-sent with a fresh token, 429/500/502/503/504 on its
+// answers by sending again (host/sdk-http-client.js: a 401 is re-sent with a fresh token, 429/500/502/503/504 on its
 // transient schedule): that answer ends nothing, because the logical operation it belongs to is still dispatching.
 //   412 to an `If-Match` request  the precondition was false, so the method was not applied (RFC 9110 §13.1.1, §15.5.13;
 //                                https://learn.microsoft.com/power-apps/developer/data-platform/webapi/perform-conditional-operations-using-web-api);

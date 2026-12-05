@@ -100,7 +100,7 @@ function main() {
   });
   if (outcome.outcome === 'failed') {
     // Every failed page's diagnostics go out on both streams and the process exits right after, so the writes are made blocking first:
-    // on Linux and macOS a pipe would otherwise take only what fits at once (lib/output-redaction.js).
+    // on Linux and macOS a pipe would otherwise take only what fits at once (host/output-redaction.js).
     makeWritesBlocking(process.stdout, process.stderr);
     process.stdout.write(outcome.stdout);
     process.stderr.write(outcome.stderr);

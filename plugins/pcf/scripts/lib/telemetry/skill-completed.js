@@ -128,7 +128,7 @@ function createStepTally() {
 // ---- Routing context ----------------------------------------------------------------------------------
 // The cloud of the TARGET environment, from its host, as the PAC cloud token the plugin's resolver.js
 // routes on. Hooks read `pac auth who`, whose active profile can be a different environment from the
-// `--env` a script was given; the host is the target's own. Host families as lib/dataverse-auth.js
+// `--env` a script was given; the host is the target's own. Host families as host/dataverse-auth.js
 // DATAVERSE_HOST accepts them (GCC is the `crm9` region of the commercial family):
 //   https://learn.microsoft.com/power-platform/admin/new-datacenter-regions
 //   https://learn.microsoft.com/power-platform/admin/powerapps-us-government#power-apps-us-government-service-urls

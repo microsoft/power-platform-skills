@@ -100,7 +100,7 @@ async function inspectComponents(sdk, spec) {
 
 // An agent reads the result off a console, and Windows PowerShell 5.1 decodes a child's stdout with the OEM code page: the UTF-8 bytes of an em dash in a warning reach it as three other
 // characters, and a Spanish label or a Japanese form name in a message as others still. `ascii` writes every character above U+007E as a `\uXXXX` escape instead — the same JSON to any
-// parser, and nothing a code page can garble (asciiJson in lib/dataverse-auth.js). It is for the result only: stderr is for people and is written as it is.
+// parser, and nothing a code page can garble (asciiJson in host/dataverse-auth.js). It is for the result only: stderr is for people and is written as it is.
 const RESULT_AS_ASCII = { ascii: true };
 
 // The verification itself — the workspace check, the reads and the comparison, and the disposal of what the run opened — is the engine's
@@ -147,7 +147,7 @@ async function main() {
   // VERIFY_LENIENCY) and then reads the environment (verifyDeployment). A warning is printed for a person as it is found and kept for the result
   // JSON in one step, so the two cannot differ: a caller that reads only the JSON must not lose what stderr says. The spec's are found before it is
   // judged, so a spec that is refused reports the warnings it also has — and since it ends the run right after them, every warning is written
-  // blocking (lib/output-redaction.js): which run a warning belongs to is not known until the spec is judged, and the bytes are the same either way.
+  // blocking (host/output-redaction.js): which run a warning belongs to is not known until the spec is judged, and the bytes are the same either way.
   const onWarning = (message) => {
     makeWritesBlocking(process.stdout, process.stderr);
     process.stderr.write(`WARNING: ${message}\n`);
@@ -174,7 +174,7 @@ async function main() {
     rethrow(envelope);
   }
   // The lines and the result JSON are engine/verify/verify-console.js's (renderVerification). The run's last writes: these lines, then the
-  // result and the exit, with no turn of the event loop between them — made blocking (lib/output-redaction.js). Each line is written as it is made: the stream and its `write` are looked up first, then the line is formatted and written, then the next.
+  // result and the exit, with no turn of the event loop between them — made blocking (host/output-redaction.js). Each line is written as it is made: the stream and its `write` are looked up first, then the line is formatted and written, then the next.
   makeWritesBlocking(process.stdout, process.stderr);
   const { ok, result } = renderVerification({ report: envelope.result.report, components: envelope.result.components, warnings }, (line) => process.stderr.write(line()));
   emitResult(ok, result, RESULT_AS_ASCII);

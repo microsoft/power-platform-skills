@@ -1,8 +1,8 @@
 'use strict';
 // The Node host's token source for the engine (engine/tokens.js): the Azure CLI read every script makes today, plus the two things the
-// engine's per-instance cache needs that the per-process memo (lib/dataverse-auth.js authTokenMemo) never had — WHO the token is for, and
+// engine's per-instance cache needs that the per-process memo (host/dataverse-auth.js authTokenMemo) never had — WHO the token is for, and
 // WHEN it expires. Used by the one-process dispatcher (host/engine-node-host.js, `defaults: true`) and by the download's engine run
-// (host/app-read-download.js, `reuseProcessToken`); every other one-process-per-step CLI keeps lib/dataverse-auth.js getAuthToken exactly
+// (host/app-read-download.js, `reuseProcessToken`); every other one-process-per-step CLI keeps host/dataverse-auth.js getAuthToken exactly
 // as it is.
 //
 // Why this is a separate read rather than a call to getAuthToken: getAuthToken fills a process-wide memo keyed by RESOURCE only. In a
@@ -120,7 +120,7 @@ function createAzTokenSource(deps = {}) {
   //    the run the download opens again for an app named by id or display name signs with the first run's token rather than start
   //    the CLI once more. Every later read of it in a run — the engine reads again only for a fresh token — starts the CLI, as below;
   //    a token it hands out for another account is never kept.
-  //  - A token is kept until the service refuses it, however near its `exp`: the older read's memo (lib/dataverse-auth.js
+  //  - A token is kept until the service refuses it, however near its `exp`: the older read's memo (host/dataverse-auth.js
   //    readAzToken) never asked the CLI again but after a 401, and a call more is seconds on Windows and a run that fails when the
   //    CLI is gone. So the memo ignores the expiry and the engine is told none (`expiresOn: null`), which it keeps until a 401
   //    asks for a fresh one (engine/tokens.js).
@@ -177,13 +177,13 @@ function createAzTokenSource(deps = {}) {
         if (good(held)) return { ...held, identity: COMMAND_PRINCIPAL };
       }
       try {
-        // A TREE call (process-runner.js runSync `tree`), as readAzToken makes it (lib/dataverse-auth.js): on Windows `az` is a batch shim
+        // A TREE call (process-runner.js runSync `tree`), as readAzToken makes it (host/dataverse-auth.js): on Windows `az` is a batch shim
         // run under cmd.exe, and a plain timeout ends only that wrapper, leaving the CLI's Python process running past the operation.
         const out = exec('az', azTokenArgs(resource), { encoding: 'utf8', timeout: azTimeoutMs(), stdio: ['ignore', 'pipe', 'pipe'] }, { tree: true });
         const token = String(out || '').trim() || null;
         if (!token) return { token: null, failure: 'failed' };
         // As readAzToken does: a token is known to the process's output guard from the moment it exists. That guard is process-wide
-        // (lib/output-redaction.js, a pcf copy) — the per-run scope in the engine is what keeps one caller's result free of another's.
+        // (host/output-redaction.js, a pcf copy) — the per-run scope in the engine is what keeps one caller's result free of another's.
         outputRedaction.noteToken(token);
         const expiresOn = command ? null : tokenExpiry(token);
         if (!command) return { token, expiresOn, identity: observed() };
@@ -210,7 +210,7 @@ function tokenFailureText(origin, kind) {
 
 /**
  * The run's tokens (engine/tokens.js tokensForCall) as the `getToken(orgUrl, { fresh })` the legacy HTTP client takes
- * (lib/sdk-http-client.js createAzHttpClient deps.getToken: synchronous, a string or null).
+ * (host/sdk-http-client.js createAzHttpClient deps.getToken: synchronous, a string or null).
  * A slow or missing Azure CLI is thrown with its own words, which the client lets through; any other failure answers null, so the client
  * words it as it always has ("Failed to get / refresh Azure CLI token … Run 'az login' first.") — its tokenFailureMessage reads the
  * process-wide record, which this path no longer fills.
@@ -230,7 +230,7 @@ function legacyTokenGetter(tokens) {
 /**
  * The download command's sign-in (host/app-read-download.js signInCheck): the command's token source, made before the sign-in check so
  * that check's token is the command's first and pins its principal, and a `getToken(origin, { fresh })` over it for that check
- * (lib/dataverse-auth.js preflightAuth and the 401 refresh of its request). A token the Azure CLI hands out for another account is
+ * (host/dataverse-auth.js preflightAuth and the 401 refresh of its request). A token the Azure CLI hands out for another account is
  * refused there as in every run (`changed()` then answers the engine's words for it), so the check stops the command instead of
  * going on as that account.
  * @param {object} [deps] createAzTokenSource's test seams

@@ -3,7 +3,7 @@
 // dataverse.request): `origin()`, the environment the host is bound to; `request(...)`, one request under that environment's Web API
 // root; and `ensureOk`, the host's words for an answer that is not a success.
 //
-// It takes the send as a function rather than requiring lib/dataverse-auth.js itself, so this module reaches no I/O: the entry script
+// It takes the send as a function rather than requiring host/dataverse-auth.js itself, so this module reaches no I/O: the entry script
 // that composes it already holds dataverseRequest and the socket it sends on (host/node-transport.js nodeTransport, or for
 // dataverse-request.js the socket socketForBody picks), and says so where it is called. engine/tests/helpers/memory-environment.js is the
 // in-memory implementation of the same port, and engine/tests/port-conformance/environment.js holds both to one behaviour.
@@ -14,13 +14,13 @@
 
 const { dataverseOrigin } = require('../../../engine/contract/dataverse-origin.js');
 
-// The Web API root every request of these operations is under (lib/dataverse-auth.js dataverseRequest joins it to the origin).
+// The Web API root every request of these operations is under (host/dataverse-auth.js dataverseRequest joins it to the origin).
 const WEB_API_ROOT = '/api/data/v9.2/';
 
 /**
  * @param {{ origin: string, send: (method: string, path: string, body: any, opts: { includeHeaders: boolean, timeout?: number, getToken?: Function }) => Promise<any>,
  *   ensureOk?: Function }} parts `origin`: the environment URL the command line was given (the operation checks it); `send`: one
- *   request with the Azure CLI token and dataverseRequest's retries; `ensureOk`: lib/dataverse-auth.js ensureOk, for an operation
+ *   request with the Azure CLI token and dataverseRequest's retries; `ensureOk`: host/dataverse-auth.js ensureOk, for an operation
  *   that calls it
  */
 function createNodeEnvironment({ origin, send, ensureOk }) {

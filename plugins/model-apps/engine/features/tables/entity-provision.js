@@ -796,7 +796,7 @@ function outcomeUnknown(err) {
 //
 // The change set is all or nothing, so an error means the request was refused and no column was created — and the build goes on the
 // way it always did, one request per column, with `warn` saying why. The SDK itself refuses a transport that cannot send the body of
-// a change set verbatim (HttpClient.postRaw, which DataverseClient.supportsAtomicBatch reports; lib/sdk-http-client.js has it),
+// a change set verbatim (HttpClient.postRaw, which DataverseClient.supportsAtomicBatch reports; host/sdk-http-client.js has it),
 // before anything is sent: one more refusal of the same kind. An error is not always a refusal — a request whose answer was lost or
 // could not be read may have created the columns after all (outcomeUnknown) — so the table is read before anything is assumed: when
 // it has every column the change set committed, and each column is answered as it would have been had the answer arrived, with its
@@ -804,7 +804,7 @@ function outcomeUnknown(err) {
 // already there answers "already exists" and is skipped, so a lost answer costs requests, never a column or a duplicate.
 // The HTTP client sends this change set again only when the answer is a 429 — the platform refused it, so nothing in it committed (the
 // change set is atomic)
-// (isColumnCreateBatch, lib/sdk-http-client.js) — on the schedule of any other throttled write, honouring `Retry-After`: the table
+// (isColumnCreateBatch, host/sdk-http-client.js) — on the schedule of any other throttled write, honouring `Retry-After`: the table
 // was created a moment ago, and its customization lock can still be held, which one column's own POST rides out the same way. It
 // never sends it again after another transient status or a lost answer, because a change set can commit behind those. A change set
 // still refused with a 429 when that schedule is spent was not a defect of the request, so the warning says the table was throttled

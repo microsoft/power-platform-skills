@@ -4,7 +4,7 @@
 // engine/transport/), whose header says what it refuses and why. This is its Node binding: the Azure CLI token for the Power Apps service,
 // makeRequest as the transport, and Node's WHATWG URL parser as the `url` port, so a caller keeps the one-argument factory it had.
 //
-// The parser is lib/contract-host.js `parseUrlFacts` rather than the shared factory's (scripts/host/node/ports.js `url`): the two are the
+// The parser is host/contract-host.js `parseUrlFacts` rather than the shared factory's (scripts/host/node/ports.js `url`): the two are the
 // same function of the same facts, held to one corpus by tests/host-node-conformance.test.js, and loading the factory would add its lease
 // helpers to every reach of host/maker-sdk.js, which loads this module lazily.
 const { makeRequest, getPowerAppsToken, powerAppsTokenFailureMessage } = require('./dataverse-auth.js');

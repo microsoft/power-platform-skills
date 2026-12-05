@@ -156,7 +156,7 @@ async function main() {
     // it — so a `--json | jq` consumer there could lose the tail of a large report. MEASURED: a 5 MB
     // write over a PIPE survives process.exit() intact on Windows, where a pipe on stdout is
     // synchronous — which is why a Windows run never showed it. The non-JSON usage-error paths exit
-    // through emitResult, which makes its writes blocking before it exits (lib/output-redaction.js
+    // through emitResult, which makes its writes blocking before it exits (host/output-redaction.js
     // makeWritesBlocking), so they are whole too.
     // https://nodejs.org/api/process.html#a-note-on-process-io
     process.exitCode = failed ? 1 : 0;

@@ -191,7 +191,7 @@ function savedDacl(buffer) {
   return null;
 }
 
-// The programs of Windows this module starts, and how. icacls and whoami live in System32, beside cmd.exe, and are looked up with that folder FIRST on PATH, as lib/process-runner.js looks
+// The programs of Windows this module starts, and how. icacls and whoami live in System32, beside cmd.exe, and are looked up with that folder FIRST on PATH, as host/process-runner.js looks
 // up taskkill: a PATH without it (a service, a stripped-down shell) would find nothing, and an earlier folder that the user can write to could stand in for the program — and be believed about
 // who may write to a folder. PowerShell is in a folder of its own below System32.
 function tools(deps) {

@@ -35,7 +35,7 @@ const { suppliedButBlank, missingTableOf, holdsWhatWasSent, describeDivergence, 
 // One committed provenance file under scripts/vendor, parsed: what the vendored compiler's identity is read from.
 const readVendorJson = (file) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'vendor', file), 'utf8'));
 
-// A file's content as bytes. The plugin's HTTP client answers a `$value` read with the Buffer it arrived as, never decoded (lib/sdk-http-client.js); a client that answers a string means its UTF-8.
+// A file's content as bytes. The plugin's HTTP client answers a `$value` read with the Buffer it arrived as, never decoded (host/sdk-http-client.js); a client that answers a string means its UTF-8.
 function bytesOf(body) {
   if (typeof body === 'string') return Buffer.from(body, 'utf8');
   if (ArrayBuffer.isView(body)) return Buffer.from(body.buffer, body.byteOffset, body.byteLength);

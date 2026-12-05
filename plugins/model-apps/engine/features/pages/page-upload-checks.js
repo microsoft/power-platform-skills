@@ -164,7 +164,7 @@ const KIND_REFUSALS = {
 
 const refuse = (payload) => ({ refused: payload });
 
-// Every check before the environment is asked anything (see the header). `flags` are the command line's, as lib/dataverse-auth.js parseArgs
+// Every check before the environment is asked anything (see the header). `flags` are the command line's, as host/dataverse-auth.js parseArgs
 // reads them (a switch is `true`, `--switch=<value>` its string). Answers { refused: payload } or { prepared }.
 // It is three steps, and the command line runs them itself (beginUpload, then `await classifyRun`, then finishUpload): a refusal of the
 // first step is printed before its main() returns, and a later one one turn of the microtask queue after it, as they always were — a
@@ -318,7 +318,7 @@ function finishUpload(flags, { files, turnId }, kind) {
   // its base check, and only a key that page did not have stops the upload (below, once it is read).
   const styleProblems = griffelStyleProblems(checkedText).problems;
   // The checker command the message suggests names the file: as one argument no shell reads anything in, or — for a path a shell cannot be given literally — as a
-  // placeholder, with the path named in a sentence instead (lib/cli-failure.js commandArg; a path can come from an untrusted checkout). For an update it adds
+  // placeholder, with the path named in a sentence instead (host/cli-failure.js commandArg; a path can come from an untrusted checkout). For an update it adds
   // `--existing`: the checker also judges the page's scroll context, which an already deployed page may lack, and holding it to that as a new page would turn a
   // Griffel fix into a layout rewrite the maker did not ask for — with `--existing` those findings are notes (references/rules.md, Styling gotchas 6).
   const griffelFile = commandArgOrPlaceholder(flags['code-file'], '<file>');

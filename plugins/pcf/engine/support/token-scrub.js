@@ -1,8 +1,8 @@
 'use strict';
 // The access token, taken out of what a service says. Pure text and value functions, shared by the plugin's Dataverse
-// HttpClient (lib/sdk-http-client.js), the authenticated one-off request (`dataverseRequest` in lib/dataverse-auth.js) and
+// HttpClient (host/sdk-http-client.js), the authenticated one-off request (`dataverseRequest` in host/dataverse-auth.js) and
 // the Power Apps client (host/power-apps-service-client.js), and the one list of what is taken out of a token, which the
-// guard of everything the process writes (lib/output-redaction.js) takes from here too. It requires nothing, so the client,
+// guard of everything the process writes (host/output-redaction.js) takes from here too. It requires nothing, so the client,
 // which requires authentication for its socket and its token, and authentication, which scrubs what it hands back, need not
 // require each other.
 //
@@ -10,7 +10,7 @@
 // scripts print that message — and an authorization layer, or a gateway, that rejects a token may repeat it: whole, or one
 // part of it. So a caller takes the token out of such an answer, and out of a transport failure's text, before anything can
 // see it. A SUCCESS is never touched: its bytes are the caller's data. There is one scrubber, and every caller takes it from
-// here (lib/sdk-http-client.js re-exports these names for the callers that already take them from there).
+// here (host/sdk-http-client.js re-exports these names for the callers that already take them from there).
 
 // What takes the place of a token, or of a part of one, in a text.
 const TOKEN_MARKER = '<token>';

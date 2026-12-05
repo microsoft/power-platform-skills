@@ -284,7 +284,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
         provisionedLanguages: deps.provisionedLanguages,
         warn: deps.warn,
         genpage: deps.genpage, // injectable seam for tests (host/genpage-sdk.js's shape); else made from env
-        transport: deps.transport, // the socket that page backend sends on (host/node-transport.js); absent, lib/dataverse-auth.js makeRequest
+        transport: deps.transport, // the socket that page backend sends on (host/node-transport.js); absent, host/dataverse-auth.js makeRequest
         typescript: deps.typescript, // the caller's TypeScript provider (engine/features/pages/typescript-provider.js); absent → the vendored compiler, loaded lazily
         workspaceDir: opts.workspaceDir, // lease/staging live under the real workspace dir
         // The build lease this apply holds (or borrowed from its caller): every attempt borrows it, so none of them takes a second one.
@@ -355,7 +355,7 @@ async function buildModelAppHeld(spec, opts, deps, v, buildLease) {
         // sent. The wait is what is LEFT of it — the layers between did work — in whole seconds, the unit `Retry-After` counts in, and never less than the build's own backoff.
         const leftOf = (askedMs, notBefore) => (notBefore > 0 ? Math.ceil(Math.min(askedMs || Infinity, Math.max(0, notBefore - now())) / 1000) * 1000 : 0);
         const asked = leftOf(ask.askedMs, ask.notBefore);
-        // The Retry-After of the lock's answer (lib/sdk-http-client.js records the ask and the moment it was read) is honoured whole, never clamped: what is left of it.
+        // The Retry-After of the lock's answer (host/sdk-http-client.js records the ask and the moment it was read) is honoured whole, never clamped: what is left of it.
         const lockAsked = lock ? leftOf(lock.askedMs, lock.notBefore) : 0;
         const delay = Math.max(backoff, asked, lockAsked);
         if (ask.throttled && !throttle.fits(delay)) {

@@ -144,7 +144,7 @@ function copyFileFix(finding) {
 }
 
 function subsetFix(name) {
-  return `Copy the ${name} function or declaration from plugins/model-apps/scripts/lib/dataverse-auth.js into plugins/pcf/scripts/lib/dataverse-auth.js.`;
+  return `Copy the ${name} function or declaration from plugins/model-apps/scripts/host/dataverse-auth.js into plugins/pcf/scripts/host/dataverse-auth.js.`;
 }
 
 function finding(set, kind, source, copy, fix) {
