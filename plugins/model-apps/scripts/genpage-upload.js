@@ -23,7 +23,7 @@
 //   `--app-id` is optional for a CREATE: a page needs no app, and one created without it is placed later (by the app that is built around it, or by a later
 //   `--add-to-sitemap` upload of another). An UPDATE (`--page-id`) needs it: the page must be proven to be in that app's navigation. A create that PLACES its page
 //   (`--add-to-sitemap`) first reads the titles of the pages in the app's saved navigation, in the base language, and one that already has the page's name refuses it, nothing
-//   written (`code: "page-name-taken"`, `existingPageId`): run without `--page-id` a second time, it made a second page under the same title (lib/page-name-taken.js).
+//   written (`code: "page-name-taken"`, `existingPageId`): run without `--page-id` a second time, it made a second page under the same title (engine/features/pages/page-name-taken.js).
 //
 //   With `--app-id` the upload takes the app's pages lease (host/standalone-page-lease.js) for the whole write and placement, in the app folder's
 //   .maker-workspace — `--app-dir <folder>`, default the current folder, as a build of the spec in that folder uses — so a build of the app, or another

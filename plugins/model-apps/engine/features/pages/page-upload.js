@@ -330,7 +330,7 @@ async function deploy(context) {
       }
     }
   }
-  // A create that places its page stops on a title the app's navigation already has (lib/page-name-taken.js): run a second time without --page-id, it made a second page and a second entry under that title. It reads the titles in the environment's base language, and the placement below titles its entry in that same answer (`named.languageCode`) instead of asking again.
+  // A create that places its page stops on a title the app's navigation already has (engine/features/pages/page-name-taken.js): run a second time without --page-id, it made a second page and a second entry under that title. It reads the titles in the environment's base language, and the placement below titles its entry in that same answer (`named.languageCode`) instead of asking again.
   // checkPageName checks the backend and the store it is handed have their members (requirePorts), so it is handed those two themselves.
   const named = !updating && !resumesCreate && addToSitemap && flags['app-id'] ? await checkPageName({ genpage: genpage.backend(), base: base.markerStore(), appId: flags['app-id'], title: pageName.value || 'Generative page', codeFile: flags['code-file'], turnId }) : {};
   if (named.refusal) return refuse(named.refusal);

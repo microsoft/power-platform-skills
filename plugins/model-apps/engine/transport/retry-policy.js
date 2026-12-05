@@ -88,7 +88,7 @@ const CERTIFICATE_WORDS = new RegExp([
 // That is not a refusal: the answer inside says whether a run again can help (a 503, a customization lock), as it did when the build read the whole message. So rule 4 leaves these codes alone — but ONLY the answer
 // inside is read, never the sentence around it: it names the maker's table, and a logical name has no space in it for a phrase to be read out of, yet it can be a word of the rule (`contoso_customizationlockexception`
 // is a valid name, and the rule matches that word anywhere, in any case). So the sentence is taken apart, anchored at both ends on the SDK's own fixed words, and what is inside the parentheses is read exactly as the
-// ConnectionError it came from is: `HTTP <status> from <url>: <the service's words>`, or `Transport failure reaching <url>: <the transport's words>` for status 0 (lib/maker-sdk.js, ConnectionError). The status decides
+// ConnectionError it came from is: `HTTP <status> from <url>: <the service's words>`, or `Transport failure reaching <url>: <the transport's words>` for status 0 (host/maker-sdk.js, ConnectionError). The status decides
 // first, then a reset, then the words after the url — never the table, never the url. A sentence that does not read this way (another wording, an answer that does not open as a ConnectionError does, a table or an url
 // with a space in it, where nothing says where the answer starts) FAILS CLOSED: it is a typed refusal like any other, and nothing in it is read. A change of the sentence in a later SDK is caught by
 // tests/halt-retry-policy.test.js, which has the real bundle build it.
@@ -99,7 +99,7 @@ const EMBEDDED_ANSWER = /^(?:HTTP (\d{3}) from|Transport failure reaching) (\S+)
 // The errors that are typed and WRAP a failure they carry as their `cause` — attached NOT enumerably (the SDK's attachCause, a native Error's `cause`), which
 // causeChain reads all the same — so what decides is that failure, never the wrapper's code or its words (which name what the maker named). One today:
 // WEB_RESOURCE_UNVERIFIED, the SDK's error for a web resource it wrote whose PUBLISHED content it could not confirm, and the build's own error around it
-// (lib/sdk-build.js, unconfirmedWebResource). The row exists; a run again writes its content again by id (the page manifest: unless its published copy
+// (host/sdk-build.js, unconfirmedWebResource). The row exists; a run again writes its content again by id (the page manifest: unless its published copy
 // already holds that content, which it keeps). So:
 //   - it carries a failure — its publish's, or that of the read-back of what was published: that failure is judged by the rule above, a lock refusal (429
 //     `0x80071151`), a 503 or a reset is run again, a 400, 401, 403, 404, a 412 (the SDK's typed VERSION_CONFLICT) or another typed refusal is not;
@@ -158,7 +158,7 @@ const embeddedStatus = (error) => (embeddedFailure(error) || { status: 0 }).stat
 // The errors of a failure, outermost first, as far down as the decision looks: write-outcome.js causeChain, the one walk the lost-write readings share.
 
 // The words an SDK ConnectionError opens with, cut off: only the service's answer is left. The lead is rebuilt from the error's own `statusCode` and `url` and cut only when the message
-// really begins with it, as lib/solution-settings.js does; a message that does not is read whole, since nothing proves which part is the url.
+// really begins with it, as engine/features/solution/settings-file.js does; a message that does not is read whole, since nothing proves which part is the url.
 //   HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.2/roles?$filter=name eq 'SQL Timeout Reader': Sql error: Generic SQL error. Sql Number: 1205
 //   Transport failure reaching https://contoso.crm.dynamics.com/api/data/v9.2/$batch: Request failed: read ECONNRESET
 function answerOf(error) {
@@ -427,7 +427,7 @@ function retryFrom(failure, words) {
 
 // What a throttled failure asks of the NEXT send, read along its chain as the rest of the policy reads it: `throttled` (the service answered 429, or an error says what it asked), `askedMs` (the longest wait
 // any error of the chain says the service asked: `retryAfterMs`) and `notBefore` (the latest moment, in milliseconds on the clock the error was made on, before which nothing may be sent: `retryNotBefore`).
-// The page backend raises such an error when a throttled page write outlasts its sends (lib/genpage-sdk.js, `throttledError`) — the SDK's own error carries no headers, so the ask is what the backend heard where the
+// The page backend raises such an error when a throttled page write outlasts its sends (host/genpage-sdk.js, `throttledError`) — the SDK's own error carries no headers, so the ask is what the backend heard where the
 // answer passed — and the build's loop, which runs the pages phase again, waits for it instead of its own shorter backoff (build-model-app.js). Only a finite, positive number is an ask.
 function throttleAskOf(error) {
   let throttled = false;
@@ -469,12 +469,12 @@ function publishAnswerOf(error, url) {
 // The publishes the longer wait is for: those whose target the build's next run proves by id before it is published again. A publish the lock refused is not shown to
 // have changed nothing (host/sdk-http-client.js, publishOnce), and an import that held the lock may have replaced the target's saved layer, so a publish may follow the
 // wait only when the next run has, by then, written the target again by id or read it by id and found it holding the content it is to publish. Only one kind is:
-//   - a web resource written and not confirmed — `WEB_RESOURCE_UNVERIFIED` with the resource's id (lib/sdk-build.js): the next run writes a spec web resource or the
+//   - a web resource written and not confirmed — `WEB_RESOURCE_UNVERIFIED` with the resource's id (host/sdk-build.js): the next run writes a spec web resource or the
 //     app icon again by id whatever was published, and only then publishes it (writeOwnedWebResource); it reads the page manifest's published copy (the recorded row,
 //     assertUnconfirmedWebResourceIdentity), compares it whole, and writes it again by id where it differs — where it does not, it is not published again
 //     (persistPageManifest).
 // A generative page saved and not published (the halt `pages-publish-failed`) is NOT one: its next run reads the page by id and compares the source, name, data
-// sources, model and bindings (lib/genpage-sdk.js, planEdits), but not the compiled runtime the service publishes, so a page whose compiled row an import replaced
+// sources, model and bindings (host/genpage-sdk.js, planEdits), but not the compiled runtime the service publishes, so a page whose compiled row an import replaced
 // while the build waited would be published as it is. It keeps the ordinary wait, as in 2.27.0.
 // Every other publish — a table's, a form's, a view's, a site map's, an app's, the bulk publish, the plugin's own app publish — keeps the ordinary wait too: its next
 // run is not proven to have rewritten or read back the target first, so a longer wait would only make a blind re-publish of it likelier to land.
@@ -503,7 +503,7 @@ function publishLockRefusalOf(failure, url) {
 //   { "error": { "code": "0x80071151", "message": "Cannot start the requested operation [Publish] because there is another [EntityCustomization] running at this moment. …" } }
 // Only what a stop SAYS reads it (managed-feature-contract.js, a managed publish left unconfirmed; sdk-build.js, the app's publish). It decides no re-send and no wait: a publish the lock refused is not
 // proven to have changed nothing (engine/transport/http-client.js, publishOnce), so it stays as unconfirmed as any other failed publish.
-// The answer is the SDK's ConnectionError, or the error lib/managed-scope-publisher.js throws for a refused publish of its own, which carries only words and is
+// The answer is the SDK's ConnectionError, or the error host/managed-scope-publisher.js throws for a refused publish of its own, which carries only words and is
 // given the answer's status and code by withPublishAnswer (not enumerable: it prints, serializes, compares and is judged by judgeFailure exactly as before).
 const PUBLISH_ANSWER = Symbol('the status and code of a refused publish the plugin sent itself');
 function withPublishAnswer(error, facts) {

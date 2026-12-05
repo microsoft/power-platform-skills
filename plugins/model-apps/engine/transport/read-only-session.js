@@ -71,7 +71,7 @@ const THEMED_READ_SURFACE = Object.freeze({
 // The teardown preview's surface (TEARDOWN_PLAN_SURFACE) is defined with its reads, in teardown-read-shapes.js.
 // What the explicit managed download's restore (scripts/lib/declared-*-io.js) uses besides app.read's own: `getArtifact`, the
 // workspace copy of a declaration it has just fetched, which it proves against the store, and `getEntityPrivileges`, a table's
-// privileges, which a persona's role proof reads (lib/persona-restore.js; the managed-persona golden). Handed only to a session made
+// privileges, which a persona's role proof reads (engine/features/app/persona-restore.js; the managed-persona golden). Handed only to a session made
 // for a managed LOCAL app.read (gates/session-root.js `managed`); the reads they send are held to read-policy.js's managed targets.
 const MANAGED_READ_SURFACE = Object.freeze({
   members: Object.freeze([...READ_MODEL_APP_SURFACE.members, 'getArtifact', 'getEntityPrivileges']),

@@ -23,7 +23,7 @@
 //   the download's stderr and JSON result (pageBindingsNote, pageBindingsReport: `pages`, `neededInTarget`, `notCarried`)  the names of the bindings of a list that is stated (identifiers, by SHAPES), and for a list
 //       left out its kind, the place of the entry and the vetted name of the property — or "an unrecognized property" — never a value and never an unrecognized key (listProblemText);
 //   validateAppSpec's errors and warnings (host/app-spec.js)  the same words (bindingProblemText);
-//   the build's warnings and halt (lib/page-binding-targets.js, host/sdk-build.js)  binding names of a spec that passed validateAppSpec, so of the shapes above.
+//   the build's warnings and halt (engine/features/pages/page-binding-targets.js, host/sdk-build.js)  binding names of a spec that passed validateAppSpec, so of the shapes above.
 // The page folder's own config.json is the page as the environment holds it, written before the spec and not by these rules: it holds everything, and the download's note says so.
 //
 // That is why `mergeBindings` still matters. A spec that states an entry says nothing of the properties it does not state (an author who writes a list by hand, or a page that gains a property after it was

@@ -1,5 +1,5 @@
 'use strict';
-// The closed lists an operation's result may draw an *engine* text field from (engine/result-schema.js). Each is the real set of
+// The closed lists an operation's result may draw an *engine* text field from (engine/contract/result-schema.js). Each is the real set of
 // values the producers emit — not a pattern: under safe diagnostics a value that is not a member is a broken contract, and the run
 // answers the fixed failure envelope rather than hand the value on or quietly call it 'other'.
 //

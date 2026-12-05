@@ -3,7 +3,7 @@
 // with, which need nothing of the host. makeGenpageSdk itself stays in the library (it opens an SDK on a throwaway workspace folder, waits
 // on the host's clock and reads the vendored files), and is handed to the writer by the lease that holds it (`opts.genpage`).
 //
-// The page's source digest is the engine's SHA-256 (engine/support/sha256.js), which hashes a string exactly as lib/hash.js does with
+// The page's source digest is the engine's SHA-256 (engine/support/sha256.js), which hashes a string exactly as engine/support/hash.js does with
 // Node's crypto (UTF-8, a lone surrogate as U+FFFD; scripts/tests/hash-engine-parity.test.js): a create records the digest of what it
 // sent in the build's pending record, and a later build — of this or of an earlier release — compares a page's source against it here.
 const { sha256Hex: sha256 } = require('../../support/sha256.js');

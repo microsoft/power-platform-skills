@@ -132,7 +132,7 @@ function discoveryFailedForGood(error, lookups) {
  * per call, made when it is opened, so nothing is sent when the opener is made. The page backend makes its SDK on first use. The
  * next two are readers the root calls itself, each over what it hands them: a plain edit's exact-row proof and a view or chart
  * create's local draft check. The last is the private workspace of an attempt lease's activation reclaim
- * (lib/workflow-reclaim-workspace.js): one fresh SDK over fresh, bounded memory storage per operation, over the lease's GET-only
+ * (engine/features/process-flows/workflow-reclaim-workspace.js): one fresh SDK over fresh, bounded memory storage per operation, over the lease's GET-only
  * client alone, so a reclaim's deciding read and its replan never touch the maker's durable workspace.
  */
 // Both makers fall back to a session of their own (the az CLI's) when handed no client, so a missing one is refused as they are made.

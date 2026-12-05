@@ -1,7 +1,7 @@
 'use strict';
 // The managed create set facet of the explicit write gates: the send-once row protocol of a protected create set
-// (lib/managed-bindings.js `rowProtocol`) decided per set, from the facet the request's ticket carries, without
-// async context. It stands beside the command line's gate (lib/managed-create-transport.js), which reads the request's view;
+// (host/managed-bindings.js `rowProtocol`) decided per set, from the facet the request's ticket carries, without
+// async context. It stands beside the command line's gate (host/managed-create-transport.js), which reads the request's view;
 // engine/gates/gate-run.js is the only module that calls this one (`managedCreateSet(set)`, `runManagedCreateSet`).
 //
 // The decisions are the ambient gate's, in the same order and with the same refusals, so a pair of the two routes can
@@ -76,7 +76,7 @@ function checkCreateKit(kit) {
   return kit;
 }
 
-/** The state of one set (see runWithManagedCreateSet in lib/managed-create-transport.js for `set`); throws as it does. */
+/** The state of one set (see runWithManagedCreateSet in host/managed-create-transport.js for `set`); throws as it does. */
 function createSetState(set, kit) {
   if (!set || typeof set.classify !== 'function' || !Array.isArray(set.entries) || set.entries.length === 0) throw new TypeError('runWithManagedCreateSet needs the set\'s entries and its classifier');
   const batch = set.batch === undefined || set.batch === null ? null : kit.batchConfig(set.batch);
@@ -375,7 +375,7 @@ function rowHandle(state, store, entry, c, rows, req) {
 }
 
 // A rejection that says a CREATE request was never carried out un-seals its rows (managed-bindings.js
-// noteRowsNotStarted); see refusedUnstarted in lib/managed-create-transport.js. Best effort, never a throw: the rows are
+// noteRowsNotStarted); see refusedUnstarted in host/managed-create-transport.js. Best effort, never a throw: the rows are
 // `notStarted` only once the note answered that it was recorded (nothing, at once or as a promise, which is joined); any
 // other answer, a throw or a rejection leaves them as the reply read them. `stillOurs()` is the reply's handle's why the
 // request is no longer the run's (its attempt or scope over, its set closed), or null: asked after the decoders (the
@@ -416,7 +416,7 @@ function effectHandle(state, store, entry, c) {
 }
 
 // The one `$batch` a set that opted in may send (managed-create-batch.js); see batchHandle in
-// lib/managed-create-transport.js. Every part is classified and checked before any is claimed: the admission is atomic.
+// host/managed-create-transport.js. Every part is classified and checked before any is claimed: the admission is atomic.
 function batchHandle(state, store, req) {
   const { kit } = state;
   const snap = current(store);
@@ -500,7 +500,7 @@ function checkBind(current, next) {
   return next;
 }
 
-/** The refusal a request two gates both claim is refused with (composeWriteGates in lib/managed-create-transport.js). */
+/** The refusal a request two gates both claim is refused with (composeWriteGates in host/managed-create-transport.js). */
 const twoClaims = (method) => mismatch(`a ${String(method || 'GET').toUpperCase()} was not sent: two write gates both claim it`);
 
 module.exports = { MISMATCH, checkCreateKit, createSetState, latchSet, closeSet, setOutcome, screenSet, checkBind, twoClaims };

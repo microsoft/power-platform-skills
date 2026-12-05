@@ -1,5 +1,5 @@
 'use strict';
-// Ending an SDK instance this plugin made (lib/maker-sdk.js).
+// Ending an SDK instance this plugin made (host/maker-sdk.js).
 //
 // The bundled SDK's authoring session claims the workspace storage it is given until it is disposed, and stays subscribed to its
 // connection's writes until then (the SDK's AuthoringSession.dispose: "It releases the session's store and its subscription to the

@@ -2,7 +2,7 @@
 // The owner of a teardown's apply on the engine route (teardown-model-app.js main): from the client's construction to the result
 // the command line emits. It ends the process's run — the entry's `emitResult` and the process it writes to — so it is host code;
 // what it decides with (the end under the lease, an unclean end's result, the --clear-workspace step, the snapshot's words) is the
-// engine's: engine/teardown/apply-end.js. Split from lib/teardown-apply-end.js (scripts/tests/fold-moves/U09b.json), body unchanged.
+// engine's: engine/teardown/apply-end.js, the module this part was cut from, body unchanged.
 
 const { workspaceClear, keptSnapshot, said, leaseSettlement, unsettledResult } = require('../../engine/teardown/apply-end.js');
 

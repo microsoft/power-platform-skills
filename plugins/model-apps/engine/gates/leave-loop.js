@@ -10,8 +10,8 @@
 //                               it cannot be cut down (a publish of everything, a change set, an unreadable one: a 409)
 //   refuse(reason)              { tag: 'refuse', reason }: a wiring fault — the gate throws, nothing sent
 // Every local answer the client is given (the 204 of an all-cut publish, the 409s of a withheld publish, a pinned create
-// and a refused receipt) is generated HERE from the decision, in the shapes lib/publication-barrier.js and
-// lib/managed-feature-contract.js answer with, byte for byte: no envelope a screen or a caller supplied is ever delivered,
+// and a refused receipt) is generated HERE from the decision, in the shapes host/publication-barrier.js and
+// host/managed-feature-contract.js answer with, byte for byte: no envelope a screen or a caller supplied is ever delivered,
 // so a screen cannot make a 201 nobody sent into a success, and a real conditional 412 is only ever the service's answer.
 // Each decision is THIS request's (`of`, checked by its reader), and an answer is taken only where the barrier gives it:
 // the 204 of a publish of nothing only for a PublishXml whose whole target set the gate read (never a PATCH, a create or
@@ -143,7 +143,7 @@ function closedRequest(v, shown) {
   return out;
 }
 
-// The reasons the barrier withholds a publish with (lib/publication-barrier.js screenPublish), a closed list: each is the
+// The reasons the barrier withholds a publish with (host/publication-barrier.js screenPublish), a closed list: each is the
 // reason for one kind of request (publish-request.js kindOf; 'unread' a PublishXml whose targets the gate cannot read),
 // its one slot a list of names — a table key, or `dashboard <id>` — joined by ', ', e.g.
 //   a publish of every table was not sent: the publish of account, dashboard 0f1e2d3c-… is withheld in this run
@@ -171,7 +171,7 @@ function withheldReason(message, kind) {
   return null;
 }
 
-// The reasons a create pin refuses a write with (lib/publication-barrier.js screenPinnedWrite, screenPinnedBatch,
+// The reasons a create pin refuses a write with (host/publication-barrier.js screenPinnedWrite, screenPinnedBatch,
 // refusePin), a closed list of templates, each slot of one fixed shape:
 //   <what> at <pin id> was not sent: the create of that row is pinned to the draft this build made
 // `what` a PIN_WRITE template — {m} the request's own method, {c} a collection's logical name — or, only for a $batch POST,
@@ -260,7 +260,7 @@ function pinMessage(message, out) {
   return render(write.template, slots) + (inSet ? IN_SET : '') + tail;
 }
 
-// The `{ error: { code, message } }` 409 a screen answers (lib/publication-barrier.js refusePin, publication-answers.js
+// The `{ error: { code, message } }` 409 a screen answers (host/publication-barrier.js refusePin, publication-answers.js
 // withheldAnswer), read closed: exactly its status, its one JSON content type and a body of exactly that error with
 // `code`; answers its message, or null.
 //   { statusCode: 409, headers: { 'content-type': 'application/json; charset=utf-8' },
@@ -290,7 +290,7 @@ function isAllCut(v) {
 }
 
 // The 409s the gate answers itself, in the shapes of the barrier's refusePin and the receipt's refusal
-// (lib/managed-feature-contract.js receiptRefused): the same bytes, so both routes answer a caller alike.
+// (host/managed-feature-contract.js receiptRefused): the same bytes, so both routes answer a caller alike.
 const errorAnswer = (code, message) => ({ statusCode: 409, headers: { 'content-type': JSON_TYPE }, body: JSON.stringify({ error: { code, message } }) });
 const pinRefusedAnswer = (message) => errorAnswer('create-local-draft-changed', message);
 const receiptRefusedAnswer = (message) => errorAnswer('dashboard-create-receipt-refused', `the dashboard create was not sent: ${message}`);

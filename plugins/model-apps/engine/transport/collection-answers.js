@@ -17,7 +17,7 @@
 // Only a 2xx answer is judged: any other status is the SDK's to report, with the platform's own words (a 403's message, a 400's error), and stays so.
 //
 // The SDK reports a rejection of its HTTP client as its own `ConnectionError` ("Transport failure reaching <url>: …", code CONNECTION_ERROR) and keeps ours as its `cause` — unless ours is an `SdkError`, which it
-// rethrows as it is (the table-list guard below is made one by lib/maker-sdk.js, so a caller reads `error.code`). `unreadableAnswer` finds ours again either way, so a caller can fail with its own code and message
+// rethrows as it is (the table-list guard below is made one by host/maker-sdk.js, so a caller reads `error.code`). `unreadableAnswer` finds ours again either way, so a caller can fail with its own code and message
 // instead of the SDK's wrapper.
 const UNREADABLE = Symbol.for('model-apps.unreadable-collection-answer');
 // Set on a client this module has already guarded, so guarding one twice (a caller that hands the SDK factory a client it guarded itself) is not a second layer.
@@ -83,7 +83,7 @@ function unreadableAnswer(error) {
 // --- the table list ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 // The one collection the plugin's scripts turn into a conclusion about TABLES — one is missing, create it, nothing clashes, it is not a system table so delete it — is the one the SDK's findTables() reads:
 //   GET <origin>/api/data/v9.x/EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity
-// (the full URL, as the SDK sends it). It is the collection, not one table's definition (`EntityDefinitions(LogicalName='account')`) or a table's `…/Attributes`; no other read of the bundle matches. lib/maker-sdk.js
+// (the full URL, as the SDK sends it). It is the collection, not one table's definition (`EntityDefinitions(LogicalName='account')`) or a table's `…/Attributes`; no other read of the bundle matches. host/maker-sdk.js
 // guards it on every SDK a script makes, so a script that asks findTables() is answered with the table list or a failure — never with "no tables" from a page that is not one.
 const TABLES_UNREADABLE = 'TABLES_UNREADABLE';
 const TABLE_LIST_READ = /\/EntityDefinitions\?/;

@@ -1,5 +1,5 @@
 {
-  "description": "Places in scripts/ and hooks/ that still send on the built-in socket (lib/dataverse-auth.js makeRequest) rather than the Node http adapter (scripts/host/node-transport.js). May only shrink; a new site is a hand edit with a reason in \"why\".",
+  "description": "Places in scripts/ and hooks/ that still send on the built-in socket (scripts/host/dataverse-auth.js makeRequest) rather than the Node http adapter (scripts/host/node-transport.js). May only shrink; a new site is a hand edit with a reason in \"why\".",
   "lower": "node scripts/tests/helpers/architecture.js --lower",
   "why": {
     "scripts/check-auth.js -> dataverseRequest": "The auth check's reads (two WhoAmI reads and one solutions probe). The script is byte-copied into the PCF plugin, which has no Node socket composition yet, so it stays whole on the built-in socket: one process, one socket.",

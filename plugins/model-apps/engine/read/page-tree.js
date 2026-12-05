@@ -11,7 +11,7 @@ const { UTF8_MODES, decodeUtf8, encodeUtf8 } = require('../support/utf8.js');
 
 // Read the page tree a download writes (<pagesRoot>/<pageId>/{page.tsx,config.json,prompt.txt}) into
 // pages[] entries with codeFile paths relative to `outDir`. The same layout is what scripts/genpage.js download writes (both through
-// lib/genpage-sdk.js `pageFolderFiles`) and what an earlier release's `pac model genpage download` wrote, so a folder downloaded by either is read the same way.
+// host/genpage-sdk.js `pageFolderFiles`) and what an earlier release's `pac model genpage download` wrote, so a folder downloaded by either is read the same way.
 //
 // `unreadable` collects pages whose config.json EXISTS but could not be parsed. That distinction is
 // load-bearing: a MISSING config is genuinely optional, but a present-and-unparseable one means the

@@ -1483,7 +1483,7 @@ function createGenpageBackend(host) {
         }
         const published = await publish(sdk, 'app', appId, undefined, typeof options.publishApp === 'function' ? options.publishApp : undefined);
         // What the app's publish answered ({ kind, detail }, its failure as `cause`) rides every answer and failure from here on as `appPublish`, not enumerable so that
-        // no printed or compared result changes: a caller that keeps its own account of the app's publication (the build's, lib/app-publication-policy.js) judges this one too.
+        // no printed or compared result changes: a caller that keeps its own account of the app's publication (the build's, engine/features/app/app-publication-policy.js) judges this one too.
         const carry = (target) => Object.defineProperty(target, 'appPublish', { value: published, enumerable: false, configurable: true, writable: true });
         // The failures below name the app and the page(s) the caller asked for, as `removeFromApp`'s do, so a caller that prints one can go on from it.
         const asked = wantedPages.map((p) => String(p.pageId));

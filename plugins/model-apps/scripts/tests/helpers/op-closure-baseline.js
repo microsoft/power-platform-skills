@@ -202,7 +202,7 @@ function comparison(op, list, measured, recorded) {
   const lines = [];
   if (grew.length) {
     lines.push(`${op} now runs ${list === 'constants' ? 'data from ' : ''}${grew.length} module(s) outside engine/ that it did not: ${grew.join(', ')}.`,
-      `${op} is moving into the engine, where there is no Node: use the engine module (or move this one there) instead of adding to the operation's reach.`,
+      `what ${op} runs belongs in the engine, where there is no Node: use the engine module (or move this one there) instead of adding to the operation's reach.`,
       `If this is intended, add it to "${list}" in scripts/tests/architecture-baselines/${op}-closure.json by hand, for review.`);
   }
   if (shrank.length) lines.push(`${op} no longer runs ${shrank.join(', ')} (${list}): run \`${LOWER}\` (from plugins/model-apps) and commit the baseline.`);

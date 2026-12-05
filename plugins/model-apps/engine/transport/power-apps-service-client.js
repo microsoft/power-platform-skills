@@ -1,6 +1,6 @@
 'use strict';
 // The HttpClient the bundled SDK's connection and connector reads are given as `powerAppsServiceClient`
-// (MakerSdkOptions). lib/maker-sdk.js builds it when a caller asks for `connectivity`; nothing else makes one.
+// (MakerSdkOptions). host/maker-sdk.js builds it when a caller asks for `connectivity`; nothing else makes one.
 //
 // It carries an Azure CLI token for the Power Apps service (https://service.powerapps.com/), so it is written as the part of the
 // system that HOLDS the credential and does not trust whoever asks for a request — the SDK checks every URL before it sends one,

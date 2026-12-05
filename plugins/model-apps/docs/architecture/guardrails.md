@@ -81,7 +81,7 @@ file that was not over 600 lines and now is fails.
 ### entry-scripts
 
 Lines in each `scripts/*.js` entry script. No tolerance. An entry script should parse its flags, call
-one library function and print the result; logic belongs in `scripts/lib/`. A new entry script up to 100
+one library function and print the result; logic belongs in `engine/`, its Node binding in `scripts/host/`. A new entry script up to 100
 lines is recorded by `--lower`; a longer one fails.
 
 ### skill-coupling
@@ -395,8 +395,8 @@ second name of a quarantine file is refused as unsafe where today removes it.
 
 `scripts/host/node-transport.js` is the one composition of the `http` adapter for the command line's Dataverse
 requests: `nodeTransport(envUrl)` returns `{ request }`, the adapter under `engine/transport/legacy-request.js`,
-which an entry script hands to `createAzHttpClient` or `dataverseRequest` in one line. That is how `scripts/lib`
-gets the socket without requiring the adapter. `scripts/tests/transport-wire-parity.test.js` holds what it puts on
+which an entry script hands to `createAzHttpClient` or `dataverseRequest` in one line. That is how the host's
+modules get the socket without requiring the adapter. `scripts/tests/transport-wire-parity.test.js` holds what it puts on
 the wire against the older helper (`makeRequest` in `scripts/host/dataverse-auth.js`), byte for byte, with the two
 listed differences in a body's framing (a body is always length-framed; a caller's `Content-Length` is written after its
 other headers), and what it reads from an answer, which is what the older helper read: an answer's first 1000 header

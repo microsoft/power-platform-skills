@@ -290,8 +290,8 @@ const GATED_EDGES = [['verify-spec.js', 'creates-stable-build.js'],
   ['configuration-artifacts.js', 'configuration-create-plan.js'], ['configuration-artifacts.js', 'configuration-create-state.js'],
   ['configuration-create-guard.js', 'configuration-create-recovery.js'], ['configuration-create-guard.js', 'configuration-create-state.js'], ['configuration-create-guard.js', 'configuration-create-plan.js']];
 const SCRIPTS = path.join(__dirname, '..');
-// A module as GATED_EDGES names an importer: a build-writer part by its path under scripts/ (lib/build-writer/…) or, once the fold moved
-// it, under the plugin (engine/build/writer/…), and any other module by its file name. A moved part keeps a path of its own, so its gated
+// A module as GATED_EDGES names an importer: a build-writer part by its path under the plugin (engine/build/writer/…, or under scripts/
+// as lib/build-writer/… where a record from before the writer moved names it), and any other module by its file name. A moved part keeps a path of its own, so its gated
 // edge cannot fall back to a basename another module shares.
 const importerName = (file) => {
   const rel = path.relative(SCRIPTS, file).split(path.sep).join('/');
@@ -351,7 +351,7 @@ const STABLE_IDENTITY_AT_FOLD = ['creates-capabilities.js', 'creates-catalog.js'
 // either loads the stable-identity module. creates-port.js and creates-stable-build.js were each cut into their rules (-rules.js,
 // then engine/managed/) and the binding that makes them over the Node host: both are stable-identity modules.
 const stableIdentity = (moves = readMoves()) => STABLE_IDENTITY_AT_FOLD.flatMap((f) => (moves.has(f) && fs.existsSync(path.join(PLUGIN, f)) ? [moves.get(f), f] : [moves.get(f) || f]));
-// A creates module added after the fold began — to the library or to the engine, where the fold moves them — joins the list by hand:
+// A creates module added since the list was recorded — to the library or to the engine — joins the list by hand:
 // this fails until it does. Every creates-*.js but the plain pass-through (its engine half and its Node binding) is a stable-identity one.
 const createsModulesIn = (dir) => fs.readdirSync(path.join(PLUGIN, dir), { recursive: true }).map((n) => String(n).split(path.sep).join('/'))
   .filter((n) => /(^|\/)creates-[^/]*\.js$/.test(n) && !/(^|\/)tests\//.test(n) && path.posix.basename(n) !== 'creates-passthrough.js').map((n) => `${dir}/${n}`);
@@ -384,7 +384,7 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   // The engine is the whole build writer (the facade and every part, LF): a count over it is a count over the engine as it was over the
   // one file. A gated require is matched in the part that holds it, one folder below lib/, so it names its module with '../'.
   const engine = writerSource().text;
-  // A part is read where it is: lib/build-writer/ until the fold moves it, engine/build/writer/ after.
+  // A part is read where it is: engine/build/writer/ (lib/build-writer/ before the writer moved).
   // The engine's part first: a library path left behind by a move is that part's binding.
   const part = (name) => fs.readFileSync([path.join(PLUGIN, 'engine', 'build', 'writer', name), path.join(SCRIPTS, 'lib', 'build-writer', name)].find((f) => fs.existsSync(f)), 'utf8').replace(/\r\n/g, '\n');
   assert.match(part('run-form-retirement.js'), /if \(spec\.createIdentity !== undefined\) \{\n {4}const \{ createStableCreates \} = stableCreates;/);
@@ -528,7 +528,7 @@ test('today\'s route loads none of the stable-identity modules and still wires t
   assert.match(guardRules, /function assertConfigurationCreatesClear\([^\r\n]*\r?\n {2}take\([^\r\n]*\);\r?\n {2}const \{[^\r\n]*\} = options;\r?\n {2}const ws = files\(\)\.resolve\(workspaceDir\);\r?\n {2}if \(holdsNoEvidence\(ws\)\) return CLEAR;/);
   assert.match(guardRules, /function assertTeardownClear\(dir\) \{\r?\n {2}take\([^\r\n]*\);\r?\n {2}if \(holdsNoEvidence\(files\(\)\.resolve\(dir\)\)\) return;/);
   assert.ok(graph.has(libOrHost('creates-passthrough', SCRIPTS)));
-  // Every stable-identity module, where the fold's moves put it (STABLE_IDENTITY_AT_FOLD): a listed path that names no file fails here.
+  // Every stable-identity module, where the recorded moves put it (STABLE_IDENTITY_AT_FOLD): a listed path that names no file fails here.
   for (const m of stableIdentity().map((f) => path.join(PLUGIN, f))) {
     assert.ok(fs.existsSync(m), `${m} is a stable-identity module but is not a file: follow its move`);
     assert.ok(!graph.has(m), `${path.basename(m)} is not reachable from a default build`);

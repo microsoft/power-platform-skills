@@ -458,7 +458,7 @@ function createTeardownApply(ports) {
           result = await sdk.deleteAppCascade(item.id, item.appModuleIdUnique);
         } catch (err) {
           // The one refusal a run again can never get past: the app's SiteMap component names a sitemap that is gone (a teardown, before 2.18.0, of another
-          // app that shared it can leave an app so). The app is deleted on its own only once lib/app-sitemap-dangling.js has proven that sitemap gone with
+          // app that shared it can leave an app so). The app is deleted on its own only once engine/features/app/app-sitemap-dangling.js has proven that sitemap gone with
           // reads of its own; otherwise it refuses, finally and without asking for a retry. Whatever it throws is fail-closed, so deleteStep can never read
           // it as a row that is already gone or an artifact that cannot be deleted. Its note — the app went without its sitemap — is a warning, said once.
           const dangling = danglingSitemapOf(err, item.id);
@@ -1133,7 +1133,7 @@ function createTeardownApply(ports) {
       // to a system table the unread rest would have shown), and a re-run once the read answers finishes it.
       //
       // One failure of that read says more: an answer that is no list of tables — a
-      // sign-in or proxy page, `{}`, `null`, which lib/maker-sdk.js turns into TABLES_UNREADABLE — says the
+      // sign-in or proxy page, `{}`, `null`, which host/maker-sdk.js turns into TABLES_UNREADABLE — says the
       // environment is not answering as Dataverse. The SDK reads it as "no tables", so the system-table check
       // below would go unmade; and where every answer is such a page, the DELETE that follows is answered
       // with one too, which the SDK takes for done (measured on the real bundle) — a teardown that reports a

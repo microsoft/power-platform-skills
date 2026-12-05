@@ -4,7 +4,7 @@
 // (dispatch-facets.js) — may leave only while the store still holds that attempt sending in the exact epoch it was marked
 // under, `null` included (an attempt with no window: one opened since is another run's). A reread of the store is only a
 // pre-check: another run can claim the attempt between that read and the socket. So each store is asked to hold its
-// epoch under its own lease (lib/managed-bindings.js `holdEpoch`) around the books and the port call, and lets go as soon
+// epoch under its own lease (host/managed-bindings.js `holdEpoch`) around the books and the port call, and lets go as soon
 // as the port call returns, before the reply is awaited. A store that cannot hold an epoch is not one a marked request
 // leaves under: it is refused, never checked by a reread instead.
 

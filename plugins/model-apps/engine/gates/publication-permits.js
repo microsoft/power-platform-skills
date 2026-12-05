@@ -1,5 +1,5 @@
 'use strict';
-// The send permit records of lib/publication-barrier.js (withSendPermit, sendPermitFacets) and which permit a request is
+// The send permit records of host/publication-barrier.js (withSendPermit, sendPermitFacets) and which permit a request is
 // sent under. Kept apart from the barrier so its file stays within its size budget; the ambient permit carrier itself
 // stays in the barrier, which reads it through the closure it hands here.
 

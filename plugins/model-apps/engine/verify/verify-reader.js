@@ -66,7 +66,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
   const commandStateRoot = sdk && requestClientOf(sdk) && typeof requestClientOf(sdk).apiUrl === 'function' ? (path) => requestClientOf(sdk).apiUrl(path) : null;
   sdk = singleFlightFirstReads(sdk);
   const orgBase = orgLanguageOnce((path) => requestClientOf(sdk).get(path));
-  // The page backend (lib/genpage-sdk.js): the environment's pages and one page's source. It reads by page id, so no app id is needed.
+  // The page backend (host/genpage-sdk.js): the environment's pages and one page's source. It reads by page id, so no app id is needed.
   const genpage = opts.genpage;
   const workspaceDir = opts.workspaceDir;
   const { fetchSitemap: _fetchSitemap, sitemapGenPageIds: _sitemapGenPageIds } = require('../features/app/sitemap-pages.js');
@@ -183,7 +183,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
     // fails answers { state: 'error', why }, which verify reports on the checks it was for.
     statusReasons: (logical) => readStatusReasons(requestClientOf(sdk), logical),
     alternateKeys: (logical) => readAlternateKeys(requestClientOf(sdk), logical),
-    // Declared date behaviours, table flags and field security (lib/verify-spec.js asks only for what a spec declares). Each read
+    // Declared date behaviours, table flags and field security (host/verify-spec.js asks only for what a spec declares). Each read
     // answers what it could not read as unknown rather than throwing.
     dateBehaviors: (logical) => readExistingDateBehaviors(sdk, logical),
     tableFlags: (logical) => readTableFlags(sdk, logical),
@@ -331,7 +331,7 @@ function createVerifyReader(sdk, appUnique, opts, host) {
     // appTheme(spec): app.theme (Preview) as engine/features/app/app-theme.js verifyAppTheme reads it — [{ key, ok, state, code?, reasons? }].
     // Read on a throwaway SDK made with the strict theme read policy (opts.isolatedReader({ themeReads: true })): the
     // policy belongs to the SDK's client, and the run's own SDK was not made with it. Asked only for a spec that declares a
-    // theme (lib/verify-spec.js), so a spec without one loads nothing and reads nothing more; each check is its own theme run, or only the caller's (opts.themeRunFor: the build's engine route), never then the ambient one.
+    // theme (host/verify-spec.js), so a spec without one loads nothing and reads nothing more; each check is its own theme run, or only the caller's (opts.themeRunFor: the build's engine route), never then the ambient one.
     appTheme: async (spec) => {
       if (!opts.isolatedReader) throw new Error('the app theme reader needs an isolated reader');
       const appId = await appIdFor(sdk, appUnique);

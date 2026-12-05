@@ -1,5 +1,5 @@
 'use strict';
-// The two late sends a build attempt is granted after `sending` (lib/managed-epoch-hold.js GRANTED), read from the request that would leave, never
+// The two late sends a build attempt is granted after `sending` (host/managed-epoch-hold.js GRANTED), read from the request that would leave, never
 // from its caller. A match only adds the grant to the window's fence: the store still decides under its lease (phase, epoch, group, witness, row or solution).
 //   - activation: a window its owner armed while open (build-dispatch.js); the admitted `state` effect of its attempt still dispatching
 //     under its own mark (effect-handle.js `admission.own`), sent as a PATCH of its row with If-Match = its version;

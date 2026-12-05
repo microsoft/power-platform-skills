@@ -2,7 +2,7 @@
 // The budget a run allows itself for the waiting it does when the service throttles.
 //
 // Three layers of a run wait out a throttle. The HTTP client (engine/transport/http-client.js) sends a throttled read, publish, delete or column create again — at most five re-sends, after the schedule's wait (1, 2, 4, 8 and 8 s) or after what the
-// answer's `Retry-After` asks. The page backend (lib/genpage-sdk.js) sends a throttled page write again after each answer — a page's change set is a `$batch` the client never re-sends — waiting what the service asked or its own schedule.
+// answer's `Retry-After` asks. The page backend (host/genpage-sdk.js) sends a throttled page write again after each answer — a page's change set is a `$batch` the client never re-sends — waiting what the service asked or its own schedule.
 // And when those sends are not enough, the build (build-model-app.js) runs the phase again after a wait of its own. With an account in each layer, a service that kept asking for a minute would cost one page 24 sends and about twenty minutes
 // of waiting in which nothing was said, and the wait the service asked for would be lost where the one layer hands over to the other.
 //

@@ -31,12 +31,12 @@ function boundFormAbsent(who) {
 // beside an Active namesake would pass on the namesake's state. Answers
 //   null                   the store holds nothing for `key` (or the entry is not declared and nothing of it is pending):
 //                          the name check stands, as it always did;
-//   { id, pending }        the committed group's root, or the pending attempt's root (lib/declared-form-io.js readVerifyManifest
+//   { id, pending }        the committed group's root, or the pending attempt's root (host/declared-form-io.js readVerifyManifest
 //                          carries it on the pending entry);
 //   { id, pending, appliedStatus }
 //                          a committed group whose declaration names the status its last build proved ('Active'|'Draft';
 //                          a process flow's `declaration.applied.status`). For a flow, an omitted `status` keeps that state
-//                          (lib/bpf-settlement.js editsOf), so it is the state verify expects; see the flow check;
+//                          (host/bpf-settlement.js editsOf), so it is the state verify expects; see the flow check;
 //   { id: null, pending }  a pending attempt whose row the view does not name: nothing can be checked safely, so it is unverified;
 //   { id: null, open }     a declared entry whose group record is not usable, or a store that cannot be read at all (openBindingIn):
 //                          which row is its own is not known, so it is unverified and never looked up by name.
@@ -121,7 +121,7 @@ function registerBindingIdentity(ctx) {
   //   { key, open }        unsettled, or a committed group that names no usable id: unverified, and never looked up by id, pin or name;
   //   { key, conflict }    a formId pin that is not the bound row: a failure, and no other row is read in its place;
   //   { key, id, by }      the bound row: only this id may be read (readBoundFormId).
-  // A pending form has no root here even when its attempt reserved one (lib/declared-form-io.js readVerifyManifest attaches roots to
+  // A pending form has no root here even when its attempt reserved one (host/declared-form-io.js readVerifyManifest attaches roots to
   // rules and flows only), and one given anyway is not used: an attempt not yet proved does not identify the form.
   const formIdentity = (f) => {
     if (!isDeclaredFormOn(f)) return null;
