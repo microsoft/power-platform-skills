@@ -74,6 +74,7 @@ const { readColumnSecurity, planColumnSecurity, applyColumnSecurity } = require(
 
 const { SDK_COLUMN_TYPE } = require('../../contract/column-types.js');
 const { requestClientOf } = require('../../transport/dataverse-requests.js'); // the engine's Dataverse requests, as the SDK's own request call
+const { lostUnknownWrite } = require('../../transport/write-outcome.js');
 // The level a spec's `required` asks for: true, "recommended" or false (None). Those are the only values the spec gate lets through
 // (requiredValueProblem, host/app-spec.js) — it refuses the rest instead of having them read as None here.
 const REQUIRED = (c) => (c.required === true ? 'ApplicationRequired' : c.required === 'recommended' ? 'Recommended' : 'None');
@@ -1809,6 +1810,21 @@ async function findExistingTable(provision, schemaName, { hasLocalizedLabels = f
   return (hits || []).find((t) => t.logicalName === logical) || null;
 }
 
+// The read-back of a table create whose answer was lost: the table's own narrow read (findExistingTable), made again after a wait while it
+// reads as missing, up to three reads in all — a table just made can read as missing for a moment (#796), and the same read finds it a
+// second later. Found, it answers what findExistingTable answers; still missing, or a read that cannot tell, null: the caller stops, as
+// missing is no proof the create did not run. The read is always the narrow one (as for a localized table): the broad table list is never
+// read here, so a re-run that then creates the table is not preceded by it.
+async function readBackLostTable(provision, schemaName, { sleep, attempts = 3 } = {}) {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    if (attempt > 0) await sleep(1000);
+    let found;
+    try { found = await findExistingTable(provision, schemaName, { hasLocalizedLabels: true, attempts: 1 }); } catch { return null; }
+    if (found) return found;
+  }
+  return null;
+}
+
 // The data-model phase (provisionDataModelSteps) and then — whatever the steps did, a halt included — the step that has to come after
 // every labelled create of it: setting the primary name column's length of each table the phase owes one (payOwedLengths) and, when
 // the steps did not halt, creating the alternate keys that were waiting for those lengths (createWaitingKeys).
@@ -2472,11 +2488,17 @@ async function provisionDataModelSteps({ sdk, provision, runner, spec, apply, la
           // The SDK says of this refusal that the table WAS created. What its cause carries — a 409 from the update, a word in the platform's reason —
           // is no sign that the table's name is taken, so it is never taken for an already-exists answer and "rediscovered".
           if (err && err.code === 'PRIMARY_COLUMN_REQUIRED_NOT_APPLIED') throw err;
-          if (!isAlreadyExists(err, ALREADY_EXISTS_CODES.table)) throw err;
+          // The answer to the create was lost after it may have been sent, and the SDK calls its outcome unknown and not to be sent again:
+          // the table is read back (readBackLostTable). Found, it is the table this create made and the build goes on with it as with one
+          // found after an "already exists" answer; not found, nothing proves it was not made (a new table can read as missing for a while),
+          // so the build stops and is not run again (retry-policy.js judgeFailure): the re-run reads it again before it creates anything.
+          const lost = lostUnknownWrite(err);
+          if (!lost && !isAlreadyExists(err, ALREADY_EXISTS_CODES.table)) throw err;
           // First POST likely succeeded server-side; a transient-network retry hit "already exists".
           // Rediscover to capture entitySetName (required by later phases). No poisoning concern
           // here whatever the labels are — the table now EXISTS, so no create follows this read.
-          const found = await findExistingTable(provision, e.schemaName);
+          const found = lost ? await readBackLostTable(provision, e.schemaName, { sleep }) : await findExistingTable(provision, e.schemaName);
+          if (!found && lost && typeof warn === 'function') warn(`the answer to the create of table ${e.schemaName} was lost and the table cannot be read back yet, so the build stops here rather than send the create again — run the build again: it reads the table first and creates it only if it is not there`);
           if (!found) throw err;
           result.entities[e.schemaName] = { logicalName: logical, entitySetName: found.entitySetName };
           foundAfterCreate = true;

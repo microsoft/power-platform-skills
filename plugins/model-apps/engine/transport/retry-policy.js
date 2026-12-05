@@ -11,7 +11,8 @@
 //
 // THE RULE, in the order it is applied (`judgeFailure`). The failure is the halt and the chain of `cause`s behind it, outermost first:
 //   1. NEVER. Any error in the chain that says `transient: false`, however deep: a refusal a run again cannot change, an outcome that must not be sent again, a prerequisite.
-//      It wins over everything below, a 503 included. So does an SDK error whose code says a write's outcome is unknown (OUTCOME_UNKNOWN_CODES).
+//      It wins over everything below, a 503 included. So does an SDK error whose code says a write's outcome is unknown (OUTCOME_UNKNOWN_CODES), and a write whose
+//      answer was lost that the SDK's typed outcome calls unknown and `retryable: false` (write-outcome.js lostUnknownWrite).
 //   2. STATUS. The HTTP status the service answered — 429 (throttled) and 502, 503, 504 (the gateway or the service is down or behind) — on any error of the chain. The SDK's own
 //      ConnectionError carries it as `statusCode`, and 0 for a failure of the transport. See https://learn.microsoft.com/en-us/power-apps/developer/data-platform/api-limits
 //      and https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/compose-http-requests-handle-errors
@@ -51,6 +52,7 @@ const { RETRY } = require('../support/retry.js');
 // An error that says a run again cannot change it (`refusal` makes one; `neverRetry` marks one that exists): engine/support/refusal.js, re-exported below.
 const { refusal, neverRetry } = require('../support/refusal.js');
 const { requirePorts } = require('../support/required-ports.js');
+const { lostUnknownWrite } = require('./write-outcome.js');
 
 // The statuses a run again can ride out. 429 is the service's throttle; 502, 503 and 504 are the answers of a gateway or a service that is down or overloaded, never a verdict on the request.
 const TRANSIENT_STATUSES = Object.freeze(new Set([429, 502, 503, 504]));
@@ -414,7 +416,11 @@ const statusesOf = (error) => [error.statusCode, embeddedStatus(error)].filter((
 // `declares(table, column)` is the caller's (it knows the spec): whether the build creates that column, for the lag of a column that is not visible yet.
 function judgeFailure(error, { declares } = {}) {
   const chain = causeChain(error);
-  const explicit = chain.some((e) => e.transient === false || OUTCOME_UNKNOWN_CODES.has(typedCode(e)));
+  const explicit = chain.some((e) => e.transient === false || OUTCOME_UNKNOWN_CODES.has(typedCode(e)))
+    // A write whose answer was lost and whose outcome the SDK, having read what it could, still calls unknown and not to be sent again
+    // (write-outcome.js): a run again would send it a second time while the service may still be showing the first. Only for a lost
+    // answer: a timeout or a 5xx the SDK also calls unknown keeps the run again it always had.
+    || lostUnknownWrite(error);
   const statuses = chain.flatMap(statusesOf);
   const transientStatus = statuses.some(isTransientStatus);
   const transport = chain.some(isTransportBlip);

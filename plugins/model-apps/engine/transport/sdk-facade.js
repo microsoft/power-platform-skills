@@ -16,6 +16,7 @@
 const { createPushResultAdapter, markGuardedDeletes, sendsWritesOnce } = require('../compat/push-result.js');
 const { transferRequestScope } = require('../context/request-scope.js'); // each copy of a request's options keeps its scope: a private stamp a spread drops
 const { REQUEST_PORT, createRequestPort, sameOriginCheck, missingVerb, rawApiUrl, HTTP_VERBS } = require('./request-port.js'); // the raw client's URL, origin check and words, shared with its request port
+const { bindWriteOutcome } = require('./write-outcome.js');
 
 // Where each v1 method the plugin calls lives in v2, as the SDK's migration map places it (every one keeps its name).
 const PLACEMENT = {
@@ -186,7 +187,20 @@ function transportFailure(v2, url, err) {
   const text = err instanceof Error ? err.message : String(err);
   const error = new v2.ConnectionError(url, 0, text);
   Object.defineProperty(error, 'cause', { value: err, enumerable: false, writable: false, configurable: true });
-  return error;
+  // The SDK attaches its typed outcome of the write to this very error after it is thrown; the engine reads it through the
+  // bundle's readers, bound here, where the bundle is in hand (write-outcome.js).
+  return bindWriteOutcome(error, outcomeReaderOf(v2));
+}
+const OUTCOME_READERS = ['readSchemaWriteOutcome', 'readRecordWriteOutcome', 'readRemoteDeleteOutcome'];
+function outcomeReaderOf(v2) {
+  const readers = OUTCOME_READERS.map((name) => v2[name]).filter((read) => typeof read === 'function');
+  return readers.length === 0 ? null : (error) => {
+    for (const read of readers) {
+      const outcome = read(error);
+      if (outcome) return outcome;
+    }
+    return undefined;
+  };
 }
 
 // A gate run's refusal of a call before the socket (engine/gates/refusal-count.js): a plain Error the run marked, under this

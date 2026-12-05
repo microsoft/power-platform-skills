@@ -538,6 +538,27 @@ test('judgeFailure: a failure that carries no HTTP status at all is still judged
   assert.strictEqual(isTransientHalt(serviceFailure('could not read RequiredLevel', { status: 503, words: 'x' })), true);
 });
 
+// A write whose answer was lost (the client's mark on its transport Error) and whose outcome the SDK calls unknown and not to be sent again (its typed outcome,
+// bound to its ConnectionError): never run again. Either alone keeps what the rule said before — a reset of a read, or an unknown outcome of a timeout, is run again.
+test('judgeFailure: a write whose answer was lost and that the SDK calls unknown and not retryable is never run again; either sign alone changes nothing', () => {
+  const { markWriteAnswerLost } = require('../../engine/transport/answer-evidence.js');
+  const { bindWriteOutcome } = require('../../engine/transport/write-outcome.js');
+  const UNKNOWN = { outcome: 'unknown', operation: 'create', component: 'table', names: ['contoso_ticket'], code: 'SCHEMA_WRITE_UNKNOWN', status: 0, retryable: false };
+  const reset = () => Object.assign(new Error('Request failed: socket hang up'), { code: 'ECONNRESET' });
+  const sdkError = (cause, outcome) => {
+    const error = Object.assign(connectionError(0, 'Request failed: socket hang up'), { cause });
+    return outcome ? bindWriteOutcome(error, () => outcome) : error;
+  };
+  const lost = () => markWriteAnswerLost(reset(), { error: 'socket hang up', code: 'ECONNRESET' });
+  const halt = (cause) => new BuildHalt(`data-model failed: ${cause.message}`, { phase: 'data-model', recoverable: true, cause });
+  assert.strictEqual(judgeFailure(halt(sdkError(lost(), UNKNOWN))).never, true);
+  assert.strictEqual(isTransientHalt(halt(sdkError(lost(), UNKNOWN))), false);
+  assert.strictEqual(isTransientHalt(halt(sdkError(reset(), UNKNOWN))), true, 'not lost: a reset the client did not mark is run again, as before');
+  assert.strictEqual(isTransientHalt(halt(sdkError(lost()))), true, 'no typed outcome: as before');
+  assert.strictEqual(isTransientHalt(halt(sdkError(lost(), { ...UNKNOWN, retryable: true }))), true, 'an outcome the SDK calls retryable: as before');
+  assert.strictEqual(isTransientHalt(halt(sdkError(lost(), { ...UNKNOWN, outcome: 'not-applied' }))), true, 'a known outcome: as before');
+});
+
 // ── What a throttled failure asks of the next send ──────────────────────────────────────────────────────────────────────────────────────────────────
 // The page backend sends a throttled page write again up to six times; when that is not enough it raises an error that carries what the last answer asked (`retryAfterMs`) and the moment before which nothing may be sent
 // (`retryNotBefore`, on the clock the backend works to), so the layer that runs the build again waits for it instead of its own, shorter, backoff. This reads them along the chain, as the rest of the policy does.

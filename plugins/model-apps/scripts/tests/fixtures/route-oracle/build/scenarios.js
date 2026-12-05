@@ -206,7 +206,11 @@ const LOST_RULE_READ = /^GET \/duplicaterules\(7df914f5-cd0c-522a-b0de-52eb6ed27
 const odataError = (status, code, message) => ({ status, headers: { 'Content-Type': 'application/json; odata.metadata=minimal' }, body: JSON.stringify({ error: { code, message } }) });
 const RULE_NOT_FOUND = odataError(404, '0x80040217', 'duplicaterule With Id = 7df914f5-cd0c-522a-b0de-52eb6ed27b82 Does Not Exist');
 const RULE_READ_REFUSED = odataError(403, '0x80040220', 'Principal user is missing prvReadDuplicateRule privilege');
-
+// A table's create and its own narrow read, as the build sends them (the read's first call is the one before the create).
+const TABLE_CREATE = /^POST \/EntityDefinitions$/;
+const TABLE_READ = /^GET \/EntityDefinitions\(LogicalName='contoso_project'\)\?\$select=LogicalName,EntitySetName$/;
+const TABLE_NOT_FOUND = odataError(404, '0x80060888', 'Could not find an entity with name contoso_project');
+const TABLE_READ_REFUSED = odataError(403, '0x80040220', 'Principal user is missing prvReadEntity privilege');
 const PAGE_SOURCE = "import * as React from 'react';\nexport default function OverviewPage() { return <div>Overview</div>; }\n";
 const PAGE_FILES = { 'OverviewPage.tsx': PAGE_SOURCE };
 const PAGE_SOURCE_EDITED = "import * as React from 'react';\nexport default function OverviewPage() { return <div>Overview, edited</div>; }\n";
@@ -848,6 +852,49 @@ const scenarios = {
     setup: org.setupSpec(duplicateRuleSpec(), { prior: { argv: APPLY, cut: { op: /^POST \/duplicaterules$/, unapplied: true } }, envOptions: DUPLICATE_RULES }),
     answer: org.answerWith(DUPLICATE_RULES),
     facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/duplicaterules`, count: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/duplicateruleconditions`, count: 0 }],
+  },
+  // A table create whose answer was lost (the SDK calls its outcome unknown and not to be sent again): the table is read back by its own narrow
+  // read — the first after the create is that read's second call — and adopted when found; missing after three reads, or unreadable, the build stops
+  // and is not run again. A missing table is no proof the create did not run: a table just made can read as missing for a moment.
+  'table-create-lost': {
+    summary: 'a cold apply whose table create was carried out but its answer lost: the table is read back, found, and the build goes on without running again',
+    argv: APPLY,
+    cwd: '<run>/app',
+    setup: org.setupSpec(viewSpec()),
+    answer: org.answerWith({ inject: [{ op: TABLE_CREATE, answer: org.lost(true) }] }),
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/EntityDefinitions`, count: 1 }],
+  },
+  'table-create-lost-lagging': {
+    summary: 'a cold apply whose table create was carried out, its answer lost and the first read of it lagging: the second read finds it, and the create is not sent again',
+    argv: APPLY,
+    cwd: '<run>/app',
+    setup: org.setupSpec(viewSpec()),
+    answer: org.answerWith({ inject: [{ op: TABLE_CREATE, answer: org.lost(true) }, { op: TABLE_READ, call: 2, answer: TABLE_NOT_FOUND }] }),
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/EntityDefinitions`, count: 1 }],
+  },
+  'table-create-lost-unapplied': {
+    summary: 'a cold apply whose table create was never carried out and its answer lost: the table reads missing three times, and the build stops without sending the create again',
+    argv: APPLY,
+    cwd: '<run>/app',
+    setup: org.setupSpec(viewSpec()),
+    answer: org.answerWith({ inject: [{ op: TABLE_CREATE, answer: org.lost(false) }] }),
+    facts: [{ kind: 'end', status: 1 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/EntityDefinitions`, count: 1 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/savedqueries`, count: 0 }],
+  },
+  'table-create-lost-unreadable': {
+    summary: 'a cold apply whose table create was carried out, its answer lost and every read of it refused: nothing tells whether it landed, so the build stops',
+    argv: APPLY,
+    cwd: '<run>/app',
+    setup: org.setupSpec(viewSpec()),
+    answer: org.answerWith({ inject: [{ op: TABLE_CREATE, answer: org.lost(true) }, ...[2, 3, 4].map((call) => ({ op: TABLE_READ, call, answer: TABLE_READ_REFUSED }))] }),
+    facts: [{ kind: 'end', status: 1 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/EntityDefinitions`, count: 1 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/savedqueries`, count: 0 }],
+  },
+  'table-create-lost-rerun': {
+    summary: 'the apply run again, in a new process, over what an apply whose table create was never carried out and its answer lost left (it stopped): the table is created once and the build completes',
+    argv: RERUN,
+    cwd: '<run>/app',
+    setup: org.setupSpec(viewSpec(), { prior: { argv: APPLY, fails: true, cut: { op: TABLE_CREATE, unapplied: true } } }),
+    answer: org.answerWith({}),
+    facts: [{ kind: 'end', status: 0 }, { kind: 'sends', op: `POST ${org.ENVIRONMENT}/api/data/v9.0/EntityDefinitions`, count: 1 }],
   },
   'page-new': {
     summary: 'a cold apply (without --verify) of an app whose navigation is one generative page: the page is created before the app, and the mandatory page verify reads it back',
