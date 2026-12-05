@@ -13,6 +13,10 @@
     "scripts/lib/managed-checked-run.js": [
       "engine/managed/checked-run.js",
       "scripts/host/managed-checked-run.js"
+    ],
+    "scripts/lib/deferred-workflow-gate.js": [
+      "engine/gates/deferred-workflow-gate.js",
+      "scripts/host/deferred-workflow-gate.js"
     ]
   }
 }

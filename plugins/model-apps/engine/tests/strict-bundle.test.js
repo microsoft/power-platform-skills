@@ -128,6 +128,7 @@ const SHARED_CORE = [
   'transport/unanswered-create.js',
   // Folded from the last logic files of scripts/lib: the managed creates' checked-run registry (its one instance is the host's).
   'managed/checked-run.js',
+  'gates/deferred-workflow-gate.js',
 ];
 
 test('every shared-core engine module the operations run bundles alone, scans clean and loads in the strict realm', () => {

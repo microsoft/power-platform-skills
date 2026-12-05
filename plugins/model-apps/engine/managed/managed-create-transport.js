@@ -9,7 +9,7 @@
 //   right before the send (a throw leaves it unsent) and `answered(res)` gets { statusCode, headers, body } or { error }.
 // This module is that gate for the managed-binding row protocol (host/managed-bindings.js `rowProtocol`):
 //   - createDeferredManagedCreateGate() is made with the client, before the store is open, and bound ONCE to the
-//     invocation's store later (as lib/deferred-workflow-gate.js is for workflow effects);
+//     invocation's store later (as host/deferred-workflow-gate.js is for workflow effects);
 //   - withManagedCreateSetView(set, fn) runs `fn(view)` (the SDK operation) inside the scope of the attempts the set prepared
 //     and marked sending, every request sent through `view(...)` carrying it; only on such a request does the gate do anything.
 //     Outside one it is inert (null), so every build without a protected set sends exactly what it always sent.
