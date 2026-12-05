@@ -9,7 +9,7 @@
 // The flags, their precedence and the file checks are engine/contract/feature-flags.js; host/feature-flags.js is their Node binding (process.env,
 // read when a decision is made, and the plugin root's feature-flags.json) and holds the command line, which it runs when this file is the module
 // Node started with. The command line stays in the binding rather than here so that the binding — which the verify and teardown readers load —
-// never requires an entry script, its exports stay what its importers had, and the older path scripts/host/feature-flags.js answers the same when
-// it is run itself.
+// never requires an entry script, its exports stay what its importers had, and scripts/lib/feature-flags.js — the path released versions gave,
+// kept for the commands they wrote — answers the same through it.
 
 require('./host/feature-flags.js');

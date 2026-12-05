@@ -34,7 +34,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-// The committed flag file lives at the plugin root; from scripts/lib that's two up.
+// The committed flag file lives at the plugin root; from scripts/host that's two up.
 const FLAGS_PATH = path.resolve(__dirname, '..', '..', 'feature-flags.json');
 
 // The catalog, the precedence and the checks are engine/contract/feature-flags.js, which needs no
@@ -128,8 +128,10 @@ module.exports = {
   FLAGS_PATH,
 };
 
-// Run as a command: through scripts/feature-flags.js, the entry the skills run, which only requires this file, or by this older path itself — as a
-// session that read an older skill, or the README, may still call it — with the same output and exit code. require.main is the module Node
-// started with; both paths are compared as Node resolved them (real paths), so a plugin folder reached through a link still matches.
-const ENTRY_SCRIPT = path.join(__dirname, '..', 'feature-flags.js');
-if (require.main === module || (require.main && require.main.filename === ENTRY_SCRIPT)) main(process.argv.slice(2));
+// Run as a command through either entry, each of which only requires this file: scripts/feature-flags.js, the one the skills and the README now
+// give, and scripts/lib/feature-flags.js, the one released versions gave (their README, the genpage skill and its agents ran
+// `node scripts/lib/feature-flags.js <flag>`), which a session that read an older skill, or an automation written from the older README, still
+// calls. Both answer with the same output and exit code (and so does this file when Node starts it itself). require.main is the module Node
+// started with; the paths are compared as Node resolved them (real paths), so a plugin folder reached through a link still matches.
+const ENTRY_SCRIPTS = [path.join(__dirname, '..', 'feature-flags.js'), path.join(__dirname, '..', 'lib', 'feature-flags.js')];
+if (require.main === module || (require.main && ENTRY_SCRIPTS.includes(require.main.filename))) main(process.argv.slice(2));
