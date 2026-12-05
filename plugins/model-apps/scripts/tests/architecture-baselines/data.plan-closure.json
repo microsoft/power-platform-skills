@@ -6,9 +6,9 @@
     "scripts/host/app-source-path.js",
     "scripts/host/app-spec.js",
     "scripts/host/content-hash.js",
-    "scripts/lib/contract-host.js",
-    "scripts/lib/creates-passthrough.js",
-    "scripts/lib/publication-barrier.js"
+    "scripts/host/creates-passthrough.js",
+    "scripts/host/publication-barrier.js",
+    "scripts/lib/contract-host.js"
   ],
   "constants": []
 }

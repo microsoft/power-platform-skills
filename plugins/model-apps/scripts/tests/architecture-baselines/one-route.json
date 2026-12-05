@@ -13,13 +13,13 @@
       "scripts/host/engine-build-parts.js createMakerSdk": 1,
       "scripts/host/solution-settings-node.js createAzHttpClient": 2,
       "scripts/host/standalone-read.js createAzHttpClient": 1,
-      "scripts/lib/dashboard-recovery-workspace.js createMakerSdk": 1,
-      "scripts/lib/genpage-sdk.js createMakerSdk": 1,
+      "scripts/host/dashboard-recovery-workspace.js createMakerSdk": 1,
+      "scripts/host/genpage-sdk.js createMakerSdk": 1,
       "scripts/lib/ordinary-view-proof.js createMakerSdk": 1,
-      "scripts/lib/push-preview.js createMakerSdk": 1,
+      "scripts/host/push-preview.js createMakerSdk": 1,
       "scripts/host/sdk-first.js createMakerSdk": 1,
       "scripts/host/sdk-first.js createAzHttpClient": 1,
-      "scripts/lib/throwaway-sdk.js createMakerSdk": 1,
+      "scripts/host/throwaway-sdk.js createMakerSdk": 1,
       "scripts/host/workspace-binding.js createMakerSdk": 2,
       "scripts/list-command-states.js createAzHttpClient": 1,
       "scripts/plan-app-promotion.js createAzHttpClient": 2,
@@ -36,7 +36,7 @@
       "engine/operations/app-build.js buildModelApp(": 1,
       "scripts/build-model-app.js runSdkBuild": 3,
       "scripts/build-model-app.js buildModelApp(": 1,
-      "scripts/lib/changed-only-flow.js buildModelApp(": 3
+      "scripts/host/changed-only-flow.js buildModelApp(": 3
     },
     "hostImporters": {
       "scripts/host/engine-build-host.js <- scripts/build-model-app.js": 1,
