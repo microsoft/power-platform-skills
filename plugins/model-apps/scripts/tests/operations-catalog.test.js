@@ -10,7 +10,7 @@ const { makeTempDir } = require('./helpers/temp-dirs.js');
 const catalog = require('./helpers/operations-catalog.js');
 const fold = require('./helpers/fold-switch.js');
 const { OPERATIONS } = require('../../engine/operations/registry.js');
-const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, OPERATION_VARIANTS } = require('../../engine/contract/request-policy.js');
+const { REQUEST_OPERATIONS, POLICY_ONLY_OPERATIONS, POLICY_ONLY_IN_PROFILE, OPERATION_VARIANTS } = require('../../engine/contract/request-policy.js');
 
 test('the generated operation files are what the catalogue gives', { skip: fold.driftSkip() }, () => {
   assert.deepEqual(catalog.stale(), [], 'run `node scripts/tests/helpers/operations-catalog.js --write` from plugins/model-apps');
@@ -21,7 +21,13 @@ test('the generated operation files are what the catalogue gives', { skip: fold.
 test('the catalogue is the registry, the policy lists and the variants the engine loads', { skip: fold.driftSkip() }, () => {
   const entries = catalog.readCatalog();
   assert.deepEqual(entries.map((e) => e.id), [...REQUEST_OPERATIONS]);
-  assert.deepEqual(entries.filter((e) => e.policyOnly).map((e) => e.id), [...POLICY_ONLY_OPERATIONS]);
+  // `policyOnly` is `true` (no module: policy only under every profile) or a list of profiles (registered, but still policy only
+  // under those): the generator writes the first kind to POLICY_ONLY_OPERATIONS and the second to POLICY_ONLY_IN_PROFILE.
+  assert.deepEqual(entries.filter((e) => e.policyOnly === true).map((e) => e.id), [...POLICY_ONLY_OPERATIONS]);
+  for (const [profile, ids] of Object.entries(POLICY_ONLY_IN_PROFILE)) {
+    assert.deepEqual(entries.filter((e) => Array.isArray(e.policyOnly) && e.policyOnly.includes(profile)).map((e) => e.id), [...ids], profile);
+  }
+  assert.deepEqual(entries.flatMap((e) => (Array.isArray(e.policyOnly) ? e.policyOnly : [])).filter((p) => !Object.hasOwn(POLICY_ONLY_IN_PROFILE, p)), []);
   assert.deepEqual(entries.filter((e) => e.module).map((e) => e.id), OPERATIONS.map((op) => op.id));
   assert.deepEqual(entries.flatMap((e) => e.variants).sort(), [...OPERATION_VARIANTS].sort());
 });
