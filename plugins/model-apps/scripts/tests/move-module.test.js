@@ -248,6 +248,20 @@ test('re-keying refuses a moved key whose new key is already there with a differ
   assert.equal(read(loose.root, `${BASE}loose.json`), '{"scripts/lib/a.js":1}\n');
 });
 
+test('re-keying sends a binding left by a split, then moved by a later unit, to that unit\'s place when the split\'s product is measured apart', () => {
+  // U02 moves the binding; U03 is the split recorded as a move. Read in file-name order, U03 wins, so the old key would land on
+  // the split's product, which the baseline measures with another value: the binding's key goes to U02's place instead.
+  const records = {
+    'plugins/model-apps/scripts/tests/fold-moves/U02.json': JSON.stringify({ moves: [['scripts/lib/k.js', 'scripts/host/k.js']] }),
+    'plugins/model-apps/scripts/tests/fold-moves/U03.json': JSON.stringify({ moves: [['scripts/lib/k.js', 'engine/x/k.js']] }),
+  };
+  const graph = json(['{', '  "engine/x/k.js": 0,', '  "scripts/lib/k.js": 5', '}']);
+  const { root, L } = tree({ ...records, [`${BASE}graph.json`]: graph, 'plugins/model-apps/scripts/host/k.js': 'module.exports = {};\n' });
+  mover.rekeyBaselines(L);
+  assert.equal(read(root, `${BASE}graph.json`), json(['{', '  "engine/x/k.js": 0,', '  "scripts/host/k.js": 5', '}']));
+  assert.deepEqual(mover.rekeyBaselines(L), [], 'a second run renames nothing');
+});
+
 test('the history records of old commits are never rewritten by a move (--repoint reads the same list); another fixture is', () => {
   const records = {
     'plugins/model-apps/scripts/tests/fixtures/verify-entry-captures.json': '{ "s": ["read scripts/lib/a.js#a load"] }\n',

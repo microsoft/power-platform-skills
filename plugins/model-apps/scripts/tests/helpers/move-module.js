@@ -1026,6 +1026,12 @@ function renameRecordings(L) {
 //   - an entry whose new key already exists with a DIFFERENT value refuses the whole step (nothing written): merging the two
 //     would either drop a measure or grant one, and that is a person's decision. Equal values collapse into one, which only ever
 //     removes an allowance;
+//   - one exception to that refusal: an old path recorded by two units, the first a split recorded as a move that left a
+//     binding at the old path (scripts/lib/build-writer/run.js -> engine/build/writer/run.js), the second a move of that
+//     binding (-> scripts/host/build-writer/run.js). The records are read in file-name order, not in the order the units ran,
+//     so the old key may resolve to the split's product, which the baseline already measures under its own key with another
+//     value: two files measured at once, so the old one is not that one. Its key then goes to the old path's other recorded
+//     destination, when exactly one is free;
 //   - an object or list whose keys / items were in code-unit order (the order every --lower writes) is re-sorted after the
 //     rename; any other keeps its order, the renamed entry in its own place;
 //   - a file is rewritten only when something in it was renamed, with its own line endings, and only when it reads as its writer
@@ -1035,7 +1041,7 @@ const BASELINES_REL = 'scripts/tests/architecture-baselines';
 const inOrder = (list) => list.every((x, i) => i === 0 || list[i - 1] <= x);
 const codeUnitSort = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
-function rekeyValue(value, moves, where, renamed) {
+function rekeyValue(value, moves, where, renamed, alternatives = new Map()) {
   if (Array.isArray(value)) {
     const strings = value.every((v) => typeof v === 'string');
     const out = [];
@@ -1044,7 +1050,7 @@ function rekeyValue(value, moves, where, renamed) {
     const kept = new Set(value.filter((v) => typeof v === 'string' && fold.renameString(v, moves) === v));
     const added = new Set();
     for (const item of value) {
-      if (typeof item !== 'string') { out.push(rekeyValue(item, moves, `${where}[]`, renamed)); continue; }
+      if (typeof item !== 'string') { out.push(rekeyValue(item, moves, `${where}[]`, renamed, alternatives)); continue; }
       const next = fold.renameString(item, moves);
       if (next === item) { out.push(item); continue; }
       renamed.push(`${where}: ${item} -> ${next}`);
@@ -1056,10 +1062,21 @@ function rekeyValue(value, moves, where, renamed) {
   }
   if (!value || typeof value !== 'object') return value;
   const keys = Object.keys(value);
+  const targetOf = new Map(keys.map((k) => [k, fold.renameString(k, moves)]));
+  for (const key of keys) {
+    const next = targetOf.get(key);
+    const others = alternatives.get(key) || [];
+    if (next === key || !others.length) continue;
+    const clash = keys.some((k) => k !== key && targetOf.get(k) === next && !util.isDeepStrictEqual(value[k], value[key]));
+    if (!clash) continue;
+    const taken = new Set(targetOf.values());
+    const free = others.filter((o) => !taken.has(o));
+    if (free.length === 1) targetOf.set(key, free[0]);
+  }
   const out = new Map();
   for (const key of keys) {
-    const next = fold.renameString(key, moves);
-    const inner = rekeyValue(value[key], moves, `${where} › ${next}`, renamed);
+    const next = targetOf.get(key);
+    const inner = rekeyValue(value[key], moves, `${where} › ${next}`, renamed, alternatives);
     if (next !== key) renamed.push(`${where} › ${key} -> ${next}`);
     if (out.has(next)) {
       if (!util.isDeepStrictEqual(out.get(next), inner)) {
@@ -1075,6 +1092,25 @@ function rekeyValue(value, moves, where, renamed) {
   return result;
 }
 
+// Old path (gone) -> every OTHER place a unit's record sends it, each followed through the moves to where it is now: the
+// candidates rekeyValue may use when the resolved place is already measured under another value. Raw records, as
+// fold-switch.js resolveMoves reads them (`{ "moves": [[from, to], …] }` in fold-moves/<unit>.json).
+function otherDestinations(dir, recorded, moves) {
+  const out = new Map();
+  if (!fs.existsSync(dir)) return out;
+  for (const name of fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
+    for (const [from, to] of JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')).moves || []) {
+      if (!moves.has(from)) continue;
+      const place = recorded.get(to) || to;
+      if (place === from || place === moves.get(from)) continue;
+      const list = out.get(from) || [];
+      if (!list.includes(place)) list.push(place);
+      out.set(from, list);
+    }
+  }
+  return out;
+}
+
 function rekeyBaselines(L, recorded = fold.readMoves(L.movesDir)) {
   const dir = path.join(L.pluginRoot, ...BASELINES_REL.split('/'));
   // Only a move whose old path is GONE renames anything. A split's product that moved on may leave a binding at its old path
@@ -1082,6 +1118,7 @@ function rekeyBaselines(L, recorded = fold.readMoves(L.movesDir)) {
   // its own key, so an entry for the old path describes a file that is still there and is not this module's at a new place.
   const moves = new Map([...recorded].filter(([from]) => !fs.existsSync(absOf(L, from))));
   if (!moves.size || !fs.existsSync(dir)) return [];
+  const alternatives = otherDestinations(L.movesDir, recorded, moves);
   const writes = [];
   const report = [];
   for (const name of fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
@@ -1090,7 +1127,7 @@ function rekeyBaselines(L, recorded = fold.readMoves(L.movesDir)) {
     const eol = text.includes('\r\n') ? '\r\n' : '\n';
     const value = JSON.parse(text);
     const renamed = [];
-    const next = rekeyValue(value, moves, name, renamed);
+    const next = rekeyValue(value, moves, name, renamed, alternatives);
     if (!renamed.length) continue;
     const written = (v) => `${JSON.stringify(v, null, 2)}\n`.replace(/\n/g, eol);
     if (written(value) !== text) throw new Error(`re-keying ${BASELINES_REL}/${name} refused: the file is not written as its --lower writes it, so a rewrite would change more than the renamed entries`);
