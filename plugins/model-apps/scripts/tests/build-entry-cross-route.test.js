@@ -145,6 +145,23 @@ test('a plain build journal left open on one route is closed on the other, the r
 
 const referenceCreates = (wire) => wire.filter((w) => w.method === 'POST' && /\/connectionreferences$/.test(w.url)).length;
 const openUnits = (folder) => createState.readConfigurationCreateState(folder.workspaceDir, { kindTable: createPlan.CONFIGURATION_CREATE_RECEIPT_KIND_TABLE }).units;
+// The reference's create reaches the organisation and its answer is lost, as Node reports a reset connection on either route; the build's
+// read of the reference at its own id, which would find it landed and adopt it, is refused (403), so nothing tells whether it landed
+// and the run stops with the item's receipt owed.
+function referenceCreateLost(orgOf, platform) {
+  let cut = false;
+  return async (req, text, route) => {
+    if (!cut && req.method === 'POST' && /\/connectionreferences$/.test(req.url)) {
+      cut = true;
+      await orgOf.request({ url: req.url, method: req.method, headers: req.headers, body: text });
+      return route === 'engine' ? { reset: true } : { error: 'socket hang up', code: 'ECONNRESET' };
+    }
+    if (cut && req.method === 'GET' && /\/connectionreferences\([0-9a-f-]{36}\)/i.test(req.url)) {
+      return { statusCode: 403, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ error: { code: '0x80040220', message: 'Principal user is missing prvReadConnectionReference privilege' } }) };
+    }
+    return platform(req, text, route);
+  };
+}
 // configuration-recovery.js, as a maker runs it between the two builds: inspect, prepare the acceptance of what the organisation holds,
 // resolve with the approval it hands back. It reads the organisation only.
 async function acceptCurrent(folder, orgOf, settings) {
@@ -167,15 +184,7 @@ test('a configuration item whose receipt is owed on one route is settled on the 
     fs.writeFileSync(settings, JSON.stringify({ EnvironmentVariables: [], ConnectionReferences: [{ LogicalName: reference.logicalName, ConnectionId: CONNECTION, ConnectorId: SHAREPOINT }] }));
     const orgOf = org.makeOrg({ org: { configuration: true } });
     const platform = platformOn([connectionRow({ id: CONNECTION, apiId: SHAREPOINT, displayName: 'SharePoint' })]);
-    let cut = false;
-    const loseReferenceCreate = async (req, text, route) => {
-      if (!cut && req.method === 'POST' && /\/connectionreferences$/.test(req.url)) {
-        cut = true;
-        await orgOf.request({ url: req.url, method: req.method, headers: req.headers, body: text });
-        return route === 'engine' ? { reset: true } : { error: 'socket hang up', code: 'ECONNRESET' };
-      }
-      return platform(req, text, route);
-    };
+    const loseReferenceCreate = referenceCreateLost(orgOf, platform);
     const argv = [...RESUME_ARGV, '--deployment-settings', settings];
     const started = processesStarted(t);
     const left = await ROUTES[first](t, app, { folder, orgOf, argv, answer: loseReferenceCreate, inventory: true });
@@ -221,15 +230,7 @@ test('a configuration item whose receipt is owed and not settled stops the next 
     fs.writeFileSync(settings, JSON.stringify({ EnvironmentVariables: [], ConnectionReferences: [{ LogicalName: reference.logicalName, ConnectionId: CONNECTION, ConnectorId: SHAREPOINT }] }));
     const orgOf = org.makeOrg({ org: { configuration: true } });
     const platform = platformOn([connectionRow({ id: CONNECTION, apiId: SHAREPOINT, displayName: 'SharePoint' })]);
-    let cut = false;
-    const loseReferenceCreate = async (req, text, route) => {
-      if (!cut && req.method === 'POST' && /\/connectionreferences$/.test(req.url)) {
-        cut = true;
-        await orgOf.request({ url: req.url, method: req.method, headers: req.headers, body: text });
-        return route === 'engine' ? { reset: true } : { error: 'socket hang up', code: 'ECONNRESET' };
-      }
-      return platform(req, text, route);
-    };
+    const loseReferenceCreate = referenceCreateLost(orgOf, platform);
     const argv = [...RESUME_ARGV, '--deployment-settings', settings];
     const left = await ROUTES[first](t, app, { folder, orgOf, argv, answer: loseReferenceCreate, inventory: true });
     assert.match(left.stderr, /configuration-create-pending/, `${first}: the run stops with the item's receipt owed`);
