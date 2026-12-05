@@ -1,5 +1,5 @@
 'use strict';
-// Where `build.js --v2 --out <dir>` may put what it built. The build itself always runs in a private scratch folder (build.js): a
+// Where `build.js --out <dir>` may put what it built. The build itself always runs in a private scratch folder (build.js): a
 // check compares that scratch folder with the committed files, and only afterwards are the results copied to --out. This module
 // is the guard on that copy, so no build — check or not — writes into a place that holds the committed references:
 //   - an --out folder that IS one of the reference folders, under any spelling or link, is refused (folders are compared by device

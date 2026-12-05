@@ -70,7 +70,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
     - `scripts/tests/vendor-build-check.test.js`
     - `scripts/tests/vendor-build-sdk-names.test.js`
     - `scripts/tests/vendor-dts-hygiene.test.js`
-    - `scripts/tests/vendor-sdk-v2-split.test.js`
+    - `scripts/tests/vendor-sdk-split.test.js`
 - entry
   - guard
     - `scripts/tests/architecture-one-route.test.js`
@@ -674,7 +674,7 @@ while you work; never the merge gate, which is the whole suite: `node scripts/ru
   - guard
     - `scripts/tests/host-exports-read.test.js`
     - `scripts/tests/host-node-records-harness.test.js`
-    - `scripts/tests/sdk-v1-not-loaded.test.js`
+    - `scripts/tests/sdk-retired-bundle-not-loaded.test.js`
   - pin
     - `engine/tests/run-transport.test.js`
     - `scripts/tests/auth-token-characterization.test.js`
@@ -888,7 +888,7 @@ test seam is ported; a behaviour they still hold moves into a root or unit test 
   - `scripts/tests/transport-wire-parity.test.js`
 - recorded
   - `scripts/tests/run-transport-node-parity.test.js`
-  - `scripts/tests/sdk-v1-over-v2-slice.test.js`
+  - `scripts/tests/sdk-facade-slice.test.js`
 
 ### support
 

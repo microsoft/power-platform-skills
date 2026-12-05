@@ -29,11 +29,11 @@
       "sha256": "ffb551beb36d153c137d141fad90e2043f1f220c961adedd3a54c9f9f941e413",
       "bytes": 1524795
     },
-    "cds-maker-sdk.v2.node.cjs": {
+    "cds-maker-sdk.node.cjs": {
       "sha256": "77b953eb3f5f2f87cebcc827db6bc63fcdbbe813535cbc4b6fea5922adc08bf0",
       "bytes": 6459
     },
-    "cds-maker-sdk.v2.d.ts": {
+    "cds-maker-sdk.d.ts": {
       "sha256": "09c5a03abe9e729f010624f07c4fe54804cd57b18488da27346f10d5db740a8b",
       "bytes": 121159
     }

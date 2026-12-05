@@ -139,7 +139,7 @@ const DESCRIPTORS = freezeDeep({
     // What an applied theme result may say. The ids the SDK's result carries (the app's, the web resource's) are NOT projected:
     // an applied setting is not a creation receipt and grants no deletion authority.
     resultFields: ['outcome', 'published', 'resolved', 'rowState', 'pendingPublish', 'pendingReasons', 'superseded', 'solutionComponentsAdded', 'warnings'],
-    // What the SDK's SetAppThemeResult.outcome may be (declared in scripts/vendor/cds-maker-sdk.v2.d.ts): exactly these say what
+    // What the SDK's SetAppThemeResult.outcome may be (declared in scripts/vendor/cds-maker-sdk.d.ts): exactly these say what
     // happened to the setting row; any other answer does not, and is an unknown outcome.
     outcomes: ['created', 'updated', 'removed', 'unchanged'],
     residual: 'An unknown setter outcome stops (create-outcome-unknown) and is never sent again automatically.',

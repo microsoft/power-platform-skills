@@ -1,7 +1,7 @@
 'use strict'; // @test area=architecture layer=root kind=guard
 // THE VENDOR BUILD'S CHECK MODES (scripts/_vendor-build): rebuilding a given SDK commit and comparing it with what is committed.
 //
-// `build.js --v2 --from-src --commit <sha> --check` and `sdk-codes.js --check --commit <sha>` must answer "do the committed files
+// `build.js --from-src --commit <sha> --check` and `sdk-codes.js --check --commit <sha>` must answer "do the committed files
 // come from this commit?" without a second installed checkout and without touching the checkout they read: the commit's own files
 // are taken out of git (sdk-at-commit.js) into a scratch folder, and the comparison names every file, the commit and every code
 // that differs. These cases hold the parts that run without esbuild: the materialisation, the comparison and the refusals.
@@ -15,7 +15,7 @@ const { makeTempDir } = require('./helpers/temp-dirs');
 
 const BUILD_DIR = path.join(__dirname, '..', '_vendor-build');
 const { resolveCommit, materialise, materialiseSdk } = require('../_vendor-build/sdk-at-commit.js');
-const { checkDifferences, bodyRecord } = require('../_vendor-build/build-v2.js');
+const { checkDifferences, bodyRecord } = require('../_vendor-build/build-sdk.js');
 const { codeTableDifferences } = require('../_vendor-build/sdk-codes.js');
 const { readSdkTsconfig } = require('../_vendor-build/build-dts.js');
 
@@ -152,8 +152,8 @@ test('checkDifferences names the commit, every differing file — saying whether
   // is a difference even when the rebuild matches the record.
   const edited = { ...JSON.parse(JSON.stringify(recorded)), onDisk: { 'core.cjs': rec('1', 10), 'node.cjs': rec('7', 20) } };
   assert.deepEqual(checkDifferences(edited, same), [
-    'node.cjs: the committed file is 7 (20 bytes), PROVENANCE.v2.json records 2 (20 bytes)',
-    'x.d.ts: the committed file is nothing, PROVENANCE.v2.json records 3 (30 bytes)',
+    'node.cjs: the committed file is 7 (20 bytes), cds-maker-sdk.provenance.json records 2 (20 bytes)',
+    'x.d.ts: the committed file is nothing, cds-maker-sdk.provenance.json records 3 (30 bytes)',
   ]);
 });
 
@@ -188,31 +188,35 @@ test('sdk-codes --check rebuilds the code table at the commit and exits 1 naming
   assert.equal(git(root, 'status', '--porcelain'), status, 'the checkout is unchanged');
 });
 
-test('build.js refuses the retired v1 build with the arguments — before the checkout, a dependency or any provenance is read — and a commit without --from-src, and a code-table path outside the checkout', () => {
+// `--v2` once chose the split build over a single-file bundle that is no longer vendored, and was then required. It is still accepted
+// (the committed adapters' banner names it) and changes nothing: every answer is the same with it and without it.
+test('build.js answers the same with and without the old --v2 flag, refuses a commit without --from-src, and a code-table path outside the checkout', () => {
   const sdk = makeTempDir('vendor-check-flags-');
   const run = (...args) => node([path.join(BUILD_DIR, 'build.js'), '--sdk', sdk, ...args]);
-  // `sdk` is an empty folder, so any read of it would answer "SDK entry not found" instead: the refusal is the first answer.
-  const v1 = /^REFUSING: the v1 SDK bundle is no longer vendored; build the v2 files with --v2 \(see build-v2\.js\)\.\r?\n$/;
+  // `sdk` is an empty folder, so the build goes no further than looking for the SDK's entry (or refusing the arguments first).
+  const noEntry = /^SDK entry not found: .*index\.js\r?\n$/;
   for (const [args, message] of [
-    [[], v1],
-    [['--check'], v1],
-    [['--out', sdk], v1],
-    [['--from-src', '--commit', 'HEAD', '--deps', sdk], v1],
-    [['--v2', '--commit', 'HEAD'], /--commit builds from the commit's sources/],
+    [[], noEntry],
+    [['--check'], noEntry],
+    [['--out', sdk], noEntry],
+    [['--from-src', '--commit', 'HEAD', '--deps', sdk], /^REFUSING: not a commit of /],
+    [['--commit', 'HEAD'], /--commit builds from the commit's sources/],
   ]) {
     const r = run(...args);
     assert.equal(r.status, 2, `${args.join(' ')}: ${r.stderr}`);
     assert.match(r.stderr, message);
     assert.equal(r.stdout, '', args.join(' '));
+    const alias = run('--v2', ...args);
+    assert.deepEqual([alias.status, alias.stdout, alias.stderr], [r.status, r.stdout, r.stderr], `--v2 ${args.join(' ')}`);
   }
   assert.deepEqual(fs.readdirSync(sdk), [], 'nothing is written');
   // With --commit the code-table paths are paths in the checkout, read from the commit: one outside it is refused.
   const { root, first } = monorepo();
-  const outside = node([path.join(BUILD_DIR, 'build.js'), '--sdk', root, '--v2', '--from-src', '--commit', first, '--codes-table', path.join(sdk, 'table.ts')]);
+  const outside = node([path.join(BUILD_DIR, 'build.js'), '--sdk', root, '--from-src', '--commit', first, '--codes-table', path.join(sdk, 'table.ts')]);
   assert.equal(outside.status, 2, outside.stderr);
   assert.match(outside.stderr, /with --commit, .*table\.ts must be a path in the checkout/);
   // A relative path that climbs out through `..` is outside too, however it starts.
-  const climbs = node([path.join(BUILD_DIR, 'build.js'), '--sdk', root, '--v2', '--from-src', '--commit', first, '--codes-table', 'packages/../../outside.ts']);
+  const climbs = node([path.join(BUILD_DIR, 'build.js'), '--sdk', root, '--from-src', '--commit', first, '--codes-table', 'packages/../../outside.ts']);
   assert.equal(climbs.status, 2, climbs.stderr);
   assert.match(climbs.stderr, /with --commit, packages\/\.\.\/\.\.\/outside\.ts must be a path in the checkout/);
 });
@@ -223,14 +227,14 @@ test('build.js refuses the retired v1 build with the arguments — before the ch
 test('build.js --check refuses an --out folder that is the committed vendor folder or the code table\'s, under any alias', (t) => {
   const sdk = makeTempDir('vendor-check-out-');
   const vendor = path.join(__dirname, '..', 'vendor');
-  const codes = path.dirname(require('../_vendor-build/build-v2.js').CODES_TABLE);
+  const codes = path.dirname(require('../_vendor-build/build-sdk.js').CODES_TABLE);
   const link = path.join(sdk, 'alias');
   fs.symlinkSync(vendor, link, 'junction');
   // Remove the link itself before the scratch folder goes, so no cleanup can ever reach through it into the committed folder.
   t.after(() => fs.unlinkSync(link));
   const before = fs.readdirSync(vendor).map((n) => [n, fs.statSync(path.join(vendor, n)).mtimeMs]);
   for (const out of [vendor, path.join(vendor, '..', 'vendor'), link, codes]) {
-    const r = node([path.join(BUILD_DIR, 'build.js'), '--sdk', sdk, '--v2', '--check', '--out', out]);
+    const r = node([path.join(BUILD_DIR, 'build.js'), '--sdk', sdk, '--check', '--out', out]);
     assert.equal(r.status, 2, `${out}: ${r.stderr}`);
     assert.match(r.stderr, /REFUSING: --out .* holds the committed files of .*; name a folder of its own/, out);
   }
@@ -244,7 +248,7 @@ test('build.js refuses an --out folder that holds the PCF vendor copies, with or
   const pcfVendor = path.join(__dirname, '..', '..', '..', 'pcf', 'scripts', 'vendor');
   const before = fs.readdirSync(pcfVendor).map((n) => [n, fs.statSync(path.join(pcfVendor, n)).mtimeMs]);
   for (const extra of [['--check'], []]) {
-    const r = node([path.join(BUILD_DIR, 'build.js'), '--sdk', sdk, '--v2', ...extra, '--out', pcfVendor]);
+    const r = node([path.join(BUILD_DIR, 'build.js'), '--sdk', sdk, ...extra, '--out', pcfVendor]);
     assert.equal(r.status, 2, `${extra.join(' ')}: ${r.stderr}`);
     assert.match(r.stderr, /REFUSING: --out .* holds the committed files of .*pcf.*; name a folder of its own/);
     assert.doesNotMatch(r.stderr, /SDK entry not found/);
@@ -262,11 +266,11 @@ test('the --out guard refuses a destination that is, or links to, a reference fi
   const other = path.join(root, 'other');
   const built = path.join(root, 'built');
   for (const dir of [ref, other, built]) fs.mkdirSync(dir);
-  fs.writeFileSync(path.join(ref, 'PROVENANCE.v2.json'), 'committed\n');
-  fs.writeFileSync(path.join(built, 'PROVENANCE.v2.json'), 'rebuilt\n');
+  fs.writeFileSync(path.join(ref, 'cds-maker-sdk.provenance.json'), 'committed\n');
+  fs.writeFileSync(path.join(built, 'cds-maker-sdk.provenance.json'), 'rebuilt\n');
   fs.writeFileSync(path.join(built, 'core.cjs'), 'core\n');
   const refs = [ref];
-  const committed = () => fs.readFileSync(path.join(ref, 'PROVENANCE.v2.json'), 'utf8');
+  const committed = () => fs.readFileSync(path.join(ref, 'cds-maker-sdk.provenance.json'), 'utf8');
 
   // The reference folder itself, and the same folder through a junction (no privilege needed on Windows).
   assert.match(outRefusal(ref, refs), /holds the committed files of/);
@@ -279,8 +283,8 @@ test('the --out guard refuses a destination that is, or links to, a reference fi
   // A hard link to the reference file, in an otherwise ordinary folder.
   const hard = path.join(root, 'hard');
   fs.mkdirSync(hard);
-  fs.linkSync(path.join(ref, 'PROVENANCE.v2.json'), path.join(hard, 'PROVENANCE.v2.json'));
-  assert.match(outRefusal(hard, refs), /PROVENANCE\.v2\.json .* is the committed file/);
+  fs.linkSync(path.join(ref, 'cds-maker-sdk.provenance.json'), path.join(hard, 'cds-maker-sdk.provenance.json'));
+  assert.match(outRefusal(hard, refs), /cds-maker-sdk\.provenance\.json .* is the committed file/);
   assert.throws(() => publishOut(built, hard, refs), /is the committed file/);
   assert.equal(committed(), 'committed\n');
 
@@ -288,9 +292,9 @@ test('the --out guard refuses a destination that is, or links to, a reference fi
   const soft = path.join(root, 'soft');
   fs.mkdirSync(soft);
   let linked = true;
-  try { fs.symlinkSync(path.join(ref, 'PROVENANCE.v2.json'), path.join(soft, 'PROVENANCE.v2.json'), 'file'); } catch { linked = false; }
+  try { fs.symlinkSync(path.join(ref, 'cds-maker-sdk.provenance.json'), path.join(soft, 'cds-maker-sdk.provenance.json'), 'file'); } catch { linked = false; }
   if (linked) {
-    assert.match(outRefusal(soft, refs), /PROVENANCE\.v2\.json .* is the committed file/);
+    assert.match(outRefusal(soft, refs), /cds-maker-sdk\.provenance\.json .* is the committed file/);
     assert.throws(() => publishOut(built, soft, refs), /is the committed file/);
     assert.equal(committed(), 'committed\n');
   }
@@ -300,7 +304,7 @@ test('the --out guard refuses a destination that is, or links to, a reference fi
   fs.writeFileSync(path.join(other, 'core.cjs'), 'stale\n');
   publishOut(built, other, refs);
   assert.equal(fs.readFileSync(path.join(other, 'core.cjs'), 'utf8'), 'core\n');
-  assert.equal(fs.readFileSync(path.join(other, 'PROVENANCE.v2.json'), 'utf8'), 'rebuilt\n');
+  assert.equal(fs.readFileSync(path.join(other, 'cds-maker-sdk.provenance.json'), 'utf8'), 'rebuilt\n');
   publishOut(built, path.join(root, 'new'), refs);
   assert.equal(fs.readFileSync(path.join(root, 'new', 'core.cjs'), 'utf8'), 'core\n');
   assert.equal(committed(), 'committed\n');
@@ -312,7 +316,7 @@ test('the --out guard names the three folders that hold committed SDK artifacts'
   const plugins = path.join(__dirname, '..', '..', '..');
   const expected = [
     path.join(plugins, 'model-apps', 'scripts', 'vendor'),
-    path.dirname(require('../_vendor-build/build-v2.js').CODES_TABLE),
+    path.dirname(require('../_vendor-build/build-sdk.js').CODES_TABLE),
     path.join(plugins, 'pcf', 'scripts', 'vendor'),
   ].map((d) => fs.realpathSync(d));
   assert.deepEqual(REFERENCE_DIRS.map((d) => fs.realpathSync(d)).sort(), expected.sort());

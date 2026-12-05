@@ -1,5 +1,5 @@
 'use strict';
-// The `promotionCodec` port: the host codec the maker SDK asks for when it plans a promotion (PromotionCodec in scripts/vendor/cds-maker-sdk.v2.d.ts),
+// The `promotionCodec` port: the host codec the maker SDK asks for when it plans a promotion (PromotionCodec in scripts/vendor/cds-maker-sdk.d.ts),
 // handed in with the planning input (engine/read/promotion-plan.js promotionInputOf) and passed to the SDK as it is.
 //   inflateRaw(input, maxOutputBytes) → the raw DEFLATE stream `input` (RFC 1951, no zlib or gzip header) inflated, as a Uint8Array.
 //     SYNCHRONOUS. It refuses (throws) a stream that inflates past `maxOutputBytes` rather than building the output, and a stream

@@ -1,8 +1,8 @@
 /* Dev-only bundler: the Maker SDK (the package an SDK checkout holds) -> self-contained CJS the plugin vendors.
- * Run: node plugins/model-apps/scripts/_vendor-build/build.js --sdk <path-to-sdk-repo> --v2 --codes-table <file> --codes-catalog <dir>
- *      (or set MAKER_SDK_ROOT=<path-to-sdk-repo> instead of --sdk; from source, add --from-src --deps <dir>); see build-v2.js.
- *      --v2 is required: the single-file v1 bundle this tool once built without it is no longer vendored.
- *      For a given commit, or a check that the committed v2 files come from one: add --commit <sha>, --out <dir>, --check (below)
+ * Run: node plugins/model-apps/scripts/_vendor-build/build.js --sdk <path-to-sdk-repo> --codes-table <file> --codes-catalog <dir>
+ *      (or set MAKER_SDK_ROOT=<path-to-sdk-repo> instead of --sdk; from source, add --from-src --deps <dir>); see build-sdk.js.
+ *      --v2 is still accepted and changes nothing (the committed adapters' banner names it; see below).
+ *      For a given commit, or a check that the committed files come from one: add --commit <sha>, --out <dir>, --check (below)
  * Not shipped. Re-run only when the SDK source changes.
  *
  * After rebuilding, run the vendored-SDK contract tests against the new bundle:
@@ -14,7 +14,7 @@
  * depends on esbuild's *internal* import-interop codegen (`__toESM` / `__copyProps`) — an
  * implementation detail with no compatibility guarantee, not a public API. That codegen does change
  * across releases: 0.24.2 -> 0.28.1 rewrote the CJS module wrapper to re-throw init errors on every
- * require. Because this build's output is a COMMITTED artifact (the v2 files under ../vendor), a
+ * require. Because this build's output is a COMMITTED artifact (the SDK files under ../vendor), a
  * caret range would let the same SDK source produce a different bundle on someone else's machine —
  * and caret drift is not hypothetical here: the previous `^0.24.0` was already resolving to 0.24.2.
  * Bump deliberately, then re-run the vendored-SDK contract tests (scripts/tests/
@@ -30,19 +30,13 @@ const argSdk = (() => {
   return process.env.MAKER_SDK_ROOT;
 })();
 if (!argSdk) {
-  console.error('Usage: node plugins/model-apps/scripts/_vendor-build/build.js --sdk <path-to-sdk-repo> --v2 --codes-table <file> --codes-catalog <dir>');
-  console.error('   or: set MAKER_SDK_ROOT=<path-to-sdk-repo> instead of --sdk (see build-v2.js for the other flags)');
+  console.error('Usage: node plugins/model-apps/scripts/_vendor-build/build.js --sdk <path-to-sdk-repo> --codes-table <file> --codes-catalog <dir>');
+  console.error('   or: set MAKER_SDK_ROOT=<path-to-sdk-repo> instead of --sdk (see build-sdk.js for the other flags)');
   process.exit(2);
 }
-// `--v2` builds the SDK's v2 entries (a hosted core, Node adapters and one declaration file: build-v2.js). The single-file v1
-// bundle this script built without the flag is no longer vendored, so without it the build refuses here, with the arguments: before
-// any dependency is loaded or any provenance is read, so the answer does not depend on how far a checkout would get.
-const V2 = process.argv.includes('--v2');
-if (!V2) {
-  makeWritesBlocking(process.stdout, process.stderr);
-  console.error('REFUSING: the v1 SDK bundle is no longer vendored; build the v2 files with --v2 (see build-v2.js).');
-  process.exit(2);
-}
+// The build writes the SDK's hosted core, its Node adapters and one declaration file (build-sdk.js). `--v2` once chose those over
+// a single-file bundle that is no longer vendored, and was then required; it is still accepted, and ignored, because the committed
+// adapters' banner (bytes the provenance pins, so not edited by hand) tells a maintainer to rebuild with `build.js --v2`.
 // `--from-src` bundles the SDK's TypeScript sources (and its workspace dependencies' sources) directly, for a checkout
 // whose `lib/` folders were never built. The monorepo's own build needs its private package feed; esbuild strips types
 // file by file (every package compiles with `isolatedModules`), so the emitted JavaScript matches what the package's own
@@ -54,20 +48,20 @@ const argDeps = (() => {
 })();
 // Every value given for a flag that may repeat: `--adapter-private-copy a --adapter-private-copy b` -> ['a', 'b'].
 const argValues = (flag) => process.argv.flatMap((a, i) => (a === flag && i + 1 < process.argv.length ? [process.argv[i + 1]] : []));
-// `--v2` inputs that depend on how one SDK commit lays out its source, named by the maintainer who runs the build rather than
-// written into this repository (build-v2.js says what each is for):
-//   --codes-table <file>             the SDK's generated safe-error table (a .ts file)       required with --v2
-//   --codes-catalog <dir>            the folder of the SDK's error catalog area files        required with --v2
+// Inputs that depend on how one SDK commit lays out its source, named by the maintainer who runs the build rather than
+// written into this repository (build-sdk.js says what each is for):
+//   --codes-table <file>             the SDK's generated safe-error table (a .ts file)       required
+//   --codes-catalog <dir>            the folder of the SDK's error catalog area files        required
 //   --adapter-private-copy <module>  a further stateless core module the Node adapters may carry a copy of (repeatable)
 const argCodesTable = argValues('--codes-table')[0] || null;
 const argCodesCatalog = argValues('--codes-catalog')[0] || null;
 const argAdapterPrivateCopies = argValues('--adapter-private-copy');
-// Rebuilding a GIVEN commit, and checking a rebuild against what is committed (v2 only):
+// Rebuilding a GIVEN commit, and checking a rebuild against what is committed:
 //   --commit <commit>  build the commit's own sources, taken out of git into a scratch folder (sdk-at-commit.js), whatever the
 //                      checkout is on; the checkout is only read. Needs --from-src: a commit holds sources, not a built lib/.
-//   --out <dir>        copy the three files, PROVENANCE.v2.json and the code table there instead of writing vendor/ and the evals tree
+//   --out <dir>        copy the three files, cds-maker-sdk.provenance.json and the code table there instead of writing vendor/ and the evals tree
 //                      (a folder holding committed SDK artifacts, or a link to one of them, is refused: out-folder.js)
-//   --check            compare the build with the committed files (build-v2.js checkDifferences): exit 0 when they are reproduced, 1
+//   --check            compare the build with the committed files (build-sdk.js checkDifferences): exit 0 when they are reproduced, 1
 //                      when anything differs; nothing in the repository is written
 // With either, the build runs in a private scratch folder; a check compares from there, and --out receives a copy only afterwards.
 const CHECK = process.argv.includes('--check');
@@ -135,7 +129,7 @@ const SDK_ENTRY = path.join(sdkRoot, `packages/cds-maker-sdk/${LIB_OR_SRC}/index
  * checkout without it is refused here, by name, before anything is bundled.
  */
 const SDK_NODE_ENTRY = path.join(sdkRoot, `packages/cds-maker-sdk/${LIB_OR_SRC}/node/index${ENTRY_EXT}`);
-const PROVENANCE = OUT_DIR ? path.join(OUT_DIR, 'PROVENANCE.v2.json') : path.resolve(__dirname, '../vendor/PROVENANCE.v2.json');
+const PROVENANCE = OUT_DIR ? path.join(OUT_DIR, 'cds-maker-sdk.provenance.json') : path.resolve(__dirname, '../vendor/cds-maker-sdk.provenance.json');
 
 if (!fs.existsSync(SDK_ENTRY)) {
   makeWritesBlocking(process.stdout, process.stderr);
@@ -359,25 +353,23 @@ function workspaceSourcePlugin(root) {
   };
 }
 
-// v2 is vendored as a hosted core plus Node adapters (and their declarations); see build-v2.js.
-if (V2) {
-  require('./build-v2.js')
-    .run({
-      esbuild, sdkRoot, depsDir: argDeps, fromSrc: FROM_SRC, stubPlugin, workspaceSourcePlugin,
-      nostub: !!process.env.NOSTUB, prov, allowUnreproducible: ALLOW_UNREPRODUCIBLE, provenancePath: PROVENANCE, sdkPackage,
-      codesTable, codesCatalog, adapterPrivateCopies: argAdapterPrivateCopies,
-      outDir: OUT_DIR || undefined, codesFile: OUT_DIR ? path.join(OUT_DIR, path.basename(require('./build-v2.js').CODES_TABLE)) : undefined, check: CHECK,
-    })
-    .then(({ differences }) => {
-      if (differences) process.exitCode = differences.length ? 1 : 0;
-      if (argOut) {
-        const written = require('./out-folder.js').publishOut(OUT_DIR, path.resolve(argOut));
-        console.log(`copied ${written.length} file(s) -> ${path.resolve(argOut)}`);
-      }
-    })
-    .catch((err) => {
-      console.error('BUNDLE FAILED:', err && err.message ? err.message : err);
-      // exitCode rather than exit(): the message (which may list many hygiene problems) is flushed before Node ends.
-      process.exitCode = 1;
-    });
-}
+// The SDK is vendored as a hosted core plus Node adapters (and their declarations); see build-sdk.js.
+require('./build-sdk.js')
+  .run({
+    esbuild, sdkRoot, depsDir: argDeps, fromSrc: FROM_SRC, stubPlugin, workspaceSourcePlugin,
+    nostub: !!process.env.NOSTUB, prov, allowUnreproducible: ALLOW_UNREPRODUCIBLE, provenancePath: PROVENANCE, sdkPackage,
+    codesTable, codesCatalog, adapterPrivateCopies: argAdapterPrivateCopies,
+    outDir: OUT_DIR || undefined, codesFile: OUT_DIR ? path.join(OUT_DIR, path.basename(require('./build-sdk.js').CODES_TABLE)) : undefined, check: CHECK,
+  })
+  .then(({ differences }) => {
+    if (differences) process.exitCode = differences.length ? 1 : 0;
+    if (argOut) {
+      const written = require('./out-folder.js').publishOut(OUT_DIR, path.resolve(argOut));
+      console.log(`copied ${written.length} file(s) -> ${path.resolve(argOut)}`);
+    }
+  })
+  .catch((err) => {
+    console.error('BUNDLE FAILED:', err && err.message ? err.message : err);
+    // exitCode rather than exit(): the message (which may list many hygiene problems) is flushed before Node ends.
+    process.exitCode = 1;
+  });

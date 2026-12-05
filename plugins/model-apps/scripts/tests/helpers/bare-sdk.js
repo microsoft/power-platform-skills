@@ -7,7 +7,7 @@
 //   process      `{ env: {} }`. The bundle reads `process.env.SETTINGS_FALLBACK_REGION` from a settings module evaluated at load.
 //   console      no-op methods.
 //   window, navigator  the headless `window` the core expects a host to install before load (listeners, `location`,
-//                animation frames, `navigator`). Under Node the adapters file (cds-maker-sdk.v2.node.cjs) installs it; the realm has no adapters.
+//                animation frames, `navigator`). Under Node the adapters file (cds-maker-sdk.node.cjs) installs it; the realm has no adapters.
 //   crypto       the Web Crypto global's `randomUUID` and `getRandomValues`, over a fixed linear congruential stream: the SDK mints the ids of the rows
 //                a page push creates with `globalThis.crypto.randomUUID()`. A real host must supply ENTROPY here (an embedder of V8 for the web has
 //                `crypto.getRandomValues`); this stand-in is deterministic, which a comparison wants.
@@ -15,7 +15,7 @@
 // The core requires no module at all (the Node file store and the compiler loader are in the adapters file), so the realm offers none.
 // Handed in by the host (each a capability, listed by the realm as `injected`):
 //   setTimeout, clearTimeout, setInterval, clearInterval — the SDK's waits use them.
-//   URL — the v2 SDK parses each connection's instance URL with the host's WHATWG URL (a global the core expects its host to supply).
+//   URL — the SDK parses each connection's instance URL with the host's WHATWG URL (a global the core expects its host to supply).
 //   The HTTP client and the TypeScript compiler are passed to createMakerSdk as arguments (ports), not globals.
 // Not reached: require('util') (lodash's probe is behind a check that fails closed without a Node module object), require('typescript') (the SDK
 // asks for its compiler through `typescript`), Buffer / TextEncoder / atob / btoa (the bundle falls back to its own UTF-8 and base64 code).
@@ -34,14 +34,14 @@ const TYPED_OUTCOMES = 'engine/contract/typed-outcomes.js';
 const REQUEST_SCOPE = 'engine/context/request-scope.js';
 // And the request port it attaches to each SDK (the engine's own requests sent with the SDK's request call).
 const REQUEST_PORT = 'engine/transport/request-port.js';
-// What host/sdk-bundle.js does in Node, written for the realm: the v1 call shape over the v2 bundle, with the realm's URL (handed in
-// below: the v2 SDK parses every connection's instance URL with the host's WHATWG URL) as the compat entry's parser.
+// What host/sdk-bundle.js does in Node, written for the realm: the v1 call shape over the SDK core, with the realm's URL (handed in
+// below: the SDK parses every connection's instance URL with the host's WHATWG URL) as the compat entry's parser.
 const SHAPED = 'scripts/lib/sdk-bundle.bare.js';
 const SHAPED_SDK = `
-var v2 = require('../vendor/cds-maker-sdk.v2.core.cjs');
+var core = require('../vendor/cds-maker-sdk.v2.core.cjs');
 var compat = require('../../engine/transport/sdk-facade.js');
 var parseUrl = function (text) { return new URL(text); };
-module.exports = Object.assign({}, v2, { createMakerSdk: compat.createCompatMakerSdkFactory(v2, { parseUrl: parseUrl }) });
+module.exports = Object.assign({}, core, { createMakerSdk: compat.createCompatMakerSdkFactory(core, { parseUrl: parseUrl }) });
 `;
 
 const BOOTSTRAP = `

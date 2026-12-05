@@ -1,5 +1,5 @@
 'use strict';
-// Builds the vendored v2 SDK's type declarations (vendor/cds-maker-sdk.v2.d.ts) from the same SDK checkout as the
+// Builds the vendored SDK's type declarations (vendor/cds-maker-sdk.d.ts) from the same SDK checkout as the
 // bundles, in three steps that all run here so the file is reproducible from this repository's build script alone:
 //   1. tsc (the exact version pinned in this folder's package.json) emits declarations only, from the SDK package's own
 //      tsconfig, with every monorepo package resolved to its checked-out source (the same map esbuild uses, from
@@ -17,7 +17,7 @@ const { stripComments, dtsProblems, exportedNames } = require('./dts-hygiene.js'
 const { rushFolders } = require('./sdk-package.js');
 const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
 
-const DTS_FILE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.d.ts');
+const DTS_FILE = path.resolve(__dirname, '..', 'vendor', 'cds-maker-sdk.d.ts');
 // The SDK entries whose exports the vendored files carry: the root entry, its ./dataverse and ./node subpaths, and the
 // hosted bundle entry the core file is built from.
 const ENTRIES = ['index', 'dataverse/index', 'node/index', 'hosted/bundleEntry'];

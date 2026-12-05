@@ -1,0 +1,20 @@
+{
+  "moves": [
+    [
+      "scripts/_vendor-build/build-v2.js",
+      "scripts/_vendor-build/build-sdk.js"
+    ],
+    [
+      "scripts/tests/vendor-sdk-v2-split.test.js",
+      "scripts/tests/vendor-sdk-split.test.js"
+    ],
+    [
+      "scripts/tests/sdk-v1-over-v2-slice.test.js",
+      "scripts/tests/sdk-facade-slice.test.js"
+    ],
+    [
+      "scripts/tests/sdk-v1-not-loaded.test.js",
+      "scripts/tests/sdk-retired-bundle-not-loaded.test.js"
+    ]
+  ]
+}

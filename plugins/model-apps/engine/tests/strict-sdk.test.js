@@ -15,7 +15,7 @@
 //     prototype chain leads to the SDK realm's or Node's `Function` (`readText.constructor('…')()` was such a route), and a
 //     `constructor` read through the bridge is refused.
 // The steps:
-//   1. the core's SHA-256 is checked against scripts/vendor/PROVENANCE.v2.json BEFORE it is evaluated, and exactly the bytes
+//   1. the core's SHA-256 is checked against scripts/vendor/cds-maker-sdk.provenance.json BEFORE it is evaluated, and exactly the bytes
 //      that were checked are evaluated (a tampered copy is refused and never runs);
 //   2. the hand-over: the engine's compat layer (engine/transport/sdk-facade.js, today the one engine code that takes the SDK
 //      object) is given the SDK and builds the connection, the session, every family and a transport view from it — with no
@@ -58,12 +58,12 @@ const sharedEngine = () => (engineSide ||= engineRealm());
 // Teardown: nothing the core scheduled may survive the file (the scheduler made no native timer in the first place).
 test.after(disposeSdkRealm);
 
-test('the core is refused before evaluation when its bytes differ from PROVENANCE.v2.json', () => {
+test('the core is refused before evaluation when its bytes differ from cds-maker-sdk.provenance.json', () => {
   const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'strict-sdk-'));
   try {
     const tampered = path.join(dir, 'core.cjs');
     fs.writeFileSync(tampered, `${fs.readFileSync(CORE, 'utf8')}\n;`);
-    assert.throws(() => readVerifiedCore({ core: tampered }), /does not match PROVENANCE\.v2\.json/);
+    assert.throws(() => readVerifiedCore({ core: tampered }), /does not match cds-maker-sdk\.provenance\.json/);
     assert.strictEqual(typeof readVerifiedCore(), 'string');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

@@ -867,7 +867,7 @@ test('the dry run says what today\'s apply deletes for a command bar — the onl
 
 const VENDOR = path.join(__dirname, '..', 'vendor');
 test('the vendored SDK\'s error classes and refusal words are classed as the stand-ins above', async () => {
-  require(path.join(VENDOR, 'cds-maker-sdk.v2.node.cjs'));
+  require(path.join(VENDOR, 'cds-maker-sdk.node.cjs'));
   const sdk = require(path.join(VENDOR, 'cds-maker-sdk.v2.core.cjs'));
   const source = fs.readFileSync(path.join(VENDOR, 'cds-maker-sdk.v2.core.cjs'), 'utf8');
   const version = new sdk.VersionConflictError('securityRole', 'r-1', 'W/"7"', null, 'The role changed after its ownership was read; nothing was deleted.');

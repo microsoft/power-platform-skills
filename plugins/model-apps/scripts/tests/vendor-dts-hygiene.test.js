@@ -1,5 +1,5 @@
 'use strict'; // @test area=architecture layer=root kind=guard
-// Guards the vendored SDK type declarations (scripts/vendor/cds-maker-sdk.v2.d.ts). This repository is public, so the
+// Guards the vendored SDK type declarations (scripts/vendor/cds-maker-sdk.d.ts). This repository is public, so the
 // file ships as one self-contained declaration file with no comments, no module specifiers and no source map; see
 // scripts/_vendor-build/dts-hygiene.js, which writes it and runs the same check before it does.
 const test = require('node:test');
@@ -11,7 +11,7 @@ const { loadVendoredTypeScript } = require('../host/typescript-compiler.js');
 const { stripComments, dtsProblems, exportedNames } = require('../_vendor-build/dts-hygiene.js');
 
 const VENDOR = path.resolve(__dirname, '..', 'vendor');
-const DTS = path.join(VENDOR, 'cds-maker-sdk.v2.d.ts');
+const DTS = path.join(VENDOR, 'cds-maker-sdk.d.ts');
 const ts = loadVendoredTypeScript();
 const committed = fs.readFileSync(DTS, 'utf8');
 
@@ -57,7 +57,7 @@ test('stripping removes every comment form, including pinned banners, and keeps 
 test('the declarations describe every runtime export of the vendored bundle, including the transport hook', () => {
   const names = exportedNames(ts, committed);
   const runtime = [
-    ...Object.keys(require(path.join(VENDOR, 'cds-maker-sdk.v2.node.cjs'))),
+    ...Object.keys(require(path.join(VENDOR, 'cds-maker-sdk.node.cjs'))),
     ...Object.keys(require(path.join(VENDOR, 'cds-maker-sdk.v2.core.cjs'))),
   ];
   assert.deepStrictEqual(

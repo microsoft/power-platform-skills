@@ -18,7 +18,7 @@ const plan = require('../../engine/operations/app-teardown-plan.js');
 const appRead = require('../../engine/operations/app-read.js');
 
 // The Node adapters first: they install the headless `window` the core needs when it loads.
-require('../vendor/cds-maker-sdk.v2.node.cjs');
+require('../vendor/cds-maker-sdk.node.cjs');
 const core = require('../vendor/cds-maker-sdk.v2.core.cjs');
 
 const SDK_PORT = Object.freeze({ core, attestation: Object.freeze({ sha256: '0'.repeat(64), byteLength: 1 }) });

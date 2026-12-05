@@ -21,7 +21,7 @@ const { withVendoredCompiler } = require('../host/maker-sdk.js');
 const { compileViewIntent, viewCreateArtifact } = require('../../engine/managed/view-reconcile.js');
 const { createCompatMakerSdkFactory } = require('../../engine/transport/sdk-facade.js');
 
-const V2_NODE_PATH = path.join(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.node.cjs');
+const V2_NODE_PATH = path.join(__dirname, '..', 'vendor', 'cds-maker-sdk.node.cjs');
 // Node adapters first: they install the headless `window` the hosted core needs at load, then require the core.
 const V2_NODE = fs.existsSync(V2_NODE_PATH) ? require(V2_NODE_PATH) : null;
 const V2 = V2_NODE ? require(path.join(__dirname, '..', 'vendor', 'cds-maker-sdk.v2.core.cjs')) : null;

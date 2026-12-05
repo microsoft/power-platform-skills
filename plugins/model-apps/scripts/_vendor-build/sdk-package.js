@@ -56,7 +56,7 @@ const THIRD_PARTY_STUBS = [
   'react-router', 'react-router-dom', 'react-side-effect', 'prop-types',
   'i18next', 'react-i18next',
 ];
-// The one package the SDK's hosted build redirects to a shim of its own instead of the generic stub (build-v2.js hostedRedirects).
+// The one package the SDK's hosted build redirects to a shim of its own instead of the generic stub (build-sdk.js hostedRedirects).
 const HOSTED_REDIRECT = 'shell-telemetry';
 
 const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

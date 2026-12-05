@@ -1,5 +1,5 @@
 'use strict';
-// A bounded, in-memory WorkspaceStorage (the SDK contract in scripts/vendor/cds-maker-sdk.v2.d.ts), for a host with no file system and
+// A bounded, in-memory WorkspaceStorage (the SDK contract in scripts/vendor/cds-maker-sdk.d.ts), for a host with no file system and
 // for tests. It answers as createNodeWorkspaceStorage answers over a folder (engine/tests/support-memory-storage.test.js runs both):
 //   readText        the text; null for a missing key, also one under a file; refused for a container (the folder: EISDIR);
 //   writeTextAtomic stores the text, creating the containers above it; refused onto a container or under a file (EPERM/EISDIR, EEXIST);
