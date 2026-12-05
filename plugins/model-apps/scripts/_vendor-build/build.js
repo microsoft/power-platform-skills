@@ -1,8 +1,8 @@
 /* Dev-only bundler: the Maker SDK (the package an SDK checkout holds) -> self-contained CJS the plugin vendors.
- * Run: node plugins/model-apps/scripts/_vendor-build/build.js --sdk <path-to-sdk-repo>
- *      or set MAKER_SDK_ROOT=<path-to-sdk-repo>
- *      v2: add --v2 --codes-table <file> --codes-catalog <dir> (and, from source, --from-src --deps <dir>); see build-v2.js
- *      a given commit, or a check that the committed v2 files come from one: add --commit <sha>, --out <dir>, --check (below)
+ * Run: node plugins/model-apps/scripts/_vendor-build/build.js --sdk <path-to-sdk-repo> --v2 --codes-table <file> --codes-catalog <dir>
+ *      (or set MAKER_SDK_ROOT=<path-to-sdk-repo> instead of --sdk; from source, add --from-src --deps <dir>); see build-v2.js.
+ *      --v2 is required: the single-file v1 bundle this tool once built without it is no longer vendored.
+ *      For a given commit, or a check that the committed v2 files come from one: add --commit <sha>, --out <dir>, --check (below)
  * Not shipped. Re-run only when the SDK source changes.
  *
  * After rebuilding, run the vendored-SDK contract tests against the new bundle:
@@ -14,7 +14,7 @@
  * depends on esbuild's *internal* import-interop codegen (`__toESM` / `__copyProps`) — an
  * implementation detail with no compatibility guarantee, not a public API. That codegen does change
  * across releases: 0.24.2 -> 0.28.1 rewrote the CJS module wrapper to re-throw init errors on every
- * require. Because this build's output is a COMMITTED artifact (../vendor/cds-maker-sdk.cjs), a
+ * require. Because this build's output is a COMMITTED artifact (the v2 files under ../vendor), a
  * caret range would let the same SDK source produce a different bundle on someone else's machine —
  * and caret drift is not hypothetical here: the previous `^0.24.0` was already resolving to 0.24.2.
  * Bump deliberately, then re-run the vendored-SDK contract tests (scripts/tests/
@@ -30,14 +30,19 @@ const argSdk = (() => {
   return process.env.MAKER_SDK_ROOT;
 })();
 if (!argSdk) {
-  console.error('Usage: node plugins/model-apps/scripts/_vendor-build/build.js --sdk <path-to-sdk-repo>');
-  console.error('   or: set MAKER_SDK_ROOT=<path-to-sdk-repo>');
+  console.error('Usage: node plugins/model-apps/scripts/_vendor-build/build.js --sdk <path-to-sdk-repo> --v2 --codes-table <file> --codes-catalog <dir>');
+  console.error('   or: set MAKER_SDK_ROOT=<path-to-sdk-repo> instead of --sdk (see build-v2.js for the other flags)');
   process.exit(2);
 }
-// `--v2` builds the SDK's v2 entries into SEPARATE artifacts beside the v1 one (a hosted core, Node adapters and one
-// declaration file: build-v2.js), so both can be loaded side by side while the plugin moves onto v2 behind a
-// compatibility entry. Without the flag this script builds exactly what it always built.
+// `--v2` builds the SDK's v2 entries (a hosted core, Node adapters and one declaration file: build-v2.js). The single-file v1
+// bundle this script built without the flag is no longer vendored, so without it the build refuses here, with the arguments: before
+// any dependency is loaded or any provenance is read, so the answer does not depend on how far a checkout would get.
 const V2 = process.argv.includes('--v2');
+if (!V2) {
+  makeWritesBlocking(process.stdout, process.stderr);
+  console.error('REFUSING: the v1 SDK bundle is no longer vendored; build the v2 files with --v2 (see build-v2.js).');
+  process.exit(2);
+}
 // `--from-src` bundles the SDK's TypeScript sources (and its workspace dependencies' sources) directly, for a checkout
 // whose `lib/` folders were never built. The monorepo's own build needs its private package feed; esbuild strips types
 // file by file (every package compiles with `isolatedModules`), so the emitted JavaScript matches what the package's own
@@ -68,11 +73,6 @@ const argAdapterPrivateCopies = argValues('--adapter-private-copy');
 const CHECK = process.argv.includes('--check');
 const argOut = argValues('--out')[0] || null;
 const argCommit = argValues('--commit')[0] || null;
-if ((CHECK || argOut) && !V2) {
-  makeWritesBlocking(process.stdout, process.stderr);
-  console.error('REFUSING: --check and --out build the v2 files; add --v2.');
-  process.exit(2);
-}
 // An --out that holds committed artifacts (the plugin's vendor folder, the evals tree's code table, the PCF copies), under any alias,
 // or a link to one of their files, is refused here, before the SDK is read: a check that wrote over its references would compare a
 // drifted bundle with itself, and a plain --out would overwrite a tracked file. The copy rechecks (out-folder.js publishOut).
@@ -131,16 +131,11 @@ const ENTRY_EXT = FROM_SRC ? '.ts' : '.js';
 const SDK_ENTRY = path.join(sdkRoot, `packages/cds-maker-sdk/${LIB_OR_SRC}/index${ENTRY_EXT}`);
 /**
  * The optional filesystem adapter, a SEPARATE entry point since the SDK made injected storage
- * mandatory (the package's `./node` entry).
- *
- * This vendored bundle is `platform: 'node'`, so pulling `fs` in is correct here — the plugin runs
- * in Node and needs a real workspace on disk. It is bundled ALONGSIDE the core rather than instead
- * of it, so a single `require('./vendor/cds-maker-sdk.cjs')` still yields everything the plugin
- * uses: `createMakerSdk` plus `createNodeWorkspaceStorage`.
+ * mandatory (the package's `./node` entry). The plugin needs a real workspace on disk, so a
+ * checkout without it is refused here, by name, before anything is bundled.
  */
 const SDK_NODE_ENTRY = path.join(sdkRoot, `packages/cds-maker-sdk/${LIB_OR_SRC}/node/index${ENTRY_EXT}`);
-const OUTFILE = path.resolve(__dirname, '../vendor/cds-maker-sdk.cjs');
-const PROVENANCE = OUT_DIR ? path.join(OUT_DIR, 'PROVENANCE.v2.json') : path.resolve(__dirname, V2 ? '../vendor/PROVENANCE.v2.json' : '../vendor/PROVENANCE.json');
+const PROVENANCE = OUT_DIR ? path.join(OUT_DIR, 'PROVENANCE.v2.json') : path.resolve(__dirname, '../vendor/PROVENANCE.v2.json');
 
 if (!fs.existsSync(SDK_ENTRY)) {
   makeWritesBlocking(process.stdout, process.stderr);
@@ -385,92 +380,4 @@ if (V2) {
       // exitCode rather than exit(): the message (which may list many hygiene problems) is flushed before Node ends.
       process.exitCode = 1;
     });
-} else esbuild
-  .build({
-    // A virtual entry that re-exports BOTH published entry points, so the vendored artifact keeps
-    // its single-`require` shape. `resolveDir` is the SDK's lib directory, so the two relative
-    // specifiers below resolve exactly as they would from inside the package.
-    stdin: {
-      contents: "export * from './index.js';\n" + "export * from './node/index.js';\n",
-      resolveDir: path.dirname(SDK_ENTRY),
-      sourcefile: 'vendor-entry.js',
-      loader: FROM_SRC ? 'ts' : 'js',
-    },
-    nodePaths: argDeps ? [path.resolve(argDeps, 'node_modules')] : [],
-    bundle: true,
-    platform: 'node',
-    format: 'cjs',
-    target: 'node18',
-    outfile: OUTFILE,
-    logLevel: 'info',
-    minify: true,
-    // The SDK compiles generative pages with a TypeScript compiler its HOST supplies
-    // (`MakerSdkOptions.typescript`); its `/node` entry offers `loadNodeTypeScript`, which loads
-    // `typescript` with a dynamic import. esbuild follows that import and inlined the whole compiler:
-    // 3.5 MB of a 4.4 MB bundle, measured with a metafile. The plugin passes its own compiler (the
-    // vendored one: host/maker-sdk.js, host/typescript-compiler.js), so nothing ever calls that loader.
-    // Left external, the import stays a lazy runtime require, and a caller of `loadNodeTypeScript`
-    // gets "Cannot find module 'typescript'" instead of a second copy of the compiler inside the bundle.
-    external: ['typescript'],
-    // The bundle is entirely Microsoft's Maker SDK + its designer packages; esbuild's extracted
-    // legal comments were 100% redundant Microsoft copyright headers (no third-party notices — the
-    // bundled OSS deps ship pre-stripped), so we drop the sidecar and carry a single copyright banner
-    // (below) instead. NOTE: bundled third-party OSS (lodash/axios/uuid/crypto-js/graphql/xmldom) still
-    // warrants a THIRD-PARTY-NOTICES file for a public release — an OSS-review follow-up, not captured here.
-    legalComments: 'none',
-    plugins: [...(process.env.NOSTUB ? [] : [stubPlugin]), ...(FROM_SRC ? [workspaceSourcePlugin(sdkRoot)] : [])],
-    banner: {
-      // Copyright banner (kept verbatim through minify) + a headless browser-global shim for the
-      // transitive shell-* deps that touch `window` at import (e.g. shell-telemetry's ErrorHandler).
-      // The SDK's own xmldom DOM shim (installDomShim) handles DOMParser/XMLSerializer separately.
-      js: `/*!
- * Copyright (C) Microsoft Corporation. All rights reserved.
- * Vendored, headless build of the Maker SDK. Generated — do not edit by hand;
- * rebuild via scripts/_vendor-build/build.js.
- */
-(function(){
-        var noop=function(){};
-        if(typeof globalThis.window==="undefined"){
-          globalThis.window={
-            addEventListener:noop,removeEventListener:noop,dispatchEvent:noop,
-            location:{href:"https://localhost/",origin:"https://localhost",protocol:"https:",host:"localhost",hostname:"localhost",pathname:"/",search:"",hash:""},
-            navigator:{userAgent:"node",language:"en-US",languages:["en-US"]},
-            localStorage:{getItem:function(){return null;},setItem:noop,removeItem:noop,clear:noop,key:function(){return null;},length:0},
-            sessionStorage:{getItem:function(){return null;},setItem:noop,removeItem:noop,clear:noop,key:function(){return null;},length:0},
-            matchMedia:function(){return {matches:false,addEventListener:noop,removeEventListener:noop,addListener:noop,removeListener:noop};},
-            requestAnimationFrame:function(cb){return setTimeout(cb,0);},cancelAnimationFrame:function(id){clearTimeout(id);},
-            setTimeout:setTimeout,clearTimeout:clearTimeout,setInterval:setInterval,clearInterval:clearInterval,console:console
-          };
-        }
-        globalThis.self=globalThis.self||globalThis.window;
-        globalThis.navigator=globalThis.navigator||globalThis.window.navigator;
-        var elStub={style:{},setAttribute:noop,getAttribute:function(){return null;},removeAttribute:noop,appendChild:noop,removeChild:noop,addEventListener:noop,removeEventListener:noop,classList:{add:noop,remove:noop,toggle:noop,contains:function(){return false;}}};
-        if(typeof globalThis.window.document==="undefined"){
-          globalThis.window.document={addEventListener:noop,removeEventListener:noop,createElement:function(){return Object.assign({},elStub);},documentElement:elStub,head:elStub,body:elStub,getElementsByTagName:function(){return [];},getElementById:function(){return null;},querySelector:function(){return null;},querySelectorAll:function(){return [];},cookie:""};
-        }
-        globalThis.document=globalThis.document||globalThis.window.document;
-      })();`,
-    },
-  })
-  .then(() => {
-    const kb = (fs.statSync(OUTFILE).size / 1024).toFixed(0);
-    // Hash the artifact so a reviewer can tell two bundles apart without diffing 600KB of minified
-    // output, and so a rebuild from the same inputs is checkable rather than assumed.
-    // Hash the LF-NORMALISED content so the recorded value is platform-independent: git's
-    // end-of-line normalisation would otherwise make the same commit hash differently on a Windows
-    // checkout than on Linux. (vendor/.gitattributes also marks the bundle `-text`; this is the
-    // belt to that pair of braces — either alone would do, and both together survive one being
-    // dropped by accident.)
-    const raw = fs.readFileSync(OUTFILE);
-    const normalised = Buffer.from(raw.toString('utf8').replace(/\r\n/g, '\n'), 'utf8');
-    const sha256 = require('node:crypto').createHash('sha256').update(normalised).digest('hex');
-    fs.writeFileSync(PROVENANCE, `${JSON.stringify({ ...prov, allowUnreproducible: ALLOW_UNREPRODUCIBLE || undefined, bundleSha256: sha256, bundleBytes: normalised.length }, null, 2)}\n`);
-    console.log(`BUNDLE OK -> ${OUTFILE} (${kb} KB)`);
-    console.log(`  sdk commit : ${prov.commit || '(not a git checkout)'}`);
-    console.log(`  sha256     : ${sha256}`);
-    console.log(`  provenance -> ${PROVENANCE}`);
-  })
-  .catch(() => {
-    console.error('BUNDLE FAILED');
-    process.exit(1);
-  });
+}

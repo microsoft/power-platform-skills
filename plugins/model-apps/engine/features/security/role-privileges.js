@@ -21,7 +21,7 @@
 
 // App Spec scope -> Dataverse depth name, and its ORDER. The order is what makes this a subset
 // check: a role holding Global satisfies a declared Basic. Mirrors the vendored SDK's own mapping
-// (verified against scripts/vendor/cds-maker-sdk.cjs) so a comparison cannot disagree with the write.
+// (verified against the retired v1 SDK bundle) so a comparison cannot disagree with the write.
 const SCOPE_DEPTH = { user: 'Basic', businessUnit: 'Local', parentChild: 'Deep', organization: 'Global' };
 const DEPTH_RANK = { basic: 1, local: 2, deep: 3, global: 4 };
 // App Spec access token -> Dataverse PrivilegeType, again mirroring the SDK.
@@ -130,7 +130,7 @@ function compareRolePrivileges(declared, entityPrivileges, actualByPrivilegeId) 
 //               `getEntityPrivileges` answer, whose `scopes` lists the App Spec scopes the privilege's CanBe* flags allow.
 // Returns Map<privilegeId(lowercased, unbraced), { name, depth }> with `depth` the Dataverse depth name.
 //
-// Mirrors the vendored SDK's resolver (scripts/vendor/cds-maker-sdk.cjs, the function createSecurityRole compiles with)
+// Mirrors the vendored SDK's resolver (verified against the retired v1 SDK bundle, the function createSecurityRole compiles with)
 // rule for rule, and THROWS where it throws, so a set it would refuse is never called exact:
 //   * a missing scope is `user`; an unknown scope, an empty access list, an unknown access or one the table does not
 //     expose is refused;

@@ -215,7 +215,7 @@ function deriveUniqueName(name, randomHex = () => randomBytes(4).toString('hex')
 
 /**
  * `list`: runs the engine operation app.list (engine/operations/app-list.js; the reads are engine/features/app/app-list.js) through
- * the engine's one pipeline — the command line's `local` profile, full diagnostics — with the throwaway SDK's Dataverse client as
+ * the engine's one pipeline — the command line's `local` profile, full diagnostics — with the throwaway SDK's request client as
  * its environment port. Answers as this script always has: { ok: true, search?, count, apps }.
  *
  * Why what it prints cannot change: under 'full' a thrown read error is the envelope's `cause`, the very error the reads threw, and
@@ -227,7 +227,7 @@ function deriveUniqueName(name, randomHex = () => randomBytes(4).toString('hex')
  */
 async function listApps(env, args = {}, httpClient) {
   const listed = await withThrowawaySdk({ env, httpClient, clientDeps: nodeTransport(env), prefix: 'apps-' }, async (make) => {
-    const { dataverse } = make();
+    const dataverse = require('../engine/transport/dataverse-requests.js').requestClientOf(make()); // reads go out as the raw client sent them
     const engine = createNodeEngine({
       env: process.env,
       capabilities: ['environment'],

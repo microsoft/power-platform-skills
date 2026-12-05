@@ -234,7 +234,7 @@ test('a publish answered 204 with no effect: it may have been applied, the app i
 });
 
 // The build may settle a recorded dashboard over a SOLUTION-BOUND SDK (build-writer/call-inputs.js: `opts.provisionSdk || sdk`). That SDK
-// copies each write's options to add the solution header (engine/compat/sdk-v1-over-v2.js), and the publish's permit rides on those
+// copies each write's options to add the solution header (engine/transport/sdk-facade.js), and the publish's permit rides on those
 // options as the request's scope: a copy that drops it sends the publish as ordinary traffic, and the publish's own hold withholds it.
 test('a recorded publish settled over a solution-bound SDK: the same requests as before its permit rode on the request, the header kept, and confirmed', async () => {
   const env = environment();

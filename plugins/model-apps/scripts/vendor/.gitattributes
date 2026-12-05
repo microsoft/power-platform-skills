@@ -1,14 +1,13 @@
-# The vendored SDK bundle is a GENERATED artifact whose bytes are claimed — PROVENANCE.json records
-# its sha256, and scripts/tests/sdk-async-surface.test.js asserts the committed file matches.
+# The vendored SDK files are GENERATED artifacts whose bytes are claimed — their provenance records each one's
+# sha256, and model-apps' scripts/tests/vendor-sdk-v2-split.test.js asserts the committed files match.
 #
-# Without this rule, git's end-of-line normalisation makes that claim platform-dependent: a Windows
+# Without these rules, git's end-of-line normalisation makes that claim platform-dependent: a Windows
 # checkout (autocrlf) rewrites every LF to CRLF, so the same commit produces a different file size
 # and a different hash than on Linux or macOS. That is exactly how it was caught — the provenance
 # test passed on ubuntu and macOS and failed on windows-latest with a 60-byte difference.
 #
-# `-text` tells git to store and check this file out verbatim on every platform, which is the
+# `-text` tells git to store and check these files out verbatim on every platform, which is the
 # correct treatment for generated output nobody hand-edits.
-cds-maker-sdk.cjs -text
 
 # The vendored TypeScript compiler (typescript/, built by _vendor-build/build-typescript.js) is generated too, and its
 # PROVENANCE.json records the hash of every file in it: brotli bytes are binary, and the license texts are kept exactly
@@ -16,7 +15,7 @@ cds-maker-sdk.cjs -text
 typescript/** -text
 
 # The v2 SDK is vendored as a hosted core plus Node adapters (_vendor-build/build-v2.js); PROVENANCE.v2.json records
-# the hash of each, so they are kept byte-exact too.
+# the hash of each, so they are kept byte-exact.
 cds-maker-sdk.v2.core.cjs -text
 cds-maker-sdk.v2.node.cjs -text
 

@@ -3881,7 +3881,7 @@ test('readManagedManifest: read-only; no store and a non-https target are empty,
   assert.notStrictEqual(bytes, '');
 });
 // CHART CONTENT (engine/features/charts/verify.js). The deployed row a chart's checks read: the SDK's own scratch datadescription and presentation
-// (ChartAdapter in scripts/vendor/cds-maker-sdk.cjs), with the parts each test varies.
+// (the chart adapter in scripts/vendor/cds-maker-sdk.v2.core.cjs), with the parts each test varies.
 const chartData = ({ entity = 'new_o', group = 'new_status', agg = 'count', measureOn, inner = '', extraAttrs = '', categories } = {}) => '<datadefinition><fetchcollection>'
   + `<fetch mapping="logical" aggregate="true"><entity name="${entity}"><attribute alias="agg_0" name="${measureOn || `${entity}id`}" aggregate="${agg}" />`
   + `<attribute alias="grp_0" name="${group}" groupby="true"${extraAttrs} />${inner}</entity></fetch></fetchcollection>`

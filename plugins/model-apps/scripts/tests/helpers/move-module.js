@@ -100,6 +100,8 @@ const NEVER = [
   'scripts/tests/fixtures/stable-publication-edges.json',
   'scripts/tests/fixtures/dashboard-old-path-shapes.json',
   'scripts/tests/fixtures/configuration-recovery-captures.json',
+  // A workspace an older release wrote, with the provenance of how it was made: it names the modules that made it, where they were then.
+  'scripts/tests/fixtures/workspace-format-1/',
   // The tool's own source and tests name example paths (and the keep markers below, in strings).
   'scripts/tests/helpers/move-module.js',
   'scripts/tests/move-module.test.js',

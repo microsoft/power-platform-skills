@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// Writes fixtures/ungated-sdk-trace.json: the trace of what the compat SDK (engine/compat/sdk-v1-over-v2.js) touches on an
+// Writes fixtures/ungated-sdk-trace.json: the trace of what the compat SDK (engine/transport/sdk-facade.js) touches on an
 // ungated transport (helpers/ungated-sdk-trace.js), recorded from the module AS IT WAS at the commit before a gate run's call
 // entry existed — read from git, never from today's file — so the fixture is the old module's behaviour, not a pin of the new.
 //

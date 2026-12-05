@@ -3,7 +3,7 @@
 // with its views, its fenced HTTP client (engine/transport/http-client.js) and a composed read policy
 // (engine/transport/send-hooks.js composeAdmission), loaded normally and inside a bare V8 context.
 //
-// - A call's claim is held from its first controlled ingress, the SDK's own entries (engine/compat/sdk-v1-over-v2.js) and
+// - A call's claim is held from its first controlled ingress, the SDK's own entries (engine/transport/sdk-facade.js) and
 //   the entry-checked clients (a checked GET, a theme session's client) included, and let go exactly once on every exit
 //   that does not leave — in the same turn as the failure, and when the completion its adapter hands back cannot be read.
 // - A ticket is the authority of the one call that handed it on, on the very options object it handed on, while that call
@@ -792,14 +792,14 @@ test('claim ownership (node): a header list is checked as the copy that is kept 
   }, 1, ['length', '0', '1']]);
 });
 
-// The compat SDK's own entries (engine/compat/sdk-v1-over-v2.js createDataverseShim) assemble a request — its solution
+// The compat SDK's own entries (engine/transport/sdk-facade.js createDataverseShim) assemble a request — its solution
 // header from the caller's options (its getter read twice), its same-origin check through the URL port (the link, then the
 // instance) — before they reach the view: each opens
 // its call at the view's entry first, so the call is claimed (pending) while that code runs. The vendored SDK, real.
 test('claim ownership (node): the SDK\'s own entries hold the call\'s claim while they assemble it — the solution header\'s getter and the URL port of a followed link run with the call pending; each request leaves once', async () => {
   const V2_NODE = require('../vendor/cds-maker-sdk.v2.node.cjs');
   const V2 = require('../vendor/cds-maker-sdk.v2.core.cjs');
-  const { createCompatMakerSdkFactory } = require('../../engine/compat/sdk-v1-over-v2.js');
+  const { createCompatMakerSdkFactory } = require('../../engine/transport/sdk-facade.js');
   const dir = makeTempDir('claim-ownership-');
   try {
     const pending = [];
@@ -832,7 +832,7 @@ test('claim ownership (node): the SDK\'s own entries hold the call\'s claim whil
 test('claim ownership (node): an SDK over an entry-checked client, or over a closed view, refuses each call at its entry — no URL port, no header getter, nothing sent (control: an open view sends)', async () => {
   const V2_NODE = require('../vendor/cds-maker-sdk.v2.node.cjs');
   const V2 = require('../vendor/cds-maker-sdk.v2.core.cjs');
-  const { createCompatMakerSdkFactory } = require('../../engine/compat/sdk-v1-over-v2.js');
+  const { createCompatMakerSdkFactory } = require('../../engine/transport/sdk-facade.js');
   const dir = makeTempDir('claim-entry-');
   try {
     const asked = [];

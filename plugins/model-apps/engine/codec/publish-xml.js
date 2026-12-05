@@ -4,7 +4,7 @@
 // The HTTP client (engine/transport/http-client.js) is the ONE layer that re-sends a publish, and only one SQL chose as a deadlock victim — its
 // transaction was rolled back, so it did nothing — 1 s, 2 s and 4 s apart. Every other failed publish is sent once (`publishOnce`): one the
 // customization lock refused is not shown to have changed nothing, and an accepted re-send of one was measured publishing old content. The
-// SDK's connection is made with `deadlockResend: false` (engine/compat/sdk-v1-over-v2.js), so neither the SDK nor this function sends it
+// SDK's connection is made with `deadlockResend: false` (engine/transport/sdk-facade.js), so neither the SDK nor this function sends it
 // again on top: a publish costs the client's sends and no more, whoever made it.
 //
 // The request (https://learn.microsoft.com/power-apps/developer/data-platform/webapi/reference/publishxml):

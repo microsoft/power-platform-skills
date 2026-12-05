@@ -55,6 +55,8 @@ function ambientThemeRunFor(sdk) {
   if (!isHolder(sdk)) return createAppThemeRun(ambientThemeReads);
   if (ambientRuns.has(sdk)) return ambientRuns.get(sdk);
   const run = createAppThemeRun(ambientThemeReads);
+  // A name only: the SDK's client is the key of the shared key proof (a WeakSet entry), never called; the theme's reads go through
+  // the run's own read view.
   const client = sdk.dataverse;
   if (isHolder(client)) shareKeyProof(run, client, provenKeyClients);
   ambientRuns.set(sdk, run);

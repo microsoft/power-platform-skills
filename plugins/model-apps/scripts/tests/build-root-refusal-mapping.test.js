@@ -2,7 +2,7 @@
 // What a caller of the vendored SDK receives when a write root refuses a call before the socket. The root refuses a call whose
 // scope has closed with a plain Error coded `gate-scope-refused` (engine/context/scope-lineage.js), and its gate run marks that
 // refusal, under a registered symbol, with how many mutations the refusing scope had handed off by then
-// (engine/gates/refusal-count.js). The compatibility layer (engine/compat/sdk-v1-over-v2.js) rethrows a MARKED refusal, at
+// (engine/gates/refusal-count.js). The compatibility layer (engine/transport/sdk-facade.js) rethrows a MARKED refusal, at
 // every exit a transport failure leaves it by, as the SDK's typed `GATE_SCOPE_REFUSED` with the marker; any other non-SDK
 // rejection is still worded as a ConnectionError of status 0 with the rejection as its `cause`. These tests pin, with the real
 // bundle, (1) how many times the SDK sends a refused call (2) what the build's retry rule (host/retry-policy.js,
@@ -134,7 +134,7 @@ test('a raw call the root refuses is typed at the raw closed-view door too — n
   try {
     const err = await failure(at.leaked.dataverse.post('/contoso_things', {}));
     assert.equal(at.server.seen.length, 0);
-    assert.deepEqual(at.calls, [], 'the raw closed-view door (sdk-v1-over-v2.js gatedMembers) refuses before it calls the client at all');
+    assert.deepEqual(at.calls, [], 'the raw closed-view door (transport/sdk-facade.js gatedMembers) refuses before it calls the client at all');
     assert.ok(err instanceof bundle.SdkError);
     assert.equal(err.code, 'GATE_SCOPE_REFUSED');
     assert.equal(err.message, 'a POST was not sent: its scope is closed');

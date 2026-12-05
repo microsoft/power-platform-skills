@@ -73,6 +73,9 @@ const ROOTED = new RegExp(String.raw`\$\{?(?:CLAUDE_)?PLUGIN_ROOT\}?[\\/]+(scrip
 // A copy of the shared telemetry workflow (shared/skills/telemetry): its first command is Power Pages' own CLI, which this plugin
 // does not ship; the next line runs the synced CLI it does.
 const ROOTED_ELSEWHERE = { 'plugins/model-apps/skills/telemetry/telemetry-workflow.md': ['scripts/telemetry-config.js'] };
+// A path read out of ANOTHER commit, where it exists: the workflow takes the released SDK bundle out of the release it compares with
+// (`git cat-file blob FETCH_HEAD:<path>`, scripts/tests/helpers/previous-bundle.js), and that bundle is no longer in this tree.
+const AT_ANOTHER_COMMIT = { '.github/workflows/model-apps-script-tests.yml': ['scripts/vendor/cds-maker-sdk.cjs'] };
 
 // The arguments of the call whose '(' is at `open`, each a list of tokens, split at the commas of its own depth.
 function callArgs(t, open) {
@@ -173,6 +176,7 @@ function danglingPluginPaths(rel, text) {
   const lineOf = (index) => text.slice(0, index).split('\n').length;
   for (const m of text.matchAll(WRITTEN)) {
     const target = `${m[1]}/${m[2].replace(/[\\/]+/g, '/')}`;
+    if ((AT_ANOTHER_COMMIT[rel] || []).includes(target)) continue;
     if (!fs.existsSync(path.join(PLUGIN_ROOT, target))) out.push(`${rel}:${lineOf(m.index)} names plugins/model-apps/${target}`);
   }
   if (rel.startsWith('plugins/model-apps/')) {
@@ -234,5 +238,10 @@ test('no file in the repository names a path into this plugin\'s scripts/ or eng
     return !text.includes(`/${target}`);
   }));
   assert.deepEqual(stale, [], 'an exception in ROOTED_ELSEWHERE no longer matches its file: remove it');
+  const staleElsewhere = Object.entries(AT_ANOTHER_COMMIT).filter(([rel, targets]) => targets.some((target) => {
+    const text = fs.existsSync(path.join(REPO_ROOT, rel)) ? fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8') : '';
+    return !text.includes(`plugins/model-apps/${target}`) || fs.existsSync(path.join(PLUGIN_ROOT, target));
+  }));
+  assert.deepEqual(staleElsewhere, [], 'an exception in AT_ANOTHER_COMMIT no longer matches its file, or names a path that exists: remove it');
   assert.deepEqual(dangling, [], 'repoint each to where the module lives now (or remove the mention)');
 });

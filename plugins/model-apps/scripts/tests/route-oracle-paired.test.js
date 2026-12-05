@@ -57,7 +57,7 @@ test('a theme write refused after it was counted leaves the theme unknown, with 
   const handedOff = server.theme.requests.length;
   const before = server.writes();
   // The set's first write (its version web resource) is refused by the client below the read policy, the way a call entry that
-  // opens no call refuses (engine/compat/sdk-v1-over-v2.js, `gate-scope-refused`).
+  // opens no call refuses (engine/transport/sdk-facade.js, `gate-scope-refused`).
   server.refuseBeforeHandoff(VERSION_WRITE);
   const result = await server.run(THEME);
   assert.deepEqual(server.theme.refusedBeforeHandoff.map((line) => line.replace(/\?.*$/, '')), [VERSION_WRITE], 'the injected refusal is the one met');

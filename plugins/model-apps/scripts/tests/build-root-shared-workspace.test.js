@@ -205,7 +205,7 @@ test('unbound and frozen: the base SDK itself sends nothing (no ticket of the ru
 });
 
 // A view kept past the scope it was opened in (a producer that leaked its child) is refused at the call entry the SDK opens FIRST
-// (engine/compat/sdk-v1-over-v2.js gatedMembers): before the caller's options, its headers getter included, are read.
+// (engine/transport/sdk-facade.js gatedMembers): before the caller's options, its headers getter included, are read.
 test('a child view kept after its scope settled is refused before any getter of the caller\'s options is read, and sends nothing', async () => {
   const server = await org();
   try {
@@ -261,7 +261,7 @@ test('separate solution and provision workspaces, disposed by their owner at the
 // `withSessionTransport` has no guard of its own, so the only refusal left is the layer's — the one a bundle lacking that guard
 // would rely on.
 test('the compatibility layer\'s own dispose guard: over an SDK whose session view has no guard, a view derived after `dispose` is still refused, before `wrap` or the SDK is asked', async () => {
-  const { createCompatMakerSdkFactory } = require('../../engine/compat/sdk-v1-over-v2.js');
+  const { createCompatMakerSdkFactory } = require('../../engine/transport/sdk-facade.js');
   let asked = 0;
   const guardless = { ...bundle, withSessionTransport: (session) => { asked += 1; return session; } };
   const createMakerSdk = createCompatMakerSdkFactory(guardless, { parseUrl: (text) => new URL(text) });
