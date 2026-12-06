@@ -5397,7 +5397,9 @@ rejected a complete page saved with CRLF endings.
   the generator, and fix the rule. **The oracle tests skip themselves where the variable is not set** (`TYPESCRIPT_ORACLE_PATH`, `BABEL_ORACLE_PATH`, `BASE_LIB_PATH`) **and fail where it is set and the package or the lexer cannot be loaded**
   (`tests/helpers/typescript-oracle.js` throws), so a wrong path or a renamed file cannot turn the job green without running them. The CI job `test-model-apps-lexer-oracles` (`.github/workflows/model-apps-script-tests.yml`) installs
   TypeScript 5.8.3 and `@babel/parser` 7.29.7 under `$RUNNER_TEMP` — outside the plugin, which ships no dependency, with `--ignore-scripts`, at exact versions — fetches the lexer of the 2.13.0 release by its commit hash, sets
-  the three variables, and runs `node scripts/run-tests.js`, on Ubuntu with Node 20 and with Node 22: the lexer reads identifier characters by
+  the three variables, and runs `node scripts/run-tests.js --oracles` — only the test files that read one of them or `MODEL_APPS_RELEASED_SCRIPTS`,
+  directly or through a test helper (`scripts/tests/helpers/oracle-tests.js` holds the list; the run refuses, and `oracle-tests.test.js` fails, when a
+  file that reads one is not on it) — on Ubuntu with Node 20 and with Node 22: the lexer reads identifier characters by
   Unicode property escapes, whose tables come with each Node version's engine. A new TypeScript release can change what a sweep judges: raise the pin in the same change, and run the sweeps.
 - **The residual net does not depend on the lexer, and has no exemption.** After forward resolution the
   RESOLVED source is read again — the copy can read differently from the source, because each token became a
@@ -7570,6 +7572,7 @@ node scripts/run-tests.js --area teardown                        # the stamped t
 node scripts/run-tests.js --area build,gates --layer root         # a comma list is any of its labels; options combine (all must match)
 node scripts/run-tests.js --kind pin --shard=1/2                  # --shard deals out the selection, not the whole suite
 node scripts/run-tests.js --area teardown --list                  # print the files it would run (stdout), run nothing
+node scripts/run-tests.js --oracles                               # the files that read the parser-oracle paths (the lexer-oracle CI job)
 ```
 
 The run (`scripts/tests/helpers/test-select.js`) prints how many stamped files it selected, and how many files carry no valid stamp
