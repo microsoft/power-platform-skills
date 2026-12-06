@@ -5953,17 +5953,18 @@ NODE20_BIN=/path/to/node20/bin node scripts/run-tests.js --with-sdk /path/to/sdk
   suite's, which the end of the file removes when it is empty (and leaves, for the run to name, when it is not).
   That folder's name is short whatever the file is called — `own-<first letter of each word of the file's
   name>-<4 hex digits of a hash of it>-<random>`, 22 characters at most — because a workspace is two levels
-  below it and Windows refuses `fs.mkdtempSync` a folder path of 248 characters or more. The folder the suite
-  runs in is the plugin's own, so the run FAILS too, naming the folder, when a test makes a
-  `.maker-workspace` there that was not there before the run (a build opens `<app folder>/.maker-workspace`
+  below it and Windows refuses `fs.mkdtempSync` a folder path of 248 characters or more. The suite runs in
+  `evals/model-apps/suite`, and the run watches that folder and `plugins/model-apps` both: it FAILS, naming the folder, when a
+  test makes a `.maker-workspace` in either that was not there before the run, and when `git status` reports a change under
+  `plugins/model-apps` that was not there before the run (a build opens `<app folder>/.maker-workspace`
   unless it is given a workspace, so a test must never hand a build `process.cwd()`; `sdk-build.test.js`
   gives a build that names no app folder one of its own). The runner removes such a folder only when it is
   empty, so that the next run is not blind to the leak; one with anything in it, a link or a file is left where it
   is and the run says so (`kept`), since it cannot tell a test's folder from the workspace of a build another
   process started beside the suite and deletes nothing it cannot show to be its own — delete it by hand.
   **CI runs this command in four parts per cell (`--shard=<n>/4`)** (`.github/workflows/model-apps-script-tests.yml`) on any PR into `main`
-  touching `plugins/model-apps/**`, `evals/model-apps/**`, `shared/telemetry/**`, `shared/skills/**` or the
-  workflow itself, across ubuntu × windows × macos and Node 20 × 22.
+  touching `plugins/model-apps/**`, `evals/model-apps/**`, the root `package.json` (its `#model-apps/*` alias),
+  `shared/telemetry/**`, `shared/skills/**` or the workflow itself, across ubuntu × windows × macos and Node 20 × 22.
   The parts are dealt by the seconds each test file took in CI, recorded in
   `scripts/tests/helpers/test-durations.json` (`helpers/test-shard.js`): heaviest first, each file to the
   lightest part, and each part starts its heaviest files first, so the four take about as long. A new
@@ -7594,8 +7595,9 @@ unchanged by any of this — before a merge; the selected run says so before its
 ### Path length
 
 The plugin is installed by copying its folder under the user's profile, and on Windows a path over 260 characters can fail
-to install or to load. `scripts/tests/plugin-path-length.test.js` (area `architecture`) fails when a tracked path under
-`plugins/model-apps` is longer than 140 characters counted from the repository root. Workspace files carry a 64-hex digest in
+to install or to load. `evals/model-apps/suite/scripts/tests/plugin-path-length.test.js` (area `architecture`) fails when a tracked path under
+`plugins/model-apps` is longer than 100 characters, or one under `evals/model-apps` longer than 140, counted from the
+repository root. Workspace files carry a 64-hex digest in
 their names (`page-ownership.created.<sha256>.json`, `managed-bindings.<sha256>.json`), so a fixture holding one keeps it under
 a shorter name — the digest cut to 12 characters — and its test writes it under the real name into its own temp folder with
 `scripts/tests/helpers/digest-fixture-names.js` (`copyFixture`, `storedName`, `storedPath`); the real names come from the

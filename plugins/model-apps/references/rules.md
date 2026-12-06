@@ -38,7 +38,8 @@ Comprehensive rules for generating generative page code. Read this file during c
 Only the generated `package.json` dependencies below are available. Do NOT use
 any other library. `engine/features/pages/supported-dependencies.js` is the source of
 truth for names, versions, and feature gates; this example is validated against
-that module by `scripts/tests/supported-dependencies-docs.test.js`.
+that module by `evals/model-apps/suite/scripts/tests/supported-dependencies-docs.test.js` (in the repository only; an
+installed plugin carries no tests).
 
 ```json
 {
