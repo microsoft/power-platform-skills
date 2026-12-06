@@ -104,7 +104,7 @@ When a CLI test harness maps `parseArgs` to a fixed result, use `scripts/tests/h
 
 Marketplace installs copy only one plugin directory, so pcf carries physical copies of model-apps helpers needed by PCF scripts. `scripts/validate-plugin-copies.js` is the source of truth for the copy list and subset rules, including the PCF-specific `emitResult` JSON error contract in `dataverse-auth.js`. The subset check also requires every top-level declaration a retained function closes over, so deleting an import such as `nearestName` fails even when the function text still matches.
 
-Run `node --test scripts/tests/model-apps-copies.test.js` after changing any copied source. Refresh verbatim copies with `Copy-Item` from `plugins/model-apps`; refresh the SDK by re-vendoring it in model-apps first, then copying the resulting bundle into pcf. Telemetry configuration follows the shared-tenant rule below.
+Run `node --test scripts/tests/model-apps-copies.test.js` after changing any copied source. Refresh verbatim copies with `Copy-Item`: product and library copies from `plugins/model-apps`, and the four shared test helpers (`capability-ledger.js`, `flag-probe-preload.js`, `az-guard.js`, `node-test-suite.js`) from model-apps' suite at `evals/model-apps/suite/scripts/tests/helpers/` (pcf's own `scripts/tests/helpers/plugin-root.js` gives them the roots they ask for); refresh the SDK by re-vendoring it in model-apps first, then copying the resulting bundle into pcf. Telemetry configuration follows the shared-tenant rule below.
 
 ## Telemetry
 
@@ -137,7 +137,7 @@ Any integration with `/model-apps:app-builder` stays at the skill level. With bo
 
 `docs/capability-ledger.json` maps every entry script with each flag and subcommand, every hook in `hooks/hooks.json`, every capability heading of `docs/pcf-capabilities.md` and every heading of the skill flows in `skills/pcf/` and `skills/telemetry/` to what serves it and the test that exercises it. For a flag, `passedBy` names a test that actually runs the script with that flag; a flag no test passes yet is listed under `untestedFlags`. `scripts/tests/capability-ledger.test.js` fails when something has no row, a row points at something gone, or a script, flag or hook disappears without being marked `"retired"` (or listed in `"retiredFlags"`) with the reason. Refresh with `node scripts/tests/helpers/capability-ledger.js --write`: it adds rows and updates `passedBy` but never removes a row; fill any `TODO` by hand. `report-issue` is a shared skill owned by `shared/skills/` and is not listed.
 
-The ledger reads flags and test text, not behaviour: a flag still accepted but ignored is caught only by a test that asserts its effect (as `pcf-inventory.test.js` and `pcf-verify-cli.test.js` do for `--workspace`). `scripts/tests/helpers/capability-ledger.js` and `flag-probe-preload.js` are verbatim copies of model-apps' (the PCF-specific part is `capability-ledger.config.js`); refresh them with `Copy-Item`.
+The ledger reads flags and test text, not behaviour: a flag still accepted but ignored is caught only by a test that asserts its effect (as `pcf-inventory.test.js` and `pcf-verify-cli.test.js` do for `--workspace`). `scripts/tests/helpers/capability-ledger.js` and `flag-probe-preload.js` are verbatim copies of model-apps' suite helpers in `evals/model-apps/suite/scripts/tests/helpers/` (the PCF-specific part is `capability-ledger.config.js`); refresh them with `Copy-Item` from there.
 
 ## Testing commands
 

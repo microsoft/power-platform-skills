@@ -104,7 +104,13 @@ Test a plugin locally by launching your AI agent with the plugin path:
 claude --plugin-dir /path/to/plugins/<plugin-name>
 ```
 
-No root-level build, lint, or test commands exist. Build/test tooling lives inside each plugin.
+No root-level build, lint, or test commands exist. Build/test tooling lives with each plugin — inside it, or, where an
+install should not carry it, beside it under `evals/<plugin>/`. The model-apps suite is the example: its tests, helpers, fixtures
+and runner live in `evals/model-apps/suite/` (run `node scripts/run-tests.js` from there), and reach the plugin through
+the root `package.json`, which holds only `"private"` and the `imports` alias `#model-apps/*` → `./plugins/model-apps/*`. The
+alias is for test code only: the plugin itself must never use it nor require anything under `evals/` (an installed plugin has
+neither), which `evals/model-apps/suite/scripts/tests/no-tests-in-plugin.test.js` enforces along with no test file,
+fixture or runner reappearing under `plugins/model-apps`.
 
 ## CI
 
@@ -116,7 +122,7 @@ runs standalone installer regression tests on Linux and Windows.
 Its path filter covers Code Apps, its Codex catalog, and the compatibility validators.
 
 **Every test workflow is path-filtered** — to a single plugin (`power-pages` → `plugins/power-pages/**`;
-`model-apps` → `plugins/model-apps/**` + `evals/model-apps/**` + the `shared/` sources it bundles;
+`model-apps` → `plugins/model-apps/**` + `evals/model-apps/**` (its suite lives in `evals/model-apps/suite`) + the root `package.json` (the suite's alias) + the `shared/` sources it bundles;
 `pcf` → `plugins/pcf/**` + `evals/pcf/**` + the model-apps/shared sources it bundles), or,
 for code no plugin owns, to that code (`shared-telemetry-tests` → `shared/telemetry/**`;
 `showcase-site` → `site/**` plus every input the site reads: `marketplace.json`, plugin manifests and

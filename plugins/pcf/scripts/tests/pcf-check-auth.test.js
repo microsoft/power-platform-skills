@@ -5,7 +5,7 @@
 // pcf verification or inventory run — which names no connection and builds no table. These tests pin the words
 // pcf's runs now get: the one rule that holds in every plugin (only a step that runs `pac` needs the login), and the
 // hard blocks pcf's push and package paths rely on, unchanged. The same words are pinned in
-// plugins/model-apps/scripts/tests/check-auth.test.js.
+// evals/model-apps/suite/scripts/tests/check-auth.test.js.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

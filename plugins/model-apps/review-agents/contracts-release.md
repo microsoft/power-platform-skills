@@ -36,7 +36,7 @@ The diff touches any of, under `plugins/model-apps/`:
 6. **Release metadata.** Does `CHANGELOG.md` describe the user-visible change, briefly? Is a version
    bump made in the plugin manifest the release process expects?
 7. **Vendored bundles.** Does a re-vendor update its `cds-maker-sdk.provenance.json`, keep existing `.maker-workspace`
-   folders usable or say how they upgrade, and keep the `*-real-bundle.test.js` tests passing against the
+   folders usable or say how they upgrade, and keep the `*-real-bundle.test.js` tests (in `evals/model-apps/suite/scripts/tests/`) passing against the
    new bundle?
 8. **Telemetry.** Does a new field fit the schema the telemetry README documents, carry nothing a maker
    typed, and keep the opt-out working?

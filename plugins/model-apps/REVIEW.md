@@ -64,14 +64,14 @@ section when a change is near it.
 |---|---|---|
 | **Reads fail closed.** A read that fails, is throttled out, or cannot be parsed proves nothing; it is never taken as "absent". | `AGENTS.md`, the reconcile, download and teardown sections | `catch { return [] }` before a create or delete; treating a 404 from a wrong URL as "row gone". |
 | **An unknown outcome is never retried blindly.** A write whose answer was lost is `outcome: 'unknown'` and is settled by reading, not by sending again. | `AGENTS.md`, the page-write and retry paragraphs | A new write error without `transient: false`; a retry loop around a POST. |
-| **Retry is decided from structured facts, never from text.** Status, `error.code`, Node's error code, typed errors. | `host/retry-policy.js`; `scripts/tests/halt-retry-policy.test.js` | Matching words of a message (the message quotes names a maker chose); a new `BuildHalt` with no retry policy. |
+| **Retry is decided from structured facts, never from text.** Status, `error.code`, Node's error code, typed errors. | `host/retry-policy.js`; `evals/model-apps/suite/scripts/tests/halt-retry-policy.test.js` | Matching words of a message (the message quotes names a maker chose); a new `BuildHalt` with no retry policy. |
 | **Some sends happen once.** A request the service may have committed is not re-sent by the HTTP client. | `sendOnce` rules in the HTTP clients; `AGENTS.md` | Routing a non-idempotent call through a client that re-sends on timeout. |
 | **Destructive work is gated.** Removing what a maker has needs `--allow-destructive` or an approval record, and an unattended run never authorizes it. | `AGENTS.md`, the `--allow-destructive` paragraphs and the interaction-mode section | A new delete path that skips the gate; reading "no prompt" as "approved". |
 | **CLI argument contract.** Every `scripts/*.js` declares its flags and validates them first. | `AGENTS.md` → "CLI argument contract"; `host/dataverse-auth.js` `validateFlags` | A new flag not in `known`; a boolean flag that swallows the next word. |
 | **Agents are headless.** Plugin agents return `needs_input`; only the main loop asks the user. | `references/agent-interaction-contract.md`; repository `scripts/validate-agent-interactivity.js` | An interactive tool in an agent's frontmatter; prose that tells an agent to ask. |
-| **Tests run through the real bundle** where the behaviour depends on the vendored SDK. | `AGENTS.md` → "Building & Testing"; the `*-real-bundle.test.js` files | A test that mocks the SDK for behaviour the SDK owns, so an SDK change cannot fail it. |
+| **Tests run through the real bundle** where the behaviour depends on the vendored SDK. | `AGENTS.md` → "Building & Testing"; the `*-real-bundle.test.js` files in `evals/model-apps/suite/scripts/tests/` | A test that mocks the SDK for behaviour the SDK owns, so an SDK change cannot fail it. |
 | **Feature flags ship off.** A new behaviour behind a flag defaults off; the flag is flipped first and removed later. | `feature-flags.json`; `host/feature-flags.js` | A default of `true`; removing a flag and its off path in the same change that flips it. |
-| **Copies stay identical.** Code copied into another plugin, and the bundled telemetry library, match their source. | Repository `scripts/validate-plugin-copies.js`; `scripts/tests/telemetry-lib-copy.test.js` | Editing a copy and not its source, or the reverse. |
+| **Copies stay identical.** Code copied into another plugin, and the bundled telemetry library, match their source. | Repository `scripts/validate-plugin-copies.js`; `evals/model-apps/suite/scripts/tests/telemetry-lib-copy.test.js` | Editing a copy and not its source, or the reverse. |
 | **CI never sends telemetry.** A job that can run a telemetry-emitting script sets the opt-out variable. | `AGENTS.md` → "Telemetry"; repository `AGENTS.md` | A new workflow job without `POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: "1"`. |
 | **Skill descriptions stay short.** Under 1,024 characters; process detail belongs in the skill. | Repository `scripts/validate-skill-descriptions.js` | Adding steps to a `description:`. |
 | **Architecture does not regress.** Cycles, I/O reach, file size, entry-script size, skill coupling. | [`docs/architecture/guardrails.md`](docs/architecture/guardrails.md) | A baseline raised by hand without a reason in the PR. |
@@ -81,7 +81,7 @@ section when a change is near it.
 This repository is public. In every added or changed line, check for: internal host names, repository
 names or paths; real environment URLs, tenant or organization ids (use `https://contoso.crm.dynamics.com`);
 pointers into documents a reader cannot open (review ids, plan numbers, round numbers); who or what
-reviewed the change. `scripts/tests/review-references-hygiene.test.js` and the repository's
+reviewed the change. `evals/model-apps/suite/scripts/tests/review-references-hygiene.test.js` and the repository's
 `scripts/validate-no-real-environments.js` catch the common shapes; read for the rest.
 
 ## Test quality
@@ -92,7 +92,7 @@ reviewed the change. `scripts/tests/review-references-hygiene.test.js` and the r
 - A fake is the narrowest seam that works: a fake HTTP server or the real bundle over a fake transport
   before a mocked module.
 - No sleeping for time; inject the clock. No dependence on test order or on the OS temp folder being empty
-  (use `scripts/tests/helpers/temp-dirs.js`).
+  (use `evals/model-apps/suite/scripts/tests/helpers/temp-dirs.js`).
 - A fixed bug has a regression test named for the behaviour, not for the ticket.
 
 ## Evidence gates
@@ -105,4 +105,4 @@ checked.
 | Writes, retry, recovery, local state (leases, snapshots, journals) | For each new or changed write: what happens if the process dies right after the send, and on the re-run. Name the test that drives that sequence. |
 | Contracts and schemas (App Spec, plan, CLI flags, JSON results) | Both sides of the contract changed together: the validator, the producer, the consumer, the reference doc, and an old input still accepted or refused on purpose. |
 | Skill, reference and agent text | The text matches the code it describes: every flag, file and outcome it names exists. Run the skill-routing or structural evals when routing text changes. |
-| Code meant to run outside Node (an `engine/` folder, when there is one) | The layer test passes, and a test loads the module through `scripts/tests/helpers/bare-context.js`. |
+| Code meant to run outside Node (an `engine/` folder, when there is one) | The layer test passes, and a test loads the module through `evals/model-apps/suite/scripts/tests/helpers/bare-context.js`. |

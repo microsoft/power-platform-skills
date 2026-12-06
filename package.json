@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "imports": {
+    "#model-apps/*": "./plugins/model-apps/*"
+  }
+}

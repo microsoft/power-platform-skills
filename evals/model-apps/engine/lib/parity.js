@@ -12,7 +12,7 @@
 //                       refusal must be one of the named refusal codes, and it is counted, not hidden.
 //
 // The profile comparison itself, and the operations each App Spec is put through, are the plugin's own
-// (plugins/model-apps/scripts/tests/helpers/profile-agreement.js), which its test suite runs on a few specs; this eval runs them
+// (evals/model-apps/suite/scripts/tests/helpers/profile-agreement.js), which its test suite runs on a few specs; this eval runs them
 // on every App Spec, and adds the strict realm and the list of known crashes.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -20,15 +20,18 @@ const path = require('node:path');
 const REPO = path.join(__dirname, '..', '..', '..', '..');
 const PLUGIN = path.join(REPO, 'plugins', 'model-apps');
 const pluginFile = (...parts) => path.join(PLUGIN, ...parts);
+// The plugin's tests and their helpers live in the suite, beside this evaluation, not in the plugin a maker installs.
+const SUITE = path.join(REPO, 'evals', 'model-apps', 'suite');
+const suiteFile = (...parts) => path.join(SUITE, ...parts);
 
 const { bundleEngine } = require(pluginFile('scripts', 'host', 'bundle-engine.js'));
 const { parse: nodeParse } = require(pluginFile('scripts', 'host', 'node', 'url.js'));
-const { createStrictRealm } = require(pluginFile('engine', 'tests', 'helpers', 'strict-realm.js'));
-const { readCorpus } = require(pluginFile('scripts', 'tests', 'helpers', 'app-spec-contract-corpus.js'));
+const { createStrictRealm } = require(suiteFile('engine', 'tests', 'helpers', 'strict-realm.js'));
+const { readCorpus } = require(suiteFile('scripts', 'tests', 'helpers', 'app-spec-contract-corpus.js'));
 const {
   NAMED_REFUSALS, OPERATION_COUNT, OPERATION_LABELS, RESULT_SHAPE, CRASH, operationsFor, envelopeProblem, agree, expectedFinding,
   createProfileEngines,
-} = require(pluginFile('scripts', 'tests', 'helpers', 'profile-agreement.js'));
+} = require(suiteFile('scripts', 'tests', 'helpers', 'profile-agreement.js'));
 
 // ---------------------------------------------------------------------------------------------------------------------------
 // Fixtures: every App Spec the model-apps evals and tests ship.
@@ -64,7 +67,7 @@ function specFiles() {
 /**
  * The fixtures to compare, as { name, spec, source }:
  *   'smoke'  the committed App Spec files (specFiles above);
- *   'full'   those and every spec of the App Spec contract corpus (plugins/model-apps/scripts/tests/golden/app-spec-contract.json.gz):
+ *   'full'   those and every spec of the App Spec contract corpus (evals/model-apps/suite/scripts/tests/golden/app-spec-contract.json.gz):
  *            the samples and eval fixtures as they were frozen, deterministic mutations of them that reach the error paths, and
  *            the specs the plugin's test suite itself hands the contract;
  *   default  the committed files and every `stride`-th corpus spec: the same set, cut to a size CI runs on every system.
