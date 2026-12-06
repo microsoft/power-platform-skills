@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // host/sdk-http-client.js — the access token is taken out of what a service or a transport says before it can become an SDK message. The SDK turns an answer that is not
 // a success into a `ConnectionError` that QUOTES the body, and the scripts print that message, so an authorization layer or a gateway that repeats the token it rejected — whole
 // or in part — would print it. The Power Apps client has always done this for its own answers (tests/power-apps-service-client.test.js); this is the same, shared, rule for the

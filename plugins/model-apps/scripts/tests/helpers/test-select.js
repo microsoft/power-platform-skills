@@ -5,6 +5,7 @@
 //   node scripts/run-tests.js --area build,gates --layer root          build or gates files that drive a composed root
 //   node scripts/run-tests.js --kind pin --shard=1/2                   the first of two parts of the pin files
 //   node scripts/run-tests.js --area teardown --list                   print them, one a line, and run nothing
+//   node scripts/run-tests.js --oracles                                the files that read the parser-oracle variables (oracle-tests.js)
 //
 // The whole suite is about 20,000 tests and takes 20 to 30 minutes on a developer's machine, so a contributor who changed one area wants
 // that area's tests first, in a minute or two. A selected run is that quicker loop and never the merge gate: the older test files carry no
@@ -16,14 +17,15 @@
 
 const { LABELS, KEYS, readStamp } = require('./test-stamp.js');
 const { filesOfShard } = require('./test-shard.js');
+const { ORACLE_TESTS, deriveOracleTests } = require('./oracle-tests.js');
 
-const USAGE = 'Usage: node scripts/run-tests.js [--area <a>[,<b>]] [--layer <l>[,<m>]] [--kind <k>[,<j>]] [--list] [--shard=<index>/<total>] [--with-sdk <sdk-repo-path>]';
+const USAGE = 'Usage: node scripts/run-tests.js [--area <a>[,<b>]] [--layer <l>[,<m>]] [--kind <k>[,<j>]] [--oracles] [--list] [--shard=<index>/<total>] [--with-sdk <sdk-repo-path>]';
 const GATE = 'A selected run is not the merge gate: before a merge, run the whole suite, node scripts/run-tests.js with no --area, --layer or --kind.';
 // `--area teardown` and `--area=teardown`; the value is a comma list with no empty item.
 const OPTION = /^--(area|layer|kind)(?:=(.*))?$/s;
 // What is near enough to a selection option to be a slip (`--areas`, `--kinds=pin`, `--list=yes`) is refused rather than ignored: the runner
 // ignores an argument it does not know, so a misspelt selection would otherwise start the whole 20-30 minute suite.
-const NEAR = /^--(?:area|layer|kind|list)/;
+const NEAR = /^--(?:area|layer|kind|list|oracle)/;
 
 const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 const refused = (message) => ({ exit: 2, stderr: `${message}\n${USAGE}\n` });
@@ -34,9 +36,11 @@ function selectOption(args) {
   const given = [];
   const strays = [];
   let list = false;
+  let oracles = false;
   for (let at = 0; at < args.length; at += 1) {
     const arg = args[at];
     if (arg === '--list') { list = true; continue; }
+    if (arg === '--oracles') { oracles = true; continue; }
     // The SDK path is --with-sdk's value, not a stray word (run-tests.js reads it; a selection then refuses --with-sdk below).
     if (arg === '--with-sdk' && args[at + 1] !== undefined && !args[at + 1].startsWith('--')) { at += 1; continue; }
     const match = OPTION.exec(arg);
@@ -57,6 +61,12 @@ function selectOption(args) {
     select[key] = [...new Set(labels)];
     given.push({ key, value, end: at });
   }
+  // The lexer-oracle CI job's files: a list of their own, chosen by what they read rather than by stamp, so they combine with no label.
+  if (oracles) {
+    if (given.length) return { error: '--oracles selects the files that read the parser-oracle variables: give it without --area, --layer or --kind' };
+    if (strays.length) return { error: `unexpected argument "${strays[0].arg}"` };
+    return { oracles, list };
+  }
   if (!given.length) return list ? { error: '--list prints the files a selection runs: give --area, --layer or --kind with it' } : { select: null };
   // Only with a selection: the runner ignores words it does not know, and the full run keeps doing so. In a selection a stray word is
   // almost always a second label typed with a space (`--area build gates`), which would otherwise be dropped without a word.
@@ -74,8 +84,9 @@ function selectOption(args) {
 //   { exit, stderr, stdout? }               refused (2), or --list (0): print, run nothing, exit with `exit`
 //   { files, report, note }                 run `files`; print `report` before the tests and `note` under the summary
 function selectedRun(args, files, read, shard) {
-  const { select, list, error } = selectOption(args);
+  const { select, oracles, list, error } = selectOption(args);
   if (error) return refused(error);
+  if (oracles) return oracleRun(args, files, read, shard, list);
   if (!select) return null;
   // The SDK's Jest suite has no stamps, so a selection cannot choose from it, and running all of it would not be what was asked for.
   if (args.includes('--with-sdk')) return refused('a selected run covers the plugin suite only: run --with-sdk without --area, --layer or --kind');
@@ -107,6 +118,32 @@ function summarize(results, note) {
   const lines = results.map((r) => `  ${r.skipped ? 'SKIP' : r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.skipped ? ` (${r.skipped})` : ''}`);
   const exitCode = results.every((r) => r.ok) ? 0 : 1;
   return { lines: note ? [...lines, note] : lines, exitCode };
+}
+
+// The committed oracle list, run only when it is still the list the code gives: a test that came to read a variable and is not on it would
+// otherwise skip its oracle checks in the one job that sets them, and pass. Refused (2), naming each file to add or drop.
+function oracleRun(args, files, read, shard, list) {
+  if (args.includes('--with-sdk')) return refused('--oracles covers the plugin suite only: run --with-sdk without it');
+  const slash = (file) => file.split('\\').join('/');
+  const derived = deriveOracleTests(files, (file) => read(file));
+  const missing = derived.filter((file) => !ORACLE_TESTS.includes(file));
+  const stale = ORACLE_TESTS.filter((file) => !derived.includes(file));
+  if (missing.length || stale.length) {
+    return refused([
+      'the oracle list in scripts/tests/helpers/oracle-tests.js is not the list the code gives:',
+      ...missing.map((file) => `  ${file} reads a parser-oracle variable: add it to ORACLE_TESTS`),
+      ...stale.map((file) => `  ${file} reads none: drop it from ORACLE_TESTS`),
+    ].join('\n'));
+  }
+  const chosen = files.filter((file) => ORACLE_TESTS.includes(slash(file)));
+  const part = filesOfShard(chosen, shard);
+  if (!part.length) return refused(`part ${shard.index} of ${shard.total} of the ${plural(chosen.length, 'oracle file')} holds no file: ask for fewer parts`);
+  const report = [
+    `selected the ${plural(chosen.length, 'test file')} that read the parser-oracle variables (scripts/tests/helpers/oracle-tests.js)${shard ? `; this is part ${shard.index} of ${shard.total} of them (${plural(part.length, 'file')})` : ''}`,
+    GATE,
+  ].join('\n');
+  if (list) return { exit: 0, stdout: part.map((file) => `${file}\n`).join(''), stderr: `${report}\n` };
+  return { files: part, report: `${report}\n`, note: '  NOTE  selected by --oracles: not the merge gate — run node scripts/run-tests.js with no selection before a merge' };
 }
 
 module.exports = { USAGE, selectOption, selectedRun, summarize };

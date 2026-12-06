@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=entry kind=behaviour
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -567,6 +567,8 @@ test('the stand-in is a /bin/sh script of mode 0755 that execs node with every a
 const WORKFLOW = path.resolve(__dirname, '..', '..', '..', '..', '.github', 'workflows', 'model-apps-script-tests.yml');
 // The step that runs the suite: the plugin's own test command, for the part of the suite its matrix entry names, of `total`.
 const SUITE_RUN = /^ {14}run: node scripts\/run-tests\.js --shard=\$\{\{ matrix\.shard \}\}\/(\d+)[ \t]*$/m;
+// The lexer-oracle job's step: the same command, for the files that read the oracle paths (tests/helpers/oracle-tests.js).
+const ORACLE_RUN = /^ {14}run: node scripts\/run-tests\.js --oracles[ \t]*$/m;
 // The one exception: the sources this plugin ships physical copies of. A change to one is NOT
 // unrelated — telemetry-lib-copy.test.js fails when a copy drifts from its source, and it should
 // fail in the PR that edited the source, not in the next model-apps PR, whose author did not cause it.
@@ -649,10 +651,10 @@ test('the model-apps CI workflow has a read-only token, cancels superseded runs,
 
 // The lexer's oracle tests (every sweep that asks TypeScript or Babel which tokens are data, and the differential
 // against the released lexer) skip themselves where the parsers are not installed, so the suite alone proves
-// nothing about them: one job must install the parsers and run the same suite with them. A text assertion again,
-// for the same reason: what matters is that the versions are exact, that nothing is installed into the plugin,
-// and that the three paths the tests read are set.
-test('the model-apps CI workflow runs the suite once with pinned TypeScript and Babel parsers and the released lexer', () => {
+// nothing about them: one job must install the parsers and run those tests with them (oracle-tests.test.js pins which files
+// those are). A text assertion again, for the same reason: what matters is that the versions are exact, that nothing is
+// installed into the plugin, and that the four paths the tests read are set.
+test('the model-apps CI workflow runs the oracle tests once with pinned TypeScript and Babel parsers and the released lexer', () => {
   const wf = fs.readFileSync(WORKFLOW, 'utf8');
   const start = wf.search(/^ {4}test-model-apps-lexer-oracles:\s*$/m);
   assert.ok(start >= 0, 'a job must run the suite with the parsers');
@@ -666,15 +668,15 @@ test('the model-apps CI workflow runs the suite once with pinned TypeScript and 
   // Installed outside the plugin, without install scripts: the plugin ships no dependencies.
   assert.match(job, /npm install --prefix "\$RUNNER_TEMP\/[^"]+"[^\n]*--ignore-scripts/, 'the parsers are installed under RUNNER_TEMP with --ignore-scripts');
   assert.doesNotMatch(job, /npm (?:install|ci)(?![^\n]*--prefix)/, 'no install may run in the plugin or the repository');
-  // The three paths the tests read.
-  for (const name of ['TYPESCRIPT_ORACLE_PATH', 'BABEL_ORACLE_PATH', 'BASE_LIB_PATH']) {
+  // The four paths the tests read.
+  for (const name of require('./helpers/oracle-tests.js').ORACLE_VARIABLES) {
     assert.match(job, new RegExp(`echo "${name}=[^"]+" >> "\\$GITHUB_ENV"`), `${name} must be exported to the later steps`);
   }
   // The released lexer comes from the commit that released it, by its hash (a branch or a tag moves), and the suite
   // is the plugin's own command.
   const commit = /git fetch --no-tags --depth=1 origin ([0-9a-f]{40})\b/.exec(job);
   assert.ok(commit, 'the released lexer is fetched by a full commit hash');
-  assert.match(job, SUITE_RUN, 'the plugin\'s own test command runs');
+  assert.match(job, ORACLE_RUN, 'the plugin\'s own test command runs, for the oracle tests');
   assert.match(job, /^ {14}working-directory: plugins\/model-apps[ \t]*$/m, 'from the plugin\'s directory');
   // Where the history has that commit, it must be the release: a hash that names another commit would compare
   // the lexer with the wrong one. (A shallow clone, which is what CI has, does not have it; the job fetches it.)
@@ -688,12 +690,12 @@ test('the model-apps CI workflow runs the suite once with pinned TypeScript and 
 });
 
 // The upgrade tests (workspace-upgrade-*-real-bundle.test.js) need the previous release's SDK bundle, which a shallow checkout does not
-// have, and FAIL in CI without it: each job that runs the suite fetches that release by its hash and names the bundle — the same commit
+// have, and FAIL in CI without it: the job that runs the suite fetches that release by its hash (the lexer-oracle job runs none of them) and names the bundle — the same commit
 // helpers/previous-bundle.js checks the bundle's SHA-256 against, so the two cannot drift apart on a re-vendor.
 test('the model-apps CI workflow gives every suite run the previous release\'s SDK bundle the upgrade tests read', () => {
   const { PREVIOUS_RELEASE, BUNDLE_PATH } = require('./helpers/previous-bundle.js');
   const wf = fs.readFileSync(WORKFLOW, 'utf8');
-  for (const id of ['test-model-apps-scripts', 'test-model-apps-lexer-oracles']) {
+  for (const id of ['test-model-apps-scripts']) {
     const job = workflowJob(wf, id);
     const fetchAt = job.indexOf(`git fetch --no-tags --depth=1 origin ${PREVIOUS_RELEASE}`);
     assert.ok(fetchAt >= 0, `${id} fetches the previous release (${PREVIOUS_RELEASE}) by its hash`);
@@ -704,12 +706,12 @@ test('the model-apps CI workflow gives every suite run the previous release\'s S
 });
 
 // The downgrade tests (configuration-protected.test.js) run the release before this one over the binding store this one writes, and FAIL
-// in CI without it: each job that runs the suite fetches that release by its hash and names its scripts — the same commit
+// in CI without it: the job that runs the suite fetches that release by its hash (the lexer-oracle job runs none of them) and names its scripts — the same commit
 // helpers/downgrade-release.js extracts from git history and checks the version of, so the two cannot drift apart on the next release.
 test('the model-apps CI workflow gives every suite run the release before this one, which the downgrade tests run', () => {
   const { DOWNGRADE_RELEASE } = require('./helpers/downgrade-release.js');
   const wf = fs.readFileSync(WORKFLOW, 'utf8');
-  for (const id of ['test-model-apps-scripts', 'test-model-apps-lexer-oracles']) {
+  for (const id of ['test-model-apps-scripts']) {
     const job = workflowJob(wf, id);
     const fetchAt = job.indexOf(`git fetch --no-tags --depth=1 origin ${DOWNGRADE_RELEASE}`);
     assert.ok(fetchAt >= 0, `${id} fetches the release (${DOWNGRADE_RELEASE}) by its hash`);
@@ -766,10 +768,14 @@ test('the model-apps CI workflow runs the eval job on every system and Node vers
 
 // One job could not run the whole suite inside its time limit on a hosted Windows runner, so each job that runs it runs one part of it
 // (run-tests.js --shard). The parts of a system / Node version cell must be 1 to N of the same N, or a file runs in no job of that cell
-// (or in two), and the POSIX re-run, which is not split, runs once a cell.
+// (or in two), and the POSIX re-run, which is not split, runs once a cell. The lexer-oracle job runs its few files whole, once a Node version.
 test('the model-apps CI workflow runs every test file exactly once a cell: the suite jobs run parts 1 to N of N, and the POSIX re-run once', () => {
   const wf = fs.readFileSync(WORKFLOW, 'utf8');
-  for (const id of ['test-model-apps-scripts', 'test-model-apps-lexer-oracles']) {
+  const oracles = workflowJob(wf, 'test-model-apps-lexer-oracles');
+  assert.strictEqual(oracles.split('\n').filter((line) => /run-tests\.js/.test(line) && /^ {14}run:/.test(line)).length, 1, 'the oracle job runs once');
+  assert.match(oracles, ORACLE_RUN, 'the oracle job runs the oracle files');
+  assert.strictEqual(matrixList(oracles, 'shard'), null, 'the oracle job is not split');
+  for (const id of ['test-model-apps-scripts']) {
     const job = workflowJob(wf, id);
     const runs = job.split('\n').filter((line) => /run-tests\.js/.test(line) && /^ {14}run:/.test(line));
     assert.strictEqual(runs.length, 1, `${id} runs the suite once`);

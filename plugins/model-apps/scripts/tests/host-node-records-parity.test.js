@@ -1,4 +1,4 @@
-'use strict'; // @test area=hosts layer=unit kind=transition
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // The Node records adapter (scripts/host/node/records.js) against today's modules, on real folders: each write of today's record
 // keeping (helpers/records-patterns.js) made both ways in two folders that start alike must change them alike — the same steps in
 // the same order (helpers/records-trace.js), the same locks held while the record is staged, the same folder after, the same

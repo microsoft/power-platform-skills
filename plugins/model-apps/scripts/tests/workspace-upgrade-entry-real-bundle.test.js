@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // REAL BUNDLES: a `.maker-workspace` the PREVIOUS release wrote, and a download or a teardown as the FIRST thing this release does
 // with it — no build of this release has re-read a copy first. Each path starts from the state the previous release's bundle left
 // (helpers/workspace-upgrade.js) and is compared with the same step on a workspace this release's bundle wrote. See

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 // engine/features/dashboards/tiles.js: which tile of a deployed dashboard a custom control hosts. The download (which leaves such a tile out of
 // the spec) and verify (which does not hold it to a chart and view of its table) share this one classification, so it is pinned
 // here once — and so is the fact that neither of them keeps a copy of its own.

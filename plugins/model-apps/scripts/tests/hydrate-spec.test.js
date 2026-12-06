@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=unit kind=behaviour
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { hydrateSpec } = require('./helpers/node-read.js');

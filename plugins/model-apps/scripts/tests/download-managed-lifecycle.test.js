@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=entry kind=behaviour
 // The managed download's restore of declared views and charts, and of protected configuration, end to end, on the strict lifecycle org (helpers/fake-lifecycle-org.js,
 // which answers 501 to anything it does not model): a stable build, the CLI's own download main with --include-managed, a complete
 // rebuild of what it wrote (every phase, publish and verify included), and a second download. A restored view or chart must cost a

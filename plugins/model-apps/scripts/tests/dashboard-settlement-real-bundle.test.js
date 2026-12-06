@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=entry kind=behaviour
 // Declared dashboards on the managed settlement (host/dashboard-reconcile.js), through the real maker SDK bundle, the
 // plugin's real HTTP client and the run's real publication barrier, over a fake Dataverse that keeps a saved and a
 // published layer per systemform row (helpers/managed-wire.js). Each test counts what reaches the wire: the content

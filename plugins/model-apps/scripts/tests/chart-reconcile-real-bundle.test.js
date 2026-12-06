@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // Declared chart reconciliation through the REAL vendored SDK over an in-memory
 // savedqueryvisualizations table: the chart type, group-by and measure converge, a maker's palette,
 // colours and custom series properties survive the push, and every refusal sends nothing.

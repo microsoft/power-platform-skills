@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=entry kind=behaviour
 // Declared business process flows on the managed settlement (host/bpf-settlement.js settleDeclaredBpf), through the
 // REAL vendored SDK and the plugin's REAL HTTP client with the workflow-effect gate, over an in-memory workflow table
 // (helpers/workflow-wire.js). Every request is counted: a flow the plugin manages is one workflow row whose stage and

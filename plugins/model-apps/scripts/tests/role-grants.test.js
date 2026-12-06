@@ -1,3 +1,4 @@
+// @test area=features layer=unit kind=behaviour
 // `roleGrants[]` — extend a PRE-EXISTING security role with privileges for a table. AB#6686429.
 //
 // The reported failure: a table, its forms and its nav deployed into an app whose solution already

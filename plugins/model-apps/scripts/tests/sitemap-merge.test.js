@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=pin
 // Unit tests for engine/features/app/sitemap-merge.js (AB#6726727). The end-to-end behaviour through the real SDK is in
 // sitemap-adopt-real-bundle.test.js; these pin the correspondence rules one at a time.
 const { test } = require('node:test');

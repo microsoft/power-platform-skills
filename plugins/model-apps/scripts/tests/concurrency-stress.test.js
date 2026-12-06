@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // CONCURRENCY STRESS — the workspace manifest under interleaved artifact writes.
 //
 // Why this exists: the build engine fans out with `runner.mapLimit(items, concurrency, fn)`, and

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // The read-only manifest view of the managed binding store (host/managed-bindings.js managedManifestView): what verify and
 // download may read. It lists only committed, usable groups; it keeps a declaration exactly (an explicit false is not an
 // absent option); it never writes; and a manifest copied into a workspace is not a binding store, so it authorizes nothing.

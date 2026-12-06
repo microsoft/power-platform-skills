@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // A create that Dataverse refuses because what it asks for already exists is a skip — or, for a table and a relationship, the cue to
 // read what exists — and that answer is recognised by its error CODE, which is the same in every language, as well as by its English
 // words. The words alone halted a rebuild on an environment whose language is Spanish: the platform words its refusals in the caller's

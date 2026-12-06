@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 // `businessRules[]` — the App Spec surface over the SDK's business-rule compiler.
 //
 // Three layers, because a failure in any one of them is silent in a different way:

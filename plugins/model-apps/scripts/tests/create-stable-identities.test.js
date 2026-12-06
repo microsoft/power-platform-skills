@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=entry kind=behaviour
 // Stable create identities (`createIdentity: "stable-v1"`) for declared views and charts, through the real engine
 // (host/sdk-build.js runSdkBuild), the real vendored SDK and the fake Dataverse org: the create is sent with the id the spec
 // derives, the binding is kept in the managed binding store, and a rerun from the same or a fresh workspace binds that row

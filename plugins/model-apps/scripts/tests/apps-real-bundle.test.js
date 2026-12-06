@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=entry kind=behaviour
 // REAL BUNDLE: scripts/apps.js through the plugin's real az-token HttpClient and the real vendored SDK, over a fake Dataverse
 // (helpers/fake-apps-org.js) that answers the reads the script makes and the writes the SDK's app create makes in the shapes the real bundle
 // asks for them. A stub of the SDK can only agree with the script about the SDK; this is what tells the plugin that a re-vendored bundle

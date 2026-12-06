@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=root kind=behaviour
 // REAL BUNDLE contract tests for the capabilities this SDK uptake introduced.
 //
 // These drive the shipped `vendor/cds-maker-sdk.v2.core.cjs` (through host/sdk-bundle.js), not a mock, because the whole failure mode of a

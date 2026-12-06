@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=unit kind=behaviour
 // The CONTRACT of the stateful fake the lifecycle tests run on (helpers/fake-lifecycle-org.js, fake-lifecycle-metadata.js): a read it
 // does not model must FAIL LOUD — 501 and an entry in `org.unexpected`, which every lifecycle test asserts is empty — and never answer
 // an empty success that the code under test could take for "nothing there". Each refusal is pinned twice, over a collection that holds

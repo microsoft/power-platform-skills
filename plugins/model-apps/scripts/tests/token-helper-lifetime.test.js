@@ -1,4 +1,4 @@
-'use strict'; // @test area=build layer=root kind=transition
+'use strict'; // @test area=build layer=root kind=behaviour
 // The Azure CLI token helper (host/dataverse-auth.js getAuthTokenAsync / getPowerAppsTokenAsync) lives and dies with the call that started
 // it, on both routes of a build: the engine route reads the Power Apps token at its first compat GET (host/build-write-parts.js), the
 // older apply route in the connectivity preflight before an SDK is made (host/sdk-first.js powerAppsPreflight).

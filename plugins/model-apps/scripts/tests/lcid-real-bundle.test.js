@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // #455 — REAL BUNDLE: the authoring language must reach the serializers.
 //
 // The plugin's data-model labels have honoured the org language since #447, but form, sitemap and

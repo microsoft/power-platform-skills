@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=root kind=behaviour
 // THE OPTIONS THE SKILLS PASS TO THE BUNDLED SDK: THAT IT STILL READS THEM, AND THAT EACH STILL DOES WHAT IT IS PASSED FOR.
 //
 // An option is a property of a plain object, so an SDK that renames or drops one does not fail: it ignores it, and the behaviour the

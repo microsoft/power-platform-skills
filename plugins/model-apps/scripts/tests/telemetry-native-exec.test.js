@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=support layer=unit kind=behaviour
 // The bundled shared telemetry library starts pac through native-exec.js: by absolute path from
 // PATH, never by bare name. The hooks run in the user's project folder, and Node 20 on Windows looks
 // for a bare command name in the working directory before PATH, so a `pac.exe` in a project would

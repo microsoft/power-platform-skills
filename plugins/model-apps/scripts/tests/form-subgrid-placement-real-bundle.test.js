@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // REAL BUNDLE: where a form's sub-grid sections go (forms[].subgrids[].tab / column / after / before) — what the
 // build writes for a new grid, how a rebuild moves an older one into place, what it never touches, and what
 // `--verify` says about it. The vendored SDK serializes and re-reads every form here, against a stub HTTP client

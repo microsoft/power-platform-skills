@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 
 // Verify reads the code of the pages whose navigation it checks. It once ran `pac model genpage download` per page —
 // a process start, an auth and a round trip each — and then one run per chunk of pages. The reader now reads each page

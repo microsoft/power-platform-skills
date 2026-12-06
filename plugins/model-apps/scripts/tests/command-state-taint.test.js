@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 // The class gate for service text in commandStates' messages. The design keeps ETags, digests, handlers and raw responses out of the
 // feature's halts and journals, and the service's answers can carry any of them in any string: an error's code or message, a next-page link,
 // any field of a row. Each case below plants ONE marker that looks like a row version into ONE string position of ONE answer the feature reads,

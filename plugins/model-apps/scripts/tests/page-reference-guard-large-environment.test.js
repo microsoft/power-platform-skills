@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=root kind=behaviour
 // The page-reference guard (engine/features/forms/page-reference-guard.js) on an environment with thousands of forms, through the real bundle and the plugin's own HttpClient.
 //
 // The guard reads every system form of every table, with its formxml, in both layers. Measured on an environment of 3700 forms, ONE answer of the saved layer

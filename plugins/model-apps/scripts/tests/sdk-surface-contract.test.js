@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // SKILL <-> SDK SURFACE CONTRACT — the regression guard for a vendored-SDK swap.
 //
 // The build/teardown engines drive Dataverse entirely through the vendored bundle

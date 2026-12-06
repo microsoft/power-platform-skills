@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=entry kind=behaviour
 // The parser check (host/typescript-views.js). The lexer (source-literals.js) has no parser, and where it guesses what a construct is it says so (`onAmbiguity`):
 // the navigation oracle (pageref-resolver.js) then trusted nothing at or after the guess, and the structure gate (page-structure.js) read the page as the lexer
 // guessed it — a generic call signature in an interface, read as an element whose text runs on, made a complete page look cut off. Now both ask the TypeScript

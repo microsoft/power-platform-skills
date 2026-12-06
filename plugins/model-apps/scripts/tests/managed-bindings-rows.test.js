@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // The configuration row families of the managed binding store (host/managed-bindings.js ROW_FAMILIES, `rowProtocol`):
 // a version-2 file that an old-family-only workspace never gets, sets of attempts prepared, sent and committed in one
 // write each, every row sealed once before its request leaves, and ownership proved row by row — a root's

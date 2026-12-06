@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // REAL BUNDLE: Main Form Set order is stored in a form's published formxml DisplayConditions. The
 // build relies on the SDK preserving roles/fallback while changing only Order, and on refusing an
 // order-only write when there is no DisplayConditions element to attach it to.

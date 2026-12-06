@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=root kind=behaviour
 // engine/transport/collection-answers.js — the answer to a read of a collection, held to being one, at the HTTP client the SDK is given. The scripts' use of it, over the real client and the
 // real bundle, is in unreadable-collection-answers.test.js (list-tables.js) and unreadable-table-list-callers.test.js (the build, the teardown, the verifier); this holds the helper itself,
 // its table-list policy (`guardTableLists`), and how host/maker-sdk.js hands it to every SDK a script makes.

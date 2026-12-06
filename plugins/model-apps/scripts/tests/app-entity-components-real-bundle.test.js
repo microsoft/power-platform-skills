@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // REAL-BUNDLE contract tests for app TABLE (entity) components — ADO 6612527.
 //
 // The reported defect: an app built by the SDK came back with its Account/Contact/Activity table

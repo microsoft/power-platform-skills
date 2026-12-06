@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=unit kind=behaviour
 
 // Teardown refuses to delete a generative page a form still embeds.
 // A form embeds a page through the MscrmControls.UxAgentControl control, whose static `RefId` parameter holds the page's id:

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=entry kind=behaviour
 // The Griffel unsupported-shorthand gate (AB#6691124): engine/features/pages/griffel-styles.js and the check-griffel-styles.js CLI.
 //
 // Griffel's runtime skips ten CSS shorthands in a `makeStyles` style object and only logs to the browser console, so a page that writes one type-checks,

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 
 // Exercise identity through the real SDK and HTTP client over the strict, stateful lifecycle backend.
 // A matching name is deliberately a decoy: it must never override a current-layer type-62 component.

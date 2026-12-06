@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=root kind=behaviour
 // genpage-upload.js --turn-id / --app-dir through the REAL vendored SDK: the turn's record decides what a run IS. An upload whose create answered with a page id and did
 // not finish is told to run again with --page-id added; under a turn that run is still the create its record names, and it finishes the page with ONE turn in its
 // history. Anything else the upload would do differently under the same id is refused with nothing written. Without the flags nothing changes.

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // Rebuild writes, continued — the reuse sites of the business-rules and business-process-flows phases. A reused rule or
 // flow joins the solution again only when the solution is not PROVEN to hold it (solution-membership.js); the views,
 // charts, forms, app, sitemap, page manifest and persona roles are pinned in sdk-build.test.js, and the wire-level

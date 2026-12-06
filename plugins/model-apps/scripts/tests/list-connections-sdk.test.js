@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=entry kind=behaviour
 // scripts/list-connections.js, the SDK's side: connections come from the bundled SDK first, as the same rows PAC's listing gives, beside the
 // Dataverse connection references — and PAC is not asked unless the SDK refuses (tests/list-connections.test.js drives PAC's side, with an SDK
 // that refuses; tests/connectivity-real-bundle.test.js drives the real bundle and the real script in a process).

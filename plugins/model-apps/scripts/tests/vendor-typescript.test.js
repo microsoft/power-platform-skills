@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=unit kind=guard
 // Guards the vendored TypeScript compiler (scripts/vendor/typescript/, built by _vendor-build/build-typescript.js) that the
 // bundled SDK compiles generative pages with (host/typescript-compiler.js). The SDK accepts only the maker portal's minor
 // version (5.8) and compiles a page as the portal does, so what matters is that the vendored file IS the official

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The CROSS-FEATURE REGRESSION MATRIX: one kitchen-sink App Spec — every feature the fake environment can model faithfully — driven
 // through the whole lifecycle a maker runs, over the REAL vendored SDK, the plugin's own az-token HTTP client and a stateful fake
 // Dataverse (helpers/fake-lifecycle-org.js):

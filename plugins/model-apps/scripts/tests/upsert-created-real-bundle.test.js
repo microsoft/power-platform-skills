@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=root kind=pin
 // What the bundled SDK's upsertRecord() says about insert-or-update, pinned on the REAL bundle through a fake
 // transport. No script calls upsertRecord today (tests/sdk-opt-ins.test.js); this pins the contract a future caller
 // (an explicit data-repair upsert) must read: `created` is a claim only when the server's status proves it, a

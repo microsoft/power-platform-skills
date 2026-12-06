@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // REAL-BUNDLE tests for an environment whose base language is not 1033: its navigation titles in a download, and in the rebuild of what the download wrote.
 //
 // Reported on a Spanish-only environment (base language 3082, no other language provisioned): a download wrote an empty `label` / `title` for every area, group and

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 // typescriptProviderOptions: one caller's compiler, resolved once, handed to the page parsers as the namespace (`ts`) and to the page backend as
 // `typescript` — the two shapes those consumers read. Handing a parser the SDK's function shape, or the backend a `ts` key, silently does
 // something else (a false "cut off" for a valid page; a page compiled by the vendored compiler), so both forms are pinned through the real

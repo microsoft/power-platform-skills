@@ -1,3 +1,4 @@
+// @test area=engine-core layer=unit kind=behaviour
 // plugins/model-apps/scripts/tests/spec-lint.test.js
 const { test } = require('node:test');
 const assert = require('node:assert');

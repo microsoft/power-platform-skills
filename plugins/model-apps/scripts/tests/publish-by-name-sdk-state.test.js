@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // The pre-app publish (publishTablesBeforeApp, sdk-build.js) names tables to Dataverse itself, so the SDK does not make it and does not
 // re-baseline its workspace copies of the views and forms the request publishes: a publish moves a row's version token, and the SDK
 // adopts the new one only for a publish of its own. The build relies on nothing pushing one of those copies again in the same run, and on

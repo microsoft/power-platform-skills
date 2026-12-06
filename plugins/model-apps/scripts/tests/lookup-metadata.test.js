@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=unit kind=behaviour
 // Lookup discovery (engine/read/lookup-metadata.js and scripts/get-lookup-metadata.js): each lookup's complete target set from the SDK's
 // table metadata, the concrete paths from the lookup-details relationship read, the shared paths kept apart (Owner's `ownerid`),
 // and every incomplete or failed read a failure of the whole — with the SDK stubbed. The real bundle is driven in

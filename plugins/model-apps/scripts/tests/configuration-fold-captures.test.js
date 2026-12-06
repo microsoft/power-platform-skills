@@ -1,4 +1,4 @@
-'use strict'; // @test area=build layer=root kind=transition
+'use strict'; // @test area=build layer=root kind=golden
 // What the configuration plan and create modules take from the library modules they use, and when: an export replaced in a library
 // module (the configuration modules' own old paths among them) reaches a build or does not, read at the call or taken at the load,
 // called on the module or on nothing. Pinned at the old paths against answers recorded from the code before it moved into the engine

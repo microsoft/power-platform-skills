@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 // The canonical lookup normalizer as references/rules.md publishes it ("Lookup references"), run as published: the block is
 // transpiled with the TypeScript the plugin vendors (a transpile, not a type check) and its function called on a table of rows —
 // the measured shapes (a qualified Customer and user-owned Owner value with a matching annotation), the shapes another player may

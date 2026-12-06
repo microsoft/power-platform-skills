@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // Enriched default views must ship WITHOUT the stock "Created On" column.
 // This is a REAL-BUNDLE integration test — it drives the vendored cds-maker-sdk exactly as
 // enrichDefaultViews does (fetch the live default view -> updateElement('/columns', ourCols) ->

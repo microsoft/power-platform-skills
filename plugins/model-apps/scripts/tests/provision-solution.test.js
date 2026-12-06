@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+// @test area=build layer=root kind=behaviour
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');

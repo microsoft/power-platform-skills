@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // An App Spec with no tables of its own. A model-driven app need not have one: its navigation can hold only generative pages (an app
 // `apps.js create --page-id` makes), dashboards over tables the environment already has, or URLs. The validator used to refuse every
 // such spec with `at least one entity is required`, in every profile — so the download of such an app wrote its page folders and then

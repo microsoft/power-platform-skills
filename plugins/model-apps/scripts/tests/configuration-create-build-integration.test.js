@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The ambient build route's configuration creates end to end (#807), the route helpers/configuration-command.js runs the command on:
 // the build COMMAND (build-model-app.js main) with the SDKs it makes
 // itself over the real maker-SDK bundle (makeSdk attaches the create bridge), the real configuration runtime and the new writer,

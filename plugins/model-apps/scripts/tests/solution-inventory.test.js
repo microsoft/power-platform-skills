@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=entry kind=pin
 // Solution inventory (engine/read/solution-inventory.js, `solutions.js inspect`): over the REAL bundle and a recording fake
 // transport. Pinned: every request is a GET and is counted; an artifact the SDK reads is listed by kind, id and name and
 // never by value; an unmanaged table held with all its subcomponents is expanded into its members, a managed one is

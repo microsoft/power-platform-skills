@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // The run-wide table publication barrier (host/publication-barrier.js), through the REAL vendored SDK over
 // an in-memory savedqueries/savedqueryvisualizations service. A table publish ships everything saved on
 // the table, so once a declared view or chart on a table ends refused or unknown after something was

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // ADO 6691205 — a 1:N lookup column whose spec omits `lookup.displayName` must be labelled with the
 // REFERENCED (parent) table's display name, as the maker portal does, instead of a logical name.
 //

@@ -1,4 +1,4 @@
-'use strict'; // @test area=build layer=root kind=transition
+'use strict'; // @test area=build layer=root kind=behaviour
 
 const assert = require('node:assert/strict');
 const test = require('node:test');

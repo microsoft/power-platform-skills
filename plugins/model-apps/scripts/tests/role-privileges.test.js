@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 // `verifySpec`'s role check proved only that a role ROW exists carrying the SDK marker, never what
 // it GRANTS. A role created with the wrong access — or one whose privilege write failed after the
 // row landed — verified clean. This is a metadata read, not a runtime check.

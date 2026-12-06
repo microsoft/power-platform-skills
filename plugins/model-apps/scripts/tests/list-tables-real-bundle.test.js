@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=entry kind=behaviour
 // REAL BUNDLE: scripts/list-tables.js through the plugin's real az-token HttpClient and the real vendored SDK, over a fake Dataverse that answers
 // the one read the SDK's `findTables()` makes, in the shape the platform answers it:
 //   GET /EntityDefinitions?$select=LogicalName,SchemaName,EntitySetName,DisplayName,IsCustomEntity

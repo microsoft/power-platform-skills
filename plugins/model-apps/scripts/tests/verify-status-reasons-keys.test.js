@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // Verify checks a table's STATUS REASONS and ALTERNATE KEYS (`entities[].statusReasons[]`, `entities[].alternateKeys[]`).
 //
 // Before, neither was checked: a status reason the build skipped because its value was already another reason's, one a maker renamed

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=root kind=behaviour
 // The pages lock as two files (host/app-operation-lease.js acquireAppPagesLease, still exported from host/sdk-build.js): a hashed one keyed without
 // regard to case, then the one every earlier release takes, spelled as the app is spelled.
 //

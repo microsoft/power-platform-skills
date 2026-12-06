@@ -44,7 +44,8 @@ function answers(orgOf, { lose = false, deliver = true, row = null } = {}) {
   };
 }
 
-const build = (route, { app, folder, orgOf, argv, answer }) => inProcess({ kind: 'build', route, spec: app, folder, argv }, { orgOf, answer: answer || answers(orgOf) });
+// `clock: 'virtual'` runs the build on helpers/virtual-clock.js (its result's `waits` then lists the waits it took).
+const build = (route, { app, folder, orgOf, argv, answer, clock }) => inProcess({ kind: 'build', route, spec: app, folder, argv, ...(clock ? { clock } : {}) }, { orgOf, answer: answer || answers(orgOf) });
 
 // How many of a case's sequences run side by side: half the processors, at most four. Each sequence (a pair of routes, a chain) has
 // a folder and an organisation of its own and its builds stay one after the other, each an OS process of its own, so running

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=pin
 
 // app.mainFormsOnUpdate "exact" and app.pinDeclaredArtifacts, through the REAL vendored SDK (helpers/app-pin-server.js),
 // plus the plugin-side rules that decide what reaches it.

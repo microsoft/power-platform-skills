@@ -1,4 +1,4 @@
-'use strict'; // @test area=teardown layer=recorded kind=transition
+'use strict'; // @test area=teardown layer=recorded kind=behaviour
 // THE REGISTERED app.teardown.plan IN THE STRICT REALM, over the real SDK: engine/operations/app-teardown-plan.js run as a host runs
 // it — `createEngine(…).run({ op: 'app.teardown.plan', … }, { invocation })` from the engine's bundle, in a realm with only the
 // allowed ECMAScript globals — with the vendored SDK core in its own realm behind the host's marshalling adapter, and every host port

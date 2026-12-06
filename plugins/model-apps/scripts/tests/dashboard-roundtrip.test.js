@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 // #478 — the vendored SDK could not deserialize a dashboard it had just serialized.
 //
 // `fetchArtifact('dashboard', id)` threw `Cannot read properties of null (reading 'length')` while

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // Reconciliation must survive the real adapter's move indices, serialization and subsequent fetch,
 // not merely agree with an in-memory SDK mock or a freshly compiled form.
 const test = require('node:test');

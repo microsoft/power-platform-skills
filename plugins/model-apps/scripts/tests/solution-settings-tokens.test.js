@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=entry kind=behaviour
 // The access token never leaves solution-settings.js — not on stdout, not on stderr, not in a file it writes — whichever path the words that quote it take. The Dataverse HttpClient takes the token
 // out of every answer that is not a success (host/sdk-http-client.js), and a success is the caller's data. But an answer of HTTP 200 can be a FAILURE all the same: StageSolution answers 200 with
 // `StageSolutionStatus: "Failed"` and the SDK turns that into SOLUTION_STAGING_FAILED, quoting the dependencies and validation results it was given — words of the platform, in a message the script prints.

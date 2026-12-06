@@ -1,4 +1,4 @@
-'use strict'; // @test area=build layer=root kind=transition
+'use strict'; // @test area=build layer=root kind=golden
 // Every library function the writer's four library files reached before they moved into the engine (fixtures/writer-library-calls.json,
 // recorded from those files by helpers/record-writer-library-calls.js) is still reached as it was: one taken when the writer loaded is
 // the export as it stood then, so a replacement made after the writer loads — or at the build's first POST — is never called; one looked

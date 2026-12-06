@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=architecture layer=root kind=guard
 // Guards the vendored SDK (scripts/vendor/cds-maker-sdk.v2.core.cjs with its Node adapters, loaded through host/sdk-bundle.js):
 // it must load in plain Node (no browser), construct, serialize every artifact type
 // headlessly via the xmldom DOM shim, and build a real Dataverse push payload.

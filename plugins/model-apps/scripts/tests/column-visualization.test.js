@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 // `entities[].columns[].visualization` — the App Spec surface over the SDK's per-column grid data
 // visualization (preview).
 //

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=pin
 // The create port with stable identities (host/creates-port.js): the plain pass-through's call shape, with ids allocated from the
 // plan's intents for protected kinds only. These tests pin what the port may and may not conclude from one execute.
 const test = require('node:test');

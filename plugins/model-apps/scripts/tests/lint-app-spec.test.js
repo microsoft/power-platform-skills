@@ -1,3 +1,4 @@
+// @test area=cli layer=entry kind=behaviour
 // #560: lint-app-spec.js is the CLI surface for the two gates that previously had none.
 // The contract that matters is that it runs the SAME three steps a deploying CLI runs on load
 // (migrate -> validate -> lint) — linting the file as written instead of the migrated shape is

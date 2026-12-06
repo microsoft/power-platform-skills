@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=behaviour
 // AB#6686423 — download-model-app reported an app as fully downloaded while emitting empty
 // `forms[]`, `views[]` and `charts[]`, "with nothing reporting the loss".
 //

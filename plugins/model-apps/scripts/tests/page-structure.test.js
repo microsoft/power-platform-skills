@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=root kind=behaviour
 // The two gates that accept a generated page must refuse exactly the same pages with exactly the same
 // words: they were two copies once, and a check added to one had to be found missing from the other.
 const { test } = require('node:test');

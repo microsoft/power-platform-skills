@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // The composite create port (host/creates-port.js createCompositeCreatesPort) and its catalog (engine/contract/creates-catalog.js): the shared
 // contract the declared-artifact helpers build on. The real port runs over the REAL bundled SDK and the plugin's REAL HTTP client,
 // against an in-memory Dataverse that holds charts (savedqueryvisualizations), so what is asserted is what reached the wire.

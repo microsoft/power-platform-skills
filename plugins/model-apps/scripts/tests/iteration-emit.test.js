@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 // What the page compiler does with iteration, and the teaching that answers it (references/rules.md, Critical Rule 24 and
 // Common Errors > 5. Iteration that another page compiler can lose).
 //

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // engine/transport/app-header-writes.js: the app header's texts held to being plain text, at the HTTP client the bundled SDK is given.
 //
 // The SDK's push of an app writes the header — `{ name, description }`, from the workspace copy — when its own comparison read of the header finds a difference, and

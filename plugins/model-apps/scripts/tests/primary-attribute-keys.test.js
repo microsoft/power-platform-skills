@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 
 // `entities[].primaryAttribute` takes the keys the build reads from it — schemaName, displayName, autoNumberFormat, required and maxLength —
 // and no other. Before it had this list a misspelled key (`maxlength`, `autonumberFormat`) or a Dataverse name for one (`requiredLevel`)

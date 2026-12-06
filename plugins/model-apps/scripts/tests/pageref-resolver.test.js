@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=entry kind=behaviour
 // Tests for the single structural nav oracle (pageref-resolver.js).
 // All tests must pass for every nav-related change — this module is the correctness spine
 // of forward resolution, reverse-normalization, and verification.

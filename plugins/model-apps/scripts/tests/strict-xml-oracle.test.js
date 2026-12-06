@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // ORACLE test of the strict XML reader (engine/codec/strict-xml.js, which every page of a teardown is proven by) against the parser the bundled SDK reads an app's sitemap with.
 //
 // A page is deleted when an element of the app's sitemap names it. Two readers see that document: the reader here (navigationGenPageIds, over strict-xml.js), whose answer decides what is recorded and deleted, and

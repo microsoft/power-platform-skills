@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=root kind=behaviour
 // Declared web-resource reconciliation through the REAL vendored SDK over an in-memory webresourceset: what is read before
 // a row is first bound (its saved identity, its published bytes, its platform-reported dependents), what is written (one
 // PATCH that the SDK publishes and reads back, or a create whose id is the one the service acknowledged), and what an

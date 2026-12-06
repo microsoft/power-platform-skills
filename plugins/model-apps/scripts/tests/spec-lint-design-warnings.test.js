@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=unit kind=behaviour
 // Coverage for the design-completeness lint warnings in engine/contract/spec-lint.js AND the App Spec
 // `personas[].jobs[].surfaces[]` shape validation in scripts/host/app-spec.js. Both landed together
 // to close three testing-only gaps in the /app-builder authoring flow:

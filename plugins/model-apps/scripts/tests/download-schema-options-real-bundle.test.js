@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=behaviour
 // The download's portable schema, over the real bundle and the strict lifecycle fake: values a second
 // environment cannot infer must survive, while proven schema reuse avoids redundant writes.
 // Table icons retain their assignment/publish pair because saved names do not prove publication.

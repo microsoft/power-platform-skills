@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=entry kind=behaviour
 // host/output-redaction.js — what is taken out besides a token a text spells whole: the BYTES a stream is given (a Buffer, a Uint8Array, a string the stream decodes), the token's OTHER SPELLINGS (base64 at each of the three
 // byte alignments, standard and URL-safe; percent-encoded and HTML where that differs from the token), a token a formatter CUT SHORT (util.inspect's `... N more characters`, an ellipsis, the end of a text), and a token
 // written in two PIECES (the end of one write, the start of the next). Each is held where it matters — at a real process's descriptors (`script` below runs one as a script runs: the token read from the Azure CLI, which

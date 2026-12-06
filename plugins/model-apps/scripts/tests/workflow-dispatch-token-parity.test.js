@@ -1,4 +1,4 @@
-'use strict'; // @test area=gates layer=root kind=transition
+'use strict'; // @test area=gates layer=root kind=behaviour
 // The dispatch token a workflow effect's send is marked with, as each build route mints it, and why its spelling is not cosmetic.
 // The managed binding store charges every write's positive serialized growth to the sending attempt's completion reservation and
 // never refunds a later shrink (managed-bindings.js mutate), and admits the next obligation only if the file, every pending

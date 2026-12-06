@@ -1013,6 +1013,7 @@
       "scripts/teardown-model-app.js": 7,
       "scripts/tests/helpers/az-guard.js": 2,
       "scripts/tests/helpers/node-test-suite.js": 2,
+      "scripts/tests/helpers/oracle-tests.js": 0,
       "scripts/tests/helpers/test-select.js": 0,
       "scripts/tests/helpers/test-shard.js": 0,
       "scripts/tests/helpers/test-stamp.js": 0,

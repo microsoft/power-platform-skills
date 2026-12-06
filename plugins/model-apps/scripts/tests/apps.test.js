@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=cli layer=root kind=behaviour
 // scripts/apps.js end to end through its main(): flags, the origin check, the reads, every refusal before the first write, the writes in
 // their order, the failures after the first write, and the throwaway workspace — with the SDK and the HTTP client stubbed. The real bundle
 // and the real HTTP client, over a fake Dataverse, are driven in apps-real-bundle.test.js.

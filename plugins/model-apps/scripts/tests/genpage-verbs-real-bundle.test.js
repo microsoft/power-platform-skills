@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=root kind=behaviour
 // The page backend's operations behind scripts/genpage.js — describe, delete, removeFromApp, runtimeTypes, defaultViews, baseLanguage, and the placement that finishes
 // itself when the app does not show the page — through the REAL vendored SDK bundle, over the stateful fake of the page tables with one app laid over it
 // (helpers/fake-genpage-server.js `appTransport`: the app's saved and published navigation, its component rows, `PublishXml`). What these prove that genpage-sdk-verbs.test.js

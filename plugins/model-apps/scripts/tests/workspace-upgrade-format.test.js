@@ -1,4 +1,4 @@
-'use strict'; // @test area=build layer=root kind=transition
+'use strict'; // @test area=build layer=root kind=behaviour
 // The app folder's workspace in the format an earlier version of the plugin wrote (format 1), met by this version
 // (host/node/workspace-upgrade.js). The folder is one an earlier release really wrote: the kitchen-sink app as plugin 2.28.0 built it
 // on the SDK bundle that wrote format 1, kept byte for byte in fixtures/ws-fmt-1 (its provenance.json says how it was made),

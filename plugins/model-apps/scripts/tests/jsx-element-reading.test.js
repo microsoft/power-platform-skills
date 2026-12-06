@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 // A differential fuzz of the reading of an element's text (source-literals.js, elementFailsAt), with TypeScript's parser as the judge.
 //
 // `<Name>(…) =>` is a generic function type, for certain, where the ELEMENT reading of its text provably fails to parse: TypeScript has no other reading of a `<` in an

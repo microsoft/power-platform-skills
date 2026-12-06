@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=engine-core layer=entry kind=behaviour
 // Coverage for the App Spec -> model-app-plan.md renderer (engine/features/app/spec-doc.js) and its
 // CLI wrapper (scripts/write-app-spec-doc.js). The renderer replaces a freehand "abbreviated counts"
 // summary the /app-builder skill used to write from prose — testers reported that prose plan skipped

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 // A differential sweep of the navigation reader's trust boundary.
 //
 // The reader finds navigation calls in a mask made by a lexer that has no parser, and rewrites the PAGEREF_ token in each call it finds.

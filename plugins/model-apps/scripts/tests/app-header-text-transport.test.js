@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=root kind=behaviour
 // REAL BUNDLE + REAL CLIENT: the app header's guard (engine/transport/app-header-writes.js) at the boundary that matters — the bundled SDK, made the way every script makes it
 // (host/maker-sdk.js), over the plugin's own HTTP client (createAzHttpClient) with only its two outside dependencies faked: the token and the HTTP request.
 //

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // Which tables the build publishes before it publishes the app, over the REAL vendored SDK and a stateful fake Dataverse that also holds
 // the app, its sitemap and its components (helpers/fake-app-build-org.js), so what is asserted is what reached the wire and what the
 // platform is left holding unpublished.

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=entry kind=behaviour
 // How a CLI child failed (host/cli-failure.js), and what the token path makes of it.
 //
 // A slow Azure CLI used to come back as `null`, like every other failure: check-auth reported the

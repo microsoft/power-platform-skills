@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=entry kind=behaviour
 // #673 — a page kept in source control and a page edited in the maker portal must not silently
 // overwrite each other. The marker is the base the upload compares against. pac download writes a
 // BOM and a final CRLF (measured); those must not look like a divergence, and a planted link at

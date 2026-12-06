@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // AB#6686428 / #537(b) — localized Dataverse metadata labels.
 //
 // The reported gap: "the whole-app App Spec cannot express multiple Dataverse metadata labels for

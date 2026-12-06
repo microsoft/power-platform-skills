@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 
 // Unit tests for host/configuration-artifacts.js: validation, deployment-settings bindings, failure
 // classification and the plan/apply decisions, against a recording stub of the maker SDK. The wire

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 // A page opened as a dialog returns a value with `dataApi.setPageOutput(value)` and `Xrm.Navigation.navigateBack()` (AB#6757591). The runtime has the method, but
 // the RuntimeTypes.ts the SDK generates for a page does not declare it, so `dataApi.setPageOutput(…)` fails type checking. references/rules.md ("Dialog output") gives the
 // narrow typed intersection that type-checks; these tests hold that text to the types the vendored SDK really generates, and hold the plugin's own page checks to accepting it:

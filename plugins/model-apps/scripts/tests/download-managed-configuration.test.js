@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=unit kind=behaviour
 // The explicit managed download (download-model-app.js main, --include-managed --managed-manifest <store>) of protected configuration
 // (configurationIdentity "stable-v1"): the items are built into the strict configuration org by the real build command and the real
 // SDK bundle (helpers/configuration-command.js), downloaded through main over the org's transport (helpers/managed-download.js),

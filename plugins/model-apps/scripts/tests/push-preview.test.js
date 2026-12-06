@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // The read-only push preview (host/push-preview.js, `--preview-push`): an isolated throwaway workspace, fresh fetches, typed
 // local edits, then the bundled SDK's previewPush — over the REAL vendored SDK, the plugin's own HTTP client and the
 // stateful fake Dataverse the lifecycle tests share. Pinned here: nothing but GETs reaches the environment, a write

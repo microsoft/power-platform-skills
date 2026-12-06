@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=entry kind=behaviour
 // Contract tests for the transactional intent -> tsx promotion (scripts/promote-intent-pages.js).
 //
 // The property under test is ATOMICITY: /app-builder Phase 1.5 dispatches N page workers and any

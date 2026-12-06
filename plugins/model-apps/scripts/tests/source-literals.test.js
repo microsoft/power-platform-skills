@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=entry kind=behaviour
 // Contract tests for the literal/comment blanker that backs the promotion gate and the eval's
 // effect scoper. These checks load no TypeScript parser, so this hand-rolled lexer stands in for a TSX
 // parser — which makes its FALSE-POSITIVE behaviour (wrongly rejecting a real page) as important as

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { indexArtifacts } = require('../../engine/build/changed-only/snapshot-index.js');

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=unit kind=behaviour
 // What a KILLED run leaves in the temp folder, and what the next run does about it. A run that is killed outright — SIGKILL, "End task", an
 // agent's timeout — cannot remove the throwaway workspace it made: its page backend holds the source of every page it read and the environment's
 // address there. The next run removes the workspaces of runs that are gone, says so, and never touches a workspace whose run may still be going.

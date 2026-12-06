@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=root kind=behaviour
 // What an App Spec states of a generative page's connector and Custom API bindings, and what a rebuild does with it (host/page-bindings.js).
 //
 // A binding a page holds can carry more than the runtime reads: a connection id of the environment it was made in, a credential someone put in a connectors.json (genpage-upload.js takes any JSON array),

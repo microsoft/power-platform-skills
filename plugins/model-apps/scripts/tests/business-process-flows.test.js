@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 // `businessProcessFlows[]` — the App Spec surface over the SDK's BPF authoring.
 //
 // Layered the same way as business-rules.test.js, because each layer fails silently in its own way:

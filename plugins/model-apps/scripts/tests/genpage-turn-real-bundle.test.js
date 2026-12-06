@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=root kind=behaviour
 // The caller-held page turn id (`turnId`) of the page backend (host/genpage-sdk.js), through the REAL vendored SDK bundle over the stateful fake of the page tables
 // (helpers/fake-genpage-server.js), with the turn record store on disk (host/page-turn-store.js). What these pin:
 //   - a turn id is bound to the COMPLETE request — content, whether a stated binding list is merged into the page's entries or replaces them, the messages, publication,

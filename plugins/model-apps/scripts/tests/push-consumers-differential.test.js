@@ -1,4 +1,4 @@
-'use strict'; // @test area=build layer=root kind=transition
+'use strict'; // @test area=build layer=root kind=behaviour
 // A PUSH'S CONSUMERS, OVER THE REAL BUNDLE.
 //
 // push-result-differential.test.js proves what the push-result adapter (engine/transport/push-result.js) answers for each

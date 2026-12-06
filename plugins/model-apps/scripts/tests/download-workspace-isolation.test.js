@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=download layer=root kind=behaviour
 // The download keeps the output folder's own workspace out of its reads: on its one route (the engine's read session, here over the fake environment of
 // helpers/app-sitemap-org.js) it writes only last-applied.json there and makes no throwaway SDK workspace. The makeDownloadSdk tests are of the older
 // read's SDK factory, which no product path takes any more.

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 // The command-state publication observer (engine/features/commands/command-state-run.js createCommandStatePublicationObserver): it only records what the build's
 // existing before-app table publication answered, and it is the one thing that lets an apply with command states report success. Only a
 // non-empty plain publish answered ok, a managed flush that lists the table as published, or the SDK's publication of a reconciled table

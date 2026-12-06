@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // host/deployed-baseline.js: the last-applied/downloaded spec is a sitemap baseline ONLY for the app and
 // environment it describes (AB#6726727).
 const { test } = require('node:test');

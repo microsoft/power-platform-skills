@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 
 // reconcileUnconfirmedPin against a provision double: the branches the real-bundle file cannot reach cheaply (reads
 // that fail or answer rows it cannot place, a refused repair, a missing intent) and what the repair push is handed.

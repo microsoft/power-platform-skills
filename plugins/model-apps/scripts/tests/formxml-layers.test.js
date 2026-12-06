@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 // Tests of engine/managed/formxml-layers.js: whether the SAVED FormXML of a systemform (a dashboard's, as verify reads it) is its PUBLISHED one when
 // the two reads carry the labels of different languages — by the text of the two reads, and, when the platform's own version token says
 // the saved layer is the published row, by the structure alone. What verify does with the answer — the dashboard's tiles, read only when

@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=unit kind=behaviour
 // The lag of a table the build has just created (host/entity-provision.js, "The lag of a table this attempt just created").
 //
 // Right after a table is created, a create of one of its columns — in the change set, or on its own — or the insert of one of its status reasons is

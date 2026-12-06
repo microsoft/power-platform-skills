@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // Unit tests for what a rebuild does with the title of a navigation node the spec gives none (engine/features/app/sitemap-merge.js). The same rules end to end, through the real SDK, are in
 // nav-titles-base-language-real-bundle.test.js and sitemap-adopt-real-bundle.test.js.
 //

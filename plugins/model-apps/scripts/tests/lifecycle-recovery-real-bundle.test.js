@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=pin
 // RECOVERY PINS around the lifecycle matrix (lifecycle-matrix-real-bundle.test.js): what a maker relies on when the environment and
 // the spec part ways — over the same kitchen-sink spec, the REAL vendored SDK and the stateful fake Dataverse
 // (helpers/fake-lifecycle-org.js, helpers/lifecycle-harness.js):

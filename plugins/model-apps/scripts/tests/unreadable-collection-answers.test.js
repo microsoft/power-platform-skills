@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=hosts layer=entry kind=behaviour
 // An answer to a read of a COLLECTION that is not a collection is a failed read — never an empty list.
 //
 // The bundled SDK's `findTables()` takes a 2xx answer with no `value` list for "no tables": `body.value ?? []`. The HTTP client keeps a body that is not JSON as the text it is,

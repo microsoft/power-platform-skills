@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=entry kind=behaviour
 // The stable create identity (engine/contract/creates-identity.js) is FROZEN: the same spec must give the same ids in every process, release
 // and machine, forever — a changed id is a second row on the next run. These goldens pin every root kind, every scope and every
 // child kind to its exact UUID, so any change to the namespace, the encoding, a canonical rule or a registry fails here first.

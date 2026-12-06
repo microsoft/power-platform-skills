@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 // Component-level verification (engine/verify/feature-verify.js): declared command controls inspected by the REAL vendored
 // SDK's `inspectArtifact('command')` over stored `appaction` rows, and the dashboard creation witness over the
 // stateful fake Dataverse the lifecycle tests share. Pinned here: only a row-id `present` passes; a caption is

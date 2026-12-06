@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=features layer=unit kind=behaviour
 // What the command-state writer (engine/features/commands/command-state-run.js) says about a row after its step, and the outcome it records for it.
 //   - Every message words a row from its FACTS (each read and what it found, each write and how it was answered), through one renderer
 //     (renderRowHistory) and one publication kind (rowKind). The table below builds every history of facts the writer can produce — no write,

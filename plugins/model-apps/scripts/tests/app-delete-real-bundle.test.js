@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=teardown layer=root kind=behaviour
 // REAL-BUNDLE contract tests for app deletion (teardown's primary destructive step).
 //
 // An app is TWO rows: an `appmodule` and a `sitemaps` row, with no server-side cascade. Its CURRENT

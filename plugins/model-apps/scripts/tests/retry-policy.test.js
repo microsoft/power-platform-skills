@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 // host/retry-policy.js: the build's retry decision, from the STRUCTURE of what failed — an explicit "never", an HTTP status the service answered, a timeout or a
 // reset of the transport, the SDK's own typed errors — and, only as a fallback, the service's own words. Never what the maker called anything.
 // The halts themselves are held in halt-retry-policy.test.js; this file holds the rule.

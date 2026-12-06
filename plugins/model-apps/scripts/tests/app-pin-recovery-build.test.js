@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=pin
 
 // The whole build, through its app step, against the REAL vendored SDK and a stateful fake Dataverse whose change-set
 // answers can be lost (helpers/app-pin-server.js). The SDK's guarded pin of an existing app's components is one `$batch`

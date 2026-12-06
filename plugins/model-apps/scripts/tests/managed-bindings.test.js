@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=entry kind=behaviour
 // The managed binding store (host/managed-bindings.js): one local file per environment, app and solution that records the
 // rows a declared form, dashboard, business rule or process flow is bound to, as whole groups, with the attempt that is
 // changing a group written before anything is sent. These tests hold the file to what a later build may trust: a group

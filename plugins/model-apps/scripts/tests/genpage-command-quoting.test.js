@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=genpage layer=unit kind=behaviour
 // /genpage's commands are run by an AI that substitutes each `<…>` placeholder as TEXT, then hands the line to
 // PowerShell or bash. A double-quoted value was expanded before the script ran (`"Revenue $100"` arrived as
 // `Revenue `, and a `$` in a parent folder's name changed the path), and a bare one split on a space

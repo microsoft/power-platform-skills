@@ -1,4 +1,4 @@
-'use strict';
+'use strict'; // @test area=build layer=root kind=behaviour
 const test = require('node:test');
 const assert = require('node:assert');
 const { verifySpec } = require('../host/verify-spec.js');
