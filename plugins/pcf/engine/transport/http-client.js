@@ -862,7 +862,7 @@ function createHttpClient(orgUrl, deps, options) {
     // In 15 live builds, no-op rebuilds and teardowns of the release before this one, the plugin sent 30 publishes and none was answered 429 or 5xx: this
     // bites only under real contention.
     const publishOnce = !once && isPublishRequest(method_, url, urlPort);
-    const isWrite = method_ !== 'GET';
+    const isWrite = method_ !== 'GET' && method_ !== 'HEAD'; // A HEAD changes nothing, as a GET does not (RFC 9110 §9.2.1); none is sent yet.
     // A CONDITIONAL write that got NO answer (a timeout or a dropped connection) is never re-sent.
     // It may still commit — and if it does, the re-send carries a token the first attempt already
     // superseded, so it can only be refused with a 412 that reads exactly like somebody else's edit.
