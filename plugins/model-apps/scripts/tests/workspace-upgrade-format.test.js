@@ -1,7 +1,7 @@
 'use strict'; // @test area=build layer=root kind=behaviour
 // The app folder's workspace in the format an earlier version of the plugin wrote (format 1), met by this version
 // (host/node/workspace-upgrade.js). The folder is one an earlier release really wrote: the kitchen-sink app as plugin 2.28.0 built it
-// on the SDK bundle that wrote format 1, kept byte for byte in fixtures/ws-fmt-1 (its provenance.json says how it was made),
+// on the SDK bundle that wrote format 1, kept byte for byte in fixtures/ws1 (its provenance.json says how it was made),
 // with every write that build sent, replayed here into a fresh organisation so the commands that read the environment meet the app the
 // folder describes. A copy is made for each test. What is pinned:
 //   - the commands that only read the folder leave it byte for byte as it was: a dry run and --preview-push (the plan host),
@@ -74,7 +74,7 @@ function formatWritten() {
 // edited by hand, or rewritten by a checkout's line endings, would no longer be what that release wrote. Two of its files are kept
 // under shorter names than the release gave them, and every copy gives them back the names the provenance lists
 // (helpers/digest-fixture-names.js says why).
-const FIXTURE = path.join(__dirname, 'fixtures', 'ws-fmt-1');
+const FIXTURE = path.join(__dirname, 'fixtures', 'ws1');
 const PROVENANCE = JSON.parse(fs.readFileSync(path.join(FIXTURE, 'provenance.json'), 'utf8'));
 const APP_FILES = Object.keys(PROVENANCE.files).filter((name) => name.startsWith('app/')).map((name) => name.slice('app/'.length));
 const sha256 = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
