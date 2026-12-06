@@ -22,13 +22,15 @@ function pagingError(code, message) {
 }
 
 // The Web API root the reader's request for `path` goes to: `https://contoso.crm.dynamics.com/api/data/v9.0/<path>` ->
-// { origin: 'https://contoso.crm.dynamics.com', root: '/api/data/v9.0' }. Null when the reader builds no URL (a fake without
-// apiUrl) or one under no API root: then no link is followed, rather than one that cannot be placed.
+// { origin: 'https://contoso.crm.dynamics.com', root: '/api/data/v9.0' } (the origin is the URL up to the first '/' after `//`;
+// collectionOf then requires the API root right after it). Null when the reader builds no URL (a fake without apiUrl) or one under no
+// API root: then no link is followed, rather than one that cannot be placed.
 function apiRootOf(reader, path) {
   if (typeof reader.apiUrl !== 'function') return null;
   const url = reader.apiUrl(path);
-  const at = typeof url === 'string' ? url.indexOf('/api/data/') : -1;
-  if (at <= 0) return null;
+  const host = typeof url === 'string' ? url.indexOf('//') : -1;
+  const at = host > 0 ? url.indexOf('/', host + 2) : -1;
+  if (at < 0) return null;
   const origin = url.slice(0, at);
   const parts = collectionOf(url, origin);
   return parts ? { origin, root: parts.root } : null;
@@ -45,7 +47,8 @@ function apiRootOf(reader, path) {
  * @param {string} label what is being read, for a message
  */
 async function laterPages(reader, path, firstBody, label, { code = 'APP_COMPONENTS_UNVERIFIED' } = {}) {
-  const next = firstBody && typeof firstBody === 'object' ? firstBody['@odata.nextLink'] : undefined;
+  const body = firstBody && typeof firstBody === 'object' ? firstBody : {};
+  const next = body['@odata.nextLink'];
   if (next === undefined) return [];
   if (typeof next !== 'string' || !next) throw pagingError(code, `${label}: malformed @odata.nextLink`);
   const within = apiRootOf(reader, path);

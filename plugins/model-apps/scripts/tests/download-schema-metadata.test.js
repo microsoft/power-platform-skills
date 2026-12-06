@@ -37,6 +37,37 @@ test('typed detail reads scale by declared type, not by columns, and ignore synt
   assert.deepEqual(got.failures, []);
 });
 
+test('a typed-column projection the service answers a page at a time is read to its end, and a link outside the Web API root is a failure, not a missing row', async () => {
+  const ORIGIN = 'https://contoso.crm.dynamics.com/api/data/v9.0';
+  const rowOf = (LogicalName) => (/count/.test(LogicalName)
+    ? { LogicalName, MinValue: 0, MaxValue: 60, Format: 'Duration' }
+    : { LogicalName, MaxLength: 160, FormatName: { Value: 'Email' }, AutoNumberFormat: null });
+  const paged = (linkOf) => {
+    const calls = [];
+    const pageOf = (url, n) => {
+      const names = /StringAttribute/.test(url) ? ['contoso_a', 'contoso_b'] : ['contoso_count', 'contoso_count2'];
+      return { status: 200, body: n === 1 ? { value: [rowOf(names[0])], '@odata.nextLink': linkOf(url) } : { value: [rowOf(names[1])] } };
+    };
+    return { calls, sdk: { dataverse: {
+      apiUrl: (p) => `${ORIGIN}${p}`,
+      get: async (url) => { calls.push(['get', url]); return pageOf(url, 1); },
+      getAbsolute: async (url) => { calls.push(['getAbsolute', url]); return pageOf(url, 2); },
+    } } };
+  };
+  const attrs = [attr('contoso_a', 'String'), attr('contoso_b', 'String'), attr('contoso_count', 'Integer'), attr('contoso_count2', 'Integer')];
+  const whole = paged((url) => `${ORIGIN}${url}&$skiptoken=2`);
+  const got = await readColumnOptions(whole.sdk, 'contoso_item', attrs, 1);
+  assert.deepEqual(got.failures, [], 'no column on the second page is reported missing');
+  assert.deepEqual([...got.rows.keys()].sort(), ['contoso_a', 'contoso_b', 'contoso_count', 'contoso_count2']);
+  assert.deepEqual(columnOptionFields(got.rows.get('contoso_b'), 'Text'), { maxLength: 160, format: 'Email' });
+  assert.deepEqual(columnOptionFields(got.rows.get('contoso_count2'), 'Integer'), { minValue: 0, maxValue: 60, integerFormat: 'Duration' });
+  assert.deepEqual(whole.calls.map(([m]) => m), ['get', 'getAbsolute', 'get', 'getAbsolute'], 'each projection: its first page as before, then its link');
+  const outside = paged(() => 'https://fabrikam.crm.dynamics.com/api/data/v9.0/x?$skiptoken=2');
+  const refused = await readColumnOptions(outside.sdk, 'contoso_item', attrs, 1);
+  assert.deepEqual(refused.failures, ['Text: the column rows: @odata.nextLink is outside the Web API root', 'Integer: the column rows: @odata.nextLink is outside the Web API root']);
+  assert.deepEqual(outside.calls.map(([m]) => m), ['get', 'get'], 'nothing is sent for a link outside the root');
+});
+
 test('an absent row and a malformed selected property are named, never represented as known defaults', async () => {
   const sdk = { dataverse: { get: async () => ({ status: 200, body: { value: [
     { LogicalName: 'contoso_a', MaxLength: '160', FormatName: { Value: 'Email' }, AutoNumberFormat: null },
