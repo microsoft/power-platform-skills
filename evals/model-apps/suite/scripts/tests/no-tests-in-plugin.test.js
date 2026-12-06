@@ -6,12 +6,14 @@
 //   - no module of the plugin requires through the alias or into evals/: an installed plugin has neither the repository's
 //     package.json nor the evals folder, so such a require would work in the repository and fail on every maker's machine;
 //   - the root package.json holds the alias and nothing else, so the repository root does not become a package by accident;
-//   - the evaluation job's test globs do not reach into the suite, which runs in its own job (the suite is ~20,000 tests);
+//   - the evaluation job's node commands (their globs brace-expanded) do not reach into the suite, which runs in its own job (the
+//     suite is ~20,000 tests);
 //   - the roots helper never climbs past a repository boundary into an enclosing checkout.
 // `git ls-files`, not a directory walk: other tests create transient folders while the suite runs, and only tracked files are
 // what an install copies.
 const { REPO_ROOT, findRepoRoot } = require('./helpers/plugin-root.js');
 const { makeTempDir } = require('./helpers/temp-dirs.js');
+const { moduleSpecifiers } = require('./helpers/architecture.js');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -24,29 +26,29 @@ const PLUGIN = 'plugins/model-apps';
 const TEST_DIR = 'tests?|fixtures?|goldens?|__tests__|__fixtures__|__mocks__|__snapshots__|snapshots|testdata|test-fixtures|test-helpers'
   + '|architecture-baselines|port-conformance';
 const TEST_PATH = new RegExp(`(?:^|/)(?:${TEST_DIR})/|\\.(?:test|spec)\\.[cm]?[jt]sx?$|(?:^|/)run-tests\\.[cm]?js$`, 'i');
-// A module specifier that leaves an installed plugin: the alias, or a path into evals/. Matched across the whole file, so a call
-// split over lines is caught too, in require(), require.resolve(), import(), a static `import … from` / `export … from` and a
-// side-effect `import '…'`, e.g.
+// A module specifier that leaves an installed plugin: the alias, or a path into evals/. The file is read as code, through the
+// suite's JavaScript tokenizer (helpers/architecture.js), not as lines of text: a comment that quotes an import is not a load, and
+// a load is one with or without whitespace and line breaks between its parts. Every literal form is read — require(),
+// module.require(), require.resolve(), import(), a static `import … from` / `export … from` and a side-effect import — e.g.
 //   require('#model-apps/engine/x.js')      require.resolve(<newline> "../../../evals/model-apps/suite/x.js")
-//   import('#model-apps/x.js')              import {<newline> y,<newline> } from '../evals/z.js'      import '#model-apps/x.js';
-const LEAVING = /(?:\brequire(?:\.resolve)?\s*\(\s*|\bimport\s*\(\s*|\bfrom\s+|\bimport\s+)(['"`])(?:#model-apps\/|[^'"`\n]*?(?<![\w.-])evals\/)/g;
+//   import('#model-apps/x.js')              import {<newline> y,<newline> } from '../evals/z.js'      import'#model-apps/x.js';
+const leaves = (spec) => spec.startsWith('#model-apps/') || /(?:^|[^\w.-])evals\//.test(spec);
 
-function tracked(t) {
+function tracked(t, dir = PLUGIN) {
   try {
-    return execFileSync('git', ['ls-files', '-z', '--', PLUGIN], { cwd: REPO_ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\0').filter(Boolean);
+    return execFileSync('git', ['ls-files', '-z', '--', dir], { cwd: REPO_ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\0').filter(Boolean);
   } catch {
     t.skip('not a git checkout: there is nothing to enumerate');
     return null;
   }
 }
 
-// Each specifier that leaves, as '<line>: <that line>', the line being the one the specifier starts on.
+// Each load that leaves, as '<line>: <that line>', the line being the one its require / import / from keyword is on.
 function leavingLines(text) {
+  // Only a file that spells one of the two can load through them with a literal, so the rest (the vendored bundles) are not tokenized.
+  if (!text.includes('#model-apps/') && !text.includes('evals/')) return [];
   const lines = text.split(/\r?\n/);
-  return [...text.matchAll(LEAVING)].map((m) => {
-    const at = text.slice(0, m.index + m[0].length).split('\n').length;
-    return `${at}: ${lines[at - 1].trim()}`;
-  });
+  return moduleSpecifiers(text).filter(({ spec }) => leaves(spec)).map(({ line }) => `${line}: ${lines[line - 1].trim()}`);
 }
 
 test('no test, test helper, fixture, golden or runner is tracked under plugins/model-apps', (t) => {
@@ -84,43 +86,124 @@ test('the scans bite: each planted path and specifier is caught, and the plugin\
     'const z = require(`evals/model-apps/x.js`);',
     "import '#model-apps/side-effect.js';",
     "import '../../../evals/model-apps/suite/setup.js';",
+    "import'#model-apps/engine/index.js';",
+    "const e = require('#model-apps/engine/index.js')",
+    "export{a}from'../evals/a.js';",
+    "const q = module.require('#model-apps/q.js');",
   ];
-  assert.equal(leavingLines(planted.join('\n')).length, planted.length);
-  // Split over lines: each is reported on the line its specifier starts on.
+  assert.deepEqual(leavingLines(planted.join('\n')).map((hit) => Number(hit.split(':')[0])), planted.map((_, i) => i + 1));
+  // Split over lines: each is reported on the line its keyword is on.
   const split = ['const x = require(', "  '#model-apps/engine/x.js');", 'import {', '  y,', "} from '../evals/z.js';", 'const r = require.resolve(', '  "../evals/r.js",', ');'];
-  assert.deepEqual(leavingLines(split.join('\r\n')), ["2: '#model-apps/engine/x.js');", "5: } from '../evals/z.js';", '7: "../evals/r.js",']);
+  assert.deepEqual(leavingLines(split.join('\r\n')), ['1: const x = require(', "5: } from '../evals/z.js';", '6: const r = require.resolve(']);
   const kept = [
     "const x = require('../../engine/contract/odata.js');",
     '// the suite lives in evals/model-apps/suite',
     "const s = 'evals/model-apps/suite';",
+    "// require('#model-apps/engine/index.js') is what a suite test writes",
+    "/* import '../evals/x.js'; */",
+    '/**',
+    " * e.g. `import { y } from '../evals/z.js'`",
+    ' */',
+    "const doc = \"require('#model-apps/x.js')\";",
   ];
   assert.deepEqual(leavingLines(kept.join('\r\n')), []);
 });
 
-// A workflow glob as the shell expands it: '*' within one folder, '**' across folders.
+// A workflow glob as the shell expands it: '*' within one folder, '**' across folders (as a quoted pattern node --test expands itself).
 const globRe = (glob) => new RegExp(`^${glob.split(/(\*\*\/?|\*)/).map((part) => {
   if (part.startsWith('**')) return '(?:.*/)?';
   return part === '*' ? '[^/]*' : part.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
 }).join('')}$`);
 
-test('the evaluation job\'s test globs reach no file of the suite, and do reach the evaluations\' own tests', (t) => {
-  const files = execFileSync('git', ['ls-files', '-z', '--', 'evals/model-apps'], { cwd: REPO_ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\0').filter(Boolean);
-  if (!files.length) return t.skip('not a git checkout');
-  const workflow = fs.readFileSync(path.join(REPO_ROOT, '.github', 'workflows', 'model-apps-script-tests.yml'), 'utf8').split(/\r?\n/);
-  const start = workflow.findIndex((line) => /^\s*test-model-apps-evals:\s*$/.test(line));
-  assert.ok(start >= 0, 'the workflow has a test-model-apps-evals job');
-  const indent = workflow[start].search(/\S/);
-  const end = workflow.findIndex((line, i) => i > start && line.trim() && line.search(/\S/) <= indent);
-  const job = workflow.slice(start, end < 0 ? undefined : end).filter((line) => !line.trim().startsWith('#'));
-  const globs = job.flatMap((line) => line.match(/evals\/model-apps\/[^\s'"]*\*[^\s'"]*/g) || []);
-  assert.ok(globs.length >= 3, `the job's test globs were not found (${globs.length})`);
+// A pattern's brace expansion, as bash does it: `a/{b,c/d}/*.js` -> `a/b/*.js`, `a/c/d/*.js`, nested braces too. A brace this does
+// not expand the way the shell would (a range `{1..3}`, a single word `{x}`, one left open) is refused, as is any other glob
+// character ('?', '[…]', an extglob, a variable): a check that guessed at a pattern could pass one that reaches the suite.
+function expandPattern(pattern) {
+  const open = pattern.indexOf('{');
+  if (open < 0) {
+    if (!/^[\w./*-]+$/.test(pattern)) throw new Error(`a pattern this check does not understand: ${pattern}`);
+    return [pattern];
+  }
+  const parts = [];
+  let depth = 0;
+  let from = open + 1;
+  let close = -1;
+  for (let i = open + 1; i < pattern.length && close < 0; i++) {
+    if (pattern[i] === '{') depth++;
+    else if (pattern[i] === '}' && depth > 0) depth--;
+    else if (pattern[i] === '}') { parts.push(pattern.slice(from, i)); close = i; } else if (pattern[i] === ',' && depth === 0) { parts.push(pattern.slice(from, i)); from = i + 1; }
+  }
+  if (close < 0 || parts.length < 2) throw new Error(`a pattern this check does not understand: ${pattern}`);
+  return parts.flatMap((part) => expandPattern(pattern.slice(0, open) + part + pattern.slice(close + 1)));
+}
+
+// The `node` commands a job runs, each as { test, operands }: every `run:` value of the job (inline, or a `|` / `>` block), its lines
+// joined where one ends in '\', split at `&&`, `||`, ';' and '|', with the operands unquoted and the options left out, e.g.
+//   run: node --test evals/model-apps/tests/*.test.js evals/model-apps/engine/tests/*.test.js
+//   run: |
+//       node evals/model-apps/genpage/run-layer-1.js
+function jobNodeCommands(workflowText, jobName) {
+  const lines = workflowText.split(/\r?\n/);
+  const start = lines.findIndex((line) => line.trim() === `${jobName}:`);
+  if (start < 0) throw new Error(`the workflow has no ${jobName} job`);
+  const indent = lines[start].search(/\S/);
+  const end = lines.findIndex((line, i) => i > start && line.trim() && !line.trim().startsWith('#') && line.search(/\S/) <= indent);
+  const job = lines.slice(start + 1, end < 0 ? undefined : end);
+  const scripts = [];
+  for (let i = 0; i < job.length; i++) {
+    const m = /^(\s*)(?:-\s+)?run:\s*(.*)$/.exec(job[i]);
+    if (!m) continue;
+    if (!/^[|>][-+]?$/.test(m[2])) { scripts.push(m[2]); continue; }
+    const block = [];
+    for (let k = i + 1; k < job.length && (!job[k].trim() || job[k].search(/\S/) > m[1].length); k++) block.push(job[k]);
+    scripts.push(block.join('\n'));
+  }
+  const commands = [];
+  for (const script of scripts) {
+    for (const segment of script.replace(/\\\r?\n/g, ' ').split(/\n|&&|\|\||;|\|/)) {
+      const words = segment.trim().split(/\s+/).filter(Boolean);
+      if (words[0] !== 'node') continue;
+      commands.push({ test: words.includes('--test'), operands: words.slice(1).filter((w) => !w.startsWith('-')).map((w) => w.replace(/^(['"])(.*)\1$/, '$2')) });
+    }
+  }
+  return commands;
+}
+
+// Each operand of the job's node commands (brace-expanded) that reaches a file of the suite, as '<operand> -> <file>'.
+function suiteReach(commands, files) {
   const suite = files.filter((file) => file.startsWith('evals/model-apps/suite/'));
-  assert.ok(suite.length > 1000, `${suite.length} suite files listed`);
-  assert.deepEqual(globs.flatMap((glob) => suite.filter((file) => globRe(glob).test(file)).slice(0, 3).map((file) => `${glob} -> ${file}`)), [],
-    'the suite runs in its own job: keep the evaluation job\'s globs out of evals/model-apps/suite');
-  assert.ok(files.some((file) => globs.some((glob) => globRe(glob).test(file))), 'the globs match none of the evaluations\' tests');
-  // The check bites: a recursive glob would take the suite in.
-  assert.ok(suite.some((file) => globRe('evals/model-apps/**/*.test.js').test(file)));
+  return commands.flatMap((c) => c.operands).flatMap((operand) => expandPattern(operand)
+    .flatMap((glob) => suite.filter((file) => globRe(glob).test(file)).slice(0, 3).map((file) => `${operand} -> ${file}`)));
+}
+
+test('the evaluation job\'s test globs reach no file of the suite, and do reach the evaluations\' own tests', (t) => {
+  const files = tracked(t, 'evals/model-apps');
+  if (!files) return;
+  const commands = jobNodeCommands(fs.readFileSync(path.join(REPO_ROOT, '.github', 'workflows', 'model-apps-script-tests.yml'), 'utf8'), 'test-model-apps-evals');
+  const globs = commands.filter((c) => c.test).flatMap((c) => c.operands);
+  assert.ok(globs.length >= 3, `the job's test globs were not found (${globs.length})`);
+  assert.ok(files.filter((file) => file.startsWith('evals/model-apps/suite/')).length > 1000, 'the suite\'s files are listed');
+  assert.deepEqual(suiteReach(commands, files), [], 'the suite runs in its own job: keep the evaluation job\'s commands out of evals/model-apps/suite');
+  assert.ok(files.some((file) => globs.flatMap(expandPattern).some((glob) => globRe(glob).test(file))), 'the globs match none of the evaluations\' tests');
+});
+
+test('the workflow check expands braces, follows continued lines, and refuses a pattern it does not understand', () => {
+  const files = ['evals/model-apps/tests/a.test.js', 'evals/model-apps/suite/scripts/tests/b.test.js', 'evals/model-apps/suite/engine/tests/c.test.js',
+    'evals/model-apps/suite/scripts/run-tests.js'];
+  const job = (run) => `jobs:\n    other:\n        steps:\n            - run: node --test evals/model-apps/suite/**/*.test.js\n    test-model-apps-evals:\n        name: x (node \${{ matrix.node }})\n        steps:\n            - name: t\n              run: ${run}\n    after:\n        steps: []\n`;
+  const reach = (run) => suiteReach(jobNodeCommands(job(run), 'test-model-apps-evals'), files);
+  assert.deepEqual(reach('node --test evals/model-apps/tests/*.test.js'), [], 'another job\'s command is not this job\'s');
+  assert.deepEqual(reach('node --test evals/model-apps/{suite/scripts/tests,tests}/*.test.js'),
+    ['evals/model-apps/{suite/scripts/tests,tests}/*.test.js -> evals/model-apps/suite/scripts/tests/b.test.js']);
+  assert.deepEqual(reach('node --test "evals/model-apps/**/*.test.js"').length, 2, 'a recursive glob takes the suite in');
+  assert.deepEqual(reach('|\n                  node evals/model-apps/genpage/run.js\n                  node --test evals/model-apps/tests/*.test.js \\\n                    evals/model-apps/suite/engine/tests/*.test.js'),
+    ['evals/model-apps/suite/engine/tests/*.test.js -> evals/model-apps/suite/engine/tests/c.test.js']);
+  assert.deepEqual(reach('cd x && node evals/model-apps/suite/scripts/run-tests.js; true'),
+    ['evals/model-apps/suite/scripts/run-tests.js -> evals/model-apps/suite/scripts/run-tests.js'], 'any node command of the job, not only a test run');
+  for (const unknown of ['evals/model-apps/[st]*/b.test.js', 'evals/model-apps/s?ite/**/*.test.js', 'evals/model-apps/{1..3}/*.test.js',
+    'evals/model-apps/{suite}/**/*.test.js', 'evals/model-apps/{suite,tests/*.test.js', '$DIR/*.test.js']) {
+    assert.throws(() => reach(`node --test ${unknown}`), /a pattern this check does not understand/, unknown);
+  }
 });
 
 test('the roots helper stops at a repository boundary instead of climbing into an enclosing checkout', () => {
