@@ -20,7 +20,6 @@ Preview. This section also covers what first shipped as 1.0.0 and 1.0.1: the `/p
 - `inventory`, `upgrade` and `ci-build` share one boolean-flag check; what each one refuses is unchanged.
 - The virtual templates' samples use Fluent v9 `Input` and `Button`.
 - pcf no longer creates a `.maker-workspace` folder; `--workspace` on `pcf-inventory.js` and `verify-pcf.js` is accepted and ignored.
-- A form that cannot be read now shows the service's message after the HTTP status.
 
 ### Fixed
 

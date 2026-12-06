@@ -25,23 +25,71 @@ if (require.main === module) {
   process.exit(0);
 }
 
+// Variables a run of the suite (or the shell it was started from) may carry that would change what the child does: another fixture's
+// answers (PCF_FAKE_*), telemetry switches and test probes (POWER_PLATFORM_SKILLS_* — TELEMETRY_TEST_EMIT, FAKE_HTTPS, IKEY, CONFIG_DIR),
+// and a preload (NODE_OPTIONS). None is passed on: what the child sees is set here.
+const AMBIENT = /^(PCF_FAKE_|POWER_PLATFORM_SKILLS_|NODE_OPTIONS$|NODE_TEST_CONTEXT$)/i;
+// Where a child would read or write per-user state (pcf's telemetry config, the Azure CLI's profile): all point into the test's folder.
+const HOME_KEYS = ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'XDG_CONFIG_HOME', 'AZURE_CONFIG_DIR'];
+
 /**
- * Writes the stand-ins into `dir` (which must exist) and returns `env` with `dir` first on PATH and `.CMD` in PATHEXT.
- * @param {string} dir
- * @param {NodeJS.ProcessEnv} env
+ * An environment for a child pcf command, isolated in `root` (a folder the test made and removes): the stand-ins in `root/cli`, first on
+ * PATH (with `.CMD` in PATHEXT); every home and config folder in `root/home`; telemetry transmission off; no ambient fixture variable.
+ * `extra` is applied last (the test's own PCF_FAKE_* answers).
+ * @param {string} root
+ * @param {NodeJS.ProcessEnv} [extra]
+ * @returns {{ env: NodeJS.ProcessEnv, cli: string, home: string }}
  */
-function fakeCliEnv(dir, env) {
+function fakeCliEnv(root, extra = {}) {
   // Required here, not at the top: the shim runs this file as its program on every call, and does not need them.
   const { shimFor, withCmdInPathext } = require('./az-guard.js');
   const { withPathFirst } = require('../../host/process-runner.js');
+  const cli = path.join(root, 'cli');
+  const home = path.join(root, 'home');
+  fs.mkdirSync(cli, { recursive: true });
+  fs.mkdirSync(home, { recursive: true });
   for (const name of ['az', 'pac']) {
     const quoted = [process.execPath, __filename].map((part) => `"${part}"`).join(' ');
     const shim = shimFor(process.platform, `${quoted} ${name}`);
-    const file = path.join(dir, shim.name.replace(/^az/, name));
+    const file = path.join(cli, shim.name.replace(/^az/, name));
     fs.writeFileSync(file, shim.text);
     if (shim.mode !== null) fs.chmodSync(file, shim.mode);
   }
-  return withCmdInPathext(withPathFirst(env, dir, process.platform), process.platform);
+  const env = {};
+  for (const [name, value] of Object.entries(process.env)) {
+    // Windows names are case-insensitive: drop every spelling of a home key, so the one set below is the only one the child sees.
+    if (!AMBIENT.test(name) && !HOME_KEYS.includes(name.toUpperCase())) env[name] = value;
+  }
+  for (const name of HOME_KEYS) env[name] = home;
+  Object.assign(env, {
+    POWER_PLATFORM_SKILLS_CONFIG_DIR: home,
+    POWER_PLATFORM_SKILLS_TELEMETRY_PCF_OPTOUT: '1',
+    POWER_PLATFORM_SKILLS_TELEMETRY_MODEL_APPS_OPTOUT: '1',
+    ...extra,
+  });
+  return { env: withCmdInPathext(withPathFirst(env, cli, process.platform), process.platform), cli, home };
 }
 
-module.exports = { fakeCliEnv };
+/**
+ * The file a bare `name` resolves to for a child started with `env`: the first PATH folder holding it (on Windows with an extension
+ * from PATHEXT, as cmd.exe and host/process-runner.js look it up), or null.
+ * @param {NodeJS.ProcessEnv} env
+ * @param {string} name
+ * @returns {string|null}
+ */
+function resolveOnPath(env, name, platform = process.platform) {
+  const read = (key) => {
+    const found = Object.keys(env).filter((k) => (platform === 'win32' ? k.toUpperCase() === key : k === key)).sort()[0];
+    return found === undefined ? '' : String(env[found]);
+  };
+  const exts = platform === 'win32' ? read('PATHEXT').split(';').filter(Boolean) : [''];
+  for (const dir of read('PATH').split(platform === 'win32' ? ';' : ':').filter(Boolean)) {
+    for (const ext of exts) {
+      const file = path.join(dir, `${name}${ext}`);
+      if (fs.existsSync(file)) return file;
+    }
+  }
+  return null;
+}
+
+module.exports = { fakeCliEnv, resolveOnPath };

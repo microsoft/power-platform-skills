@@ -183,7 +183,7 @@ async function main(argv = process.argv.slice(2)) {
   const expectedVersion = manifest.model.control.version || null;
   let registered = { ok: false, reason: 'not verified' };
   if (!flags['no-verify']) {
-    registered = await readRegistration({ envOrigin, projectDir, solution: flags.solution, publisherPrefix: flags['publisher-prefix'], manifest });
+    registered = await readRegistration({ envOrigin, solution: flags.solution, publisherPrefix: flags['publisher-prefix'], manifest });
   }
 
   const knownPrefix = flags['publisher-prefix'] ? String(flags['publisher-prefix']) : registered.prefix;

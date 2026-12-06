@@ -112,7 +112,12 @@ async function readFormXml(sdk, formId, opts = {}) {
   try {
     res = await sdk.readResource({ path, response: 'json', plane: layer === 'draft' ? 'unpublished' : 'published' });
   } catch (err) {
-    throw new Error(`FormXML for ${formId} (${layer}) could not be read (${errorReason(err)})`, { cause: err });
+    // An answer that is not a success names its status and nothing the service wrote: the earlier raw read printed
+    // "FormXML for <id> (draft) could not be read (HTTP 404)" and withheld the body, which can quote the form or the request.
+    // Any other failure (the SDK's transport failure, say) is thrown as it is, as the earlier raw read let it through.
+    const status = httpStatusOf(err);
+    if (status) throw new Error(`FormXML for ${formId} (${layer}) could not be read (HTTP ${status})`, { cause: err });
+    throw err;
   }
   // readResource answers both form reads as:
   // { kind: 'json', status: 200, body: { formxml: '<form>...</form>' }, paging: { complete: true, pagesRead: 1 } }.
@@ -197,19 +202,37 @@ function isGuid(value) {
   return GUID_RE.test(String(value || ''));
 }
 
+const HTTP_FAILURE = /^HTTP (\d{3}) from \S+: ([\s\S]*)$/;
+
 // A failed SDK read throws a ConnectionError whose message names the status, the URL and the server's message:
 //   "HTTP 500 from https://contoso.crm.dynamics.com/api/data/v9.0/RetrieveDependentComponents(...)?@o=<id>&@t=66: boom"
 //   "HTTP 404 from https://contoso.crm.dynamics.com/api/data/v9.0/systemforms(<id>)?$select=formxml: request failed"
 // ("request failed" when the answer carried no Dataverse error message). The reason keeps the status and the server's
 // message, as the raw read's did ("HTTP 500: boom", "HTTP 404"); the URL is left out because it repeats the
-// environment's host into the command's output. Any other error keeps its message (its first 200 characters) and, when it is
-// the SDK's failure to reach Dataverse at all, the reason the SDK keeps in the error's cause ("Run 'az login' first.", a
-// network error), cleaned and bounded by errorText (pcf-error-text.js).
+// environment's host into the command's output. Any other error is what errorText prints for it (pcf-error-text.js: for the SDK's
+// failure to reach Dataverse at all, the reason too — "Run 'az login' first.", a network error), cut to its first 200 characters
+// as the raw read's reason was. The cut is made after the output guard has taken out the tokens this process obtained, so it can
+// never leave part of one showing.
 function errorReason(err) {
-  const message = err && err.message ? String(err.message) : '';
-  const http = /^HTTP (\d{3}) from \S+: ([\s\S]*)$/.exec(message);
+  let message;
+  try {
+    message = err && err.message ? String(err.message) : '';
+  } catch {
+    message = '';
+  }
+  if (!message) return 'read failed';
+  const http = HTTP_FAILURE.exec(message);
   if (http) return http[2] === 'request failed' ? `HTTP ${http[1]}` : `HTTP ${http[1]}: ${http[2].slice(0, 200)}`;
-  return message ? errorText(err, { messageMax: 200 }) : 'read failed';
+  return errorText(err).slice(0, 200);
+}
+
+function httpStatusOf(err) {
+  try {
+    const http = HTTP_FAILURE.exec(err && err.message ? String(err.message) : '');
+    return http ? http[1] : null;
+  } catch {
+    return null;
+  }
 }
 
 module.exports = {
